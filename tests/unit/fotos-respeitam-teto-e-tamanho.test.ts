@@ -17,7 +17,7 @@ describe("catalog photos", () => {
 
   it("the upload route only reads the body through the ceiling (tests/unit/uploads-passam-pelo-teto)", () => {
     const route = read("app/api/v1/products/[id]/fotos/route.ts");
-    const ceiling = route.indexOf("lerCorpoComTeto(req");
+    const ceiling = route.indexOf("readSizeLimitedBody(req");
     const reading = route.indexOf(".formData()");
     expect(ceiling).toBeGreaterThan(-1);
     expect(ceiling).toBeLessThan(reading);

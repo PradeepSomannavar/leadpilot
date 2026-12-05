@@ -250,6 +250,6 @@ describe('skillsDoAgente (per-agent skills, 9107)', () => {
 
   it('turn resolves script against organization skills, not agent skills', () => {
     const source = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-    expect(source).toMatch(/skillsPuxadasPeloRoteiro\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
+    expect(source).toMatch(/skillsLoadedByScript\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
   });
 });

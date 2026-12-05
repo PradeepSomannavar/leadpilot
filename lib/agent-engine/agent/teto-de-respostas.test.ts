@@ -397,7 +397,7 @@ describe("turn cap wiring", () => {
     expect(excerpt.length, "não achei o bloco de args do envio").toBeGreaterThan(100);
     expect(excerpt).toMatch(/tetoDeRespostas:\s*{/);
     expect(excerpt).toMatch(/conversationId:\s*input\.conversationId/);
-    expect(excerpt).toMatch(/knobsDoTetoDeRespostas\(deps\.knobs\.tetoDeRespostas\)/);
+    expect(excerpt).toMatch(/replyCapSettings\(deps\.knobs\.tetoDeRespostas\)/);
 
     expect(excerpt).toMatch(/eResposta && !preview/);
   });
@@ -406,7 +406,7 @@ describe("turn cap wiring", () => {
     const i = SOURCE_INBOUND.indexOf("chain.code === CODIGO_DO_TETO_DE_RESPOSTAS && !preview");
     expect(i, "o turno não reage ao veto do teto").toBeGreaterThan(0);
     const excerptLocal = SOURCE_INBOUND.slice(i, i + 400);
-    expect(excerptLocal).toMatch(/await avisarEquipeDoTetoDeRespostas\(pool,/);
+    expect(excerptLocal).toMatch(/await notifyTeamOfReplyCap\(pool,/);
     expect(excerptLocal).toMatch(/conversationId:\s*input\.conversationId/);
   });
 

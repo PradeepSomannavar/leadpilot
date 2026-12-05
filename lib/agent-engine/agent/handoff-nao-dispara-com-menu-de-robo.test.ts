@@ -211,6 +211,6 @@ describe("wiring — the turn USES the guard at BOTH decision points", () => {
 
   it("explicit requests require `!ehRespostaDeRobo` in automatic and assisted paths", () => {
     expect((SOURCE.match(/detectHumanHandoffRequest\(texto\)/gu) ?? []).length).toBe(2);
-    expect((SOURCE.match(/!ehRespostaDeRobo\(texto, /gu) ?? []).length).toBe(2);
+    expect((SOURCE.match(/!isBotReply\(texto, /gu) ?? []).length).toBe(2);
   });
 });

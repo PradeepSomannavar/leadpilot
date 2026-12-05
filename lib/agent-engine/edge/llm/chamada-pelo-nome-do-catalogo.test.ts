@@ -99,6 +99,6 @@ describe("wiring: every model call carries the repair", () => {
   it("the generateText and streamText shared options block includes repairToolCall", () => {
     const source = readFileSync(join(__dirname, "run-model-call.ts"), "utf8");
     const block = source.slice(source.indexOf("const opcoesBase = {"), source.indexOf("if (cfgUsada.provider === PROVEDOR_POR_ASSINATURA)"));
-    expect(block).toContain("repairToolCall: chamadaPeloNomeDoCatalogo,");
+    expect(block).toContain("repairToolCall: callByCatalogName,");
   });
 });

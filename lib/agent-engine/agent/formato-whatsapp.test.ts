@@ -89,10 +89,10 @@ describe("send_message formats BEFORE the send chain", () => {
   const execute = source.slice(source.indexOf("send_message: tool({"));
 
   it("formats the model body before the empty-body check and runBeforeSend", () => {
-    const formats = execute.indexOf("formatarParaWhatsApp(");
+    const formats = execute.indexOf("formatForWhatsApp(");
     expect(formats).toBeGreaterThan(-1);
-    expect(execute.indexOf("if (semConteudoVisivel(body)) {")).toBeGreaterThan(-1);
-    expect(formats).toBeLessThan(execute.indexOf("if (semConteudoVisivel(body)) {"));
+    expect(execute.indexOf("if (hasNoVisibleContent(body)) {")).toBeGreaterThan(-1);
+    expect(formats).toBeLessThan(execute.indexOf("if (hasNoVisibleContent(body)) {"));
     expect(formats).toBeLessThan(execute.indexOf("runBeforeSend("));
   });
 });

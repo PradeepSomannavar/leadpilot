@@ -172,28 +172,28 @@ describe("engine and screen use THESE decisions", () => {
 
 
     expect(engine).toMatch(/preview\?\.kind === 'assisted'/);
-    expect(engine).toMatch(/previaPedeCorrecaoDoTurnoMudo\(\{/);
-    expect(engine).toMatch(/CORRECAO_DO_TURNO_MUDO/);
+    expect(engine).toMatch(/previewNeedsSilentTurnCorrection\(\{/);
+    expect(engine).toMatch(/SILENT_TURN_CORRECTION/);
   });
 
   it("preview outcome is decided by the module, not an isolated turn `if`", () => {
     const engineLocal = read("lib/agent-engine/agent/inbound-turn.ts");
-    expect(engineLocal).toMatch(/desfechoSemCandidato\(\{/);
-    expect(engineLocal).toMatch(/tetoDePassosAtingido\(\{/);
+    expect(engineLocal).toMatch(/noCandidateOutcome\(\{/);
+    expect(engineLocal).toMatch(/stepCapReached\(\{/);
   });
 
   it("truncated or capped correction means failure, not a decision", () => {
 
     const engineLocal2 = read("lib/agent-engine/agent/inbound-turn.ts");
     expect(engineLocal2).toMatch(/saidaTruncada: saidaTruncada \|\| correcaoTruncou/);
-    expect(engineLocal2).toMatch(/tetoNaCorrecao = tetoDePassosAtingido\(\{/);
+    expect(engineLocal2).toMatch(/tetoNaCorrecao = stepCapReached\(\{/);
     expect(engineLocal2).toMatch(/\}\) \|\| tetoNaCorrecao/);
   });
 
   it("the offer determines draft status IN SQL, using one rule", () => {
     const drafts = read("lib/agent-engine/agent/reply-drafts.ts");
     expect(drafts).toMatch(
-      /temOfertaAoAtendente\(body, result\.proposals, result\.impediments\[0\]\?\.code\)/,
+      /hasSuggestionForAttendant\(body, result\.proposals, result\.impediments\[0\]\?\.code\)/,
     );
     expect(drafts).toMatch(/when \$4::boolean then 'pending' else 'failed'/);
   });

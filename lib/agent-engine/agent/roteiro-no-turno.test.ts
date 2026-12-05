@@ -658,12 +658,12 @@ describe('#1943 — turn discarded as stale does not emit the script question', 
     const guard = src.indexOf("code: 'resposta_obsoleta'");
 
 
-    const sendsScript = src.indexOf('!perguntaDoRoteiroPodeSair(');
+    const sendsScript = src.indexOf('!canSendScriptQuestion(');
     const markDiscard = src.indexOf('turnoDescartado = true');
     expect(markDiscard).toBeGreaterThan(0);
 
     expect(src.split('turnoDescartado = true').length - 1).toBe(1);
-    expect(markDiscard).toBeGreaterThan(src.indexOf('await respostaFicouObsoleta('));
+    expect(markDiscard).toBeGreaterThan(src.indexOf('await hasReplyBecomeStale('));
     expect(markDiscard).toBeLessThan(guard);
     expect(sendsScript).toBeGreaterThan(guard);
     const aroundOfSend = src.slice(sendsScript, sendsScript + 200);
@@ -673,7 +673,7 @@ describe('#1943 — turn discarded as stale does not emit the script question', 
 
 describe('turn order (finding 5 of #1130 proof)', () => {
   const src = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-  const call = src.indexOf('await prepararRoteiroDoTurno(');
+  const call = src.indexOf('await prepareTurnScript(');
 
   it('script enters AFTER pause, human request and ambiguous opt-out', () => {
     expect(call).toBeGreaterThan(0);

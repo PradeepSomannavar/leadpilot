@@ -1,4 +1,46 @@
-# W3-01 checkpoint — paused during EXP-03
+# W3-01 checkpoint — EXP-03 reconciliation
+
+## Latest resumption — 2026-12-05
+
+- User authorized five parallel agents. Assigned disjoint regression repair/audit scopes;
+  tests used two workers because only about 2 GB RAM was free on this 16 GB machine.
+- Completed the missing baseline batch at offset 275. All 24 original head/base batches
+  now have JSON reports and captured exits.
+- Fixed **16 head-only assertions across 10 test files**; source-reading expectations only.
+  Reran those 10 files together; original reports are preserved and rerun results replace
+  only their whole-file results.
+- Reconciled focused comparison: **298 executed files / 4,348 assertions** on each side,
+  **4,265 passed / 83 failed / 0 skipped**, no suite-load errors, **0 new failures**.
+  The 297 selected paths also matched sibling `tests/unit/janela-de-atendimento.test.tsx`.
+- Comparison checks selected-path coverage on both sides, duplicate file results,
+  batch exits, rerun assertion multiplicity, per-file counts and load errors.
+  Report: `test-results/english-migration/w3-01/exp03/comparison.json`.
+- Coverage caveat: assertion titles were renamed in migration; passing assertion names
+  are not all identical. Older batch reports lack per-run commit provenance. This focused
+  comparison is **not** a full-unit, build, DB, E2E or shell gate.
+- Independent production review: two collision fixes preserve behavior; across the four
+  inspected files, 1,255 literal/template tokens and 4,047 property keys/accesses unchanged.
+- Six affected scripts were independently reviewed: import semantics and runtime literals
+  preserved; mapped imports resolve.
+- Final post-repair typecheck: **exit 0**. Initial lint failed with 35 errors from local
+  CommonJS recovery-script copies under `test-results/`, not application source.
+  Those ignored backup copies are now `.cjs.txt` (original runnable scripts remain in the
+  approved OpenCode temp directory). No lint rule or tracked ignore configuration changed.
+- A fifth-agent audit additionally found stale assertions in `run-model-call.test.ts`
+  and the budget-caller discovery regex in `mapas-de-arquitetura.test.ts`. Repaired those
+  and synchronized the two architecture labels naming `applyBudget`.
+  Their separate head/base comparison passed **364/364 assertions on both sides**.
+  Cleaned full lint: **exit 0, 0 errors / 1,091 warnings**.
+  Evidence: `exp03/extra-comparison.json`, `w3-exp03-lint-clean.log`.
+- **EXP-03 is verified at the scoped-map level**, with zero new measured failures.
+  Its initial application is checkpoint `59d8c3e3e`; reconciliation is a follow-up commit.
+  Check `git log` and remote refs for exact completion commit/push status.
+- **Next: EXP-04 dry run**, after committing/pushing the reconciliation.
+  Inventory: 701 symbols / 132 declaration files;
+  likely local collisions in tool-usage and version-test routes; excluded-script imports
+  and runtime error-name strings require the same care as earlier maps.
+
+The pause section below is historical and superseded by this resumption section.
 
 ## Latest pause — user requested stop
 

@@ -395,7 +395,7 @@ describe("the seam and official OpenRouter (T7)", () => {
   it("both decisions read the SAME call address (source code)", () => {
     const source = readFileSync("lib/agent-engine/edge/llm/run-model-call.ts", "utf8");
     expect(source).toContain("fabrica(cfgUsada.apiKey, model, baseUrlDaChamada,");
-    expect(source).toContain("corpoDaOpenRouterNoResultado(cfgUsada.provider, baseUrlDaChamada)");
+    expect(source).toContain("openRouterBodyInResult(cfgUsada.provider, baseUrlDaChamada)");
   });
 });
 
@@ -436,7 +436,7 @@ describe("recorded OpenRouter cost matches its charge (T8)", () => {
     const source = readFileSync("lib/agent-engine/edge/llm/run-model-call.ts", "utf8");
     expect(source).toContain("baseUrlDaChamadaEfetiva = baseUrlDaChamada;");
     expect(source).toMatch(
-      /config\.provider === 'openrouter' && ehOpenRouterOficial\(baseUrlDaChamadaEfetiva\)\s*\?\s*custoInformadoPeloOpenRouter\(result\)/,
+      /config\.provider === 'openrouter' && isOfficialOpenRouter\(baseUrlDaChamadaEfetiva\)\s*\?\s*costReportedByOpenRouter\(result\)/,
     );
   });
 

@@ -70,8 +70,8 @@ describe('inbound turn forwards the block to buildOpening', () => {
 
   it('calculates the block from routed.passagemRecebida', () => {
     expect(source).toContain("'passagemRecebida' in routed");
-    expect(source).toMatch(/montarBlocoDePassagemDoRoteador\(\s*passagemRecebida,/);
-    expect(source).toContain('idiomaDaOrganizacaoDoTurno(pool, tenantId, runLog)');
+    expect(source).toMatch(/buildRouterHandoffBlock\(\s*passagemRecebida,/);
+    expect(source).toContain('turnOrganizationLanguage(pool, tenantId, runLog)');
   });
 
   it('supplies the block to buildOpening through the opening ritual', () => {

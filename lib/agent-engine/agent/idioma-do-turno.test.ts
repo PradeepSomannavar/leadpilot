@@ -81,17 +81,17 @@ describe("turn system text uses the organization language", () => {
 
     const excerpt = source.slice(start, source.indexOf("const openingContext", start));
     const milestones = [
-      "TRANSPARENCIA_SYSTEM_BLOCK, AUTORIA_SYSTEM_BLOCK",
+      "TRANSPARENCY_SYSTEM_BLOCK, AUTHORSHIP_SYSTEM_BLOCK",
       "push(CASES_SYSTEM_BLOCK)",
-      "push(...blocosDeAgendaResidentes(",
-      "push(blocoDoModoDePrevia(preview.kind))",
-      "push(diretivaDeIdioma(idiomaDaOrg))",
+      "push(...residentCalendarBlocks(",
+      "push(previewModeBlock(preview.kind))",
+      "push(languageDirective(idiomaDaOrg))",
     ];
     const positions = milestones.map((milestone) => excerpt.indexOf(milestone));
     expect(positions.filter((p) => p < 0)).toEqual([]);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
 
-    expect(source).toContain("blocosNoIdioma(blocosResidentes, idiomaDaOrg)");
+    expect(source).toContain("localizedBlocks(blocosResidentes, idiomaDaOrg)");
   });
 
 });
