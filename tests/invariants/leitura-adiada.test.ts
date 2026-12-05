@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
 import {
   ANCORA_ISO_8601,
   haLeitorDaDescricao,
@@ -347,7 +347,7 @@ describe("(b) parity with drain gate", () => {
       [withAgent, c1.session],
       [withRouter, c2.session],
     ] as const) {
-      expect(await haQuemAtendaASessao(pool, org, session), "controle: o portão abre neste cenário").toBe(true);
+      expect(await hasSessionCoverage(pool, org, session), "controle: o portão abre neste cenário").toBe(true);
       expect(await haLeitorDaDescricao(pool, org), "o dreno atenderia, mas a trava adiaria a foto").toBe(true);
     }
   });

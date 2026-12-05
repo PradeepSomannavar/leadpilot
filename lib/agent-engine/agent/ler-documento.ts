@@ -1,10 +1,10 @@
 
 import type { Queryable } from "../queue/queue";
-import type { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
+import type { extractFileText } from "@/lib/ai/rag/ingest/documento";
 import {
-  lerMaterial,
-  leitorDePool,
-  type OrigemDoConteudo,
+  readMaterial,
+  poolReader,
+  type ContentSource,
 } from "@/lib/ai/knowledge/conteudo-do-material";
 
 
@@ -14,7 +14,7 @@ export interface ReadDocument {
   ok: true;
   source_id: string;
   nome: string;
-  origem: OrigemDoConteudo;
+  origem: ContentSource;
 
   conteudo: string;
 
@@ -53,7 +53,7 @@ export async function readMaterialDocument(
   deps?: {
 
     /** Injeção para teste: a extração do blob real fala com o Storage. */
-    extrair?: typeof extrairTextoDoArquivo;
+    extrair?: typeof extractFileText;
 
     aviso?: (messageLocal: string, data?: Record<string, unknown>) => void;
   },
@@ -70,8 +70,8 @@ export async function readMaterialDocument(
     };
   }
 
-  const read = await lerMaterial(
-    leitorDePool(db),
+  const read = await readMaterial(
+    poolReader(db),
     { orgId: args.organizationId, sourceId },
     deps?.extrair !== undefined ? { extrair: deps.extrair } : undefined,
   );

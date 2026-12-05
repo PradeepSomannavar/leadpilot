@@ -24,19 +24,19 @@ import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
-import { PROVEDOR_POR_ASSINATURA, PROVEDORES } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { CHAVE_DA_INSTALACAO, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
 import { channelStateLabel } from "@/lib/channels/estado";
-import { decidirAvisoDoModoDeTeste } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import { decideTestModeNotice } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 import { AvisoDoModoDeTeste } from "./AvisoDoModoDeTeste";
-import { bloqueioDePublicacao } from "@/lib/ai/agents/bloqueio-de-publicacao";
-import { mesmoRascunho } from "@/lib/ai/agents/mesmo-rascunho";
+import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
+import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  RASCUNHO_SALVO_NOME_NAO_MUDOU,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  DRAFT_SAVED_NAME_UNCHANGED,
 } from "@/lib/ai/agents/nome-repetido";
 import { ToolPicker, useCatalogoDeFerramentas } from "./ToolPicker";
 import { RolagemDeChegada, type Chegada } from "@/lib/ui/rolagem-de-chegada";
@@ -53,7 +53,7 @@ import { PainelDoOperador } from "./PainelDoOperador";
 import { PainelDeSeguranca } from "./PainelDeSeguranca";
 import { BasesDoAgente, type MaterialDoAcervo } from "./BasesDoAgente";
 import { SkillsDoAgente } from "./SkillsDoAgente";
-import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
 import { FunisDoAgente, type CoberturaPorFunil } from "./FunisDoAgente";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
 import { ComandosDoCelular } from "./ComandosDoCelular";
@@ -154,7 +154,7 @@ type Props = (EditProps | CreateProps) & {
   /** The organization's knowledge base, for the assistant to choose what it consults (0181). */
   materiais?: MaterialDoAcervo[];
   /** The organization's skills (organization and platform), for per-agent selection (9107). */
-  skills?: SkillDisponivel[];
+  skills?: AvailableSkill[];
 };
 
 interface FormState {
@@ -231,8 +231,8 @@ const DEFAULT_TRIGGER: TriggerValue = {
   concurrency: "one_per_conversation",
 };
 
-const WITHOUT_SUBSCRIPTION: readonly string[] = PROVEDORES.map((p) => p.id).filter(
-  (id) => id !== PROVEDOR_POR_ASSINATURA,
+const WITHOUT_SUBSCRIPTION: readonly string[] = CONVERSATION_PROVIDERS.map((p) => p.id).filter(
+  (id) => id !== SUBSCRIPTION_PROVIDER,
 );
 
 /** The initial provider for an agent that does not have a version yet. */
@@ -465,7 +465,7 @@ export function AgentForm(props: Props) {
       ? { id: savedHere.versionId, version_number: savedHere.versionNumber }
       : null);
 
-  const dirty = !mesmoRascunho(
+  const dirty = !sameDraft(
     payloadToBeSaved(form),
     savedHere?.payload ?? referenciaDoServidor,
   );
@@ -486,7 +486,7 @@ export function AgentForm(props: Props) {
    * Is the selected channel in test mode and unable to respond to anyone? The screen showed
    * only the name, phone number and connection status;
    */
-  const channelNotice = decidirAvisoDoModoDeTeste({ acesso: channelSession?.acessoDaAi ?? null });
+  const channelNotice = decideTestModeNotice({ acesso: channelSession?.acessoDaAi ?? null });
   const modelMeta = useModelMeta(form.provider, form.model);
 
   // Validation (mirrors versionCreateSchema on the client; the server revalidates).
@@ -539,7 +539,7 @@ export function AgentForm(props: Props) {
   /** The "Publish" button hint — one sentence, from ONE reason. */
   const publishBlockReason = React.useMemo(() => {
     if (!isEdit) return t("Save the agent before publishing.");
-    const motivo = bloqueioDePublicacao({
+    const motivo = publicationBlock({
       temRascunhoVigente: !!draftToPublish,
       formularioValido: isValid,
       alteracoesNaoSalvas: dirty,
@@ -605,8 +605,8 @@ export function AgentForm(props: Props) {
         if (!res.ok) {
           // Name already used in the organization (#3952): the message goes in the name
           // FIELD, where the person looks and fixes it — a toast …
-          if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-            setServerNameError(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
+          if (res.error === AGENT_NAME_IN_USE_CODE) {
+            setServerNameError(`${t(AGENT_NAME_IN_USE)} ${t(DRAFT_SAVED_NAME_UNCHANGED)}`);
             return;
           }
           toast.error(res.message ?? `${t("Error")}: ${res.error}`);
@@ -638,8 +638,8 @@ export function AgentForm(props: Props) {
         const res = await createMcpAgentAction(validated.data);
         if (!res.ok) {
           // Same handling as save: name rejection belongs in the field (#3952).
-          if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-            setServerNameError(t(NOME_DE_AGENTE_EM_USO));
+          if (res.error === AGENT_NAME_IN_USE_CODE) {
+            setServerNameError(t(AGENT_NAME_IN_USE));
             return;
           }
           toast.error(res.message ?? `${t("Error")}: ${res.error}`);
@@ -993,7 +993,7 @@ export function AgentForm(props: Props) {
                     so the field does not open blank (the same defect as above);
                     saving is what rejects a disabled provider.
                   */}
-                  {PROVEDORES.filter(
+                  {CONVERSATION_PROVIDERS.filter(
                     (p) =>
                       (props.provedoresOferecidos ?? WITHOUT_SUBSCRIPTION).includes(p.id) ||
                       p.id === form.provider,

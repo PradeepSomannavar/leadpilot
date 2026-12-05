@@ -9,7 +9,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { moverRoteadorParaNumero } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { moveRouterToNumber } from "@/lib/ai/agents/mover-roteador-de-numero";
 import { senderRoutesSchema } from "@/lib/ai/agents/sender-routes";
 import { MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // form field:
   let numberChange: { de: string; para: string; movido: boolean } | null = null;
   if (patch.channel_session_id !== undefined) {
-    const result = await moverRoteadorParaNumero(admin, {
+    const result = await moveRouterToNumber(admin, {
       organizationId,
       routerId: id,
       novoChannelSessionId: patch.channel_session_id,

@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /** POST /api/v1/ai/knowledge/reindex-all */
 import { randomUUID } from "node:crypto";
 
-import { enfileirarTodosOsMateriais } from "@/lib/ai/knowledge/reprepara-tudo";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -25,7 +25,7 @@ export async function POST(): Promise<Response> {
   // is the session — never the body.
   let queue;
   try {
-    queue = await enfileirarTodosOsMateriais({
+    queue = await enqueueAllMaterials({
       leitura: await createClient(),
       admin: createAdminClient(),
       organizationId: org.orgId,

@@ -5,7 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
@@ -20,9 +20,9 @@ import { coberturaDoFunil, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
 import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { moduloLigado } from "@/lib/instalacao/modulos";
-import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
+import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 export const dynamic = "force-dynamic";
 
@@ -160,7 +160,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
 
   // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
   // CURRENT > published > latest existing version.
-  const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
+  const { draft, published, base, draftObsoleto } = chooseDisplayVersions(
     versions,
     agent.published_version_id ?? null,
   );
@@ -202,12 +202,12 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         versions={versions}
         credentials={credentials}
         provedoresDaInstalacao={installationProviders()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
+        provedoresOferecidos={await offeredProviderIds(createAdminClient())}
         channelSessions={channelSessions}
         funis={pipelines}
         cobertura={coverage}
         materiais={materiais}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
+        skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}
         readOnly={readOnly}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}

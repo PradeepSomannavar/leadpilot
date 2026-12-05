@@ -111,7 +111,7 @@
       "lane": "motor",
       "col": 4,
       "type": "lib",
-      "label": "resolverChaveDeEmbedding",
+      "label": "resolveEmbeddingKey",
       "sublabel": "só os degraus da FAMÍLIA da base (escolha gravada ou modelo indexado): binding → credencial da org → gateway → chave da instalação | Google"
     },
     {
@@ -119,7 +119,7 @@
       "lane": "motor",
       "col": 4,
       "type": "lib",
-      "label": "extrairTextoDoArquivo",
+      "label": "extractFileText",
       "sublabel": "antes extraía, logava a contagem e DESCARTAVA os trechos"
     },
     {

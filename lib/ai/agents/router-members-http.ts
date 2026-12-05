@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { roteirosApontados, type RouterMemberInput } from "./router-members";
+import { referencedScripts, type RouterMemberInput } from "./router-members";
 
 /** Compatibility for HTTP-only installations, where native prospecting cannot run. */
 export async function replaceRouterMembersHttp(
@@ -29,7 +29,7 @@ export async function replaceRouterMembersHttp(
     if (agents.error) throw agents.error;
     if (agents.data?.length !== ids.length) throw new Error("member_agent_not_found");
   }
-  const scripts = roteirosApontados(members);
+  const scripts = referencedScripts(members);
   if (scripts.length > 0) {
     const foundItems = await admin
       .from("followup_flow_pointers")

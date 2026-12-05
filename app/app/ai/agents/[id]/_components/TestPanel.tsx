@@ -20,8 +20,8 @@ import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/selectable";
 import {
-  canalEmModoDeTeste,
-  decidirAvisoDoModoDeTeste,
+  isChannelInTestMode,
+  decideTestModeNotice,
 } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 import { useAcessoDaAiDoCanal } from "@/hooks/channels/useAcessoDaAiDoCanal";
 
@@ -208,9 +208,9 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
   const channelAccess = versionChannel?.acessoDaAi ?? null;
   const readNumbers =
-    !readOnly && canalEmModoDeTeste(channelAccess) && (channelAccess?.testNumbersCount ?? 0) > 0;
+    !readOnly && isChannelInTestMode(channelAccess) && (channelAccess?.testNumbersCount ?? 0) > 0;
   const allowlist = useAcessoDaAiDoCanal(versionChannel?.id, readNumbers);
-  const numberNotice = decidirAvisoDoModoDeTeste({
+  const numberNotice = decideTestModeNotice({
     acesso: channelAccess,
     numerosDeTeste: allowlist.acesso?.test_phone_numbers ?? null,
     numeroEmTeste: contactPhone,

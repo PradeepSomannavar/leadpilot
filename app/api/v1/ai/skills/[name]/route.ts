@@ -17,7 +17,7 @@ import {
   validateSkillBody,
 } from "@/lib/agent-engine/agent/skills";
 import { getSkillsPool } from "@/lib/ai/skills/db";
-import { caminhosDoManifesto, copiarArquivosDoPacote } from "@/lib/ai/skills/package-files";
+import { manifestPaths, copyPackageFiles } from "@/lib/ai/skills/package-files";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -79,7 +79,7 @@ export async function GET(
     return fail("not_found", t("Skill version not found."), 404, { requestId });
   }
 
-  const packageFiles = caminhosDoManifesto(
+  const packageFiles = manifestPaths(
     Array.isArray(version.manifest) ? version.manifest : [],
   );
 
@@ -190,7 +190,7 @@ export async function PUT(
     });
     if (currentManifest.length > 0) {
       try {
-        await copiarArquivosDoPacote(
+        await copyPackageFiles(
           { admin },
           {
             organizationId: org.orgId,

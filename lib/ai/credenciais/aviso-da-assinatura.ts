@@ -2,14 +2,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  avaliarAvisoDaAssinatura,
-  KIND_ASSINATURA_DESCONECTADA,
-  type ItemDaAssinaturaAberto,
-  type SituacaoDaAssinatura,
+  evaluateSubscriptionNotice,
+  SUBSCRIPTION_DISCONNECTED_KIND,
+  type OpenSubscriptionItem,
+  type SubscriptionStatus,
 } from "./assinatura-desconectada";
 import { logger } from "@/lib/logger";
 
-export type DesfechoDoAvisoDaAssinatura =
+export type SubscriptionNoticeOutcome =
   | "aberto"
   | "atualizado"
   | "resolvido"
@@ -17,16 +17,16 @@ export type DesfechoDoAvisoDaAssinatura =
   | "falhou";
 
 
-export async function sincronizarAvisoDaAssinatura(
+export async function syncSubscriptionNotice(
   db: SupabaseClient,
-  situation: SituacaoDaAssinatura & { organizationId: string },
-): Promise<DesfechoDoAvisoDaAssinatura> {
+  situation: SubscriptionStatus & { organizationId: string },
+): Promise<SubscriptionNoticeOutcome> {
   try {
     const { data: rawItem, error: itemError } = await db
       .from("agent_inbox_items")
       .select("id, body")
       .eq("organization_id", situation.organizationId)
-      .eq("kind", KIND_ASSINATURA_DESCONECTADA)
+      .eq("kind", SUBSCRIPTION_DISCONNECTED_KIND)
       .eq("status", "open")
       .limit(1)
       .maybeSingle();
@@ -37,9 +37,9 @@ export async function sincronizarAvisoDaAssinatura(
       });
       return "falhou";
     }
-    const item = (rawItem ?? null) as ItemDaAssinaturaAberto | null;
+    const item = (rawItem ?? null) as OpenSubscriptionItem | null;
 
-    const decision = avaliarAvisoDaAssinatura(
+    const decision = evaluateSubscriptionNotice(
       { conectada: situation.conectada, recusa: situation.recusa },
       item,
     );
@@ -82,7 +82,7 @@ export async function sincronizarAvisoDaAssinatura(
 
     const { error } = await db.from("agent_inbox_items").insert({
       organization_id: situation.organizationId,
-      kind: KIND_ASSINATURA_DESCONECTADA,
+      kind: SUBSCRIPTION_DISCONNECTED_KIND,
 
 
       severity: "critical",
@@ -113,11 +113,11 @@ export async function sincronizarAvisoDaAssinatura(
 }
 
 
-export function fecharAvisoDaAssinatura(
+export function closeSubscriptionNotice(
   db: SupabaseClient,
   organizationId: string,
-): Promise<DesfechoDoAvisoDaAssinatura> {
-  return sincronizarAvisoDaAssinatura(db, {
+): Promise<SubscriptionNoticeOutcome> {
+  return syncSubscriptionNotice(db, {
     organizationId,
     conectada: true,
     recusa: null,

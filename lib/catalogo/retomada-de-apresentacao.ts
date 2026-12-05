@@ -1,5 +1,5 @@
 import type { Pool, QueryResultRow } from "pg";
-import { assertAgentOperationPg, operacaoDepoisDaPausa } from "@/lib/ai/agents/operation";
+import { assertAgentOperationPg, operationAfterPause } from "@/lib/ai/agents/operation";
 import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { requireCurrentAutonomousTurn, setExecutionAgentOperation } from "@/lib/atendimento/fronteira-server";
 
@@ -146,7 +146,7 @@ export async function resumePersistedCatalogPresentation(
   if (!claim) throw new CatalogPresentationResumeError("catalog_presentation_claim_missing");
   await requireCurrentAutonomousTurn(pool, job);
 
-  let operation = await operacaoDepoisDaPausa(
+  let operation = await operationAfterPause(
     pool,
     snapshot.agent_operation,
     snapshot.agent_operation_fingerprint,

@@ -12,7 +12,7 @@ import {
   type ClienteOauth,
   type OpcoesDeRede,
   type TokensDoContato,
-  gerarCodeVerifier,
+  generateCodeVerifier,
   montarUrlDeAutorizacao,
   novoState,
   renovar,
@@ -61,7 +61,7 @@ export async function criarPedidoDeAutorizacao(
     servidor_id: entry.servidor.id,
     contact_id: entry.contactId,
     conversation_id: entry.conversationId ?? null,
-    ...cifrar("code_verifier", gerarCodeVerifier()),
+    ...cifrar("code_verifier", generateCodeVerifier()),
     escopos: escoposDoPedido(entry.servidor.escoposPedidos, entry.escopos),
     expira_em: expiresAt.toISOString(),
   });

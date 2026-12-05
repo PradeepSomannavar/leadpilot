@@ -8,7 +8,7 @@ interface ManifestEntry {
 }
 
 
-export function caminhosDoManifesto(manifest: readonly unknown[]): string[] {
+export function manifestPaths(manifest: readonly unknown[]): string[] {
   return manifest
     .filter(
       (m): m is ManifestEntry =>
@@ -17,7 +17,7 @@ export function caminhosDoManifesto(manifest: readonly unknown[]): string[] {
     .map((m) => m.path);
 }
 
-export async function copiarArquivosDoPacote(
+export async function copyPackageFiles(
   deps: { admin: SupabaseClient },
   input: {
     organizationId: string;
@@ -27,7 +27,7 @@ export async function copiarArquivosDoPacote(
     manifest: readonly unknown[];
   },
 ): Promise<void> {
-  const paths = caminhosDoManifesto(input.manifest);
+  const paths = manifestPaths(input.manifest);
   if (paths.length === 0) return;
 
   const bucket = deps.admin.storage.from(SKILL_ASSETS_BUCKET);

@@ -4,12 +4,12 @@
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { guardarCredencial, MENSAGEM_ASSINATURA_SO_PELO_LOGIN } from "@/lib/ai/credenciais/guardar";
-import { definirPadraoDeIaDaOrganizacao } from "@/lib/ai/pontos/padrao-da-organizacao";
-import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credenciais/guardar";
+import { setOrganizationAiDefault } from "@/lib/ai/pontos/padrao-da-organizacao";
+import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 import {
-  MENSAGEM_PROVEDOR_DESLIGADO,
-  provedorDesligadoNaInstalacao,
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabledForInstallation,
 } from "@/lib/ai/pontos/provedores-oferecidos";
 import { requireOnboardingCtx, OnboardingError } from "./_shared";
 
@@ -43,14 +43,14 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
   }
 
   const provider = String(formData.get("provider") ?? "");
-  if (!(IDS_DE_PROVEDOR as readonly string[]).includes(provider)) {
+  if (!(PROVIDER_IDS as readonly string[]).includes(provider)) {
     return { ok: false, erro: "Choose which artificial intelligence service you signed up for." };
   }
 
   // The value saved below also becomes the COMPANY default: the ChatGPT subscription
   // cannot be added here when the `login_codex` module is off.
-  if (await provedorDesligadoNaInstalacao(createAdminClient(), provider)) {
-    return { ok: false, erro: MENSAGEM_PROVEDOR_DESLIGADO };
+  if (await isProviderDisabledForInstallation(createAdminClient(), provider)) {
+    return { ok: false, erro: PROVIDER_DISABLED_MESSAGE };
   }
 
   const apiKey = String(formData.get("api_key") ?? "").trim();
@@ -62,11 +62,11 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
   // write policy is `orgs_write_platform_admin`, and the credential is …
   const admin = createAdminClient();
 
-  const r = await guardarCredencial({
+  const r = await saveCredential({
     admin,
     orgId: ctx.orgId,
     userId: ctx.userId,
-    provider: provider as (typeof IDS_DE_PROVEDOR)[number],
+    provider: provider as (typeof PROVIDER_IDS)[number],
     // The name lets people recognize the key later on the credentials
     // screen — it is not an identifier.
     label: "Onboarding key",
@@ -80,13 +80,13 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
         erro: "A key with that name is already registered. See it under AI › Credentials.",
       };
     }
-    if (r.motivo === "assinatura_so_pelo_login") return { ok: false, erro: MENSAGEM_ASSINATURA_SO_PELO_LOGIN };
+    if (r.motivo === "assinatura_so_pelo_login") return { ok: false, erro: SUBSCRIPTION_LOGIN_ONLY_MESSAGE };
     return { ok: false, erro: "We couldn't save the key right now. Try again." };
   }
 
   // The key is saved. The provider choice applies to the entire company,
   // and this is where it is saved: HERE, in the step where it was chosen.
-  const defaultResult = await definirPadraoDeIaDaOrganizacao({
+  const defaultResult = await setOrganizationAiDefault({
     admin,
     orgId: ctx.orgId,
     actorUserId: ctx.userId,

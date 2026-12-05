@@ -84,7 +84,7 @@ import {
   type WaitToPlan,
   type RawWaitProposal,
 } from './followup-flow-classify';
-import { consultarJevNoFollowup } from '@/lib/ai/decisao/followup';
+import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
 import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
 import { redacaoQuePassaNaJanela } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
@@ -933,7 +933,7 @@ async function runFlowDrivenTurn(
 
 
     const conversationFromReply = context.context.conversation_id;
-    const jev = consultarJevNoFollowup(
+    const jev = consultJevInFollowup(
       pool,
       {
         organizationId: target.tenantId,

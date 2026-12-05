@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
+import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
 import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
 
 
@@ -161,7 +161,7 @@ async function writePause(
 function instantOfSilence(valueLocal: string | null): number {
 
 
-  const normalized = normalizarInstante(valueLocal);
+  const normalized = normalizeTimestamp(valueLocal);
   if (normalized === null) return Number.NEGATIVE_INFINITY;
   return normalized instanceof Date ? normalized.getTime() : normalized;
 }

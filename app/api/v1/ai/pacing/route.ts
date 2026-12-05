@@ -17,7 +17,7 @@ import {
   knobsView,
   effectiveKnobs,
   windowIsValid,
-  WARMUP_PULADO,
+  WARMUP_SKIPPED,
   type ChannelKnobsRow,
 } from "@/lib/ai/pacing-knobs";
 
@@ -116,7 +116,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     // `null` on the date means "I'm not declaring it", NEVER "write null":
     ...(number_activated_at != null ? { number_activated_at } : {}),
     ...(skip_warmup !== undefined
-      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_PULADO] : null }
+      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_SKIPPED] : null }
       : {}),
   };
 

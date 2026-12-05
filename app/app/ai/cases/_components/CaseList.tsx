@@ -11,8 +11,8 @@ import { EmptyState } from "@/components/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCases, type CaseListItem } from "@/hooks/ai/useCases";
-import type { AvisoDeVazioDeCasos } from "@/lib/ai/cases/liberacao-de-casos";
-import { STATUS_BADGE_VARIANT, STATUS_LABEL, tipoDeCasoLabel } from "@/lib/ai/case-copy";
+import type { EmptyCasesNotice } from "@/lib/ai/cases/liberacao-de-casos";
+import { STATUS_BADGE_VARIANT, STATUS_LABEL, caseTypeLabel } from "@/lib/ai/case-copy";
 import { CaretLeft, Robot } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
@@ -27,7 +27,7 @@ export function CaseList({
    * Why the queue is empty when NO agent in the organization can open a
    * case (`lib/ai/cases/liberacao-de-casos`).
    */
-  aviso?: AvisoDeVazioDeCasos | null;
+  aviso?: EmptyCasesNotice | null;
 } = {}) {
   const t = useT();
   const [tab, setTab] = useState<"open" | "resolved">("open");
@@ -119,7 +119,7 @@ export function CaseList({
 }
 
 /** The empty state that explains the issue and links to where it can be enabled. */
-function EmptyWithoutKey({ aviso: notice }: { aviso: AvisoDeVazioDeCasos }) {
+function EmptyWithoutKey({ aviso: notice }: { aviso: EmptyCasesNotice }) {
   const t = useT();
 
   const headline =
@@ -203,7 +203,7 @@ function CaseRow({
         <p className="text-xs text-muted-foreground">
           {/* Show the subject BEFORE the name: it helps triage the queue, while
               the name matters only after selecting a case. */}
-          {t(tipoDeCasoLabel(item.kind))} · {item.contact_name ?? t("Unnamed contact")} · {when}
+          {t(caseTypeLabel(item.kind))} · {item.contact_name ?? t("Unnamed contact")} · {when}
         </p>
       </button>
     </li>

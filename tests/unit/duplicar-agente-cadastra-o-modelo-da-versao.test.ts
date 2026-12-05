@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/ai/pontos/provedores-oferecidos", () => ({
-  MENSAGEM_PROVEDOR_DESLIGADO: "provedor desligado",
-  provedorDesligadoNaInstalacao: async () => false,
+  PROVIDER_DISABLED_MESSAGE: "provedor desligado",
+  isProviderDisabledForInstallation: async () => false,
 }));
 
-import { duplicateAgentWithVersion, modeloDoCadastroDaCopia } from "@/lib/ai/agents/duplicate";
+import { duplicateAgentWithVersion, modelForAgentCopy } from "@/lib/ai/agents/duplicate";
 import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
@@ -14,21 +14,21 @@ const origin = { model: "anthropic/claude-sonnet-4-6" };
 
 describe("duplicate agent — the copy record says the model of the copied version", () => {
   it("uses the version provider/model, not the old origin registration", () => {
-    expect(modeloDoCadastroDaCopia(origin, { provider: "openai", model: "gpt-5.1" })).toBe(
+    expect(modelForAgentCopy(origin, { provider: "openai", model: "gpt-5.1" })).toBe(
       "openai/gpt-5.1",
     );
   });
 
   it("the copy card (no published version) announces the version model", () => {
-    const model = modeloDoCadastroDaCopia(origin, { provider: "openai", model: "gpt-5.1" });
+    const model = modelForAgentCopy(origin, { provider: "openai", model: "gpt-5.1" });
     const copy = { model, versao_publicada: null } as unknown as AgentRow;
     expect(modeloEmVigor(copy)).toBe("openai · gpt-5.1");
   });
 
   it("without version (or version without provider/model) maintains the origin registration", () => {
-    expect(modeloDoCadastroDaCopia(origin, null)).toBe(origin.model);
-    expect(modeloDoCadastroDaCopia(origin, { provider: "openai", model: "" })).toBe(origin.model);
-    expect(modeloDoCadastroDaCopia(origin, { provider: null, model: "gpt-5.1" })).toBe(origin.model);
+    expect(modelForAgentCopy(origin, null)).toBe(origin.model);
+    expect(modelForAgentCopy(origin, { provider: "openai", model: "" })).toBe(origin.model);
+    expect(modelForAgentCopy(origin, { provider: null, model: "gpt-5.1" })).toBe(origin.model);
   });
 });
 

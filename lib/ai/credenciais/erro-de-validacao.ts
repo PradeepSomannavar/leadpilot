@@ -1,7 +1,7 @@
 
-import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
+import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
 
-export interface ErroDescrito {
+export interface DescribedError {
   frase: string;
 
   chaveErrada: boolean;
@@ -27,11 +27,11 @@ const OPENROUTER_REFUSAL = {
 type ProviderRefusal = { chave: string; chaveOuCredito: string };
 
 const REFUSAL_BY_PROVIDER: Readonly<Record<string, ProviderRefusal>> = {
-  [PROVEDOR_DO_JEV]: TYPESAFE_REFUSAL,
+  [JEV_PROVIDER]: TYPESAFE_REFUSAL,
   openrouter: OPENROUTER_REFUSAL,
 };
 
-export function descreverErroDeValidacao(code: string | null, provider?: string): ErroDescrito {
+export function describeValidationError(code: string | null, provider?: string): DescribedError {
   if (!code) return { frase: "", chaveErrada: false, generico: false };
   const refusal = provider === undefined ? undefined : REFUSAL_BY_PROVIDER[provider];
 

@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { PainelDeSeguranca } from "@/app/app/ai/agents/[id]/_components/PainelDeSeguranca";
 import {
-  CONFERENCIAS_DE_SAIDA,
-  CONFERENCIA_DE_ENTRADA,
+  OUTPUT_CHECKS,
+  INPUT_CHECK,
 } from "@/lib/ai/guardrails/lista-de-conferencia";
 
 vi.mock("@/lib/api/client", () => ({
@@ -39,8 +39,8 @@ describe("security panel — what is checked before sending", () => {
     const items = screen.getAllByTestId(/^item-conferencia-/);
     const names = items.map((el) => el.getAttribute("data-testid")?.replace("item-conferencia-", ""));
     expect(names).toEqual([
-      ...CONFERENCIAS_DE_SAIDA.map((c) => c.nome),
-      CONFERENCIA_DE_ENTRADA.nome,
+      ...OUTPUT_CHECKS.map((c) => c.nome),
+      INPUT_CHECK.nome,
     ]);
   });
 
@@ -51,7 +51,7 @@ describe("security panel — what is checked before sending", () => {
         container.querySelectorAll('[data-testid^="conferencia-"][role="switch"]'),
       ).toHaveLength(4),
     );
-    const pagas = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter(
+    const pagas = [...OUTPUT_CHECKS, INPUT_CHECK].filter(
       (c) => c.escolha?.consultaModelo === true,
     );
     expect(pagas.map((c) => c.nome).sort()).toEqual(["jailbreak_detect", "semantic_promise"]);
@@ -101,7 +101,7 @@ describe("security panel — what is checked before sending", () => {
 
 
 
-    const fixas = CONFERENCIAS_DE_SAIDA.filter(
+    const fixas = OUTPUT_CHECKS.filter(
       (c) => c.escolha === null && c.escolhaEmOutraTela === undefined,
     );
 
@@ -140,7 +140,7 @@ describe("security panel — what is checked before sending", () => {
   it("configurable ones say the COST — that’s what makes the choice a choice", () => {
     renderPanel();
 
-    for (const c of [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]) {
+    for (const c of [...OUTPUT_CHECKS, INPUT_CHECK]) {
       if (c.escolha === null) continue;
       const row = screen.getByTestId(`conferencia-${c.nome}-escolha`);
       if (c.escolha.consultaModelo) {
@@ -157,7 +157,7 @@ describe("security panel — what is checked before sending", () => {
   it("the INPUT conference appears separate from the output string", () => {
     renderPanel();
     expect(screen.getByText(/Before the assistant reads/i)).toBeTruthy();
-    expect(screen.getByTestId(`item-conferencia-${CONFERENCIA_DE_ENTRADA.nome}`)).toBeTruthy();
+    expect(screen.getByTestId(`item-conferencia-${INPUT_CHECK.nome}`)).toBeTruthy();
   });
 
   it("the screen doesn't speak OUR language", () => {

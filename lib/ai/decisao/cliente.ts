@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { env } from "@/lib/env";
 
-import { basePadraoDaOrigem, MODELO_DA_TYPESAFE, modeloDaOrigem, ORIGEM_PADRAO, type OrigemDoJev } from "./origem";
+import { defaultSourceBaseUrl, TYPESAFE_MODEL, sourceModel, DEFAULT_SOURCE, type JevSource } from "./origem";
 
 
-export function baseDaApiDoJev(origin: OrigemDoJev = ORIGEM_PADRAO): string {
+export function jevApiBaseUrl(origin: JevSource = DEFAULT_SOURCE): string {
   const configured = (env.JEV_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
   if (configured) return configured;
 
@@ -14,15 +14,15 @@ export function baseDaApiDoJev(origin: OrigemDoJev = ORIGEM_PADRAO): string {
     const fromConversation = (env.OPENROUTER_BASE_URL ?? "").trim().replace(/\/+$/, "").replace(/\/v1$/, "");
     if (fromConversation) return fromConversation;
   }
-  return basePadraoDaOrigem(origin);
+  return defaultSourceBaseUrl(origin);
 }
 
 
-export const MODELO_DO_JEV = MODELO_DA_TYPESAFE;
+export const JEV_MODEL = TYPESAFE_MODEL;
 
 
 
-export type Pergunta =
+export type Question =
 
   | { tipo: "noul"; instrucao: string; criterios?: { true: string; false: string } }
   /** Uma entre até 255 opções, com a probabilidade de cada uma. */
@@ -30,13 +30,13 @@ export type Pergunta =
   /** Posição numa escala ORDENADA de 2 a 10 níveis — a resposta é contínua (ex.: 1.4). */
   | { tipo: "score"; instrucao: string; criterios: readonly [string, string, ...string[]] };
 
-export type Resposta =
+export type Answer =
   | { tipo: "noul"; noul: number }
   | { tipo: "choice"; escolha: string; probabilidades: Record<string, number>; confianca: number }
   | { tipo: "score"; score: number; probabilidades: Record<string, number>; confianca: number };
 
 
-export type MotivoDaAusencia =
+export type AbsenceReason =
   | "sem_credencial"
   | "credencial_invalida"
   | "sem_credito"
@@ -49,17 +49,17 @@ export type MotivoDaAusencia =
   | "disjuntor_aberto";
 
 
-export type MotivoComRede = Exclude<MotivoDaAusencia, "sem_credencial" | "disjuntor_aberto">;
+export type ReasonWithNetwork = Exclude<AbsenceReason, "sem_credencial" | "disjuntor_aberto">;
 
-export interface UsoDeTokens {
+export interface TokenUsage {
   tokensDeEntrada: number;
 
   tokensDeSaida: number;
 }
 
-export interface FalhaDaDecisao {
+export interface DecisionFailure {
   ok: false;
-  motivo: MotivoDaAusencia;
+  motivo: AbsenceReason;
 
   exigeAcao: boolean;
 
@@ -71,36 +71,36 @@ export interface FalhaDaDecisao {
   latenciaMs?: number;
 }
 
-export type ResultadoDaDecisao =
+export type DecisionResult =
   | {
       ok: true;
-      respostas: Record<string, Resposta>;
-      uso: UsoDeTokens;
+      respostas: Record<string, Answer>;
+      uso: TokenUsage;
 
       modelo: string;
 
       latenciaMs: number;
     }
-  | FalhaDaDecisao;
+  | DecisionFailure;
 
-export interface EntradaDaDecisao {
+export interface DecisionInput {
   chave: string;
   estado: string | Record<string, unknown> | ReadonlyArray<unknown>;
-  perguntas: Record<string, Pergunta>;
+  perguntas: Record<string, Question>;
 
   tetoMs?: number;
 
-  origem?: OrigemDoJev;
+  origem?: JevSource;
 }
 
-export interface DependenciasDaDecisao {
+export interface DecisionDependencies {
   fetchImpl?: typeof fetch;
 
   baseUrl?: string;
 }
 
 
-export const TETO_PADRAO_MS = 1_500;
+export const DEFAULT_TIMEOUT_MS = 1_500;
 
 
 
@@ -127,7 +127,7 @@ const responseBody = z.object({
 });
 
 
-function forVendor(p: Pergunta): Record<string, unknown> {
+function forVendor(p: Question): Record<string, unknown> {
   if (p.tipo === "noul") {
     return { type: "noul", instructions: p.instrucao, ...(p.criterios ? { criteria: p.criterios } : {}) };
   }
@@ -137,7 +137,7 @@ function forVendor(p: Pergunta): Record<string, unknown> {
   return { type: "score", instructions: p.instrucao, criteria: p.criterios };
 }
 
-function fromResponse(a: z.infer<typeof responseBody>["answers"][string]): Resposta {
+function fromResponse(a: z.infer<typeof responseBody>["answers"][string]): Answer {
   if (a.type === "noul") return { tipo: "noul", noul: a.noul };
   if (a.type === "choice") {
     return { tipo: "choice", escolha: a.choice, probabilidades: a.probabilities, confianca: a.confidence };
@@ -148,7 +148,7 @@ function fromResponse(a: z.infer<typeof responseBody>["answers"][string]): Respo
 
 function fromStatus(
   status: number,
-): Pick<FalhaDaDecisao, "motivo" | "exigeAcao" | "defeitoNosso"> {
+): Pick<DecisionFailure, "motivo" | "exigeAcao" | "defeitoNosso"> {
   if (status === 401 || status === 403) {
     return { motivo: "credencial_invalida", exigeAcao: true, defeitoNosso: false };
   }
@@ -174,10 +174,10 @@ function retryAfterMs(res: Response): number | undefined {
 }
 
 
-export async function decidir(
-  input: EntradaDaDecisao,
-  deps: DependenciasDaDecisao = {},
-): Promise<ResultadoDaDecisao> {
+export async function decide(
+  input: DecisionInput,
+  deps: DecisionDependencies = {},
+): Promise<DecisionResult> {
   if (!input.chave.trim()) {
 
 
@@ -188,14 +188,14 @@ export async function decidir(
   for (const [id, question] of Object.entries(input.perguntas)) {
     questions[id] = forVendor(question);
   }
-  const origin = input.origem ?? ORIGEM_PADRAO;
-  const model = modeloDaOrigem(origin);
+  const origin = input.origem ?? DEFAULT_SOURCE;
+  const model = sourceModel(origin);
 
   const aborter = new AbortController();
-  const clock = setTimeout(() => aborter.abort(), input.tetoMs ?? TETO_PADRAO_MS);
+  const clock = setTimeout(() => aborter.abort(), input.tetoMs ?? DEFAULT_TIMEOUT_MS);
   const start = Date.now();
   try {
-    const res = await (deps.fetchImpl ?? fetch)(`${deps.baseUrl ?? baseDaApiDoJev(origin)}/v1/systemone`, {
+    const res = await (deps.fetchImpl ?? fetch)(`${deps.baseUrl ?? jevApiBaseUrl(origin)}/v1/systemone`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${input.chave}`,
@@ -237,7 +237,7 @@ export async function decidir(
     const readValue = responseBody.safeParse(raw);
     if (!readValue.success) return unreadable;
 
-    const responses: Record<string, Resposta> = {};
+    const responses: Record<string, Answer> = {};
     for (const [id, a] of Object.entries(readValue.data.answers)) responses[id] = fromResponse(a);
 
     return {

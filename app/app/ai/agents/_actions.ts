@@ -10,8 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Role } from "@/lib/auth/types";
 import { duplicateAgentWithVersion } from "@/lib/ai/agents/duplicate";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
+  AGENT_NAME_IN_USE_CODE,
+  isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -184,7 +184,7 @@ export async function renameAgentAction(id: string, name: string): Promise<Actio
   if (error) {
 // Renaming to a name already used in the organization violates the same
 // `ai_agents_name_unique` index as creation (#3952):
-    if (ehNomeDeAgenteRepetido(error)) return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
+    if (isDuplicateAgentName(error)) return { ok: false, error: AGENT_NAME_IN_USE_CODE };
     return { ok: false, error: "internal_error", message: error.message };
   }
 

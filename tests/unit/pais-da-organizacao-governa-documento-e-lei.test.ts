@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as Sentry from "@sentry/nextjs";
 
-import { anonymize, detectResidualPii, padroesDePii } from "@/lib/ai/anonymize";
+import { anonymize, detectResidualPii, piiPatterns } from "@/lib/ai/anonymize";
 import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 import {
   citacaoDaLei,
@@ -206,30 +206,30 @@ describe("profileOfOrganization — reading and degradation with a trace", () =>
 
 describe("the anonymizer follows the country (the RAG seam)", () => {
   it("without a declared profile, Brazilian standards apply", () => {
-    expect(padroesDePii().map((p) => p.tipo)).toEqual(["cpf", "cep", "email", "phone"]);
+    expect(piiPatterns().map((p) => p.tipo)).toEqual(["cpf", "cep", "email", "phone"]);
     expect(anonymize("CPF 529.982.247-25").anonymized).toContain("[CPF]");
   });
 
   it("the country's document comes in BEFORE the universal ones", () => {
-    expect(padroesDePii([XISTAO]).map((p) => p.tipo)).toEqual(["bilhete", "email", "phone"]);
+    expect(piiPatterns([XISTAO]).map((p) => p.tipo)).toEqual(["bilhete", "email", "phone"]);
   });
 
   it("the country's standard writes HIS document — what previously passed in its entirety", () => {
-    const { anonymized, hits } = anonymize("segue o bilhete 123456789XI000", padroesDePii([XISTAO]));
+    const { anonymized, hits } = anonymize("segue o bilhete 123456789XI000", piiPatterns([XISTAO]));
     expect(anonymized).toContain("[BILHETE]");
     expect(anonymized).not.toContain("123456789XI000");
     expect(hits).toContainEqual({ type: "bilhete", original: "123456789XI000", replacement: "[BILHETE]" });
   });
 
   it("universals follow any country", () => {
-    const { anonymized } = anonymize("fala com ana@example.com", padroesDePii([XISTAO]));
+    const { anonymized } = anonymize("fala com ana@example.com", piiPatterns([XISTAO]));
     expect(anonymized).toContain("[EMAIL]");
   });
 
   it("the leak guard looks at the SAME list that anonymized", () => {
-    const patterns = padroesDePii([XISTAO]);
+    const patterns = piiPatterns([XISTAO]);
     expect(detectResidualPii("ainda tem 123456789XI000 aqui", patterns)).toBe("bilhete");
     expect(detectResidualPii("nem documento, nem e-mail", patterns)).toBeNull();
-    expect(detectResidualPii("CPF 52998224725", padroesDePii())).toBe("cpf");
+    expect(detectResidualPii("CPF 52998224725", piiPatterns())).toBe("cpf");
   });
 });

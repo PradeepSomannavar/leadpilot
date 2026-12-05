@@ -67,7 +67,7 @@ vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({
   organizationTimeZone: vi.fn(async () => 'UTC'),
 }));
 vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({
-  decidirElegibilidadeDaConversa: mocks.elegibilidade,
+  decideConversationEligibility: mocks.elegibilidade,
 }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({
   loadChannelKnobs: vi.fn(async () => ({ knobs: {} })),

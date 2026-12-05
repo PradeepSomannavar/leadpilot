@@ -13,8 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import type { EmpresaParaMolde, ResumoDoMolde } from "@/lib/ai/molde-de-ia";
-import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
+import type { CompanyForTemplate, TemplateSummary } from "@/lib/ai/molde-de-ia";
+import { providerLabel } from "@/lib/ai/pontos/provedores";
 import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /** Select value for "no template" — Radix does not accept an empty item value. */
@@ -30,12 +30,12 @@ export function FormularioDoMoldeDeIa({
 }: {
   inicial: string | null;
   /** `null` = the list could not be read; keep the selector disabled rather than mislead. */
-  empresas: readonly EmpresaParaMolde[] | null;
-  resumoInicial: ResumoDoMolde | null;
+  empresas: readonly CompanyForTemplate[] | null;
+  resumoInicial: TemplateSummary | null;
 }) {
   const t = useT();
   const [template, setTemplate] = useState<string | null>(initialTemplate);
-  const [summary, setSummary] = useState<ResumoDoMolde | null>(initialSummary);
+  const [summary, setSummary] = useState<TemplateSummary | null>(initialSummary);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -144,7 +144,7 @@ export function FormularioDoMoldeDeIa({
                     <li key={`${m.provider}|${m.model_id}`} className="flex flex-wrap gap-x-2">
                       <span className="font-mono">{m.model_id}</span>
                       <span className="text-muted-foreground">
-                        {rotuloDoProvedor(m.provider) ?? m.provider} ·{" "}
+                        {providerLabel(m.provider) ?? m.provider} ·{" "}
                         {m.funcoes === 1 ? t("1 function") : t("{n} functions").replace(N, String(m.funcoes))}
                       </span>
                     </li>
@@ -156,7 +156,7 @@ export function FormularioDoMoldeDeIa({
                   <>
                     {t("Default model:")} <span className="font-mono">{summary.padrao.default_model}</span>{" "}
                     <span className="text-muted-foreground">
-                      · {rotuloDoProvedor(summary.padrao.provider) ?? summary.padrao.provider}
+                      · {providerLabel(summary.padrao.provider) ?? summary.padrao.provider}
                     </span>
                   </>
                 ) : (

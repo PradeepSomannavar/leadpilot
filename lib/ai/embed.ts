@@ -5,23 +5,23 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { embed, embedMany } from "ai";
 
 import {
-  DIMENSOES_DO_EMBEDDING,
-  modeloDeEmbedding,
-  resolverChaveDeEmbedding,
-  type ChaveDeEmbedding,
-  type PontoDeEmbedding,
+  EMBEDDING_DIMENSIONS,
+  embeddingModel,
+  resolveEmbeddingKey,
+  type EmbeddingKey,
+  type EmbeddingPoint,
 } from "@/lib/ai/embeddings/chave";
 import { gatewayHeaders, type ModelId } from "@/lib/ai/gateway";
 import { logger } from "@/lib/logger";
 
-import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
+import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
 
 export interface EmbedOptions {
   organizationId: string;
 
-  ponto?: PontoDeEmbedding;
+  ponto?: EmbeddingPoint;
 
-  chave?: ChaveDeEmbedding;
+  chave?: EmbeddingKey;
   model?: ModelId;
 }
 
@@ -38,7 +38,7 @@ export interface EmbedManyResult {
 }
 
 
-export class SemChaveDeEmbeddingError extends Error {
+export class MissingEmbeddingKeyError extends Error {
   readonly code = "embedding_sem_chave";
   constructor(readonly organizationId: string) {
     super(
@@ -51,16 +51,16 @@ export class SemChaveDeEmbeddingError extends Error {
 
 async function prepareEmbedding(opts: EmbedOptions) {
   const key =
-    opts.chave ?? (await resolverChaveDeEmbedding(opts.organizationId, opts.ponto));
+    opts.chave ?? (await resolveEmbeddingKey(opts.organizationId, opts.ponto));
   if (!key) {
-    throw new SemChaveDeEmbeddingError(opts.organizationId);
+    throw new MissingEmbeddingKeyError(opts.organizationId);
   }
 
-  const modelId = String(opts.model ?? modeloDeEmbedding(key.provedor));
+  const modelId = String(opts.model ?? embeddingModel(key.provedor));
 
 
 
-  const embeddingPair = validarParProvedorModelo(key.provedor, modelId);
+  const embeddingPair = validateProviderModelPair(key.provedor, modelId);
   if (!embeddingPair.valido) {
     logger.warn("ia: par provedor+modelo recusado antes da chamada", {
       organization_id: opts.organizationId,
@@ -70,7 +70,7 @@ async function prepareEmbedding(opts: EmbedOptions) {
       origem_da_configuracao: opts.chave ? "chave_resolvida_antes" : "chave_da_organizacao",
       motivo: embeddingPair.motivo,
     });
-    throw new ParProvedorModeloInvalidoError(key.provedor, modelId, embeddingPair.motivo, opts.ponto);
+    throw new InvalidProviderModelPairError(key.provedor, modelId, embeddingPair.motivo, opts.ponto);
   }
 
 
@@ -99,7 +99,7 @@ async function prepareEmbedding(opts: EmbedOptions) {
       ? {
           providerOptions: {
             google: {
-              outputDimensionality: DIMENSOES_DO_EMBEDDING,
+              outputDimensionality: EMBEDDING_DIMENSIONS,
               taskType:
                 opts.ponto === "embedding_consultar" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT",
             },
@@ -112,9 +112,9 @@ async function prepareEmbedding(opts: EmbedOptions) {
 
 
 function checkDimension(embedding: number[], modelId: string): void {
-  if (embedding.length !== DIMENSOES_DO_EMBEDDING) {
+  if (embedding.length !== EMBEDDING_DIMENSIONS) {
     throw new Error(
-      `embedding with ${embedding.length} dimensions, expected ${DIMENSOES_DO_EMBEDDING} (contract pin ${modelId}) — recall would break silently`,
+      `embedding with ${embedding.length} dimensions, expected ${EMBEDDING_DIMENSIONS} (contract pin ${modelId}) — recall would break silently`,
     );
   }
 }

@@ -1,10 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
 import { OPENAI_MODELS_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
-export interface ModeloDaAssinatura {
-  provider: typeof PROVEDOR_POR_ASSINATURA;
+export interface SubscriptionModel {
+  provider: typeof SUBSCRIPTION_PROVIDER;
   model_id: string;
   display_name: string;
   description: null;
@@ -18,7 +18,7 @@ export interface ModeloDaAssinatura {
 }
 
 
-export class FalhaAoListarModelosDaAssinatura extends Error {
+export class SubscriptionModelListError extends Error {
   readonly motivo: string;
   readonly status: number | null;
 
@@ -31,9 +31,9 @@ export class FalhaAoListarModelosDaAssinatura extends Error {
 }
 
 
-export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDaAssinatura[] | null> {
+export async function listSubscriptionModels(orgId: string): Promise<SubscriptionModel[] | null> {
   const admin = createAdminClient();
-  const tokens = await lerLoginCodexRenovandoSeProxima({ admin, orgId });
+  const tokens = await readCodexLoginRenewingIfDue({ admin, orgId });
   if (!tokens) return null;
 
   let response: Response;
@@ -47,27 +47,27 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
   } catch (cause) {
 
 
-    throw new FalhaAoListarModelosDaAssinatura("sem_resposta_da_api_de_modelos", { cause });
+    throw new SubscriptionModelListError("sem_resposta_da_api_de_modelos", { cause });
   }
   if (!response.ok) {
 
 
-    throw new FalhaAoListarModelosDaAssinatura(`http_${response.status}`, { status: response.status });
+    throw new SubscriptionModelListError(`http_${response.status}`, { status: response.status });
   }
 
   const body: unknown = await response.json().catch(() => null);
 
   if (!body || typeof body !== "object" || !("models" in body) || !Array.isArray(body.models)) {
-    throw new FalhaAoListarModelosDaAssinatura("formato_de_resposta_desconhecido");
+    throw new SubscriptionModelListError("formato_de_resposta_desconhecido");
   }
   const rows: unknown[] = body.models;
-  const models = rows.flatMap((row: unknown): ModeloDaAssinatura[] => {
+  const models = rows.flatMap((row: unknown): SubscriptionModel[] => {
     if (!row || typeof row !== "object") return [];
     const model = row as { slug?: unknown; id?: unknown; display_name?: unknown; visibility?: unknown };
     const modelId = typeof model.slug === "string" ? model.slug : typeof model.id === "string" ? model.id : null;
     if (!modelId || model.visibility !== "list") return [];
     return [{
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       model_id: modelId,
       display_name: typeof model.display_name === "string" ? model.display_name : modelId,
       description: null,
@@ -88,7 +88,7 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
     .from("ai_provider_credentials")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("provider", PROVEDOR_POR_ASSINATURA)
+    .eq("provider", SUBSCRIPTION_PROVIDER)
     .eq("is_active", true)
     .maybeSingle();
   if (credential?.id) {
@@ -102,13 +102,13 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
 }
 
 
-export async function listarModelosDaAssinaturaOuVazio(orgId: string): Promise<ModeloDaAssinatura[]> {
+export async function listSubscriptionModelsOrEmpty(orgId: string): Promise<SubscriptionModel[]> {
   try {
-    return (await listarModelosDaAssinatura(orgId)) ?? [];
+    return (await listSubscriptionModels(orgId)) ?? [];
   } catch (error) {
     console.warn(
       "modelos-da-assinatura: listagem falhou",
-      error instanceof FalhaAoListarModelosDaAssinatura ? error.motivo : error,
+      error instanceof SubscriptionModelListError ? error.motivo : error,
     );
     return [];
   }

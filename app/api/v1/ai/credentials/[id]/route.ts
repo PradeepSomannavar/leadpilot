@@ -10,18 +10,18 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
-import { rotacionarCredencial } from "@/lib/ai/credenciais/guardar";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { gravarConfigDoJev, lerConfigDoJev } from "@/lib/ai/decisao/config";
-import { credencialEmUsoPeloJev } from "@/lib/ai/decisao/credencial";
-import { ORIGENS_DO_JEV, provedorDaCredencial } from "@/lib/ai/decisao/origem";
+import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import { rotateCredential } from "@/lib/ai/credenciais/guardar";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { saveJevConfig, readJevConfig } from "@/lib/ai/decisao/config";
+import { credentialInUseByJev } from "@/lib/ai/decisao/credencial";
+import { JEV_SOURCES, credentialProvider } from "@/lib/ai/decisao/origem";
 import { logger } from "@/lib/logger";
 import {
-  versoesCongeladas,
-  versoesQueBloqueiam,
-  type VersaoQueBloqueia,
-  type VersaoVinculada,
+  frozenVersions,
+  blockingVersions,
+  type BlockingVersion,
+  type LinkedVersion,
 } from "@/lib/ai/credenciais/uso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -45,7 +45,7 @@ const patchSchema = z
 /** How many names fit in the sentence before it becomes "and N more". */
 const NAME_LIMIT = 5;
 
-function versionName(v: VersaoQueBloqueia): string {
+function versionName(v: BlockingVersion): string {
   if (!v.agentName) return `versão ${v.versionNumber ?? "no number"}`;
   return v.versionNumber != null ? `${v.agentName} v${v.versionNumber}` : v.agentName;
 }
@@ -54,7 +54,7 @@ function versionName(v: VersaoQueBloqueia): string {
  * The refusal sentence. It says WHERE the use is (agent + version) and what the way out
  * IS — not the one that would be nice to exist.
  */
-function describeBlock(versions: VersaoQueBloqueia[]): string {
+function describeBlock(versions: BlockingVersion[]): string {
   const n = versions.length;
   const names = versions.slice(0, NAME_LIMIT).map(versionName);
   const remaining = n - names.length;
@@ -62,7 +62,7 @@ function describeBlock(versions: VersaoQueBloqueia[]): string {
   const subject = n === 1 ? "1 agent version" : `${n} agent versions`;
   const opening = `This key is in use by ${subject} (${list}).`;
 
-  const frozen = versoesCongeladas(versions);
+  const frozen = frozenVersions(versions);
 
   if (frozen.length === 0) {
     const action =
@@ -140,7 +140,7 @@ export async function PATCH(
 
   // THE SUBSCRIPTION LOGIN BRANCH (#1672, item 3): this row stores the
   // company account's token pair, and the place to swap it is the …
-  if (cred.provider === PROVEDOR_POR_ASSINATURA && input.api_key !== undefined) {
+  if (cred.provider === SUBSCRIPTION_PROVIDER && input.api_key !== undefined) {
     return fail(
       "validation_failed",
       t(
@@ -151,12 +151,12 @@ export async function PATCH(
     );
   }
 
-  const result = await rotacionarCredencial({
+  const result = await rotateCredential({
     admin,
     orgId: activeOrg.orgId,
     userId: authUser.id,
     credentialId: id,
-    provider: cred.provider as ProvedorComChave,
+    provider: cred.provider as ProviderWithKey,
     ...(input.api_key !== undefined ? { apiKey: input.api_key } : {}),
     ...(input.label !== undefined ? { label: input.label } : {}),
     requestId,
@@ -231,7 +231,7 @@ export async function DELETE(
     return fail("internal_error", "Error verifying credential usage.", 500, { requestId });
   }
 
-  const blocking = versoesQueBloqueiam((linked ?? []) as unknown as VersaoVinculada[])[id] ?? [];
+  const blocking = blockingVersions((linked ?? []) as unknown as LinkedVersion[])[id] ?? [];
 
   if (blocking.length > 0) {
     return fail("credential_in_use", t(describeBlock(blocking)), 409, {
@@ -239,7 +239,7 @@ export async function DELETE(
       details: {
         count: blocking.length,
         // How many no longer accept repointing (published/superseded):
-        immutable_count: versoesCongeladas(blocking).length,
+        immutable_count: frozenVersions(blocking).length,
         versions: blocking.map((v) => ({
           version_id: v.versionId,
           version_number: v.versionNumber,
@@ -283,7 +283,7 @@ export async function DELETE(
   });
 
   const jevTurnedOff =
-    ORIGENS_DO_JEV.some((o) => provedorDaCredencial(o) === cred.provider)
+    JEV_SOURCES.some((o) => credentialProvider(o) === cred.provider)
       ? await turnOffJevIfLeftWithoutKey({
           admin,
           provedorExcluido: cred.provider,
@@ -323,14 +323,14 @@ async function turnOffJevIfLeftWithoutKey(p: {
     });
     return false;
   }
-  const config = lerConfigDoJev(orgRes.data?.settings);
+  const config = readJevConfig(orgRes.data?.settings);
   if (!config.ligado) return false;
   // The deleted key only weighs if it's from the provider the Jev ORIGIN consumes: the
   // old TypeSafe of whoever answers for OpenRouter turns nothing off.
-  if (provedorDaCredencial(config.origem) !== p.provedorExcluido) return false;
-  if (credencialEmUsoPeloJev(credsRes.data ?? [], config.origem) !== null) return false;
+  if (credentialProvider(config.origem) !== p.provedorExcluido) return false;
+  if (credentialInUseByJev(credsRes.data ?? [], config.origem) !== null) return false;
 
-  const stored = await gravarConfigDoJev({
+  const stored = await saveJevConfig({
     admin: p.admin,
     orgId: p.orgId,
     actorUserId: p.actorUserId,

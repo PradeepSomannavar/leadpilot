@@ -55,7 +55,7 @@ function supabaseFalse(): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-const { COLUNAS_AGENTES_QUE_USAM: COLUMNS_AGENTS_THAT_USE, listarAgentesQueUsam: listAgentsThatUse, montarAgentesQueUsam: buildAgentsThatUse } =
+const { AGENTS_USING_KNOWLEDGE_COLUMNS: COLUMNS_AGENTS_THAT_USE, listAgentsUsingKnowledge: listAgentsThatUse, buildAgentsUsingKnowledge: buildAgentsThatUse } =
   await import("@/lib/ai/knowledge/agentes-que-usam");
 
 beforeEach(() => {
@@ -83,7 +83,7 @@ describe("the collection screen embed", () => {
 
   it("the page uses the constructor and does not embed the table itself", () => {
     const source = fs.readFileSync(path.join(ROOT, "app/app/ai/knowledge/sources/page.tsx"), "utf8");
-    expect(source).toContain("listarAgentesQueUsam(supabase, activeOrg.orgId)");
+    expect(source).toContain("listAgentsUsingKnowledge(supabase, activeOrg.orgId)");
     expect(source).not.toMatch(/ai_agent_versions\s*!\s*inner/);
     expect(COLUMNS_AGENTS_THAT_USE).toContain("!ai_agents_published_version_id_fkey");
   });

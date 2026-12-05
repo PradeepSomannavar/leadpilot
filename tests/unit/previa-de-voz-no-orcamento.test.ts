@@ -29,7 +29,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {},
 }));
 vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({ recordVoiceCost: deps.registrarCustoDeVoz }));
-vi.mock("@/lib/ai/voz/sintetizar", () => ({ sintetizarVoz: deps.sintetizarVoz }));
+vi.mock("@/lib/ai/voz/sintetizar", () => ({ synthesizeVoice: deps.sintetizarVoz }));
 vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
 
 import { POST } from "@/app/api/v1/ai/voz/preview/route";

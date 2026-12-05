@@ -12,7 +12,7 @@ vi.mock("@ai-sdk/openai", () => ({
 
 const readLogin = vi.fn(async (): Promise<unknown> => null);
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  lerLoginCodexRenovandoSeProxima: readLogin,
+  readCodexLoginRenewingIfDue: readLogin,
 }));
 
 vi.mock("@/lib/ai/runtime/tools", () => ({ pickToolsFromMcp: vi.fn(() => ({})) }));

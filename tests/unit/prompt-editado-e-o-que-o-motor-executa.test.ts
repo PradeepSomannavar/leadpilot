@@ -225,7 +225,7 @@ describe("TELA uses the version editor and limits recovery to unpublished legacy
     const attrs = tabs[0]!.attributes.properties.filter(ts.isJsxAttribute);
     for (const name of ["agent", "draft", "published", "base", "versions"])
       expect(attrs.find(a => a.name.getText() === name)?.initializer?.getText()).toBe(`{${name}}`);
-    const selector = calls.filter(c => c.expression.getText() === "escolherVersoesDaTela");
+    const selector = calls.filter(c => c.expression.getText() === "chooseDisplayVersions");
     expect(selector).toHaveLength(1);
     expect(selector[0]!.arguments[0]!.getText()).toBe("versions");
     expect(selector[0]!.arguments[1]!.getText()).toContain("agent.published_version_id");

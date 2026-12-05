@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  decidirBinding,
-  escolherModeloEconomico,
-  type EntradaDaDecisao,
-  type ModeloDoCatalogoEconomico,
+  decideBinding,
+  chooseEconomyModel,
+  type DecisionInput,
+  type EconomyCatalogModel,
 } from "@/lib/ai/pontos/resolver";
 import { clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
@@ -14,8 +14,8 @@ const m = (
   model_id: string,
   input: number | null,
   output: number | null,
-  over: Partial<ModeloDoCatalogoEconomico> = {},
-): ModeloDoCatalogoEconomico => ({
+  over: Partial<EconomyCatalogModel> = {},
+): EconomyCatalogModel => ({
   provider,
   model_id,
   input_price_per_million_cents: input,
@@ -41,49 +41,49 @@ const CATALOG = [
 
 describe("escolherModeloEconomico", () => {
   it("choose the cheapest from the SAME provider", () => {
-    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-sonnet-5")).toBe("claude-haiku-4-5");
+    expect(chooseEconomyModel(CATALOG, "anthropic", "claude-sonnet-5")).toBe("claude-haiku-4-5");
   });
 
   it("never chooses an embedding model, even though it is the cheapest", () => {
 
 
-    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
+    expect(chooseEconomyModel(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
   });
 
   it("breaks ties deterministically (smallest output, then newest id)", () => {
 
-    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
+    expect(chooseEconomyModel(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
 
-    expect(escolherModeloEconomico(CATALOG, "google", "gemini-3.5-flash")).toBe("gemini-2.5-flash-lite");
+    expect(chooseEconomyModel(CATALOG, "google", "gemini-3.5-flash")).toBe("gemini-2.5-flash-lite");
   });
 
   it("does not change when the agent is already on the cheapest model", () => {
-    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-haiku-4-5")).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "anthropic", "claude-haiku-4-5")).toBeNull();
   });
 
   it("Don't change when you don't know the price of the current model", () => {
 
 
-    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-desconhecido")).toBeNull();
-    expect(escolherModeloEconomico(CATALOG, "anthropic", null)).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "anthropic", "claude-desconhecido")).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "anthropic", null)).toBeNull();
   });
 
   it("respects the organization's enabled models", () => {
     expect(
-      escolherModeloEconomico(CATALOG, "anthropic", "claude-opus-5", ["claude-opus-5", "claude-sonnet-5"]),
+      chooseEconomyModel(CATALOG, "anthropic", "claude-opus-5", ["claude-opus-5", "claude-sonnet-5"]),
     ).toBe("claude-sonnet-5");
-    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-sonnet-5", ["claude-sonnet-5"])).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "anthropic", "claude-sonnet-5", ["claude-sonnet-5"])).toBeNull();
   });
 
   it("stays out of provider without curated catalog (routers, custom)", () => {
     const withRouter = [...CATALOG, m("openrouter", "anthropic/claude-haiku-4-5", 100, 500)];
-    expect(escolherModeloEconomico(withRouter, "openrouter", "anthropic/claude-sonnet-5")).toBeNull();
+    expect(chooseEconomyModel(withRouter, "openrouter", "anthropic/claude-sonnet-5")).toBeNull();
   });
 });
 
-const economic = (provider: string, current: string | null) => escolherModeloEconomico(CATALOG, provider, current);
+const economic = (provider: string, current: string | null) => chooseEconomyModel(CATALOG, provider, current);
 
-const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
+const entry = (over: Partial<DecisionInput> = {}): DecisionInput => ({
   pontoId: "stage_classifier",
   binding: null,
   agentePublicado: { provider: "anthropic", credentialId: "cred-anthropic", model: "claude-sonnet-5" },
@@ -95,7 +95,7 @@ const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
 
 describe("precedence with the economic step", () => {
   it("legacy classifier goes to the economic one, with the SAME credential and the inherited one as a backup", () => {
-    const d = decidirBinding(entry());
+    const d = decideBinding(entry());
     expect(d).toMatchObject({
       provider: "anthropic",
       modelId: "claude-haiku-4-5",
@@ -106,13 +106,13 @@ describe("precedence with the economic step", () => {
   });
 
   it("also applies to the organization's standard (point without lending agent)", () => {
-    const d = decidirBinding(entry({ agentePublicado: null }));
+    const d = decideBinding(entry({ agentePublicado: null }));
     expect(d.modelId).toBe("claude-haiku-4-5");
     expect(d.reserva).toEqual({ modelId: "claude-sonnet-5", origem: "padrao_da_organizacao" });
   });
 
   it("binding beats economic", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         binding: {
           purpose: "stage_classifier",
@@ -129,7 +129,7 @@ describe("precedence with the economic step", () => {
   });
 
   it("ambient knob beats the economical one", () => {
-    const d = decidirBinding(entry({ agentePublicado: null, modeloDeAmbiente: "claude-sonnet-5" }));
+    const d = decideBinding(entry({ agentePublicado: null, modeloDeAmbiente: "claude-sonnet-5" }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("variavel_de_ambiente");
   });
@@ -146,20 +146,20 @@ describe("precedence with the economic step", () => {
       "followup_decide_timing",
       "flow_validate",
     ]) {
-      const d = decidirBinding(entry({ pontoId: pointId }));
+      const d = decideBinding(entry({ pontoId: pointId }));
       expect(d.modelId, pointId).toBe("claude-sonnet-5");
       expect(d.reserva, pointId).toBeUndefined();
     }
   });
 
   it("Posted agent points are never redeemed", () => {
-    const d = decidirBinding(entry({ pontoId: "agent_turn" }));
+    const d = decideBinding(entry({ pontoId: "agent_turn" }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("agente_publicado");
   });
 
   it("without catalog (economicoDoProvedor absent) the rule is as before", () => {
-    const d = decidirBinding(entry({ economicoDoProvedor: undefined }));
+    const d = decideBinding(entry({ economicoDoProvedor: undefined }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("herdado_de_quem_chamou");
   });
@@ -169,7 +169,7 @@ describe("precedence with the economic step", () => {
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function poolFalse(opts: { catalogo?: ModeloDoCatalogoEconomico[]; erroNoCatalogo?: boolean } = {}) {
+function poolFalse(opts: { catalogo?: EconomyCatalogModel[]; erroNoCatalogo?: boolean } = {}) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {

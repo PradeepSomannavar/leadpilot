@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
   jev: vi.fn(() => ({ estado: Promise.resolve('desligada'), escolha: Promise.resolve(null), observar: vi.fn() })),
 }));
-vi.mock('@/lib/ai/decisao/roteador', () => ({ consultarJevNoRoteador: mocks.jev }));
+vi.mock('@/lib/ai/decisao/roteador', () => ({ consultJevInRouter: mocks.jev }));
 vi.mock('@/lib/agent-engine/agent/router-config', () => ({ loadActiveRouter: mocks.router }));
 vi.mock('@/lib/agent-engine/agent/intent-classifier', () => ({ classifyIntent: mocks.classify }));
 vi.mock('@/lib/agent-engine/agent/agent-config', () => ({
@@ -34,7 +34,7 @@ vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
   readOrganizationLayers: vi.fn(async () => ({})), isLayerEnabled: vi.fn(() => false),
 }));
 vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
-vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: mocks.elegibilidade }));
+vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decideConversationEligibility: mocks.elegibilidade }));
 
 
 vi.mock('@/lib/agent-engine/agent/turno-ja-respondido', () => ({

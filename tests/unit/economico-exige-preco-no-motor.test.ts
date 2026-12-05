@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  EXPLICACAO_DA_ORIGEM,
-  escolherModeloEconomico,
-  type ModeloDoCatalogoEconomico,
+  SOURCE_EXPLANATION,
+  chooseEconomyModel,
+  type EconomyCatalogModel,
 } from "@/lib/ai/pontos/resolver";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
@@ -36,7 +36,7 @@ import { GET } from "@/app/api/v1/ai/providers/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const m = (model_id: string, input: number, output: number): ModeloDoCatalogoEconomico => ({
+const m = (model_id: string, input: number, output: number): EconomyCatalogModel => ({
   provider: "openai",
   model_id,
   input_price_per_million_cents: input,
@@ -64,14 +64,14 @@ it("premise: the engine charges the ground and does not charge the gpt-5-mini", 
 
 describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("Don’t choose a candidate without a price on the engine when the current one has one — stay with the one from before", () => {
-    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, hasEnginePrice)).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, hasEnginePrice)).toBeNull();
   });
 
   it("choose the cheapest AMONG those charged by the engine, even if there is a cheaper one with no price", () => {
 
     const withFantasma = [...CATALOG, m("gpt-fantasma", 10, 40)];
     expect(
-      escolherModeloEconomico(
+      chooseEconomyModel(
         withFantasma,
         "openai",
         "gpt-5.6-terra",
@@ -84,7 +84,7 @@ describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("current no price on the engine: the restriction does not apply (the cost was already null)", () => {
     const withCurrentWithoutPrice = [...CATALOG, m("gpt-5-sem-tabela", 300, 1500)];
     expect(
-      escolherModeloEconomico(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], hasEnginePrice),
+      chooseEconomyModel(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], hasEnginePrice),
     ).toBe("gpt-5-mini");
   });
 });
@@ -149,7 +149,7 @@ describe("screen and seam agree", () => {
 describe("the economic error line only states what is already true when recorded", () => {
 
 
-  const text = EXPLICACAO_DA_ORIGEM.economico_coberto_pela_reserva;
+  const text = SOURCE_EXPLANATION.economico_coberto_pela_reserva;
 
   it("does not promise the outcome of the reservation", () => {
     expect(text).not.toMatch(/nada se perdeu/i);

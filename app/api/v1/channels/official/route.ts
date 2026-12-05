@@ -26,7 +26,7 @@ import {
 } from "@/lib/channels/meta/webhook-da-sessao";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -259,7 +259,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       .insert({
         ...row,
         webhook_secret_encrypted: encrypted,
-        metadata: metadataInicialDoCanal(),
+        metadata: initialChannelMetadata(),
       })
       .select("id, webhook_path_token")
       .maybeSingle();

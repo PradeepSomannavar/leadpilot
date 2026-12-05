@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { anonymize, detectResidualPii, padroesDePii } from "@/lib/ai/anonymize";
+import { anonymize, detectResidualPii, piiPatterns } from "@/lib/ai/anonymize";
 import {
   citacaoDaLei,
   isValidNif,
@@ -114,12 +114,12 @@ describe("profile of Portugal (issue #1946)", () => {
   });
 
   it("padroesDePii declares telephone number, IBAN, NIF and postal code", () => {
-    const types = padroesDePii([perfilDoPais("PT")]).map((p) => p.tipo);
+    const types = piiPatterns([perfilDoPais("PT")]).map((p) => p.tipo);
     expect(types).toEqual(["telefonePT", "iban", "nif", "codigoPostal", "email", "phone"]);
   });
 
   it("the anonymizer writes the Portuguese NIF and postal code", () => {
-    const patterns = padroesDePii([perfilDoPais("PT")]);
+    const patterns = piiPatterns([perfilDoPais("PT")]);
     const textTurvo = anonymize("o NIF é 123456789 e mora no 1234-567", patterns);
     expect(textTurvo.anonymized).toContain("[NIF]");
     expect(textTurvo.anonymized).toContain("[CODIGO_POSTAL]");
@@ -128,7 +128,7 @@ describe("profile of Portugal (issue #1946)", () => {
   });
 
   it("the mask covers the forms that AT accepts, the IBAN and +351 (#2345)", () => {
-    const patterns = padroesDePii([perfilDoPais("PT")]);
+    const patterns = piiPatterns([perfilDoPais("PT")]);
     const text =
       "NIF PT123456789 e 123 456 789; IBAN PT50 0002 0123 1234 5678 9015 4; postal 1234 567; zap +351 912 345 678";
     const r = anonymize(text, patterns);
@@ -145,7 +145,7 @@ describe("profile of Portugal (issue #1946)", () => {
   });
 
   it("+351 is not eaten by the NIF: the phone comes first in the list (#2345)", () => {
-    const patterns = padroesDePii([perfilDoPais("PT")]);
+    const patterns = piiPatterns([perfilDoPais("PT")]);
     const r = anonymize("zap +351 912 345 678", patterns);
     expect(r.anonymized).toBe("zap [TELEFONE]");
   });
@@ -153,7 +153,7 @@ describe("profile of Portugal (issue #1946)", () => {
   it("the Brazilian CPF is NOT confused with the Portuguese NIF", () => {
 
 
-    const patterns = padroesDePii([perfilDoPais("PT")]);
+    const patterns = piiPatterns([perfilDoPais("PT")]);
     const text = anonymize("CPF 52998224725 por aqui", patterns);
     expect(text.hits.some((h) => h.type === "nif")).toBe(false);
     expect(detectResidualPii("52998224725", patterns)).not.toBe("nif");

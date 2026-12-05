@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { decidirElegibilidadeDaConversaViaSupabase } from "./consulta-supabase";
+import { decideConversationEligibilityViaSupabase } from "./consulta-supabase";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
@@ -30,7 +30,7 @@ function row(over: Record<string, unknown> = {}) {
 
 describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   it("an open channel without ai_gate allows even without authorization", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(adminStub({ data: row(), error: null }), {
+    const d = await decideConversationEligibilityViaSupabase(adminStub({ data: row(), error: null }), {
       organizationId: ORG,
       conversationId: CONV,
       agora: NOW,
@@ -47,7 +47,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("allowlist channel + UNAUTHORIZED contact does NOT allow (bloqueioPorAllowlist)", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({ channel_sessions: { metadata: { ai_gate: "allowlist" } } }),
         error: null,
@@ -58,7 +58,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("allowlist channel + authorization within the window allows", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({
           channel_sessions: { metadata: { ai_gate: "allowlist" } },
@@ -76,7 +76,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("allowlist channel + expired authorization does NOT allow (bloqueioPorAllowlist)", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({
           channel_sessions: { metadata: { ai_gate: "allowlist" } },
@@ -94,7 +94,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("bot_silenced_until='infinity' (handoff/manual pause) does NOT allow and is NOT bloqueioPorAllowlist", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({ data: row({ bot_silenced_until: "infinity" }), error: null }),
       { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
     );
@@ -102,7 +102,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("contact force_human does NOT allow on any channel", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({ contacts: { force_human: true, ai_authorized_at: null, phone_number: null } }),
         error: null,
@@ -118,7 +118,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
       ai_gate_mode: "pre_go_live",
       ai_test_phone_numbers: ["+5585987654321"],
     };
-    const allowed = await decidirElegibilidadeDaConversaViaSupabase(
+    const allowed = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({
           channel_sessions: { metadata },
@@ -132,7 +132,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
       }),
       { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
     );
-    const blocked = await decidirElegibilidadeDaConversaViaSupabase(
+    const blocked = await decideConversationEligibilityViaSupabase(
       adminStub({
         data: row({
           channel_sessions: { metadata },
@@ -152,7 +152,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("suspended org does NOT allow, with org_nao_operante", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({ data: row({ organizations: { status: "suspended" } }), error: null }),
       { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
     );
@@ -165,7 +165,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("missing org embed does NOT allow (fail-closed)", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({ data: row({ organizations: null }), error: null }),
       { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
     );
@@ -173,7 +173,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("human owner + AI-with-owner mode also allows transport (#3967)", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(
+    const d = await decideConversationEligibilityViaSupabase(
       adminStub({ data: row({ assignee_kind: "user", metadata: { ai_com_dono: true } }), error: null }),
       { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
     );
@@ -181,7 +181,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
   });
 
   it("nonexistent conversation → null", async () => {
-    const d = await decidirElegibilidadeDaConversaViaSupabase(adminStub({ data: null, error: null }), {
+    const d = await decideConversationEligibilityViaSupabase(adminStub({ data: null, error: null }), {
       organizationId: ORG,
       conversationId: CONV,
       agora: NOW,
@@ -192,7 +192,7 @@ describe("decidirElegibilidadeDaConversaViaSupabase", () => {
 
   it("database error THROWS (fail-closed: caller treats as do not reply)", async () => {
     await expect(
-      decidirElegibilidadeDaConversaViaSupabase(
+      decideConversationEligibilityViaSupabase(
         adminStub({ data: null, error: { message: "column contacts.ai_authorized_at does not exist" } }),
         { organizationId: ORG, conversationId: CONV, agora: NOW, ttlMs: TTL },
       ),

@@ -16,8 +16,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { renameAgentAction } from "../_actions";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
 } from "@/lib/ai/agents/nome-repetido";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import { useRecarregarListaDeAgentes } from "@/hooks/ai/useAgents";
@@ -52,8 +52,8 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
         toast.success(t("Renamed."));
         onOpenChange(false);
         await reloadList();
-      } else if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-        setNameError(t(NOME_DE_AGENTE_EM_USO));
+      } else if (res.error === AGENT_NAME_IN_USE_CODE) {
+        setNameError(t(AGENT_NAME_IN_USE));
       } else {
         toast.error(res.message ?? `${t("Error")}: ${res.error}`);
       }

@@ -1,5 +1,5 @@
 import { assertProspectingDelivery } from "@/lib/prospecting/guard";
-import { assertAgentOperationSupabase, mesmaOperacao } from "@/lib/ai/agents/operation";
+import { assertAgentOperationSupabase, sameOperation } from "@/lib/ai/agents/operation";
 import {
   assertApprovedReplySupabase,
   recordApprovedReplyReceiptSupabase,
@@ -23,7 +23,7 @@ import { logger } from "@/lib/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -921,7 +921,7 @@ export async function sendMessageHandler(
 
   // Re-read at the sink: the operator may have closed the channel while the model
   // was generating the response. Human sending doesn't go through this AI restriction.
-  const currentAccess = ctx.actor.type === "user" ? null : await decidirPreGoLiveDoCanalViaSupabase(supabase, {
+  const currentAccess = ctx.actor.type === "user" ? null : await decideChannelPreGoLiveViaSupabase(supabase, {
     organizationId: ctx.organization_id,
     channelSessionId: c.channel_session_id,
     contactPhoneNumber: c.contacts?.phone_number ?? "",
@@ -1004,7 +1004,7 @@ export async function sendMessageHandler(
       // Each cut's `guardServiceEffect` re-reads the boundary and operation through pg
       // for the execution scope.
       const boundaryAlreadyChecked = hasSameBoundary(currentExecutionBoundary(), ctx.serviceBoundary ?? null);
-      const operationAlreadyChecked = mesmaOperacao(currentExecutionAgentOperation(), ctx.agentOperation);
+      const operationAlreadyChecked = sameOperation(currentExecutionAgentOperation(), ctx.agentOperation);
       const checkBoundary = async () => {
         await guardServiceEffect();
         await guardCalendarEffect();

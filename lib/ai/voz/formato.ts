@@ -1,33 +1,33 @@
 
 import { VOICE_MIME } from "@/lib/messaging/media/voice-transcode";
 
-export type FormatoDaVoz = "mp3" | "ogg_opus";
+export type VoiceFormat = "mp3" | "ogg_opus";
 
 
-export const SAIDA_OPUS_DA_ELEVENLABS = "opus_48000_32";
+export const ELEVENLABS_OPUS_OUTPUT = "opus_48000_32";
 
 
-export const MIME_DA_NOTA_DE_VOZ_OPUS = VOICE_MIME;
+export const OPUS_VOICE_NOTE_MIME = VOICE_MIME;
 
 
-export function formatoDaVozParaCanal(
+export function voiceFormatForChannel(
   voiceNote: "server-convert" | "opus-only" | "none",
-): FormatoDaVoz | null {
+): VoiceFormat | null {
   if (voiceNote === "none") return null;
   return voiceNote === "opus-only" ? "ogg_opus" : "mp3";
 }
 
 
-export function extensaoDoFormato(format: FormatoDaVoz): "ogg" | "mp3" {
+export function formatExtension(format: VoiceFormat): "ogg" | "mp3" {
   return format === "ogg_opus" ? "ogg" : "mp3";
 }
 
 
-export function mimeDoCaminhoDeVoz(path: string): string {
-  return path.toLowerCase().endsWith(".ogg") ? MIME_DA_NOTA_DE_VOZ_OPUS : "audio/mpeg";
+export function mimeFromVoicePath(path: string): string {
+  return path.toLowerCase().endsWith(".ogg") ? OPUS_VOICE_NOTE_MIME : "audio/mpeg";
 }
 
 
-export function ehContainerOgg(audio: Buffer): boolean {
+export function isOggContainer(audio: Buffer): boolean {
   return audio.length >= 4 && audio.subarray(0, 4).toString("latin1") === "OggS";
 }

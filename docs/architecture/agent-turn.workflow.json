@@ -385,7 +385,7 @@
       "type": "backend",
       "label": "Comprovantes da agenda",
       "sublabel": "recibo do turno ou reserva confirmada atual, por org/contato; sem bypass",
-      "tag": "conferirRecibosDeAgendamento"
+      "tag": "checkSchedulingReceipts"
     },
     {
       "id": "bloqueioProvedor",

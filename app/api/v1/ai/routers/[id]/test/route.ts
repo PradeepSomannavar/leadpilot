@@ -17,7 +17,7 @@ import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent, type IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
 import { verdictDestination, trustedRouterVerdict } from "@/lib/agent-engine/agent/resolve-turn-agent";
-import { consultarJevNoRoteador, registrarRoteadorDoJev } from "@/lib/ai/decisao/roteador";
+import { consultJevInRouter, recordJevRouter } from "@/lib/ai/decisao/roteador";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const llmCfg = llmEdgeConfigFromEnv(env);
   const log = createLogger();
 
-  const jev = consultarJevNoRoteador(pool, {
+  const jev = consultJevInRouter(pool, {
     organizationId,
     mensagem: parsed.data.message,
     membros: loaded.members,
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const aiConsulted = !independent || !jevTrusted;
   const verdict = comparison !== null ? await comparison : aiConsulted ? await classify() : null;
   if (jevChoice !== null) {
-    await registrarRoteadorDoJev(pool, {
+    await recordJevRouter(pool, {
       organizationId,
       contactId: null,
       jobId: null,

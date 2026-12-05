@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { moverRoteadorParaNumero } from "./mover-roteador-de-numero";
+import { moveRouterToNumber } from "./mover-roteador-de-numero";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ROUTER = "22222222-2222-4222-8222-222222222222";
@@ -112,7 +112,7 @@ function mockDatabase(initial: Partial<State> = {}) {
 }
 
 function move(db: unknown, toValue: string = NEW_NUMBER) {
-  return moverRoteadorParaNumero(db as never, {
+  return moveRouterToNumber(db as never, {
     organizationId: ORG,
     routerId: ROUTER,
     novoChannelSessionId: toValue,

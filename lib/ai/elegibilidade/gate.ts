@@ -1,26 +1,26 @@
 
 import {
   AI_GATE_PRE_GO_LIVE,
-  lerNumerosDeTeste,
-  numeroPodeTestar,
+  readTestNumbers,
+  canNumberTest,
 } from "./pre-go-live";
 import { isInternalContact } from "@/lib/contacts/tags-internas";
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 import { ehOperante } from "@/lib/organizacao/operante";
 import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 
-import { donoHumanoVetaIA, lerModoIaComDono } from "./ia-com-dono";
+import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "./ia-com-dono";
 
 
 export const AI_GATE_MODES = ["open", "allowlist"] as const;
 export type AiGateMode = (typeof AI_GATE_MODES)[number];
 
 
-export function lerModoDoGate(raw: unknown): AiGateMode {
+export function readGateMode(raw: unknown): AiGateMode {
   return raw === "allowlist" ? "allowlist" : "open";
 }
 
-export interface EstadoDeElegibilidade {
+export interface EligibilityState {
   /**
    * `organizations.status` da conversa. Organização não operante (suspensa,
    * redigida, arquivada ou status que ainda não existe) vence todos os vetos …
@@ -62,7 +62,7 @@ export interface EstadoDeElegibilidade {
   ttlMs: number;
 }
 
-export type MotivoDeElegibilidade =
+export type EligibilityReason =
   | "org_nao_operante"
   | "canal_desativado"
   | "gate_aberto"
@@ -77,15 +77,15 @@ export type MotivoDeElegibilidade =
   | "autorizacao_expirada"
   | "autorizado";
 
-export interface DecisaoDeElegibilidade {
+export interface EligibilityDecision {
   permite: boolean;
-  motivo: MotivoDeElegibilidade;
+  motivo: EligibilityReason;
 
   bloqueioPorAllowlist: boolean;
 }
 
 
-export type DecisaoDaConversa = DecisaoDeElegibilidade & { contatoDaEquipe: boolean };
+export type ConversationDecision = EligibilityDecision & { contatoDaEquipe: boolean };
 
 function silencedNow(until: Date | number | null, now: Date): boolean {
   if (until === null) return false;
@@ -94,7 +94,7 @@ function silencedNow(until: Date | number | null, now: Date): boolean {
 }
 
 
-export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibilidade {
+export function decideEligibility(e: EligibilityState): EligibilityDecision {
   if (!ehOperante(e.orgStatus)) {
     return { permite: false, motivo: "org_nao_operante", bloqueioPorAllowlist: false };
   }
@@ -112,7 +112,7 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
   if (silencedNow(e.botSilencedUntil, e.agora)) {
     return { permite: false, motivo: "conversa_silenciada", bloqueioPorAllowlist: false };
   }
-  if (donoHumanoVetaIA(e)) {
+  if (doesHumanOwnerBlockAi(e)) {
     return { permite: false, motivo: "conversa_de_humano", bloqueioPorAllowlist: false };
   }
 
@@ -147,7 +147,7 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
 export const AI_ALLOWLIST_TTL_DAYS_DEFAULT = 21;
 
 
-export function ttlDaAutorizacaoMs(env: Record<string, string | undefined>): number {
+export function authorizationTtlMs(env: Record<string, string | undefined>): number {
   const raw = env.AI_ALLOWLIST_TTL_DAYS;
   const days = raw !== undefined && raw !== "" ? Number(raw) : NaN;
   const effective = Number.isFinite(days) && days > 0 ? days : AI_ALLOWLIST_TTL_DAYS_DEFAULT;
@@ -155,7 +155,7 @@ export function ttlDaAutorizacaoMs(env: Record<string, string | undefined>): num
 }
 
 
-export function normalizarInstante(v: Date | string | number | null | undefined): Date | number | null {
+export function normalizeTimestamp(v: Date | string | number | null | undefined): Date | number | null {
   if (v === null || v === undefined) return null;
   if (v instanceof Date) return v;
   if (typeof v === "number") return v;
@@ -166,7 +166,7 @@ export function normalizarInstante(v: Date | string | number | null | undefined)
 }
 
 
-export function montarEstadoDeElegibilidade(raw: {
+export function buildEligibilityState(raw: {
   aiGate: unknown;
 
   orgStatus: string | null | undefined;
@@ -189,11 +189,11 @@ export function montarEstadoDeElegibilidade(raw: {
   aiAuthorizedAt: Date | string | null | undefined;
   agora: Date;
   ttlMs: number;
-}): EstadoDeElegibilidade {
-  const authorizedAt = normalizarInstante(raw.aiAuthorizedAt);
-  const mode = lerModoDoGate(raw.aiGate);
+}): EligibilityState {
+  const authorizedAt = normalizeTimestamp(raw.aiAuthorizedAt);
+  const mode = readGateMode(raw.aiGate);
   const preGoLive = mode === "allowlist" && raw.aiGateMode === AI_GATE_PRE_GO_LIVE;
-  const testNumbers = lerNumerosDeTeste({ ai_test_phone_numbers: raw.aiTestPhoneNumbers });
+  const testNumbers = readTestNumbers({ ai_test_phone_numbers: raw.aiTestPhoneNumbers });
   return {
     orgStatus: raw.orgStatus ?? null,
     canalDesativado: raw.canalDesativado === true,
@@ -202,13 +202,13 @@ export function montarEstadoDeElegibilidade(raw: {
     contatoInterno: isInternalContact(raw.contactTags, tagsInternasDaOrg(raw.orgSettings)),
     contatoDaEquipe: isTeamContact(raw.contactTags, tagsDaEquipeDaOrg(raw.orgSettings)),
     aiOptOut: raw.aiOptOut === true,
-    botSilencedUntil: normalizarInstante(raw.botSilencedUntil),
+    botSilencedUntil: normalizeTimestamp(raw.botSilencedUntil),
     assigneeKind: raw.assigneeKind,
-    iaComDono: lerModoIaComDono(raw.metadataDaConversa),
+    iaComDono: readAiWithOwnerMode(raw.metadataDaConversa),
     aiAuthorizedAt: authorizedAt instanceof Date ? authorizedAt : null,
     preGoLiveAtivo: preGoLive,
     numeroDeTesteAutorizado:
-      preGoLive && numeroPodeTestar(raw.contactPhoneNumber, testNumbers),
+      preGoLive && canNumberTest(raw.contactPhoneNumber, testNumbers),
     agora: raw.agora,
     ttlMs: raw.ttlMs,
   };

@@ -1,5 +1,5 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import { outputBranding } from "@/lib/branding/saida";
 import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -178,7 +178,7 @@ async function handleNoticeThatRequestsPeople(row: EventRow): Promise<HandlerRes
       row.organization_id,
       notice.etapa.leadId,
       { ampla: notice.payload, daCarteira: notice.etapa.daCarteira, semValor: notice.etapa.semValor },
-      notice.para.papelMinimo ?? PAPEL_MINIMO_DA_CENTRAL,
+      notice.para.papelMinimo ?? INBOX_MINIMUM_ROLE,
     );
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
   }

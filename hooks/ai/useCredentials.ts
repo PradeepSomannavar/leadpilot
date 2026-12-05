@@ -2,17 +2,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { PROVEDORES, ProvedorComChave } from "@/lib/ai/pontos/provedores";
-import type { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import type { CONVERSATION_PROVIDERS, ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import type { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 
-export type Provider = (typeof PROVEDORES)[number]["id"];
+export type Provider = (typeof CONVERSATION_PROVIDERS)[number]["id"];
 
-export type ServiceProvider = (typeof PROVEDORES_DE_SERVICO)[number]["id"];
+export type ServiceProvider = (typeof SERVICE_PROVIDERS)[number]["id"];
 
 export interface CredentialRow {
   id: string;
   organization_id: string;
-  provider: ProvedorComChave | ServiceProvider;
+  provider: ProviderWithKey | ServiceProvider;
   label: string;
   api_key_last4: string;
   validated_at: string | null;

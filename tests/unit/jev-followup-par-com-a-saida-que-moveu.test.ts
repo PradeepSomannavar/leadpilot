@@ -14,7 +14,7 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", async (original) => ({
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({ runModelCall }));
 
 vi.mock("@/lib/ai/decisao/followup", () => ({
-  consultarJevNoFollowup: () => ({ escolha: Promise.resolve(null), observar: observe }),
+  consultJevInFollowup: () => ({ escolha: Promise.resolve(null), observar: observe }),
 }));
 
 const ORG = "org-1";

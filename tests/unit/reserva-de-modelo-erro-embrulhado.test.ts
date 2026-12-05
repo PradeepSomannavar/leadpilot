@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { APICallError, RetryError } from "ai";
 
 import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { decidirQuedaDoModeloDeReserva } from "@/lib/ai/pontos/reserva-da-assinatura";
+import { decideModelFallbackFailover } from "@/lib/ai/pontos/reserva-da-assinatura";
 
 const RESERVE = { provider: "deepseek", model: "deepseek-chat" };
 
@@ -54,13 +54,13 @@ describe("the reservation takes over with the error wrapped", () => {
     [503, "Service Unavailable", "falha_do_provedor"],
   ] as const)("%i wrapped ⇒ drops to reserve (%s)", (statusCode, message, reason) => {
     const { http_status: status, error_message: detail } = normalizeError(embrulhada(statusCode, message));
-    const decision = decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false });
+    const decision = decideModelFallbackFailover({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false });
     expect(decision).not.toBeNull();
     expect(decision?.motivo).toBe(reason);
   });
 
   it("400 wrapped (malformed order) does not fall", () => {
     const { http_status: status, error_message: detail } = normalizeError(embrulhada(400, "Bad Request"));
-    expect(decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false })).toBeNull();
+    expect(decideModelFallbackFailover({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false })).toBeNull();
   });
 });

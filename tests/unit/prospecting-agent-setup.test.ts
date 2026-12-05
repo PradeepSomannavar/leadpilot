@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
   catalogoDaConta: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
 }));
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
-  listarModelosDaAssinaturaOuVazio: mocks.catalogoDaConta,
+  listSubscriptionModelsOrEmpty: mocks.catalogoDaConta,
 }));
 vi.mock("@/lib/ai/agents/publish", () => ({ publishAgentVersion: mocks.publish }));
 vi.mock("@/lib/ai/agents/create-draft", () => ({ createMcpAgentDraft: mocks.create }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/ai/runtime/agent", () => ({ chaveDePlataforma: mocks.platform }));
+vi.mock("@/lib/ai/runtime/agent", () => ({ platformKey: mocks.platform }));
 vi.mock("@/lib/ai/agents/capacidades-padrao", () => ({
-  capacidadesPadraoDoOnboarding: () => [
+  defaultOnboardingCapabilities: () => [
     "crm_get_lead",
     "crm_list_leads",
     "crm_list_pipelines",

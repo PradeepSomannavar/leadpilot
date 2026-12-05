@@ -2,11 +2,11 @@
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { PROVEDOR_POR_ASSINATURA, type ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
 
 export interface LoadedCredential {
   apiKey: string;
-  provider: ProvedorComChave;
+  provider: ProviderWithKey;
   label: string;
 
   baseUrl: string | null;
@@ -29,7 +29,7 @@ export class CredentialUnavailableError extends Error {
 interface CredentialRow {
   id: string;
   organization_id: string;
-  provider: ProvedorComChave;
+  provider: ProviderWithKey;
   label: string;
   api_key_encrypted: unknown;
   api_key_iv: unknown;
@@ -66,7 +66,7 @@ export async function loadCredential(
   }
   // O RAMO DO LOGIN POR ASSINATURA (#1672, item 9): esta linha guarda um PAR
   // DE TOKENOS, não uma chave de API.
-  if (data.provider === PROVEDOR_POR_ASSINATURA) {
+  if (data.provider === SUBSCRIPTION_PROVIDER) {
     throw new CredentialUnavailableError(
       "not_found",
       "subscription login credential: outside the generic key path",

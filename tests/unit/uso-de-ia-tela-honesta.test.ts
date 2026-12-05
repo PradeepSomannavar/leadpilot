@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { montarPayloadDeUso, usoDeIaSchema, type UsoDeIaDoBanco } from "@/lib/ai/usage/aggregate";
+import { buildUsagePayload, aiUsageSchema, type DatabaseAiUsage } from "@/lib/ai/usage/aggregate";
 
 const ROUTE = readFileSync("app/api/v1/ai/usage/route.ts", "utf8");
 
@@ -89,7 +89,7 @@ const zero = {
 const range = { from: new Date("2026-09-01T00:00:00Z"), to: new Date("2026-09-03T00:00:00Z") };
 
 describe("montarPayloadDeUso", () => {
-  const use: UsoDeIaDoBanco = {
+  const use: DatabaseAiUsage = {
     totais: {
       ...zero,
       chamadas: 1500,
@@ -117,7 +117,7 @@ describe("montarPayloadDeUso", () => {
   };
 
   it("the most recent day of the period appears with the bank total", () => {
-    const p = montarPayloadDeUso(use, range);
+    const p = buildUsagePayload(use, range);
     expect(p.series.cost_cents).toEqual([
       { day: "2026-09-01", value: 0 },
       { day: "2026-09-02", value: 0 },
@@ -128,7 +128,7 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("separates shift calls and calculates cost per shift and cache rate", () => {
-    const p = montarPayloadDeUso(use, range);
+    const p = buildUsagePayload(use, range);
     expect(p.totals.agent_turns).toBe(40);
     expect(p.totals.avg_cost_per_turn_cents).toBe(5);
     expect(p.totals.cache_hit_rate).toBe(0.6);
@@ -136,7 +136,7 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("cache rate DOES NOT count calls that the provider never stores (#4362)", () => {
-    const p = montarPayloadDeUso(
+    const p = buildUsagePayload(
       {
         ...use,
         totais: {
@@ -163,7 +163,7 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("without cacheable call in the period the rate is 0, not a division by zero", () => {
-    const p = montarPayloadDeUso(
+    const p = buildUsagePayload(
       {
         ...use,
         totais: {
@@ -182,7 +182,7 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("migration and ruler in TypeScript cut by the SAME number", () => {
-    const inRule = /MIN_TOKENS_DE_ENTRADA_PARA_CACHE = (\d+)/.exec(RULE)?.[1];
+    const inRule = /MIN_INPUT_TOKENS_FOR_CACHE = (\d+)/.exec(RULE)?.[1];
     expect(inRule).toBe("1024");
     expect(MIGRATION).toContain(`input_tokens >= ${inRule}`);
     expect(MIGRATION, "os três campos do recorte saíram do agregado").toContain("input_tokens_cacheaveis");
@@ -191,18 +191,18 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("the pass rate uses all inbounds for the period", () => {
-    const p = montarPayloadDeUso(use, range);
+    const p = buildUsagePayload(use, range);
     expect(p.totals.handoff_rate).toBe(0.075);
     expect(p.series.handoff_rate.map((d) => d.value)).toEqual([0, 0, 0.1]);
   });
 
   it("without a shift, the cost per shift is zero — never an invented zero", () => {
-    const p = montarPayloadDeUso({ ...use, totais: { ...use.totais, turnos: 0 } }, range);
+    const p = buildUsagePayload({ ...use, totais: { ...use.totais, turnos: 0 } }, range);
     expect(p.totals.avg_cost_per_turn_cents).toBeNull();
   });
 
   it("a number arriving as text is converted, not rejected", () => {
     const raw = { ...use, totais: { ...use.totais, custo_cents: "300.5" } };
-    expect(usoDeIaSchema.parse(raw).totais.custo_cents).toBe(300.5);
+    expect(aiUsageSchema.parse(raw).totais.custo_cents).toBe(300.5);
   });
 });

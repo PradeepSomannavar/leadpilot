@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  conferirRecibosDeAgendamento,
-  extrairRecibosDeAgendamento,
-  lerAgendaDaRevisao,
-  lerReservasConfirmadasDoContato,
-  MAXIMO_DE_RESERVAS_NA_REVISAO,
-  type ReciboDeAgendamento,
+  checkSchedulingReceipts,
+  extractSchedulingReceipts,
+  readReviewCalendar,
+  readContactConfirmedBookings,
+  MAX_BOOKINGS_IN_REVIEW,
+  type SchedulingReceipt,
 } from "./recibos-de-agendamento";
-import { criarEfeitoDasEscrituras } from "./efeito-das-escritas";
+import { createWriteEffect } from "./efeito-das-escritas";
 import {
   memoizeByCandidate,
   guardSchedulingReview,
@@ -18,7 +18,7 @@ const org = "22222222-2222-4222-8222-222222222222";
 const contact = "33333333-3333-4333-8333-333333333333";
 const type = "44444444-4444-4444-8444-444444444444";
 const other = "55555555-5555-4555-8555-555555555555";
-const receipt: ReciboDeAgendamento = {
+const receipt: SchedulingReceipt = {
   id: "11111111-1111-4111-8111-111111111111",
   status: "confirmed",
   revision: 1,
@@ -52,7 +52,7 @@ function database(rows: unknown[] | null, error: unknown = null) {
 
 async function check(rows: unknown[] | null, error: unknown = null) {
   const db = database(rows, error);
-  const evidenceItems = await conferirRecibosDeAgendamento(
+  const evidenceItems = await checkSchedulingReceipts(
     db as never,
     { organizationId: org, contactId: contact },
     [receipt],
@@ -62,7 +62,7 @@ async function check(rows: unknown[] | null, error: unknown = null) {
 
 describe("current receipt verification without repeating writes", () => {
   it("unconditionally vetoes an in-flight approval if an identical mutation/restore occurs during model execution", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     effects.registrarRecibosDeAgendamento(effects.iniciarAgendamento(), {
       marcado: true,
       compromisso: receipt,
@@ -92,7 +92,7 @@ describe("current receipt verification without repeating writes", () => {
   });
 
   it("without mutation during the helper call, retains the verdict", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const verdict = {
       isPromise: false,
       suspectPhrase: null,
@@ -108,7 +108,7 @@ describe("current receipt verification without repeating writes", () => {
   });
 
   it("in-flight mutation also returns veto when the helper fails; without mutation retains the original error", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const helper = Promise.withResolvers<PromiseClassification>();
     const review = guardSchedulingReview(
       () => helper.promise,
@@ -123,7 +123,7 @@ describe("current receipt verification without repeating writes", () => {
   });
 
   it("a parallel mutation does not veto a neutral message reviewed without an operational receipt", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const helper = Promise.withResolvers<PromiseClassification>();
     const review = guardSchedulingReview(
       () => helper.promise,
@@ -141,7 +141,7 @@ describe("current receipt verification without repeating writes", () => {
     await expect(pending).resolves.toMatchObject({ isPromise: false });
   });
   it("a reservation discovered mid-review enables in-flight mutation protection", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const helper = Promise.withResolvers<PromiseClassification>();
     let hasProof = false;
     const review = guardSchedulingReview(
@@ -221,7 +221,7 @@ describe("current receipt verification without repeating writes", () => {
     ["2026-12-10T12:00:00-03:00", true], // 15h em UTC: o texto parece antes, o instante é depois
   ])("a receipt is valid only if it ends after starting: %s", (ends_at, applies) => {
     const appointment = { ...receipt, ends_at };
-    expect(extrairRecibosDeAgendamento({ marcado: true, compromisso: appointment })).toEqual(
+    expect(extractSchedulingReceipts({ marcado: true, compromisso: appointment })).toEqual(
       applies ? [appointment] : [],
     );
   });
@@ -245,14 +245,14 @@ describe("current receipt verification without repeating writes", () => {
   it("without a turn receipt or trusted contact, does not query the calendar", async () => {
     const db = database([row]);
     expect(
-      await conferirRecibosDeAgendamento(
+      await checkSchedulingReceipts(
         db as never,
         { organizationId: org, contactId: contact },
         [],
       ),
     ).toEqual([]);
     expect(
-      await conferirRecibosDeAgendamento(db as never, { organizationId: org, contactId: null }, [
+      await checkSchedulingReceipts(db as never, { organizationId: org, contactId: null }, [
         receipt,
       ]),
     ).toEqual([]);
@@ -267,7 +267,7 @@ describe("current receipt verification without repeating writes", () => {
     const turn = { recibos: [], geracaoDaAgenda: 0, temEvidenciaComercial: true, agora: now };
 
     it("a row from another organization or contact proves nothing even if the query returns it", async () => {
-      const r = await lerReservasConfirmadasDoContato(
+      const r = await readContactConfirmedBookings(
         pool([
           { ...poolRow, organization_id: other },
           { ...poolRow, contact_id: other },
@@ -284,17 +284,17 @@ describe("current receipt verification without repeating writes", () => {
 
     it("warns that the list reached its cap without treating the signal row as a receipt", async () => {
       const rows = (n: number) => Array.from({ length: n }, () => poolRow);
-      const r = await lerReservasConfirmadasDoContato(
-        pool(rows(MAXIMO_DE_RESERVAS_NA_REVISAO + 1)) as never,
+      const r = await readContactConfirmedBookings(
+        pool(rows(MAX_BOOKINGS_IN_REVIEW + 1)) as never,
         scope,
         now,
       );
-      expect(r.evidencias).toHaveLength(MAXIMO_DE_RESERVAS_NA_REVISAO);
+      expect(r.evidencias).toHaveLength(MAX_BOOKINGS_IN_REVIEW);
       expect(r.parcial).toBe(true);
       expect(
         (
-          await lerReservasConfirmadasDoContato(
-            pool(rows(MAXIMO_DE_RESERVAS_NA_REVISAO)) as never,
+          await readContactConfirmedBookings(
+            pool(rows(MAX_BOOKINGS_IN_REVIEW)) as never,
             scope,
             now,
           )
@@ -305,7 +305,7 @@ describe("current receipt verification without repeating writes", () => {
     it("without a trusted contact, does not query", async () => {
       const db = pool([poolRow]);
       await expect(
-        lerAgendaDaRevisao(database([]) as never, db as never, { ...scope, contactId: null }, turn),
+        readReviewCalendar(database([]) as never, db as never, { ...scope, contactId: null }, turn),
       ).resolves.toEqual({ evidencias: [], parcial: false });
       expect(db.query).not.toHaveBeenCalled();
     });
@@ -313,14 +313,14 @@ describe("current receipt verification without repeating writes", () => {
     it("with commercial evidence and no calendar changes in the turn, reads the booking", async () => {
       const admin = database([]);
       const db = pool([poolRow]);
-      const r = await lerAgendaDaRevisao(admin as never, db as never, scope, turn);
+      const r = await readReviewCalendar(admin as never, db as never, scope, turn);
       expect(r.evidencias).toHaveLength(1);
       expect(admin.from).not.toHaveBeenCalled();
     });
 
     it("without commercial evidence, does not read: the default prompt remains unchanged for booked contacts", async () => {
       const db = pool([poolRow]);
-      const r = await lerAgendaDaRevisao(database([]) as never, db as never, scope, {
+      const r = await readReviewCalendar(database([]) as never, db as never, scope, {
         ...turn,
         temEvidenciaComercial: false,
       });
@@ -330,12 +330,12 @@ describe("current receipt verification without repeating writes", () => {
 
     it("a turn touching the calendar uses only the receipt: an in-flight read proves nothing", async () => {
       const db = pool([poolRow]);
-      const withoutReceipt = await lerAgendaDaRevisao(database([]) as never, db as never, scope, {
+      const withoutReceipt = await readReviewCalendar(database([]) as never, db as never, scope, {
         ...turn,
         geracaoDaAgenda: 1,
       });
       expect(withoutReceipt.evidencias).toEqual([]);
-      const withReceipt = await lerAgendaDaRevisao(database([row]) as never, db as never, scope, {
+      const withReceipt = await readReviewCalendar(database([row]) as never, db as never, scope, {
         ...turn,
         recibos: [receipt],
         geracaoDaAgenda: 1,
@@ -346,7 +346,7 @@ describe("current receipt verification without repeating writes", () => {
   });
 
   it("the same text gets a new review after booking and calendar changes/errors", async () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     let evidenceItems: unknown[] = [];
     const classify = vi.fn(async () => ({
       isPromise: evidenceItems.length === 0,
@@ -359,7 +359,7 @@ describe("current receipt verification without repeating writes", () => {
     expect((await memo(candidate)).isPromise).toBe(true);
     const generation = effects.iniciarAgendamento();
     effects.registrarRecibosDeAgendamento(generation, { marcado: true, compromisso: receipt });
-    evidenceItems = await conferirRecibosDeAgendamento(
+    evidenceItems = await checkSchedulingReceipts(
       database([row]) as never,
       { organizationId: org, contactId: contact },
       effects.recibosDeAgendamento(),

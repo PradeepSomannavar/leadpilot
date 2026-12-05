@@ -12,9 +12,9 @@ const { extrairMock: extractMock, ErroDeExtracaoFalsa: FakeExtractionError } = v
 });
 
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
-  BUCKET_DE_CONHECIMENTO: "ai-policy",
-  ErroDeExtracao: FakeExtractionError,
-  extrairTextoDoArquivo: extractMock,
+  KNOWLEDGE_BUCKET: "ai-policy",
+  ExtractionError: FakeExtractionError,
+  extractFileText: extractMock,
 }));
 
 import { GET } from "./route";

@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { redigirArgsReceita } from "@/lib/ai/runtime/serialize";
+import { redactRecipeArgs } from "@/lib/ai/runtime/serialize";
 import { abrirAcesso } from "@/lib/external-db/acesso";
 import { lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
 import { limiteDaReceita } from "@/lib/external-db/receitas/limite";
@@ -79,7 +79,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof queryRecipeShape> = {
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  redigirParaAuditoria: redigirArgsReceita,
+  redigirParaAuditoria: redactRecipeArgs,
   motivoDoVazio: reasonOfEmptyRecipe,
   handler: async (input, ctx) => {
     const { acao: action, connection_id, instancia_id: instance_id, busca: search } = input;

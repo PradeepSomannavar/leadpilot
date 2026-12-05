@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { RankingsDeNegociosGanhos } from "@/components/relatorios/rankings-de-negocios-ganhos";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
@@ -47,7 +47,7 @@ type TeamMember = { user_id: string; full_name: string | null };
  * The report's default period in the screen user's calendar (#2935).
  * `toISOString()` returned the UTC day:
  */
-export const hoje = () => diaDeHojeLocal();
+export const hoje = () => localDateToday();
 export const primeiroDoMes = () => `${hoje().slice(0, 7)}-01`;
 
 /** One block per currency, in `formatSomaPorMoeda` order (lib/money.ts): */

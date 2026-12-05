@@ -3,11 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { criarEfeitoDasEscrituras } from "@/lib/ai/runtime/efeito-das-escritas";
+import { createWriteEffect } from "@/lib/ai/runtime/efeito-das-escritas";
 
 describe("the effect collector", () => {
   it("starts at `nao_tentada` and only `produziu_efeito` responds to `true`", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     expect(effects.desfechoDe("crm_create_lead")).toBe("nao_tentada");
     expect(effects.produziuEfeito("crm_create_lead")).toBe(false);
 
@@ -22,7 +22,7 @@ describe("the effect collector", () => {
   });
 
   it("is MONOTONIC: a failure after the effect does not erase the existing record", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     effects.registrar("crm_create_lead", "produziu_efeito");
     effects.registrar("crm_create_lead", "falhou");
     effects.registrar("crm_create_lead", "incerto");
@@ -31,15 +31,15 @@ describe("the effect collector", () => {
   });
 
   it("it is a TOOL: the effect of one does not account for the other", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     effects.registrar("crm_create_lead", "produziu_efeito");
     expect(effects.produziuEfeito("crm_update_lead")).toBe(false);
     expect(effects.desfechoDe("crm_update_lead")).toBe("nao_tentada");
   });
 
   it("instances are independent — one turn never reads the effect of another", () => {
-    const a = criarEfeitoDasEscrituras();
-    const b = criarEfeitoDasEscrituras();
+    const a = createWriteEffect();
+    const b = createWriteEffect();
     a.registrar("crm_create_lead", "produziu_efeito");
     expect(b.produziuEfeito("crm_create_lead")).toBe(false);
   });
@@ -51,13 +51,13 @@ describe("the wiring of the predicate (who answers × who asks)", () => {
   it("PONTE notes the outcome in the only function that already decides the `success` of the audit", () => {
     const source = read("lib/ai/runtime/tools.ts");
 
-    expect(source).toContain("const anotarEfeito = (desfecho: DesfechoDaEscrita): void =>");
+    expect(source).toContain("const anotarEfeito = (desfecho: WriteOutcome): void =>");
     expect(source).toContain("input.efeitos?.registrar(def.name, desfecho)");
 
     expect(source).toContain('anotarEfeito("falhou")');
 
     expect(source).toMatch(
-      /anotarEfeito\(\s*err instanceof EscritaDoNegocioSemDesfechoError \? "incerto" : "falhou"\)/,
+      /anotarEfeito\(\s*err instanceof UnresolvedDealWriteError \? "incerto" : "falhou"\)/,
     );
     expect(source).toContain('anotarEfeito(motivoDoVazio === null ? "produziu_efeito" : "falhou")');
 
@@ -66,15 +66,15 @@ describe("the wiring of the predicate (who answers × who asks)", () => {
 
   it("a ponte do engine REPASSA o coletor ao runtime nativo", () => {
     const source = read("lib/agent-engine/edge/crm/mcp-tools.ts");
-    expect(source).toMatch(/efeitos\?: EfeitoDasEscrituras/);
+    expect(source).toMatch(/efeitos\?: WriteEffect/);
     expect(source).toMatch(/\.\.\.\(options\?\.efeitos \? \{ efeitos: options\.efeitos \} : \{\}\)/);
   });
 
   it("the shift creates ONE instance, delivers it to the bridge and SAME to the gate", () => {
     const source = read("lib/agent-engine/agent/inbound-turn.ts");
-    expect(source).toMatch(/const efeitosDoTurno = criarEfeitoDasEscrituras\(\)/);
+    expect(source).toMatch(/const efeitosDoTurno = createWriteEffect\(\)/);
 
-    expect(source.match(/criarEfeitoDasEscrituras\(\)/g) ?? []).toHaveLength(1);
+    expect(source.match(/createWriteEffect\(\)/g) ?? []).toHaveLength(1);
 
 
     expect(source).toMatch(

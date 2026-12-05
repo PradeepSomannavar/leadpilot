@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PAPEL_MINIMO_DA_CENTRAL, REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE, NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";
 import type { VisibilityMode } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
@@ -66,11 +66,11 @@ type Assembly = { payload: PushPayload; etapa?: PushDoAviso["etapa"] };
 
 function destinationOfHandoff(item: Notice): string {
   if (!item.ref_id) return CENTRAL;
-  if (item.ref_kind === "conversation") return REFERENCIAS_DE_AVISO.conversation.href(item.ref_id);
-  if (item.ref_kind === "contact") return REFERENCIAS_DE_AVISO.contact.href(item.ref_id);
+  if (item.ref_kind === "conversation") return NOTICE_REFERENCES.conversation.href(item.ref_id);
+  if (item.ref_kind === "contact") return NOTICE_REFERENCES.contact.href(item.ref_id);
 
 
-  if (item.ref_kind === "proposal") return REFERENCIAS_DE_AVISO.proposal.href(item.ref_id);
+  if (item.ref_kind === "proposal") return NOTICE_REFERENCES.proposal.href(item.ref_id);
   return CENTRAL;
 }
 
@@ -99,15 +99,15 @@ export async function pushDoAvisoDaCentral(
   if (item.para_user_id) {
     return {
       payload: assembly.etapa?.semValor ?? assembly.payload,
-      para: { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: item.para_user_id },
+      para: { papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: item.para_user_id },
     };
   }
-  const ofTime: DestinoDoPush = { papelMinimo: PAPEL_MINIMO_DA_CENTRAL };
+  const ofTime: DestinoDoPush = { papelMinimo: INBOX_MINIMUM_ROLE };
   const assignees = await assigneesOfHandoff(admin, orgId, item);
   if (assignees.length > 0) {
     return {
       ...assembly,
-      para: { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: assignees },
+      para: { papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: assignees },
       seNinguemRecebeu: ofTime,
     };
   }
@@ -163,7 +163,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
         body,
         corpoSemPrevia: body,
         tag,
-        href: REFERENCIAS_DE_AVISO.ai_provider_credential.href(),
+        href: NOTICE_REFERENCES.ai_provider_credential.href(),
       },
     };
   }
@@ -209,7 +209,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
       .eq("id", item.ref_id)
       .maybeSingle();
     const row = lead as { pipeline_id?: string | null; value_cents?: number | null; currency?: string | null } | null;
-    if (row?.pipeline_id) href = REFERENCIAS_DE_AVISO.lead.href(item.ref_id, row.pipeline_id);
+    if (row?.pipeline_id) href = NOTICE_REFERENCES.lead.href(item.ref_id, row.pipeline_id);
     value = valorDoNegocio(row);
   }
   const fixed = truncar(item.body ?? "");

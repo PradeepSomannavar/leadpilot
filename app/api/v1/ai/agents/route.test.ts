@@ -20,9 +20,9 @@ vi.mock("@/lib/api/auth-dual", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/ai/agents/escopo", () => ({
-  validarEscopoDaVersao: deps.escopo,
-  codigoDoEscopo: () => "validation_failed",
-  mensagemDoEscopo: () => "Invalid scope.",
+  validateVersionScope: deps.escopo,
+  scopeCode: () => "validation_failed",
+  scopeMessage: () => "Invalid scope.",
 }));
 
 import { POST } from "./route";

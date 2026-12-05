@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
-import { contextoDoClassificador, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
+import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 import type { Logger } from '../obs/logger';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
@@ -41,7 +41,7 @@ export function buildClassifierPrompt(
       ? [
           '',
           'Recent conversation context (oldest first — only to disambiguate, it\'s NOT what to classify):',
-          ...contextoDoClassificador(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
+          ...classifierContext(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
         ]
       : [];
 

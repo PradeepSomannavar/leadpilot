@@ -21,9 +21,9 @@ import { SourceStatusBadge, deriveBadgeStatus } from "@/components/ai/SourceStat
 import { TrechosDoMaterialDialog } from "@/components/ai/TrechosDoMaterialDialog";
 import { EditarFaqDialog } from "@/components/ai/EditarFaqDialog";
 import {
-  TIPO_DE_FONTE_POR_ID,
-  canonizarTipoDeFonte,
-  ePerguntaEResposta,
+  SOURCE_TYPE_BY_ID,
+  canonicalizeSourceType,
+  isQuestionAndAnswer,
 } from "@/lib/ai/rag/tipos-de-fonte";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
@@ -76,8 +76,8 @@ export function KnowledgeSourceCard({
   const [viewingExcerpts, setViewingExcerpts] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  const typeLocal = canonizarTipoDeFonte(source.source_type) ?? "faq";
-  const meta = TIPO_DE_FONTE_POR_ID.get(typeLocal);
+  const typeLocal = canonicalizeSourceType(source.source_type) ?? "faq";
+  const meta = SOURCE_TYPE_BY_ID.get(typeLocal);
   const Icon = ICON_BY_TYPE[typeLocal] ?? BookOpen;
 
   const derived = deriveBadgeStatus(source);
@@ -189,7 +189,7 @@ export function KnowledgeSourceCard({
           </>
         ) : null}
 
-        {ePerguntaEResposta(typeLocal) && !archived ? (
+        {isQuestionAndAnswer(typeLocal) && !archived ? (
           <>
             <Button
               variant="ghost"

@@ -4,7 +4,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { registrarChamadaDeIa } from "@/lib/ai/usage/registrar-chamada";
+import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -27,7 +27,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("registrarChamadaDeIa", () => {
   it("writes llm_calls using logInvocation columns", async () => {
     const { admin, linhas: rows } = recordingAdmin();
-    await registrarChamadaDeIa(admin, {
+    await recordAiCall(admin, {
       organization_id: ORG,
       agent_id: "",
       purpose: "visao_de_imagem",
@@ -63,7 +63,7 @@ describe("registrarChamadaDeIa", () => {
 
   it("a failure becomes error status with the engine canonical code", async () => {
     const { admin, linhas: rows } = recordingAdmin();
-    await registrarChamadaDeIa(admin, {
+    await recordAiCall(admin, {
       organization_id: ORG,
       purpose: "transcricao_de_audio",
       provider: "openai",
@@ -84,7 +84,7 @@ describe("registrarChamadaDeIa", () => {
   it("a database-rejected insert logs without throwing", async () => {
     const { admin } = recordingAdmin({ error: { message: "violates check" } });
     await expect(
-      registrarChamadaDeIa(admin, {
+      recordAiCall(admin, {
         organization_id: ORG,
         purpose: "visao_de_imagem",
         model: "x",
@@ -104,7 +104,7 @@ describe("registrarChamadaDeIa", () => {
       },
     } as never;
     await expect(
-      registrarChamadaDeIa(admin, {
+      recordAiCall(admin, {
         organization_id: ORG,
         purpose: "visao_de_imagem",
         model: "x",

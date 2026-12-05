@@ -607,7 +607,7 @@ describe("onboarding: the agent is born in the provider that the installation ch
   });
 
   it("the capabilities recorded are those of the standard — not a parallel list", async () => {
-    const { capacidadesPadraoDoOnboarding: capabilitiesPatternOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
+    const { defaultOnboardingCapabilities: capabilitiesPatternOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
     const state = buildDatabase();
 
     await click();

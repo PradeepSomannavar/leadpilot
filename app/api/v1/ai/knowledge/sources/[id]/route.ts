@@ -12,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType } from "@/lib/ai/rag/tipos-de-fonte";
 
 export const dynamic = "force-dynamic";
 
@@ -134,7 +134,7 @@ export async function PATCH(
   }
 
   const ksRow = existing as { id: string; source_type: string; agent_id: string | null };
-  const kind = canonizarTipoDeFonte(ksRow.source_type);
+  const kind = canonicalizeSourceType(ksRow.source_type);
 
   // `items` ONLY has an effect on `faq`. The check comes before ANY write.
   if (input.items !== undefined && kind !== "faq") {

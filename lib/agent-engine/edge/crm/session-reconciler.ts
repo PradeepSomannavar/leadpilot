@@ -3,7 +3,7 @@ import type pg from 'pg';
 
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
 import { chatIndividualDaMensagem, chatSegueNaFicha } from '@/lib/waha/ultima-recebida';
-import { lerNumerosDeTeste, numeroPodeTestar, preGoLiveAtivo } from '@/lib/ai/elegibilidade/pre-go-live';
+import { readTestNumbers, canNumberTest, isPreGoLiveActive } from '@/lib/ai/elegibilidade/pre-go-live';
 import { channelDisabled } from '@/lib/channels/desativado';
 
 import type { Logger } from '../../obs/logger';
@@ -378,7 +378,7 @@ export async function redriveQueued(
         log.info('watchdog: reenvio bloqueado — canal pausado', { message_id: m.id });
         continue;
       }
-      if (preGoLiveAtivo(current.metadata) && !numeroPodeTestar(current.phone_number ?? '', lerNumerosDeTeste(current.metadata))) {
+      if (isPreGoLiveActive(current.metadata) && !canNumberTest(current.phone_number ?? '', readTestNumbers(current.metadata))) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'pre_go_live',
              error_message = 'Envio automático bloqueado pelo modo de teste do canal.'

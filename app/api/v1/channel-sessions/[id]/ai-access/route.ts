@@ -8,7 +8,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  aiAccessUpdateSchema, lerModoDeAcessoDaIa, lerNumerosDeTeste,
+  aiAccessUpdateSchema, readAiAccessMode, readTestNumbers,
 } from "@/lib/ai/elegibilidade/pre-go-live";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .is("archived_at", null).maybeSingle();
   if (error) return fail("internal_error", "Couldn't load AI access.", 500, { requestId });
   if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
-  return ok({ mode: lerModoDeAcessoDaIa(data.metadata), test_phone_numbers: lerNumerosDeTeste(data.metadata) }, { requestId });
+  return ok({ mode: readAiAccessMode(data.metadata), test_phone_numbers: readTestNumbers(data.metadata) }, { requestId });
 }
 
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {

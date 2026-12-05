@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { channelName } from "@/lib/channels/estado";
-import { lerModoDeAcessoDaIa, lerNumerosDeTeste } from "@/lib/ai/elegibilidade/pre-go-live";
-import type { AcessoDaAiDoCanal } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import { readAiAccessMode, readTestNumbers } from "@/lib/ai/elegibilidade/pre-go-live";
+import type { ChannelAiAccess } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { MESSAGE_PROVIDERS, capabilitiesOf, carriesMessages } from "./capabilities";
@@ -16,7 +16,7 @@ export interface SelectableChannel {
   aceitaMensagemLivre: boolean;
   reportaConversao: boolean;
   enviaNotaDeVoz: boolean;
-  acessoDaAi: AcessoDaAiDoCanal;
+  acessoDaAi: ChannelAiAccess;
 }
 
 const COLUMNS = "id, display_name, status, phone_number, waha_session_name, provider, metadata";
@@ -84,8 +84,8 @@ export async function listSelectableChannels(
     reportaConversao: reportsConversion(c.provider),
     enviaNotaDeVoz: sendsNoteOfVoice(c.provider),
     acessoDaAi: {
-      mode: lerModoDeAcessoDaIa(c.metadata),
-      testNumbersCount: lerNumerosDeTeste(c.metadata).length,
+      mode: readAiAccessMode(c.metadata),
+      testNumbersCount: readTestNumbers(c.metadata).length,
     },
   }));
 }

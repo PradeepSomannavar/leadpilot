@@ -1,8 +1,8 @@
 
-import { baseDaApiDoJev } from "@/lib/ai/decisao/cliente";
-import { caminhoDaProva, ORIGEM_PADRAO, type OrigemDoJev } from "@/lib/ai/decisao/origem";
-import { PROVEDOR_POR_ASSINATURA, type ProvedorComChave } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { jevApiBaseUrl } from "@/lib/ai/decisao/cliente";
+import { verificationPath, DEFAULT_SOURCE, type JevSource } from "@/lib/ai/decisao/origem";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 import { env } from "@/lib/env";
 
@@ -19,7 +19,7 @@ export interface ValidationFail {
 export type ValidationResult = ValidationOk | ValidationFail;
 
 
-export type ServiceProvider = (typeof PROVEDORES_DE_SERVICO)[number]["id"];
+export type ServiceProvider = (typeof SERVICE_PROVIDERS)[number]["id"];
 
 const TIMEOUT_MS = 5000;
 
@@ -208,10 +208,10 @@ export async function validateRequestyKey(apiKey: string): Promise<ValidationRes
  */
 export async function validateTypeSafeKey(
   apiKey: string,
-  origin: OrigemDoJev = ORIGEM_PADRAO,
+  origin: JevSource = DEFAULT_SOURCE,
 ): Promise<ValidationResult> {
   try {
-    const res = await timedFetch(`${baseDaApiDoJev(origin)}${caminhoDaProva(origin)}`, {
+    const res = await timedFetch(`${jevApiBaseUrl(origin)}${verificationPath(origin)}`, {
       method: "GET",
       headers: { Authorization: `Bearer ${apiKey}` },
     });
@@ -298,7 +298,7 @@ export async function validateElevenLabsKey(apiKey: string): Promise<ValidationR
 
 export function validateProviderKey(
 
-  provider: ProvedorComChave | ServiceProvider,
+  provider: ProviderWithKey | ServiceProvider,
   apiKey: string,
   baseUrl?: string,
 ): Promise<ValidationResult> {
@@ -321,7 +321,7 @@ export function validateProviderKey(
       return validateCustomKey(apiKey, baseUrl);
     case "typesafe":
       return validateTypeSafeKey(apiKey);
-    case PROVEDOR_POR_ASSINATURA:
+    case SUBSCRIPTION_PROVIDER:
 
 
       return Promise.resolve({

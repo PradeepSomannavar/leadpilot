@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/ai/runtime/agent", () => ({ chaveDePlataforma: () => true }));
+vi.mock("@/lib/ai/runtime/agent", () => ({ platformKey: () => true }));
 
 import { audit } from "@/lib/audit";
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
-import { audarMudancaDeChaveJuridica, publishAgentVersion } from "@/lib/ai/agents/publish";
+import { auditLegalHandoffChange, publishAgentVersion } from "@/lib/ai/agents/publish";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const AGENT = "44444444-4444-4444-8444-444444444444";
@@ -55,7 +55,7 @@ function adminDouble({ alvo: target, anterior: previous, soRegistrador: onlyRegi
 async function publish(c: Scenario) {
   const admin = adminDouble(c);
   if (c.soRegistrador) {
-    await audarMudancaDeChaveJuridica(admin as never, {
+    await auditLegalHandoffChange(admin as never, {
       orgId: ORG,
       agentId: AGENT,
       versionId: "v2",

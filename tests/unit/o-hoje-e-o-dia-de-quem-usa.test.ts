@@ -6,7 +6,7 @@ import {
   primeiroDoMes,
 } from "@/app/app/faturamento/_client";
 import { validadePadrao } from "@/app/app/proposals/novo/_client";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
@@ -61,7 +61,7 @@ describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of t
     clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
 
 
-    expect(diaDeHojeLocal()).toBe(DAY_OF_WHO_USES);
+    expect(localDateToday()).toBe(DAY_OF_WHO_USES);
     expect(new Date().toISOString().slice(0, 10)).toBe(DAY_UTC);
     expect(DAY_OF_WHO_USES).not.toBe(DAY_UTC);
   });
@@ -109,7 +109,7 @@ describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of t
 describe("with the browser in UTC, nothing changes — the local day IS the UTC day", () => {
   it("the 4 screens return what they returned before (UTC day = local day)", () => {
     clock("UTC", INSTANT_23_H_30_BRT);
-    expect(diaDeHojeLocal()).toBe(DAY_UTC);
+    expect(localDateToday()).toBe(DAY_UTC);
     expect(hojeDoLancamento()).toBe(DAY_UTC);
     expect(hojeDoPeriodo()).toBe(DAY_UTC);
     expect(primeiroDoMes()).toBe("2026-10-01");

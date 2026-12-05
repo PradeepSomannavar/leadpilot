@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type * as UseCasesModule from "@/hooks/ai/useCases";
 
-import type { AvisoDeVazioDeCasos } from "@/lib/ai/cases/liberacao-de-casos";
+import type { EmptyCasesNotice } from "@/lib/ai/cases/liberacao-de-casos";
 
 const useCasesMock = vi.fn();
 vi.mock("@/hooks/ai/useCases", async () => {
@@ -49,7 +49,7 @@ function queueWithCase() {
   });
 }
 
-const DISABLED: AvisoDeVazioDeCasos = {
+const DISABLED: EmptyCasesNotice = {
   motivo: "chave_desligada",
   href: "/app/ai/agents/ag-1#cases_enabled",
   alvo: "agente",

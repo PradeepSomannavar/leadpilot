@@ -7,9 +7,9 @@ import { BudgetCard } from "@/components/ai/BudgetCard";
 import { Card } from "@/components/ui/card";
 import { getBudgetStatus } from "@/lib/ai/budget/check";
 import {
-  avaliarContextoCaro,
-  LIMITE_DE_TOKENS_DE_ENTRADA,
-  PROPOSITOS_DE_TURNO,
+  evaluateExpensiveContext,
+  INPUT_TOKEN_LIMIT,
+  TURN_PURPOSES,
 } from "@/lib/ai/usage/agente-caro";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
@@ -48,10 +48,10 @@ async function countTurns(
     .select("id", { count: "exact", head: true })
     .eq("organization_id", orgId)
     .eq("agent_id", agentId)
-    .in("purpose", [...PROPOSITOS_DE_TURNO])
+    .in("purpose", [...TURN_PURPOSES])
     .gte("created_at", sinceIso)
     .lte("created_at", untilIso);
-  if (overLimit) query = query.gt("input_tokens", LIMITE_DE_TOKENS_DE_ENTRADA);
+  if (overLimit) query = query.gt("input_tokens", INPUT_TOKEN_LIMIT);
   const { count, error } = await query;
   if (error) {
     logger.warn("ai_usage.contexto_caro_nao_medido", { agentId, error: error.message });
@@ -111,7 +111,7 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
           modelCalls === null || overLimit === null
             ? null
             : { chamadas: modelCalls, acima_do_limite: overLimit };
-        return { agente: agent, aviso: avaliarContextoCaro(measurement) };
+        return { agente: agent, aviso: evaluateExpensiveContext(measurement) };
       }),
     )
   ).filter(({ aviso: notice }) => notice.avisa);

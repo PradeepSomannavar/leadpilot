@@ -3,30 +3,30 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
-import { TAREFA_DO_PEDIDO_PARA_PARAR } from "@/lib/ai/decisao/tarefas";
-import { POLITICAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { readJevConfig } from "@/lib/ai/decisao/config";
+import { STOP_REQUEST_TASK } from "@/lib/ai/decisao/tarefas";
+import { NOTICE_POLICIES } from "@/lib/ai/inbox-destino";
 import {
-  AVISOS_DA_REGRA,
-  AVISOS_DOS_PEDIDOS,
-  avisarAEquipe,
-  CORTE_DO_PEDIDO,
-  observarPedidos,
-  pedidosAPerguntar,
-  rotuloDoPedido,
-  turnoRodaria,
-  type AConversaAgora,
-  type EntradaDosPedidos,
-  type FatosDoTurno,
-  type RegraPegou,
+  RULE_NOTICES,
+  REQUEST_NOTICES,
+  notifyTeam,
+  REQUEST_THRESHOLD,
+  observeRequests,
+  requestsToAsk,
+  requestLabel,
+  wouldRunTurn,
+  type CurrentConversation,
+  type RequestsInput,
+  type TurnFacts,
+  type RuleMatch,
 } from "@/lib/ai/decisao/pedidos";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 import { regraDeHoje as regraDoWorker } from "@/workers/ai-sentiment-worker.pedidos";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
-const ENABLED = lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT } });
-const RUNNING_TURN: FatosDoTurno = {
+const ENABLED = readJevConfig({ jev: { ligado: true, aceite: CONSENT } });
+const RUNNING_TURN: TurnFacts = {
   atendimentoExterno: false,
   sessaoTemQuemAtenda: true,
   iaPodeResponder: true,
@@ -35,10 +35,10 @@ const RUNNING_TURN: FatosDoTurno = {
   grupo: false,
 };
 
-const currentRule = (text: string): RegraPegou => regraDoWorker([text], []);
+const currentRule = (text: string): RuleMatch => regraDoWorker([text], []);
 
 const queriedIds = (text: string, config = ENABLED) =>
-  pedidosAPerguntar(config, currentRule(text)).map((p) => p.id);
+  requestsToAsk(config, currentRule(text)).map((p) => p.id);
 
 describe("cascade: Jev is asked only where the existing rule said no", () => {
   it("a natural phrase missed by the rule sends both questions", () => {
@@ -70,7 +70,7 @@ describe("cascade: Jev is asked only where the existing rule said no", () => {
     const burst = ["quero falar com um atendente", "por favor, alguém de verdade"];
     expect(currentRule(burst[1]!).humano, "a 2ª, sozinha, a regra não pega (controle)").toBe(false);
     expect(regraDoWorker(burst, [])).toEqual({ humano: true, opt_out: false });
-    expect(pedidosAPerguntar(ENABLED, regraDoWorker(burst, [])).map((p) => p.id)).toEqual(["opt_out"]);
+    expect(requestsToAsk(ENABLED, regraDoWorker(burst, [])).map((p) => p.id)).toEqual(["opt_out"]);
     expect(regraDoWorker(["PARAR", "oi"], []), "o descadastro numa anterior pega os dois").toEqual({ humano: true, opt_out: true });
   });
 
@@ -80,13 +80,13 @@ describe("cascade: Jev is asked only where the existing rule said no", () => {
   });
 
   it("a paused task asks nothing; disabled Jev asks nothing", () => {
-    const humanOnly = lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT, tarefas: { opt_out: { estado: "desligada" } } } });
+    const humanOnly = readJevConfig({ jev: { ligado: true, aceite: CONSENT, tarefas: { opt_out: { estado: "desligada" } } } });
     expect(queriedIds("oi", humanOnly)).toEqual(["humano"]);
-    expect(queriedIds("oi", lerConfigDoJev({ jev: { ligado: false, aceite: CONSENT } }))).toEqual([]);
+    expect(queriedIds("oi", readJevConfig({ jev: { ligado: false, aceite: CONSENT } }))).toEqual([]);
   });
 
   it("a new task starts observing (R7) and the question carries its state", () => {
-    expect(pedidosAPerguntar(ENABLED, { humano: false, opt_out: false }).map((p) => [p.id, p.estado])).toEqual([
+    expect(requestsToAsk(ENABLED, { humano: false, opt_out: false }).map((p) => [p.id, p.estado])).toEqual([
       ["humano", "observando"],
       ["opt_out", "observando"],
     ]);
@@ -95,7 +95,7 @@ describe("cascade: Jev is asked only where the existing rule said no", () => {
 
 describe("denominator: only where the agent turn would run", () => {
   it("with everything available, runs (control)", () => {
-    expect(turnoRodaria(RUNNING_TURN)).toBe(true);
+    expect(wouldRunTurn(RUNNING_TURN)).toBe(true);
   });
 
   it.each([
@@ -106,23 +106,23 @@ describe("denominator: only where the agent turn would run", () => {
     ["com OUTRA conversa do contato com uma pessoa", { contatoComUmaPessoa: true }],
     ["numa conversa de grupo", { grupo: true }],
   ])("%s does not run", (_case, fact) => {
-    expect(turnoRodaria({ ...RUNNING_TURN, ...fact })).toBe(false);
+    expect(wouldRunTurn({ ...RUNNING_TURN, ...fact })).toBe(false);
   });
 });
 
 describe("the threshold", () => {
   it("human: 0,9; opt-out: 0,8 — 'Doy de baja la pauta?' (0,79) remains no, a deliberate rule negative", () => {
-    expect(CORTE_DO_PEDIDO).toEqual({ humano: 0.9, opt_out: 0.8 });
-    expect(rotuloDoPedido("humano", 0.9)).toBe("sim");
-    expect(rotuloDoPedido("humano", 0.97)).toBe("sim");
-    expect(rotuloDoPedido("humano", 0.84)).toBe("nao");
-    expect(rotuloDoPedido("humano", 0.8999)).toBe("nao");
+    expect(REQUEST_THRESHOLD).toEqual({ humano: 0.9, opt_out: 0.8 });
+    expect(requestLabel("humano", 0.9)).toBe("sim");
+    expect(requestLabel("humano", 0.97)).toBe("sim");
+    expect(requestLabel("humano", 0.84)).toBe("nao");
+    expect(requestLabel("humano", 0.8999)).toBe("nao");
 
 
-    expect(rotuloDoPedido("opt_out", 0.84)).toBe("sim");
-    expect(rotuloDoPedido("opt_out", 0.8)).toBe("sim");
-    expect(rotuloDoPedido("opt_out", 0.79)).toBe("nao");
-    expect(rotuloDoPedido("opt_out", 0.02)).toBe("nao");
+    expect(requestLabel("opt_out", 0.84)).toBe("sim");
+    expect(requestLabel("opt_out", 0.8)).toBe("sim");
+    expect(requestLabel("opt_out", 0.79)).toBe("nao");
+    expect(requestLabel("opt_out", 0.02)).toBe("nao");
   });
 });
 
@@ -167,7 +167,7 @@ function fakeAdmin(refuse: Record<string, { code: string; message: string }> = {
       },
     }),
   };
-  return { admin: admin as unknown as Parameters<typeof observarPedidos>[0], inseridas: insertedItems, operacoes: operations, avisos: warnings };
+  return { admin: admin as unknown as Parameters<typeof observeRequests>[0], inseridas: insertedItems, operacoes: operations, avisos: warnings };
 }
 
 function responseWithNoul(noul: Record<string, number>): Response {
@@ -183,7 +183,7 @@ function responseWithNoul(noul: Record<string, number>): Response {
 
 
 let seq = 0;
-function input(over: Partial<EntradaDosPedidos> = {}): EntradaDosPedidos {
+function input(over: Partial<RequestsInput> = {}): RequestsInput {
   return {
     organizationId: `org-pedidos-${++seq}`,
     conversationId: "33333333-3333-4333-8333-333333333333",
@@ -209,7 +209,7 @@ describe("observarPedidos", () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ humano: 0.97, opt_out: 0.02 }));
     const e = input();
-    const r = await observarPedidos(admin, e, deps(fetchImpl));
+    const r = await observeRequests(admin, e, deps(fetchImpl));
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const body = JSON.parse(String((fetchImpl.mock.calls[0]![1] as RequestInit).body)) as {
@@ -264,7 +264,7 @@ describe("observarPedidos", () => {
   it("one rule matched: only the other question is sent and recorded", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ opt_out: 0.3 }));
-    await observarPedidos(admin, input({ regraPegou: { humano: true, opt_out: false } }), deps(fetchImpl));
+    await observeRequests(admin, input({ regraPegou: { humano: true, opt_out: false } }), deps(fetchImpl));
     const body = JSON.parse(String((fetchImpl.mock.calls[0]![1] as RequestInit).body)) as { questions: object };
     expect(Object.keys(body.questions)).toEqual(["opt_out"]);
     expect(insertedItems.jev_observacoes!.map((l) => l.tarefa)).toEqual(["opt_out"]);
@@ -275,12 +275,12 @@ describe("observarPedidos", () => {
     ["o turno não rodaria", { turno: { ...RUNNING_TURN, contatoBloqueado: true } }],
     ["o número não tem quem atenda", { turno: { ...RUNNING_TURN, sessaoTemQuemAtenda: false } }],
     ["outra conversa do contato está com uma pessoa", { turno: { ...RUNNING_TURN, contatoComUmaPessoa: true } }],
-    ["o Jev está desligado", { config: lerConfigDoJev({}) }],
+    ["o Jev está desligado", { config: readJevConfig({}) }],
     ["a mensagem é só mídia", { mensagem: "   " }],
   ])("%s: no call, no row", async (_case, over) => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn();
-    expect(await observarPedidos(admin, input(over), deps(fetchImpl))).toMatchObject({ respondidos: [], nova: false });
+    expect(await observeRequests(admin, input(over), deps(fetchImpl))).toMatchObject({ respondidos: [], nova: false });
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(insertedItems).toEqual({});
   });
@@ -288,7 +288,7 @@ describe("observarPedidos", () => {
   it("a rejected key creates a Runs error row without an observation", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
-    expect((await observarPedidos(admin, input(), deps(fetchImpl))).respondidos).toEqual([]);
+    expect((await observeRequests(admin, input(), deps(fetchImpl))).respondidos).toEqual([]);
     expect(insertedItems.jev_observacoes).toBeUndefined();
     expect(insertedItems.llm_calls).toEqual([
       expect.objectContaining({
@@ -304,14 +304,14 @@ describe("observarPedidos", () => {
   it("downtime (transient): nothing stored and never throws", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
-    expect((await observarPedidos(admin, input(), deps(fetchImpl))).respondidos).toEqual([]);
+    expect((await observeRequests(admin, input(), deps(fetchImpl))).respondidos).toEqual([]);
     expect(insertedItems).toEqual({});
   });
 
   it("same message again (drain retry): duplicate observation rejected, call cost recorded, not new", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin({ jev_observacoes: { code: "23505", message: "duplicate key" } });
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ humano: 0.5, opt_out: 0.5 }));
-    const r = await observarPedidos(admin, input(), deps(fetchImpl));
+    const r = await observeRequests(admin, input(), deps(fetchImpl));
     expect(insertedItems.llm_calls).toHaveLength(1);
     expect(r.nova).toBe(false);
   });
@@ -319,7 +319,7 @@ describe("observarPedidos", () => {
   it("an invalid probability does not become an observation while the other still does", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ humano: 1.7, opt_out: 0.95 }));
-    const r = await observarPedidos(admin, input(), deps(fetchImpl));
+    const r = await observeRequests(admin, input(), deps(fetchImpl));
     expect(r.respondidos.map((p) => p.id)).toEqual(["opt_out"]);
     expect(insertedItems.jev_observacoes!.map((l) => l.tarefa)).toEqual(["opt_out"]);
   });
@@ -328,7 +328,7 @@ describe("observarPedidos", () => {
 
 
 const NOTIFYING = (tasks: Record<string, "decidindo" | "observando" | "desligada">) =>
-  lerConfigDoJev({
+  readJevConfig({
     jev: {
       ligado: true,
       aceite: CONSENT,
@@ -338,18 +338,18 @@ const NOTIFYING = (tasks: Record<string, "decidindo" | "observando" | "desligada
 
 const SENTIMENT_DID_NOT_CALL = { chamouUmaPessoa: false };
 
-const AVAILABLE: AConversaAgora = { encerrada: false, comUmaPessoa: false };
+const AVAILABLE: CurrentConversation = { encerrada: false, comUmaPessoa: false };
 
 
 async function observeAndNotify(
-  admin: Parameters<typeof observarPedidos>[0],
-  e: EntradaDosPedidos,
+  admin: Parameters<typeof observeRequests>[0],
+  e: RequestsInput,
   noul: Record<string, number>,
   sentiment = SENTIMENT_DID_NOT_CALL,
-  readConversation: () => Promise<AConversaAgora | null> = async () => AVAILABLE,
+  readConversation: () => Promise<CurrentConversation | null> = async () => AVAILABLE,
 ) {
-  const o = await observarPedidos(admin, e, deps(vi.fn().mockResolvedValue(responseWithNoul(noul))));
-  await avisarAEquipe(admin, o, sentiment, readConversation);
+  const o = await observeRequests(admin, e, deps(vi.fn().mockResolvedValue(responseWithNoul(noul))));
+  await notifyTeam(admin, o, sentiment, readConversation);
   return o;
 }
 
@@ -364,8 +364,8 @@ describe("Notify the team", () => {
         organization_id: e.organizationId,
         kind: "jev_pedido_de_humano",
         severity: "warn",
-        title: AVISOS_DOS_PEDIDOS.humano.titulo,
-        body: AVISOS_DOS_PEDIDOS.humano.corpo,
+        title: REQUEST_NOTICES.humano.titulo,
+        body: REQUEST_NOTICES.humano.corpo,
         ref_kind: "conversation",
         ref_id: e.conversationId,
       },

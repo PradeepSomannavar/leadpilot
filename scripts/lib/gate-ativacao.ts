@@ -6,19 +6,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
-  campanhaWhatsappSchema,
-  normalizarParaMatch,
-  parseCampanhas,
-  type CampanhaWhatsapp,
+  whatsappCampaignSchema,
+  normalizeForMatching,
+  parseCampaigns,
+  type WhatsappCampaign,
 } from "../../lib/ai/elegibilidade/campanha";
 import {
-  decidirElegibilidade,
-  lerModoDoGate,
-  montarEstadoDeElegibilidade,
-  type DecisaoDeElegibilidade,
+  decideEligibility,
+  readGateMode,
+  buildEligibilityState,
+  type EligibilityDecision,
 } from "../../lib/ai/elegibilidade/gate";
-import { lerModoDeAcessoDaIa } from "../../lib/ai/elegibilidade/pre-go-live";
-import { CHAVE_DA_IA_COM_DONO } from "../../lib/ai/elegibilidade/ia-com-dono";
+import { readAiAccessMode } from "../../lib/ai/elegibilidade/pre-go-live";
+import { AI_WITH_OWNER_KEY } from "../../lib/ai/elegibilidade/ia-com-dono";
 import { STATUS_OPERANTE } from "../../lib/organizacao/operante";
 
 // Tipos
@@ -90,9 +90,9 @@ export const TOKENS_GENERICOS = new Set([
 
 
 
-export function campanhaPerigosa(c: CampanhaWhatsapp): string | null {
-  campanhaWhatsappSchema.parse(c);
-  const v = normalizarParaMatch(c.match.valor);
+export function campanhaPerigosa(c: WhatsappCampaign): string | null {
+  whatsappCampaignSchema.parse(c);
+  const v = normalizeForMatching(c.match.valor);
   const words = v.split(" ").filter(Boolean);
   if (c.match.tipo === "contains") {
     if (v.length < 15) return `match 'contains' com frase de ${v.length} chars — casa conversa comum`;
@@ -113,7 +113,7 @@ function state(
   ttlMs: number,
   now: Date,
 ) {
-  return montarEstadoDeElegibilidade({
+  return buildEligibilityState({
 
     orgStatus: STATUS_OPERANTE,
     aiGate: pair.ai_gate,
@@ -124,7 +124,7 @@ function state(
     assigneeKind: (r.assignee_kind as string | null) ?? null,
 
 
-    metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: r.ai_com_dono === true },
+    metadataDaConversa: { [AI_WITH_OWNER_KEY]: r.ai_com_dono === true },
     botSilencedUntil: r.bot_silenced_until as string | null,
     aiAuthorizedAt: r.ai_authorized_at as string | null,
     agora: now,
@@ -149,7 +149,7 @@ function rowSimulated(aiAuthorizedAt: string | null): Record<string, unknown> {
 }
 
 
-function isOutsideFromList(decision: DecisaoDeElegibilidade): boolean {
+function isOutsideFromList(decision: EligibilityDecision): boolean {
   return decision.motivo === "fora_da_lista_de_teste";
 }
 
@@ -229,13 +229,13 @@ export async function checkQueryElegibilidade(ctx: CtxAtivacao): Promise<Resulta
     const nowLocal = new Date();
     // "HOJE" é o jsonb como ele ESTÁ no banco — inclusive o marcador de teste,
     // que é justamente o que decide entre a lista do canal e a autorização por …
-    const today = decidirElegibilidade(state(real[0], pairOfGate(real[0]), ctx.ttlMs, nowLocal));
-    const withGate = decidirElegibilidade(state(real[0], pairAfterOfApply(ctx), ctx.ttlMs, nowLocal));
+    const today = decideEligibility(state(real[0], pairOfGate(real[0]), ctx.ttlMs, nowLocal));
+    const withGate = decideEligibility(state(real[0], pairAfterOfApply(ctx), ctx.ttlMs, nowLocal));
     rowsLocal.push(
       `conversa real ${real[0].id as string}: hoje → ${today.permite ? "responde" : "não responde"} (${today.motivo}); ` +
         `com allowlist → ${withGate.permite ? "responde" : "não responde"} (${withGate.motivo})`,
       `  marcador do canal (leitura do motor): ai_gate_mode = ${JSON.stringify(real[0].ai_gate_mode ?? null)} → ` +
-        `${lerModoDeAcessoDaIa({ ai_gate: real[0].ai_gate, ai_gate_mode: real[0].ai_gate_mode })}` +
+        `${readAiAccessMode({ ai_gate: real[0].ai_gate, ai_gate_mode: real[0].ai_gate_mode })}` +
         (isOutsideFromList(today) ? " (a lista de testadores está acima da autorização por origem)" : ""),
     );
   } else {
@@ -283,13 +283,13 @@ export async function checkAgentePublicado(ctx: CtxAtivacao): Promise<Resultado>
 }
 
 const PATHS_WITH_GATE: Array<[string, string]> = [
-  ["lib/agent-engine/edge/crm/drain.ts", "decidirElegibilidadeDaConversa"],
-  ["lib/agent-engine/agent/inbound-turn.ts", "decidirElegibilidadeDaConversa"],
-  ["workers/ai-response-worker.ts", "decidirElegibilidadeDaConversaViaSupabase"],
-  ["lib/followup/enviar-texto-fixo.ts", "decidirElegibilidadeDaConversaViaSupabase"],
-  ["lib/ai/runtime/agent.ts", "decidirElegibilidadeDaConversaViaSupabase"],
-  ["lib/ai/handoff/orchestrator.ts", "decidirElegibilidadeDaConversaViaSupabase"],
-  ["workers/ai-sentiment-worker.ts", "decidirElegibilidadeDaConversaViaSupabase"],
+  ["lib/agent-engine/edge/crm/drain.ts", "decideConversationEligibility"],
+  ["lib/agent-engine/agent/inbound-turn.ts", "decideConversationEligibility"],
+  ["workers/ai-response-worker.ts", "decideConversationEligibilityViaSupabase"],
+  ["lib/followup/enviar-texto-fixo.ts", "decideConversationEligibilityViaSupabase"],
+  ["lib/ai/runtime/agent.ts", "decideConversationEligibilityViaSupabase"],
+  ["lib/ai/handoff/orchestrator.ts", "decideConversationEligibilityViaSupabase"],
+  ["workers/ai-sentiment-worker.ts", "decideConversationEligibilityViaSupabase"],
   ["lib/followup/silence-sweep.ts", "ai_gate"],
 ];
 
@@ -343,8 +343,8 @@ export async function checkImpactoConversas(ctx: CtxAtivacao): Promise<Resultado
   let keep = 0;
   let alreadyBlocked = 0;
   for (const r of rows) {
-    const todayLocal = decidirElegibilidade(state(r, pairToday, ctx.ttlMs, nowLocal2));
-    const depois = decidirElegibilidade(state(r, pairAfter, ctx.ttlMs, nowLocal2));
+    const todayLocal = decideEligibility(state(r, pairToday, ctx.ttlMs, nowLocal2));
+    const depois = decideEligibility(state(r, pairAfter, ctx.ttlMs, nowLocal2));
     if (todayLocal.permite && !depois.permite) lose.push(r);
     else if (!todayLocal.permite && depois.permite) gain.push(r);
     else if (depois.permite) keep++;
@@ -414,7 +414,7 @@ export async function checkCampanhas(ctx: CtxAtivacao): Promise<Resultado> {
   if (!Array.isArray(raw)) {
     return { status: "FAIL", detalhe: "`campanhas_whatsapp` existe mas não é um array — corrija o JSON antes de ligar" };
   }
-  const valid = parseCampanhas(raw);
+  const valid = parseCampaigns(raw);
   const invalid = raw.length - valid.length;
   const rowsLocal3: string[] = [];
   if (invalid > 0) rowsLocal3.push(`${invalid} entrada(s) descartada(s) por formato inválido (schema Zod) — ignoradas em runtime`);
@@ -470,7 +470,7 @@ export async function checkRespondiAutoriza(ctx: CtxAtivacao): Promise<Resultado
   );
 
   const route = readSource(ctx.raiz, "app/api/v1/webhooks/in/[token]/route.ts");
-  const sourceOk = route === null ? null : route.includes("autorizarContatoParaIA") && route.includes("respondi:");
+  const sourceOk = route === null ? null : route.includes("authorizeContactForAi") && route.includes("respondi:");
   if (sourceOk === false) {
     return { status: "FAIL", detalhe: "a rota de webhook NÃO chama `autorizarContatoParaIA` — o Respondi não autorizaria", linhas: rowsLocal4 };
   }
@@ -532,7 +532,7 @@ export async function checkDenyByDefault(ctx: CtxAtivacao): Promise<Resultado> {
   );
   let allDenied = true;
   for (const r of old) {
-    const d = decidirElegibilidade(state(r, pairAfterLocal, ctx.ttlMs, nowLocal3));
+    const d = decideEligibility(state(r, pairAfterLocal, ctx.ttlMs, nowLocal3));
     if (d.permite) allDenied = false;
     rowsLocal5.push(
       `  contato ${r.id as string} (desde ${new Date(r.created_at as string).toISOString().slice(0, 10)}) → ` +
@@ -544,8 +544,8 @@ export async function checkDenyByDefault(ctx: CtxAtivacao): Promise<Resultado> {
     return { status: "FAIL", detalhe: "um contato antigo/sem-origem seria atendido pela IA em modo allowlist — a regra está furada", linhas: rowsLocal5 };
   }
 
-  const yesNew = decidirElegibilidade(state(rowSimulated(null), pairAfterLocal, ctx.ttlMs, nowLocal3));
-  const yesExpired = decidirElegibilidade(
+  const yesNew = decideEligibility(state(rowSimulated(null), pairAfterLocal, ctx.ttlMs, nowLocal3));
+  const yesExpired = decideEligibility(
     state(
       rowSimulated(new Date(nowLocal3.getTime() - ctx.ttlMs - 86_400_000).toISOString()),
       pairAfterLocal,
@@ -568,20 +568,20 @@ export function vereditoDepoisDoGate(
   nowLocal4: Date = new Date(),
 ): {
   par: { ai_gate: unknown; ai_gate_mode: unknown };
-  comOrigem: DecisaoDeElegibilidade;
-  semOrigem: DecisaoDeElegibilidade;
+  comOrigem: EligibilityDecision;
+  semOrigem: EligibilityDecision;
 } {
   const pairLocal = pairAfterOfApply(ctx);
   return {
     par: pairLocal,
-    comOrigem: decidirElegibilidade(state(rowSimulated(nowLocal4.toISOString()), pairLocal, ctx.ttlMs, nowLocal4)),
-    semOrigem: decidirElegibilidade(state(rowSimulated(null), pairLocal, ctx.ttlMs, nowLocal4)),
+    comOrigem: decideEligibility(state(rowSimulated(nowLocal4.toISOString()), pairLocal, ctx.ttlMs, nowLocal4)),
+    semOrigem: decideEligibility(state(rowSimulated(null), pairLocal, ctx.ttlMs, nowLocal4)),
   };
 }
 
 export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
-  const gateCurrent = lerModoDoGate(ctx.channelMetadata.ai_gate);
-  const accessCurrent = lerModoDeAcessoDaIa(ctx.channelMetadata);
+  const gateCurrent = readGateMode(ctx.channelMetadata.ai_gate);
+  const accessCurrent = readAiAccessMode(ctx.channelMetadata);
   const markerCurrent = ctx.channelMetadata.ai_gate_mode ?? null;
 
   const markerExpired = markerCurrent === "pre_go_live";
@@ -653,4 +653,4 @@ export function montarPreflights(
   ];
 }
 
-export type { CampanhaWhatsapp };
+export type { WhatsappCampaign };

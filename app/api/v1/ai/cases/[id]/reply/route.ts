@@ -16,7 +16,7 @@ import {
   escalateCase,
 } from "@/lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import {
   checkpointDoBanco,
   montarBriefingDaPassagem,
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     try {
       if (boundary && (boundary.organization_id !== org.orgId || boundary.contact_id !== contactId || boundary.conversation_id !== conversationId)) throw new StaleServiceBoundaryError();
       await withServiceBoundary(pool, boundary, async () => {
-    const leadNotice = await avisarLeadDoCrm(createAdminClient(), {
+    const leadNotice = await notifyCrmLead(createAdminClient(), {
       organizationId: org.orgId,
       conversationId,
       contactId,

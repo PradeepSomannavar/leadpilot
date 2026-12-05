@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  lerVozesDaResposta,
-  listarVozesDoProvedor,
-  montarCatalogoDeVozes,
-  URL_DAS_VOZES_DA_ELEVENLABS,
+  readVoicesFromResponse,
+  listProviderVoices,
+  buildVoiceCatalog,
+  ELEVENLABS_VOICES_URL,
 } from "./catalogo-do-provedor";
 
 describe("lerVozesDaResposta", () => {
   it("includes name and language when declared by the provider", () => {
-    const catalog = lerVozesDaResposta({
+    const catalog = readVoicesFromResponse({
       voices: [
         { voice_id: "abc12345", name: "Ana", labels: { language: "pt" } },
         {
@@ -27,14 +27,14 @@ describe("lerVozesDaResposta", () => {
   });
 
   it("without a declared language, returns null rather than guessing; missing name uses id", () => {
-    const catalog = lerVozesDaResposta({
+    const catalog = readVoicesFromResponse({
       voices: [{ voice_id: "abc12345", name: "  " }],
     });
     expect(catalog).toEqual([{ id: "abc12345", nome: "abc12345", idioma: null }]);
   });
 
   it("discards entries without ids and duplicates without losing the rest", () => {
-    const catalog = lerVozesDaResposta({
+    const catalog = readVoicesFromResponse({
       voices: [{ name: "sem id" }, { voice_id: "abc12345", name: "Ana" }, { voice_id: "abc12345", name: "Ana 2" }],
     });
     expect(catalog).toHaveLength(1);
@@ -42,9 +42,9 @@ describe("lerVozesDaResposta", () => {
   });
 
   it("a malformed response returns an empty list without throwing", () => {
-    expect(lerVozesDaResposta(null)).toEqual([]);
-    expect(lerVozesDaResposta({ voices: "nada" })).toEqual([]);
-    expect(lerVozesDaResposta({})).toEqual([]);
+    expect(readVoicesFromResponse(null)).toEqual([]);
+    expect(readVoicesFromResponse({ voices: "nada" })).toEqual([]);
+    expect(readVoicesFromResponse({})).toEqual([]);
   });
 });
 
@@ -55,24 +55,24 @@ describe("listarVozesDoProvedor", () => {
         status: 200,
       }),
     );
-    const catalog = await listarVozesDoProvedor("sk-1", fetchImpl as unknown as typeof fetch);
+    const catalog = await listProviderVoices("sk-1", fetchImpl as unknown as typeof fetch);
     expect(catalog).toEqual([{ id: "abc12345", nome: "Ana", idioma: null }]);
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(url).toBe(URL_DAS_VOZES_DA_ELEVENLABS);
+    expect(url).toBe(ELEVENLABS_VOICES_URL);
     expect((init as RequestInit).headers).toEqual({ "xi-api-key": "sk-1" });
   });
 
   it("HTTP errors throw: the caller decides fallback", async () => {
     const fetchImpl = vi.fn(async () => new Response("no", { status: 401 }));
     await expect(
-      listarVozesDoProvedor("sk-1", fetchImpl as unknown as typeof fetch),
+      listProviderVoices("sk-1", fetchImpl as unknown as typeof fetch),
     ).rejects.toThrow("voices_401");
   });
 });
 
 describe("montarCatalogoDeVozes — existing list as the fallback floor", () => {
   it("uses the provider catalog when it responds", async () => {
-    const assembled = await montarCatalogoDeVozes({
+    const assembled = await buildVoiceCatalog({
       idsDaCredencial: ["velho12345"],
       buscar: async () => [{ id: "novo12345", nome: "Ana", idioma: "pt" }],
     });
@@ -83,7 +83,7 @@ describe("montarCatalogoDeVozes — existing list as the fallback floor", () => 
   });
 
   it("provider failure falls back to credential list with name = id, no fatal error", async () => {
-    const assembled = await montarCatalogoDeVozes({
+    const assembled = await buildVoiceCatalog({
       idsDaCredencial: ["abc12345", "def67890"],
       buscar: async () => {
         throw new Error("voices_503");
@@ -99,7 +99,7 @@ describe("montarCatalogoDeVozes — existing list as the fallback floor", () => 
   });
 
   it("an empty provider response also falls back to credential list without duplication", async () => {
-    const assembled = await montarCatalogoDeVozes({
+    const assembled = await buildVoiceCatalog({
       idsDaCredencial: ["abc12345", "abc12345", ""],
       buscar: async () => [],
     });

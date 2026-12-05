@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { agentBySender, channelPhoneNumber } from "./sender-routing";
-import { senderRoutesSchema, telefoneDoRemetente } from "@/lib/ai/agents/sender-routes";
+import { senderRoutesSchema, senderPhone } from "@/lib/ai/agents/sender-routes";
 import type { LoadedRouter } from "./router-config";
 
 const internal = "11111111-1111-4111-8111-111111111111";
@@ -13,10 +13,10 @@ const input = { tenantId: "org-a", conversationId: "conv-a", channelSessionId: "
 
 describe("deterministic sender-based routing", () => {
   it("normalizes presentation only, without approximating identities", () => {
-    expect(telefoneDoRemetente("+55 (11) 99999-8888")).toBe("+5511999998888");
-    expect(telefoneDoRemetente("sou a secretaria +5511999998888")).toBeNull();
-    expect(telefoneDoRemetente("5511999998888@lid")).toBeNull();
-    expect(telefoneDoRemetente("551199998888")).not.toBe("+5511999998888");
+    expect(senderPhone("+55 (11) 99999-8888")).toBe("+5511999998888");
+    expect(senderPhone("sou a secretaria +5511999998888")).toBeNull();
+    expect(senderPhone("5511999998888@lid")).toBeNull();
+    expect(senderPhone("551199998888")).not.toBe("+5511999998888");
   });
   it("rejects normalized duplicates and invalid references", () => {
     expect(

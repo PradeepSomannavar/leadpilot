@@ -9,7 +9,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema, versionPatchSchema } from "@/lib/ai/agents/validation";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 
@@ -107,23 +107,23 @@ describe("validarEscopoDaVersao — skill_names", () => {
   const db = () => databaseFalse([]) as never;
 
   it("null and [] pass without name query", async () => {
-    expect(await validarEscopoDaVersao(db(), ORG, { skill_names: null })).toEqual({ ok: true });
-    expect(await validarEscopoDaVersao(db(), ORG, { skill_names: [] })).toEqual({ ok: true });
+    expect(await validateVersionScope(db(), ORG, { skill_names: null })).toEqual({ ok: true });
+    expect(await validateVersionScope(db(), ORG, { skill_names: [] })).toEqual({ ok: true });
   });
 
   it("org skill and platform skill (not installed) pass", async () => {
     expect(
-      await validarEscopoDaVersao(db(), ORG, { skill_names: ["visita-ao-imovel", "agendamento"] }),
+      await validateVersionScope(db(), ORG, { skill_names: ["visita-ao-imovel", "agendamento"] }),
     ).toEqual({ ok: true });
   });
 
   it("non-existent name, or from ANOTHER organization, is refused with the field and the absent", async () => {
-    const r = await validarEscopoDaVersao(db(), ORG, {
+    const r = await validateVersionScope(db(), ORG, {
       skill_names: ["agendamneto", "so-da-vizinha", "agendamento"],
     });
     expect(r).toEqual({ ok: false, campo: "skill_names", ausentes: ["agendamneto", "so-da-vizinha"] });
     if (r.ok) return;
-    expect(mensagemDoEscopo(r)).toContain("One of the checked skills no longer exists in this organization (");
+    expect(scopeMessage(r)).toContain("One of the checked skills no longer exists in this organization (");
   });
 });
 

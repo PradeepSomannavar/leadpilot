@@ -6,7 +6,7 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
 
-export const ESCRITAS_DE_AGENDAMENTO: ReadonlySet<string> = new Set([
+export const SCHEDULING_WRITES: ReadonlySet<string> = new Set([
   "crm_book_appointment",
   "crm_find_and_book_appointment",
   "crm_reschedule_appointment",
@@ -37,10 +37,10 @@ const receiptSchema = z
   })
   .refine((r) => endsAfter(r.starts_at, r.ends_at));
 
-export type ReciboDeAgendamento = z.infer<typeof receiptSchema>;
+export type SchedulingReceipt = z.infer<typeof receiptSchema>;
 
 /** Só o RESULTADO estruturado de uma mutação bem-sucedida; nunca argumentos ou prosa. */
-export function extrairRecibosDeAgendamento(result: unknown): ReciboDeAgendamento[] {
+export function extractSchedulingReceipts(result: unknown): SchedulingReceipt[] {
   const r = z
     .object({
       marcado: z.boolean().optional(),
@@ -97,7 +97,7 @@ const rowSchema = receiptSchema.and(
 
 type BookingRow = z.infer<typeof rowSchema>;
 
-export interface EvidenciaDeAgendamento extends ReciboDeAgendamento {
+export interface SchedulingEvidence extends SchedulingReceipt {
   organization_id: string;
   contact_id: string;
   event_type_id: string;
@@ -127,7 +127,7 @@ function provesBooking(row: BookingRow, scope: ContactScope): boolean {
 }
 
 
-function projectEvidence(row: BookingRow): EvidenciaDeAgendamento {
+function projectEvidence(row: BookingRow): SchedulingEvidence {
   return {
     id: row.id,
     status: row.status,
@@ -148,11 +148,11 @@ function projectEvidence(row: BookingRow): EvidenciaDeAgendamento {
  * Confere o recibo atual antes da revisão (inclusive replay de idempotência).
  * A leitura usa service role:
  */
-export async function conferirRecibosDeAgendamento(
+export async function checkSchedulingReceipts(
   db: SupabaseClient,
   scope: ContactScope,
-  receipts: readonly ReciboDeAgendamento[],
-): Promise<EvidenciaDeAgendamento[]> {
+  receipts: readonly SchedulingReceipt[],
+): Promise<SchedulingEvidence[]> {
   if (!scope.contactId || receipts.length === 0) return [];
   const { data, error } = await db
     .from("calendar_appointments")
@@ -169,7 +169,7 @@ export async function conferirRecibosDeAgendamento(
     );
   if (error) throw new Error("booking_evidence_lookup_failed");
   if (!data || data.length !== receipts.length) return [];
-  const evidenceItems: EvidenciaDeAgendamento[] = [];
+  const evidenceItems: SchedulingEvidence[] = [];
   for (const receipt of receipts) {
     const parsed = rowSchema.safeParse(data.find((r) => r.id === receipt.id));
     if (!parsed.success) return [];
@@ -187,20 +187,20 @@ export async function conferirRecibosDeAgendamento(
 }
 
 
-export const MAXIMO_DE_RESERVAS_NA_REVISAO = 20;
+export const MAX_BOOKINGS_IN_REVIEW = 20;
 
-export interface AgendaDaRevisao {
-  evidencias: EvidenciaDeAgendamento[];
+export interface ReviewCalendar {
+  evidencias: SchedulingEvidence[];
 
   parcial: boolean;
 }
 
 
-export async function lerReservasConfirmadasDoContato(
+export async function readContactConfirmedBookings(
   db: Queryable,
   scope: ContactScope,
   now: Date,
-): Promise<AgendaDaRevisao> {
+): Promise<ReviewCalendar> {
   if (!scope.contactId) return { evidencias: [], parcial: false };
   const { rows } = await db.query(
     `select a.id, a.organization_id, a.contact_id, a.event_type_id, a.status,
@@ -222,32 +222,32 @@ export async function lerReservasConfirmadasDoContato(
         and a.ends_at >= $3
       order by a.starts_at
       limit $4`,
-    [scope.organizationId, scope.contactId, now.toISOString(), MAXIMO_DE_RESERVAS_NA_REVISAO + 1],
+    [scope.organizationId, scope.contactId, now.toISOString(), MAX_BOOKINGS_IN_REVIEW + 1],
   );
-  const evidenceItems = rows.slice(0, MAXIMO_DE_RESERVAS_NA_REVISAO).flatMap((rawValue) => {
+  const evidenceItems = rows.slice(0, MAX_BOOKINGS_IN_REVIEW).flatMap((rawValue) => {
     const row = rowSchema.safeParse(rawValue);
     return row.success && provesBooking(row.data, scope) ? [projectEvidence(row.data)] : [];
   });
-  return { evidencias: evidenceItems, parcial: rows.length > MAXIMO_DE_RESERVAS_NA_REVISAO };
+  return { evidencias: evidenceItems, parcial: rows.length > MAX_BOOKINGS_IN_REVIEW };
 }
 
 
-export async function lerAgendaDaRevisao(
+export async function readReviewCalendar(
   admin: SupabaseClient,
   db: Queryable,
   scope: ContactScope,
   turn: {
-    recibos: readonly ReciboDeAgendamento[];
+    recibos: readonly SchedulingReceipt[];
     geracaoDaAgenda: number;
     temEvidenciaComercial: boolean;
     agora: Date;
   },
-): Promise<AgendaDaRevisao> {
+): Promise<ReviewCalendar> {
   if (turn.geracaoDaAgenda === 0 && turn.temEvidenciaComercial) {
-    return lerReservasConfirmadasDoContato(db, scope, turn.agora);
+    return readContactConfirmedBookings(db, scope, turn.agora);
   }
   return {
-    evidencias: await conferirRecibosDeAgendamento(admin, scope, turn.recibos),
+    evidencias: await checkSchedulingReceipts(admin, scope, turn.recibos),
     parcial: false,
   };
 }

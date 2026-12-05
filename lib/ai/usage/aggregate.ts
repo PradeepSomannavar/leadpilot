@@ -19,7 +19,7 @@ const aggregateSchema = z.object({
 });
 
 
-export const usoDeIaSchema = z.object({
+export const aiUsageSchema = z.object({
 
 
   totais: aggregateSchema.extend({ turnos: number, custo_dos_turnos_cents: number }),
@@ -29,7 +29,7 @@ export const usoDeIaSchema = z.object({
   handoffs: z.record(z.string(), number),
 });
 
-export type UsoDeIaDoBanco = z.infer<typeof usoDeIaSchema>;
+export type DatabaseAiUsage = z.infer<typeof aiUsageSchema>;
 
 export interface UsagePayload {
   range: { from: string; to: string };
@@ -86,8 +86,8 @@ function reason(part: number, all: number): number {
   return all > 0 ? Number((part / all).toFixed(4)) : 0;
 }
 
-export function montarPayloadDeUso(
-  usage: UsoDeIaDoBanco,
+export function buildUsagePayload(
+  usage: DatabaseAiUsage,
   range: { from: Date; to: Date },
 ): UsagePayload {
   const days = daysBetween(range.from, range.to);

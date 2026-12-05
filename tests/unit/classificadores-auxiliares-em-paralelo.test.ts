@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import ts from "typescript";
 
 const INBOUND = join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts");
-const CLASSIFICADORES = ["classifyStage", "classifyJailbreak", "perguntarManipulacaoAoJev"] as const;
+const CLASSIFICADORES = ["classifyStage", "classifyJailbreak", "askJevAboutManipulation"] as const;
 
 function paralelismoOfClassificadores(text: string) {
   const ast = ts.createSourceFile("inbound.ts", text, ts.ScriptTarget.Latest, true);
@@ -103,7 +103,7 @@ describe("auxiliary shift classifiers — in parallel, never in series", () => {
     expect(sabotado).not.toBe(source);
     const achados = paralelismoOfClassificadores(sabotado);
     expect(achados.filter((a) => a.promiseAll === null).map((a) => a.nome)).toEqual([
-      "perguntarManipulacaoAoJev",
+      "askJevAboutManipulation",
     ]);
   });
 

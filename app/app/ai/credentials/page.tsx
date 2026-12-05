@@ -6,29 +6,29 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { contarUsoQueBloqueia, type VersaoVinculada } from "@/lib/ai/credenciais/uso";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
+import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credenciais/uso";
+import { readJevConfig } from "@/lib/ai/decisao/config";
 import {
-  algumFluxoQueClassifica,
-  algumRoteadorQuePergunta,
-  estadoEfetivoDaTarefa,
-  INSCRICAO_ENCERRADA,
-  TAREFAS_DO_JEV,
-  tarefaSemCamada,
-  tarefaSemFluxo,
-  tarefaSemRoteador,
+  hasClassifyingWorkflow,
+  hasQueryableRouter,
+  effectiveTaskState,
+  CLOSED_ENROLLMENT_STATUSES,
+  JEV_TASKS,
+  isTaskLayerDisabled,
+  isTaskMissingWorkflow,
+  isTaskMissingRouter,
 } from "@/lib/ai/decisao/tarefas";
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { logger } from "@/lib/logger";
-import { criarSessaoPkce, gerarNonceSiwc, CLIENTE_DINAMICO_SIWC } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
-import { lerOuCriarHostIdSiwc } from "@/lib/ai/credenciais/host-siwc";
+import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
+import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
 import { issueState } from "@/lib/agenda/google/estado";
 import { env } from "@/lib/env";
-import { PROVEDOR_POR_ASSINATURA, PROVEDORES } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";
@@ -65,31 +65,31 @@ export default async function CredentialsPage() {
   // The subscription login row is not an API key. It holds the organization's
   // token pair and belongs in the dedicated panel.
   const loginRow = codexLoginModule
-    ? (allRows.find((c) => c.provider === PROVEDOR_POR_ASSINATURA) ?? null)
+    ? (allRows.find((c) => c.provider === SUBSCRIPTION_PROVIDER) ?? null)
     : null;
-  const credentials = allRows.filter((c) => c.provider !== PROVEDOR_POR_ASSINATURA);
+  const credentials = allRows.filter((c) => c.provider !== SUBSCRIPTION_PROVIDER);
   const canWrite = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   // Use the PKCE pair from this render. Generate the link and the paste
   // field's verifier together; they only work as a pair.
-  let pkceSession: ReturnType<typeof criarSessaoPkce> | null = null;
+  let pkceSession: ReturnType<typeof createPkceSession> | null = null;
   let siwcAuthorized = false;
   if (codexLoginModule) {
     try {
       const admin = createAdminClient();
       const [hostId, tokens] = await Promise.all([
-        lerOuCriarHostIdSiwc(admin),
-        lerLoginCodex({ admin, orgId: activeOrg.orgId }),
+        readOrCreateSiwcHostId(admin),
+        readCodexLogin({ admin, orgId: activeOrg.orgId }),
       ]);
       siwcAuthorized = tokens !== null;
       if (!hostId) throw new Error("host_siwc_nao_persistido");
       const clientId = tokens?.client_id;
-      const nonce = gerarNonceSiwc();
-      pkceSession = criarSessaoPkce(
+      const nonce = generateSiwcNonce();
+      pkceSession = createPkceSession(
         issueState(
           {
             organizationId: activeOrg.orgId,
             userId: user.id,
-            authSessionId: clientId ?? CLIENTE_DINAMICO_SIWC,
+            authSessionId: clientId ?? SIWC_DYNAMIC_CLIENT,
           },
           { segredo: env.INTERNAL_SECRET, agora: new Date(), nonce },
         ),
@@ -111,7 +111,7 @@ export default async function CredentialsPage() {
       .select("id, credential_id, version_number, status")
       .eq("organization_id", activeOrg.orgId)
       .in("credential_id", credentials.map((c) => c.id));
-    usageMap = contarUsoQueBloqueia((linked ?? []) as unknown as VersaoVinculada[]);
+    usageMap = countBlockingUsage((linked ?? []) as unknown as LinkedVersion[]);
   }
 
   // Derive "Used in" and Jev's key deletion warning on the client from the
@@ -121,7 +121,7 @@ export default async function CredentialsPage() {
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const configDoJev = lerConfigDoJev(orgRow?.settings);
+  const configDoJev = readJevConfig(orgRow?.settings);
   const jevEnabled = configDoJev.ligado;
   // Manipulation checks follow this layer: when it is off, the task does not run.
   // Do not fall back to the environment default, which enables it, on a read failure.
@@ -138,7 +138,7 @@ export default async function CredentialsPage() {
         .eq("organization_id", activeOrg.orgId)
         .eq("is_active", true)
     : { data: null, error: null };
-  const hasAskingRouter = !routersError && algumRoteadorQuePergunta(activeRouters ?? []);
+  const hasAskingRouter = !routersError && hasQueryableRouter(activeRouters ?? []);
   // A customer's reply is not classified unless a published follow-up has
   // the "Classify (AI)" step or someone is enrolled in a version that has it.
   const [{ data: publishedFlows, error: publishedError }, { data: runningVersions, error: runningError }] =
@@ -153,14 +153,14 @@ export default async function CredentialsPage() {
             .from("followup_flow_versions")
             .select("graph, inscricoes:followup_enrollments!inner(id)")
             .eq("organization_id", activeOrg.orgId)
-            .not("inscricoes.status", "in", INSCRICAO_ENCERRADA)
+            .not("inscricoes.status", "in", CLOSED_ENROLLMENT_STATUSES)
             .limit(1, { referencedTable: "inscricoes" }),
         ])
       : [{ data: null, error: null }, { data: null, error: null }];
   const flowsError = publishedError ?? runningError;
   const hasClassifyingFlow =
     !flowsError &&
-    algumFluxoQueClassifica([...(publishedFlows ?? []), ...(runningVersions ?? []).map((version) => ({ versao: version }))]);
+    hasClassifyingWorkflow([...(publishedFlows ?? []), ...(runningVersions ?? []).map((version) => ({ versao: version }))]);
   if (layersError || routersError || flowsError) {
     logger.warn("credenciais: o \"Usada em\" do Jev saiu sem conferir a camada, o roteador ou os follow-ups", {
       organization_id: activeOrg.orgId,
@@ -175,15 +175,15 @@ export default async function CredentialsPage() {
         // Jev's provider determines which credential the list marks as his.
         origem: configDoJev.origem,
         // Include only the tasks that currently use the key.
-        tarefas: TAREFAS_DO_JEV.filter(
+        tarefas: JEV_TASKS.filter(
           (t) =>
-            estadoEfetivoDaTarefa(configDoJev, t) !== "desligada" &&
-            (camadas === null ? t.camada === undefined : !tarefaSemCamada(t, camadas)) &&
-            !tarefaSemRoteador(t, hasAskingRouter) &&
-            !tarefaSemFluxo(t, hasClassifyingFlow),
+            effectiveTaskState(configDoJev, t) !== "desligada" &&
+            (camadas === null ? t.camada === undefined : !isTaskLayerDisabled(t, camadas)) &&
+            !isTaskMissingRouter(t, hasAskingRouter) &&
+            !isTaskMissingWorkflow(t, hasClassifyingFlow),
         ).map((t) => t.rotulo),
         temIaPrincipal:
-          (await resolverModeloDoPonto("sentiment_classify", activeOrg.orgId, DEFAULT_CLASSIFIER_MODEL, {
+          (await resolvePointModel("sentiment_classify", activeOrg.orgId, DEFAULT_CLASSIFIER_MODEL, {
             naFaltaUsarOPadraoDaOrganizacao: true,
           })) !== null,
       }
@@ -208,7 +208,7 @@ export default async function CredentialsPage() {
           ).replace(
             "{provedores}",
             new Intl.ListFormat(tagDeIdioma(idioma), { type: "disjunction" }).format(
-              PROVEDORES.map((p) => p.rotulo),
+              CONVERSATION_PROVIDERS.map((p) => p.rotulo),
             ),
           )}
         </p>

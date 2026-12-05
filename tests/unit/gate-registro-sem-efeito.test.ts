@@ -4,9 +4,9 @@ import { ineffectiveWriteGate, type GateContext } from "@/lib/agent-engine/guard
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
-  criarEfeitoDasEscrituras,
-  type DesfechoDaEscrita,
-  type EfeitoDasEscrituras,
+  createWriteEffect,
+  type WriteOutcome,
+  type WriteEffect,
 } from "@/lib/ai/runtime/efeito-das-escritas";
 
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
@@ -36,8 +36,8 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
 const FAMILY = ["crm_create_lead"] as const;
 
 
-function coletor(...outcomes: Array<[string, DesfechoDaEscrita]>): EfeitoDasEscrituras {
-  const effects = criarEfeitoDasEscrituras();
+function coletor(...outcomes: Array<[string, WriteOutcome]>): WriteEffect {
+  const effects = createWriteEffect();
   for (const [tool, outcome] of outcomes) effects.registrar(tool, outcome);
   return effects;
 }
@@ -45,7 +45,7 @@ function coletor(...outcomes: Array<[string, DesfechoDaEscrita]>): EfeitoDasEscr
 
 function armed(
   body: string,
-  outcomes: Array<[string, DesfechoDaEscrita]> = [],
+  outcomes: Array<[string, WriteOutcome]> = [],
   tools: readonly string[] = FAMILY,
 ): GateContext {
   return baseCtx({
@@ -101,7 +101,7 @@ describe("registrationNoEffectGate — speech only states what exists", () => {
 
   it("effect is MONOTONIC: subsequent failure does not delete the record that already exists", () => {
 
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     effects.registrar("crm_create_lead", "produziu_efeito");
     effects.registrar("crm_create_lead", "falhou");
     const v = ineffectiveWriteGate.evaluate(
@@ -111,7 +111,7 @@ describe("registrationNoEffectGate — speech only states what exists", () => {
   });
 
   it("disarmed: no `registro`, no registration tool, or `active:false` → no-op", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     for (const ctx of [
       baseCtx({ body: PHRASE_MEASUREMENT }),
       baseCtx({ body: PHRASE_MEASUREMENT, registro: { active: false, ferramentas: FAMILY, efeitos: effects } }),

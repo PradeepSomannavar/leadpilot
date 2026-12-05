@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { isSupportedProvider } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 
 export interface ClassifierModelOption {
@@ -39,7 +39,7 @@ export async function listClassifierModels(
   for (const c of (creds ?? []) as Array<{ provider: string }>) {
 
 
-    if (ehProvedorSuportado(c.provider)) originByProvider.set(c.provider, "org");
+    if (isSupportedProvider(c.provider)) originByProvider.set(c.provider, "org");
   }
   if (platformKeys.anthropic && !originByProvider.has("anthropic")) {
     originByProvider.set("anthropic", "plataforma");
@@ -68,10 +68,10 @@ export async function listClassifierModels(
     }),
   );
 
-  if (!originByProvider.has(PROVEDOR_POR_ASSINATURA)) return fromCatalog;
+  if (!originByProvider.has(SUBSCRIPTION_PROVIDER)) return fromCatalog;
 
 
-  const accountModels = await listarModelosDaAssinaturaOuVazio(organizationId);
+  const accountModels = await listSubscriptionModelsOrEmpty(organizationId);
   return [
     ...fromCatalog,
     ...accountModels.map((m) => ({

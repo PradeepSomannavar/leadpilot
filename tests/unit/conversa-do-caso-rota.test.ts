@@ -14,7 +14,7 @@ import { LlmNotConfiguredError } from "@/lib/agent-engine/edge/llm/run-model-cal
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { resolvePersona } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
 import { UNSEEN_IMAGE_MARKER } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import type { ResultadoDaBusca } from "@/lib/ai/knowledge/busca";
+import type { SearchResult } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -491,7 +491,7 @@ describe("POST — F3 (#1869): the chat cites the collection", () => {
 
   const t = (deps: {
     resolverAcervo?: (s: unknown, org: string, agent: string) => Promise<string[]>;
-    buscar?: (s: unknown, p: unknown) => Promise<ResultadoDaBusca>;
+    buscar?: (s: unknown, p: unknown) => Promise<SearchResult>;
   }) => POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }), citacoes: deps });
   const caseWithAgent = {
     id: CASE_ID,

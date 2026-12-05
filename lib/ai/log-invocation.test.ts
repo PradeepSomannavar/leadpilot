@@ -44,11 +44,11 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: (v: unknown) => v,
 }));
 
-const { logInvocation, providerDoModelo: modelProvider, provedorDaChamada: callProvider } = await import(
+const { logInvocation, modelProvider: modelProvider, callProvider: callProvider } = await import(
   "@/lib/ai/log-invocation"
 );
-const { registrarChamadaDeIa: recordAiCall } = await import("@/lib/ai/usage/registrar-chamada");
-const { resolverModeloDoPonto: resolvePointModel } = await import("@/lib/ai/gateway-binding");
+const { recordAiCall: recordAiCall } = await import("@/lib/ai/usage/registrar-chamada");
+const { resolvePointModel: resolvePointModel } = await import("@/lib/ai/gateway-binding");
 const { createAdminClient } = await import("@/lib/supabase/admin");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

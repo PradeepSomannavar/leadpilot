@@ -18,11 +18,11 @@ vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 
 vi.mock("@/lib/ai/agents/no-ar", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agents/no-ar")>()),
-  elegivelParaWorkerLegado: vi.fn(() => false),
+  isEligibleForLegacyWorker: vi.fn(() => false),
 }));
 vi.mock("@/lib/ai/gateway-binding", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/gateway-binding")>();
-  return { ...real, resolverModeloDoPonto: vi.fn(real.resolverModeloDoPonto) };
+  return { ...real, resolvePointModel: vi.fn(real.resolvePointModel) };
 });
 
 
@@ -37,8 +37,8 @@ import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_THRESHOLD_PCT } from "@/lib/agent-engine/edge/llm/orcamento";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { elegivelParaWorkerLegado } from "@/lib/ai/agents/no-ar";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { isEligibleForLegacyWorker } from "@/lib/ai/agents/no-ar";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { PLAN_CAP_TITLE } from "@/lib/agent-engine/edge/llm/orcamento";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -298,11 +298,11 @@ describe("the ORDER of the veto — the spending cap does not silence determinis
 });
 
 describe("the plan's AI ceiling in the legacy path (forced: today the veto is unreachable)", () => {
-  beforeEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(true));
-  afterEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(false));
+  beforeEach(() => vi.mocked(isEligibleForLegacyWorker).mockReturnValue(true));
+  afterEach(() => vi.mocked(isEligibleForLegacyWorker).mockReturnValue(false));
 
   const withOrigin = (origin: "padrao" | "credencial_da_organizacao") =>
-    vi.mocked(resolverModeloDoPonto).mockResolvedValueOnce({
+    vi.mocked(resolvePointModel).mockResolvedValueOnce({
       model: "modelo-dublê" as never,
       modelId: "anthropic/claude-sonnet-4-6",
       origem: origin,

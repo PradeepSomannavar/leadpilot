@@ -6,33 +6,33 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
-export type PontoDeEmbedding = "embedding_indexar" | "embedding_consultar";
+export type EmbeddingPoint = "embedding_indexar" | "embedding_consultar";
 
 
-export const MODELO_DE_EMBEDDING = "openai/text-embedding-3-small";
-export const MODELO_DE_EMBEDDING_DO_GOOGLE = "google/gemini-embedding-001";
-export const DIMENSOES_DO_EMBEDDING = 1536;
+export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
+export const GOOGLE_EMBEDDING_MODEL = "google/gemini-embedding-001";
+export const EMBEDDING_DIMENSIONS = 1536;
 
 
-export type ProvedorDaBase = "openai" | "google";
+export type KnowledgeBaseProvider = "openai" | "google";
 
 
-export function modeloDeEmbedding(provider: ChaveDeEmbedding["provedor"]): string {
-  return provider === "google" ? MODELO_DE_EMBEDDING_DO_GOOGLE : MODELO_DE_EMBEDDING;
+export function embeddingModel(provider: EmbeddingKey["provedor"]): string {
+  return provider === "google" ? GOOGLE_EMBEDDING_MODEL : EMBEDDING_MODEL;
 }
 
-export function provedorDaBase(key: Pick<ChaveDeEmbedding, "provedor">): ProvedorDaBase {
+export function knowledgeBaseProvider(key: Pick<EmbeddingKey, "provedor">): KnowledgeBaseProvider {
   return key.provedor === "google" ? "google" : "openai";
 }
 
-export interface FamiliaDaBase {
-  familia: ProvedorDaBase;
+export interface KnowledgeBaseFamily {
+  familia: KnowledgeBaseProvider;
 
   origem: "escolha" | "indice";
 }
 
 
-export class FamiliaDaBaseIlegivelError extends Error {
+export class UnreadableKnowledgeBaseFamilyError extends Error {
   readonly code = "familia_da_base_ilegivel";
   constructor(
     readonly organizationId: string,
@@ -44,14 +44,14 @@ export class FamiliaDaBaseIlegivelError extends Error {
 }
 
 
-export async function familiaDaBase(organizationId: string): Promise<FamiliaDaBase | null> {
+export async function knowledgeBaseFamily(organizationId: string): Promise<KnowledgeBaseFamily | null> {
   const admin = createAdminClient();
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  if (orgError) throw new FamiliaDaBaseIlegivelError(organizationId, orgError.message);
+  if (orgError) throw new UnreadableKnowledgeBaseFamilyError(organizationId, orgError.message);
   const stored = (org as { settings?: { base_de_conhecimento?: { familia?: unknown } } } | null)
     ?.settings?.base_de_conhecimento?.familia;
   if (stored === "openai" || stored === "google") return { familia: stored, origem: "escolha" };
@@ -65,31 +65,31 @@ export async function familiaDaBase(organizationId: string): Promise<FamiliaDaBa
     .order("activated_at", { ascending: false, nullsFirst: false })
     .limit(1)
     .maybeSingle();
-  if (versionError) throw new FamiliaDaBaseIlegivelError(organizationId, versionError.message);
+  if (versionError) throw new UnreadableKnowledgeBaseFamilyError(organizationId, versionError.message);
   const model = (version as { embedding_model?: unknown } | null)?.embedding_model;
   if (typeof model !== "string") return null;
   return {
-    familia: model === MODELO_DE_EMBEDDING_DO_GOOGLE ? "google" : "openai",
+    familia: model === GOOGLE_EMBEDDING_MODEL ? "google" : "openai",
     origem: "indice",
   };
 }
 
-const FAMILY_NAME: Record<ProvedorDaBase, string> = { openai: "OpenAI", google: "Google" };
+const FAMILY_NAME: Record<KnowledgeBaseProvider, string> = { openai: "OpenAI", google: "Google" };
 
-export type OrigemDaChave =
+export type KeySource =
   | "binding_do_ponto"
   | "credencial_da_organizacao"
   | "gateway_da_instalacao"
   | "chave_da_instalacao";
 
-export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaChave, string> = {
+export const SOURCE_EXPLANATION: Record<KeySource, string> = {
   binding_do_ponto: "Chosen by you in the Providers panel.",
   credencial_da_organizacao: "Using an organization key registered in Credentials.",
   gateway_da_instalacao: "Using the AI gateway configured in this installation.",
   chave_da_instalacao: "Using the key that came with the installation.",
 };
 
-export interface ChaveDeEmbedding {
+export interface EmbeddingKey {
   /** Plaintext. Vive só no escopo de quem chamou — nunca logada nem persistida. */
   apiKey: string | null;
 
@@ -97,7 +97,7 @@ export interface ChaveDeEmbedding {
   provedor: "openai" | "openrouter" | "gateway" | "google";
 
   viaGateway: boolean;
-  origem: OrigemDaChave;
+  origem: KeySource;
 
   rotulo: string | null;
 
@@ -105,22 +105,22 @@ export interface ChaveDeEmbedding {
 }
 
 
-export async function resolverChaveDeEmbedding(
+export async function resolveEmbeddingKey(
   organizationId: string,
-  point: PontoDeEmbedding = "embedding_indexar",
-  options: { familia?: ProvedorDaBase | null } = {},
-): Promise<ChaveDeEmbedding | null> {
+  point: EmbeddingPoint = "embedding_indexar",
+  options: { familia?: KnowledgeBaseProvider | null } = {},
+): Promise<EmbeddingKey | null> {
   const warnings: string[] = [];
   const family =
     options.familia !== undefined
       ? options.familia
-      : ((await familiaDaBase(organizationId))?.familia ?? null);
+      : ((await knowledgeBaseFamily(organizationId))?.familia ?? null);
 
 
   const binding = await readEmbeddingBinding(point, organizationId);
   if (binding?.credential_id) {
     const credential = await decryptCredential(binding.credential_id, organizationId);
-    if (credential && family !== null && provedorDaBase(credential) !== family) {
+    if (credential && family !== null && knowledgeBaseProvider(credential) !== family) {
       warnings.push(
         `The Providers panel points a key at this point that the knowledge base doesn't use: the base is prepared with ${FAMILY_NAME[family]}. To change it, switch the provider on the Knowledge screen.`,
       );
@@ -129,7 +129,7 @@ export async function resolverChaveDeEmbedding(
 
 
         warnings.push(
-          `The panel points "${binding.model_id}" at this point, but the embedding model is fixed (${modeloDeEmbedding(credential.provedor)}) — changing it would require reindexing all the material at once.`,
+          `The panel points "${binding.model_id}" at this point, but the embedding model is fixed (${embeddingModel(credential.provedor)}) — changing it would require reindexing all the material at once.`,
         );
       }
       return {
@@ -154,7 +154,7 @@ export async function resolverChaveDeEmbedding(
 
   const fromOrganization = (
     credential: NonNullable<Awaited<ReturnType<typeof organizationCredential>>>,
-  ): ChaveDeEmbedding => {
+  ): EmbeddingKey => {
     if (credential.quantas > 1) {
       warnings.push(
         `This organization has ${credential.quantas} ${credential.provedor} keys saved and none chosen for the knowledge base. Using "${credential.rotulo}" — deactivate the extra ones in Credentials so you don't depend on the order.`,
@@ -231,15 +231,15 @@ export async function resolverChaveDeEmbedding(
 }
 
 
-export async function temChaveDeEmbedding(organizationId: string): Promise<boolean> {
+export async function hasEmbeddingKey(organizationId: string): Promise<boolean> {
   try {
-    return (await resolverChaveDeEmbedding(organizationId)) !== null;
+    return (await resolveEmbeddingKey(organizationId)) !== null;
   } catch (err) {
-    if (!(err instanceof FamiliaDaBaseIlegivelError)) throw err;
+    if (!(err instanceof UnreadableKnowledgeBaseFamilyError)) throw err;
 
 
     return (
-      (await resolverChaveDeEmbedding(organizationId, "embedding_indexar", { familia: null })) !==
+      (await resolveEmbeddingKey(organizationId, "embedding_indexar", { familia: null })) !==
       null
     );
   }
@@ -262,7 +262,7 @@ interface BindingRow {
 }
 
 async function readEmbeddingBinding(
-  point: PontoDeEmbedding,
+  point: EmbeddingPoint,
   organizationId: string,
 ): Promise<BindingRow | null> {
   try {

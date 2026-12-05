@@ -6,9 +6,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import {
-  decidirElegibilidade,
-  montarEstadoDeElegibilidade,
-  ttlDaAutorizacaoMs,
+  decideEligibility,
+  buildEligibilityState,
+  authorizationTtlMs,
 } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
 
@@ -427,7 +427,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       const cutoff = new Date(cutoffIso).getTime();
       const since = sinceIsoLocal2 ? new Date(sinceIsoLocal2).getTime() : null;
       const now = new Date();
-      const ttlMs = ttlDaAutorizacaoMs(process.env);
+      const ttlMs = authorizationTtlMs(process.env);
       const latest = new Map<
         string,
         {
@@ -455,8 +455,8 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         const prev = latest.get(row.contact_id);
         if (!prev || at > prev.at) {
           const metadata = row.sessao?.metadata ?? {};
-          const access = decidirElegibilidade(
-            montarEstadoDeElegibilidade({
+          const access = decideEligibility(
+            buildEligibilityState({
               orgStatus: row.organizations?.status ?? null,
               canalDesativado: metadata.disabled,
               aiGate: metadata.ai_gate,

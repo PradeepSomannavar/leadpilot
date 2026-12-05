@@ -38,12 +38,12 @@ vi.mock("@/lib/ai/agents", () => ({
   getActiveVoiceAgent: async () => ({ id: "agente-1", systemPrompt: "", voice: "alloy", apiKey: "k" }),
 }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({
-  buscarConhecimento: async () => ({ trechos: [] }),
-  resolverAcervoDoAgente: async () => [],
+  searchKnowledge: async () => ({ trechos: [] }),
+  resolveAgentKnowledgeCollection: async () => [],
 }));
 vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
-  registrarChamadaDeIa: async (admin: unknown, row: Record<string, unknown>) => {
+  recordAiCall: async (admin: unknown, row: Record<string, unknown>) => {
     fakes.registradas.push(row);
   },
 }));

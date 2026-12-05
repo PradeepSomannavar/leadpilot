@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { detectUrgencySignal } from "@/lib/agent-engine/guardrails/sinal-de-urgencia";
 import {
-  LIMIAR_HIPOTETICO,
-  LIMIAR_RISCO_AGORA,
-  PERGUNTAS_DA_URGENCIA,
-  perguntarUrgenciaAoJev,
-  percebeuRisco,
-  registrarUrgenciaDoJev,
-  type UrgenciaDoJev,
+  HYPOTHETICAL_THRESHOLD,
+  IMMEDIATE_RISK_THRESHOLD,
+  URGENCY_QUESTIONS,
+  askJevAboutUrgency,
+  isRiskDetected,
+  recordJevUrgency,
+  type JevUrgencyAssessment,
 } from "@/lib/ai/decisao/urgencia";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
@@ -78,16 +78,16 @@ describe("the measurement: what today's regex catches", () => {
 
 describe("the thresholds, in code: risk_now > 0.8 and hypothetical < 0.5", () => {
   it("both together — one doesn't open anything", () => {
-    expect(percebeuRisco(0.95, 0.04)).toBe(true);
-    expect(percebeuRisco(0.95, 0.6)).toBe(false);
-    expect(percebeuRisco(0.5, 0.04)).toBe(false);
+    expect(isRiskDetected(0.95, 0.04)).toBe(true);
+    expect(isRiskDetected(0.95, 0.6)).toBe(false);
+    expect(isRiskDetected(0.5, 0.04)).toBe(false);
   });
 
   it("strict on both sides: the same does not pass", () => {
-    expect(LIMIAR_RISCO_AGORA).toBe(0.8);
-    expect(LIMIAR_HIPOTETICO).toBe(0.5);
-    expect(percebeuRisco(0.8, 0.0), "risco igual a 0,8 não passa").toBe(false);
-    expect(percebeuRisco(0.9, 0.5), "hipotético igual a 0,5 não passa").toBe(false);
+    expect(IMMEDIATE_RISK_THRESHOLD).toBe(0.8);
+    expect(HYPOTHETICAL_THRESHOLD).toBe(0.5);
+    expect(isRiskDetected(0.8, 0.0), "risco igual a 0,8 não passa").toBe(false);
+    expect(isRiskDetected(0.9, 0.5), "hipotético igual a 0,5 não passa").toBe(false);
   });
 });
 
@@ -96,7 +96,7 @@ describe("the call: status { message } with the two questions typed", () => {
     for (const phrase of RISKS) {
       const { pool, consultas: queries } = poolWith(ENABLED);
       const fetchImpl = vi.fn().mockResolvedValue(answerWith(0.96, 0.04));
-      const r = await perguntarUrgenciaAoJev(
+      const r = await askJevAboutUrgency(
         pool,
         { organizationId: newOrg(), conversationId: "c1", messageId: "m1", contactId: null, jobId: "j1", mensagem: phrase },
         { buscarChave: async () => "tsk_x", fetchImpl },
@@ -111,7 +111,7 @@ describe("the call: status { message } with the two questions typed", () => {
       expect(Object.keys(body.questions).sort()).toEqual(["hipotetico", "risco_agora"]);
       expect(body.questions.risco_agora!.type).toBe("noul");
 
-      await registrarUrgenciaDoJev(pool, {
+      await recordJevUrgency(pool, {
         organizationId: "org-x",
         contactId: null,
         conversationId: "c1",
@@ -138,13 +138,13 @@ describe("the call: status { message } with the two questions typed", () => {
     for (const [phrase, risk, hipotetico] of dublS) {
       const { pool, consultas: queries } = poolWith(ENABLED);
       const fetchImpl = vi.fn().mockResolvedValue(answerWith(risk, hipotetico));
-      const r = await perguntarUrgenciaAoJev(
+      const r = await askJevAboutUrgency(
         pool,
         { organizationId: newOrg(), conversationId: "c1", messageId: "m1", contactId: null, jobId: "j1", mensagem: phrase },
         { buscarChave: async () => "tsk_x", fetchImpl },
       );
       expect(r, phrase).toMatchObject({ percebeu: false, risco_agora: risk, hipotetico });
-      await registrarUrgenciaDoJev(pool, {
+      await recordJevUrgency(pool, {
         organizationId: "org-x",
         contactId: null,
         conversationId: "c1",
@@ -167,7 +167,7 @@ describe("the call: status { message } with the two questions typed", () => {
     for (const [name, settings] of cases) {
       const { pool } = poolWith(settings);
       const fetchImpl = vi.fn();
-      const r = await perguntarUrgenciaAoJev(
+      const r = await askJevAboutUrgency(
         pool,
         { organizationId: newOrg(), conversationId: null, messageId: null, contactId: null, jobId: null, mensagem: RISKS[0]! },
         { buscarChave: async () => "tsk_x", fetchImpl },
@@ -180,7 +180,7 @@ describe("the call: status { message } with the two questions typed", () => {
   it("without credential: nothing goes out to the network, and without call there is no line in llm_calls", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
     const fetchImpl = vi.fn();
-    const r = await perguntarUrgenciaAoJev(
+    const r = await askJevAboutUrgency(
       pool,
       { organizationId: newOrg(), conversationId: null, messageId: null, contactId: null, jobId: null, mensagem: RISKS[0]! },
       { buscarChave: async () => null, fetchImpl },
@@ -194,7 +194,7 @@ describe("the call: status { message } with the two questions typed", () => {
 
   it("provider out: today's behavior, and zero line in llm_calls", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const r = await perguntarUrgenciaAoJev(
+    const r = await askJevAboutUrgency(
       pool,
       { organizationId: newOrg(), conversationId: null, messageId: null, contactId: null, jobId: null, mensagem: RISKS[0]! },
       { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 500 })) },
@@ -206,7 +206,7 @@ describe("the call: status { message } with the two questions typed", () => {
   it("the client's text only comes out in the state, scrubbed — never in the log", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn().mockResolvedValue(answerWith(0.96, 0.04));
-    await perguntarUrgenciaAoJev(
+    await askJevAboutUrgency(
       pool,
       {
         organizationId: newOrg(),
@@ -230,8 +230,8 @@ describe("the call: status { message } with the two questions typed", () => {
 
 describe("the two typed questions", () => {
   it("risk_agora and hypothetical, both null, with truth and lie criteria", () => {
-    expect(Object.keys(PERGUNTAS_DA_URGENCIA).sort()).toEqual(["hipotetico", "risco_agora"]);
-    for (const p of Object.values(PERGUNTAS_DA_URGENCIA)) {
+    expect(Object.keys(URGENCY_QUESTIONS).sort()).toEqual(["hipotetico", "risco_agora"]);
+    for (const p of Object.values(URGENCY_QUESTIONS)) {
       expect(p.tipo).toBe("noul");
       const criteria = p.criterios as Partial<Record<"true" | "false", string>>;
       expect((criteria.true ?? "").trim().length).toBeGreaterThan(10);
@@ -253,9 +253,9 @@ describe("inbound-turn: only in the dammed branch, and only after the regex says
   });
 
   it("the caller exists only once, and within the pacingCapVeto branch", () => {
-    expect(enterOneTime(source, /perguntarUrgenciaAoJev\(/g)).toBe(1);
-    expect(block).toContain("perguntarUrgenciaAoJev(");
-    expect(source.slice(0, start)).not.toContain("perguntarUrgenciaAoJev(");
+    expect(enterOneTime(source, /askJevAboutUrgency\(/g)).toBe(1);
+    expect(block).toContain("askJevAboutUrgency(");
+    expect(source.slice(0, start)).not.toContain("askJevAboutUrgency(");
   });
 
   it("the regex runs first: the model is only asked in its `else`", () => {
@@ -263,7 +263,7 @@ describe("inbound-turn: only in the dammed branch, and only after the regex says
     expect(block, "o portão da regex é o mesmo da cerca #1747 — não muda de lugar").toContain(PORTAO);
     expect(enterOneTime(block, /detectUrgencySignal\(/g)).toBe(1);
     const rule = block.indexOf(PORTAO);
-    const call = block.indexOf("perguntarUrgenciaAoJev(");
+    const call = block.indexOf("askJevAboutUrgency(");
     const otherwise = block.indexOf("} else if (!preview) {");
     expect(rule).toBeGreaterThan(-1);
     expect(otherwise).toBeGreaterThan(rule);
@@ -311,7 +311,7 @@ describe("registerUrgenciaDoJev: each column receives the right parameter", () =
     );
   }
 
-  const urgency: UrgenciaDoJev = {
+  const urgency: JevUrgencyAssessment = {
     estado: "observando",
     risco_agora: 0.96,
     hipotetico: 0.04,
@@ -324,7 +324,7 @@ describe("registerUrgenciaDoJev: each column receives the right parameter", () =
 
   async function write(jobId: string | null) {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    await registrarUrgenciaDoJev(pool, {
+    await recordJevUrgency(pool, {
       organizationId: "org-1",
       contactId: "contato-1",
       conversationId: "conversa-1",

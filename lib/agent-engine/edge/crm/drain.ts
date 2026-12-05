@@ -23,8 +23,8 @@ import {
   reabrirLeituraAdiada,
 } from '@/lib/messaging/media/leitura-adiada';
 import { pendingDerivableMedia } from './midia-derivavel';
-import { haQuemAtendaASessao } from '@/lib/ai/agents/quem-atende-a-sessao';
-import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
+import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
+import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import { deveCederTurnoAoRetorno } from '@/lib/followup/ceder-turno-ao-retorno';
 import { grupoLiberaIa } from '@/lib/grupos/ia-no-grupo';
 import { ehOperante } from '@/lib/organizacao/operante';
@@ -260,7 +260,7 @@ async function processEvent(
 
 
 
-  const hasReader = await haQuemAtendaASessao(pool, event.organization_id, p.channel_session_id);
+  const hasReader = await hasSessionCoverage(pool, event.organization_id, p.channel_session_id);
   if (hasReader === false) {
     log.info('drain: nenhum agente publicado para a sessão — turno pulado (sem gasto)', {
       event_id: event.id,
@@ -311,7 +311,7 @@ async function processEvent(
     and(v.channel_session_id=$2 or exists(select 1 from ai_routers r where r.organization_id=a.organization_id and r.channel_session_id=$2 and r.is_active and(r.fallback_agent_id=a.id or exists(select 1 from ai_router_members m where m.organization_id=r.organization_id and m.router_id=r.id and m.agent_id=a.id))))) as available`,[event.organization_id,p.channel_session_id]);
   const canAssist=assistance[0]?.available===true;
   try {
-    const eligibility = await decidirElegibilidadeDaConversa(pool, {
+    const eligibility = await decideConversationEligibility(pool, {
       organizationId: event.organization_id,
       conversationId: p.conversation_id,
       agora: new Date(),

@@ -12,17 +12,17 @@ import {
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
+  MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
-  resolverChaveDeEmbedding: vi.fn(),
-  modeloDeEmbedding: () => "openai/text-embedding-3-small",
+  resolveEmbeddingKey: vi.fn(),
+  embeddingModel: () => "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
-  extrairTextoDoArquivo: vi.fn(),
-  ErroDeExtracao: class ErrorExtraction extends Error {},
+  extractFileText: vi.fn(),
+  ExtractionError: class ErrorExtraction extends Error {},
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),

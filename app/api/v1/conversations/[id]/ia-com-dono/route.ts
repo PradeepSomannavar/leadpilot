@@ -12,8 +12,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import {
-  CHAVE_DA_IA_COM_DONO,
-  metadataComModoIaComDono,
+  AI_WITH_OWNER_KEY,
+  metadataWithAiWithOwnerMode,
 } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     }
   }
 
-  const metadata = metadataComModoIaComDono(conversation.metadata, enabled);
+  const metadata = metadataWithAiWithOwnerMode(conversation.metadata, enabled);
 
   // This UPDATE is the COMPLETE list of what the mode writes. No owner, queue,
   // or counters:
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     resourceId: id,
     requestId,
     metadata: {
-      [CHAVE_DA_IA_COM_DONO]: enabled,
+      [AI_WITH_OWNER_KEY]: enabled,
       dono: conversation.assigned_to_user_id,
     },
   });
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // leaves, or changes ownership — so it does not create a `crm_lead_activities` entry alongside …
   return ok(
     {
-      [CHAVE_DA_IA_COM_DONO]: enabled,
+      [AI_WITH_OWNER_KEY]: enabled,
       dono_preservado: conversation.assigned_to_user_id,
       conversation: updated,
     },

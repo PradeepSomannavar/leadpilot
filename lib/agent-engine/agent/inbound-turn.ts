@@ -1,7 +1,7 @@
 import { contemAssuntoComercialNaSaida, contemAssuntoComercialRestrito, comercialExigeHumano } from '@/lib/escalacao/assunto-comercial';
 import { prospectingConversationContext } from "@/lib/prospecting/context";
 import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
-import { TIPOS_DE_CASO, TIPOS_DE_CASO_PARA_A_IA } from "@/lib/ai/case-copy";
+import { CASE_TYPES, AI_CASE_TYPES } from "@/lib/ai/case-copy";
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { randomUUID } from 'node:crypto';
 import {
@@ -51,7 +51,7 @@ import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 // egress de canal — o envio em si vai pelo adapter (ChannelAdapter). Ver F2-25.
 import { applySendOutcome } from '../edge/crm/send-message';
 import { voiceReplyBlock, resolveTurnVoice } from './voz-do-turno';
-import { textoParaFalar } from '@/lib/ai/voz/texto-falavel';
+import { textToSpeak } from '@/lib/ai/voz/texto-falavel';
 import {
   LlmBudgetExceededError,
   runModelCall,
@@ -65,7 +65,7 @@ import { HANDOFF_REASON_ORCAMENTO } from '../edge/llm/orcamento';
 import { bindingOrNull } from '../edge/llm/binding-do-ponto';
 import { openMirrorRejectedNotice, mirrorLeadStageToCrm } from '../edge/crm/move-lead-stage';
 import { insertInboxItem } from '../db/repository';
-import { criarConferidorDeAfirmacoes } from '@/lib/ai/decisao/afirmacao-de-fato';
+import { createClaimChecker } from '@/lib/ai/decisao/afirmacao-de-fato';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { moverLeadParaEtapaDeHandoff } from '@/lib/leads/handoff-stage-move';
 import { detectUrgencySignal } from '../guardrails/sinal-de-urgencia';
@@ -256,8 +256,8 @@ import {
 } from '../guardrails/before-send';
 
 
-import { criarEfeitoDasEscrituras } from '@/lib/ai/runtime/efeito-das-escritas';
-import { lerAgendaDaRevisao, type EvidenciaDeAgendamento } from '@/lib/ai/runtime/recibos-de-agendamento';
+import { createWriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
+import { readReviewCalendar, type SchedulingEvidence } from '@/lib/ai/runtime/recibos-de-agendamento';
 import { agentRecordTools } from '../guardrails/registro-sem-efeito';
 import { collectToolEvidence } from '../guardrails/horario-da-agenda';
 import { isStatusSendable } from '../../channels/meta/template-binding';
@@ -317,19 +317,19 @@ import {
 } from '../guardrails/jailbreak/classifier';
 import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import {
-  nivelFinalDaManipulacao,
-  perguntarManipulacaoAoJev,
-  registrarManipulacaoDoJev,
-  type ManipulacaoDoJev,
+  finalManipulationLevel,
+  askJevAboutManipulation,
+  recordJevManipulation,
+  type JevManipulationAssessment,
 } from '@/lib/ai/decisao/manipulacao';
-import type { DependenciasDoPonto } from '@/lib/ai/decisao/ponto';
-import { perguntarUrgenciaAoJev, registrarUrgenciaDoJev } from '@/lib/ai/decisao/urgencia';
+import type { PointDependencies } from '@/lib/ai/decisao/ponto';
+import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decisao/urgencia';
 import { organizationFacts } from './fatos-da-organizacao';
 import { organizationTimeZone } from './fuso-da-org';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';
 import { localizedBlocks, languageDirective, localizedTools } from './idioma-do-turno';
 import { renderAgora } from '@/lib/tempo/agora';
-import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
+import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import {
   noteLastSeenInbound,
   hasReplyBecomeStale,
@@ -559,9 +559,9 @@ export const AGENT_TOOL_DEFS = {
         blocker: z.string().describe('why you can\'t solve it on your own, in the same language'),
 
         kind: z
-          .enum(Object.keys(TIPOS_DE_CASO) as [string, ...string[]])
+          .enum(Object.keys(CASE_TYPES) as [string, ...string[]])
           .describe(
-            `what the case is about, for the team to triage: ${Object.entries(TIPOS_DE_CASO_PARA_A_IA)
+            `what the case is about, for the team to triage: ${Object.entries(AI_CASE_TYPES)
                 .map(([k, o]) => `${k} (${o})`)
                 .join('; ')}. If unsure between two, choose the one that describes the REQUEST, not the obstacle.`,
           ),
@@ -1037,7 +1037,7 @@ export interface InboundTurnDeps {
    */
   sleep?: (ms: number) => Promise<void>;
 
-  jev?: DependenciasDoPonto;
+  jev?: PointDependencies;
 }
 
 
@@ -1741,7 +1741,7 @@ async function executarTurnoDoAgente(
 
   if (!preview) {
     try {
-      const eligible = await decidirElegibilidadeDaConversa(pool, {
+      const eligible = await decideConversationEligibility(pool, {
         organizationId: tenantId,
         conversationId: input.conversationId,
         agora: clock(),
@@ -2715,8 +2715,8 @@ async function executarTurnoDoAgente(
   const evidenceCommercial = createTurnCommercialEvidence(sourcesThatProveOffer);
 
   const procedenciaDeImagens = createImageProvenance();
-  const efeitosDoTurno = criarEfeitoDasEscrituras();
-  let evidenceOfScheduling: EvidenciaDeAgendamento[] = [];
+  const efeitosDoTurno = createWriteEffect();
+  let evidenceOfScheduling: SchedulingEvidence[] = [];
   let fallbacksBeyondOfCap = false;
   const recuperarEvidencias = createEvidenceRetriever(pool, {
     tenantId,
@@ -2759,7 +2759,7 @@ async function executarTurnoDoAgente(
     let hasReceipt = receipts.length > 0;
     return guardSchedulingReview(async () => {
       const generationFromCalendar = efeitosDoTurno.geracaoDeAgendamento();
-      const calendarLocal = await lerAgendaDaRevisao(
+      const calendarLocal = await readReviewCalendar(
         deps.crmCfg.supabase, pool, {
           organizationId: tenantId,
           contactId: preview?.kind === 'sandbox' ? null : leadId || null,
@@ -2785,7 +2785,7 @@ async function executarTurnoDoAgente(
   };
 
   // F4-01/F4-02.
-  const conferirAfirmacoes = criarConferidorDeAfirmacoes(
+  const conferirAfirmacoes = createClaimChecker(
     createAdminClient(),
     {
       organizationId: tenantId,
@@ -3579,7 +3579,7 @@ async function executarTurnoDoAgente(
           const sendVoice = (texto: string): Promise<ChannelSendResult> | null => {
             const voice = vozParaEsteTurno;
 
-            const spoken = voice ? textoParaFalar(texto) : null;
+            const spoken = voice ? textToSpeak(texto) : null;
             if (!voice || spoken === null) return null;
             seq += 1;
             const seqThisSend = seq;
@@ -4831,7 +4831,7 @@ async function executarTurnoDoAgente(
     const manipulationEnabled = isLayerEnabled(camadas.jailbreak, deps.knobs.jailbreak !== undefined);
     const perguntaAoJev =
       manipulationEnabled && !preview && job?.kind === 'inbound_turn'
-        ? perguntarManipulacaoAoJev(
+        ? askJevAboutManipulation(
             pool,
             {
               organizationId: tenantId,
@@ -4843,12 +4843,12 @@ async function executarTurnoDoAgente(
           )
         : Promise.resolve(null);
     const recordJev = async (
-      ofJev: ManipulacaoDoJev | null,
+      ofJev: JevManipulationAssessment | null,
       levelFromAi: JailbreakLevel | null,
       levelFinal: JailbreakLevel,
     ): Promise<void> => {
       if (ofJev === null) return;
-      await registrarManipulacaoDoJev(pool, {
+      await recordJevManipulation(pool, {
         organizationId: tenantId,
         contactId: leadId || null,
         conversationId: input.conversationId || null,
@@ -4916,7 +4916,7 @@ async function executarTurnoDoAgente(
 
 
 
-    jailbreakLevel = nivelFinalDaManipulacao(jailbreakVerdict, manipulacaoDoJev);
+    jailbreakLevel = finalManipulationLevel(jailbreakVerdict, manipulacaoDoJev);
     if (jailbreakLevel !== 'none') {
       // trace do turno: só flag/level (não PII) — a mensagem e o reason nunca são logados.
       runLog.warn('jailbreak: sinal detectado na mensagem do lead', {
@@ -5784,7 +5784,7 @@ ${preview.feedback}` : '',
         });
       } else if (!preview) {
         const mensagemRepresada = inboundsPendentes[inboundsPendentes.length - 1] ?? '';
-        const urgencia = await perguntarUrgenciaAoJev(
+        const urgencia = await askJevAboutUrgency(
           pool,
           {
             organizationId: tenantId,
@@ -5797,7 +5797,7 @@ ${preview.feedback}` : '',
           deps.jev,
         );
         if (urgencia !== null) {
-          await registrarUrgenciaDoJev(pool, {
+          await recordJevUrgency(pool, {
             organizationId: tenantId,
             contactId: leadId || null,
             conversationId: input.conversationId || null,
@@ -5938,7 +5938,7 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
       return;
     }
     try {
-      const eligibleLocal = await decidirElegibilidadeDaConversa(pool, {
+      const eligibleLocal = await decideConversationEligibility(pool, {
         organizationId: job.organization_id,
         conversationId: payload.conversation_id,
         agora: deps.clock?.() ?? new Date(),

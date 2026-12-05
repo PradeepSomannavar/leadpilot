@@ -1,5 +1,5 @@
 import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-import { TIPOS_DE_CASO, type TipoDeCaso } from "@/lib/ai/case-copy";
+import { CASE_TYPES, type CaseType } from "@/lib/ai/case-copy";
 
 import { z } from 'zod';
 import type pg from 'pg';
@@ -28,7 +28,7 @@ export type CaseEventKind =
   | 'alert_sent';
 
 
-const TYPES_OF_CASE_KEYS = Object.keys(TIPOS_DE_CASO) as [TipoDeCaso, ...TipoDeCaso[]];
+const TYPES_OF_CASE_KEYS = Object.keys(CASE_TYPES) as [CaseType, ...CaseType[]];
 
 /** Whitelist EXATA do payload de open_human_case — mesmo padrão .strict() da F2-10/F3-02. */
 export const openHumanCaseInputSchema = z.strictObject({

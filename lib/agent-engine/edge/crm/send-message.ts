@@ -29,7 +29,7 @@ import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
 import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
-import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
+import type { VoiceFormat } from '@/lib/ai/voz/formato';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
 
@@ -83,7 +83,7 @@ export interface SendMessageInput {
     voiceId: string;
     modelId?: string;
 
-    formato?: FormatoDaVoz;
+    formato?: VoiceFormat;
     /**
      * Grava os bytes no Storage e devolve o path — ver `send-voice.ts`.
      *

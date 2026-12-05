@@ -2,8 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { bodyHash, resolveLedgerKey, type Intent, type LedgerStore } from "./send-ledger";
-import { mimeDoCaminhoDeVoz } from "@/lib/ai/voz/formato";
-import { sintetizarVoz, type SintetizarVozInput } from "@/lib/ai/voz/sintetizar";
+import { mimeFromVoicePath } from "@/lib/ai/voz/formato";
+import { synthesizeVoice, type SynthesizeVoiceInput } from "@/lib/ai/voz/sintetizar";
 import { voiceCostCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 
@@ -13,7 +13,7 @@ export interface ResolveVoicePathInput {
   identidade: Omit<Intent, "body">;
 
   textoFalado: string;
-  voz: Omit<SintetizarVozInput, "texto">;
+  voz: Omit<SynthesizeVoiceInput, "texto">;
 
   upload: (audio: Buffer, mimeType: string) => Promise<string>;
 }
@@ -50,13 +50,13 @@ export async function resolveVoicePath(
       mediaStoragePath: existingPath,
 
 
-      mimeType: mimeDoCaminhoDeVoz(existingPath),
+      mimeType: mimeFromVoicePath(existingPath),
       caracteres: input.textoFalado.length,
       sintetizouAgora: false,
     };
   }
 
-  const { audio, mimeType, caracteres: characters } = await sintetizarVoz({
+  const { audio, mimeType, caracteres: characters } = await synthesizeVoice({
     ...input.voz,
     texto: input.textoFalado,
   });

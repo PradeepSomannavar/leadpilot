@@ -1,13 +1,13 @@
 
 
 
-export interface VersaoParaEscolha {
+export interface SelectableVersion {
   id: string;
   version_number: number;
   status: string;
 }
 
-export interface VersoesDaTela<T extends VersaoParaEscolha> {
+export interface DisplayVersions<T extends SelectableVersion> {
 
   draft: T | null;
 
@@ -18,18 +18,18 @@ export interface VersoesDaTela<T extends VersaoParaEscolha> {
   draftObsoleto: T | null;
 }
 
-function newest<T extends VersaoParaEscolha>(versions: readonly T[]): T | null {
+function newest<T extends SelectableVersion>(versions: readonly T[]): T | null {
   return versions.reduce<T | null>(
     (a, b) => (a !== null && a.version_number > b.version_number ? a : b),
     null,
   );
 }
 
-export function escolherVersoesDaTela<T extends VersaoParaEscolha>(
+export function chooseDisplayVersions<T extends SelectableVersion>(
   versions: readonly T[],
 
   publishedVersionId?: string | null,
-): VersoesDaTela<T> {
+): DisplayVersions<T> {
   const published =
     publishedVersionId !== undefined
       ? (versions.find((v) => v.id === publishedVersionId) ?? null)

@@ -9,12 +9,12 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   testRunSchema,
-  LIMITE_DO_HISTORICO_EM_MENSAGENS,
-  LIMITE_DO_HISTORICO_EM_CARACTERES,
+  HISTORY_MESSAGE_LIMIT,
+  HISTORY_CHARACTER_LIMIT,
 } from "@/lib/ai/agents/validation";
-import { perguntaDoTeste, respostaDoTeste } from "@/lib/ai/agents/texto-do-teste";
-import { avaliarRespostaDeTeste } from "@/lib/ai/agents/avaliar-resposta-de-teste";
-import { ehFalhaDoBanco } from "@/lib/ai/agents/falha-do-banco";
+import { testQuestion, testReply } from "@/lib/ai/agents/texto-do-teste";
+import { evaluateTestReply } from "@/lib/ai/agents/avaliar-resposta-de-teste";
+import { isDatabaseFailure } from "@/lib/ai/agents/falha-do-banco";
 import { testAgentVersion } from "@/lib/agent-engine/agent/sandbox";
 import { readCode } from "@/lib/agent-engine/agent/recibo-do-traco";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
@@ -118,8 +118,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       return total + messageBody;
     }, 0);
     if (
-      requestedHistory.length > LIMITE_DO_HISTORICO_EM_MENSAGENS ||
-      characterCount > LIMITE_DO_HISTORICO_EM_CARACTERES
+      requestedHistory.length > HISTORY_MESSAGE_LIMIT ||
+      characterCount > HISTORY_CHARACTER_LIMIT
     ) {
       return fail(
         "invalid_request",
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       is_dry_run: true,
       // #4426: the QUESTION is stored when the row is created. The "Runs" tab
       // did not have this before:
-      input_text: perguntaDoTeste(parsed.data.sample_message),
+      input_text: testQuestion(parsed.data.sample_message),
       started_at: startedAt.toISOString(),
     })
     .select("id")
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       // receives the same closed vocabulary as the trace reader (`codigo()`).
       ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: readCode(f.erro) })),
       stub: process.env.INTERNAL_AGENT_RUN_STUB === "true",
-      guardrails: avaliarRespostaDeTeste(finalText, result.midia),
+      guardrails: evaluateTestReply(finalText, result.midia),
     };
     // ⚠️ `completed`, not `"ok"`. The column CHECK accepts
     // pending|running|completed|failed|aborted|handoff — `"ok"` is the vocabulary …
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       latency_ms: Date.now() - startedAt.getTime(),
       // #4426: the final ANSWER, the SAME text the panel showed live.
       // Before, it existed only in the HTTP response body:
-      output_text: respostaDoTeste(finalText),
+      output_text: testReply(finalText),
       // `steps_count`, `tokens_in`, `tokens_out` and `cost_cents` remain zero
       // intentionally:
       tool_calls: JSON.parse(JSON.stringify(result.proposals)),
@@ -241,13 +241,13 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       organization_id: organizationId,
       error: message,
     });
-    const isDatabaseFailure = ehFalhaDoBanco(err);
+    const databaseFailure = isDatabaseFailure(err);
     await updateRun(admin, organizationId, runRow.id, requestId, {
       status: "failed",
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
       // The stored code tells the NATURE of the failure for later diagnosis;
-      error_code: isDatabaseFailure ? "preview_banco_indisponivel" : "preview_failed",
+      error_code: databaseFailure ? "preview_banco_indisponivel" : "preview_failed",
       // Stored in the row for later diagnosis. The screen NEVER reads this text:
       error_message: message.slice(0, 2000),
     });
@@ -256,7 +256,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       // neither a database nor credential issue, and the message explains it.
       return fail("preview_failed", err.message, 422, { requestId });
     }
-    if (isDatabaseFailure) {
+    if (databaseFailure) {
       // 502, not 422: there is nothing to fix in the agent configuration —
       // the dependency did not respond.
       return fail(DATABASE_FAILURE_CODE, t(DATABASE_FAILURE_MESSAGE), 502, { requestId });

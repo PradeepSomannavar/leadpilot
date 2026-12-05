@@ -94,7 +94,7 @@ describe("OPENROUTER_BASE_URL on all path", () => {
 
     vi.stubEnv("OPENROUTER_BASE_URL", PROXY);
     vi.resetModules();
-    const { resolverModeloDoPonto: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
+    const { resolvePointModel: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
     const r = await resolveTemplatePoint(
       "sentiment_classify",
       "33333333-3333-4333-8333-333333333333",
@@ -133,7 +133,7 @@ describe("OpenRouter speaks chat/completions on every path", () => {
 
   it("organization credential (AI points)", async () => {
     vi.resetModules();
-    const { resolverModeloDoPonto: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
+    const { resolvePointModel: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
     const r = await resolveTemplatePoint(
       "sentiment_classify",
       "33333333-3333-4333-8333-333333333333",

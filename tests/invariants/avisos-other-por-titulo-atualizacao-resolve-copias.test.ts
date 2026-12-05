@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { AVISO_DO_JEV } from "@/lib/ai/decisao/textos";
+import { JEV_NOTICE } from "@/lib/ai/decisao/textos";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -20,7 +20,7 @@ const pool = new pg.Pool({
 const ORG = "ed0c0000-0000-4000-8000-00000000004c";
 const LEAD_1 = "ed0c0000-0000-4000-8000-0000000000d5";
 const LEAD_2 = "ed0c0000-0000-4000-8000-0000000000d6";
-const JEV = AVISO_DO_JEV.titulo;
+const JEV = JEV_NOTICE.titulo;
 const OTHER = "O endereço da empresa exige a chave da empresa";
 const TITULO_OF_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
 

@@ -8,7 +8,7 @@ import {
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ConsultaDeOrcamento =
+export type BudgetQuery =
   | {
       pode: true;
 
@@ -17,10 +17,10 @@ export type ConsultaDeOrcamento =
   | { pode: false; porque: "teto_atingido"; gastoCents: number; tetoCents: number };
 
 
-export async function podeGastarComIa(
+export async function canSpendOnAi(
   organizationId: string,
   purpose: string,
-): Promise<ConsultaDeOrcamento> {
+): Promise<BudgetQuery> {
   try {
     const admin = createAdminClient();
 

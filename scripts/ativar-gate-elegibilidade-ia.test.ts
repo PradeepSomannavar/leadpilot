@@ -9,11 +9,11 @@ import {
   type ConsultaPg,
   type CtxAtivacao,
 } from "./lib/gate-ativacao";
-import type { CampanhaWhatsapp } from "../lib/ai/elegibilidade/campanha";
+import type { WhatsappCampaign } from "../lib/ai/elegibilidade/campanha";
 
 const DAY = 86_400_000;
 
-function camp(over: Partial<CampanhaWhatsapp> & { valor: string; tipo?: "contains" | "starts_with" }): CampanhaWhatsapp {
+function camp(over: Partial<WhatsappCampaign> & { valor: string; tipo?: "contains" | "starts_with" }): WhatsappCampaign {
   return {
     id: over.id ?? "c1",
     match: { tipo: over.tipo ?? "contains", valor: over.valor },

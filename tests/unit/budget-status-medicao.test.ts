@@ -6,7 +6,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { getBudgetStatus } from "@/lib/ai/budget/check";
-import { PONTO_TRANSCRICAO_DE_AUDIO } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/pontos/registro";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -170,7 +170,7 @@ describe("the measuring hole is measured, not assumed", () => {
     it("transcription by services (steps 1 to 3) does not light up: own price, no tokens", async () => {
       for (const origin of ["servico_da_instalacao", "padrao_openai_compativel", "padrao_openrouter"]) {
         expect(
-          await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: origin })),
+          await warns(withoutCost({ purpose: AUDIO_TRANSCRIPTION_POINT, origem_da_escolha: origin })),
           `degrau ${origin} acendeu o aviso`,
         ).toBe(false);
       }
@@ -180,12 +180,12 @@ describe("the measuring hole is measured, not assumed", () => {
 
 
       expect(
-        await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: "modelo_da_organizacao" })),
+        await warns(withoutCost({ purpose: AUDIO_TRANSCRIPTION_POINT, origem_da_escolha: "modelo_da_organizacao" })),
       ).toBe(true);
     });
 
     it("transcription without recorded origin lights up: if in doubt, the measurement warns", async () => {
-      expect(await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO }))).toBe(true);
+      expect(await warns(withoutCost({ purpose: AUDIO_TRANSCRIPTION_POINT }))).toBe(true);
     });
 
     it("line from another organization or from another month does not light up", async () => {

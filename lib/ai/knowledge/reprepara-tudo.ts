@@ -10,14 +10,14 @@ interface SourceRow {
   last_index_status: string | null;
 }
 
-export interface ResultadoDaFila {
+export interface QueueResult {
   total: number;
   prioridade1: number;
   prioridade2: number;
   emitidos: number;
 }
 
-export async function enfileirarTodosOsMateriais(p: {
+export async function enqueueAllMaterials(p: {
 
   leitura: SupabaseClient;
   /** Service role: emitir evento e limpar o erro anterior. Filtro de org explícito. */
@@ -25,7 +25,7 @@ export async function enfileirarTodosOsMateriais(p: {
   organizationId: string;
   requestId: string;
   motivo: "manual_reindex_all" | "troca_de_provedor";
-}): Promise<ResultadoDaFila> {
+}): Promise<QueueResult> {
   const { data, error } = await p.leitura
     .from("ai_knowledge_sources")
     .select("id, agent_id, source_type, last_index_status")

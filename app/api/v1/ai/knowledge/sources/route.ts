@@ -14,14 +14,14 @@ import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseFaqMarkdown } from "@/lib/ai/rag/ingest/faq";
-import { temChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
+import { hasEmbeddingKey } from "@/lib/ai/embeddings/chave";
 import {
-  aceitaTextoColado,
-  canonizarTipoDeFonte,
-  ePerguntaEResposta,
-  rotuloDoTipo,
+  acceptsPastedText,
+  canonicalizeSourceType,
+  isQuestionAndAnswer,
+  typeLabel,
 } from "@/lib/ai/rag/tipos-de-fonte";
-import { BUCKET_DE_CONHECIMENTO } from "@/lib/ai/rag/ingest/documento";
+import { KNOWLEDGE_BUCKET } from "@/lib/ai/rag/ingest/documento";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const input = parsed.data;
-  const kind = canonizarTipoDeFonte(input.source_type);
+  const kind = canonicalizeSourceType(input.source_type);
   if (kind === null) {
     return fail(
       "validation_failed",
@@ -127,10 +127,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   // dropped in silence:
   const hasContent =
     (input.items?.length ?? 0) > 0 || (input.markdown_blob?.trim().length ?? 0) > 0;
-  if (hasContent && !aceitaTextoColado(kind)) {
+  if (hasContent && !acceptsPastedText(kind)) {
     return fail(
       "unprocessable_entity",
-      `${rotuloDoTipo(kind).toLowerCase()} material doesn't accept pasted content — it's filled automatically.`,
+      `${typeLabel(kind).toLowerCase()} material doesn't accept pasted content — it's filled automatically.`,
       422,
       { requestId },
     );
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let faqItems: Array<{ question: string; answer: string; tags: string[]; locale: string }> = [];
 
-  if (ePerguntaEResposta(kind)) {
+  if (isQuestionAndAnswer(kind)) {
     if (input.items && input.items.length > 0) {
       faqItems = input.items.map((item) => ({
         question: item.question,
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (kind === "documento" && input.markdown_blob) {
     const blobPath = `${activeOrg.orgId}/${randomUUID()}.md`;
     const { error: uploadError } = await admin.storage
-      .from(BUCKET_DE_CONHECIMENTO)
+      .from(KNOWLEDGE_BUCKET)
       .upload(blobPath, Buffer.from(input.markdown_blob, "utf8"), {
         contentType: "text/markdown",
         upsert: false,
@@ -296,7 +296,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The answer SAYS whether indexing will happen. Without it the screen promised
   // "starts in moments" to an organization with no embedding key, and the …
-  const hasKey = await temChaveDeEmbedding(activeOrg.orgId);
+  const hasKey = await hasEmbeddingKey(activeOrg.orgId);
 
   return ok(
     { id: ksId, items_count: itemsCount, indexacao_habilitada: hasKey },

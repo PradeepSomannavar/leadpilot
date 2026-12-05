@@ -39,11 +39,11 @@ vi.mock("@/lib/supabase/server", () => ({
   },
 }));
 vi.mock("@/lib/ai/credenciais/guardar", () => ({
-  guardarCredencial: vi.fn(async () => ({ ok: true, id: "cred-1", last4: "7193" })),
+  saveCredential: vi.fn(async () => ({ ok: true, id: "cred-1", last4: "7193" })),
 }));
 
 import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
-import { guardarCredencial } from "@/lib/ai/credenciais/guardar";
+import { saveCredential } from "@/lib/ai/credenciais/guardar";
 
 
 function customerFalse() {
@@ -142,7 +142,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   writes = [];
   orgIdUpdated = null;
-  (guardarCredencial as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue({
+  (saveCredential as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue({
     ok: true,
     id: "cred-1",
     last4: "7193",
@@ -227,7 +227,7 @@ describe("onboarding: the AI chosen in the key step applies to the entire compan
     expect(r.ok && r.aviso).toBe("sem_modelo_no_catalogo");
 
     expect(r.ok && r.final).toBe("7193");
-    expect(guardarCredencial).toHaveBeenCalledTimes(1);
+    expect(saveCredential).toHaveBeenCalledTimes(1);
   });
 
   it("Our error when recording: the key remains saved and the screen receives the warning, not the silence", async () => {
@@ -249,7 +249,7 @@ describe("onboarding: the AI chosen in the key step applies to the entire compan
     const r = await salvarChaveDaIa(form({ provider: "typesafe", api_key: "apikey_de_teste_1234567" }));
 
     expect(r.ok).toBe(false);
-    expect(guardarCredencial).not.toHaveBeenCalled();
+    expect(saveCredential).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
   });
 });

@@ -1,16 +1,16 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ResultadoDaPublicacao =
+export type PublicationResult =
   | { ok: true; versionId: string; versionNumber: number }
   | { ok: false; erro: "versao" | "ponteiro"; mensagem: string };
 
-export async function publicarMemoriaDaOrg(
+export async function publishOrgMemory(
   admin: SupabaseClient,
   orgId: string,
   userId: string,
   content: string,
-): Promise<ResultadoDaPublicacao> {
+): Promise<PublicationResult> {
   const { data: maxRow } = await admin
     .from("org_memory_versions")
     .select("version_number")

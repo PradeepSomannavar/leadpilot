@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { metadataInicialDoCanal } from "../../lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "../../lib/ai/elegibilidade/pre-go-live";
 import { WAHA_SESSION_NAME_LIMIT } from "../../lib/channels/nome-da-sessao";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode via pnpm test:db");
@@ -31,7 +31,7 @@ describe("WAHA reserve preserves main's pre-go-live", () => {
     await pool.query("insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'admin',now())",[org,actor]);
     const first=await reserve(org,key,onboarding);
     expect(first.channel.organization_id).toBe(org);
-    expect(first.channel.metadata).toEqual({...metadataInicialDoCanal(),...(onboarding?{onboarding:true}:{})});
+    expect(first.channel.metadata).toEqual({...initialChannelMetadata(),...(onboarding?{onboarding:true}:{})});
 
 
     expect(first.channel.waha_session_name).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);

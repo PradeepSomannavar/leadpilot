@@ -1,7 +1,7 @@
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { agenteAtende } from "../../lib/ai/agents/no-ar";
+import { isAgentServing } from "../../lib/ai/agents/no-ar";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
@@ -43,7 +43,7 @@ async function orgHasAutomaticInAr(orgId: string): Promise<boolean> {
     .select("kind, is_active, paused_at, published_version_id, archived_at")
     .eq("organization_id", orgId)
     .is("archived_at", null);
-  return (date ?? []).some(agenteAtende);
+  return (date ?? []).some(isAgentServing);
 }
 
 async function seed(orgId: string) {

@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  degrauUmCobre,
-  extrairNumeros,
-  valorDitoLiteralmente,
+  firstTierCovers,
+  extractNumbers,
+  valueStatedVerbatim,
 } from "@/lib/ai/decisao/campo-do-negocio";
-import { CONFERENCIA_DE_CAMPO } from "@/lib/ai/decisao/tarefas";
+import { FIELD_CHECK } from "@/lib/ai/decisao/tarefas";
 import {
   conferirCamposPersonalizados,
   mensagensPendentesDoTurno,
@@ -368,27 +368,27 @@ describe("privacy — neither the field value nor the customer text leaves here"
 
 describe("step 1 — standardization in code, without network", () => {
   it("«2 thousand», «2,000» and 2000 are the same number; «R$ 2,000.00» same", () => {
-    expect(extrairNumeros("até uns 2 mil por mês")).toContain(2000);
-    expect(extrairNumeros("R$ 2.000,00")).toContain(2000);
-    expect(extrairNumeros("2 quartos")).toContain(2);
-    expect(extrairNumeros("2.000,50")).toContain(2000.5);
+    expect(extractNumbers("até uns 2 mil por mês")).toContain(2000);
+    expect(extractNumbers("R$ 2.000,00")).toContain(2000);
+    expect(extractNumbers("2 quartos")).toContain(2);
+    expect(extractNumbers("2.000,50")).toContain(2000.5);
   });
 
   it("only number, date, email and money go on step 1", () => {
-    expect(degrauUmCobre(2000)).toBe(true);
-    expect(degrauUmCobre("2.000,00")).toBe(true);
-    expect(degrauUmCobre("2026-10-05")).toBe(true);
-    expect(degrauUmCobre("cliente@exemplo.com")).toBe(true);
-    expect(degrauUmCobre("Asa Norte")).toBe(false);
-    expect(degrauUmCobre("apartamento")).toBe(false);
+    expect(firstTierCovers(2000)).toBe(true);
+    expect(firstTierCovers("2.000,00")).toBe(true);
+    expect(firstTierCovers("2026-10-05")).toBe(true);
+    expect(firstTierCovers("cliente@exemplo.com")).toBe(true);
+    expect(firstTierCovers("Asa Norte")).toBe(false);
+    expect(firstTierCovers("apartamento")).toBe(false);
   });
 
   it("date and email appear in whatever format the customer wrote", () => {
-    expect(valorDitoLiteralmente("2026-10-05", ["nasci em 05/10/1990"])).toBe(false);
-    expect(valorDitoLiteralmente("2026-10-05", ["a entrega é em 05/10/2026"])).toBe(true);
-    expect(valorDitoLiteralmente("cliente@Exemplo.com", ["meu email é cliente@exemplo.com"])).toBe(true);
-    expect(valorDitoLiteralmente(2000, ["até uns 2 mil por mês"])).toBe(true);
-    expect(valorDitoLiteralmente(2000, ["quero apartamento de 2 quartos"])).toBe(false);
+    expect(valueStatedVerbatim("2026-10-05", ["nasci em 05/10/1990"])).toBe(false);
+    expect(valueStatedVerbatim("2026-10-05", ["a entrega é em 05/10/2026"])).toBe(true);
+    expect(valueStatedVerbatim("cliente@Exemplo.com", ["meu email é cliente@exemplo.com"])).toBe(true);
+    expect(valueStatedVerbatim(2000, ["até uns 2 mil por mês"])).toBe(true);
+    expect(valueStatedVerbatim(2000, ["quero apartamento de 2 quartos"])).toBe(false);
   });
 });
 
@@ -445,7 +445,7 @@ describe("cost — the successful call appears in AI Usage", () => {
     const { f } = await shift(["procuro algo pequeno"], { quartos: 1 }, r);
     expect(f.inseridas.llm_calls).toEqual([
       expect.objectContaining({
-        purpose: CONFERENCIA_DE_CAMPO.purpose,
+        purpose: FIELD_CHECK.purpose,
         status: "ok",
         model: "typesafe/jev-1.13.0",
         input_tokens: 12,

@@ -1,24 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  CLIENTE_DINAMICO_SIWC,
-  ENDPOINT_DE_TOKEN,
-  ESCOPO_SIWC,
-  ErroDeToken,
-  NOME_DO_CLIENTE_SIWC,
-  REDIRECT_URI_SIWC,
+  SIWC_DYNAMIC_CLIENT,
+  TOKEN_ENDPOINT,
+  SIWC_SCOPE,
+  TokenError,
+  SIWC_CLIENT_NAME,
+  SIWC_REDIRECT_URI,
   codeChallengeS256,
-  criarSessaoPkce,
-  gerarCodeVerifier,
-  montarUrlDeAutorizacao,
-  renovarPorRefreshToken,
-  trocarCodigoPorTokens,
+  createPkceSession,
+  generateCodeVerifier,
+  buildAuthorizationUrl,
+  renewWithRefreshToken,
+  exchangeCodeForTokens,
 } from "@/lib/ai/pontos/pkce-da-assinatura";
 import {
-  JANELA_DE_RENOVACAO_MS,
-  chamarComRetryUnicoEm401,
-  renovacaoProxima,
-  renovarSeProxima,
+  RENEWAL_WINDOW_MS,
+  callWithSingleRetryOn401,
+  isRenewalDueSoon,
+  renewIfDue,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 
 
@@ -38,8 +38,8 @@ describe("o vetor do RFC 7636", () => {
   });
 
   it("verifier and state are random, and verifier has the RFC format (43–128, base64url)", () => {
-    const a = criarSessaoPkce("state-a", { nonce: "nonce-a", extAgentHostId: "urn:uuid:host-a" });
-    const b = criarSessaoPkce("state-b", { nonce: "nonce-b", extAgentHostId: "urn:uuid:host-b" });
+    const a = createPkceSession("state-a", { nonce: "nonce-a", extAgentHostId: "urn:uuid:host-a" });
+    const b = createPkceSession("state-b", { nonce: "nonce-b", extAgentHostId: "urn:uuid:host-b" });
     expect(a.codeVerifier).not.toBe(b.codeVerifier);
     expect(a.estado).not.toBe(b.estado);
     for (const session of [a, b]) {
@@ -48,22 +48,22 @@ describe("o vetor do RFC 7636", () => {
       expect(session.codeVerifier).toMatch(/^[A-Za-z0-9_-]+$/);
       expect(session.estado).toMatch(/^[A-Za-z0-9_-]+$/);
     }
-    expect(gerarCodeVerifier()).not.toBe(gerarCodeVerifier());
+    expect(generateCodeVerifier()).not.toBe(generateCodeVerifier());
   });
 });
 
 describe("a URL de authorize", () => {
   it("brings the SIWC, resource, host, nonce and scopes parameters", () => {
-    const session = criarSessaoPkce("state-fixo", { nonce: "nonce-fixo", extAgentHostId: "urn:uuid:host-fixo" });
+    const session = createPkceSession("state-fixo", { nonce: "nonce-fixo", extAgentHostId: "urn:uuid:host-fixo" });
     const url = new URL(session.url);
 
     expect(`${url.origin}${url.pathname}`).toBe("https://auth.openai.com/api/accounts/authorize");
     expect(url.searchParams.get("response_type")).toBe("code");
-    expect(url.searchParams.get("client_id")).toBe(CLIENTE_DINAMICO_SIWC);
-    expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT_URI_SIWC);
+    expect(url.searchParams.get("client_id")).toBe(SIWC_DYNAMIC_CLIENT);
+    expect(url.searchParams.get("redirect_uri")).toBe(SIWC_REDIRECT_URI);
     expect(url.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:1455/auth/callback");
     expect(url.searchParams.get("scope")).toContain("offline_access");
-    expect(url.searchParams.get("scope")).toBe(ESCOPO_SIWC);
+    expect(url.searchParams.get("scope")).toBe(SIWC_SCOPE);
     expect(url.searchParams.get("resource")).toBe("https://api.openai.com/v1");
     expect(url.searchParams.get("nonce")).toBe("nonce-fixo");
     expect(url.searchParams.get("ext_agent_host_id")).toBe("urn:uuid:host-fixo");
@@ -75,7 +75,7 @@ describe("a URL de authorize", () => {
 
   it("assemble the URL with the challenge that the caller went through — not with a new one", () => {
     const url = new URL(
-      montarUrlDeAutorizacao({ codeChallenge: "DESAFIO_FIXO", estado: "ESTADO_FIXO", nonce: "NONCE", extAgentHostId: "HOST" }),
+      buildAuthorizationUrl({ codeChallenge: "DESAFIO_FIXO", estado: "ESTADO_FIXO", nonce: "NONCE", extAgentHostId: "HOST" }),
     );
     expect(url.searchParams.get("code_challenge")).toBe("DESAFIO_FIXO");
     expect(url.searchParams.get("state")).toBe("ESTADO_FIXO");
@@ -89,14 +89,14 @@ describe("exchanging the code for tokens", () => {
         access_token: "access_de_troca",
         refresh_token: "refresh_de_troca",
         id_token: "id-token",
-        scope: ESCOPO_SIWC,
+        scope: SIWC_SCOPE,
         expires_in: 3600,
       }),
     );
 
-    const tokens = await trocarCodigoPorTokens({
+    const tokens = await exchangeCodeForTokens({
       code: "codigo_colado",
-      codeVerifier: gerarCodeVerifier(),
+      codeVerifier: generateCodeVerifier(),
       clientId: "dynamic-client-1",
       fetchImpl: fetchFalse,
     });
@@ -107,12 +107,12 @@ describe("exchanging the code for tokens", () => {
 
     expect(fetchFalse).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFalse.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(ENDPOINT_DE_TOKEN);
+    expect(url).toBe(TOKEN_ENDPOINT);
     const body = new URLSearchParams(init.body as string);
     expect(body.get("grant_type")).toBe("authorization_code");
     expect(body.get("code")).toBe("codigo_colado");
     expect(body.get("client_id")).toBe("dynamic-client-1");
-    expect(body.get("redirect_uri")).toBe(REDIRECT_URI_SIWC);
+    expect(body.get("redirect_uri")).toBe(SIWC_REDIRECT_URI);
     expect(body.get("resource")).toBe("https://api.openai.com/v1");
     expect(body.get("code_verifier")!.length).toBeGreaterThanOrEqual(43);
   });
@@ -121,7 +121,7 @@ describe("exchanging the code for tokens", () => {
     const fetchFalse = vi.fn(async () =>
       answer(200, { access_token: "novo", refresh_token: "novo_refresh", expires_in: 60 }),
     );
-    const tokens = await renovarPorRefreshToken({
+    const tokens = await renewWithRefreshToken({
       refreshToken: "refresh_antigo",
       clientId: "dynamic-client-1",
       fetchImpl: fetchFalse,
@@ -138,17 +138,17 @@ describe("exchanging the code for tokens", () => {
       answer(400, { error: "invalid_grant", access_token: "não_deveria_sair" }),
     );
     await expect(
-      trocarCodigoPorTokens({
+      exchangeCodeForTokens({
         code: "x",
-        codeVerifier: gerarCodeVerifier(),
+        codeVerifier: generateCodeVerifier(),
         clientId: "dynamic-client-1",
         fetchImpl: fetchFalse,
       }),
     ).rejects.toThrow();
     try {
-      await trocarCodigoPorTokens({
+      await exchangeCodeForTokens({
         code: "x",
-        codeVerifier: gerarCodeVerifier(),
+        codeVerifier: generateCodeVerifier(),
         clientId: "dynamic-client-1",
         fetchImpl: fetchFalse,
       });
@@ -164,11 +164,11 @@ describe("proactive renewal", () => {
     const insideOfWindow = now + 2 * 24 * 60 * 60 * 1000;
     const outOfWindow = now + 30 * 24 * 60 * 60 * 1000;
 
-    expect(JANELA_DE_RENOVACAO_MS).toBe(8 * 24 * 60 * 60 * 1000);
-    expect(renovacaoProxima(insideOfWindow, now)).toBe(true);
-    expect(renovacaoProxima(outOfWindow, now)).toBe(false);
+    expect(RENEWAL_WINDOW_MS).toBe(8 * 24 * 60 * 60 * 1000);
+    expect(isRenewalDueSoon(insideOfWindow, now)).toBe(true);
+    expect(isRenewalDueSoon(outOfWindow, now)).toBe(false);
 
-    expect(renovacaoProxima(null, now)).toBe(false);
+    expect(isRenewalDueSoon(null, now)).toBe(false);
 
     const renew = vi.fn(async () => ({
       access_token: "novo",
@@ -176,12 +176,12 @@ describe("proactive renewal", () => {
       expires_at: now + 30 * 24 * 60 * 60 * 1000,
     }));
 
-    await expect(renovarSeProxima({ expiraEm: insideOfWindow, renovar: renew, agora: now })).resolves.toBe(
+    await expect(renewIfDue({ expiraEm: insideOfWindow, renovar: renew, agora: now })).resolves.toBe(
       true,
     );
     expect(renew).toHaveBeenCalledTimes(1);
 
-    await expect(renovarSeProxima({ expiraEm: outOfWindow, renovar: renew, agora: now })).resolves.toBe(false);
+    await expect(renewIfDue({ expiraEm: outOfWindow, renovar: renew, agora: now })).resolves.toBe(false);
     expect(renew).toHaveBeenCalledTimes(1);
   });
 });
@@ -192,7 +192,7 @@ describe("the single retry in 401", () => {
     const tryValue = vi.fn(async () => ({ status: statuses.shift() ?? 200, corpo: "ok" }));
     const renewAfter401 = vi.fn(async () => true);
 
-    const result = await chamarComRetryUnicoEm401({ tentar: tryValue, renovarApos401: renewAfter401 });
+    const result = await callWithSingleRetryOn401({ tentar: tryValue, renovarApos401: renewAfter401 });
 
     expect(result.status).toBe(200);
     expect(result.tentativas).toBe(2);
@@ -203,7 +203,7 @@ describe("the single retry in 401", () => {
   it("without 401 does not renew or try again", async () => {
     const tryValue = vi.fn(async () => ({ status: 200, corpo: "ok" }));
     const renewAfter401 = vi.fn(async () => true);
-    const result = await chamarComRetryUnicoEm401({ tentar: tryValue, renovarApos401: renewAfter401 });
+    const result = await callWithSingleRetryOn401({ tentar: tryValue, renovarApos401: renewAfter401 });
     expect(result.tentativas).toBe(1);
     expect(renewAfter401).not.toHaveBeenCalled();
   });
@@ -211,7 +211,7 @@ describe("the single retry in 401", () => {
   it("second 401 returns as is — never becomes a retry loop", async () => {
     const tryValue = vi.fn(async () => ({ status: 401, corpo: "recusado" }));
     const renewAfter401 = vi.fn(async () => true);
-    const result = await chamarComRetryUnicoEm401({ tentar: tryValue, renovarApos401: renewAfter401 });
+    const result = await callWithSingleRetryOn401({ tentar: tryValue, renovarApos401: renewAfter401 });
     expect(result.status).toBe(401);
     expect(result.tentativas).toBe(2);
     expect(tryValue).toHaveBeenCalledTimes(2);
@@ -224,13 +224,13 @@ describe("Signature login does not secrete the URL", () => {
     const fetchFalse = vi.fn(async () =>
       answer(200, { access_token: "a", refresh_token: "r", expires_in: 60 }),
     );
-    const verifier = gerarCodeVerifier();
-    await trocarCodigoPorTokens({ code: "codigo-secreto", codeVerifier: verifier, clientId: "c", fetchImpl: fetchFalse });
-    await renovarPorRefreshToken({ refreshToken: "refresh-secreto", clientId: "c", fetchImpl: fetchFalse });
+    const verifier = generateCodeVerifier();
+    await exchangeCodeForTokens({ code: "codigo-secreto", codeVerifier: verifier, clientId: "c", fetchImpl: fetchFalse });
+    await renewWithRefreshToken({ refreshToken: "refresh-secreto", clientId: "c", fetchImpl: fetchFalse });
 
     for (const call of fetchFalse.mock.calls as unknown as [string, RequestInit][]) {
       const [url, init] = call;
-      expect(url).toBe(ENDPOINT_DE_TOKEN);
+      expect(url).toBe(TOKEN_ENDPOINT);
       expect(init.method).toBe("POST");
       for (const secret of ["codigo-secreto", verifier, "refresh-secreto"]) {
         expect(url).not.toContain(secret);
@@ -239,7 +239,7 @@ describe("Signature login does not secrete the URL", () => {
   });
 
   it("the authorize URL only takes the challenge, never the verifier", () => {
-    const session = criarSessaoPkce("state-x", { nonce: "n", extAgentHostId: "urn:uuid:h" });
+    const session = createPkceSession("state-x", { nonce: "n", extAgentHostId: "urn:uuid:h" });
     expect(session.url).not.toContain(session.codeVerifier);
   });
 });
@@ -249,31 +249,31 @@ describe("revocation of subscription", () => {
     const fetchFalse = vi.fn(async () =>
       answer(400, { error: "invalid_grant", error_description: "Refresh token has been revoked" }),
     );
-    const error = await renovarPorRefreshToken({ refreshToken: "r", clientId: "c", fetchImpl: fetchFalse }).catch(
+    const error = await renewWithRefreshToken({ refreshToken: "r", clientId: "c", fetchImpl: fetchFalse }).catch(
       (e: unknown) => e,
     );
-    expect(error).toBeInstanceOf(ErroDeToken);
-    expect((error as ErroDeToken).motivo).toBe("refresh_token_revoked");
+    expect(error).toBeInstanceOf(TokenError);
+    expect((error as TokenError).motivo).toBe("refresh_token_revoked");
   });
 
   it("another refusal continues `recusado` (control: the revocation branch does not swallow everything)", async () => {
     const fetchFalse = vi.fn(async () => answer(400, { error: "invalid_client" }));
-    const error = await renovarPorRefreshToken({ refreshToken: "r", clientId: "c", fetchImpl: fetchFalse }).catch(
+    const error = await renewWithRefreshToken({ refreshToken: "r", clientId: "c", fetchImpl: fetchFalse }).catch(
       (e: unknown) => e,
     );
-    expect((error as ErroDeToken).motivo).toBe("recusado");
+    expect((error as TokenError).motivo).toBe("recusado");
   });
 });
 
 describe("agent_name_hint", () => {
   it("goes to the first record, with the fixed name of the app", () => {
-    const url = new URL(montarUrlDeAutorizacao({ codeChallenge: "c", estado: "e", nonce: "n", extAgentHostId: "h" }));
-    expect(url.searchParams.get("agent_name_hint")).toBe(NOME_DO_CLIENTE_SIWC);
+    const url = new URL(buildAuthorizationUrl({ codeChallenge: "c", estado: "e", nonce: "n", extAgentHostId: "h" }));
+    expect(url.searchParams.get("agent_name_hint")).toBe(SIWC_CLIENT_NAME);
   });
 
   it("does not go through reauthorization with the issued client_id", () => {
     const url = new URL(
-      montarUrlDeAutorizacao({ codeChallenge: "c", estado: "e", nonce: "n", extAgentHostId: "h", clientId: "emitido" }),
+      buildAuthorizationUrl({ codeChallenge: "c", estado: "e", nonce: "n", extAgentHostId: "h", clientId: "emitido" }),
     );
     expect(url.searchParams.get("client_id")).toBe("emitido");
     expect(url.searchParams.has("agent_name_hint")).toBe(false);

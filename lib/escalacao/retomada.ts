@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { logger } from "@/lib/logger";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 
 import { lerContinuidadeHumana, type ContinuidadeHumana } from "./continuidade";
 
@@ -192,7 +192,7 @@ export async function devolverAtendimentoAoAgente(
   // (3b) ELEGIBILIDADE: devolver o atendimento à IA é uma decisão humana
   // explícita — no gate `allowlist`, é ela que RE-AUTORIZA o contato.
   if (conv.contact_id !== null) {
-    await autorizarContatoParaIA(supabase, {
+    await authorizeContactForAi(supabase, {
       organizationId,
       contactId: conv.contact_id,
 

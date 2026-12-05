@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -86,7 +86,7 @@ function adminWithIdioma(locale: string | null | Error) {
 }
 
 function warnsByCrm(admin: ReturnType<typeof adminWithIdioma>) {
-  return avisarLeadDoCrm(admin as never, {
+  return notifyCrmLead(admin as never, {
     organizationId: ORG,
     conversationId: CONVERSATION,
     contactId: LEAD,

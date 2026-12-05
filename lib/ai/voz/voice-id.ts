@@ -1,16 +1,16 @@
 
-export const PADRAO_VOICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+export const VOICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 
-export type ProblemaDoVoiceId = "vazio" | "formato";
+export type VoiceIdIssue = "vazio" | "formato";
 
-export function problemaNoVoiceId(value: string): ProblemaDoVoiceId | null {
+export function voiceIdIssue(value: string): VoiceIdIssue | null {
   const id = value.trim();
   if (id === "") return "vazio";
-  return PADRAO_VOICE_ID.test(id) ? null : "formato";
+  return VOICE_ID_PATTERN.test(id) ? null : "formato";
 }
 
 
-export function normalizarVoiceId(value: string): string {
+export function normalizeVoiceId(value: string): string {
   return value.trim();
 }

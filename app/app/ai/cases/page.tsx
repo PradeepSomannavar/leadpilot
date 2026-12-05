@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { avisoDeVazioDeCasos, lerLiberacaoDeCasos } from "@/lib/ai/cases/liberacao-de-casos";
+import { emptyCasesNotice, readCaseAvailability } from "@/lib/ai/cases/liberacao-de-casos";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CaseList } from "./_components/CaseList";
@@ -20,8 +20,8 @@ export default async function CasesPage() {
 
   // The queue belongs to the ORGANIZATION (the route lists `org.orgId`, not
   // an agent), so the "why is it empty?" explanation must also be organization-wide:
-  const release = await lerLiberacaoDeCasos(createAdminClient(), activeOrg.orgId);
-  const notice = avisoDeVazioDeCasos(release, {
+  const release = await readCaseAvailability(createAdminClient(), activeOrg.orgId);
+  const notice = emptyCasesNotice(release, {
     // `/app/ai/agents/[id]` returns 403 below manager; editing and publishing
     // a version requires admin (`_actions.ts`).
     podeVerAgente: ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager,

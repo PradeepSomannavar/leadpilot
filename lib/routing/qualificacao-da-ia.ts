@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolverAgenteDaConversa, type CandidatoDeAgente } from "@/lib/ai/agents/agente-da-conversa";
+import { resolveConversationAgent, type AgentCandidate } from "@/lib/ai/agents/agente-da-conversa";
 import { logger } from "@/lib/logger";
 
 export interface FatosDaQualificacao {
@@ -87,8 +87,8 @@ export async function lerQualificacaoDaIA(
       .is("archived_at", null);
     if (agentsErr) throw new Error(agentsErr.message);
 
-    const { agente: agent } = resolverAgenteDaConversa(
-      (candidates ?? []) as CandidatoDeAgente[],
+    const { agente: agent } = resolveConversationAgent(
+      (candidates ?? []) as AgentCandidate[],
       {
         active_ai_agent_id: conversation.active_ai_agent_id,
         versoesPublicadasNaSessao: versionsPublishedItemsInSession,

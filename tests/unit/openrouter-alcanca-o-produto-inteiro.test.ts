@@ -103,7 +103,7 @@ describe("the installer writes the chosen provider to the database", () => {
 
   it("and both record the MODEL of the chosen provider, not just the provider", () => {
     const bootstrap = readFileSync("scripts/bootstrap-owner.ts", "utf8");
-    expect(bootstrap).toMatch(/escolherModeloNoCatalogo\(admin, escolhido\)/);
+    expect(bootstrap).toMatch(/chooseModelFromCatalog\(admin, escolhido\)/);
     expect(bootstrap).toMatch(/default_model: modelo/);
     const installer = readFileSync("hostgator-setup-kit/install.sh", "utf8");
     expect(installer).toMatch(/'\{llm,default_model\}'/);

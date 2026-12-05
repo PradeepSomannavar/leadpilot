@@ -21,8 +21,8 @@ import {
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
 import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
-import { sintetizarVoz } from "@/lib/ai/voz/sintetizar";
-import { ErroDoProvedorDeVoz } from "@/lib/ai/voz/erro-do-provedor";
+import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
+import { VoiceProviderError } from "@/lib/ai/voz/erro-do-provedor";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const { audio, mimeType, caracteres: characters } = await sintetizarVoz({
+    const { audio, mimeType, caracteres: characters } = await synthesizeVoice({
       apiKey,
       voiceId: parsed.data.voice_id,
       modelId,
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const msg = err instanceof Error ? err.message : String(err);
     // The provider's refusal about the VOICE (an id that doesn't exist in the account, a voice
     // removed, a key without access to it) reaches the screen with its reason:
-    if (err instanceof ErroDoProvedorDeVoz && err.mensagemDoProvedor) {
+    if (err instanceof VoiceProviderError && err.mensagemDoProvedor) {
       return fail(
         "synthesis_failed",
         `${t("The provider rejected this voice:")} ${err.mensagemDoProvedor}`,

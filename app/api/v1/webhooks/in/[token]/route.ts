@@ -42,8 +42,8 @@ import { ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { openCardReusedByLeadCapture } from "@/lib/automation/captacao-reusa-card-aberto";
 import { ApiError } from "@/lib/api/types";
-import { autorizarCaptacaoParaIA, camposDaCaptacao } from "@/lib/ai/elegibilidade/formulario";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
+import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/elegibilidade/formulario";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import {
   normalizarCamposNumericos,
@@ -365,7 +365,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       capturedName: mapped.name,
       capturedPhone: mapped.phone,
       capturedEmail: mapped.email,
-      fields: camposDaCaptacao(mapped.custom_fields, payload, source.authorize_ai_on_capture),
+      fields: leadCaptureFields(mapped.custom_fields, payload, source.authorize_ai_on_capture),
       utm: mapped.source_metadata,
       leadId: null,
       contactId: null,
@@ -391,7 +391,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     capturedName: mapped.name,
     capturedPhone: mapped.phone,
     capturedEmail: mapped.email,
-    fields: camposDaCaptacao(mapped.custom_fields, payload, source.authorize_ai_on_capture),
+    fields: leadCaptureFields(mapped.custom_fields, payload, source.authorize_ai_on_capture),
     utm: mapped.source_metadata,
   };
 
@@ -1007,7 +1007,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     respondiMapped.consent.detectedVia !== "not_found" &&
     !respondiMapped.consent.granted;
   if (source.authorize_ai_on_capture && contactId) {
-    const authorized = sourceSecret !== null && await autorizarCaptacaoParaIA(admin, {
+    const authorized = sourceSecret !== null && await authorizeLeadCaptureForAi(admin, {
       organizationId: source.organization_id, sourceId: source.id,
       leadId: String(lead.id), contactId, requestId,
     });
@@ -1028,7 +1028,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   } else if (!source.authorize_ai_on_capture && respondiMapped && contactId && !consentDenied) {
     const formId = respondiMapped.custom_fields.respondi_form_id ?? "form";
     const submissionId = respondiMapped.custom_fields.respondi_respondent_id ?? "s";
-    await autorizarContatoParaIA(admin, {
+    await authorizeContactForAi(admin, {
       organizationId: source.organization_id,
       contactId,
       reason: `respondi:${formId}:${submissionId}`,

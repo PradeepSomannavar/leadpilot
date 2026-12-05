@@ -30,14 +30,14 @@ function dayInUtc(ms: number): string {
 }
 
 
-export function diaDeHojeLocal(now: Date = new Date()): string {
+export function localDateToday(now: Date = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
 
-export function diaDeclaradoJaComecou(iso: string, now: Date = new Date()): boolean {
+export function hasDeclaredDayStarted(iso: string, now: Date = new Date()): boolean {
   const instant = Date.parse(iso);
   if (!Number.isFinite(instant)) return false;
   return dayInUtc(instant) <= dayInUtc(now.getTime() + MAX_ADVANCE_MS);
@@ -78,7 +78,7 @@ export const pacingKnobsUpdateSchema = z
       .string()
       .datetime({ offset: true })
       .refine(
-        (iso) => diaDeclaradoJaComecou(iso),
+        (iso) => hasDeclaredDayStarted(iso),
         "the date is from a day that hasn't started anywhere in the world yet",
       )
       .nullable()
@@ -141,16 +141,16 @@ export function effectiveKnobs(row: ChannelKnobsRow | null, orgTimezone?: string
 }
 
 
-export const WARMUP_PULADO = [{ minAgeDays: 0, cap: null }] as const;
+export const WARMUP_SKIPPED = [{ minAgeDays: 0, cap: null }] as const;
 
 
-export function warmupEstaPulado(row: ChannelKnobsRow | null): boolean {
+export function isWarmupSkipped(row: ChannelKnobsRow | null): boolean {
   const caps = parseWarmupCaps(row?.warmup_daily_caps);
   return caps?.length === 1 && caps[0]?.minAgeDays === 0 && caps[0]?.cap === null;
 }
 
 
-export function idadeEmDias(
+export function ageInDays(
   row: Pick<ChannelKnobsRow, "number_activated_at"> | null,
   now: Date = new Date(),
 ): number {
@@ -161,12 +161,12 @@ export function idadeEmDias(
 }
 
 
-export function numeroJaAquecido(
+export function isNumberWarmedUp(
   row: Pick<ChannelKnobsRow, "number_activated_at" | "warmup_daily_caps"> | null,
   now: Date = new Date(),
 ): boolean {
   const tiers = parseWarmupCaps(row?.warmup_daily_caps) ?? PACING_DEFAULTS.warmupDailyCaps;
-  return warmupCapFor(idadeEmDias(row, now), tiers) === null;
+  return warmupCapFor(ageInDays(row, now), tiers) === null;
 }
 
 
@@ -176,7 +176,7 @@ export function knobsView(
   orgTimezone?: string | null,
 ) {
   const effective = effectiveKnobs(row, orgTimezone);
-  const days = idadeEmDias(row, now);
+  const days = ageInDays(row, now);
   return {
     effective: effective,
     overrides: row,
@@ -185,7 +185,7 @@ export function knobsView(
     warmup: {
       number_activated_at: row?.number_activated_at ?? null,
       age_days: days,
-      skipped: warmupEstaPulado(row),
+      skipped: isWarmupSkipped(row),
 
       cap_today: warmupCapFor(days, effective.warmupDailyCaps),
     },
@@ -193,6 +193,6 @@ export function knobsView(
 }
 
 
-export function valorDeOverride(screenValue: boolean, defaultValue: boolean): boolean | null {
+export function overrideValue(screenValue: boolean, defaultValue: boolean): boolean | null {
   return screenValue === defaultValue ? null : screenValue;
 }

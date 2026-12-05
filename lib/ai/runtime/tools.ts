@@ -29,14 +29,14 @@ import { tamanhoDoResultado } from "@/lib/mcp/resultado-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { podeChamarFerramenta, recusaParaOModelo } from "@/lib/leads/escopo-de-funil";
-import { escritaCabeNoTurno } from "./escopo-das-escritas";
-import type { DesfechoDaEscrita, EfeitoDasEscrituras } from "./efeito-das-escritas";
-import { ESCRITAS_DE_AGENDAMENTO } from "./recibos-de-agendamento";
+import { isWriteAllowedInTurn } from "./escopo-das-escritas";
+import type { WriteOutcome, WriteEffect } from "./efeito-das-escritas";
+import { SCHEDULING_WRITES } from "./recibos-de-agendamento";
 import {
-  chaveDaEscritaDoNegocio,
-  criarFilaDeEscritasDoNegocio,
-  EscritaDoNegocioSemDesfechoError,
-  PRAZO_ESCRITA_NEGOCIO_MS,
+  dealWriteKey,
+  createDealWriteQueue,
+  UnresolvedDealWriteError,
+  DEAL_WRITE_TIMEOUT_MS,
 } from "./escritas-do-negocio";
 import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 
@@ -72,11 +72,11 @@ export interface PickToolsInput {
 
   remotasSoLeitura?: boolean;
 
-  efeitos?: EfeitoDasEscrituras;
+  efeitos?: WriteEffect;
 }
 
 
-export async function leadIdDoContatoDoTurno(
+export async function turnContactLeadId(
   supabase: SupabaseClient,
   organizationId: string,
   turnContact: string | undefined,
@@ -96,7 +96,7 @@ export async function leadIdDoContatoDoTurno(
 }
 
 
-export async function negocioDaEscritaDoTurno(
+export async function turnWriteDeal(
   supabase: SupabaseClient,
   organizationId: string,
   turnContact: string,
@@ -151,13 +151,13 @@ export function shapeToZodObject(shape: Record<string, z.ZodTypeAny>): z.ZodType
 function wrapMcpTool(
   def: McpToolDefinition,
   input: PickToolsInput,
-  executeWrite: ReturnType<typeof criarFilaDeEscritasDoNegocio>,
+  executeWrite: ReturnType<typeof createDealWriteQueue>,
 ): Tool {
   const inputSchema = shapeToZodObject(def.inputSchema as Record<string, z.ZodTypeAny>);
 
 
 
-  const anotarEfeito = (desfecho: DesfechoDaEscrita): void => {
+  const anotarEfeito = (desfecho: WriteOutcome): void => {
     if (def.category === "read") return;
     input.efeitos?.registrar(def.name, desfecho);
   };
@@ -170,7 +170,7 @@ function wrapMcpTool(
     inputSchema,
     execute: async (args: unknown) => {
       const startedAt = Date.now();
-      const calendarGeneration = ESCRITAS_DE_AGENDAMENTO.has(def.name)
+      const calendarGeneration = SCHEDULING_WRITES.has(def.name)
         ? input.efeitos?.iniciarAgendamento() : undefined;
 
 
@@ -180,7 +180,7 @@ function wrapMcpTool(
       );
       const argsRecord = sanitization.limpos;
       if ("lead_id" in argsRecord) {
-        const translated = await leadIdDoContatoDoTurno(
+        const translated = await turnContactLeadId(
           input.supabase,
           input.ctx.organizationId,
           input.contatoDoTurno,
@@ -246,7 +246,7 @@ function wrapMcpTool(
           def.escritaDelegadaAoContato !== true &&
           def.remotoExterno === undefined
         ) {
-          const scope = await escritaCabeNoTurno(
+          const scope = await isWriteAllowedInTurn(
             input.supabase,
             input.ctx.organizationId,
             input.contatoDoTurno,
@@ -277,7 +277,7 @@ function wrapMcpTool(
           def.remotoExterno === undefined &&
           typeof argsRecord.lead_id === "string"
         ) {
-          const target = await negocioDaEscritaDoTurno(
+          const target = await turnWriteDeal(
             input.supabase,
             input.ctx.organizationId,
             input.contatoDoTurno,
@@ -367,7 +367,7 @@ function wrapMcpTool(
 
 
         const result = await executeWrite(
-          chaveDaEscritaDoNegocio(input.ctx.organizationId, def, argsRecord),
+          dealWriteKey(input.ctx.organizationId, def, argsRecord),
           async () => {
             // O comando pode ter sido perdido enquanto esta escrita esperava na fila.
             // A guarda anterior à chamada não autoriza começar um handler depois disso.
@@ -441,13 +441,13 @@ function wrapMcpTool(
           ...externalOutcome("erro_externo"),
         });
 
-        anotarEfeito(err instanceof EscritaDoNegocioSemDesfechoError ? "incerto" : "falhou");
-        if (err instanceof EscritaDoNegocioSemDesfechoError) {
+        anotarEfeito(err instanceof UnresolvedDealWriteError ? "incerto" : "falhou");
+        if (err instanceof UnresolvedDealWriteError) {
           logger.error("escrita do negócio sem desfecho; novas escritas recusadas", {
             tool_name: def.name,
             organization_id: input.ctx.organizationId,
             request_id: input.ctx.requestId,
-            prazo_ms: PRAZO_ESCRITA_NEGOCIO_MS,
+            prazo_ms: DEAL_WRITE_TIMEOUT_MS,
           });
           return {
             error: message,
@@ -490,7 +490,7 @@ function wrapMcpTool(
 
 export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
   const result: Record<string, Tool> = {};
-  const executeWrite = criarFilaDeEscritasDoNegocio();
+  const executeWrite = createDealWriteQueue();
 
   for (const id of input.toolIds) {
     const def = getToolByName(id);

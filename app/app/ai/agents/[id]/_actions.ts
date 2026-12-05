@@ -7,12 +7,12 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  RASCUNHO_SALVO_NOME_NAO_MUDOU,
-  ehNomeDeAgenteRepetido,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  DRAFT_SAVED_NAME_UNCHANGED,
+  isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
 import {
   agentMcpCreateSchema,
@@ -22,7 +22,7 @@ import {
   versionPatchSchema,
 } from "@/lib/ai/agents/validation";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
 import { toolIdAceito } from "@/lib/mcp/servidor-externo/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 
@@ -137,7 +137,7 @@ export async function saveAgentDraftAction(
     // The scope points at things that EXIST in this organization. Marking a
   // deleted material (or one from another organization) produces a configuration
     // deleted material (or one from another organization) produces a configuration
-  const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, {
+  const escopo = await validateVersionScope(admin, activeOrg.orgId, {
     provider: v.provider,
     pipeline_ids: v.pipeline_ids,
     knowledge_source_ids: v.knowledge_source_ids,
@@ -146,7 +146,7 @@ export async function saveAgentDraftAction(
     channel_session_id: v.channel_session_id,
   });
   if (!escopo.ok) {
-    return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
+    return { ok: false, error: scopeCode(escopo), message: scopeMessage(escopo) };
   }
 
     // WHICH draft this write lands in — by the SAME rule the screen uses to
@@ -159,7 +159,7 @@ export async function saveAgentDraftAction(
     .eq("agent_id", agentId)
     .order("version_number", { ascending: false });
 
-  const { draft: existingDraft } = escolherVersoesDaTela(
+  const { draft: existingDraft } = chooseDisplayVersions(
     versions ?? [],
         // MEASURED, not guessed. The pointer is what the engine executes (`agent-config.ts`
     // does `join … on v.id = a.published_version_id`);
@@ -209,12 +209,12 @@ export async function saveAgentDraftAction(
       // wrote: a generic green toast here reproduces the defect with another face.
             // wrote: a generic green toast here reproduces the defect with another face.
       if ("erro" in r) {
-        if (ehNomeDeAgenteRepetido(r.doBanco)) {
+        if (isDuplicateAgentName(r.doBanco)) {
                     // The draft WAS saved — what did not go in was the registry name.
           return {
             ok: false,
-            error: CODIGO_NOME_DE_AGENTE_EM_USO,
-            message: `${NOME_DE_AGENTE_EM_USO} ${RASCUNHO_SALVO_NOME_NAO_MUDOU}`,
+            error: AGENT_NAME_IN_USE_CODE,
+            message: `${AGENT_NAME_IN_USE} ${DRAFT_SAVED_NAME_UNCHANGED}`,
           };
         }
         return {
@@ -311,12 +311,12 @@ export async function saveAgentDraftAction(
           pedido: parsedRegistry.data,
         });
         if ("erro" in r) {
-          if (ehNomeDeAgenteRepetido(r.doBanco)) {
+          if (isDuplicateAgentName(r.doBanco)) {
                         // Same outcome as the branch above: draft saved, name did not.
             return {
               ok: false,
-              error: CODIGO_NOME_DE_AGENTE_EM_USO,
-              message: `${NOME_DE_AGENTE_EM_USO} ${RASCUNHO_SALVO_NOME_NAO_MUDOU}`,
+              error: AGENT_NAME_IN_USE_CODE,
+              message: `${AGENT_NAME_IN_USE} ${DRAFT_SAVED_NAME_UNCHANGED}`,
             };
           }
           return {
@@ -474,11 +474,11 @@ export async function revertToVersionAction(
     // Going back to a version from when the subscription was on would rewrite the
   // provider the installation turned off — the same rule as saving.
     // provider the installation turned off — the same rule as saving.
-  const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, {
+  const escopo = await validateVersionScope(admin, activeOrg.orgId, {
     provider: (source as { provider: string }).provider,
   });
   if (!escopo.ok) {
-    return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
+    return { ok: false, error: scopeCode(escopo), message: scopeMessage(escopo) };
   }
 
     // Creates an identical draft with retry on 23505 (race on version_number).
@@ -689,9 +689,9 @@ export async function createMcpAgentAction(
   const admin = createAdminClient();
 
     // Before the first write: refused here, so no orphan agent is left behind.
-  const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, parsed.data.version);
+  const escopo = await validateVersionScope(admin, activeOrg.orgId, parsed.data.version);
   if (!escopo.ok) {
-    return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
+    return { ok: false, error: scopeCode(escopo), message: scopeMessage(escopo) };
   }
 
     // Creates agent kind='mcp_agent' + v1 draft. Compensates with a rollback if the version fails.
@@ -716,8 +716,8 @@ export async function createMcpAgentAction(
         // Name repeated in the organization (#3952): the `ai_agents_name_unique` index is
     // `(organization_id, name)`.
     // `(organization_id, name)`.
-    if (ehNomeDeAgenteRepetido(agentErr)) {
-      return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
+    if (isDuplicateAgentName(agentErr)) {
+      return { ok: false, error: AGENT_NAME_IN_USE_CODE };
     }
     return { ok: false, error: "internal_error", message: agentErr?.message };
   }

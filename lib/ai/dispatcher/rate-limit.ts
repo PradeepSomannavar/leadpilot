@@ -62,7 +62,7 @@ function memIncrement(key: string, windowSec: number): number {
 }
 
 
-export function __chavesEmMemoriaParaTeste(): number {
+export function __inMemoryKeysForTests(): number {
   return _memBuckets.size;
 }
 

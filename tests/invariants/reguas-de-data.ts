@@ -7,7 +7,7 @@ import type pg from "pg";
 import { needsRefresh } from "@/lib/agenda/google/oauth";
 import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
-import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
+import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
 import { isPresent } from "@/lib/atendimento/presenca";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
 import { serializarValor } from "@/lib/external-db/montagem";
@@ -86,13 +86,13 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       },
     },
     {
-      nome: "normalizarInstante",
+      nome: "normalizeTimestamp",
       onde: "lib/ai/elegibilidade/gate.ts:238",
 
 
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const r = normalizarInstante(valueRaw as Date | string | number | null | undefined);
+        const r = normalizeTimestamp(valueRaw as Date | string | number | null | undefined);
         return r instanceof Date && r.getTime() === CHEGADA_MS;
       },
     },
@@ -150,7 +150,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
         camposAlterados({ due_date: valueRaw }, { due_date: new Date(CHEGADA_MS) }).length === 0,
     },
     {
-      nome: "precisaRenovar",
+      nome: "needsRefresh",
       onde: "lib/agenda/google/oauth.ts:338",
       entrada: "valor",
       exercitar: (valueRaw) =>
@@ -182,7 +182,7 @@ export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
   {
     arquivo: "lib/escalacao/atendimento-manual.ts",
     motivo:
-      "consome `normalizarInstante` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
+      "consome `normalizeTimestamp` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },
   {
     arquivo: "lib/followup/retorno-pg.ts",

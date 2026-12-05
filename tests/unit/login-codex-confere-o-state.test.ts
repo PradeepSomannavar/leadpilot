@@ -46,14 +46,14 @@ vi.mock("jose", () => ({
   jwtVerify,
 }));
 vi.mock("@/lib/ai/credenciais/host-siwc", () => ({
-  lerOuCriarHostIdSiwc: vi.fn(async () => "urn:uuid:host-test"),
+  readOrCreateSiwcHostId: vi.fn(async () => "urn:uuid:host-test"),
 }));
 
 const store = vi.hoisted(() => vi.fn(async (p: unknown) => ({ ok: true as const, id: "cred-1" })));
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  guardarLoginCodex: store,
-  desconectarLoginCodex: vi.fn(async () => true),
-  lerLoginCodex: vi.fn(async () => null),
+  saveCodexLogin: store,
+  disconnectCodexLogin: vi.fn(async () => true),
+  readCodexLogin: vi.fn(async () => null),
 }));
 
 const switchValue = vi.hoisted(() =>
@@ -67,19 +67,19 @@ const switchValue = vi.hoisted(() =>
 );
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
   ...(await importOriginal<typeof PkceDaAssinatura>()),
-  trocarCodigoPorTokens: switchValue,
+  exchangeCodeForTokens: switchValue,
 }));
 
 import { conectarLoginCodex } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
-import { lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
 import { issueState } from "@/lib/agenda/google/estado";
-import { CLIENTE_DINAMICO_SIWC, lerRetornoColado } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 const VERIFIER = "v".repeat(60);
 
 function stateTo(organizationId: string, userId: string, secret = SECRET): string {
-  return issueState({ organizationId, userId, authSessionId: CLIENTE_DINAMICO_SIWC }, { segredo: secret, agora: new Date(), nonce: "nonce-test" });
+  return issueState({ organizationId, userId, authSessionId: SIWC_DYNAMIC_CLIENT }, { segredo: secret, agora: new Date(), nonce: "nonce-test" });
 }
 
 function returnValue(code: string, state: string): string {
@@ -93,18 +93,18 @@ beforeEach(() => {
   store.mockClear();
   vi.mocked(audit).mockClear();
   jwtVerify.mockClear();
-  vi.mocked(lerLoginCodex).mockResolvedValue(null);
+  vi.mocked(readCodexLogin).mockResolvedValue(null);
 });
 
 describe("lerRetornoColado", () => {
   it("remove code and state from the entire address, and from the part after the ?", () => {
-    expect(lerRetornoColado(" " + returnValue("c-1", "s-1") + " ")).toEqual({ code: "c-1", state: "s-1", clientId: "dynamic-client-test" });
-    expect(lerRetornoColado("code=c-2&state=s-2")).toEqual({ code: "c-2", state: "s-2" });
+    expect(readPastedCallback(" " + returnValue("c-1", "s-1") + " ")).toEqual({ code: "c-1", state: "s-1", clientId: "dynamic-client-test" });
+    expect(readPastedCallback("code=c-2&state=s-2")).toEqual({ code: "c-2", state: "s-2" });
   });
 
   it("loose code, or address without state, is not a return", () => {
-    expect(lerRetornoColado("ac_soltinho")).toBeNull();
-    expect(lerRetornoColado("http://127.0.0.1:1455/auth/callback?code=c-3")).toBeNull();
+    expect(readPastedCallback("ac_soltinho")).toBeNull();
+    expect(readPastedCallback("http://127.0.0.1:1455/auth/callback?code=c-3")).toBeNull();
   });
 });
 
@@ -220,7 +220,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
 
   it("first registration without the client_id issued in the return is refused, without calling OpenAI", async () => {
     const r = await conectarLoginCodex({
-      codigo: returnWithCustomer(stateWithCustomer(CLIENTE_DINAMICO_SIWC)),
+      codigo: returnWithCustomer(stateWithCustomer(SIWC_DYNAMIC_CLIENT)),
       codeVerifier: VERIFIER,
     });
     expect(r).toEqual({ ok: false, error: "registro_incompleto" });
@@ -238,7 +238,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
   });
 
   it("ChatGPT account other than the one the company already has connected is refused, and the connected one remains", async () => {
-    vi.mocked(lerLoginCodex).mockResolvedValueOnce({
+    vi.mocked(readCodexLogin).mockResolvedValueOnce({
       ...tokensGood,
       client_id: "dynamic-client-test",
       subject: "conta-ja-ligada",

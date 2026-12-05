@@ -10,7 +10,7 @@ vi.mock("@/lib/automation/start-conversation", () => ({
   isSessionReadyToSend: async () => "sess-1",
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),
+  decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/followup/turn-bridge", () => ({
   completeTurnForEnrollment: (...a: unknown[]) => completeTurnForEnrollment(...a),

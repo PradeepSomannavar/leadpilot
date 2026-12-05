@@ -72,13 +72,13 @@ vi.mock("@/app/actions/onboarding/_shared", () => ({
 }));
 vi.mock("@/lib/ai/credenciais/guardar", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
-  guardarCredencial: onboarding.guardar,
+  saveCredential: onboarding.guardar,
 }));
 vi.mock("@/lib/ai/pontos/padrao-da-organizacao", () => ({
-  definirPadraoDeIaDaOrganizacao: onboarding.padrao,
+  setOrganizationAiDefault: onboarding.padrao,
 }));
 
-import { codigoDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { PATCH } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/route";
 import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
 
@@ -113,15 +113,15 @@ describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) =
   });
 
   it("the version ruler refuses the signature, with its own code", async () => {
-    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: SIGNATURE });
+    const r = await validateVersionScope(customerOfService() as never, ORG, { provider: SIGNATURE });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.campo).toBe("provider");
-    expect(codigoDoEscopo(r)).toBe("provedor_desligado");
+    expect(scopeCode(r)).toBe("provedor_desligado");
   });
 
   it("the version ruler does not touch other providers", async () => {
-    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: "openai" });
+    const r = await validateVersionScope(customerOfService() as never, ORG, { provider: "openai" });
     expect(r.ok).toBe(true);
   });
 
@@ -148,7 +148,7 @@ describe("login_codex module turned on — same as before", () => {
   });
 
   it("version ruler accepts signature", async () => {
-    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: SIGNATURE });
+    const r = await validateVersionScope(customerOfService() as never, ORG, { provider: SIGNATURE });
     expect(r.ok).toBe(true);
   });
 

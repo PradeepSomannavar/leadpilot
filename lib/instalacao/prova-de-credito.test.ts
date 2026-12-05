@@ -7,13 +7,13 @@ import {
   montarRequisicaoDeProva,
   provarSaldo,
 } from "@/lib/instalacao/prova-de-credito";
-import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 describe("montarRequisicaoDeProva", () => {
   it("can bill ALL providers offered by the list", () => {
-    const withoutProof = IDS_DE_PROVEDOR.filter(
+    const withoutProof = PROVIDER_IDS.filter(
       (id) =>
-        id !== PROVEDOR_POR_ASSINATURA &&
+        id !== SUBSCRIPTION_PROVIDER &&
         montarRequisicaoDeProva(
           id,
           "k",
@@ -26,10 +26,10 @@ describe("montarRequisicaoDeProva", () => {
 
   it("requests GENERATION, not listing: the operation providers charge for", () => {
 
-    for (const id of IDS_DE_PROVEDOR) {
+    for (const id of PROVIDER_IDS) {
 
 
-      if (id === PROVEDOR_POR_ASSINATURA) continue;
+      if (id === SUBSCRIPTION_PROVIDER) continue;
       const req = montarRequisicaoDeProva(
         id,
         "k",

@@ -3,7 +3,7 @@ import type pg from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { importSkillPackage, installPlatformSkill } from './install';
-import { ALFABETO_DO_NOME_NO_STORAGE } from './package';
+import { STORAGE_NAME_ALPHABET } from './package';
 import type { ParsedSkillPackage } from './package';
 
 const ORG = '11111111-0000-4000-8000-000000000001';
@@ -139,7 +139,7 @@ describe('importSkillPackage', () => {
     const keys = upload.mock.calls.map((c) => c[0] as string);
     expect(keys).toHaveLength(2);
     for (const key of keys) {
-      for (const segment of key.split('/')) expect(segment).toMatch(ALFABETO_DO_NOME_NO_STORAGE);
+      for (const segment of key.split('/')) expect(segment).toMatch(STORAGE_NAME_ALPHABET);
     }
   });
 });

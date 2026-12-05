@@ -1,8 +1,8 @@
 /** A PORTA DA CONFERÊNCIA (#2234) — onde `crm_update_lead` e `crm_create_lead` decidem se conferem. */
-import { conferirCamposDoNegocio, type CampoPersonalizado, type CampoRecusado } from "@/lib/ai/decisao/campo-do-negocio";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
-import { estadoEfetivoDaTarefa, TAREFA_DA_CONFERENCIA_DE_CAMPO } from "@/lib/ai/decisao/tarefas";
-import type { DependenciasDoPonto } from "@/lib/ai/decisao/ponto";
+import { checkDealFields, type CustomField, type RejectedField } from "@/lib/ai/decisao/campo-do-negocio";
+import { readJevConfig } from "@/lib/ai/decisao/config";
+import { effectiveTaskState, FIELD_CHECK_TASK } from "@/lib/ai/decisao/tarefas";
+import type { PointDependencies } from "@/lib/ai/decisao/ponto";
 import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
 import {
   defsDoPadraoDoFunil,
@@ -150,7 +150,7 @@ export interface RecusaDePadraoNoTurno {
   mensagem: string;
 }
 
-export type RecusaDoTurno = CampoRecusado | RecusaDePadraoNoTurno;
+export type RecusaDoTurno = RejectedField | RecusaDePadraoNoTurno;
 
 /**
  * A frase do ERRO DE ENSINO de um campo fora do padrão: a do CAMPO (o que o
@@ -185,7 +185,7 @@ export async function conferirCamposPersonalizados(
   ctx: McpContext,
   target: AlvoDaConferencia,
   fields: Record<string, unknown> | undefined,
-  deps: DependenciasDoPonto = {},
+  deps: PointDependencies = {},
 ): Promise<ConferenciaDeCampos> {
   if (fields === undefined || Object.keys(fields).length === 0) return WITHOUT_CONFERENCE("nao_conferida");
   if (!origemEhAgenteDeIa(ctx)) return WITHOUT_CONFERENCE("nao_conferida");
@@ -197,9 +197,9 @@ export async function conferirCamposPersonalizados(
       .select("settings")
       .eq("id", ctx.organizationId)
       .maybeSingle();
-    config = lerConfigDoJev((data as { settings?: unknown } | null)?.settings ?? null);
+    config = readJevConfig((data as { settings?: unknown } | null)?.settings ?? null);
   } catch {
-    config = lerConfigDoJev(null);
+    config = readJevConfig(null);
   }
 
   // ── DEGRAU 0 (#2730): o padrão, com ou sem conferência ───────────────────
@@ -212,7 +212,7 @@ export async function conferirCamposPersonalizados(
     return { custom_fields: {}, recusados: defaultRejections.map(toShift), estado: "fora_do_padrao" };
   }
 
-  if (estadoEfetivoDaTarefa(config, TAREFA_DA_CONFERENCIA_DE_CAMPO) === "desligada") {
+  if (effectiveTaskState(config, FIELD_CHECK_TASK) === "desligada") {
     return defaultRejections.length > 0
       ? {
           custom_fields: remaining,
@@ -223,13 +223,13 @@ export async function conferirCamposPersonalizados(
   }
 
   const { conversationId, mensagens: messages } = await mensagensPendentesDoTurno(ctx);
-  const list: CampoPersonalizado[] = Object.entries(remaining).map(([key, value]) => ({
+  const list: CustomField[] = Object.entries(remaining).map(([key, value]) => ({
     chave: key,
     nome: pipeline.rotulos.get(key) ?? key,
     valor: value,
   }));
 
-  const r = await conferirCamposDoNegocio(
+  const r = await checkDealFields(
     ctx.supabase,
     {
       organizationId: ctx.organizationId,

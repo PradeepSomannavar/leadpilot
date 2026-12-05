@@ -5,21 +5,21 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Plus } from "@/lib/ui/icons";
 import {
-  ehProvedorDeDecisao,
-  ehProvedorSuportado,
-  PROVEDORES_COM_CHAVE,
-  type ProvedorComChave,
+  isDecisionProvider,
+  isSupportedProvider,
+  PROVIDERS_WITH_KEYS,
+  type ProviderWithKey,
 } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import {
   credentialStatus,
   useCredentialsList,
   type CredentialRow,
   type ServiceProvider,
 } from "@/hooks/ai/useCredentials";
-import { credencialEmUsoPeloJev } from "@/lib/ai/decisao/credencial";
-import type { OrigemDoJev } from "@/lib/ai/decisao/origem";
-import { avisoAoExcluirAChaveDoJev } from "@/lib/ai/decisao/textos";
+import { credentialInUseByJev } from "@/lib/ai/decisao/credencial";
+import type { JevSource } from "@/lib/ai/decisao/origem";
+import { jevKeyDeletionNotice } from "@/lib/ai/decisao/textos";
 import { useT } from "@/hooks/i18n/useT";
 import { CredentialCard } from "./CredentialCard";
 import { AddCredentialDialog } from "./AddCredentialDialog";
@@ -32,7 +32,7 @@ interface Props {
    * When Jev is enabled, its tasks and whether the primary AI can make
    * assessments without it (`page.tsx`). Resolve its key from the live list.
    */
-  jev?: { tarefas: readonly string[]; temIaPrincipal: boolean; origem?: OrigemDoJev } | null;
+  jev?: { tarefas: readonly string[]; temIaPrincipal: boolean; origem?: JevSource } | null;
   /**
    * Whether the installation has a provider or gateway AI key in `.env`.
    * This is the kit's usual setup, and that key is not a row in this list.
@@ -43,13 +43,13 @@ interface Props {
 // Get labels and order from the lists so a new provider appears automatically
 // without adding it in three places.
 const PROVIDER_LABELS: Record<string, string> = Object.fromEntries([
-  ...PROVEDORES_COM_CHAVE.map((p) => [p.id, p.rotulo]),
-  ...PROVEDORES_DE_SERVICO.map((p) => [p.id, p.rotulo]),
+  ...PROVIDERS_WITH_KEYS.map((p) => [p.id, p.rotulo]),
+  ...SERVICE_PROVIDERS.map((p) => [p.id, p.rotulo]),
 ]);
 
-const PROVIDER_ORDER: (ProvedorComChave | ServiceProvider)[] = [
-  ...PROVEDORES_COM_CHAVE.map((p) => p.id),
-  ...PROVEDORES_DE_SERVICO.map((p) => p.id),
+const PROVIDER_ORDER: (ProviderWithKey | ServiceProvider)[] = [
+  ...PROVIDERS_WITH_KEYS.map((p) => p.id),
+  ...SERVICE_PROVIDERS.map((p) => p.id),
 ];
 
 export function CredentialsList({
@@ -67,7 +67,7 @@ export function CredentialsList({
 
   // Build groups from the source list. A hand-written list could silently
   // omit the credentials of newly added providers.
-  const grouped: Partial<Record<ProvedorComChave | ServiceProvider, CredentialRow[]>> = Object.fromEntries(
+  const grouped: Partial<Record<ProviderWithKey | ServiceProvider, CredentialRow[]>> = Object.fromEntries(
     PROVIDER_ORDER.map((p) => [p, [] as CredentialRow[]]),
   );
   for (const c of credentials) {
@@ -76,12 +76,12 @@ export function CredentialsList({
 
   // Pick Jev's key from the refreshed list using the same rule as for
   // network calls.
-  const doJev = jev ? credencialEmUsoPeloJev(credentials, jev.origem) : null;
+  const doJev = jev ? credentialInUseByJev(credentials, jev.origem) : null;
   const jevDeleteWarning =
     !doJev || !jev
       ? undefined
-      : avisoAoExcluirAChaveDoJev({
-          temOutraChave: credencialEmUsoPeloJev(credentials.filter((c) => c.id !== doJev.id), jev.origem) !== null,
+      : jevKeyDeletionNotice({
+          temOutraChave: credentialInUseByJev(credentials.filter((c) => c.id !== doJev.id), jev.origem) !== null,
           tarefas: jev.tarefas,
           temIaPrincipal: jev.temIaPrincipal,
         });
@@ -90,11 +90,11 @@ export function CredentialsList({
   // conversation. Without this warning the screen would incorrectly look ready.
   const soDecisao =
     !installationHasAi &&
-    credentials.some((c) => ehProvedorDeDecisao(c.provider)) &&
+    credentials.some((c) => isDecisionProvider(c.provider)) &&
     // A rejected conversation key cannot serve anyone, but a key still being
     // tested counts so the warning does not flash just after a key is pasted.
     !credentials.some(
-      (c) => c.is_active && ehProvedorSuportado(c.provider) && credentialStatus(c) !== "invalid",
+      (c) => c.is_active && isSupportedProvider(c.provider) && credentialStatus(c) !== "invalid",
     );
 
   if (credentials.length === 0) {

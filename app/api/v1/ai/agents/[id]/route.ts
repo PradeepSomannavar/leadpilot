@@ -10,9 +10,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
@@ -202,8 +202,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (updErr || !updated) {
     // The SAME index as creation: renaming to a name already used by the organization
     // violates `ai_agents_name_unique` (#3952).
-    if (ehNomeDeAgenteRepetido(updErr)) {
-      return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
+    if (isDuplicateAgentName(updErr)) {
+      return fail(AGENT_NAME_IN_USE_CODE, t(AGENT_NAME_IN_USE), 409, { requestId });
     }
     return fail("internal_error", "Error updating agent.", 500, { requestId });
   }

@@ -5,7 +5,7 @@
  * contract asks and the UI did not previously answer (#4519).
  */
 import { useT } from "@/hooks/i18n/useT";
-import { NOME_DO_PAIS } from "@/lib/ai/pontos/provedores";
+import { COUNTRY_NAME } from "@/lib/ai/pontos/provedores";
 
 export interface ProvedorComPais {
   /** Catalog code (`PaisDoProvedor`). Intentionally typed as `string`: */
@@ -24,8 +24,8 @@ export function dataDaConsulta(iso: string): string {
 
 /** Country name, or `null` if the code is outside the vocabulary. */
 export function nomeDoPais(country: string): string | null {
-  return Object.prototype.hasOwnProperty.call(NOME_DO_PAIS, country)
-    ? NOME_DO_PAIS[country as keyof typeof NOME_DO_PAIS]
+  return Object.prototype.hasOwnProperty.call(COUNTRY_NAME, country)
+    ? COUNTRY_NAME[country as keyof typeof COUNTRY_NAME]
     : null;
 }
 

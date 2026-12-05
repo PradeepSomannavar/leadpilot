@@ -10,13 +10,13 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { temChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
+import { hasEmbeddingKey } from "@/lib/ai/embeddings/chave";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
-  BUCKET_DE_CONHECIMENTO,
-  ErroDeExtracao,
-  extrairTextoDoArquivo,
-  resolverExtensao,
+  KNOWLEDGE_BUCKET,
+  ExtractionError,
+  extractFileText,
+  resolveExtension,
 } from "@/lib/ai/rag/ingest/documento";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("payload_too_large", "The file is larger than 20 MB.", 413, { requestId });
   }
 
-  const ext = resolverExtensao(file.name, file.type);
+  const ext = resolveExtension(file.name, file.type);
   if (!ext) {
     const extBruta = file.name.split(".").pop()?.toLowerCase() ?? "";
     // Same instruction as `extrairTextoDoArquivo` — Excel has its own exit
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   } as const;
 
   const { error: uploadErr } = await admin.storage
-    .from(BUCKET_DE_CONHECIMENTO)
+    .from(KNOWLEDGE_BUCKET)
     .upload(blobPath, fileBuffer, { contentType: MIME_BY_EXTENSION[ext], upsert: false });
 
   if (uploadErr) {
@@ -146,10 +146,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Refuse the unreadable WHILE the person is looking at the screen. Finding it out only
   // when the worker runs would turn a fixable error into silence.
   try {
-    await extrairTextoDoArquivo(blobPath, ext);
+    await extractFileText(blobPath, ext);
   } catch (err) {
-    await admin.storage.from(BUCKET_DE_CONHECIMENTO).remove([blobPath]);
-    if (err instanceof ErroDeExtracao) {
+    await admin.storage.from(KNOWLEDGE_BUCKET).remove([blobPath]);
+    if (err instanceof ExtractionError) {
       // The answer carries only the key; the cause only survives in this log.
       if (err.detalhe) console.warn("[conhecimento-upload] extração recusada:", err.detalhe);
       return fail("unprocessable_entity", t(err.message), 422, { requestId });
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (ksErr || !ks) {
-    await admin.storage.from(BUCKET_DE_CONHECIMENTO).remove([blobPath]);
+    await admin.storage.from(KNOWLEDGE_BUCKET).remove([blobPath]);
     if (ksErr?.code === "23505") {
       return fail(
         "knowledge_source_name_in_use",
@@ -220,7 +220,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     metadata: { source_type: "documento", ext, size_bytes: file.size },
   });
 
-  const hasKey = await temChaveDeEmbedding(activeOrg.orgId);
+  const hasKey = await hasEmbeddingKey(activeOrg.orgId);
 
   return ok(
     { id: ksId, blob_path: blobPath, indexacao_habilitada: hasKey },

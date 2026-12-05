@@ -21,7 +21,7 @@ vi.mock("@/lib/channels/reactivate", () => ({
   },
 }));
 vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({
-  metadataInicialDoCanal: () => ({ pre_go_live: true }),
+  initialChannelMetadata: () => ({ pre_go_live: true }),
 }));
 
 const { connectBot: connectRobot, newWebhookSecret: newSecretWebhook, findBotSession: findSessionDoRobot } = await import("@/lib/channels/bot/connect");

@@ -1,5 +1,5 @@
 
-export function temVersaoNovaNoCatalogo(
+export function hasNewCatalogVersion(
   forkedFrom: string | null | undefined,
   currentPlatformVersion: string | undefined,
 ): boolean {

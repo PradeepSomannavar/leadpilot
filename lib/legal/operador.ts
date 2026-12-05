@@ -7,12 +7,12 @@ import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  NOME_DO_PAIS,
-  PROVEDORES_COM_CHAVE,
-  type PaisDaSede,
-  type PaisDoProvedor,
+  COUNTRY_NAME,
+  PROVIDERS_WITH_KEYS,
+  type HeadquartersCountry,
+  type ProviderCountry,
 } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import { lerAmbiente, type FonteDeAmbiente } from "@/lib/instalacao/ambiente";
 
 export interface Operador {
@@ -125,11 +125,11 @@ export const CONSULTA_DOS_PAISES_EM = "2026-11-13";
 const CATALOG_OF_CLAUSE: readonly {
   id: string;
   rotulo: string;
-  pais: PaisDoProvedor;
-  sede: PaisDaSede | null;
-  paisDeclarado: PaisDaSede | null;
+  pais: ProviderCountry;
+  sede: HeadquartersCountry | null;
+  paisDeclarado: HeadquartersCountry | null;
   fonteDoPais: { url: string; consultadoEm: string } | null;
-}[] = [...PROVEDORES_COM_CHAVE, ...PROVEDORES_DE_SERVICO];
+}[] = [...PROVIDERS_WITH_KEYS, ...SERVICE_PROVIDERS];
 const PROVIDER_OF_CLAUSE_BY_ID = new Map(CATALOG_OF_CLAUSE.map((p) => [p.id, p]));
 
 
@@ -143,7 +143,7 @@ function nameShortOfProvider(id: string, label: string): string {
 }
 
 
-const HEADQUARTERS_BY_FULL: Record<PaisDaSede, string> = {
+const HEADQUARTERS_BY_FULL: Record<HeadquartersCountry, string> = {
   US: "in the United States",
   CN: "na China",
   UE: "in the European Union",
@@ -166,7 +166,7 @@ function rowOfProvider(id: string): string | null {
 
 
   if (provider.paisDeclarado !== null) {
-    const country = NOME_DO_PAIS[provider.paisDeclarado];
+    const country = COUNTRY_NAME[provider.paisDeclarado];
     const source = provider.fonteDoPais;
     return source
       ? `${name} (${country} — provider's declaration, consulted on ${queryDate(source.consultadoEm)})`

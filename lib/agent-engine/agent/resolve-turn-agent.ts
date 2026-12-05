@@ -1,10 +1,10 @@
 
 import type pg from 'pg';
 
-import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, contextoDoClassificador } from '@/lib/ai/classifier-context';
+import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, classifierContext } from '@/lib/ai/classifier-context';
 
-import { consultarJevNoRoteador } from '@/lib/ai/decisao/roteador';
-import type { DependenciasDoPonto } from '@/lib/ai/decisao/ponto';
+import { consultJevInRouter } from '@/lib/ai/decisao/roteador';
+import type { PointDependencies } from '@/lib/ai/decisao/ponto';
 
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';
@@ -84,9 +84,9 @@ export interface ResolveTurnAgentDeps {
 
   carregarFatosDoPublico?: typeof loadContactFacts;
 
-  consultarJev?: typeof consultarJevNoRoteador;
+  consultarJev?: typeof consultJevInRouter;
 
-  jev?: DependenciasDoPonto;
+  jev?: PointDependencies;
   registrarDecisao?: typeof recordRouterDecision;
 
   temIaDeSempre?: typeof hasUsualAi;
@@ -227,7 +227,7 @@ export async function resolveTurnAgent(
   };
   const _classifyIntent = deps.classifyIntent ?? classifyIntent;
   const _loadFactsOfCrm = deps.carregarFatosDoCrmDoContato ?? loadContactCrmFacts;
-  const _queryJev = deps.consultarJev ?? consultarJevNoRoteador;
+  const _queryJev = deps.consultarJev ?? consultJevInRouter;
 
 
 
@@ -543,7 +543,7 @@ export async function resolveTurnAgent(
 
 
 
-    const recentMessages = contextoDoClassificador(input.recentMessages ?? [], router.contextMessageCount ?? CLASSIFIER_CONTEXT_MESSAGES);
+    const recentMessages = classifierContext(input.recentMessages ?? [], router.contextMessageCount ?? CLASSIFIER_CONTEXT_MESSAGES);
     const jev = _queryJev(
       db,
       {

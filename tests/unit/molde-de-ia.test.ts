@@ -4,53 +4,53 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  PROVEDORES_DO_MOLDE,
-  funcaoCopiavel,
-  padraoCopiavel,
-  resumirMolde,
-  type FuncaoDoMolde,
+  TEMPLATE_PROVIDERS,
+  canCopyBinding,
+  copyableDefault,
+  summarizeTemplate,
+  type TemplateBinding,
 } from "@/lib/ai/molde-de-ia";
-import { IDS_COM_CHAVE, PROVEDOR_POR_ASSINATURA, IDS_DE_PROVEDOR_DE_DECISAO } from "@/lib/ai/pontos/provedores";
+import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, DECISION_PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 
 const ROOT = join(__dirname, "..", "..");
 
-function functionValue(parcial: Partial<FuncaoDoMolde> & Pick<FuncaoDoMolde, "purpose" | "provider">): FuncaoDoMolde {
+function functionValue(parcial: Partial<TemplateBinding> & Pick<TemplateBinding, "purpose" | "provider">): TemplateBinding {
   return { model_id: "modelo-x", base_url: null, is_enabled: true, ...parcial };
 }
 
 describe("what is copied from the template", () => {
   it("copies the provider role with the installation key and without its own address", () => {
-    expect(funcaoCopiavel(functionValue({ purpose: "stage_classifier", provider: "anthropic" }))).toBe(true);
-    expect(funcaoCopiavel(functionValue({ purpose: "compaction", provider: "openai" }))).toBe(true);
-    expect(funcaoCopiavel(functionValue({ purpose: "flush", provider: "openrouter" }))).toBe(true);
+    expect(canCopyBinding(functionValue({ purpose: "stage_classifier", provider: "anthropic" }))).toBe(true);
+    expect(canCopyBinding(functionValue({ purpose: "compaction", provider: "openai" }))).toBe(true);
+    expect(canCopyBinding(functionValue({ purpose: "flush", provider: "openrouter" }))).toBe(true);
   });
 
   it("leaves out the function with its own address — the gateway is of the form", () => {
     expect(
-      funcaoCopiavel(functionValue({ purpose: "compaction", provider: "openai", base_url: "https://gw.exemplo.test/v1" })),
+      canCopyBinding(functionValue({ purpose: "compaction", provider: "openai", base_url: "https://gw.exemplo.test/v1" })),
     ).toBe(false);
   });
 
   it("blank address is not its own address (the same `nullif(btrim(...))` as the trigger)", () => {
-    expect(funcaoCopiavel(functionValue({ purpose: "compaction", provider: "openai", base_url: "   " }))).toBe(true);
+    expect(canCopyBinding(functionValue({ purpose: "compaction", provider: "openai", base_url: "   " }))).toBe(true);
   });
 
-  it.each(["google", "deepseek", "requesty", "custom", PROVEDOR_POR_ASSINATURA, "typesafe", "inventado"])(
+  it.each(["google", "deepseek", "requesty", "custom", SUBSCRIPTION_PROVIDER, "typesafe", "inventado"])(
     "leave out %s — without the installation key, the function would be created without a key",
     (provider) => {
-      expect(funcaoCopiavel(functionValue({ purpose: "compaction", provider }))).toBe(false);
+      expect(canCopyBinding(functionValue({ purpose: "compaction", provider }))).toBe(false);
     },
   );
 
   it("the OFF function is also copied (with its is_enabled) — it’s the template’s choice", () => {
-    expect(funcaoCopiavel(functionValue({ purpose: "compaction", provider: "openai", is_enabled: false }))).toBe(true);
+    expect(canCopyBinding(functionValue({ purpose: "compaction", provider: "openai", is_enabled: false }))).toBe(true);
   });
 });
 
 describe("the mold pattern", () => {
   it("copies provider + default_model when provider has installation key", () => {
-    expect(padraoCopiavel({ provider: "anthropic", default_model: "claude-sonnet-5" })).toEqual({
+    expect(copyableDefault({ provider: "anthropic", default_model: "claude-sonnet-5" })).toEqual({
       provider: "anthropic",
       default_model: "claude-sonnet-5",
     });
@@ -61,16 +61,16 @@ describe("the mold pattern", () => {
     ["sem modelo", { provider: "anthropic" }],
     ["modelo vazio", { provider: "anthropic", default_model: "  " }],
     ["provedor sem chave da instalação", { provider: "google", default_model: "gemini-x" }],
-    ["a assinatura do ChatGPT", { provider: PROVEDOR_POR_ASSINATURA, default_model: "gpt-x" }],
+    ["a assinatura do ChatGPT", { provider: SUBSCRIPTION_PROVIDER, default_model: "gpt-x" }],
     ["jsonb torto", { provider: 1, default_model: ["x"] }],
   ])("does not copy (%s): the new company keeps the product standard", (caseValue, llm) => {
-    expect(padraoCopiavel(llm as never)).toBeNull();
+    expect(copyableDefault(llm as never)).toBeNull();
   });
 });
 
 describe("the summary that the screen shows", () => {
   it("counts the copied functions, groups them by model and counts those that are left out", () => {
-    const summary = resumirMolde(
+    const summary = summarizeTemplate(
       [
         functionValue({ purpose: "stage_classifier", provider: "anthropic", model_id: "claude-haiku-5-5" }),
         functionValue({ purpose: "sentiment_classify", provider: "anthropic", model_id: "claude-haiku-5-5" }),
@@ -90,7 +90,7 @@ describe("the summary that the screen shows", () => {
   });
 
   it("empty template summarizes at zero, without inventing a pattern", () => {
-    expect(resumirMolde([], null)).toEqual({ funcoes: 0, deixadas: 0, modelos: [], padrao: null });
+    expect(summarizeTemplate([], null)).toEqual({ funcoes: 0, deixadas: 0, modelos: [], padrao: null });
   });
 });
 
@@ -103,16 +103,16 @@ describe("the list of mold providers", () => {
       .filter(([, has]) => has)
       .map(([id]) => id)
       .sort();
-    expect([...PROVEDORES_DO_MOLDE].sort()).toEqual(withKey);
+    expect([...TEMPLATE_PROVIDERS].sort()).toEqual(withKey);
   });
 
   it("control: every provider in the list is a provider that the system knows", () => {
-    for (const p of PROVEDORES_DO_MOLDE) expect(IDS_COM_CHAVE as readonly string[]).toContain(p);
+    for (const p of TEMPLATE_PROVIDERS) expect(IDS_WITH_KEYS as readonly string[]).toContain(p);
   });
 
   it("never includes a ChatGPT subscription or a provider that only decides (Jev)", () => {
-    expect(PROVEDORES_DO_MOLDE as readonly string[]).not.toContain(PROVEDOR_POR_ASSINATURA);
-    for (const p of IDS_DE_PROVEDOR_DE_DECISAO) expect(PROVEDORES_DO_MOLDE as readonly string[]).not.toContain(p);
+    expect(TEMPLATE_PROVIDERS as readonly string[]).not.toContain(SUBSCRIPTION_PROVIDER);
+    for (const p of DECISION_PROVIDER_IDS) expect(TEMPLATE_PROVIDERS as readonly string[]).not.toContain(p);
   });
 });
 
@@ -135,7 +135,7 @@ describe("the bank trigger writes the same list", () => {
   const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
   const file = readdirSync(join(ROOT, "supabase", "migrations")).find((f) => /_9096_molde_de_ia/.test(f));
   const migration = readFileSync(join(ROOT, "supabase", "migrations", file ?? "inexistente"), "utf8");
-  const expected = [...PROVEDORES_DO_MOLDE].sort();
+  const expected = [...TEMPLATE_PROVIDERS].sort();
 
   it.each([
     ["baseline", "fn_molde_de_ia_na_org_nova", 2],

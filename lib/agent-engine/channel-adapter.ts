@@ -1,4 +1,4 @@
-import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
+import type { VoiceFormat } from '@/lib/ai/voz/formato';
 import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
 
@@ -32,7 +32,7 @@ export interface ChannelSendInput {
     voiceId: string;
     modelId?: string;
 
-    formato?: FormatoDaVoz;
+    formato?: VoiceFormat;
     upload: (audio: Buffer, mimeType: string) => Promise<string>;
   };
 

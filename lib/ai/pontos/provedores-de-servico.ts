@@ -1,18 +1,18 @@
 
 
-import type { PaisDaSede, PaisDoProvedor } from "@/lib/ai/pontos/provedores";
+import type { HeadquartersCountry, ProviderCountry } from "@/lib/ai/pontos/provedores";
 
 
-export interface ProvedorDeServico {
+export interface ServiceProvider {
   id: string;
 
   rotulo: string;
 
-  pais: PaisDoProvedor;
+  pais: ProviderCountry;
 
-  sede: PaisDaSede | null;
+  sede: HeadquartersCountry | null;
 
-  paisDeclarado: PaisDaSede | null;
+  paisDeclarado: HeadquartersCountry | null;
 
   quandoUsar: string;
 
@@ -23,7 +23,7 @@ export interface ProvedorDeServico {
   fonteDoPais: { url: string; consultadoEm: string } | null;
 }
 
-export const PROVEDORES_DE_SERVICO = [
+export const SERVICE_PROVIDERS = [
   {
     id: "elevenlabs",
     rotulo: "ElevenLabs (voz)",
@@ -40,20 +40,20 @@ export const PROVEDORES_DE_SERVICO = [
     prefixoDaChave: "sk_…",
     fonteDoPais: null,
   },
-] as const satisfies readonly ProvedorDeServico[];
+] as const satisfies readonly ServiceProvider[];
 
 
 
 
-export const IDS_DE_SERVICO = PROVEDORES_DE_SERVICO.map((p) => p.id) as unknown as readonly [
-  (typeof PROVEDORES_DE_SERVICO)[number]["id"],
-  ...(typeof PROVEDORES_DE_SERVICO)[number]["id"][],
+export const SERVICE_IDS = SERVICE_PROVIDERS.map((p) => p.id) as unknown as readonly [
+  (typeof SERVICE_PROVIDERS)[number]["id"],
+  ...(typeof SERVICE_PROVIDERS)[number]["id"][],
 ];
 
-export const PROVEDOR_DE_SERVICO_POR_ID: ReadonlyMap<string, ProvedorDeServico> = new Map(
-  PROVEDORES_DE_SERVICO.map((p) => [p.id, p]),
+export const SERVICE_PROVIDER_BY_ID: ReadonlyMap<string, ServiceProvider> = new Map(
+  SERVICE_PROVIDERS.map((p) => [p.id, p]),
 );
 
-export function ehProvedorDeServicoSuportado(id: string): boolean {
-  return PROVEDOR_DE_SERVICO_POR_ID.has(id);
+export function isSupportedServiceProvider(id: string): boolean {
+  return SERVICE_PROVIDER_BY_ID.has(id);
 }

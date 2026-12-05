@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { hubSections, searchable } from "@/lib/navigation/registry";
@@ -50,7 +50,7 @@ const entryAlertsInMenu = (roleLocal: Role) =>
     ...hubSections("ia", false, roleLocal).flatMap((section) => section.items),
   ].filter((d) => d.href === ADDRESS_OF_CENTER);
 
-const reachesACenter = (roleLocal2: Role) => ROLE_RANK[roleLocal2] >= ROLE_RANK[PAPEL_MINIMO_DA_CENTRAL];
+const reachesACenter = (roleLocal2: Role) => ROLE_RANK[roleLocal2] >= ROLE_RANK[INBOX_MINIMUM_ROLE];
 
 function openBell(roleLocal3: Role) {
   scenario.papel = roleLocal3;
@@ -105,7 +105,7 @@ describe("The notification bell appears only for users who can reach the center 
       (d) => d.href === ADDRESS_OF_CENTER,
     );
     expect(entry, `a entrada ${ADDRESS_OF_CENTER} sumiu do catálogo`).toBeDefined();
-    expect(entry!.minRole).toBe(PAPEL_MINIMO_DA_CENTRAL);
+    expect(entry!.minRole).toBe(INBOX_MINIMUM_ROLE);
 
     for (const roleLocal5 of HUMAN_ROLES) {
       openBell(roleLocal5);

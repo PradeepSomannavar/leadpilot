@@ -13,7 +13,7 @@ import { LlmBudgetExceededError, LlmModelNotEnabledError, LlmProviderUnknownErro
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
-import { resolverExtensao } from "@/lib/ai/rag/ingest/documento";
+import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { gerarModeloDoTexto } from "@/lib/propostas/modelos/importar";
 import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (rawExtension === "docx" || rawExtension === "doc") {
     return fail("unsupported_media_type", t("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF."), 415, { requestId });
   }
-  const extension = resolverExtensao(uploadedFile.name, uploadedFile.type);
+  const extension = resolveExtension(uploadedFile.name, uploadedFile.type);
   if (extension !== "pdf" && extension !== "md" && extension !== "txt") {
     return fail("unsupported_media_type", t("Send the proposal as PDF, Markdown (.md) or text (.txt)."), 415, { requestId });
   }

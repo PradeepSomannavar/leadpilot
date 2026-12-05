@@ -10,9 +10,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { comercialExigeHumanoViaSupabase, restricaoComercialBarra } from "@/lib/escalacao/assunto-comercial";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
 import { canalDaConversa, decidirAdiamentoPorJanela } from "@/lib/followup/janela-de-disparo";
 import { liberaEnvioComODonoViaSupabase } from "@/lib/followup/envio-com-o-dono";
@@ -143,11 +143,11 @@ export async function enviarTextoFixoPendente(
       }
 
 
-      const eligible = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+      const eligible = await decideConversationEligibilityViaSupabase(admin, {
         organizationId: job.organization_id as string,
         conversationId,
         agora: new Date(),
-        ttlMs: ttlDaAutorizacaoMs(process.env),
+        ttlMs: authorizationTtlMs(process.env),
       });
       if (eligible !== null && !eligible.permite) {
 

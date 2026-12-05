@@ -1,26 +1,26 @@
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
-import { guardarCredencialDoLogin, rotacionarCredencial } from "@/lib/ai/credenciais/guardar";
+import { saveLoginCredential, rotateCredential } from "@/lib/ai/credenciais/guardar";
 import { moduloLigado } from "@/lib/instalacao/modulos";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
-  detalheDaRecusaDeRenovacao,
-  precisaRenovar,
-  proximaRenovacaoEm,
-  renovarSeProxima,
+  renewalRejectionDetail,
+  needsRefresh,
+  nextRenewalAt,
+  renewIfDue,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 import { logger } from "@/lib/logger";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
-import { renovarPorRefreshToken, type TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { renewWithRefreshToken, type CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export const ROTULO_DO_LOGIN_CODEX = "ChatGPT subscription";
+export const CODEX_LOGIN_LABEL = "ChatGPT subscription";
 
 
-export const JANELA_DA_TRAVA_MS = 30_000;
+export const LOCK_WINDOW_MS = 30_000;
 
 
 async function loginRow(admin: Admin, orgId: string): Promise<{ id: string } | null> {
@@ -28,25 +28,25 @@ async function loginRow(admin: Admin, orgId: string): Promise<{ id: string } | n
     .from("ai_provider_credentials")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("provider", PROVEDOR_POR_ASSINATURA)
+    .eq("provider", SUBSCRIPTION_PROVIDER)
     .eq("is_active", true)
     .maybeSingle();
   return (data as { id: string } | null) ?? null;
 }
 
-export type ResultadoDeGuardarLogin =
+export type SaveLoginResult =
   | { ok: true; id: string }
   /** `modulo_desligado` = o interruptor da instalação está fora. */
   | { ok: false; motivo: "cifragem" | "label_em_uso" | "banco" | "modulo_desligado" };
 
 
-export async function guardarLoginCodex(p: {
+export async function saveCodexLogin(p: {
   admin: Admin;
   orgId: string;
   userId: string;
-  tokens: TokensDoCodex;
+  tokens: CodexTokens;
   requestId?: string;
-}): Promise<ResultadoDeGuardarLogin> {
+}): Promise<SaveLoginResult> {
   if (!(await moduloLigado(p.admin, "login_codex"))) {
     return { ok: false, motivo: "modulo_desligado" };
   }
@@ -57,19 +57,19 @@ export async function guardarLoginCodex(p: {
     admin: p.admin,
     orgId: p.orgId,
     userId: p.userId,
-    label: ROTULO_DO_LOGIN_CODEX,
+    label: CODEX_LOGIN_LABEL,
     apiKey: secret,
     ...(p.requestId ? { requestId: p.requestId } : {}),
   };
 
   const existing = await loginRow(p.admin, p.orgId);
   const r = existing
-    ? await rotacionarCredencial({
+    ? await rotateCredential({
         ...common,
-        provider: PROVEDOR_POR_ASSINATURA,
+        provider: SUBSCRIPTION_PROVIDER,
         credentialId: existing.id,
       })
-    : await guardarCredencialDoLogin(common);
+    : await saveLoginCredential(common);
 
   if (r.ok) return { ok: true, id: r.id };
   if (r.motivo === "cifragem" || r.motivo === "label_em_uso") return { ok: false, motivo: r.motivo };
@@ -77,17 +77,17 @@ export async function guardarLoginCodex(p: {
 }
 
 
-export async function lerLoginCodex(p: {
+export async function readCodexLogin(p: {
   admin: Admin;
   orgId: string;
-}): Promise<TokensDoCodex | null> {
+}): Promise<CodexTokens | null> {
   try {
     if (!(await moduloLigado(p.admin, "login_codex"))) return null;
     const { data } = await p.admin
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag, validated_at, is_active")
       .eq("organization_id", p.orgId)
-      .eq("provider", PROVEDOR_POR_ASSINATURA)
+      .eq("provider", SUBSCRIPTION_PROVIDER)
       .eq("is_active", true)
       .maybeSingle();
     if (!data?.validated_at) return null;
@@ -96,7 +96,7 @@ export async function lerLoginCodex(p: {
       iv: byteaToBuffer(data.api_key_iv),
       tag: byteaToBuffer(data.api_key_tag),
     });
-    const json = JSON.parse(raw) as Partial<TokensDoCodex>;
+    const json = JSON.parse(raw) as Partial<CodexTokens>;
     if (
       typeof json.access_token !== "string" ||
       typeof json.refresh_token !== "string" ||
@@ -127,7 +127,7 @@ export async function lerLoginCodex(p: {
 }
 
 
-export async function desconectarLoginCodex(p: {
+export async function disconnectCodexLogin(p: {
   admin: Admin;
   orgId: string;
 }): Promise<boolean> {
@@ -135,12 +135,12 @@ export async function desconectarLoginCodex(p: {
     .from("ai_provider_credentials")
     .delete()
     .eq("organization_id", p.orgId)
-    .eq("provider", PROVEDOR_POR_ASSINATURA);
+    .eq("provider", SUBSCRIPTION_PROVIDER);
   return !error;
 }
 
-export type ResultadoDaRenovacao =
-  | { ok: true; tokens: TokensDoCodex }
+export type RenewalResult =
+  | { ok: true; tokens: CodexTokens }
   /**
    * `em_curso` = OUTRO processo está renovando agora; `nao_encontrada`, a linha sumiu.
    *
@@ -156,14 +156,14 @@ export type ResultadoDaRenovacao =
     };
 
 
-export async function renovarComTravaDeBanco(p: {
+export async function renewWithDatabaseLock(p: {
   admin: Admin;
   orgId: string;
   credentialId: string;
 
   userId: string | null;
-  renovar: (currentTokens: TokensDoCodex) => Promise<TokensDoCodex>;
-}): Promise<ResultadoDaRenovacao> {
+  renovar: (currentTokens: CodexTokens) => Promise<CodexTokens>;
+}): Promise<RenewalResult> {
   if (!(await moduloLigado(p.admin, "login_codex"))) return { ok: false, motivo: "modulo_desligado" };
 
   const { data: current } = await p.admin
@@ -171,12 +171,12 @@ export async function renovarComTravaDeBanco(p: {
     .select("api_key_encrypted, api_key_iv, api_key_tag, validated_at, updated_at")
     .eq("id", p.credentialId)
     .eq("organization_id", p.orgId)
-    .eq("provider", PROVEDOR_POR_ASSINATURA)
+    .eq("provider", SUBSCRIPTION_PROVIDER)
     .maybeSingle();
   if (!current) return { ok: false, motivo: "nao_encontrada" };
 
   const updatedAt = typeof current.updated_at === "string" ? current.updated_at : null;
-  const limit = new Date(Date.now() - JANELA_DA_TRAVA_MS).toISOString();
+  const limit = new Date(Date.now() - LOCK_WINDOW_MS).toISOString();
 
 
   const { data: wins } = await p.admin
@@ -189,14 +189,14 @@ export async function renovarComTravaDeBanco(p: {
     .maybeSingle();
   if (!wins) return { ok: false, motivo: "em_curso" };
 
-  let refreshed: TokensDoCodex;
+  let refreshed: CodexTokens;
   try {
     const currentItems = decryptKey({
       ciphertext: byteaToBuffer(current.api_key_encrypted),
       iv: byteaToBuffer(current.api_key_iv),
       tag: byteaToBuffer(current.api_key_tag),
     });
-    const json = JSON.parse(currentItems) as Partial<TokensDoCodex>;
+    const json = JSON.parse(currentItems) as Partial<CodexTokens>;
     if (typeof json.refresh_token !== "string" || typeof json.client_id !== "string") {
       return { ok: false, motivo: "falha" };
     }
@@ -230,11 +230,11 @@ export async function renovarComTravaDeBanco(p: {
 
     refreshed = {
       ...refreshed,
-      proxima_renovacao_em: proximaRenovacaoEm(refreshed.expires_at),
+      proxima_renovacao_em: nextRenewalAt(refreshed.expires_at),
     };
   } catch (error) {
 
-    const reasonDetail = detalheDaRecusaDeRenovacao(error);
+    const reasonDetail = renewalRejectionDetail(error);
 
 
     await p.admin
@@ -255,14 +255,14 @@ export async function renovarComTravaDeBanco(p: {
     return { ok: false, motivo: "falha", motivoDetalhe: reasonDetail };
   }
 
-  const recorded = await rotacionarCredencial({
+  const recorded = await rotateCredential({
     admin: p.admin,
     orgId: p.orgId,
     userId: p.userId,
     credentialId: p.credentialId,
-    provider: PROVEDOR_POR_ASSINATURA,
+    provider: SUBSCRIPTION_PROVIDER,
     apiKey: JSON.stringify(refreshed),
-    label: ROTULO_DO_LOGIN_CODEX,
+    label: CODEX_LOGIN_LABEL,
     manterModelos: true,
   });
   if (!recorded.ok) {
@@ -272,26 +272,26 @@ export async function renovarComTravaDeBanco(p: {
   }
 
 
-  await fecharAvisoDaAssinatura(p.admin, p.orgId).catch(() => "falhou");
+  await closeSubscriptionNotice(p.admin, p.orgId).catch(() => "falhou");
 
   return { ok: true, tokens: refreshed };
 }
 
 
-export async function renovarAssinaturaNoTurno(p: {
+export async function renewSubscriptionOnTurn(p: {
   admin: Admin;
   orgId: string;
-}): Promise<ResultadoDaRenovacao> {
+}): Promise<RenewalResult> {
   const row = await loginRow(p.admin, p.orgId);
   if (row === null) return { ok: false, motivo: "nao_encontrada" };
-  return renovarComTravaDeBanco({
+  return renewWithDatabaseLock({
     admin: p.admin,
     orgId: p.orgId,
     credentialId: row.id,
     userId: null,
     renovar: (currentItems) => {
       if (!currentItems.client_id) throw new Error("credencial_siwc_sem_client_id");
-      return renovarPorRefreshToken({
+      return renewWithRefreshToken({
         refreshToken: currentItems.refresh_token,
         clientId: currentItems.client_id,
       });
@@ -300,37 +300,37 @@ export async function renovarAssinaturaNoTurno(p: {
 }
 
 
-export async function lerLoginCodexRenovandoSeProxima(p: {
+export async function readCodexLoginRenewingIfDue(p: {
   admin: Admin;
   orgId: string;
 
   agora?: number;
-}): Promise<TokensDoCodex | null> {
-  const tokens = await lerLoginCodex(p);
+}): Promise<CodexTokens | null> {
+  const tokens = await readCodexLogin(p);
   if (tokens === null) return null;
 
 
-  if (!precisaRenovar(tokens, p.agora)) return tokens;
+  if (!needsRefresh(tokens, p.agora)) return tokens;
 
   const row = await loginRow(p.admin, p.orgId);
   if (row === null) return tokens;
 
-  let refreshed: TokensDoCodex | null = null;
+  let refreshed: CodexTokens | null = null;
 
   let refusalReason: string | null = null;
   try {
-    await renovarSeProxima({
+    await renewIfDue({
       expiraEm: tokens.expires_at,
       ...(p.agora === undefined ? {} : { agora: p.agora }),
       renovar: async () => {
-        const r = await renovarComTravaDeBanco({
+        const r = await renewWithDatabaseLock({
           admin: p.admin,
           orgId: p.orgId,
           credentialId: row.id,
           userId: null,
           renovar: (currentItems) => {
             if (!currentItems.client_id) throw new Error("credencial_siwc_sem_client_id");
-            return renovarPorRefreshToken({ refreshToken: currentItems.refresh_token, clientId: currentItems.client_id });
+            return renewWithRefreshToken({ refreshToken: currentItems.refresh_token, clientId: currentItems.client_id });
           },
         });
         if (!r.ok) {
@@ -346,7 +346,7 @@ export async function lerLoginCodexRenovandoSeProxima(p: {
 
     logger.warn("[assinatura] a renovação automática não renovou — o token atual segue em uso", {
       organization_id: p.orgId,
-      motivo: refusalReason ?? detalheDaRecusaDeRenovacao(error),
+      motivo: refusalReason ?? renewalRejectionDetail(error),
     });
   }
   return refreshed ?? tokens;

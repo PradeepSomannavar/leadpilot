@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 import { lerAmbiente, nomeAindaEhPlaceholder, type FonteDeAmbiente } from "@/lib/instalacao/ambiente";
 
 export interface RetratoDaInstalacao {
@@ -100,7 +100,7 @@ export async function lerRetratoDaInstalacao(
     },
     inteligencia: {
       provedor: provider,
-      rotulo: PROVEDOR_POR_ID.get(provider)?.rotulo ?? provider,
+      rotulo: PROVIDER_BY_ID.get(provider)?.rotulo ?? provider,
       origemDaChave: sourceOfKey,
       chaveEmVerificacao: inVerification,
       chaveDaOrg: credential

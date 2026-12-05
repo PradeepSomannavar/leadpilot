@@ -1,23 +1,23 @@
 
 
-import { agenteAtende, precisaRecuperarLegado, type FatosDoAgente } from "@/lib/ai/agents/no-ar";
+import { isAgentServing, needsLegacyRecovery, type AgentFacts } from "@/lib/ai/agents/no-ar";
 
 
-export interface CandidatoDeAgente extends FatosDoAgente {
+export interface AgentCandidate extends AgentFacts {
   id: string;
   priority?: number | null;
   created_at?: string | null;
   published_version_id?: string | null;
 }
 
-export interface FatosDaConversa {
+export interface ConversationFacts {
 
   active_ai_agent_id?: string | null;
 
   versoesPublicadasNaSessao?: readonly string[] | null;
 }
 
-export type MotivoDoAgente =
+export type AgentReason =
 
   | "stickiness_da_conversa"
   /** A versão publicada dele atende o número em que a conversa acontece. */
@@ -27,13 +27,13 @@ export type MotivoDoAgente =
   /** Dois ou mais agentes e nenhum vínculo com a conversa. */
   | "indefinido";
 
-export interface AgenteDaConversa<T> {
+export interface ConversationAgent<T> {
   agente: T | null;
-  motivo: MotivoDoAgente;
+  motivo: AgentReason;
 }
 
 
-function engineOrder(a: CandidatoDeAgente, b: CandidatoDeAgente): number {
+function engineOrder(a: AgentCandidate, b: AgentCandidate): number {
   const priorityA = a.priority ?? 0;
   const priorityB = b.priority ?? 0;
   if (priorityA !== priorityB) return priorityB - priorityA;
@@ -43,13 +43,13 @@ function engineOrder(a: CandidatoDeAgente, b: CandidatoDeAgente): number {
   return birthA < birthB ? -1 : 1;
 }
 
-export function resolverAgenteDaConversa<T extends CandidatoDeAgente>(
+export function resolveConversationAgent<T extends AgentCandidate>(
   candidateItems: readonly T[],
-  conversation: FatosDaConversa | null,
-): AgenteDaConversa<T> {
+  conversation: ConversationFacts | null,
+): ConversationAgent<T> {
   // This reader selects configuration for sentiment, never permission to send.
   // Keep the unique legacy threshold while its publication is being recovered.
-  const serve = candidateItems.filter((c) => agenteAtende(c) || precisaRecuperarLegado(c));
+  const serve = candidateItems.filter((c) => isAgentServing(c) || needsLegacyRecovery(c));
 
   const attached = conversation?.active_ai_agent_id ?? null;
   if (attached !== null) {

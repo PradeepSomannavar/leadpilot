@@ -1,7 +1,7 @@
 
 import type { Queryable } from "../queue/queue";
 import { countPayloadTokens } from "../edge/crm/get-lead-context";
-import { canonizarTipoDeFonte, rotuloDoTipo } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType, typeLabel } from "@/lib/ai/rag/tipos-de-fonte";
 
 
 const HEADER = "## Company knowledge base (document index)";
@@ -88,7 +88,7 @@ export function materialSummary(input: {
   if (questionLocal) return truncateText(questionLocal, max);
   const excerpt = input.primeiroTrecho ? firstUsefulLine(input.primeiroTrecho, max) : "";
   if (excerpt !== "") return excerpt;
-  return rotuloDoTipo(canonizarTipoDeFonte(input.tipo ?? "") ?? "documento");
+  return typeLabel(canonicalizeSourceType(input.tipo ?? "") ?? "documento");
 }
 
 

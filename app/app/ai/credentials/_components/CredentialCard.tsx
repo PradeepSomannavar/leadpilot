@@ -35,9 +35,9 @@ import {
   type CredentialStatus,
 } from "@/hooks/ai/useCredentials";
 import { useT } from "@/hooks/i18n/useT";
-import { ehProvedorDeDecisao, PROVEDORES_COM_CHAVE } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
+import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
 import { OndeOTextoEProcessado } from "../../_components/OndeOTextoEProcessado";
 import { RotateCredentialDialog } from "./RotateCredentialDialog";
 
@@ -81,11 +81,11 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm: used
   const status = credentialStatus(credential);
   const last4 = credential.api_key_last4 ?? "????";
   const inUse = usageCount > 0;
-  const validationError = descreverErroDeValidacao(credential.validation_error, credential.provider);
+  const validationError = describeValidationError(credential.validation_error, credential.provider);
   const providerInfo =
-    PROVEDORES_COM_CHAVE.find((p) => p.id === credential.provider) ??
-    PROVEDORES_DE_SERVICO.find((p) => p.id === credential.provider);
-  const isVoiceService = PROVEDORES_DE_SERVICO.some((p) => p.id === credential.provider);
+    PROVIDERS_WITH_KEYS.find((p) => p.id === credential.provider) ??
+    SERVICE_PROVIDERS.find((p) => p.id === credential.provider);
+  const isVoiceService = SERVICE_PROVIDERS.some((p) => p.id === credential.provider);
 
   const onRevalidate = () => {
     startTransition(async () => {
@@ -190,7 +190,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm: used
       {/* "In use by" counts agent versions, none of which reference Jev's key.
           Showing 0 directly above "Used in" made it look as though deleting
           that key would have no effect. */}
-      {!ehProvedorDeDecisao(credential.provider) && (
+      {!isDecisionProvider(credential.provider) && (
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div>
             <dt className="text-muted-foreground">{t(isVoiceService ? "Voices" : "Models")}</dt>

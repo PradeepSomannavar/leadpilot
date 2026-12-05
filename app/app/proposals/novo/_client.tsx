@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
@@ -56,7 +56,7 @@ interface NewProposalClientProps {
 export function validadePadrao(agora: Date = new Date()): string {
   const d = new Date(agora);
   d.setDate(d.getDate() + 15);
-  return diaDeHojeLocal(d);
+  return localDateToday(d);
 }
 
 export function NewProposalClient({

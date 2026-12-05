@@ -2,9 +2,9 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { haQuemAtendaAOrganizacao } from "@/lib/ai/agents/quem-atende-a-sessao";
-import { TAREFA_DO_FOLLOWUP } from "@/lib/ai/decisao/tarefas";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { hasOrganizationCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { FOLLOWUP_TASK } from "@/lib/ai/decisao/tarefas";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -22,10 +22,10 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
+vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 // The answering gate speaks `pg`, not supabase-js: the double answers for it.
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn(() => ({ query: vi.fn() })) }));
-vi.mock("@/lib/ai/agents/quem-atende-a-sessao", () => ({ haQuemAtendaAOrganizacao: vi.fn() }));
+vi.mock("@/lib/ai/agents/quem-atende-a-sessao", () => ({ hasOrganizationCoverage: vi.fn() }));
 // The router's "Does the company have the usual AI?" (decision B, doc 89). Default: it does.
 const { temIaDeSempre: hasMainAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
@@ -219,7 +219,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(
     fakeClient("admin") as unknown as ReturnType<typeof createAdminClient>,
   );
-  vi.mocked(resolverModeloDoPonto).mockResolvedValue({
+  vi.mocked(resolvePointModel).mockResolvedValue({
     model: {} as never,
     modelId: "anthropic/claude-haiku-4-5",
     origem: "padrao",
@@ -227,7 +227,7 @@ beforeEach(() => {
     // it's what the caller hands to the invocation log.
     provider: "anthropic",
   });
-  vi.mocked(haQuemAtendaAOrganizacao).mockResolvedValue(true);
+  vi.mocked(hasOrganizationCoverage).mockResolvedValue(true);
 });
 
 async function readRoute() {
@@ -294,12 +294,12 @@ describe("GET /api/v1/ai/jev", () => {
   });
 
   it("the usual AI is the worker's same question, and its absence shows up", async () => {
-    vi.mocked(resolverModeloDoPonto).mockResolvedValue(null);
+    vi.mocked(resolvePointModel).mockResolvedValue(null);
     const { corpo: body } = await readRoute();
     expect(body.data.tem_ia_de_sempre).toBe(false);
     // The worker's same question, with the fallback to the organization's default:
     // without it, the company that answers through OpenAI reads "missing the main AI".
-    expect(resolverModeloDoPonto).toHaveBeenCalledWith("sentiment_classify", ORG, expect.any(String), {
+    expect(resolvePointModel).toHaveBeenCalledWith("sentiment_classify", ORG, expect.any(String), {
       naFaltaUsarOPadraoDaOrganizacao: true,
     });
   });
@@ -1024,7 +1024,7 @@ describe("Jev per task in the route", () => {
     ["o modo nativo dito por extenso, e há quem atenda (controle)", { ai_dispatch_mode: "native" }, true, null],
   ] as const)("GET: the reason request tasks do not run — %s", async (_case, settings, anyoneAnswering, motivo) => {
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT }, ...settings };
-    vi.mocked(haQuemAtendaAOrganizacao).mockResolvedValue(anyoneAnswering);
+    vi.mocked(hasOrganizationCoverage).mockResolvedValue(anyoneAnswering);
     const d = (await readRoute()).corpo.data;
     const reasons = Object.fromEntries(d.por_tarefa.map((t: { id: string; sem_atendente: unknown }) => [t.id, t.sem_atendente]));
     expect(reasons).toEqual({
@@ -1039,7 +1039,7 @@ describe("Jev per task in the route", () => {
       afirmacao_de_fato: null,
     });
     // The organization is the session's, and the question is the worker gate's.
-    expect(vi.mocked(haQuemAtendaAOrganizacao).mock.calls.map(([, org]) => org)).toEqual([ORG]);
+    expect(vi.mocked(hasOrganizationCoverage).mock.calls.map(([, org]) => org)).toEqual([ORG]);
   });
 
   it("GET: without knowing whether anyone answers (the database down), the card doesn't claim 'Doesn't run'", async () => {
@@ -1089,7 +1089,7 @@ describe("Jev per task in the route", () => {
     const refused = await patch({ tarefa: "followup", estado: "decidindo" });
     expect(refused.status).toBe(422);
     expect(refused.corpo.error.code).toBe("jev_tarefa_so_observa");
-    expect(refused.corpo.error.message).toBe(TAREFA_DO_FOLLOWUP.soObserva);
+    expect(refused.corpo.error.message).toBe(FOLLOWUP_TASK.soObserva);
     expect(writes()).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
 

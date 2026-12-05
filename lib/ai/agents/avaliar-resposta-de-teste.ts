@@ -3,7 +3,7 @@ import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-inte
 import type { PreparedMedia } from "@/lib/agent-engine/agent/fotos-do-produto";
 
 
-export interface AvaliacaoDaRespostaDeTeste {
+export interface TestReplyEvaluation {
 
   passou: boolean;
 
@@ -69,10 +69,10 @@ const NOT_EVALUABLE_WITHOUT_TURN: ReadonlyArray<{ gate: string; porque: string }
 ];
 
 
-export function avaliarRespostaDeTeste(
+export function evaluateTestReply(
   text: string | undefined,
   media: ReadonlyArray<PreparedMedia> = [],
-): AvaliacaoDaRespostaDeTeste {
+): TestReplyEvaluation {
 
 
   const body = text ?? "";

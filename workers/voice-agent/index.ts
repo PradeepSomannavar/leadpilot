@@ -22,9 +22,9 @@ import {
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import { buscarConhecimento, resolverAcervoDoAgente } from "@/lib/ai/knowledge/busca";
+import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
 import { ehOperante } from "@/lib/organizacao/operante";
-import { registrarChamadaDeIa } from "@/lib/ai/usage/registrar-chamada";
+import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
 import { publicarLigacaoPerdida } from "@/lib/voip/evento-de-ligacao-perdida";
 import { linhaDaLigacao } from "./uso-da-sessao";
@@ -249,7 +249,7 @@ async function finalizeAudioSocketCall(uuid: string) {
 
 
   const session = call.bridge.usoDaSessao();
-  await registrarChamadaDeIa(
+  await recordAiCall(
     supabaseAdmin,
     linhaDaLigacao({
       organizationId: call.organizationId,
@@ -318,7 +318,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
 
 
 
-  const knowledgeSourceIdsPromise = resolverAcervoDoAgente(
+  const knowledgeSourceIdsPromise = resolveAgentKnowledgeCollection(
     supabaseAdmin,
     callRow.organization_id,
     agent.id,
@@ -363,7 +363,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
     searchKnowledge: async (question: string) => {
       const knowledgeSourceIds = await knowledgeSourceIdsPromise;
       if (knowledgeSourceIds.length === 0) return { trechos: [] };
-      const result = await buscarConhecimento(supabaseAdmin, {
+      const result = await searchKnowledge(supabaseAdmin, {
         organizationId: callRow.organization_id,
         knowledgeSourceIds,
         pergunta: question,

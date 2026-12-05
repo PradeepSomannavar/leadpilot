@@ -7,7 +7,7 @@ vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
 const { updateLeadHandler } = await import("@/app/api/v1/leads/_handler");
-const { pickToolsFromMcp, leadIdDoContatoDoTurno: leadIdContactShift } = await import("@/lib/ai/runtime/tools");
+const { pickToolsFromMcp, turnContactLeadId: leadIdContactShift } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";

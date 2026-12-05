@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -223,7 +223,7 @@ export async function savePartnerSession(
   }
   const { data, error } = await admin
     .from("channel_sessions")
-    .insert({ ...rowLocal, metadata: metadataInicialDoCanal() })
+    .insert({ ...rowLocal, metadata: initialChannelMetadata() })
     .select("id")
     .single();
   return { error: error?.message ?? null, id: (data as { id: string } | null)?.id ?? null };

@@ -30,7 +30,7 @@ vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
   readOrganizationLayers: vi.fn(async () => ({})), isLayerEnabled: vi.fn(() => false),
 }));
 vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
-vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: mocks.elegibilidade }));
+vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decideConversationEligibility: mocks.elegibilidade }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({ loadChannelKnobs: vi.fn(async () => ({ knobs: {} })) }));
 vi.mock('@/lib/agent-engine/pacing/engine', () => ({ isSendWindowOpen: () => true, nextWindowOpening: vi.fn() }));
 vi.mock('@/lib/agent-engine/pacing/aviso-de-janela', () => ({

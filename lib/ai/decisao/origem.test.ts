@@ -46,10 +46,10 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: () => undefined, info: () => undefined, error: () => undefined, debug: () => undefined },
 }));
 
-import { decidir } from "@/lib/ai/decisao/cliente";
-import { MODELO_DA_TYPESAFE, MODELO_NA_OPENROUTER, modeloDaOrigem, ORIGEM_PADRAO, provedorDaCredencial } from "@/lib/ai/decisao/origem";
-import { decidirNoPonto, destinoDasTarefas } from "@/lib/ai/decisao/ponto";
-import { TAREFA_DO_CLIMA } from "@/lib/ai/decisao/tarefas";
+import { decide } from "@/lib/ai/decisao/cliente";
+import { TYPESAFE_MODEL, OPENROUTER_MODEL, sourceModel, DEFAULT_SOURCE, credentialProvider } from "@/lib/ai/decisao/origem";
+import { decideAtPoint, taskDestination } from "@/lib/ai/decisao/ponto";
+import { MOOD_TASK } from "@/lib/ai/decisao/tarefas";
 import { validateTypeSafeKey } from "@/lib/ai/provider-validators";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -74,7 +74,7 @@ const QUESTIONS = {
 } as const;
 
 const VALID_BODY = {
-  model: MODELO_DA_TYPESAFE,
+  model: TYPESAFE_MODEL,
   answers: {
     clima: {
       type: "score",
@@ -119,25 +119,25 @@ beforeEach(() => {
 
 describe("vocabulary of both origins", () => {
   it("each origin has its own model name; OpenRouter uses the prefixed name", () => {
-    expect(modeloDaOrigem("typesafe")).toBe(MODELO_DA_TYPESAFE);
-    expect(modeloDaOrigem("openrouter")).toBe(MODELO_NA_OPENROUTER);
+    expect(sourceModel("typesafe")).toBe(TYPESAFE_MODEL);
+    expect(sourceModel("openrouter")).toBe(OPENROUTER_MODEL);
     // O nome da TypeSafe NÃO pode vazar para a OpenRouter: é o 400 medido.
-    expect(MODELO_NA_OPENROUTER).not.toBe(MODELO_DA_TYPESAFE);
-    expect(MODELO_NA_OPENROUTER.startsWith("typesafe/")).toBe(true);
+    expect(OPENROUTER_MODEL).not.toBe(TYPESAFE_MODEL);
+    expect(OPENROUTER_MODEL.startsWith("typesafe/")).toBe(true);
   });
 
   it("each origin consumes its provider credential; OpenRouter reuses the conversation credential", () => {
-    expect(provedorDaCredencial("typesafe")).toBe("typesafe");
-    expect(provedorDaCredencial("openrouter")).toBe("openrouter");
+    expect(credentialProvider("typesafe")).toBe("typesafe");
+    expect(credentialProvider("openrouter")).toBe("openrouter");
 
-    expect(ORIGEM_PADRAO).toBe("typesafe");
+    expect(DEFAULT_SOURCE).toBe("typesafe");
   });
 });
 
 describe("deciding — URL and model name come from the ORIGIN", () => {
   it("TypeSafe origin (default): TypeSafe base and pinned name", async () => {
     const requests: Request[] = [];
-    const r = await decidir(
+    const r = await decide(
       { chave: "tsk_x", estado: "cliente: adorei!", perguntas: QUESTIONS },
       { fetchImpl: capturingFetch(requests) },
     );
@@ -148,7 +148,7 @@ describe("deciding — URL and model name come from the ORIGIN", () => {
 
   it("OpenRouter origin: OpenRouter base and PREFIXED name (preventing the recurring 400)", async () => {
     const requests: Request[] = [];
-    const r = await decidir(
+    const r = await decide(
       { chave: "sk-or-x", estado: "cliente: adorei!", perguntas: QUESTIONS, origem: "openrouter" },
       { fetchImpl: capturingFetch(requests) },
     );
@@ -165,14 +165,14 @@ describe("the conversation key goes where the conversation goes", () => {
     envMock.OPENROUTER_BASE_URL = "https://gateway.interno.exemplo/v1";
     try {
       const requests: Request[] = [];
-      await decidir(
+      await decide(
         { chave: "sk-gw-x", estado: "cliente: adorei!", perguntas: QUESTIONS, origem: "openrouter" },
         { fetchImpl: capturingFetch(requests) },
       );
       expect(requests[0]!.url).toBe("https://gateway.interno.exemplo/v1/systemone");
 
       const fromTypesafe: Request[] = [];
-      await decidir(
+      await decide(
         { chave: "tsk_x", estado: "cliente: adorei!", perguntas: QUESTIONS },
         { fetchImpl: capturingFetch(fromTypesafe) },
       );
@@ -187,11 +187,11 @@ describe("destinoDasTarefas — reads the credential of the chosen ORIGIN", () =
   it("OpenRouter origin: reads the conversation openrouter credential and returns the origin", async () => {
     database.settings = { jev: { ...ENABLED.jev, origem: "openrouter" } };
     database.linha = CREDENTIAL;
-    const destination = await destinoDasTarefas(ORG, []);
+    const destination = await taskDestination(ORG, []);
 
     expect(destination).toBeNull();
 
-    const sentimentDestination = await destinoDasTarefas(ORG, [TAREFA_DO_CLIMA]);
+    const sentimentDestination = await taskDestination(ORG, [MOOD_TASK]);
     expect(sentimentDestination).not.toBeNull();
     expect(sentimentDestination!.chave).toBe("decifrada:cifra");
     expect(sentimentDestination!.origem).toBe("openrouter");
@@ -201,7 +201,7 @@ describe("destinoDasTarefas — reads the credential of the chosen ORIGIN", () =
 
   it("TypeSafe origin (default): still reads the typesafe credential as before", async () => {
     database.linha = CREDENTIAL;
-    const destination = await destinoDasTarefas(ORG, [TAREFA_DO_CLIMA]);
+    const destination = await taskDestination(ORG, [MOOD_TASK]);
     expect(destination!.origem).toBe("typesafe");
     expect(database.chamadas).toContainEqual(["eq", "provider", "typesafe"]);
     expect(database.chamadas).not.toContainEqual(["eq", "provider", "openrouter"]);
@@ -211,7 +211,7 @@ describe("destinoDasTarefas — reads the credential of the chosen ORIGIN", () =
     database.settings = { jev: { ...ENABLED.jev, origem: "openrouter" } };
     database.linha = CREDENTIAL;
     const requests: Request[] = [];
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: SENTIMENT_POINT, organizationId: ORG, estado: "cliente: adorei!", perguntas: QUESTIONS },
       { fetchImpl: capturingFetch(requests) },
     );
@@ -231,7 +231,7 @@ describe("validateTypeSafeKey — proves the key on each origin CORRECT path", (
       return {
         ok: (responses[key ?? ""] ?? 404) < 400,
         status: responses[key ?? ""] ?? 404,
-        json: async () => ({ models: [{ name: MODELO_DA_TYPESAFE }] }),
+        json: async () => ({ models: [{ name: TYPESAFE_MODEL }] }),
       } as unknown as Response;
     });
   }

@@ -118,7 +118,7 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
 }));
 
 vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
-  visaoEmVigor: vi.fn(async () => ({ enxerga: true, sabemos: true })),
+  effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
 

@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -114,7 +114,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  const escopo = await validarEscopoDaVersao(admin, organizationId, {
+  const escopo = await validateVersionScope(admin, organizationId, {
     provider: patch.provider,
     credential_id: patch.credential_id,
     channel_session_id: patch.channel_session_id,
@@ -123,7 +123,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     skill_names: patch.skill_names,
   });
   if (!escopo.ok) {
-    return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+    return fail(scopeCode(escopo), scopeMessage(escopo), 422, { requestId });
   }
 
   const update: Record<string, unknown> = {};

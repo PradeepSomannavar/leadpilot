@@ -5,9 +5,9 @@ import {
   bodyHasText,
   readKeywordFilter,
 } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
-import { agenteAtende, type FatosDoAgente } from "@/lib/ai/agents/no-ar";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { comandoDaConversa } from "@/lib/inbox/comando-da-conversa";
 import { resolverRoteamentoPorNumero } from "@/lib/routing/decide";
 import { estaDePlantao } from "@/lib/routing/eligibility";
@@ -184,11 +184,11 @@ async function aiLeads(
 
   if (!(await aiServesInNumber(db, organizationId, conversationId, conv.channel_session_id, conv.service_started_at ?? null))) return false;
 
-  const elegib = await decidirElegibilidadeDaConversaViaSupabase(db as Pick<SupabaseClient, "from">, {
+  const elegib = await decideConversationEligibilityViaSupabase(db as Pick<SupabaseClient, "from">, {
     organizationId,
     conversationId,
     agora: now,
-    ttlMs: ttlDaAutorizacaoMs(process.env),
+    ttlMs: authorizationTtlMs(process.env),
   });
   return elegib?.permite === true;
 }
@@ -206,9 +206,9 @@ async function aiServesInNumber(
     .from("ai_agents")
     .select("id, kind, is_active, paused_at, published_version_id, archived_at, operation_mode")
     .eq("organization_id", organizationId)
-    .is("archived_at", null) as Result<Array<FatosDoAgente & { id: string; operation_mode: string }>>);
+    .is("archived_at", null) as Result<Array<AgentFacts & { id: string; operation_mode: string }>>);
   if (agents.error) return false;
-  const inOnline = (agents.data ?? []).filter((a) => agenteAtende(a) && a.operation_mode !== "assisted");
+  const inOnline = (agents.data ?? []).filter((a) => isAgentServing(a) && a.operation_mode !== "assisted");
   if (inOnline.length === 0) return false;
 
   const versions = await (db
@@ -223,7 +223,7 @@ async function aiServesInNumber(
   const body = [...filterOfVersion.values()].some((f) => f !== null)
     ? await bodyOfLastReceived(db, organizationId, conversationId)
     : null;
-  const execute: Array<FatosDoAgente & { id: string; operation_mode: string }> = [];
+  const execute: Array<AgentFacts & { id: string; operation_mode: string }> = [];
   for (const a of inOnline) {
     const version = a.published_version_id ?? "";
     if (!numberOfVersion.has(version)) continue;

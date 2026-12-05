@@ -5,15 +5,15 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import {
-  CONFERENCIA_DE_CAMPO,
-  PEDIDOS_DO_CLIENTE,
-  rotuloDaChamadaDoJev,
-  SINAL_DE_URGENCIA,
+  FIELD_CHECK,
+  CUSTOMER_REQUESTS,
+  jevCallLabel,
+  URGENCY_SIGNAL,
 } from "@/lib/ai/decisao/tarefas";
 import {
-  PONTOS_DE_IA,
-  pontosPorPapel,
-  type PontoDeIa,
+  AI_POINTS,
+  pointsByRole,
+  type AiPoint,
 } from "@/lib/ai/pontos/registro";
 
 import { arquivosDeCodigo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
@@ -60,11 +60,11 @@ function purposesEmitidosInCode(): Map<string, string[]> {
 const OUT_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
   sentiment_classify: {
     arquivo: "workers/ai-sentiment-worker.ts",
-    marcador: "resolverModeloDoPonto",
+    marcador: "resolvePointModel",
   },
   bot_respond: {
     arquivo: "workers/ai-response-worker.ts",
-    marcador: "resolverModeloDoPonto",
+    marcador: "resolvePointModel",
   },
   embedding_indexar: { arquivo: "lib/ai/embed.ts", marcador: "embed(" },
   embedding_consultar: {
@@ -90,12 +90,12 @@ const OUT_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
 };
 
 const CALLS_JEV_WITHOUT_POINT: ReadonlySet<string> = new Set([
-  PEDIDOS_DO_CLIENTE.purpose,
+  CUSTOMER_REQUESTS.purpose,
 
-  CONFERENCIA_DE_CAMPO.purpose,
+  FIELD_CHECK.purpose,
 
 
-  SINAL_DE_URGENCIA.purpose,
+  URGENCY_SIGNAL.purpose,
 ]);
 
 describe("AI points record × code", () => {
@@ -121,7 +121,7 @@ describe("AI points record × code", () => {
   });
 
   it("every purpose issued in the code is in the registry", () => {
-    const registered = new Set(PONTOS_DE_IA.map((p) => p.id));
+    const registered = new Set(AI_POINTS.map((p) => p.id));
 
     const orfaos = [...emitidos.entries()]
       .filter(([purpose]) => !registered.has(purpose) && !CALLS_JEV_WITHOUT_POINT.has(purpose))
@@ -137,15 +137,15 @@ describe("AI points record × code", () => {
   it("Jev's call without a point is issued, has people's names and is not a point in the record", () => {
     for (const purpose of CALLS_JEV_WITHOUT_POINT) {
       expect(emitidos.has(purpose), `${purpose} não é emitido: a exceção ficou sem objeto`).toBe(true);
-      expect(PONTOS_DE_IA.some((p) => p.id === purpose), `${purpose} virou ponto: tire-o da exceção`).toBe(false);
-      expect(rotuloDaChamadaDoJev(purpose), `${purpose} apareceria cru em Execuções`).not.toBeNull();
+      expect(AI_POINTS.some((p) => p.id === purpose), `${purpose} virou ponto: tire-o da exceção`).toBe(false);
+      expect(jevCallLabel(purpose), `${purpose} apareceria cru em Execuções`).not.toBeNull();
     }
   });
 
   it("every point in the record is issued by some code", () => {
 
     const fantasmas: string[] = [];
-    for (const point of PONTOS_DE_IA) {
+    for (const point of AI_POINTS) {
       if (emitidos.has(point.id)) continue;
 
       const outDoSeam = OUT_DO_SEAM[point.id];
@@ -173,7 +173,7 @@ describe("shape of each point", () => {
   const notEmpty = (v: string) => v.trim().length > 0;
 
   it("every point has a label, description and fault symptom filled in", () => {
-    const incomplete = PONTOS_DE_IA.filter(
+    const incomplete = AI_POINTS.filter(
       (p) => !notEmpty(p.rotulo) || !notEmpty(p.oQueFaz) || !notEmpty(p.sintomaDeFalha),
     ).map((p) => p.id);
     expect(incomplete).toEqual([]);
@@ -183,30 +183,30 @@ describe("shape of each point", () => {
 
 
     const jargao = /\b(401|403|404|429|500|HTTP|null|undefined|exception|stack|timeout)\b/i;
-    const technical = PONTOS_DE_IA.filter((p) => jargao.test(p.sintomaDeFalha)).map(
+    const technical = AI_POINTS.filter((p) => jargao.test(p.sintomaDeFalha)).map(
       (p) => `${p.id}: "${p.sintomaDeFalha}"`,
     );
     expect(technical).toEqual([]);
   });
 
   it("fixed point by architecture states the reason in writing", () => {
-    const withoutReason = PONTOS_DE_IA.filter(
+    const withoutReason = AI_POINTS.filter(
       (p) => p.fixo !== undefined && !notEmpty(p.fixo.razao),
     ).map((p) => p.id);
     expect(withoutReason).toEqual([]);
   });
 
   it("id and label are unique", () => {
-    const ids = PONTOS_DE_IA.map((p) => p.id);
-    const labels = PONTOS_DE_IA.map((p) => p.rotulo);
+    const ids = AI_POINTS.map((p) => p.id);
+    const labels = AI_POINTS.map((p) => p.rotulo);
     expect(new Set(ids).size, "id duplicado").toBe(ids.length);
     expect(new Set(labels).size, "rótulo duplicado confunde na tela").toBe(labels.length);
   });
 });
 
 describe("required capacity", () => {
-  const byId = (id: string): PontoDeIa => {
-    const p = PONTOS_DE_IA.find((x) => x.id === id);
+  const byId = (id: string): AiPoint => {
+    const p = AI_POINTS.find((x) => x.id === id);
     if (p === undefined) throw new Error(`ponto ausente do registro: ${id}`);
     return p;
   };
@@ -240,18 +240,18 @@ describe("required capacity", () => {
 
 describe("grouping by role", () => {
   it("every configurable point falls on some role on the screen", () => {
-    const grouped = pontosPorPapel();
+    const grouped = pointsByRole();
     const grouping = new Set(
       Object.values(grouped).flatMap((ps) => ps.map((p) => p.id)),
     );
-    const outOfScreen = PONTOS_DE_IA.filter((p) => !grouping.has(p.id)).map((p) => p.id);
+    const outOfScreen = AI_POINTS.filter((p) => !grouping.has(p.id)).map((p) => p.id);
     expect(outOfScreen, "ponto sem papel não aparece na tela agrupada").toEqual([]);
   });
 
   it("no paper is born empty", () => {
 
 
-    const empty = Object.entries(pontosPorPapel())
+    const empty = Object.entries(pointsByRole())
       .filter(([, ps]) => ps.length === 0)
       .map(([role]) => role);
     expect(empty).toEqual([]);

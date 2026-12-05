@@ -6,7 +6,7 @@ import { generateText } from "ai";
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildModel, chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { buildModel, platformKey } from "@/lib/ai/runtime/agent";
 import { loadCredential } from "@/lib/ai/credentials";
 import { slugDeNome } from "@/lib/leads/stage-editing";
 import {
@@ -68,7 +68,7 @@ async function loadAgentModel(
     }
   }
 
-  const installationKey = chaveDePlataforma(provider);
+  const installationKey = platformKey(provider);
   if (!installationKey) return { erro: `this installation has no ${provider} key` };
   return { provider, model, apiKey: installationKey };
 }

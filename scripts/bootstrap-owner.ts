@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { escolherModeloNoCatalogo } from "@/lib/ai/agents/escolher-modelo";
+import { chooseModelFromCatalog } from "@/lib/ai/agents/escolher-modelo";
 
 
 function loadEnv(): Record<string, string> {
@@ -123,7 +123,7 @@ async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
   >;
   const llm = ((settings["llm"] as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>;
 
-  const selection = await escolherModeloNoCatalogo(admin, escolhido);
+  const selection = await chooseModelFromCatalog(admin, escolhido);
   const modelo = selection?.escolhido ? selection.modelId : null;
   if (modelo === null) {
     console.warn(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CSV_MAX_LINHAS_DE_DADOS, CsvExtractError, extractCsvText } from "@/lib/ai/rag/extractors/csv";
+import { CSV_MAX_DATA_ROWS, CsvExtractError, extractCsvText } from "@/lib/ai/rag/extractors/csv";
 
 describe("extractCsvText", () => {
   it("converts each line into a 'Column: value' block, separated by blank line", () => {
@@ -50,15 +50,15 @@ describe("extractCsvText", () => {
   });
 
   it("refusal above data row limit", () => {
-    const rows = Array.from({ length: CSV_MAX_LINHAS_DE_DADOS + 1 }, (_, i) => `${i}`).join("\n");
+    const rows = Array.from({ length: CSV_MAX_DATA_ROWS + 1 }, (_, i) => `${i}`).join("\n");
     const csv = `id\n${rows}`;
     expect(() => extractCsvText(Buffer.from(csv))).toThrow(
-      new RegExp(`limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}`),
+      new RegExp(`limit for knowledge material is ${CSV_MAX_DATA_ROWS}`),
     );
   });
 
   it("accepts exactly the limit of data lines", () => {
-    const rows = Array.from({ length: CSV_MAX_LINHAS_DE_DADOS }, (_, i) => `${i}`).join("\n");
+    const rows = Array.from({ length: CSV_MAX_DATA_ROWS }, (_, i) => `${i}`).join("\n");
     const csv = `id\n${rows}`;
     expect(() => extractCsvText(Buffer.from(csv))).not.toThrow();
   });

@@ -4,7 +4,7 @@ const update = vi.hoisted(() => vi.fn());
 const withoutAccount = vi.hoisted(() => vi.fn((): { access_token: string } | null => ({ access_token: "at" })));
 
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  lerLoginCodexRenovandoSeProxima: vi.fn(async () => withoutAccount()),
+  readCodexLoginRenewingIfDue: vi.fn(async () => withoutAccount()),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -24,9 +24,9 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
-  listarModelosDaAssinaturaOuVazio,
+  SubscriptionModelListError,
+  listSubscriptionModels,
+  listSubscriptionModelsOrEmpty,
 } from "./modelos-da-assinatura";
 
 const OFFICIAL_ENDPOINT = "https://api.openai.com/v1/models";
@@ -60,7 +60,7 @@ describe("listarModelosDaAssinatura", () => {
       ],
     });
 
-    const models = await listarModelosDaAssinatura("org-1");
+    const models = await listSubscriptionModels("org-1");
 
     expect(call).toHaveBeenCalledTimes(1);
     const [url, init] = call.mock.calls[0] as unknown as [string, RequestInit];
@@ -78,27 +78,27 @@ describe("listarModelosDaAssinatura", () => {
       401,
     );
 
-    const failure = await listarModelosDaAssinatura("org-1").then(
+    const failure = await listSubscriptionModels("org-1").then(
       () => null,
       (error: unknown) => error,
     );
 
-    expect(failure).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((failure as FalhaAoListarModelosDaAssinatura).motivo).toBe("http_401");
-    expect((failure as FalhaAoListarModelosDaAssinatura).status).toBe(401);
+    expect(failure).toBeInstanceOf(SubscriptionModelListError);
+    expect((failure as SubscriptionModelListError).motivo).toBe("http_401");
+    expect((failure as SubscriptionModelListError).status).toBe(401);
     expect(update, "uma falha não pode tocar no espelho").not.toHaveBeenCalled();
   });
 
   it("(c) an unknown 200 response format writes no garbage and does not swallow the problem", async () => {
     respondWith({ data: [{ id: "gpt-x" }] });
 
-    const failure = await listarModelosDaAssinatura("org-1").then(
+    const failure = await listSubscriptionModels("org-1").then(
       () => null,
       (error: unknown) => error,
     );
 
-    expect(failure).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((failure as FalhaAoListarModelosDaAssinatura).motivo).toBe("formato_de_resposta_desconhecido");
+    expect(failure).toBeInstanceOf(SubscriptionModelListError);
+    expect((failure as SubscriptionModelListError).motivo).toBe("formato_de_resposta_desconhecido");
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -107,13 +107,13 @@ describe("listarModelosDaAssinatura", () => {
       throw new TypeError("fetch failed");
     });
 
-    const failure = await listarModelosDaAssinatura("org-1").then(
+    const failure = await listSubscriptionModels("org-1").then(
       () => null,
       (error: unknown) => error,
     );
 
-    expect(failure).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((failure as FalhaAoListarModelosDaAssinatura).motivo).toBe("sem_resposta_da_api_de_modelos");
+    expect(failure).toBeInstanceOf(SubscriptionModelListError);
+    expect((failure as SubscriptionModelListError).motivo).toBe("sem_resposta_da_api_de_modelos");
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ describe("listarModelosDaAssinatura", () => {
     withoutAccount.mockImplementation(() => null);
     const call = fetchStub(async () => new Response("{}", { status: 200 }));
 
-    expect(await listarModelosDaAssinatura("org-1")).toBeNull();
+    expect(await listSubscriptionModels("org-1")).toBeNull();
     expect(call).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -133,7 +133,7 @@ describe("listarModelosDaAssinaturaOuVazio", () => {
     respondWith({ message: "denied" }, 403);
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(await listarModelosDaAssinaturaOuVazio("org-1")).toEqual([]);
+    expect(await listSubscriptionModelsOrEmpty("org-1")).toEqual([]);
     expect(warning).toHaveBeenCalledWith("modelos-da-assinatura: listagem falhou", "http_403");
     expect(update).not.toHaveBeenCalled();
   });
@@ -142,7 +142,7 @@ describe("listarModelosDaAssinaturaOuVazio", () => {
     withoutAccount.mockImplementation(() => null);
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(await listarModelosDaAssinaturaOuVazio("org-1")).toEqual([]);
+    expect(await listSubscriptionModelsOrEmpty("org-1")).toEqual([]);
     expect(warning).not.toHaveBeenCalled();
   });
 });

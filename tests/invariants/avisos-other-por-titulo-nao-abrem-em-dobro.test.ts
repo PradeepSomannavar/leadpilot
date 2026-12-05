@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { AVISO_DO_JEV } from "@/lib/ai/decisao/textos";
+import { JEV_NOTICE } from "@/lib/ai/decisao/textos";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -24,7 +24,7 @@ const CRED_1 = "ed0c0000-0000-4000-8000-0000000000e1";
 const CRED_2 = "ed0c0000-0000-4000-8000-0000000000e2";
 
 
-const JEV = AVISO_DO_JEV.titulo;
+const JEV = JEV_NOTICE.titulo;
 
 const BALANCE = "The AI is out of balance with the provider";
 

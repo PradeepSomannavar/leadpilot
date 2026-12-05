@@ -1,16 +1,16 @@
 
 
 
-export const CHAVE_DA_IA_COM_DONO = "ai_com_dono";
+export const AI_WITH_OWNER_KEY = "ai_com_dono";
 
 
-export function lerModoIaComDono(metadata: unknown): boolean {
+export function readAiWithOwnerMode(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  return (metadata as Record<string, unknown>)[CHAVE_DA_IA_COM_DONO] === true;
+  return (metadata as Record<string, unknown>)[AI_WITH_OWNER_KEY] === true;
 }
 
 
-export function metadataComModoIaComDono(
+export function metadataWithAiWithOwnerMode(
   metadata: unknown,
   on: boolean,
 ): Record<string, unknown> {
@@ -18,20 +18,20 @@ export function metadataComModoIaComDono(
     metadata && typeof metadata === "object" && !Array.isArray(metadata)
       ? { ...(metadata as Record<string, unknown>) }
       : {};
-  if (on) return { ...base, [CHAVE_DA_IA_COM_DONO]: true };
-  delete base[CHAVE_DA_IA_COM_DONO];
+  if (on) return { ...base, [AI_WITH_OWNER_KEY]: true };
+  delete base[AI_WITH_OWNER_KEY];
   return base;
 }
 
 
-export function modoProtegeODono(e: {
+export function doesModeProtectOwner(e: {
   metadata: unknown;
   assignedToUserId: string | null;
 }): boolean {
-  return lerModoIaComDono(e.metadata) && (e.assignedToUserId ?? null) !== null;
+  return readAiWithOwnerMode(e.metadata) && (e.assignedToUserId ?? null) !== null;
 }
 
 
-export function donoHumanoVetaIA(e: { assigneeKind: string | null; iaComDono: boolean }): boolean {
+export function doesHumanOwnerBlockAi(e: { assigneeKind: string | null; iaComDono: boolean }): boolean {
   return e.assigneeKind === "user" && !e.iaComDono;
 }

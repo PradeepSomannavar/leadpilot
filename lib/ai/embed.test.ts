@@ -13,11 +13,11 @@ vi.mock("@/lib/ai/embeddings/chave", async () => {
     await vi.importActual<typeof import("@/lib/ai/embeddings/chave")>("@/lib/ai/embeddings/chave");
   return {
     ...real,
-    resolverChaveDeEmbedding: async () => mockKey(),
+    resolveEmbeddingKey: async () => mockKey(),
   };
 });
 
-import { embedText, embedTexts, SemChaveDeEmbeddingError } from "@/lib/ai/embed";
+import { embedText, embedTexts, MissingEmbeddingKeyError } from "@/lib/ai/embed";
 
 const vector = (seed: number) => Array.from({ length: 1536 }, (_, i) => (i + seed) / 1536);
 
@@ -170,7 +170,7 @@ describe("embedText", () => {
     mockKey = () => null;
 
     await expect(embedText("oi", { organizationId: "org-1" })).rejects.toBeInstanceOf(
-      SemChaveDeEmbeddingError,
+      MissingEmbeddingKeyError,
     );
 
     expect(embedSpy).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe("embedTexts", () => {
     mockKey = () => null;
 
     await expect(embedTexts([], { organizationId: "org-1" })).rejects.toBeInstanceOf(
-      SemChaveDeEmbeddingError,
+      MissingEmbeddingKeyError,
     );
   });
 

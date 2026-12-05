@@ -1,7 +1,7 @@
 
 import type pg from "pg";
 
-import { estadoDoAgente } from "@/lib/ai/agents/no-ar";
+import { agentState } from "@/lib/ai/agents/no-ar";
 
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from "../agent-config";
 
@@ -36,7 +36,7 @@ export async function resolvePersona(
 
   if (facts === null) return { fonte: "padrao_da_organizacao", motivo: "sem_agente" };
 
-  const state = estadoDoAgente({
+  const state = agentState({
     archived_at: facts.archived_at,
     paused_at: facts.paused_at,
     published_version_id: facts.published_version_id,

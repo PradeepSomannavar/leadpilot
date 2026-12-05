@@ -16,9 +16,9 @@ import {
 } from "@/hooks/ai/useGuardrailLayers";
 
 import {
-  CONFERENCIAS_DE_SAIDA,
-  CONFERENCIA_DE_ENTRADA,
-  type ConferenciaDeSaida,
+  OUTPUT_CHECKS,
+  INPUT_CHECK,
+  type OutputCheck,
 } from "@/lib/ai/guardrails/lista-de-conferencia";
 import { AjustesDeEstilo } from "./AjustesDeEstilo";
 
@@ -30,7 +30,7 @@ function CheckItem({
   salvando: saving,
   onToggle,
 }: {
-  c: ConferenciaDeSaida;
+  c: OutputCheck;
   ordem: number | null;
   estado: CamadaDeSeguranca | undefined;
   podeEditar: boolean;
@@ -112,7 +112,7 @@ export function PainelDeSeguranca() {
   const canEdit = camadas.data?.podeEditar ?? false;
 // `camada` — the key in `org_guardrail_layers` — NOT `nome`, which is the
   // screen identifier.
-  const props = (layer: ConferenciaDeSaida["camada"]) => ({
+  const props = (layer: OutputCheck["camada"]) => ({
     estado: layer === null ? undefined : byName.get(layer),
     podeEditar: canEdit,
     salvando: save.isPending,
@@ -129,13 +129,13 @@ export function PainelDeSeguranca() {
       <Card className="space-y-2 p-4">
         <h3 className="text-sm font-medium">{t("Before each message goes out")}</h3>
         <p className="text-xs text-muted-foreground">
-          {t("The assistant writes, and the system checks. There are")} {CONFERENCIAS_DE_SAIDA.length}{" "}
+          {t("The assistant writes, and the system checks. There are")} {OUTPUT_CHECKS.length}{" "}
           {t(
             "checks, in this order — the first one that blocks stops the rest, and the assistant gets the reason back to rewrite it.",
           )}
         </p>
         <ul className="divide-y">
-          {CONFERENCIAS_DE_SAIDA.map((c, i) => (
+          {OUTPUT_CHECKS.map((c, i) => (
             <CheckItem key={c.nome} c={c} ordem={i + 1} {...props(c.camada)} />
           ))}
         </ul>
@@ -147,7 +147,7 @@ export function PainelDeSeguranca() {
           {t("This one runs on the incoming message, before the others — that's why it appears separately.")}
         </p>
         <ul className="divide-y">
-          <CheckItem c={CONFERENCIA_DE_ENTRADA} ordem={null} {...props(CONFERENCIA_DE_ENTRADA.camada)} />
+          <CheckItem c={INPUT_CHECK} ordem={null} {...props(INPUT_CHECK.camada)} />
         </ul>
       </Card>
     </div>

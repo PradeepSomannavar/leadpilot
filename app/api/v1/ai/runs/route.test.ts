@@ -2,14 +2,14 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  JEV_FALHOU_AO_LADO,
-  JEV_FALHOU_E_A_IA_COBRIU,
-  JEV_FALHOU_SEM_RESERVA,
-  O_QUE_FAZER_DO_JEV,
+  JEV_FAILED_IN_PARALLEL,
+  JEV_FAILED_AI_TOOK_OVER,
+  JEV_FAILED_WITHOUT_FALLBACK,
+  JEV_NEXT_STEPS,
 } from "@/lib/ai/decisao/textos";
-import { CONFERENCIA_DE_CAMPO, PEDIDOS_DO_CLIENTE } from "@/lib/ai/decisao/tarefas";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
-import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
+import { FIELD_CHECK, CUSTOMER_REQUESTS } from "@/lib/ai/decisao/tarefas";
+import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
+import { SOURCE_EXPLANATION } from "@/lib/ai/pontos/resolver";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -115,9 +115,9 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("the business's field check (#2234) arrives with a human name and its reason, on success and on failure", async () => {
     rows = [
-      rowOf({ purpose: CONFERENCIA_DE_CAMPO.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({ purpose: FIELD_CHECK.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
       rowOf({
-        purpose: CONFERENCIA_DE_CAMPO.purpose,
+        purpose: FIELD_CHECK.purpose,
         provider: "typesafe",
         status: "erro",
         error_code: "jev_sem_credito",
@@ -126,11 +126,11 @@ describe("GET /api/v1/ai/runs", () => {
     ];
     const { corpo: body } = await request();
     const [ok, failure] = body.data.execucoes;
-    expect(ok).toMatchObject({ pontoRotulo: CONFERENCIA_DE_CAMPO.rotulo, porQueEsteModelo: CONFERENCIA_DE_CAMPO.porQue });
+    expect(ok).toMatchObject({ pontoRotulo: FIELD_CHECK.rotulo, porQueEsteModelo: FIELD_CHECK.porQue });
     expect(failure).toMatchObject({
-      pontoRotulo: CONFERENCIA_DE_CAMPO.rotulo,
+      pontoRotulo: FIELD_CHECK.rotulo,
       consequencia: null,
-      porQueEsteModelo: CONFERENCIA_DE_CAMPO.porQueNaFalha,
+      porQueEsteModelo: FIELD_CHECK.porQueNaFalha,
     });
   });
 
@@ -149,12 +149,12 @@ describe("GET /api/v1/ai/runs", () => {
     const [backup, failure] = body.data.execucoes;
 
     expect(backup.consequencia).toBeNull();
-    expect(backup.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.reserva_do_jev);
+    expect(backup.porQueEsteModelo).toBe(SOURCE_EXPLANATION.reserva_do_jev);
 
-    expect(failure.consequencia).toBe(PONTO_POR_ID.get("sentiment_classify")?.sintomaDeFalha);
-    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
+    expect(failure.consequencia).toBe(POINT_BY_ID.get("sentiment_classify")?.sintomaDeFalha);
+    expect(failure.oQueFazer).toBe(JEV_NEXT_STEPS.jev_credencial_invalida);
     // "Jev decided" would be false on the only row where nobody measured.
-    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_SEM_RESERVA);
+    expect(failure.porQueEsteModelo).toBe(JEV_FAILED_WITHOUT_FALLBACK);
   });
 
   it("Jev's row states the fact: it decided, only observed, or it was a test", async () => {
@@ -188,10 +188,10 @@ describe("GET /api/v1/ai/runs", () => {
     ];
     const { corpo: body } = await request("?provider=typesafe");
     const [coverage] = body.data.execucoes;
-    expect(PONTO_POR_ID.get("intent_router")?.sintomaDeFalha).toBeTruthy();
+    expect(POINT_BY_ID.get("intent_router")?.sintomaDeFalha).toBeTruthy();
     expect(coverage.consequencia).toBeNull();
-    expect(coverage.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
-    expect(coverage.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
+    expect(coverage.porQueEsteModelo).toBe(JEV_FAILED_AI_TOOK_OVER);
+    expect(coverage.oQueFazer).toBe(JEV_NEXT_STEPS.jev_provedor_indisponivel);
   });
 
   it.each(["jev_sem_credencial", "jev_disjuntor_aberto"] as const)(
@@ -213,8 +213,8 @@ describe("GET /api/v1/ai/runs", () => {
       const { corpo: body } = await request("?provider=typesafe");
       const [coverage] = body.data.execucoes;
       expect(coverage.consequencia).toBeNull();
-      expect(coverage.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
-      expect(coverage.oQueFazer).toBe(O_QUE_FAZER_DO_JEV[code]);
+      expect(coverage.porQueEsteModelo).toBe(JEV_FAILED_AI_TOOK_OVER);
+      expect(coverage.oQueFazer).toBe(JEV_NEXT_STEPS[code]);
     },
   );
 
@@ -238,10 +238,10 @@ describe("GET /api/v1/ai/runs", () => {
     const { corpo: body } = await request();
     const [failure] = body.data.execucoes;
     // Control: the point HAS a failure symptom — it's what the screen used to claim.
-    expect(PONTO_POR_ID.get("jailbreak_detect")?.sintomaDeFalha).toBeTruthy();
+    expect(POINT_BY_ID.get("jailbreak_detect")?.sintomaDeFalha).toBeTruthy();
     expect(failure.consequencia).toBeNull();
-    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
+    expect(failure.oQueFazer).toBe(JEV_NEXT_STEPS.jev_credencial_invalida);
+    expect(failure.porQueEsteModelo).toBe(JEV_FAILED_IN_PARALLEL);
     expect(body.data.resumo.erros).toBe(1);
   });
 
@@ -254,13 +254,13 @@ describe("GET /api/v1/ai/runs", () => {
     const { corpo: body } = await request();
     const [measured, failure] = body.data.execucoes;
     expect(measured.pontoRotulo).toBe("Read the follow-up reply");
-    expect(measured.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_observacao);
+    expect(measured.porQueEsteModelo).toBe(SOURCE_EXPLANATION.jev_observacao);
     expect(failure.pontoRotulo).toBe("Read the follow-up reply");
     // Control: the point HAS a symptom ("the follow-up gets stuck") — and Jev's failure doesn't cause it.
-    expect(PONTO_POR_ID.get("followup_classify")?.sintomaDeFalha).toBeTruthy();
+    expect(POINT_BY_ID.get("followup_classify")?.sintomaDeFalha).toBeTruthy();
     expect(failure.consequencia).toBeNull();
-    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
-    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_sem_credito);
+    expect(failure.porQueEsteModelo).toBe(JEV_FAILED_IN_PARALLEL);
+    expect(failure.oQueFazer).toBe(JEV_NEXT_STEPS.jev_sem_credito);
   });
 
   it("observation with the usual AI down: its failure claims no consequence that didn't happen", async () => {
@@ -269,6 +269,6 @@ describe("GET /api/v1/ai/runs", () => {
     const [aiRow] = body.data.execucoes;
     expect(aiRow.consequencia).toBeNull();
     expect(aiRow.oQueFazer).not.toBeNull();
-    expect(aiRow.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_cobriu);
+    expect(aiRow.porQueEsteModelo).toBe(SOURCE_EXPLANATION.jev_cobriu);
   });
 });

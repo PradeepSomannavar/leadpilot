@@ -10,7 +10,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
 
     // The scope points to things that EXIST in this organization.
-    const scopeResult = await validarEscopoDaVersao(admin, organizationId, {
+    const scopeResult = await validateVersionScope(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
       knowledge_source_ids: v.knowledge_source_ids,
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       channel_session_id: v.channel_session_id,
     });
     if (!scopeResult.ok) {
-      return fail(codigoDoEscopo(scopeResult), mensagemDoEscopo(scopeResult), 422, { requestId });
+      return fail(scopeCode(scopeResult), scopeMessage(scopeResult), 422, { requestId });
     }
 
     const nextNumber = (maxRow?.version_number ?? 0) + 1;

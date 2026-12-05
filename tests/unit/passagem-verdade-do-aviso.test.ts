@@ -13,7 +13,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";
@@ -28,7 +28,7 @@ function databaseWithSpeechOfIa() {
 }
 
 function warns() {
-  return avisarLeadDoCrm(databaseWithSpeechOfIa(), {
+  return notifyCrmLead(databaseWithSpeechOfIa(), {
     organizationId: ORG,
     conversationId: CONVERSATION,
     contactId: CONTACT,

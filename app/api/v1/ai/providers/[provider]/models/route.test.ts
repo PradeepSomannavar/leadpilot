@@ -4,8 +4,8 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { fail } from "@/lib/api/wrappers";
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
+  SubscriptionModelListError,
+  listSubscriptionModels,
 } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // to pass the failure reason to the operator, #2602); only the listing is a double.
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/catalogo/modelos-da-assinatura")>()),
-  listarModelosDaAssinatura: vi.fn(),
+  listSubscriptionModels: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
@@ -203,7 +203,7 @@ describe("GET /api/v1/ai/providers/:provider/models — who can list", () => {
     insufficientRole();
     const res = await listModels("openai-assinatura");
     expect(res.status).toBe(403);
-    expect(vi.mocked(listarModelosDaAssinatura)).not.toHaveBeenCalled();
+    expect(vi.mocked(listSubscriptionModels)).not.toHaveBeenCalled();
     expect(vi.mocked(createClient)).not.toHaveBeenCalled();
   });
 
@@ -215,10 +215,10 @@ describe("GET /api/v1/ai/providers/:provider/models — who can list", () => {
 
   it("manager lists the subscription of the organization the gate resolved", async () => {
     authorized();
-    vi.mocked(listarModelosDaAssinatura).mockResolvedValue([]);
+    vi.mocked(listSubscriptionModels).mockResolvedValue([]);
     const res = await listModels("openai-assinatura");
     expect(res.status).toBe(200);
-    expect(vi.mocked(listarModelosDaAssinatura)).toHaveBeenCalledWith(ORG_ID);
+    expect(vi.mocked(listSubscriptionModels)).toHaveBeenCalledWith(ORG_ID);
   });
 });
 
@@ -232,8 +232,8 @@ describe("GET /api/v1/ai/providers/:provider/models — the listing failure show
   });
 
   it("a failing listing is 502 with the reason, not \"connect the subscription\"", async () => {
-    vi.mocked(listarModelosDaAssinatura).mockRejectedValue(
-      new FalhaAoListarModelosDaAssinatura("http_403", { status: 403 }),
+    vi.mocked(listSubscriptionModels).mockRejectedValue(
+      new SubscriptionModelListError("http_403", { status: 403 }),
     );
 
     const res = await listModels("openai-assinatura");
@@ -250,7 +250,7 @@ describe("GET /api/v1/ai/providers/:provider/models — the listing failure show
   });
 
   it("without a connected account it's still 409 \"Connect the subscription\" — the null didn't change meaning", async () => {
-    vi.mocked(listarModelosDaAssinatura).mockResolvedValue(null);
+    vi.mocked(listSubscriptionModels).mockResolvedValue(null);
 
     const res = await listModels("openai-assinatura");
 

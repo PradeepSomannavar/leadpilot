@@ -29,8 +29,8 @@ import { encerrarFollowupsDaProspeccao } from "@/lib/followup/encerrar-pela-recu
 import { ehContatoDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
 import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
 import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
-import { casarCampanha, lerCampanhas } from "@/lib/ai/elegibilidade/campanha";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { matchCampaign, readCampaigns } from "@/lib/ai/elegibilidade/campanha";
 import { readContactPersonalStatus } from "@/lib/contacts/contato-pessoal";
 import { moduloQueAssumeAEntrada } from "@/lib/modulos/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -409,11 +409,11 @@ async function evaluateCampaign(admin: Admin, entryLocal6: MessageInbound): Prom
       .select("settings")
       .eq("id", entryLocal6.organizationId)
       .maybeSingle();
-    const campaigns = lerCampanhas(org?.settings ?? null);
-    const matched = casarCampanha(entryLocal6.texto, campaigns, entryLocal6.channelSessionId);
+    const campaigns = readCampaigns(org?.settings ?? null);
+    const matched = matchCampaign(entryLocal6.texto, campaigns, entryLocal6.channelSessionId);
     if (matched === null) return;
 
-    await autorizarContatoParaIA(admin, {
+    await authorizeContactForAi(admin, {
       organizationId: entryLocal6.organizationId,
       contactId: entryLocal6.contactId,
       reason: `campanha:${matched.id}`,

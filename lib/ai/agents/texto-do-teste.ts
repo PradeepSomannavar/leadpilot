@@ -1,16 +1,16 @@
 
 
 
-export const LIMITE_DO_TEXTO_DO_TESTE = 4000;
+export const TEST_TEXT_LIMIT = 4000;
 
 
-export const LIMITE_DA_RESPOSTA_DO_TESTE = 8000;
+export const TEST_REPLY_LIMIT = 8000;
 
 
 const CUTOFF_MARKER = "… (truncado)";
 
 
-export function textoDoTeste(value: unknown, limit: number): string | null {
+export function testText(value: unknown, limit: number): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (trimmed === "") return null;
@@ -20,11 +20,11 @@ export function textoDoTeste(value: unknown, limit: number): string | null {
 }
 
 
-export function perguntaDoTeste(value: unknown): string | null {
-  return textoDoTeste(value, LIMITE_DO_TEXTO_DO_TESTE);
+export function testQuestion(value: unknown): string | null {
+  return testText(value, TEST_TEXT_LIMIT);
 }
 
 
-export function respostaDoTeste(value: unknown): string | null {
-  return textoDoTeste(value, LIMITE_DA_RESPOSTA_DO_TESTE);
+export function testReply(value: unknown): string | null {
+  return testText(value, TEST_REPLY_LIMIT);
 }

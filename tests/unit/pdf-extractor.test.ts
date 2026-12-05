@@ -151,7 +151,7 @@ describe("extractPdfText — strategy `processo-a-parte`", () => {
   });
 
   it("the default strategy is the child ONLY under tsx", async () => {
-    const { estrategiaPadrao: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
+    const { defaultStrategy: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
 
     expect(
       strategyPattern([
@@ -179,7 +179,7 @@ describe("extractPdfText — strategy `processo-a-parte`", () => {
     expect(cmd[0], `o CMD não começa por node: ${JSON.stringify(cmd)}`).toBe("node");
 
     const execArgv = cmd.slice(1, -1);
-    const { estrategiaPadrao: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
+    const { defaultStrategy: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
     expect(strategyPattern(execArgv), `execArgv do CMD: ${JSON.stringify(execArgv)}`).toBe(
       "processo-a-parte",
     );
@@ -196,7 +196,7 @@ describe("extractPdfText — strategy `processo-a-parte`", () => {
         import("@/lib/ai/rag/extractors/pdf").then(async (m) => {
           const texto = await m.extractPdfText(fs.readFileSync("tests/fixtures/sample-multipagina.pdf"));
           process.stdout.write(JSON.stringify({
-            estrategia: m.estrategiaPadrao(),
+            estrategia: m.defaultStrategy(),
             texto,
             heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
           }));

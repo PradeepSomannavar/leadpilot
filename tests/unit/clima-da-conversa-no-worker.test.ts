@@ -27,11 +27,11 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
 import { generateObject } from "ai";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
-import { registrarFalha } from "@/lib/ai/decisao/disjuntor";
-import { AVISOS_DOS_PEDIDOS } from "@/lib/ai/decisao/pedidos";
-import { AVISO_DO_JEV, O_QUE_FAZER_DO_JEV } from "@/lib/ai/decisao/textos";
-import { TITULOS_ANTIGOS_DO_AVISO_DO_JEV } from "@/lib/ai/decisao/textos";
+import { MOOD_LEVELS } from "@/lib/ai/decisao/clima";
+import { recordFailure } from "@/lib/ai/decisao/disjuntor";
+import { REQUEST_NOTICES } from "@/lib/ai/decisao/pedidos";
+import { JEV_NOTICE, JEV_NEXT_STEPS } from "@/lib/ai/decisao/textos";
+import { LEGACY_JEV_NOTICE_TITLES } from "@/lib/ai/decisao/textos";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -539,9 +539,9 @@ describe("Jev in the weather worker", () => {
   });
 
   it("Jev scale: reporting the problem does not turn into 'complaining' — no transition to human", async () => {
-    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.includes("I got blocked on Uber"));
+    const level = MOOD_LEVELS.findIndex((text) => text.includes("I got blocked on Uber"));
     expect(level, "a âncora de relato sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
-    const note = level / (NIVEIS_DE_CLIMA.length - 1);
+    const note = level / (MOOD_LEVELS.length - 1);
     expect(
       note,
       `a âncora de relato vale ${note} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: a escala não distingue relato de reclamação`,
@@ -569,9 +569,9 @@ describe("Jev in the weather worker", () => {
   it("Jev's scale: dissatisfaction WITH SERVICE continues to trigger passage", async () => {
 
 
-    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.toLowerCase().includes("dissatisfied with the service"));
+    const level = MOOD_LEVELS.findIndex((text) => text.toLowerCase().includes("dissatisfied with the service"));
     expect(level, "a âncora de insatisfação sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
-    const note = level / (NIVEIS_DE_CLIMA.length - 1);
+    const note = level / (MOOD_LEVELS.length - 1);
     expect(note).toBeLessThan(DEFAULT_SENTIMENT_THRESHOLD);
 
     providerLocal(async () => answerJev(level));
@@ -663,10 +663,10 @@ describe("Jev in the weather worker", () => {
       organization_id: ORG,
       kind: "other",
       severity: "warn",
-      title: AVISO_DO_JEV.titulo,
+      title: JEV_NOTICE.titulo,
     });
-    expect(notices[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(notices[0]!.body).toContain(AVISO_DO_JEV.comReserva);
+    expect(notices[0]!.body).toContain(JEV_NEXT_STEPS.jev_credencial_invalida);
+    expect(notices[0]!.body).toContain(JEV_NOTICE.comReserva);
     expect(rowsJev(secondLocal.banco)).toHaveLength(0);
     expect(rowsOfIaOfAlways(secondLocal.banco).map((l) => l.origem_da_escolha)).toEqual([
       "reserva_do_jev",
@@ -718,7 +718,7 @@ describe("Jev in the weather worker", () => {
 
   it("without language AI and the circuit breaker open: nothing comes out, and the reason is Jev's, not 'missing key'", async () => {
     providerLocal(async () => answerJev(0));
-    registrarFalha(ORG, "limite_de_taxa", Date.now());
+    recordFailure(ORG, "limite_de_taxa", Date.now());
     const { resultado: result, banco: database } = await runLocal(jevEnabled("decide", false));
 
     expect(result).toEqual({ skipped: true, reason: "jev_disjuntor_aberto" });
@@ -743,7 +743,7 @@ describe("Jev in the weather worker", () => {
     });
     expect(database.agent_inbox_items).toHaveLength(1);
     expect(database.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
-    expect(database.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(database.agent_inbox_items[0]!.body).toContain(JEV_NOTICE.semReserva);
   });
 
   it("Jev disconnected: no calls to the supplier and no lines from him, even with the key registered", async () => {
@@ -761,7 +761,7 @@ describe("Jev in the weather worker", () => {
 
   it("open circuit breaker: the question does not come out and the usual AI measures as a backup", async () => {
     providerLocal(async () => answerJev(0));
-    registrarFalha(ORG, "limite_de_taxa", Date.now());
+    recordFailure(ORG, "limite_de_taxa", Date.now());
     const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
 
     expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
@@ -809,8 +809,8 @@ describe("Jev's warning at Central", () => {
     expect(result).toEqual({ skipped: true, reason: "classify_failed" });
     expect(database.agent_inbox_items).toHaveLength(1);
     expect(database.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
-    expect(database.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(database.agent_inbox_items[0]!.body).not.toContain(AVISO_DO_JEV.comReserva);
+    expect(database.agent_inbox_items[0]!.body).toContain(JEV_NOTICE.semReserva);
+    expect(database.agent_inbox_items[0]!.body).not.toContain(JEV_NOTICE.comReserva);
 
     expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ status: "erro", origem_da_escolha: null });
   });
@@ -827,8 +827,8 @@ describe("Jev's warning at Central", () => {
     const secondLocal = await runLocal(scenario, firstLocal.banco);
     expect(secondLocal.banco.agent_inbox_items).toHaveLength(1);
     expect(secondLocal.banco.agent_inbox_items[0]).toMatchObject({ severity: "critical", status: "open" });
-    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_sem_credito);
-    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(JEV_NEXT_STEPS.jev_sem_credito);
+    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(JEV_NOTICE.semReserva);
   });
 
   it("Jev measures again: the open warning closes by itself", async () => {
@@ -850,7 +850,7 @@ describe("Jev's warning at Central", () => {
   const outDoAr = async () => new Response("{}", { status: 503 });
   function failuresPrevious(n: number): void {
     const agoTenMinutes = Date.now() - 10 * 60_000;
-    for (let i = 0; i < n; i++) registrarFalha(ORG, "provedor_indisponivel", agoTenMinutes);
+    for (let i = 0; i < n; i++) recordFailure(ORG, "provedor_indisponivel", agoTenMinutes);
   }
 
   it("without language AI, the 4th failure in a row that passes alone still does not warn (control)", async () => {
@@ -872,11 +872,11 @@ describe("Jev's warning at Central", () => {
     expect(callsToJev).toHaveLength(1);
     expect(firstLocal.banco.agent_inbox_items).toHaveLength(1);
     const notice = firstLocal.banco.agent_inbox_items[0]!;
-    expect(notice).toMatchObject({ title: AVISO_DO_JEV.titulo, severity: "critical", status: "open" });
-    expect(notice.body).toContain(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
-    expect(notice.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(notice.body).toContain(AVISO_DO_JEV.quedaSustentada);
-    expect(notice.body).toContain(AVISO_DO_JEV.rearme);
+    expect(notice).toMatchObject({ title: JEV_NOTICE.titulo, severity: "critical", status: "open" });
+    expect(notice.body).toContain(JEV_NEXT_STEPS.jev_provedor_indisponivel);
+    expect(notice.body).toContain(JEV_NOTICE.semReserva);
+    expect(notice.body).toContain(JEV_NOTICE.quedaSustentada);
+    expect(notice.body).toContain(JEV_NOTICE.rearme);
 
 
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -1387,8 +1387,8 @@ describe("Jev's warning with the old title", () => {
   });
 
   it("the title actually changed (otherwise the cases below don't prove anything)", () => {
-    expect(TITULOS_ANTIGOS_DO_AVISO_DO_JEV).not.toContain(AVISO_DO_JEV.titulo);
-    expect(TITULOS_ANTIGOS_DO_AVISO_DO_JEV.length).toBeGreaterThan(0);
+    expect(LEGACY_JEV_NOTICE_TITLES).not.toContain(JEV_NOTICE.titulo);
+    expect(LEGACY_JEV_NOTICE_TITLES.length).toBeGreaterThan(0);
   });
 
 
@@ -1396,9 +1396,9 @@ describe("Jev's warning with the old title", () => {
     providerLocal(async () => new Response("{}", { status: 402 }));
     const scenario = jevEnabled("decide");
     const database = buildDatabase(scenario);
-    database.agent_inbox_items.push(noticeOld(TITULOS_ANTIGOS_DO_AVISO_DO_JEV[0]!));
+    database.agent_inbox_items.push(noticeOld(LEGACY_JEV_NOTICE_TITLES[0]!));
     const { banco: after } = await runLocal(scenario, database);
     expect(after.agent_inbox_items).toHaveLength(1);
-    expect(after.agent_inbox_items[0]).toMatchObject({ title: AVISO_DO_JEV.titulo, status: "open" });
+    expect(after.agent_inbox_items[0]).toMatchObject({ title: JEV_NOTICE.titulo, status: "open" });
   });
 });

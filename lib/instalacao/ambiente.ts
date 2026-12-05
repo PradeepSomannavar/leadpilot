@@ -1,5 +1,5 @@
 
-import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transporte";
 
 
@@ -32,7 +32,7 @@ function filled(source: FonteDeAmbiente, name: string | undefined): boolean {
 
 export function lerAmbiente(source: FonteDeAmbiente = process.env): AmbienteDaInstalacao {
   const keysOfProvider: Record<string, boolean> = {};
-  for (const id of IDS_DE_PROVEDOR) {
+  for (const id of PROVIDER_IDS) {
     keysOfProvider[id] = filled(source, VARIABLE_OF_KEY[id]);
   }
 

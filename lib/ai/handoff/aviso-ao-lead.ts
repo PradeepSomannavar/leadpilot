@@ -27,7 +27,7 @@ const NOTIFICATION_ACTOR = "handoff-orchestrator";
 
 const NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export interface AvisoDoCrmInput {
+export interface CrmNoticeInput {
   serviceBoundary?: ServiceBoundary;
   organizationId: string;
   conversationId: string;
@@ -43,7 +43,7 @@ export interface AvisoDoCrmInput {
 const DELIVERED_STATUS = new Set(["sent", "delivered", "read"]);
 
 
-export type DesfechoDoAvisoDoCrm = DesfechoDoAvisoAoCliente;
+export type CrmNoticeOutcome = DesfechoDoAvisoAoCliente;
 
 
 const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
@@ -54,10 +54,10 @@ const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
 };
 
 
-export async function avisarLeadDoCrm(
+export async function notifyCrmLead(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
-): Promise<DesfechoDoAvisoDoCrm> {
+  input: CrmNoticeInput,
+): Promise<CrmNoticeOutcome> {
   try {
     // ═══ DUAS GUARDAS ANTES DE QUALQUER TEXTO ═══
     const { data: utterances, error: speechError } = await admin
@@ -171,7 +171,7 @@ export async function avisarLeadDoCrm(
 
 async function agentPhrase(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
+  input: CrmNoticeInput,
 ): Promise<string | null> {
   try {
     const { data: conversation } = await admin
@@ -197,7 +197,7 @@ async function agentPhrase(
 
 async function phraseReason(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
+  input: CrmNoticeInput,
 ): Promise<MotivoDaFrase> {
   const recorded = motivoDoAviso(input.reason);
   if (recorded !== "outro") return recorded;

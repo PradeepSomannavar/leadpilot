@@ -17,11 +17,11 @@ import { loadEnv } from "@/lib/agent-engine/env";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/run-model-call";
 import {
-  listarVozesDoProvedor,
-  montarCatalogoDeVozes,
-  type VozDoProvedor,
+  listProviderVoices,
+  buildVoiceCatalog,
+  type ProviderVoice,
 } from "@/lib/ai/voz/catalogo-do-provedor";
-import { PADRAO_VOICE_ID } from "@/lib/ai/voz/voice-id";
+import { VOICE_ID_PATTERN } from "@/lib/ai/voz/voice-id";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +60,7 @@ export async function GET(): Promise<Response> {
   // `models_available` only has the id. Issue #4260's request is to see name and language — and,
   // mainly, to see voices that credential validation never listed. …
   const hasCredential = (credentials ?? []).some((c) => c.validated_at !== null);
-  let catalog: VozDoProvedor[] = availableVoices.map((id) => ({ id, nome: id, idioma: null }));
+  let catalog: ProviderVoice[] = availableVoices.map((id) => ({ id, nome: id, idioma: null }));
   let catalogCameFromProvider = false;
   if (hasCredential) {
     let apiKey: string | null = null;
@@ -77,9 +77,9 @@ export async function GET(): Promise<Response> {
     }
     if (apiKey !== null) {
       const keyForLookup = apiKey;
-      const built = await montarCatalogoDeVozes({
+      const built = await buildVoiceCatalog({
         idsDaCredencial: availableVoices,
-        buscar: () => listarVozesDoProvedor(keyForLookup),
+        buscar: () => listProviderVoices(keyForLookup),
       });
       catalog = built.catalogo;
       catalogCameFromProvider = built.veioDoProvedor;
@@ -101,7 +101,7 @@ export async function GET(): Promise<Response> {
 
 const patchBody = z.object({
   // Format, not catalog: an id outside the list is valid (#4260, item 2).
-  voice_id: z.string().trim().regex(PADRAO_VOICE_ID),
+  voice_id: z.string().trim().regex(VOICE_ID_PATTERN),
   model_id: z.string().trim().min(1).max(200).nullable().optional(),
 });
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { encryptWebhookSecret, decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { readExceededLimit } from "@/lib/cobranca/limites";
 import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
 import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
@@ -184,7 +184,7 @@ export async function connectSocialInbox(
   const secretEnc = await encryptWebhookSecret(db, secret);
   if (!keyEnc || !secretEnc) throw new SocialError("Encryption unavailable.", 422);
   const metadata = {
-    ...(existing?.metadata ?? metadataInicialDoCanal()),
+    ...(existing?.metadata ?? initialChannelMetadata()),
     social_platform: account.platform,
   };
   let channelId = existing?.id;

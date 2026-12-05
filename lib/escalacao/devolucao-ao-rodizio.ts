@@ -1,5 +1,5 @@
 
-import { modoProtegeODono } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { doesModeProtectOwner } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
 
 
@@ -175,7 +175,7 @@ export function avaliarEntregaAoRodizio(
   if (!STATUS_RETURNABLE.has(c.status ?? "")) return { candidata: false, motivo: "status_nao_devolvivel" };
 
 
-  if (modoProtegeODono({ metadata: c.metadata, assignedToUserId: c.assigned_to_user_id })) {
+  if (doesModeProtectOwner({ metadata: c.metadata, assignedToUserId: c.assigned_to_user_id })) {
     return { candidata: false, motivo: "ia_com_dono" };
   }
 

@@ -12,7 +12,7 @@ import {
   capabilitiesOf,
 } from "@/lib/channels/capabilities";
 import { getAdapter } from "@/lib/channels";
-import { formatoDaVozParaCanal } from "@/lib/ai/voz/formato";
+import { voiceFormatForChannel } from "@/lib/ai/voz/formato";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
@@ -61,12 +61,12 @@ describe("matrix — who delivers the AI voice note", () => {
 
 describe("synthesis format per channel", () => {
   it("channel `none` has no format: no synthesis is requested", () => {
-    expect(formatoDaVozParaCanal("none")).toBeNull();
+    expect(voiceFormatForChannel("none")).toBeNull();
   });
 
   it("the other two continue as before", () => {
-    expect(formatoDaVozParaCanal("server-convert")).toBe("mp3");
-    expect(formatoDaVozParaCanal("opus-only")).toBe("ogg_opus");
+    expect(voiceFormatForChannel("server-convert")).toBe("mp3");
+    expect(voiceFormatForChannel("opus-only")).toBe("ogg_opus");
   });
 });
 

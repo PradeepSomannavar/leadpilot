@@ -9,7 +9,7 @@ import {
   pausarIaPorAtendimentoManualDetalhado,
   type FalhaDaPausa,
 } from "./atendimento-manual";
-import { decidirElegibilidade, normalizarInstante } from "@/lib/ai/elegibilidade/gate";
+import { decideEligibility, normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
 
 function filesOfIngestion(): string[] {
@@ -71,7 +71,7 @@ function mutedUntil(patch: Record<string, unknown>): Date {
 }
 
 function aiSilencedIn(until: Date, when: Date): boolean {
-  const d = decidirElegibilidade({
+  const d = decideEligibility({
     orgStatus: "active",
     canalDesativado: false,
     modo: "open",
@@ -80,7 +80,7 @@ function aiSilencedIn(until: Date, when: Date): boolean {
     // #3534: contato comum; a régua da equipe não participa deste isolamento.
     contatoDaEquipe: false,
     aiOptOut: false,
-    botSilencedUntil: normalizarInstante(until.toISOString()),
+    botSilencedUntil: normalizeTimestamp(until.toISOString()),
     assigneeKind: null,
     iaComDono: false,
     aiAuthorizedAt: null,

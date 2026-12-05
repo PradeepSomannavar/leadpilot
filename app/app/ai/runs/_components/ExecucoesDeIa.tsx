@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
+import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
 import { RoteamentoResultados } from "./RoteamentoResultados";
 
 /**
@@ -67,7 +67,7 @@ export function ExecucoesDeIa() {
   const parameters = useSearchParams();
   const provider = parameters.get("provider");
   const routingTab = parameters.get("tab") === "roteamento";
-  const onlyJev = provider === PROVEDOR_DO_JEV;
+  const onlyJev = provider === JEV_PROVIDER;
 
   const load = useCallback(async () => {
     // Same handling as the provider dashboard, for the same measured reason:
@@ -172,13 +172,13 @@ export function ExecucoesDeIa() {
           {onlyErrors ? t("Showing only failures") : t("View only failures")}
         </Button>
         {/* Only where Jev exists: in an installation without it, the filter would be noise. */}
-        {(onlyJev || runs.some((e) => e.provider === PROVEDOR_DO_JEV)) && (
+        {(onlyJev || runs.some((e) => e.provider === JEV_PROVIDER)) && (
           <Button
             size="sm"
             variant={onlyJev ? "default" : "outline"}
             aria-pressed={onlyJev}
             onClick={() =>
-              router.replace(onlyJev ? pathname : `${pathname}?provider=${PROVEDOR_DO_JEV}`)
+              router.replace(onlyJev ? pathname : `${pathname}?provider=${JEV_PROVIDER}`)
             }
             data-testid="filtro-jev"
           >

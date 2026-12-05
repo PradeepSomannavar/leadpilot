@@ -5,7 +5,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
 import { fetchOrganizationDestination } from '@/lib/automation/destinos-internos-autorizados';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
@@ -178,7 +178,7 @@ export function createDefaultRegistry(opts?: {
       return createOpenAI({ apiKey, fetch: fetchFinal })(modelId);
     },
 
-    [PROVEDOR_POR_ASSINATURA]: (apiKey, modelId) =>
+    [SUBSCRIPTION_PROVIDER]: (apiKey, modelId) =>
       createOpenAI({
         apiKey,
         baseURL: OPENAI_CODEX_ENDPOINT,

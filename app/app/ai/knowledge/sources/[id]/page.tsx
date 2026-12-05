@@ -5,8 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { lerConteudoDoMaterial } from "@/lib/ai/knowledge/conteudo-do-material";
-import { TIPO_DE_FONTE_POR_ID } from "@/lib/ai/rag/tipos-de-fonte";
+import { readMaterialContent } from "@/lib/ai/knowledge/conteudo-do-material";
+import { SOURCE_TYPE_BY_ID } from "@/lib/ai/rag/tipos-de-fonte";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   }
 
   const supabase = await createClient();
-  const readResult = await lerConteudoDoMaterial(supabase, { orgId: activeOrg.orgId, sourceId });
+  const readResult = await readMaterialContent(supabase, { orgId: activeOrg.orgId, sourceId });
 
   // Another company's material and nonexistent material get the SAME response:
   // returning "not found" for the former does not reveal its existence.
@@ -45,7 +45,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   }
 
   const knowledgeMaterial = readResult.material;
-  const meta = TIPO_DE_FONTE_POR_ID.get(knowledgeMaterial.tipo);
+  const meta = SOURCE_TYPE_BY_ID.get(knowledgeMaterial.tipo);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">

@@ -2,11 +2,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  resumirMolde,
-  type EmpresaParaMolde,
-  type FuncaoDoMolde,
-  type LlmDoMolde,
-  type ResumoDoMolde,
+  summarizeTemplate,
+  type CompanyForTemplate,
+  type TemplateBinding,
+  type TemplateLlm,
+  type TemplateSummary,
 } from "@/lib/ai/molde-de-ia";
 import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 import { logger } from "@/lib/logger";
@@ -36,7 +36,7 @@ export async function lerMoldeDeIa(db: SupabaseClient): Promise<string | null | 
 export async function empresasParaMolde(
   db: SupabaseClient,
   templateCurrent: string | null,
-): Promise<EmpresaParaMolde[] | null> {
+): Promise<CompanyForTemplate[] | null> {
   try {
     const { data, error } = await db
       .from("organizations")
@@ -61,7 +61,7 @@ export async function empresasParaMolde(
 }
 
 
-export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): Promise<ResumoDoMolde | null> {
+export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): Promise<TemplateSummary | null> {
   try {
     const [functions, org] = await Promise.all([
       db
@@ -78,8 +78,8 @@ export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): P
       }
       return null;
     }
-    const llm = (org.data.settings as { llm?: LlmDoMolde } | null)?.llm ?? null;
-    return resumirMolde((functions.data ?? []) as FuncaoDoMolde[], llm);
+    const llm = (org.data.settings as { llm?: TemplateLlm } | null)?.llm ?? null;
+    return summarizeTemplate((functions.data ?? []) as TemplateBinding[], llm);
   } catch (error) {
     logger.warn("molde de IA: resumo falhou", { detalhe: error instanceof Error ? error.message : String(error) });
     return null;

@@ -6,11 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { moverLeadParaEtapaDeHandoff } from "@/lib/leads/handoff-stage-move";
 import { camposDoCardDoLead } from "@/lib/leads/campos-do-resumo-da-passagem";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { lerModoIaComDono } from "@/lib/ai/elegibilidade/ia-com-dono";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 
-import { avisarLeadDoCrm, type DesfechoDoAvisoDoCrm } from "./aviso-ao-lead";
+import { notifyCrmLead, type CrmNoticeOutcome } from "./aviso-ao-lead";
 import {
   checkpointDoBanco,
   montarBriefingDaPassagem,
@@ -23,7 +23,7 @@ import {
   type MotivoDaPassagem,
   type OrigemDaPassagem,
 } from "@/lib/escalacao/passagem";
-import { CHAVES_DO_CLIMA, type MotorDoClima } from "@/lib/ai/decisao/metadados-do-clima";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 
@@ -69,7 +69,7 @@ export interface TriggerHandoffResult {
   triggered: boolean;
   reason: string;
 
-  aviso?: DesfechoDoAvisoDoCrm | null;
+  aviso?: CrmNoticeOutcome | null;
 }
 
 
@@ -89,7 +89,7 @@ function handoffReason(reason: HandoffReason): MotivoDaPassagem {
 }
 
 
-function handoffOutcome(warning: DesfechoDoAvisoDoCrm): DesfechoDoAvisoDaPassagem {
+function handoffOutcome(warning: CrmNoticeOutcome): DesfechoDoAvisoDaPassagem {
   if (warning.avisado) return { avisado: true };
   return {
     avisado: false,
@@ -166,11 +166,11 @@ export async function triggerHandoff(
 
 
     try {
-      const eligibility = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+      const eligibility = await decideConversationEligibilityViaSupabase(admin, {
         organizationId: input.organizationId,
         conversationId: input.conversationId,
         agora: new Date(),
-        ttlMs: ttlDaAutorizacaoMs(process.env),
+        ttlMs: authorizationTtlMs(process.env),
       });
       if (eligibility !== null && !eligibility.permite) {
         return { triggered: false, reason: `nao_elegivel:${eligibility.motivo}` };
@@ -199,7 +199,7 @@ export async function triggerHandoff(
     const warning =
       contactId === null
         ? { avisado: false, porque: "conversa_sem_contato" }
-        : await avisarLeadDoCrm(admin, {
+        : await notifyCrmLead(admin, {
             organizationId: input.organizationId,
             conversationId: input.conversationId,
             contactId,
@@ -209,7 +209,7 @@ export async function triggerHandoff(
           });
 
     // Step 1 — flip conversation to pending + silence bot indefinitely.
-    const ownerInMode = lerModoIaComDono(c.metadata) && (c.assigned_to_user_id ?? null) !== null;
+    const ownerInMode = readAiWithOwnerMode(c.metadata) && (c.assigned_to_user_id ?? null) !== null;
     await guard();
     const { error: updErr } = await admin
       .from("conversations")
@@ -345,7 +345,7 @@ export async function triggerHandoff(
 
       const detectedByJev =
         input.reason === "low_sentiment" &&
-        input.metadata?.[CHAVES_DO_CLIMA.motor] === ("jev" satisfies MotorDoClima);
+        input.metadata?.[MOOD_KEYS.motor] === ("jev" satisfies MoodEngine);
 
 
       await guard();

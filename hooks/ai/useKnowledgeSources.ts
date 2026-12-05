@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
+import type { KeyState } from "@/components/ai/ChaveDeConhecimento";
 
 export interface SourceRow {
   id: string;
@@ -53,11 +53,11 @@ export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   });
 }
 
-export function useEstadoDaChave(initial?: EstadoDaChave) {
+export function useEstadoDaChave(initial?: KeyState) {
   return useQuery({
     queryKey: chaveQueryKey(),
     queryFn: async () => {
-      const res = await apiClient.get<{ data: EstadoDaChave }>("/api/v1/ai/knowledge/chave");
+      const res = await apiClient.get<{ data: KeyState }>("/api/v1/ai/knowledge/chave");
       return res.data;
     },
     refetchInterval: (query) => {

@@ -5,12 +5,12 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import {
-  FamiliaDaBaseIlegivelError,
-  familiaDaBase,
-  provedorDaBase,
-  resolverChaveDeEmbedding,
+  UnreadableKnowledgeBaseFamilyError,
+  knowledgeBaseFamily,
+  knowledgeBaseProvider,
+  resolveEmbeddingKey,
 } from "@/lib/ai/embeddings/chave";
-import { enfileirarTodosOsMateriais } from "@/lib/ai/knowledge/reprepara-tudo";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -48,11 +48,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
   const { provedor: provider } = parsed.data;
 
-  let family: Awaited<ReturnType<typeof familiaDaBase>>;
+  let family: Awaited<ReturnType<typeof knowledgeBaseFamily>>;
   try {
-    family = await familiaDaBase(org.orgId);
+    family = await knowledgeBaseFamily(org.orgId);
   } catch (err) {
-    if (!(err instanceof FamiliaDaBaseIlegivelError)) throw err;
+    if (!(err instanceof UnreadableKnowledgeBaseFamilyError)) throw err;
     // Without knowing where the base starts, the switch decides nothing and writes nothing.
     return fail(
       "upstream_unavailable",
@@ -63,13 +63,13 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
   const noFamily = family
     ? null
-    : await resolverChaveDeEmbedding(org.orgId, "embedding_indexar", { familia: null });
-  const previousProvider = family?.familia ?? (noFamily ? provedorDaBase(noFamily) : null);
+    : await resolveEmbeddingKey(org.orgId, "embedding_indexar", { familia: null });
+  const previousProvider = family?.familia ?? (noFamily ? knowledgeBaseProvider(noFamily) : null);
   if (previousProvider === provider) {
     return ok({ provedor: provider, mudou: false, fila: null }, { requestId });
   }
 
-  const destination = await resolverChaveDeEmbedding(org.orgId, "embedding_indexar", {
+  const destination = await resolveEmbeddingKey(org.orgId, "embedding_indexar", {
     familia: provider,
   });
   if (!destination) {
@@ -121,7 +121,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // "Prepare everything again" on the same screen is the way back — and the answer …
   let queue = null;
   try {
-    queue = await enfileirarTodosOsMateriais({
+    queue = await enqueueAllMaterials({
       leitura: await createClient(),
       admin,
       organizationId: org.orgId,

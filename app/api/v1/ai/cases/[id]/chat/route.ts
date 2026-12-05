@@ -34,17 +34,17 @@ import {
   type LlmEdgeConfig,
 } from "@/lib/agent-engine/edge/llm/credentials";
 import {
-  LIMIAR_PADRAO_BUSCA,
-  buscarConhecimento,
-  resolverAcervoDoAgente,
-  type TrechoEncontrado,
+  DEFAULT_SEARCH_THRESHOLD,
+  searchKnowledge,
+  resolveAgentKnowledgeCollection,
+  type SearchHit,
 } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
 import { readCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { motivoDaConversaDoCaso } from "@/lib/ai/conversa-do-caso/motivo";
+import { caseConversationReason } from "@/lib/ai/conversa-do-caso/motivo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -61,7 +61,7 @@ export const dynamic = "force-dynamic";
 type Ctx = {
   params: Promise<{ id: string }>;
   /** Test seam (F3): injects knowledge-base resolvers without relying on a module mock. */
-  citacoes?: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento };
+  citacoes?: { resolverAcervo?: typeof resolveAgentKnowledgeCollection; buscar?: typeof searchKnowledge };
 };
 
 /** Per-PERSON limit. Each question is a paid call — the cost is external. */
@@ -297,11 +297,11 @@ async function fetchCitations(
   orgId: string,
   agentId: string | null,
   question: string,
-  deps: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento } = {},
+  deps: { resolverAcervo?: typeof resolveAgentKnowledgeCollection; buscar?: typeof searchKnowledge } = {},
 ): Promise<Citation[]> {
   if (agentId === null) return [];
-  const resolver = deps.resolverAcervo ?? resolverAcervoDoAgente;
-  const searchFn = deps.buscar ?? buscarConhecimento;
+  const resolver = deps.resolverAcervo ?? resolveAgentKnowledgeCollection;
+  const searchFn = deps.buscar ?? searchKnowledge;
   const sourceIds = await resolver(supabase, orgId, agentId);
   if (sourceIds.length === 0) return [];
   const result = await searchFn(supabase, {
@@ -309,13 +309,13 @@ async function fetchCitations(
     knowledgeSourceIds: sourceIds,
     pergunta: question,
     topK: CITATION_COUNT,
-    limiar: LIMIAR_PADRAO_BUSCA,
+    limiar: DEFAULT_SEARCH_THRESHOLD,
   });
   return result.trechos.map(toCitation);
 }
 
 /** Knowledge-base excerpt → `Citation` that `CitationsPanel` already knows how to render. */
-function toCitation(t: TrechoEncontrado): Citation {
+function toCitation(t: SearchHit): Citation {
   return {
     chunk_id: t.chunk_id,
     knowledge_source_id: t.knowledge_source_id,
@@ -506,7 +506,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   let errorCode: string | null = null;
   let response: Awaited<ReturnType<typeof replyAboutCase>> | null = null;
-  let motivo: ReturnType<typeof motivoDaConversaDoCaso> | null = null;
+  let motivo: ReturnType<typeof caseConversationReason> | null = null;
   try {
     response = await replyAboutCase(
       pool,
@@ -526,7 +526,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       { registry: deps.registry, log: deps.log },
     );
   } catch (error) {
-    motivo = motivoDaConversaDoCaso(error);
+    motivo = caseConversationReason(error);
     errorCode = motivo.codigo;
     // This `catch` is NOT anonymous: the three configuration errors happen
     // BEFORE `runModelCall`'s `try` and do not create a row in `llm_calls` — without …

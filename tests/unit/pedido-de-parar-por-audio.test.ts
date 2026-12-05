@@ -33,11 +33,11 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (orig) => ({
 }));
 vi.mock("@/lib/ai/agents/quem-atende-a-sessao", async (orig) => ({
   ...(await orig()),
-  haQuemAtendaASessao: vi.fn(async () => true),
-  palavrasDeQuemPodeAtender: vi.fn(async () => []),
+  hasSessionCoverage: vi.fn(async () => true),
+  coverageLabels: vi.fn(async () => []),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: vi.fn(async () => ({
+  decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,
@@ -45,7 +45,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
 }));
 vi.mock("@/lib/ai/decisao/ponto", async (orig) => ({
   ...(await orig()),
-  decidirNoPonto: decideInPointMock,
+  decideAtPoint: decideInPointMock,
 }));
 
 import { logger } from "@/lib/logger";

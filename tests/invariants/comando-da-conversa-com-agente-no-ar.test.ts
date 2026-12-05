@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agenteAtende, type FatosDoAgente } from "@/lib/ai/agents/no-ar";
+import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
 import { comandoDaConversa, comandosDaFila } from "@/lib/inbox/comando-da-conversa";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -117,7 +117,7 @@ function automaticOfOrg(caseItem: StateOfAgent): boolean {
              'published_version_id', published_version_id, 'archived_at', archived_at)), '[]')::text
            from ai_agents where organization_id = '${i.org}' and archived_at is null`),
   );
-  return (JSON.parse(raw) as FatosDoAgente[]).some(agenteAtende);
+  return (JSON.parse(raw) as AgentFacts[]).some(isAgentServing);
 }
 
 

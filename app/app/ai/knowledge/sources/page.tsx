@@ -4,8 +4,8 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { montarEstadoDaChave } from "@/lib/ai/embeddings/estado";
-import { listarAgentesQueUsam } from "@/lib/ai/knowledge/agentes-que-usam";
+import { buildKeyState } from "@/lib/ai/embeddings/estado";
+import { listAgentsUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 import { AcervoClient } from "./_client";
 
@@ -34,8 +34,8 @@ export default async function AcervoPage() {
       .order("created_at", { ascending: false }),
     // Who uses what. The screen needs to answer "if I archive this material,
     // who loses access to it?" Without that answer, archiving is …
-    listarAgentesQueUsam(supabase, activeOrg.orgId),
-    montarEstadoDaChave(supabase, activeOrg.orgId),
+    listAgentsUsingKnowledge(supabase, activeOrg.orgId),
+    buildKeyState(supabase, activeOrg.orgId),
   ]);
 
   const initialSources = (sourcesRaw ?? []) as unknown as SourceRow[];

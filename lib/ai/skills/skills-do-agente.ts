@@ -1,23 +1,23 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { temPonteiroCanonico } from "./ponteiro-canonico";
+import { hasCanonicalPointer } from "./ponteiro-canonico";
 
-export interface SkillDisponivel {
+export interface AvailableSkill {
   name: string;
   description: string;
 }
 
-export interface AgenteComListaPropria {
+export interface AgentWithOwnList {
   id: string;
   name: string;
   skill_names: string[];
 }
 
-export async function skillsDisponiveis(
+export async function availableSkills(
   db: SupabaseClient,
   organizationId: string,
-): Promise<SkillDisponivel[]> {
+): Promise<AvailableSkill[]> {
   const { data: pointers, error: pointersError } = await db
     .from("skill_pointers")
     .select("organization_id, name, version_id")
@@ -29,7 +29,7 @@ export async function skillsDisponiveis(
       name: string | null;
       version_id: string | null;
     }>
-  ).filter(temPonteiroCanonico);
+  ).filter(hasCanonicalPointer);
   if (canonicalItems.length === 0) return [];
 
   const { data: versions, error: versionsError } = await db
@@ -42,7 +42,7 @@ export async function skillsDisponiveis(
   );
 
 
-  const byName = new Map<string, { daOrg: boolean; skill: SkillDisponivel }>();
+  const byName = new Map<string, { daOrg: boolean; skill: AvailableSkill }>();
   for (const p of canonicalItems) {
     const fromOrg = p.organization_id !== null;
     if (byName.get(p.name)?.daOrg === true && !fromOrg) continue;
@@ -57,10 +57,10 @@ export async function skillsDisponiveis(
 }
 
 
-export async function agentesComListaPropria(
+export async function agentsWithOwnLists(
   db: SupabaseClient,
   organizationId: string,
-): Promise<AgenteComListaPropria[]> {
+): Promise<AgentWithOwnList[]> {
   const { data: agents, error: agentsError } = await db
     .from("ai_agents")
     .select("id, name, published_version_id")

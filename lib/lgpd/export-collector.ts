@@ -1,6 +1,6 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agenteAtende } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/no-ar";
 import {
   art15DoControlador,
   type Art15DoControlador,
@@ -2232,7 +2232,7 @@ async function describeDecisionsAutomated(
     });
     return "It wasn't possible to determine in this report: reading the controller's AI agents failed.";
   }
-  const online = (data ?? []).filter((a) => agenteAtende(a));
+  const online = (data ?? []).filter((a) => isAgentServing(a));
   if (online.length === 0) {
     return "There's no AI assistant replying to your messages in this organization.";
   }

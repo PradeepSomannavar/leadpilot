@@ -33,7 +33,7 @@ function redactValue(value: unknown): unknown {
  * Redige os argumentos de `crm_consultar_receita`: guarda os NOMES dos parâmetros
  * de busca, nunca os valores.
  */
-export function redigirArgsReceita(args: object): Record<string, unknown> {
+export function redactRecipeArgs(args: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     if (k !== "busca") out[k] = redactValue(v);
@@ -93,7 +93,7 @@ export function serializeSteps(steps: ReadonlyArray<MinimalStep>): SerializedSte
         tool_name: toolName,
         args: summarized
           ? typeof call.input === "object" && call.input !== null
-            ? redigirArgsReceita(call.input)
+            ? redactRecipeArgs(call.input)
             : "[omitido]"
           : redactValue(call.input ?? {}),
         result: result === undefined ? undefined : (summarized ? summarizeRecordResult(result) : redactValue(result)),

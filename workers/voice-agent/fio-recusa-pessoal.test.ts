@@ -51,8 +51,8 @@ vi.mock("@/lib/leads/nascimento-do-lead", () => ({
 
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({
-  buscarConhecimento: async () => ({ trechos: [] }),
-  resolverAcervoDoAgente: async () => [],
+  searchKnowledge: async () => ({ trechos: [] }),
+  resolveAgentKnowledgeCollection: async () => [],
 }));
 vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 

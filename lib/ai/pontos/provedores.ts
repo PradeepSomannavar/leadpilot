@@ -1,29 +1,29 @@
 
 
 
-export type PaisDoProvedor = "US" | "CN" | "UE" | "operador" | "desconhecido";
+export type ProviderCountry = "US" | "CN" | "UE" | "operador" | "desconhecido";
 
 
-export type PaisDaSede = Exclude<PaisDoProvedor, "desconhecido" | "operador">;
+export type HeadquartersCountry = Exclude<ProviderCountry, "desconhecido" | "operador">;
 
 
-export const NOME_DO_PAIS: Record<Exclude<PaisDoProvedor, "desconhecido" | "operador">, string> = {
+export const COUNTRY_NAME: Record<Exclude<ProviderCountry, "desconhecido" | "operador">, string> = {
   US: "United States",
   CN: "China",
   UE: "European Union",
 };
 
 
-export interface ProvedorSuportado {
+export interface SupportedProvider {
   id: string;
 
   rotulo: string;
 
-  pais: PaisDoProvedor;
+  pais: ProviderCountry;
 
-  sede: PaisDaSede | null;
+  sede: HeadquartersCountry | null;
 
-  paisDeclarado: PaisDaSede | null;
+  paisDeclarado: HeadquartersCountry | null;
 
   quandoUsar: string;
 
@@ -39,9 +39,9 @@ export interface ProvedorSuportado {
 }
 
 
-export const PROVEDOR_POR_ASSINATURA = "openai-assinatura";
+export const SUBSCRIPTION_PROVIDER = "openai-assinatura";
 
-export const PROVEDORES = [
+export const CONVERSATION_PROVIDERS = [
   {
     id: "anthropic",
     rotulo: "Anthropic (Claude)",
@@ -75,7 +75,7 @@ export const PROVEDORES = [
     prefixoDaChave: "sk-…",
   },
   {
-    id: PROVEDOR_POR_ASSINATURA,
+    id: SUBSCRIPTION_PROVIDER,
     rotulo: "OpenAI through the subscription (ChatGPT)",
 
 
@@ -180,26 +180,26 @@ export const PROVEDORES = [
     ondePegarAChave: "https://docs.example/provedor-personalizado",
     prefixoDaChave: "sk-…",
   },
-] as const satisfies readonly ProvedorSuportado[];
+] as const satisfies readonly SupportedProvider[];
 
 
 
 
-export const IDS_DE_PROVEDOR = PROVEDORES.map((p) => p.id) as unknown as readonly [
-  (typeof PROVEDORES)[number]["id"],
-  ...(typeof PROVEDORES)[number]["id"][],
+export const PROVIDER_IDS = CONVERSATION_PROVIDERS.map((p) => p.id) as unknown as readonly [
+  (typeof CONVERSATION_PROVIDERS)[number]["id"],
+  ...(typeof CONVERSATION_PROVIDERS)[number]["id"][],
 ];
 
-export const PROVEDOR_POR_ID: ReadonlyMap<string, ProvedorSuportado> = new Map(
-  PROVEDORES.map((p) => [p.id, p]),
+export const PROVIDER_BY_ID: ReadonlyMap<string, SupportedProvider> = new Map(
+  CONVERSATION_PROVIDERS.map((p) => [p.id, p]),
 );
 
-export function ehProvedorSuportado(id: string): boolean {
-  return PROVEDOR_POR_ID.has(id);
+export function isSupportedProvider(id: string): boolean {
+  return PROVIDER_BY_ID.has(id);
 }
 
 
-export const PROVEDORES_DE_DECISAO = [
+export const DECISION_PROVIDERS = [
   {
     id: "typesafe",
     rotulo: "Jev (TypeSafe AI)",
@@ -216,33 +216,33 @@ export const PROVEDORES_DE_DECISAO = [
     ondePegarAChave: "https://console.typesafe.ai/keys",
     prefixoDaChave: "apikey_…",
   },
-] as const satisfies readonly ProvedorSuportado[];
+] as const satisfies readonly SupportedProvider[];
 
-export const IDS_DE_PROVEDOR_DE_DECISAO = PROVEDORES_DE_DECISAO.map(
+export const DECISION_PROVIDER_IDS = DECISION_PROVIDERS.map(
   (p) => p.id,
 ) as unknown as readonly [
-  (typeof PROVEDORES_DE_DECISAO)[number]["id"],
-  ...(typeof PROVEDORES_DE_DECISAO)[number]["id"][],
+  (typeof DECISION_PROVIDERS)[number]["id"],
+  ...(typeof DECISION_PROVIDERS)[number]["id"][],
 ];
 
 
-export const PROVEDORES_COM_CHAVE = [...PROVEDORES, ...PROVEDORES_DE_DECISAO] as const;
+export const PROVIDERS_WITH_KEYS = [...CONVERSATION_PROVIDERS, ...DECISION_PROVIDERS] as const;
 
 
-export type ProvedorComChave =
-  | (typeof PROVEDORES_COM_CHAVE)[number]["id"]
-  | typeof PROVEDOR_POR_ASSINATURA;
+export type ProviderWithKey =
+  | (typeof PROVIDERS_WITH_KEYS)[number]["id"]
+  | typeof SUBSCRIPTION_PROVIDER;
 
-export const IDS_COM_CHAVE = PROVEDORES_COM_CHAVE.map((p) => p.id) as unknown as readonly [
-  ProvedorComChave,
-  ...ProvedorComChave[],
+export const IDS_WITH_KEYS = PROVIDERS_WITH_KEYS.map((p) => p.id) as unknown as readonly [
+  ProviderWithKey,
+  ...ProviderWithKey[],
 ];
 
-export function ehProvedorDeDecisao(id: string): boolean {
-  return (IDS_DE_PROVEDOR_DE_DECISAO as readonly string[]).includes(id);
+export function isDecisionProvider(id: string): boolean {
+  return (DECISION_PROVIDER_IDS as readonly string[]).includes(id);
 }
 
 
-export function rotuloDoProvedor(id: string): string | undefined {
-  return PROVEDORES_COM_CHAVE.find((p) => p.id === id)?.rotulo;
+export function providerLabel(id: string): string | undefined {
+  return PROVIDERS_WITH_KEYS.find((p) => p.id === id)?.rotulo;
 }

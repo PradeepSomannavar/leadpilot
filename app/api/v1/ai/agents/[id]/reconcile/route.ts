@@ -6,15 +6,15 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider } from "@/lib/ai/pontos/provedores";
 const input = z.object({
   channel_id: z.uuid(),
   // Only one that CONVERSES: Jev can have a registered key, but choosing it as the
   // agent's brain would make every turn fail.
-  provider: z.string().min(1).max(80).refine(ehProvedorSuportado),
+  provider: z.string().min(1).max(80).refine(isSupportedProvider),
   model: z.string().min(1).max(200),
   credential_id: z.uuid().nullable(),
 });
@@ -61,8 +61,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     );
   const p = parsed.data;
   // The channel is already checked against the organization in `publishFirstVersion`.
-  const escopo = await validarEscopoDaVersao(admin, auth.org.orgId, { credential_id: p.credential_id, provider: p.provider });
-  if (!escopo.ok) return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+  const escopo = await validateVersionScope(admin, auth.org.orgId, { credential_id: p.credential_id, provider: p.provider });
+  if (!escopo.ok) return fail(scopeCode(escopo), scopeMessage(escopo), 422, { requestId });
   const result = await publishFirstVersion(
       admin,
       auth.org.orgId,

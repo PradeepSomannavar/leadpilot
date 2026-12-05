@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { orgTemAutomatico } from "@/lib/ai/agents/org-tem-automatico";
+import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
 import { ORDEM_DA_ESPERA, comandosDaFila } from "@/lib/inbox/comando-da-conversa";
 
 import { loadEligibleAttendants } from "./eligibles";
@@ -17,7 +17,7 @@ export async function getQueueStatus(
   organizationId: string,
   now: Date,
 ): Promise<QueueStatus> {
-  const inQueue = comandosDaFila(await orgTemAutomatico(supabase, organizationId));
+  const inQueue = comandosDaFila(await orgHasAutomation(supabase, organizationId));
   const { data: queueRows } = await supabase
     .from("conversations")
     .select("awaiting_since")
@@ -49,7 +49,7 @@ export async function getQueuePositions(
   supabase: SupabaseClient,
   organizationId: string,
 ): Promise<Map<string, number>> {
-  const inQueueLocal = comandosDaFila(await orgTemAutomatico(supabase, organizationId));
+  const inQueueLocal = comandosDaFila(await orgHasAutomation(supabase, organizationId));
   const { data } = await supabase
     .from("conversations")
     .select("id")
@@ -70,7 +70,7 @@ export async function getQueuePosition(
   awaitingSince: string | null,
   now: Date,
 ): Promise<number> {
-  const inQueueLocal2 = comandosDaFila(await orgTemAutomatico(supabase, organizationId));
+  const inQueueLocal2 = comandosDaFila(await orgHasAutomation(supabase, organizationId));
   const ref = awaitingSince ?? now.toISOString();
   const { count } = await supabase
     .from("conversations")

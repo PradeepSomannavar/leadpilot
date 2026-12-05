@@ -11,7 +11,7 @@ import { generateText, type LanguageModel } from "ai";
 
 import { gatewayConfig, gatewayHeaders } from "@/lib/ai/gateway";
 import { embedText } from "@/lib/ai/embed";
-import { MODELO_DE_EMBEDDING_DO_GOOGLE } from "@/lib/ai/embeddings/chave";
+import { GOOGLE_EMBEDDING_MODEL } from "@/lib/ai/embeddings/chave";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import {
   NOTICE_BODY,
@@ -28,12 +28,12 @@ import type { LlmKeySource } from "@/lib/agent-engine/edge/llm/credentials";
 import { computeCost } from "@/lib/ai/cost";
 import { silencioVigente } from "@/lib/inbox/comando-da-conversa";
 import { logInvocation } from "@/lib/ai/log-invocation";
-import { elegivelParaWorkerLegado, precisaRecuperarLegado } from "@/lib/ai/agents/no-ar";
+import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
-import { donoHumanoVetaIA, lerModoIaComDono } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { checkG1, checkG3, checkG4Legal, checkG4Stage } from "@/lib/ai/handoff/triggers";
 import type {
   BotContext,
@@ -45,7 +45,7 @@ import type {
   SkipDecision,
 } from "@/lib/ai/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -158,7 +158,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     return { status: "skipped", reason: "handoff_g4_stage" };
   }
 
-  if (!elegivelParaWorkerLegado(ctx.agent)) {
+  if (!isEligibleForLegacyWorker(ctx.agent)) {
     return {
       status: "skipped",
       reason: "agent_inactive_or_missing",
@@ -168,7 +168,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
 
 
 
-  const resolvido = await resolverModeloDoPonto(
+  const resolvido = await resolvePointModel(
     "bot_respond",
     ctx.organization_id,
     ctx.agent.model,
@@ -619,7 +619,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     .order("is_default", { ascending: false })
     .order("created_at", { ascending: true });
 
-  const agent = (candidates ?? []).find(precisaRecuperarLegado) ?? null;
+  const agent = (candidates ?? []).find(needsLegacyRecovery) ?? null;
   if (!agent) return skip("agent_inactive_or_missing");
 
 
@@ -670,18 +670,18 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   if (c.contacts.ai_opt_out) return skip("ai_opt_out");
 
 
-  if (donoHumanoVetaIA({ assigneeKind: c.assignee_kind, iaComDono: lerModoIaComDono(c.metadata) })) {
+  if (doesHumanOwnerBlockAi({ assigneeKind: c.assignee_kind, iaComDono: readAiWithOwnerMode(c.metadata) })) {
     return skip("assigned_to_human");
   }
 
 
 
   try {
-    const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+    const elegib = await decideConversationEligibilityViaSupabase(admin, {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
       agora: new Date(),
-      ttlMs: ttlDaAutorizacaoMs(process.env),
+      ttlMs: authorizationTtlMs(process.env),
     });
     if (elegib !== null && !elegib.permite) {
       return skip("nao_elegivel_para_ia", elegib.motivo);
@@ -723,7 +723,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
 
 
   for (const candidate of candidates ?? []) {
-    if (precisaRecuperarLegado(candidate))
+    if (needsLegacyRecovery(candidate))
       await recordLegacyNotice(admin, input.organizationId, candidate.id, "sem_versao");
   }
 
@@ -754,7 +754,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   const recent_messages: RecentMessage[] = ((recents ?? []) as RecentMessage[]).slice().reverse();
 
 
-  const retrieved_chunks = elegivelParaWorkerLegado(agent)
+  const retrieved_chunks = isEligibleForLegacyWorker(agent)
     ? await retrieveContext({
         organizationId: input.organizationId,
         kbVersionId: agent.active_kb_version_id ?? null,
@@ -883,7 +883,7 @@ async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
             p_embedding_model: template,
           } as never,
         )
-      : template === MODELO_DE_EMBEDDING_DO_GOOGLE
+      : template === GOOGLE_EMBEDDING_MODEL
         ?
           { data: [], error: null }
         : await admin.rpc(

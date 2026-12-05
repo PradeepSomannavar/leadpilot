@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useUpdatePacingKnobs, type PacingKnobsItem } from "@/hooks/channels/usePacingKnobs";
-import { diaDeHojeLocal, valorDeOverride } from "@/lib/ai/pacing-knobs";
+import { localDateToday, overrideValue } from "@/lib/ai/pacing-knobs";
 import { ApiError } from "@/lib/api/types";
 import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
@@ -162,7 +162,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
         ms_por_caractere: intOrNull(form.ms_por_caractere),
         atraso_minimo_ms: intOrNull(form.atraso_minimo_ms),
         atraso_maximo_ms: intOrNull(form.atraso_maximo_ms),
-        allow_sunday: valorDeOverride(form.allow_sunday, item.defaults.allowSunday),
+        allow_sunday: overrideValue(form.allow_sunday, item.defaults.allowSunday),
         prospeccao_dias: [...form.prospeccao_dias].sort((a, b) => a - b),
         timezone: form.timezone.trim() === "" ? null : form.timezone.trim(),
         ...(form.daily_message_limit.trim() !== ""
@@ -201,7 +201,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
             <Input
               id="numero-em-uso-desde"
               type="date"
-              max={diaDeHojeLocal()}
+              max={localDateToday()}
               value={form.numero_em_uso_desde}
               onChange={(e) => set({ numero_em_uso_desde: e.target.value })}
               disabled={!canWrite || form.pular_aquecimento}

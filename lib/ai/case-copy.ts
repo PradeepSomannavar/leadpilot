@@ -2,7 +2,7 @@
 import type { CaseEvent, CaseHumanAction, CaseStatus } from "@/hooks/ai/useCases";
 
 
-export const TIPOS_DE_CASO = {
+export const CASE_TYPES = {
   agendamento: "Hours",
   duvida: "Question",
   problema: "Something went wrong",
@@ -11,10 +11,10 @@ export const TIPOS_DE_CASO = {
   outro: "Other",
 } as const;
 
-export type TipoDeCaso = keyof typeof TIPOS_DE_CASO;
+export type CaseType = keyof typeof CASE_TYPES;
 
 
-export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
+export const AI_CASE_TYPES: Record<CaseType, string> = {
   agendamento: "book, reschedule or cancel a time",
   duvida: "a question you couldn't answer",
   problema: "something went wrong, a complaint, unsatisfactory service",
@@ -24,8 +24,8 @@ export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
 };
 
 
-export function tipoDeCasoLabel(kind: string): string {
-  return (TIPOS_DE_CASO as Record<string, string>)[kind] ?? TIPOS_DE_CASO.outro;
+export function caseTypeLabel(kind: string): string {
+  return (CASE_TYPES as Record<string, string>)[kind] ?? CASE_TYPES.outro;
 }
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { agenteAtende } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/no-ar";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +25,5 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ ativo: (data ?? []).some(agenteAtende) }, { requestId });
+  return ok({ ativo: (data ?? []).some(isAgentServing) }, { requestId });
 }

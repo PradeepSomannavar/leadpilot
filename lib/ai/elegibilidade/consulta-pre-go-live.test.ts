@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { decidirPreGoLiveDoCanalViaSupabase } from "./consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "./consulta-pre-go-live";
 
 function adminStub(response: { data: unknown; error: { message: string } | null }) {
   const chain = {
@@ -21,7 +21,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
   it("does not interfere with open channels or legacy allowlists", async () => {
     for (const metadata of [{}, { ai_gate: "allowlist" }]) {
       const { client } = adminStub({ data: { metadata }, error: null });
-      await expect(decidirPreGoLiveDoCanalViaSupabase(client, input)).resolves.toMatchObject({
+      await expect(decideChannelPreGoLiveViaSupabase(client, input)).resolves.toMatchObject({
         ativo: false,
         permite: true,
       });
@@ -35,7 +35,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
       ai_test_phone_numbers: [input.contactPhoneNumber],
     };
     const { client } = adminStub({ data: { metadata }, error: null });
-    await expect(decidirPreGoLiveDoCanalViaSupabase(client, input)).resolves.toMatchObject({
+    await expect(decideChannelPreGoLiveViaSupabase(client, input)).resolves.toMatchObject({
       ativo: true,
       permite: true,
       motivo: "numero_de_teste",
@@ -43,7 +43,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
 
     const secondValue = adminStub({ data: { metadata }, error: null }).client;
     await expect(
-      decidirPreGoLiveDoCanalViaSupabase(secondValue, {
+      decideChannelPreGoLiveViaSupabase(secondValue, {
         ...input,
         contactPhoneNumber: "+5585987654000",
       }),
@@ -56,7 +56,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
 
   it("filters channel by organization and fails closed when reading fails", async () => {
     const { client, chain } = adminStub({ data: null, error: { message: "indisponível" } });
-    await expect(decidirPreGoLiveDoCanalViaSupabase(client, input)).rejects.toThrow(/indisponível/);
+    await expect(decideChannelPreGoLiveViaSupabase(client, input)).rejects.toThrow(/indisponível/);
     expect(chain.eq).toHaveBeenCalledWith("organization_id", input.organizationId);
     expect(chain.eq).toHaveBeenCalledWith("id", input.channelSessionId);
   });

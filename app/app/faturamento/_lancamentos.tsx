@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { formatCents, parseReaisToCents } from "@/lib/money";
 
 export type Lancamento = {
@@ -25,7 +25,7 @@ export type Conta = { id: string; name: string };
  * TODAY in the screen user's calendar (#2935) — the date assigned to the
  * new entry's "data" field.
  */
-export const hoje = () => diaDeHojeLocal();
+export const hoje = () => localDateToday();
 
 export function ListaDeLancamentos({
   lancamentos: entries,

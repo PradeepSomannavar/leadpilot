@@ -13,7 +13,7 @@ import { enviarPushDaEtapaAQuemVeONegocio, enviarPushDaOrg } from "@/lib/notific
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { dispatchEvent, registerHandler, type EventRow } from "@/lib/event-log/dispatcher";
 import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -177,13 +177,13 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "pt-BR" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i9" }));
-    expect(PAPEL_MINIMO_DA_CENTRAL).toBe("agent");
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL });
+    expect(INBOX_MINIMUM_ROLE).toBe("agent");
+    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({ papelMinimo: INBOX_MINIMUM_ROLE });
   });
 
   describe("ticket with responsible goes only to him", () => {
     const NOTICE = { id: "i20", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: null };
-    const DO_TIME = { papelMinimo: PAPEL_MINIMO_DA_CENTRAL };
+    const DO_TIME = { papelMinimo: INBOX_MINIMUM_ROLE };
     const conversation = (fields: Record<string, unknown>) => ({ assigned_to_user_id: null, contact_id: "k1", is_group: false, ...fields });
     const deliver = (conv: Record<string, unknown> | null, deals: Array<Record<string, unknown>> = []) => {
       vi.mocked(createAdminClient).mockReturnValue(database(
@@ -197,13 +197,13 @@ describe("Central notice → cell phone", () => {
 
     it("assigned conversation: only the attendant, and the business owner does not enter", async () => {
       await deliver(conversation({ assigned_to_user_id: "u-atende" }), [{ owner_user_id: "u-dono" }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-atende"] }]);
       expect(filters).toContainEqual(["conversations", "organization_id", ORG]);
     });
 
     it("conversation in line with an open owner's business: only the owner", async () => {
       await deliver(conversation({}), [{ owner_user_id: "u-dono" }, { owner_user_id: null }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-dono"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-dono"] }]);
       expect(filters).toEqual(expect.arrayContaining([
         ["crm_leads", "organization_id", ORG],
         ["crm_leads", "contact_id", "k1"],
@@ -213,7 +213,7 @@ describe("Central notice → cell phone", () => {
 
     it("two businesses opened with different owners: both, without repeating", async () => {
       await deliver(conversation({}), [{ owner_user_id: "u-a" }, { owner_user_id: "u-b" }, { owner_user_id: "u-a" }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-a", "u-b"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-a", "u-b"] }]);
     });
 
     it("without a person responsible, the warning continues to go to the team", async () => {
@@ -229,7 +229,7 @@ describe("Central notice → cell phone", () => {
     it("responsible person without registered cell phone: the notice returns to the team, once", async () => {
       vi.mocked(enviarPushDaOrg).mockResolvedValueOnce({ sent: 0, gone: 0 });
       const r = await deliver(conversation({ assigned_to_user_id: "u-atende" }));
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }, DO_TIME]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-atende"] }, DO_TIME]);
       expect(r.detail).toBe("sent:1");
     });
 
@@ -266,7 +266,7 @@ describe("Central notice → cell phone", () => {
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i10" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({
-      papelMinimo: PAPEL_MINIMO_DA_CENTRAL,
+      papelMinimo: INBOX_MINIMUM_ROLE,
       soUsuario: "u-dono",
     });
   });
@@ -283,7 +283,7 @@ describe("Central notice → cell phone", () => {
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i11" }));
     expect(enviarPushDaEtapaAQuemVeONegocio).not.toHaveBeenCalled();
     const [, payload, to] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
-    expect(to).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
+    expect(to).toEqual({ papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: "u-dono" });
     expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "en"));
     expect(JSON.stringify(payload)).not.toContain("R$");
   });
@@ -337,6 +337,6 @@ describe("Central notice → cell phone", () => {
     expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
     expect(enviarPushDaOrg).toHaveBeenCalledWith(ORG, expect.objectContaining({
       tag: "aviso:i1", href: "/app/inbox/c1",
-    }), { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
+    }), { papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: "u-dono" });
   });
 });

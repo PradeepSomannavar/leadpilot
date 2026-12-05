@@ -8,7 +8,7 @@ import type { LlmResolveOverride } from "../../edge/llm/credentials";
 import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 import type { CommercialOfferEvidence } from "./evidencias-comerciais";
 import type { ReviewContext } from "./contexto-da-revisao";
-import type { EvidenciaDeAgendamento } from "@/lib/ai/runtime/recibos-de-agendamento";
+import type { SchedulingEvidence } from "@/lib/ai/runtime/recibos-de-agendamento";
 import { detectHumanPromise } from "../human-promise";
 
 
@@ -143,7 +143,7 @@ export async function classifyPromise(
     /** Conversa curada pelo servidor, nunca autorização comercial. */
     conversationContext?: ReviewContext;
 
-    bookingEvidence?: readonly EvidenciaDeAgendamento[];
+    bookingEvidence?: readonly SchedulingEvidence[];
     /** A lista acima parou no teto. Vale como aviso, nunca como autorização. */
     bookingEvidencePartial?: boolean;
   },

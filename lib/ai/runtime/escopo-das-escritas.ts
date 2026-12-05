@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export type DonoDoCampo =
+export type FieldOwner =
 
   | "contato"
   /** `conversations.contact_id`. */
@@ -21,7 +21,7 @@ export type DonoDoCampo =
   /** Não é registro de cliente: funil, etapa, usuário, fluxo. */
   | "configuracao";
 
-export const ESCOPO_DAS_ESCRITAS: Readonly<Record<string, Readonly<Record<string, DonoDoCampo>>>> = {
+export const WRITE_SCOPE: Readonly<Record<string, Readonly<Record<string, FieldOwner>>>> = {
 
   crm_book_appointment: { contact_id: "contato", owner_user_id: "configuracao" },
   crm_find_and_book_appointment: { contact_id: "contato", owner_user_id: "configuracao" },
@@ -85,7 +85,7 @@ export const ESCOPO_DAS_ESCRITAS: Readonly<Record<string, Readonly<Record<string
   crm_save_org_memory: {},
 };
 
-export type VereditoDaEscrita =
+export type WriteVerdict =
   | { permitido: true }
   | { permitido: false; motivo: "fora_da_conversa" | "indisponivel" | "escrita_sem_escopo_do_turno"; mensagem: string };
 
@@ -121,7 +121,7 @@ async function isContactField(
   supabase: SupabaseClient,
   organizationId: string,
   contact: string,
-  owner: DonoDoCampo,
+  owner: FieldOwner,
   id: string,
   args: Record<string, unknown>,
 ): Promise<boolean> {
@@ -175,17 +175,17 @@ async function isContactField(
 }
 
 
-export async function escritaCabeNoTurno(
+export async function isWriteAllowedInTurn(
   supabase: SupabaseClient,
   organizationId: string,
   turnContact: string,
   tool: string,
   args: Record<string, unknown>,
-): Promise<VereditoDaEscrita> {
+): Promise<WriteVerdict> {
 
 
-  const fields = Object.hasOwn(ESCOPO_DAS_ESCRITAS, tool)
-    ? ESCOPO_DAS_ESCRITAS[tool]
+  const fields = Object.hasOwn(WRITE_SCOPE, tool)
+    ? WRITE_SCOPE[tool]
     : undefined;
   if (!fields) {
     return {

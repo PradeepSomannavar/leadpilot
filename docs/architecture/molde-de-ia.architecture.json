@@ -63,7 +63,7 @@
       "id": "regra",
       "lane": "escrita",
       "label": "lib/ai/molde-de-ia.ts",
-      "sublabel": "PROVEDORES_DO_MOLDE (anthropic, openai, openrouter) · funcaoCopiavel · resumirMolde",
+      "sublabel": "TEMPLATE_PROVIDERS (anthropic, openai, openrouter) · canCopyBinding · summarizeTemplate",
       "type": "lib",
       "dot": "violet"
     },
@@ -135,7 +135,7 @@
       "id": "invariante",
       "lane": "guarda",
       "label": "tests/invariants/molde-de-ia-empresas-novas.test.ts",
-      "sublabel": "sem molde nada muda · exclusões · lista = PROVEDORES_DO_MOLDE · outras orgs intactas · molde excluído",
+      "sublabel": "sem molde nada muda · exclusões · lista = TEMPLATE_PROVIDERS · outras orgs intactas · molde excluído",
       "type": "teste",
       "dot": "amber"
     },
@@ -151,7 +151,7 @@
   "edges": [
     { "id": "e1", "from": "telaSistema", "to": "acao", "label": "escolhe o molde (salva na hora)" },
     { "id": "e2", "from": "acao", "to": "servidor", "label": "lê o anterior, grava, resume" },
-    { "id": "e3", "from": "servidor", "to": "regra", "label": "resumirMolde" },
+    { "id": "e3", "from": "servidor", "to": "regra", "label": "summarizeTemplate" },
     { "id": "e4", "from": "servidor", "to": "platformSettings", "label": "upsert só da coluna" },
     { "id": "e5", "from": "acao", "to": "audit", "label": "platform.molde_de_ia_updated" },
     { "id": "e6", "from": "acao", "to": "telaSistema", "label": "devolve o resumo" },
@@ -169,7 +169,7 @@
     { "id": "e18", "from": "bindings", "to": "telaProvedores", "label": "origem binding" },
     { "id": "e19", "from": "seed", "to": "telaProvedores", "label": "padrão herdado" },
     { "id": "e20", "from": "invariante", "to": "copia", "label": "mede contra o Postgres" },
-    { "id": "e21", "from": "invariante", "to": "regra", "label": "lista copiada = PROVEDORES_DO_MOLDE" },
+    { "id": "e21", "from": "invariante", "to": "regra", "label": "lista copiada = TEMPLATE_PROVIDERS" },
     { "id": "e22", "from": "cerca", "to": "regra", "label": "= chaves da instalação" },
     { "id": "e23", "from": "cerca", "to": "copia", "label": "mesmos literais no SQL" }
   ]

@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publicarMemoriaDaOrg } from "@/lib/ai/memoria-da-org";
+import { publishOrgMemory } from "@/lib/ai/memoria-da-org";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  const pub = await publicarMemoriaDaOrg(admin, org.orgId, authUser.id, parsed.data.content);
+  const pub = await publishOrgMemory(admin, org.orgId, authUser.id, parsed.data.content);
   if (!pub.ok) {
     return fail(
       "internal_error",

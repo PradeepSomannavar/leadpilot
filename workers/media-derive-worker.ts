@@ -6,9 +6,9 @@ import { generateText } from "ai";
 import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
-import { provedorDaChamada } from "@/lib/ai/log-invocation";
-import { visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
-import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
+import { callProvider } from "@/lib/ai/log-invocation";
+import { effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
 import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import {
@@ -40,7 +40,7 @@ import {
 } from "@/lib/messaging/media/escada-de-transcricao";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
+import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
 import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
@@ -520,7 +520,7 @@ function buildDeriveDeps(
   const describeImage: DeriveDeps["describeImage"] = async (buffer, mime) => {
 
 
-    const view = await visaoEmVigor({
+    const view = await effectiveVision({
       provider: llm.provider,
       modelId: llm.defaultModel ?? "",
       catalogo: catalog,
@@ -567,7 +567,7 @@ function buildDeriveDeps(
     }
 
 
-    const pairOfView = validarParProvedorModelo(llm.provider, llm.defaultModel ?? "");
+    const pairOfView = validateProviderModelPair(llm.provider, llm.defaultModel ?? "");
     if (!pairOfView.valido) {
       logger.warn("ia: par provedor+modelo recusado antes da chamada", {
         organization_id: orgId,
@@ -587,7 +587,7 @@ function buildDeriveDeps(
       await blockedByCeiling({
         tipo: "imagem",
         oQueNaoSaiu: "the photo wasn't sent",
-        purpose: PONTO_VISAO_DE_IMAGEM,
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
         model: template,
         origem: originTemplate,
@@ -616,7 +616,7 @@ function buildDeriveDeps(
       });
     } catch (err) {
       recordCallOfMedia(admin, orgId, () =>
-        rowOfFailure(err, { purpose: PONTO_VISAO_DE_IMAGEM, provider: llm.provider, model: template, inicio: start }),
+        rowOfFailure(err, { purpose: IMAGE_VISION_POINT, provider: llm.provider, model: template, inicio: start }),
       );
       throw err;
     }
@@ -629,7 +629,7 @@ function buildDeriveDeps(
         cacheWriteTokens: response.usage.inputTokenDetails.cacheWriteTokens ?? 0,
       };
       const rowWith = (cost_cents: number | null): CallOfMedia => ({
-        purpose: PONTO_VISAO_DE_IMAGEM,
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
         model: template,
         input_tokens: use.inputTokens,
@@ -699,7 +699,7 @@ function buildDeriveDeps(
         await blockedByCeiling({
           tipo: "áudio",
           oQueNaoSaiu: "the audio wasn't sent",
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+          purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: decision.anuncio.provider,
           model: decision.anuncio.modelId ?? "",
           origem: decision.origem,
@@ -728,7 +728,7 @@ function buildDeriveDeps(
 
 
 interface CallOfMedia {
-  purpose: typeof PONTO_VISAO_DE_IMAGEM | typeof PONTO_TRANSCRICAO_DE_AUDIO;
+  purpose: typeof IMAGE_VISION_POINT | typeof AUDIO_TRANSCRIPTION_POINT;
   provider: string;
   model: string;
   input_tokens: number;
@@ -802,7 +802,7 @@ function recordCallOfMedia(
           organization_id: orgId,
           status: "ok",
           ...rowLocal,
-          provider: provedorDaChamada(rowLocal.provider, rowLocal.model),
+          provider: callProvider(rowLocal.provider, rowLocal.model),
         }),
       ).then(
         ({ error }) => {
@@ -885,7 +885,7 @@ function withCostRegistered(
         if (err instanceof TranscriptionTooLargeError) throw err;
         recordCallOfMedia(ctx.admin, ctx.orgId, () =>
           rowOfFailure(err, {
-            purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+            purpose: AUDIO_TRANSCRIPTION_POINT,
             provider: ctx.provider,
             model: ctx.model,
             inicio: start,
@@ -897,7 +897,7 @@ function withCostRegistered(
       recordCallOfMedia(ctx.admin, ctx.orgId, () => {
         const latency_ms = Date.now() - start;
         const rowWith = (cost_cents: number | null): CallOfMedia => ({
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+          purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: ctx.provider,
           model: ctx.model,
           origem_da_escolha: ctx.origem,

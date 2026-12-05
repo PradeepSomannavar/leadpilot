@@ -78,13 +78,13 @@ describe("where the panel and switch live (#1672, items 1 and 6)", () => {
 
   it("the panel is LEFT from /admin/system", () => {
     expect(admin).not.toContain("PainelDeLoginCodex");
-    expect(admin).not.toContain("criarSessaoPkce");
+    expect(admin).not.toContain("createPkceSession");
   });
 
   it("the ENTER panel under Credentials, behind the installation module", () => {
     expect(creds).toContain("PainelDeLoginCodex");
     expect(creds).toContain('moduloLigado(createAdminClient(), "login_codex")');
 
-    expect(creds).toContain("PROVEDOR_POR_ASSINATURA");
+    expect(creds).toContain("SUBSCRIPTION_PROVIDER");
   });
 });

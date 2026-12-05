@@ -24,8 +24,8 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import {
   comercialExigeHumanoViaSupabase,
@@ -107,7 +107,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
   try {
-    const acesso = await decidirPreGoLiveDoCanalViaSupabase(ctx.admin, {
+    const acesso = await decideChannelPreGoLiveViaSupabase(ctx.admin, {
       organizationId: ctx.organizationId,
       channelSessionId: sessionId,
       contactPhoneNumber: contact.phone_number,
@@ -187,7 +187,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     await assertServiceBoundarySupabase(ctx.admin, boundary);
 
 
-    await autorizarContatoParaIA(ctx.admin, {
+    await authorizeContactForAi(ctx.admin, {
       organizationId: ctx.organizationId,
       contactId: contact.id,
       reason: `automacao:${ctx.ruleId}`,

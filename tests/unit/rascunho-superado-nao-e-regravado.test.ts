@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const AGENT = "44444444-4444-4444-8444-444444444444";
@@ -18,8 +18,8 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/ai/agents/escopo", () => ({
-  validarEscopoDaVersao: vi.fn(async () => ({ ok: true })),
-  mensagemDoEscopo: () => "Escopo inválido.",
+  validateVersionScope: vi.fn(async () => ({ ok: true })),
+  scopeMessage: () => "Escopo inválido.",
 }));
 
 import { saveAgentDraftAction } from "@/app/app/ai/agents/[id]/_actions";
@@ -221,7 +221,7 @@ describe("saveAgentDraftAction — in which version the writing falls", () => {
 
 
 
-    const screen = escolherVersoesDaTela(versions, "v6");
+    const screen = chooseDisplayVersions(versions, "v6");
     expect(
       screen.draft?.id,
       "o servidor escreveu numa versão que a tela não abre — a pessoa vê 'salvo' e nada muda",
@@ -272,7 +272,7 @@ describe("saveAgentDraftAction — in which version the writing falls", () => {
 
 function argumentsOfCalls(source: string): string[] {
   const calls: string[] = [];
-  const target = "escolherVersoesDaTela(";
+  const target = "chooseDisplayVersions(";
   let i = source.indexOf(target);
   while (i !== -1) {
     let depth = 0;
@@ -330,7 +330,7 @@ describe("no production caller decides the published by guess", () => {
     .filter(
       (p) =>
         p !== "lib/ai/agents/versoes-da-tela.ts" &&
-        readFileSync(join(root, p), "utf8").includes("escolherVersoesDaTela("),
+        readFileSync(join(root, p), "utf8").includes("chooseDisplayVersions("),
     )
     .map((p) => relative(".", p));
 

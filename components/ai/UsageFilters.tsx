@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
+import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
 
 export interface UsageFiltersAgent {
   id: string;
@@ -44,7 +44,7 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
 
   const kindOptions = [...new Set(kind === "all" ? kinds : [...kinds, kind])]
     .map((value) => {
-      const point = PONTO_POR_ID.get(value);
+      const point = POINT_BY_ID.get(value);
       return { value, label: point ? t(point.rotulo) : value };
     })
     .sort((a, b) => a.label.localeCompare(b.label, "pt"));

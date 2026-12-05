@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 
 import { OndeOTextoEProcessado } from "./OndeOTextoEProcessado";
 
@@ -13,7 +13,7 @@ function row(selectedProvider: { pais: string; fonteDoPais: { url: string; consu
 
 describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
   it("translates the country code and shows the link and lookup date when the country has its own source", () => {
-    const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
+    const deepseek = CONVERSATION_PROVIDERS.find((p) => p.id === "deepseek");
     expect(deepseek?.pais, "o catálogo deixou de declarar a China pela DeepSeek").toBe("CN");
     expect(deepseek?.fonteDoPais, "o catálogo deixou de trazer fonte para a DeepSeek").toBeTruthy();
 
@@ -30,7 +30,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
   it("shows the translated country NAME, not its code, when there is no provider-specific source", () => {
     // These declarations come from the catalog, dated in `CONSULTA_DOS_PAISES_EM` and
     // printed by clause 9. This row does not invent a link or date.
-    const anthropic = PROVEDORES.find((p) => p.id === "anthropic");
+    const anthropic = CONVERSATION_PROVIDERS.find((p) => p.id === "anthropic");
     expect(anthropic?.pais).toBe("US");
 
     const el = row(anthropic!);
@@ -44,7 +44,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
   });
 
   it("shows a notice instead of hiding the row when the provider does not declare a country", () => {
-    const requesty = PROVEDORES.find((p) => p.id === "requesty");
+    const requesty = CONVERSATION_PROVIDERS.find((p) => p.id === "requesty");
     expect(requesty?.pais).toBe("desconhecido");
 
     const el = row(requesty!);
@@ -59,7 +59,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
   });
 
   it("a configured custom endpoint takes precedence over the catalog: whoever chose the address knows where it is", () => {
-    const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
+    const deepseek = CONVERSATION_PROVIDERS.find((p) => p.id === "deepseek");
     const el = row(deepseek!, "https://meu-gateway.exemplo.com/v1");
     expect(el).toHaveAttribute("data-situacao", "endereco_proprio");
     expect(el).toHaveTextContent("Address set by you — the CRM doesn't know where it is");
@@ -76,7 +76,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
   });
 
   it("every available provider has a row, even if it can only say the location is unknown", () => {
-    const allItems = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
+    const allItems = [...CONVERSATION_PROVIDERS, ...DECISION_PROVIDERS, ...SERVICE_PROVIDERS];
     expect(allItems.length, "a varredura não enxergou o catálogo").toBeGreaterThan(8);
 
     for (const selectedProvider of allItems) {

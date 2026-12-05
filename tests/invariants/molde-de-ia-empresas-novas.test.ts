@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { PROVEDORES_DO_MOLDE } from "@/lib/ai/molde-de-ia";
-import { IDS_COM_CHAVE, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { TEMPLATE_PROVIDERS } from "@/lib/ai/molde-de-ia";
+import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 import { comoServidor, criarUsuarios, numero, tornarPlatformAdmin, uuid, valor } from "./cobranca-helpers";
 import { sql } from "./gov-helpers";
@@ -105,7 +105,7 @@ beforeEach(() => {
       -- ficam de fora
       ('${MOLD}', 'checkpoint',        'openai',     null,      'gpt-x',  'https://gw.exemplo.test/v1', true),
       ('${MOLD}', 'visao_de_imagem',   'google',     null,      'gemini-2.5-flash',   null, true),
-      ('${MOLD}', 'followup_classify', '${PROVEDOR_POR_ASSINATURA}', null, 'gpt-5-codex', null, true),
+      ('${MOLD}', 'followup_classify', '${SUBSCRIPTION_PROVIDER}', null, 'gpt-5-codex', null, true),
       ('${MOLD}', 'jailbreak_detect',  'typesafe',   null,      'jev-1',              null, true),
       ('${MOLD}', 'embedding_indexar', 'deepseek',   null,      'deepseek-chat',      null, true),
       -- a OUTRA tem as suas, que a cópia não pode tocar
@@ -161,7 +161,7 @@ describe("AI template of new companies (9096)", () => {
 
   it("⭐ the list of copied providers is EXACTLY MOLDE_PROVEDORS (the same as on the screen)", () => {
 
-    const all = [...new Set([...IDS_COM_CHAVE, PROVEDOR_POR_ASSINATURA, "inventado"])];
+    const all = [...new Set([...IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, "inventado"])];
     sql(`insert into public.ai_purpose_bindings (organization_id, purpose, provider, model_id) values
          ${all.map((p) => `('${MOLD}', 'sonda_${p}', '${p}', 'modelo-${p}')`).join(",\n         ")};`);
     chooseMold(MOLD);
@@ -170,7 +170,7 @@ describe("AI template of new companies (9096)", () => {
                            where organization_id = '${newValue}' and purpose like 'sonda\\_%' order by provider;`)
       .split("\n")
       .filter(Boolean);
-    expect(copied).toEqual([...PROVEDORES_DO_MOLDE].sort());
+    expect(copied).toEqual([...TEMPLATE_PROVIDERS].sort());
   });
 
   it("whoever creates with an explicit standard keeps theirs; the functions come from the mold anyway", () => {

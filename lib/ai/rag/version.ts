@@ -1,7 +1,7 @@
 
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DIMENSOES_DO_EMBEDDING } from "@/lib/ai/embeddings/chave";
+import { EMBEDDING_DIMENSIONS } from "@/lib/ai/embeddings/chave";
 
 export interface CreateVersionParams {
   organizationId: string;
@@ -53,7 +53,7 @@ export async function createKnowledgeVersion(
 
 
       embedding_model: params.embeddingModel,
-      embedding_dims: DIMENSOES_DO_EMBEDDING,
+      embedding_dims: EMBEDDING_DIMENSIONS,
     })
     .select("id, version_number")
     .single();

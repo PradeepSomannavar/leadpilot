@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import { clausulaDeTransferenciaInternacional } from "@/lib/legal/operador";
 
 interface RowMeasurement {
@@ -39,7 +39,7 @@ const MEASURED: readonly RowMeasurement[] = [
 ];
 
 
-const CATALOG = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
+const CATALOG = [...CONVERSATION_PROVIDERS, ...DECISION_PROVIDERS, ...SERVICE_PROVIDERS];
 
 
 const WITH_HEADQUARTERS_IN_CATALOG = [

@@ -3,7 +3,7 @@ import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FL
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
+import { readJevConfig } from "@/lib/ai/decisao/config";
 import { capacidadesLigadas, type CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
 import { configAssinatura } from "@/lib/messaging/assinatura";
@@ -580,7 +580,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/ai/providers",
-    ler: bySettings((s) => lerConfigDoJev(s).ligado),
+    ler: bySettings((s) => readJevConfig(s).ligado),
   },
   {
     id: "base_com_google",

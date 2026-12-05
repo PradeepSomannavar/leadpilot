@@ -21,17 +21,17 @@ import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
 import { NovoMaterialDialog } from "@/components/ai/NovoMaterialDialog";
 import {
   ChaveDeConhecimento,
-  type EstadoDaChave,
+  type KeyState,
 } from "@/components/ai/ChaveDeConhecimento";
 import { StatusDaBase } from "@/components/ai/StatusDaBase";
-import type { AgenteQueUsa } from "@/lib/ai/knowledge/agentes-que-usam";
+import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
 
-export type { AgenteQueUsa };
+export type { AgentUsingKnowledge };
 
 interface Props {
   initialSources: SourceRow[];
-  initialChave: EstadoDaChave;
-  agentes: AgenteQueUsa[];
+  initialChave: KeyState;
+  agentes: AgentUsingKnowledge[];
 }
 
 export function AcervoClient({ initialSources, initialChave: initialKey, agentes: agentList }: Props) {

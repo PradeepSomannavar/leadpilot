@@ -14,15 +14,15 @@ import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
-import { MODELO_DO_JEV, type MotivoDaAusencia, type Pergunta } from "./cliente";
-import { lerConfigDoJev, type EstadoDaTarefa, type EstadoQuePergunta } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { configDaTarefaNoPool, registrarFalhaQuePedeAcao } from "./pool";
-import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
-import { estadoEfetivoDaTarefa, roteadorCabeNaPergunta, TAREFA_DO_ROTEADOR } from "./tarefas";
-import { codigoDoErroDoJev } from "./textos";
+import { JEV_MODEL, type AbsenceReason, type Question } from "./cliente";
+import { readJevConfig, type TaskState, type QueryingTaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { taskConfigFromPool, recordActionableFailure } from "./pool";
+import { decideAtPoint, type PointDependencies } from "./ponto";
+import { effectiveTaskState, canAskAboutRouter, ROUTER_TASK } from "./tarefas";
+import { jevErrorCode } from "./textos";
 
-export { MEMBROS_NO_MAXIMO } from "./tarefas";
+export { MAX_MEMBERS } from "./tarefas";
 
 
 const NONE = "none";
@@ -31,12 +31,12 @@ const INSTRUCTION =
   "Which of these intents describes the customer's LAST message? It decides which area of the company will serve them.";
 
 
-export function perguntaDoRoteador(
+export function routerQuestion(
   members: readonly RouterMember[],
 
   facts?: FatosDoCrm | null,
-): Pergunta | null {
-  if (!roteadorCabeNaPergunta(members.length)) return null;
+): Question | null {
+  if (!canAskAboutRouter(members.length)) return null;
   const criteria: Record<string, string> = {};
   for (const m of members) {
     const examples = m.examples.length > 0 ? ` Exemplos: ${m.examples.join("; ")}.` : "";
@@ -55,9 +55,9 @@ export function perguntaDoRoteador(
   return { tipo: "choice", instrucao: instruction, criterios: criteria };
 }
 
-export interface EscolhaDoJev {
+export interface JevChoice {
 
-  estado: EstadoQuePergunta;
+  estado: QueryingTaskState;
 
   veredito: IntentVerdict;
   confianca: number;
@@ -70,13 +70,13 @@ export interface EscolhaDoJev {
 
 
 interface JevFailure {
-  motivo: MotivoDaAusencia;
+  motivo: AbsenceReason;
   status: number | null;
   latenciaMs: number | null;
   linhaId: string | null;
 }
 
-type JevResponse = { escolha: EscolhaDoJev; falha: null } | { escolha: null; falha: JevFailure | null };
+type JevResponse = { escolha: JevChoice; falha: null } | { escolha: null; falha: JevFailure | null };
 
 const WITHOUT_OPINION: JevResponse = { escolha: null, falha: null };
 
@@ -86,7 +86,7 @@ const withoutNetwork = (reason: "sem_credencial" | "disjuntor_aberto"): JevRespo
   falha: { motivo: reason, status: null, latenciaMs: null, linhaId: null },
 });
 
-export interface EntradaDoRoteador {
+export interface RouterInput {
   organizationId: string;
 
   mensagem: string;
@@ -100,15 +100,15 @@ export interface EntradaDoRoteador {
 
 async function ask(
   pool: pg.Pool,
-  input: EntradaDoRoteador,
-  state: EstadoQuePergunta,
-  question: Pergunta,
-  deps: DependenciasDoPonto,
+  input: RouterInput,
+  state: QueryingTaskState,
+  question: Question,
+  deps: PointDependencies,
 ): Promise<JevResponse> {
-  const target = { organizationId: input.organizationId, tarefa: TAREFA_DO_ROTEADOR.id };
-  if (!podeTentar(target)) return withoutNetwork("disjuntor_aberto");
+  const target = { organizationId: input.organizationId, tarefa: ROUTER_TASK.id };
+  if (!canTry(target)) return withoutNetwork("disjuntor_aberto");
 
-  const r = await decidirNoPonto(
+  const r = await decideAtPoint(
     {
       ponto: "intent_router",
       organizationId: input.organizationId,
@@ -118,7 +118,7 @@ async function ask(
     deps,
   );
   if (!r.ok) {
-    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+    recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre o roteador; vale só a IA de sempre", {
         organization_id: input.organizationId,
@@ -126,7 +126,7 @@ async function ask(
       });
     }
     const rowId = r.exigeAcao
-      ? await registrarFalhaQuePedeAcao(pool, { ...input, purpose: "intent_router" }, r)
+      ? await recordActionableFailure(pool, { ...input, purpose: "intent_router" }, r)
       : null;
     if (r.motivo === "sem_credencial" || r.motivo === "disjuntor_aberto") return withoutNetwork(r.motivo);
     return {
@@ -137,7 +137,7 @@ async function ask(
 
   const response = r.respostas["roteador"];
   if (response?.tipo !== "choice") {
-    registrarFalha(target, "resposta_ilegivel", Date.now());
+    recordFailure(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu ao roteador fora de uma escolha; vale só a IA de sempre", {
       organization_id: input.organizationId,
     });
@@ -147,7 +147,7 @@ async function ask(
     };
   }
 
-  registrarSucesso(target);
+  recordSuccess(target);
   const known = response.escolha !== NONE && input.membros.some((m) => m.intentName === response.escolha);
   const probability = response.probabilidades[response.escolha] ?? response.confianca;
   return {
@@ -169,7 +169,7 @@ async function ask(
 }
 
 
-async function recordCoverage(pool: pg.Pool, input: EntradaDoRoteador, failure: JevFailure): Promise<void> {
+async function recordCoverage(pool: pg.Pool, input: RouterInput, failure: JevFailure): Promise<void> {
   try {
     if (failure.linhaId !== null) {
       await pool.query(
@@ -188,9 +188,9 @@ async function recordCoverage(pool: pg.Pool, input: EntradaDoRoteador, failure: 
         input.organizationId,
         input.contactId,
         input.jobId,
-        `typesafe/${MODELO_DO_JEV}`,
+        `typesafe/${JEV_MODEL}`,
         failure.latenciaMs,
-        codigoDoErroDoJev(failure.motivo),
+        jevErrorCode(failure.motivo),
         failure.status,
       ],
     );
@@ -202,11 +202,11 @@ async function recordCoverage(pool: pg.Pool, input: EntradaDoRoteador, failure: 
   }
 }
 
-export interface RegistroDoRoteador {
+export interface RouterRecord {
   organizationId: string;
   contactId: string | null;
   jobId: string | null;
-  jev: EscolhaDoJev;
+  jev: JevChoice;
 
   decidiu: boolean;
 
@@ -222,7 +222,7 @@ export interface RegistroDoRoteador {
 }
 
 
-export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteador): Promise<void> {
+export async function recordJevRouter(pool: pg.Pool, r: RouterRecord): Promise<void> {
   const cost = [
     r.organizationId,
     r.contactId,
@@ -266,7 +266,7 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
        ${costInsert}`,
       [
         ...cost,
-        TAREFA_DO_ROTEADOR.id,
+        ROUTER_TASK.id,
         r.jev.estado,
         r.observacao.conversationId,
         r.observacao.messageId,
@@ -289,13 +289,13 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
 }
 
 
-export interface JevNoRoteador {
+export interface JevInRouter {
 
-  estado: Promise<EstadoDaTarefa>;
+  estado: Promise<TaskState>;
 
   modo?: Promise<"comparacao" | "sob_demanda">;
 
-  escolha: Promise<EscolhaDoJev | null>;
+  escolha: Promise<JevChoice | null>;
 
   observar(r: {
     conversationId: string | null;
@@ -310,15 +310,15 @@ export interface JevNoRoteador {
   }): void;
 }
 
-export function consultarJevNoRoteador(
+export function consultJevInRouter(
   pool: pg.Pool,
-  input: EntradaDoRoteador,
-  deps: DependenciasDoPonto = {},
-): JevNoRoteador {
+  input: RouterInput,
+  deps: PointDependencies = {},
+): JevInRouter {
   const config = input.mensagem.trim() === ""
-    ? Promise.resolve(lerConfigDoJev(null))
-    : configDaTarefaNoPool(pool, input.organizationId, TAREFA_DO_ROTEADOR);
-  const state: Promise<EstadoDaTarefa> = config.then((c) => estadoEfetivoDaTarefa(c, TAREFA_DO_ROTEADOR)).catch(() => 'desligada');
+    ? Promise.resolve(readJevConfig(null))
+    : taskConfigFromPool(pool, input.organizationId, ROUTER_TASK);
+  const state: Promise<TaskState> = config.then((c) => effectiveTaskState(c, ROUTER_TASK)).catch(() => 'desligada');
   const mode = config.then((c) => c.modo_roteador).catch(() => 'comparacao' as const);
 
 
@@ -331,7 +331,7 @@ export function consultarJevNoRoteador(
         input.fatosDoCrmDoTurno === undefined
           ? null
           : await input.fatosDoCrmDoTurno().catch(() => null);
-      const question = perguntaDoRoteador(input.membros, facts);
+      const question = routerQuestion(input.membros, facts);
       return question === null ? WITHOUT_OPINION : ask(pool, input, e, question, deps);
     })
     // O turno espera esta promessa quando o Jev decide: rejeitada, ela levaria
@@ -355,7 +355,7 @@ export function consultarJevNoRoteador(
             ? aiCovered && failure !== null
               ? recordCoverage(pool, input, failure)
               : undefined
-            : registrarRoteadorDoJev(pool, {
+            : recordJevRouter(pool, {
                 organizationId: input.organizationId,
                 contactId: input.contactId,
                 jobId: input.jobId,

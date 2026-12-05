@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { decidirElegibilidade, type EstadoDeElegibilidade } from "@/lib/ai/elegibilidade/gate";
+import { decideEligibility, type EligibilityState } from "@/lib/ai/elegibilidade/gate";
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 
 const CONV = "44444444-4444-4444-8444-444444444444";
@@ -13,10 +13,10 @@ const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
 const decide = vi.fn();
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
-  avisarLeadDoCrm: (...a: unknown[]) => warnLeadCrm(...a),
+  notifyCrmLead: (...a: unknown[]) => warnLeadCrm(...a),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),
+  decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -58,7 +58,7 @@ import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
 
 
-function state(extra: Partial<EstadoDeElegibilidade> = {}): EstadoDeElegibilidade {
+function state(extra: Partial<EligibilityState> = {}): EligibilityState {
   return {
     orgStatus: "active",
     canalDesativado: false,
@@ -151,12 +151,12 @@ describe("#3534 Team contact is not passed or muted by weather", () => {
   });
 
   it("SHIFT: team contact follows the channel rule — allowlist without authorization slash", () => {
-    const allowlist = { modo: "allowlist" } satisfies Partial<EstadoDeElegibilidade>;
-    const ofTeam = decidirElegibilidade(state({ ...allowlist, contatoDaEquipe: true }));
+    const allowlist = { modo: "allowlist" } satisfies Partial<EligibilityState>;
+    const ofTeam = decideEligibility(state({ ...allowlist, contatoDaEquipe: true }));
     expect(ofTeam).toMatchObject({ permite: false, motivo: "sem_autorizacao" });
 
 
-    expect(decidirElegibilidade(state(allowlist))).toEqual(ofTeam);
+    expect(decideEligibility(state(allowlist))).toEqual(ofTeam);
   });
 
   it("SHIFT: in pre-go-live only the test list authorizes — team etiquette does not", () => {
@@ -166,15 +166,15 @@ describe("#3534 Team contact is not passed or muted by weather", () => {
       numeroDeTesteAutorizado: false,
 
       aiAuthorizedAt: new Date("2026-10-19T12:00:00Z"),
-    } satisfies Partial<EstadoDeElegibilidade>;
-    expect(decidirElegibilidade(state({ ...preGoLive, contatoDaEquipe: true }))).toMatchObject({
+    } satisfies Partial<EligibilityState>;
+    expect(decideEligibility(state({ ...preGoLive, contatoDaEquipe: true }))).toMatchObject({
       permite: false,
       motivo: "fora_da_lista_de_teste",
     });
 
 
     expect(
-      decidirElegibilidade(
+      decideEligibility(
         state({ ...preGoLive, numeroDeTesteAutorizado: true, contatoDaEquipe: true }),
       ),
     ).toMatchObject({ permite: true, motivo: "numero_de_teste" });
@@ -183,7 +183,7 @@ describe("#3534 Team contact is not passed or muted by weather", () => {
   it("SHIFT: hard vetoes continue to win the team (no one runs over a person)", () => {
 
 
-    expect(decidirElegibilidade(state({ contatoDaEquipe: true }))).toMatchObject({
+    expect(decideEligibility(state({ contatoDaEquipe: true }))).toMatchObject({
       permite: true,
       motivo: "gate_aberto",
     });
@@ -194,8 +194,8 @@ describe("#3534 Team contact is not passed or muted by weather", () => {
       { aiOptOut: true },
       { canalDesativado: true },
       { orgStatus: "suspended" },
-    ] satisfies Array<Partial<EstadoDeElegibilidade>>) {
-      expect(decidirElegibilidade(state({ contatoDaEquipe: true, ...extra })).permite).toBe(false);
+    ] satisfies Array<Partial<EligibilityState>>) {
+      expect(decideEligibility(state({ contatoDaEquipe: true, ...extra })).permite).toBe(false);
     }
   });
 });

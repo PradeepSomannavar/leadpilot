@@ -1,4 +1,39 @@
-# W3-01 checkpoint — EXP-03 reconciliation
+# W3-01 checkpoint — EXP-04 verified
+
+## Current map: EXP-04 (verified, ready to commit)
+
+- EXP-03 reconciliation committed/pushed as **`b3be7645e`**; clean tree confirmed before EXP-04.
+- EXP-04 dry run and apply each reported **701 symbols / 546 files / 0 failed**.
+- Initial typecheck failed: two local-name collisions and missed barrel/type imports.
+  Production repairs are ready; test consumers are assigned separately.
+- Mock export-key repair applied **181 edits in 92 files**.
+- Five parallel agents own disjoint scopes: non-test production consumers; `scripts/**`;
+  unit tests a–l plus colocated tests; unit tests m–z plus DB invariants; architecture/dynamic audit.
+- Do not accept EXP-04 or start EXP-05 until post-repair typecheck, old-reference scan,
+  and scoped head/base test reconciliation are complete.
+- Post-repair typecheck **exit 0**. Initial scoped comparison completed:
+  **267 files / 3,504 assertions**, head 3,442 passed / 62 failed, base
+  3,443 passed / 61 failed. No load errors or coverage-validation problems.
+  One new failure: the provider-union gate still expected a comment to name the old type.
+  Updated the comment in `lib/ai/log-invocation.ts` to `ProviderWithKey`;
+  kept the test scanning raw source (no compatibility normalization).
+  Final affected-test rerun **exit 0**; combined comparison now has identical
+  **3,443 passed / 61 failed**, 0 new failures, 0 load errors and 0 validation issues.
+  Full lint **exit 0, 0 errors / 1,091 warnings**. `git diff --check` passed.
+  Full-unit/build/DB/E2E/shell gates remain unrun for W3-01.
+- Runtime literal audit: 327 non-test files checked, only `scripts/lib/gate-ativacao.ts`
+  changed literals, all intended mapped source-code registry/assertion markers.
+- EXP-05 read-only preparation: 1,979 symbols / 354 declaration files; likely local
+  collisions include `translate`, `copyName`, `stageNames`, `isQueue`, `enabledModules`,
+  `forwardMessage`, `isDowngrade`, `daysOverdue`. Check forwarding recursion carefully.
+  Multiple barrels, four excluded scripts and DB invariant symbol registries need repair.
+- Raw logs: approved OpenCode temp directory, `w3-exp04-*`.
+  Test runner `w3-map-test-pair.cjs` requires `MIGRATION_ID=exp04`; it records provenance,
+  uses two workers and batches 75 selected test paths per invocation.
+  Save helper copies under ignored evidence directories as `.cjs.txt`, not executable
+  `.cjs`, to avoid contaminating the repository lint scan.
+
+The EXP-03 sections below are historical.
 
 ## Latest resumption — 2026-12-05
 

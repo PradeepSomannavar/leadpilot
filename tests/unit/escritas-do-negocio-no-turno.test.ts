@@ -4,9 +4,9 @@ import type { McpContext } from "@/lib/mcp/types";
 import type * as ActivityEmitter from "@/lib/leads/activity-emitter";
 import type * as ServiceBoundary from "@/lib/atendimento/fronteira-server";
 import {
-  chaveDaEscritaDoNegocio,
-  criarFilaDeEscritasDoNegocio,
-  PRAZO_ESCRITA_NEGOCIO_MS,
+  dealWriteKey,
+  createDealWriteQueue,
+  DEAL_WRITE_TIMEOUT_MS,
 } from "@/lib/ai/runtime/escritas-do-negocio";
 
 const dublS = vi.hoisted(() => ({ banco: null as unknown, comandoVigente: true }));
@@ -322,7 +322,7 @@ describe("playback with native handlers", () => {
 
 describe("queue for shift business", () => {
   it("wait until the first operation completes, not just until its first update", async () => {
-    const queue = criarFilaDeEscritasDoNegocio();
+    const queue = createDealWriteQueue();
     const lock = port();
     const order: string[] = [];
     const a = queue("org/card", async () => {
@@ -340,7 +340,7 @@ describe("queue for shift business", () => {
     expect(order).toEqual(["update", "atividade", "move"]);
   });
   it("independent deals and reads do not wait for pending writes", async () => {
-    const queue = criarFilaDeEscritasDoNegocio();
+    const queue = createDealWriteQueue();
     const lock = port();
     const a = queue("org/card-a", () => lock.espera);
     expect(await queue("org/card-b", async () => "outro")).toBe("outro");
@@ -349,7 +349,7 @@ describe("queue for shift business", () => {
     await a;
   });
   it("failure of the first returns the error and does not contaminate the next", async () => {
-    const queue = criarFilaDeEscritasDoNegocio();
+    const queue = createDealWriteQueue();
     const a = queue("org/card", async () => {
       throw new Error("recusa");
     });
@@ -360,10 +360,10 @@ describe("queue for shift business", () => {
   });
   it("different organizations do not share keys even with the same id", async () => {
     const def = { name: "crm_update_lead", category: "write" as const };
-    const a = chaveDaEscritaDoNegocio("org-a", def, edit)!;
-    const b = chaveDaEscritaDoNegocio("org-b", def, edit)!;
+    const a = dealWriteKey("org-a", def, edit)!;
+    const b = dealWriteKey("org-b", def, edit)!;
     expect(a).not.toBe(b);
-    const queue = criarFilaDeEscritasDoNegocio();
+    const queue = createDealWriteQueue();
     const lock = port();
     const pending = queue(a, () => lock.espera);
     expect(await queue(b, async () => "independente")).toBe("independente");
@@ -371,8 +371,8 @@ describe("queue for shift business", () => {
     await pending;
   });
   it("Different assemblies have different queues", async () => {
-    const a = criarFilaDeEscritasDoNegocio();
-    const b = criarFilaDeEscritasDoNegocio();
+    const a = createDealWriteQueue();
+    const b = createDealWriteQueue();
     const lock = port();
     const pending = a("org/card", () => lock.espera);
     expect(await b("org/card", async () => "outro turno")).toBe("outro turno");
@@ -381,24 +381,24 @@ describe("queue for shift business", () => {
   });
   it("key recognizes explicit lead and lead tags; read, contact and indirect targets are out", () => {
     const def = { name: "crm_update_lead", category: "write" as const };
-    expect(chaveDaEscritaDoNegocio(ORG, def, edit)).toBe(JSON.stringify([ORG, LEAD]));
+    expect(dealWriteKey(ORG, def, edit)).toBe(JSON.stringify([ORG, LEAD]));
     expect(
-      chaveDaEscritaDoNegocio(
+      dealWriteKey(
         ORG,
         { ...def, name: "crm_manage_tags" },
         { target_kind: "lead", target_id: LEAD },
       ),
     ).toBe(JSON.stringify([ORG, LEAD]));
-    expect(chaveDaEscritaDoNegocio(ORG, { ...def, category: "read" }, edit)).toBeNull();
+    expect(dealWriteKey(ORG, { ...def, category: "read" }, edit)).toBeNull();
     expect(
-      chaveDaEscritaDoNegocio(
+      dealWriteKey(
         ORG,
         { ...def, name: "crm_manage_tags" },
         { target_kind: "contact", target_id: LEAD },
       ),
     ).toBeNull();
     expect(
-      chaveDaEscritaDoNegocio(ORG, { ...def, name: "crm_book_appointment" }, { contact_id: LEAD }),
+      dealWriteKey(ORG, { ...def, name: "crm_book_appointment" }, { contact_id: LEAD }),
     ).toBeNull();
   });
 });
@@ -408,7 +408,7 @@ describe("deadline without releasing writing in progress", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it("returns uncertain result, refuses queued and re-turns until late writing ends", async () => {
-    const queue = criarFilaDeEscritasDoNegocio();
+    const queue = createDealWriteQueue();
     const lock = port();
     const order: string[] = [];
     const active = queue("prazo/card", async () => {
@@ -420,10 +420,10 @@ describe("deadline without releasing writing in progress", () => {
     const wait = queue("prazo/card", next);
     const refusalActive = expect(active).rejects.toThrow("lead_write_outcome_unknown");
     const refusalWait = expect(wait).rejects.toThrow("lead_write_outcome_unknown");
-    await vi.advanceTimersByTimeAsync(PRAZO_ESCRITA_NEGOCIO_MS);
+    await vi.advanceTimersByTimeAsync(DEAL_WRITE_TIMEOUT_MS);
     await Promise.all([refusalActive, refusalWait]);
     expect(order).toEqual(["iniciada"]);
-    const otherShift = criarFilaDeEscritasDoNegocio();
+    const otherShift = createDealWriteQueue();
     await expect(otherShift("prazo/card", next)).rejects.toThrow("lead_write_outcome_unknown");
     expect(await otherShift("outra-org/card", async () => "outro tenant")).toBe("outro tenant");
     expect(await otherShift("prazo/outro-card", async () => "outro card")).toBe("outro card");
@@ -442,14 +442,14 @@ describe("deadline without releasing writing in progress", () => {
 
     const a = port();
     const b = port();
-    const first = criarFilaDeEscritasDoNegocio()("identidade/card", () => a.espera);
-    const second = criarFilaDeEscritasDoNegocio()("identidade/card", () => b.espera);
+    const first = createDealWriteQueue()("identidade/card", () => a.espera);
+    const second = createDealWriteQueue()("identidade/card", () => b.espera);
     const refusals = [first, second].map((p) => expect(p).rejects.toThrow("lead_write_outcome_unknown"));
-    await vi.advanceTimersByTimeAsync(PRAZO_ESCRITA_NEGOCIO_MS);
+    await vi.advanceTimersByTimeAsync(DEAL_WRITE_TIMEOUT_MS);
     await Promise.all(refusals);
     a.liberar();
     await vi.advanceTimersByTimeAsync(0);
-    const newValue = criarFilaDeEscritasDoNegocio();
+    const newValue = createDealWriteQueue();
     const operation = vi.fn(async () => "ok");
     await expect(newValue("identidade/card", operation)).rejects.toThrow("lead_write_outcome_unknown");
     expect(operation).not.toHaveBeenCalled();
@@ -461,14 +461,14 @@ describe("deadline without releasing writing in progress", () => {
   it("late rejection of the handler also clears the pending issue without unhandled error or retry", async () => {
     const lock = port();
     const operation = vi.fn(async () => { await lock.espera; throw new Error("recusa tardia"); });
-    const active = criarFilaDeEscritasDoNegocio()("rejeicao/card", operation);
+    const active = createDealWriteQueue()("rejeicao/card", operation);
     const refusal = expect(active).rejects.toThrow("lead_write_outcome_unknown");
-    await vi.advanceTimersByTimeAsync(PRAZO_ESCRITA_NEGOCIO_MS);
+    await vi.advanceTimersByTimeAsync(DEAL_WRITE_TIMEOUT_MS);
     await refusal;
     lock.liberar();
     await vi.advanceTimersByTimeAsync(0);
     expect(operation).toHaveBeenCalledTimes(1);
-    expect(await criarFilaDeEscritasDoNegocio()("rejeicao/card", async () => "ok")).toBe("ok");
+    expect(await createDealWriteQueue()("rejeicao/card", async () => "ok")).toBe("ok");
   });
 
   it("in the native bridge, audit marks failure and the model receives uncertainty without starting movement", async () => {
@@ -479,7 +479,7 @@ describe("deadline without releasing writing in progress", () => {
     const editLocal = tools.crm_update_lead!.execute!(edit, options);
     await sb.editou.espera;
     const movement = tools.crm_move_lead_stage!.execute!(move, options);
-    await vi.advanceTimersByTimeAsync(PRAZO_ESCRITA_NEGOCIO_MS);
+    await vi.advanceTimersByTimeAsync(DEAL_WRITE_TIMEOUT_MS);
     const error = expect.objectContaining({ error: "lead_write_outcome_unknown", resultado_incerto: true });
     expect(await editLocal).toEqual(error);
     expect(await movement).toEqual(error);

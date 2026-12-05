@@ -19,11 +19,11 @@ vi.mock("@/app/actions/onboarding/chaveDaIa", () => ({ salvarChaveDaIa: vi.fn() 
 
 import { AgentForm, provedorInicial } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { InteligenciaDele } from "@/app/onboarding/setup-ai/_inteligencia";
-import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 const LABEL = "OpenAI through the subscription (ChatGPT)";
-const WITH_SHE: readonly string[] = IDS_DE_PROVEDOR;
-const WITHOUT_SHE: readonly string[] = IDS_DE_PROVEDOR.filter((id) => id !== PROVEDOR_POR_ASSINATURA);
+const WITH_SHE: readonly string[] = PROVIDER_IDS;
+const WITHOUT_SHE: readonly string[] = PROVIDER_IDS.filter((id) => id !== SUBSCRIPTION_PROVIDER);
 
 async function optionsOfEditor(provedoresOffered?: readonly string[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -71,9 +71,9 @@ describe("agent editor", () => {
   });
 
   it("the new agent does not inherit the signature by default with the module turned off", () => {
-    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, WITHOUT_SHE)).toBe("anthropic");
-    expect(provedorInicial(PROVEDOR_POR_ASSINATURA)).toBe("anthropic");
-    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, WITH_SHE)).toBe(PROVEDOR_POR_ASSINATURA);
+    expect(provedorInicial(SUBSCRIPTION_PROVIDER, WITHOUT_SHE)).toBe("anthropic");
+    expect(provedorInicial(SUBSCRIPTION_PROVIDER)).toBe("anthropic");
+    expect(provedorInicial(SUBSCRIPTION_PROVIDER, WITH_SHE)).toBe(SUBSCRIPTION_PROVIDER);
   });
 });
 

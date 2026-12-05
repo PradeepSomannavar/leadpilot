@@ -30,9 +30,9 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/ai/agents/escopo", () => ({
-  validarEscopoDaVersao: vi.fn(async () => ({ ok: true })),
-  mensagemDoEscopo: () => "Invalid scope.",
-  codigoDoEscopo: () => "validation_failed",
+  validateVersionScope: vi.fn(async () => ({ ok: true })),
+  scopeMessage: () => "Invalid scope.",
+  scopeCode: () => "validation_failed",
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";

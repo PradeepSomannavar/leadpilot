@@ -22,7 +22,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const PHRASE = "Já chamei o time, pode ficar tranquilo!";
 const FECHO_OF_OPT_OUT = "I forwarded your request to a person from the team to confirm.";
@@ -111,7 +111,7 @@ describe("emissor do CRM (`avisarLeadDoCrm`)", () => {
   }
 
   async function bodyLocal(reason: string): Promise<string> {
-    await avisarLeadDoCrm(database(), {
+    await notifyCrmLead(database(), {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,

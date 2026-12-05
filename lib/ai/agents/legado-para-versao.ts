@@ -5,7 +5,7 @@ import type { VersionInput } from "@/lib/ai/agents/validation";
 const DEFAULT_PROVIDER = "anthropic";
 
 
-export function corpoLegadoParaVersao(
+export function legacyBodyToVersion(
   origin: { system_prompt: string | null; model?: string | null },
 ): Partial<VersionInput> {
   const raw = origin.model?.trim() || `${DEFAULT_PROVIDER}/claude-sonnet-4-6`;
@@ -20,7 +20,7 @@ export function corpoLegadoParaVersao(
 }
 
 
-export function corpoLegadoComoCorpoDeCriacao(
+export function legacyBodyAsCreateBody(
   origin: {
     system_prompt: string | null;
     model?: string | null;
@@ -33,6 +33,6 @@ export function corpoLegadoComoCorpoDeCriacao(
     name: origin.name,
     description: origin.description ?? undefined,
     priority: origin.priority ?? 0,
-    version: corpoLegadoParaVersao(origin),
+    version: legacyBodyToVersion(origin),
   };
 }

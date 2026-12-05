@@ -1,5 +1,5 @@
 import type { Role } from "@/lib/auth/types";
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 
@@ -510,7 +510,7 @@ export const NAV_CATALOG = [
     group: "ia",
     section: "Monitor the agent",
     // ⚠️ ESTA ENTRADA NÃO TINHA PISO, E POR ISSO OFERECIA UMA PORTA FECHADA.
-    minRole: PAPEL_MINIMO_DA_CENTRAL,
+    minRole: INBOX_MINIMUM_ROLE,
   },
   {
     // "Aviso no WhatsApp", NUNCA "Avisos": a vizinha de cima chama-se "Alertas"

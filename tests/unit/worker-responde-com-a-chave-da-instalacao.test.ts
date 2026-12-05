@@ -47,7 +47,7 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: (v: unknown) => v,
 }));
 
-const { resolverModeloDoPonto: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
+const { resolvePointModel: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const TEMPLATE_PATTERN_OF_OPENAI = "gpt-5.6-terra";

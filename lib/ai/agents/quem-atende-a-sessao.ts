@@ -55,7 +55,7 @@ async function respondToGate(
   return cap === undefined ? null : cap.tem_agente || cap.tem_roteador;
 }
 
-export async function haQuemAtendaASessao(
+export async function hasSessionCoverage(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
   channelSessionId: string,
@@ -69,7 +69,7 @@ export async function haQuemAtendaASessao(
 }
 
 
-export async function haQuemAtendaAOrganizacao(
+export async function hasOrganizationCoverage(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
 ): Promise<boolean | null> {
@@ -77,7 +77,7 @@ export async function haQuemAtendaAOrganizacao(
 }
 
 
-export async function palavrasDeQuemPodeAtender(
+export async function coverageLabels(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
   channelSessionId: string | null,

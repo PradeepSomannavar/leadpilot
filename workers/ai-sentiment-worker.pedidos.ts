@@ -6,13 +6,13 @@ import { matchesHandoffKeyword, handoffKeywords } from "@/lib/agent-engine/agent
 import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { messageBody, type MessageBodyRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import { haQuemAtendaASessao, palavrasDeQuemPodeAtender } from "@/lib/ai/agents/quem-atende-a-sessao";
-import type { ConfigDoJev } from "@/lib/ai/decisao/config";
+import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
+import type { JevConfig } from "@/lib/ai/decisao/config";
 import {
-  observarPedidos,
-  type AConversaAgora,
-  type PedidosObservados,
-  type RegraPegou,
+  observeRequests,
+  type CurrentConversation,
+  type ObservedRequests,
+  type RuleMatch,
 } from "@/lib/ai/decisao/pedidos";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
@@ -21,13 +21,13 @@ import { OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
-type Db = Parameters<typeof haQuemAtendaASessao>[0];
+type Db = Parameters<typeof hasSessionCoverage>[0];
 
 
 
 
 
-export function regraDeHoje(messages: readonly string[], words: readonly string[]): RegraPegou {
+export function regraDeHoje(messages: readonly string[], words: readonly string[]): RuleMatch {
   const unsubscribe = messages.some((m) => ehPedidoDeOptOut(m) || ehOptOutProvavel(m));
   return {
     humano:
@@ -83,7 +83,7 @@ export interface MensagemDoCliente {
   atendimentoExterno: boolean;
 
   agentId: string | null;
-  config: ConfigDoJev;
+  config: JevConfig;
   mensagem: string;
   idioma: Idioma;
 }
@@ -95,7 +95,7 @@ export interface MensagemDoCliente {
 export async function perguntarOsPedidosDoCliente(
   admin: Admin,
   c: MensagemDoCliente,
-): Promise<PedidosObservados | null> {
+): Promise<ObservedRequests | null> {
   try {
     if (
       c.conversationId === null ||
@@ -117,11 +117,11 @@ export async function perguntarOsPedidosDoCliente(
         .eq("id", contactId)
         .maybeSingle(),
       isLeadInHandoff(pool, c.organizationId, contactId, { conversationId }),
-      c.sessaoId === null ? null : haQuemAtendaASessao(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
-      palavrasDeQuemPodeAtender(pool, c.organizationId, c.sessaoId, conversationId).then(handoffKeywords),
+      c.sessaoId === null ? null : hasSessionCoverage(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
+      coverageLabels(pool, c.organizationId, c.sessaoId, conversationId).then(handoffKeywords),
       mensagensDoClienteSemResposta(pool, c.organizationId, conversationId),
     ]);
-    return await observarPedidos(admin, {
+    return await observeRequests(admin, {
       organizationId: c.organizationId,
       conversationId,
       messageId: c.messageId,
@@ -157,7 +157,7 @@ export async function aConversaAgora(
   conversationId: string,
 
   receivedIn: string | null,
-): Promise<AConversaAgora | null> {
+): Promise<CurrentConversation | null> {
   try {
     const { data, error } = await admin
       .from("conversations")

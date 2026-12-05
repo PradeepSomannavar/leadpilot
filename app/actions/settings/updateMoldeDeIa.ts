@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import type { ResumoDoMolde } from "@/lib/ai/molde-de-ia";
+import type { TemplateSummary } from "@/lib/ai/molde-de-ia";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
@@ -14,7 +14,7 @@ import { gravarMoldeDeIa, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/insta
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type UpdateMoldeDeIaResult =
-  | { ok: true; resumo: ResumoDoMolde | null }
+  | { ok: true; resumo: TemplateSummary | null }
   | { ok: false; error: "invalid_input" | "molde_invalido" | "write_failed" }
   | AdminWriteRejection;
 
@@ -37,7 +37,7 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
 
   const admin = createAdminClient();
 
-  let summary: ResumoDoMolde | null = null;
+  let summary: TemplateSummary | null = null;
   if (templateId) {
     const { data: org, error } = await admin
       .from("organizations")

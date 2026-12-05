@@ -8,7 +8,7 @@ import { checkResourceAllowed } from "@modelcontextprotocol/sdk/shared/auth-util
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { z } from "zod";
 
-import { codeChallengeS256, gerarCodeVerifier } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { codeChallengeS256, generateCodeVerifier } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 import { NOME_DO_CLIENTE_MCP, fetchDeSaida } from "../chamada";
 import type { MetadadosOauth } from "./registro";
@@ -283,7 +283,7 @@ export function novoState(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export { gerarCodeVerifier, codeChallengeS256 };
+export { generateCodeVerifier, codeChallengeS256 };
 
 export function montarUrlDeAutorizacao(entry: {
   authorizationEndpoint: string;

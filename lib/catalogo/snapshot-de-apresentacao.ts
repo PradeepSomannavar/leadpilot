@@ -2,7 +2,7 @@ import type { Pool, PoolClient, QueryResultRow } from "pg";
 import { z } from "zod";
 
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
-import { assertAgentOperationComImpressaoPg, mesmaOperacao, type AgentOperationContext } from "@/lib/ai/agents/operation";
+import { assertAgentOperationWithFingerprintPg, sameOperation, type AgentOperationContext } from "@/lib/ai/agents/operation";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { audioBelongsToProduct, presentationKindSchema } from "@/lib/catalogo/apresentacao";
 import { photoBelongsToProduct } from "@/lib/catalogo/fotos";
@@ -333,7 +333,7 @@ export async function resolveAndSnapshotCatalogPresentation(
   try {
     await client.query("begin");
     await client.query("select public.fn_service_lock($1,$2)", [input.organizationId, input.contactId]);
-    const fingerprint = await assertAgentOperationComImpressaoPg(client, operation);
+    const fingerprint = await assertAgentOperationWithFingerprintPg(client, operation);
     const locked = await client.query<LockedJobRow>(LOCK_JOB_SQL, [
       input.jobId,
       input.organizationId,
@@ -350,7 +350,7 @@ export async function resolveAndSnapshotCatalogPresentation(
       if (!parsed) {
         throw new CatalogPresentationSnapshotInvalidError();
       }
-      if (!mesmaOperacao(parsed.agent_operation, operation)) throw new StaleServiceBoundaryError();
+      if (!sameOperation(parsed.agent_operation, operation)) throw new StaleServiceBoundaryError();
       if (!arraysEqual(parsed.ordered_product_codes, selection.productCodes)) {
         throw new CatalogPresentationSnapshotConflictError();
       }

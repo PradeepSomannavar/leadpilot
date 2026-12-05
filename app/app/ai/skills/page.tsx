@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { temPonteiroCanonico } from "@/lib/ai/skills/ponteiro-canonico";
-import { temVersaoNovaNoCatalogo } from "@/lib/ai/skills/versao-nova-catalogo";
-import { compararSkill, type ComparativoEntrada } from "@/lib/ai/skills/comparativo";
+import { hasCanonicalPointer } from "@/lib/ai/skills/ponteiro-canonico";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
+import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
 import type { SkillsState } from "@/hooks/ai/useSkills";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { agentesComListaPropria } from "@/lib/ai/skills/skills-do-agente";
+import { agentsWithOwnLists } from "@/lib/ai/skills/skills-do-agente";
 import { SkillsClient } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +29,8 @@ export default async function SkillsPage() {
     admin.from("skill_pointers").select("name, version_id").is("organization_id", null),
   ]);
 
-  const orgRows = (orgPointers ?? []).filter(temPonteiroCanonico);
-  const platformRows = (platformPointers ?? []).filter(temPonteiroCanonico);
+  const orgRows = (orgPointers ?? []).filter(hasCanonicalPointer);
+  const platformRows = (platformPointers ?? []).filter(hasCanonicalPointer);
   const versionIds = [...new Set([...orgRows, ...platformRows].map((p) => p.version_id))];
 
   const { data: versionsRaw } =
@@ -50,23 +50,23 @@ export default async function SkillsPage() {
     const v = versionById.get(p.version_id);
     const forked = v?.forked_from_version_id;
     const platform = platformVersionByName.get(p.name);
-    const newVersion = temVersaoNovaNoCatalogo(forked, platform);
+    const newVersion = hasNewCatalogVersion(forked, platform);
     // Comparison (what changed) between the organization's copy and the current catalog version:
     // same rule as GET /api/v1/ai/skills, ready at first paint (SSR).
     const catalogVersion = platform ? versionById.get(platform) : undefined;
-    let comparison: ReturnType<typeof compararSkill> | null = null;
+    let comparison: ReturnType<typeof compareSkill> | null = null;
     if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {
-      const inputOrg: ComparativoEntrada = {
+      const inputOrg: ComparisonInput = {
         description: v.description,
         body: v.body ?? "",
         matcher: v.matcher,
       };
-      const catalogInput: ComparativoEntrada = {
+      const catalogInput: ComparisonInput = {
         description: catalogVersion.description,
         body: catalogVersion.body ?? "",
         matcher: catalogVersion.matcher,
       };
-      comparison = compararSkill(inputOrg, catalogInput);
+      comparison = compareSkill(inputOrg, catalogInput);
     }
     return {
       name: p.name,
@@ -87,7 +87,7 @@ export default async function SkillsPage() {
   const initialState: SkillsState = {
     installed,
     catalog,
-    agentes_com_lista_propria: await agentesComListaPropria(admin, activeOrg.orgId),
+    agentes_com_lista_propria: await agentsWithOwnLists(admin, activeOrg.orgId),
   };
   const language = user.idioma;
 

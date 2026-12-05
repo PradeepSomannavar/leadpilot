@@ -1,29 +1,29 @@
 
 import { z } from "zod";
 
-import { ORIGEM_PADRAO, ORIGENS_DO_JEV } from "./origem";
+import { DEFAULT_SOURCE, JEV_SOURCES } from "./origem";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export const ESTADOS_DA_TAREFA = ["observando", "decidindo", "desligada"] as const;
-export type EstadoDaTarefa = (typeof ESTADOS_DA_TAREFA)[number];
+export const TASK_STATES = ["observando", "decidindo", "desligada"] as const;
+export type TaskState = (typeof TASK_STATES)[number];
 
-export const ESTADOS_QUE_PERGUNTAM = ["observando", "decidindo"] as const satisfies readonly EstadoDaTarefa[];
-export type EstadoQuePergunta = (typeof ESTADOS_QUE_PERGUNTAM)[number];
+export const QUERYING_TASK_STATES = ["observando", "decidindo"] as const satisfies readonly TaskState[];
+export type QueryingTaskState = (typeof QUERYING_TASK_STATES)[number];
 
 
-export const ALCANCES = ["mensagem", "conversa"] as const;
-export type Alcance = (typeof ALCANCES)[number];
+export const SCOPES = ["mensagem", "conversa"] as const;
+export type Scope = (typeof SCOPES)[number];
 
 const storedTaskSchema = z.object({
-  estado: z.enum(ESTADOS_DA_TAREFA),
+  estado: z.enum(TASK_STATES),
   alterado_em: z.string().datetime().optional(),
   alterado_por: z.string().uuid().optional(),
 });
-export type TarefaGravada = z.infer<typeof storedTaskSchema>;
+export type SavedTask = z.infer<typeof storedTaskSchema>;
 
 
-const unreadableTask = (): TarefaGravada => ({ estado: "desligada" });
+const unreadableTask = (): SavedTask => ({ estado: "desligada" });
 const tasksSchema = z.object({
   clima: storedTaskSchema.optional().catch(unreadableTask),
   manipulacao: storedTaskSchema.optional().catch(unreadableTask),
@@ -36,10 +36,10 @@ const tasksSchema = z.object({
   afirmacao_de_fato: storedTaskSchema.optional().catch(unreadableTask),
 });
 
-export const idDaTarefaSchema = tasksSchema.keyof();
-export type IdDaTarefa = z.infer<typeof idDaTarefaSchema>;
+export const taskIdSchema = tasksSchema.keyof();
+export type TaskId = z.infer<typeof taskIdSchema>;
 
-export const configDoJevSchema = z
+export const jevConfigSchema = z
   .object({
     ligado: z.boolean().default(false),
 
@@ -47,13 +47,13 @@ export const configDoJevSchema = z
 
     modo_roteador: z.enum(["comparacao", "sob_demanda"]).default("comparacao"),
 
-    origem: z.enum(ORIGENS_DO_JEV).default(ORIGEM_PADRAO),
+    origem: z.enum(JEV_SOURCES).default(DEFAULT_SOURCE),
 
     aceite: z
       .object({
         em: z.string().datetime(),
         por: z.string().uuid(),
-        alcance: z.enum(ALCANCES).optional(),
+        alcance: z.enum(SCOPES).optional(),
         versao: z.number().int().positive().optional(),
       })
       .nullable()
@@ -67,60 +67,60 @@ export const configDoJevSchema = z
     message: "turning Jev on requires the administrator's acceptance",
   });
 
-export type ConfigDoJev = z.infer<typeof configDoJevSchema>;
+export type JevConfig = z.infer<typeof jevConfigSchema>;
 
-const DISABLED: ConfigDoJev = {
+const DISABLED: JevConfig = {
   ligado: false,
   modo: "observacao",
   modo_roteador: "comparacao",
-  origem: ORIGEM_PADRAO,
+  origem: DEFAULT_SOURCE,
   aceite: null,
 };
 
-export function lerConfigDoJev(settings: unknown): ConfigDoJev {
+export function readJevConfig(settings: unknown): JevConfig {
   const jev =
     settings !== null && typeof settings === "object"
       ? (settings as Record<string, unknown>).jev
       : undefined;
-  const readValue = configDoJevSchema.safeParse(jev ?? {});
+  const readValue = jevConfigSchema.safeParse(jev ?? {});
   return readValue.success ? readValue.data : { ...DISABLED };
 }
 
-export type ResultadoDeGravarConfig =
-  | { ok: true; config: ConfigDoJev }
+export type SaveConfigResult =
+  | { ok: true; config: JevConfig }
   | { ok: false; motivo: "leitura_falhou" | "config_invalida" | "escrita_recusada" };
 
-export type MudancaDaConfig = Partial<Pick<ConfigDoJev, "ligado" | "modo" | "modo_roteador" | "origem" | "aceite">> & {
+export type ConfigChange = Partial<Pick<JevConfig, "ligado" | "modo" | "modo_roteador" | "origem" | "aceite">> & {
 
-  tarefas?: Partial<Record<IdDaTarefa, EstadoDaTarefa>>;
+  tarefas?: Partial<Record<TaskId, TaskState>>;
 };
 
-export interface PedidoDeGravarConfig {
+export interface SaveConfigRequest {
   admin: ReturnType<typeof createAdminClient>;
   /** Resolvido da SESSÃO por quem chama — nunca do corpo da requisição. */
   orgId: string;
   actorUserId: string;
-  mudanca: MudancaDaConfig;
+  mudanca: ConfigChange;
   agora?: Date;
 }
 
 const STATE_MODE = { observando: "observacao", decidindo: "decide" } as const;
 
-export const ESTADO_DO_MODO = { observacao: "observando", decide: "decidindo" } as const;
+export const STATE_BY_MODE = { observacao: "observando", decide: "decidindo" } as const;
 
 
-export function mesclar(
-  current: ConfigDoJev,
-  change: MudancaDaConfig,
+export function merge(
+  current: JevConfig,
+  change: ConfigChange,
   stamp: { em: string; por: string },
 ): unknown {
   const { tarefas: requestedTasks, ...rest } = change;
-  const requestedItems: Partial<Record<IdDaTarefa, EstadoDaTarefa>> = { ...requestedTasks };
-  if (requestedItems.clima === undefined && change.modo !== undefined) requestedItems.clima = ESTADO_DO_MODO[change.modo];
+  const requestedItems: Partial<Record<TaskId, TaskState>> = { ...requestedTasks };
+  if (requestedItems.clima === undefined && change.modo !== undefined) requestedItems.clima = STATE_BY_MODE[change.modo];
   const sentiment = requestedItems.clima;
 
-  const tasks: Partial<Record<IdDaTarefa, TarefaGravada>> = { ...current.tarefas };
-  for (const id of idDaTarefaSchema.options) {
+  const tasks: Partial<Record<TaskId, SavedTask>> = { ...current.tarefas };
+  for (const id of taskIdSchema.options) {
     const state = requestedItems[id];
     if (state !== undefined) tasks[id] = { estado: state, alterado_em: stamp.em, alterado_por: stamp.por };
   }
@@ -140,12 +140,12 @@ function otherVersionTasks(settings: Record<string, unknown>): Record<string, un
   const jev = settings.jev;
   const tasks = jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
   if (tasks === null || typeof tasks !== "object" || Array.isArray(tasks)) return {};
-  const knownItems: readonly string[] = idDaTarefaSchema.options;
+  const knownItems: readonly string[] = taskIdSchema.options;
   return Object.fromEntries(Object.entries(tasks).filter(([id]) => !knownItems.includes(id)));
 }
 
 
-export async function gravarConfigDoJev(p: PedidoDeGravarConfig): Promise<ResultadoDeGravarConfig> {
+export async function saveJevConfig(p: SaveConfigRequest): Promise<SaveConfigResult> {
   const { data: org, error: readErr } = await p.admin
     .from("organizations")
     .select("settings")
@@ -154,8 +154,8 @@ export async function gravarConfigDoJev(p: PedidoDeGravarConfig): Promise<Result
   if (readErr || !org) return { ok: false, motivo: "leitura_falhou" };
 
   const currentSettings = (org.settings ?? {}) as Record<string, unknown>;
-  const nextValue = configDoJevSchema.safeParse(
-    mesclar(lerConfigDoJev(currentSettings), p.mudanca, {
+  const nextValue = jevConfigSchema.safeParse(
+    merge(readJevConfig(currentSettings), p.mudanca, {
       em: (p.agora ?? new Date()).toISOString(),
       por: p.actorUserId,
     }),

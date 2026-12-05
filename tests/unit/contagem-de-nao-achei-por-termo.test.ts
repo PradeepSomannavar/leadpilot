@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { termosSemResultado, type LinhaDeTermo } from "@/lib/ai/agents/uso-de-capacidades";
+import { termsWithoutResults, type TermRow } from "@/lib/ai/agents/uso-de-capacidades";
 
 const ROOT = join(__dirname, "..", "..", "supabase");
 const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");
@@ -68,14 +68,14 @@ describe("today the count only aggregates by tool; then distinguish the term (#4
 });
 
 
-function row(over: Partial<LinhaDeTermo> = {}): LinhaDeTermo {
+function row(over: Partial<TermRow> = {}): TermRow {
   return { tool_name: "crm_search_products", termo: "iphone", total: 3, falhas: 3, ultima_vez: null, ...over };
 }
 
 describe("termsNoResult: the list of what they didn't find", () => {
   it("only terms that failed are included — a term you always think is success", () => {
     const rows = [row({ termo: "iphone" }), row({ termo: "capa", total: 5, falhas: 0 })];
-    const list = termosSemResultado(rows);
+    const list = termsWithoutResults(rows);
     expect(list.map((t) => t.termo)).toEqual(["iphone"]);
   });
 
@@ -85,19 +85,19 @@ describe("termsNoResult: the list of what they didn't find", () => {
       row({ termo: "iphone 15 pro 512", total: 3, falhas: 3 }),
       row({ termo: "fone", total: 4, falhas: 2 }),
     ];
-    const list = termosSemResultado(rows);
+    const list = termsWithoutResults(rows);
 
 
     expect(list.map((t) => t.termo)).toEqual(["iphone 15 pro 512", "fone", "iphone"]);
   });
 
   it("carries the failure rate, which separates 'hard term' from 'term that doesn't exist'", () => {
-    const [only] = termosSemResultado([row({ total: 4, falhas: 3 })]);
+    const [only] = termsWithoutResults([row({ total: 4, falhas: 3 })]);
     expect(only?.taxa_de_falha).toBeCloseTo(0.75);
   });
 
   it("empty list when no one failed", () => {
-    expect(termosSemResultado([row({ total: 5, falhas: 0 })])).toEqual([]);
-    expect(termosSemResultado([])).toEqual([]);
+    expect(termsWithoutResults([row({ total: 5, falhas: 0 })])).toEqual([]);
+    expect(termsWithoutResults([])).toEqual([]);
   });
 });

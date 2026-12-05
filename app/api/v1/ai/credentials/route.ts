@@ -6,9 +6,9 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { guardarCredencial, MENSAGEM_ASSINATURA_SO_PELO_LOGIN } from "@/lib/ai/credenciais/guardar";
-import { IDS_COM_CHAVE } from "@/lib/ai/pontos/provedores";
-import { IDS_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credenciais/guardar";
+import { IDS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
+import { SERVICE_IDS } from "@/lib/ai/pontos/provedores-de-servico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -21,7 +21,7 @@ const SAFE_COLUMNS =
 const createSchema = z.object({
   // Derived from `lib/ai/pontos/provedores.ts`, the single list since migration
   // 0127.
-  provider: z.enum([...IDS_COM_CHAVE, ...IDS_DE_SERVICO]),
+  provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
   label: z.string().trim().min(1).max(80),
   api_key: z.string().trim().min(8).max(2048),
   /**
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The core — encrypt, save, audit and validate in the background — lives in
   // `lib/ai/credenciais/guardar.ts` because the wizard needs exactly the same …
-  const stored = await guardarCredencial({
+  const stored = await saveCredential({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
     if (stored.motivo === "assinatura_so_pelo_login") {
-      return fail("validation_failed", t(MENSAGEM_ASSINATURA_SO_PELO_LOGIN), 422, { requestId });
+      return fail("validation_failed", t(SUBSCRIPTION_LOGIN_ONLY_MESSAGE), 422, { requestId });
     }
     return fail("internal_error", "Error creating credential.", 500, { requestId });
   }

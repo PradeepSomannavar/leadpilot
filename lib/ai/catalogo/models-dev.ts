@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import type { LinhaDeCatalogo } from "./openrouter";
+import type { CatalogRow } from "./openrouter";
 
-export const FONTE_MODELS_DEV = "models.dev";
+export const MODELS_DEV_SOURCE = "models.dev";
 
 const model = z.object({
   id: z.string().regex(/^[a-zA-Z0-9._-]+$/),
@@ -26,10 +26,10 @@ const provider = z.object({ models: z.record(z.string(), model) });
 const catalog = z.object({ openai: provider, anthropic: provider });
 
 
-export function traduzirCatalogoNativo(response: unknown): LinhaDeCatalogo[] {
+export function translateNativeCatalog(response: unknown): CatalogRow[] {
   const validated = catalog.parse(response);
   return Object.entries(validated).flatMap(([provider, data]) =>
-    Object.entries(data.models).flatMap(([id, m]): LinhaDeCatalogo[] => {
+    Object.entries(data.models).flatMap(([id, m]): CatalogRow[] => {
       if (id !== m.id) throw new Error("catalogo_nativo_id_divergente");
       if (
         m.status === "deprecated" ||
@@ -52,7 +52,7 @@ export function traduzirCatalogoNativo(response: unknown): LinhaDeCatalogo[] {
             m.cost?.output === undefined ? null : Math.ceil(m.cost.output * 100),
           supports_tools: m.tool_call,
           supports_vision: m.modalities.input.includes("image"),
-          source: FONTE_MODELS_DEV,
+          source: MODELS_DEV_SOURCE,
         },
       ];
     }),
@@ -60,11 +60,11 @@ export function traduzirCatalogoNativo(response: unknown): LinhaDeCatalogo[] {
 }
 
 
-export async function sincronizarModelosNativos(
+export async function syncNativeModels(
   admin: ReturnType<typeof createAdminClient>,
   searchFor: () => Promise<unknown> = fetchNativeCatalog,
 ) {
-  const rows = traduzirCatalogoNativo(await searchFor());
+  const rows = translateNativeCatalog(await searchFor());
   if (
     !["openai", "anthropic"].every((provider) =>
       rows.some((row) => row.provider === provider),
@@ -81,7 +81,7 @@ export async function sincronizarModelosNativos(
     )
     .select("provider,model_id");
   if (error) throw new Error(`catalogo_nativo_gravacao_falhou: ${error.message}`);
-  return { fonte: FONTE_MODELS_DEV, recebidos: rows.length, gravados: data?.length ?? 0 };
+  return { fonte: MODELS_DEV_SOURCE, recebidos: rows.length, gravados: data?.length ?? 0 };
 }
 
 async function fetchNativeCatalog(): Promise<unknown> {

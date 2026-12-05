@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { registrarFollowupDoJev, type EscolhaDoJev } from "@/lib/ai/decisao/followup";
+import { recordJevFollowup, type JevChoice } from "@/lib/ai/decisao/followup";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -41,7 +41,7 @@ async function scenario() {
   return { org, contato: contact, jobDoPasso: await job(), jobDeOutroPasso: await job() };
 }
 
-function choice(classValue: string, messageId: string): EscolhaDoJev {
+function choice(classValue: string, messageId: string): JevChoice {
   return {
     estado: "observando",
     classe: classValue,
@@ -78,13 +78,13 @@ describe("Jev's date in response to follow-up", () => {
     const entry = (jobId: string) => ({ organizationId: c.org, contactId: c.contato, jobId, conversationId: null });
 
 
-    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("não quer", message), null);
+    await recordJevFollowup(pool, entry(c.jobDoPasso), choice("não quer", message), null);
     expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: null, concordou: null },
     ]);
 
 
-    await registrarFollowupDoJev(pool, entry(c.jobDeOutroPasso), choice("respondeu", message), "respondeu");
+    await recordJevFollowup(pool, entry(c.jobDeOutroPasso), choice("respondeu", message), "respondeu");
     expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: null, concordou: null },
     ]);
@@ -92,13 +92,13 @@ describe("Jev's date in response to follow-up", () => {
     expect(await costs(c.org)).toBe(2);
 
 
-    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("quer", message), "quer");
+    await recordJevFollowup(pool, entry(c.jobDoPasso), choice("quer", message), "quer");
     expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: "quer", concordou: false },
     ]);
 
 
-    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("quer", message), "não quer");
+    await recordJevFollowup(pool, entry(c.jobDoPasso), choice("quer", message), "não quer");
     expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: "quer", concordou: false },
     ]);

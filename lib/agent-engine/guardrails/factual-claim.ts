@@ -1,5 +1,5 @@
 
-import type { Resposta } from "@/lib/ai/decisao/cliente";
+import type { Answer } from "@/lib/ai/decisao/cliente";
 
 
 export const CLAIM_THRESHOLD = 0.7;
@@ -86,7 +86,7 @@ export function sentencesToCheck(candidate: string): string[] {
 
 
 
-function probability(response: Resposta | undefined): number | null {
+function probability(response: Answer | undefined): number | null {
   if (response === undefined || response.tipo !== "noul") return null;
   return Number.isFinite(response.noul) ? response.noul : null;
 }
@@ -213,7 +213,7 @@ export function hasNumericBasis(phrase: string, evidence: string): boolean {
 
 export function decideClaims(
   phrases: readonly string[],
-  responses: Readonly<Record<string, Resposta>>,
+  responses: Readonly<Record<string, Answer>>,
   evidence?: string,
 ): CalculationResult {
   let worst: ClaimVerdict = "passa";

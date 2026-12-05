@@ -6,7 +6,7 @@ import { applyBudget, LlmBudgetExceededError, type CallTrace } from '../edge/llm
 import { chaveDeOrcamentoDaInstalacao } from '@/lib/instalacao/comportamento';
 import { logger } from '@/lib/logger';
 import type { ChannelCapabilities } from '@/lib/channels/types';
-import { formatoDaVozParaCanal, type FormatoDaVoz } from '@/lib/ai/voz/formato';
+import { voiceFormatForChannel, type VoiceFormat } from '@/lib/ai/voz/formato';
 import { readAudioRequest } from './pedido-de-audio';
 
 export type VoiceReplyPolicy = 'nunca' | 'espelhar' | 'sempre' | 'quando_pede';
@@ -39,7 +39,7 @@ export interface ResolvedTurnVoice {
   voiceId: string;
   modelId?: string;
 
-  formato: FormatoDaVoz;
+  formato: VoiceFormat;
 }
 
 
@@ -87,7 +87,7 @@ export async function resolveTurnVoice(
 ): Promise<ResolvedTurnVoice | null> {
   if (!input.vozEnabled) return null;
 
-  const format = formatoDaVozParaCanal(input.voiceNote);
+  const format = voiceFormatForChannel(input.voiceNote);
   if (format === null) return null;
   const textsFromConversation =
     input.inboundTexts ?? (input.inboundText === undefined ? [] : [input.inboundText]);

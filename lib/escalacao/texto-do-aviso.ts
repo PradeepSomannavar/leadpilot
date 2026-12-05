@@ -1,5 +1,5 @@
 
-import { tipoDeCasoLabel } from "@/lib/ai/case-copy";
+import { caseTypeLabel } from "@/lib/ai/case-copy";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -47,7 +47,7 @@ export function montarAvisoDeCaso(notice: AvisoDeCaso): string {
 
   const rows: string[] = [`🔔 ${notice.marca}: ${t(notice.atualizacao ? "case update waiting for you" : "new case waiting for you")}`, ""];
 
-  rows.push(`${t("Type")}: ${t(tipoDeCasoLabel(notice.kind ?? "outro"))}`);
+  rows.push(`${t("Type")}: ${t(caseTypeLabel(notice.kind ?? "outro"))}`);
 
 
 

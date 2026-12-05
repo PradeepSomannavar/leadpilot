@@ -2,15 +2,15 @@
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { parseDialablePhone } from "@/lib/messaging/contact-card";
 
-import { AI_GATE_PRE_GO_LIVE, type AiAccessMode, numeroPodeTestar } from "./pre-go-live";
+import { AI_GATE_PRE_GO_LIVE, type AiAccessMode, canNumberTest } from "./pre-go-live";
 
 
-export interface AcessoDaAiDoCanal {
+export interface ChannelAiAccess {
   mode: AiAccessMode | null;
   testNumbersCount: number | null;
 }
 
-export type AvisoDoModoDeTeste =
+export type TestModeNotice =
 
   | { tipo: "nenhum" }
   /** Modo de teste sem NINGUÉM autorizado: a IA não responde a ninguém. */
@@ -32,13 +32,13 @@ function comparableNumber(raw: string | null | undefined): string | null {
 }
 
 
-export function canalEmModoDeTeste(access: AcessoDaAiDoCanal | null): boolean {
+export function isChannelInTestMode(access: ChannelAiAccess | null): boolean {
   return access !== null && access.mode === AI_GATE_PRE_GO_LIVE;
 }
 
 
-export function decidirAvisoDoModoDeTeste(input: {
-  acesso: AcessoDaAiDoCanal | null;
+export function decideTestModeNotice(input: {
+  acesso: ChannelAiAccess | null;
   /**
    * Os números autorizados, quando a tela TEM permissão para lê-los. Ausente ou
    * `null` = não lidos — aí não se afirma que o número está fora da lista.
@@ -46,7 +46,7 @@ export function decidirAvisoDoModoDeTeste(input: {
   numerosDeTeste?: readonly string[] | null;
 
   numeroEmTeste?: string | null;
-}): AvisoDoModoDeTeste {
+}): TestModeNotice {
   const access = input.acesso;
   if (!access || access.mode === null || access.testNumbersCount === null) {
     return { tipo: "nenhum" };
@@ -63,7 +63,7 @@ export function decidirAvisoDoModoDeTeste(input: {
   const authorized = input.numerosDeTeste;
   if (!authorized || authorized.length === 0) return { tipo: "nenhum" };
 
-  return numeroPodeTestar(number, authorized)
+  return canNumberTest(number, authorized)
     ? { tipo: "nenhum" }
     : { tipo: "numero_fora_da_lista", numero: number };
 }

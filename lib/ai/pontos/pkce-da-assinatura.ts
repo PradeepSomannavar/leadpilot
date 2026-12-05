@@ -1,18 +1,18 @@
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-export const CLIENTE_DINAMICO_SIWC = "dynamic_agent_client";
-export const RECURSO_SIWC = "https://api.openai.com/v1";
-export const ENDPOINT_DE_AUTORIZACAO = "https://auth.openai.com/api/accounts/authorize";
-export const ENDPOINT_DE_TOKEN = "https://auth.openai.com/api/accounts/oauth/token";
-export const ENDPOINT_DE_JWKS = "https://auth.openai.com/.well-known/jwks.json";
-export const REDIRECT_URI_SIWC = "http://127.0.0.1:1455/auth/callback";
-export const ESCOPO_SIWC = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
-export const NOME_DO_CLIENTE_SIWC = "DeskcommCRM";
-export const CHAVE_DO_HOST_SIWC = "OPENAI_SIWC_EXT_AGENT_HOST_ID";
+export const SIWC_DYNAMIC_CLIENT = "dynamic_agent_client";
+export const SIWC_RESOURCE = "https://api.openai.com/v1";
+export const AUTHORIZATION_ENDPOINT = "https://auth.openai.com/api/accounts/authorize";
+export const TOKEN_ENDPOINT = "https://auth.openai.com/api/accounts/oauth/token";
+export const JWKS_ENDPOINT = "https://auth.openai.com/.well-known/jwks.json";
+export const SIWC_REDIRECT_URI = "http://127.0.0.1:1455/auth/callback";
+export const SIWC_SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
+export const SIWC_CLIENT_NAME = "DeskcommCRM";
+export const SIWC_HOST_KEY = "OPENAI_SIWC_EXT_AGENT_HOST_ID";
 
 
-export interface TokensDoCodex {
+export interface CodexTokens {
   access_token: string;
   refresh_token: string;
   client_id?: string;
@@ -28,22 +28,22 @@ export interface TokensDoCodex {
   proxima_renovacao_em?: number | null;
 }
 
-export type FetchDeToken = (url: string, init?: RequestInit) => Promise<Response>;
-const platformFetch: FetchDeToken = (url, init) => fetch(url, init);
+export type TokenFetch = (url: string, init?: RequestInit) => Promise<Response>;
+const platformFetch: TokenFetch = (url, init) => fetch(url, init);
 
-export interface SessaoPkce {
+export interface PkceSession {
   codeVerifier: string;
   estado: string;
   nonce: string;
   url: string;
 }
 
-export function gerarNonceSiwc(): string {
+export function generateSiwcNonce(): string {
   return randomBytes(24).toString("base64url");
 }
 
 
-export function gerarCodeVerifier(): string {
+export function generateCodeVerifier(): string {
   return randomBytes(48).toString("base64url");
 }
 
@@ -51,16 +51,16 @@ export function codeChallengeS256(codeVerifier: string): string {
   return createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
 }
 
-export function criarSessaoPkce(
+export function createPkceSession(
   state: string,
   options: { nonce: string; clientId?: string; extAgentHostId: string },
-): SessaoPkce {
-  const codeVerifier = gerarCodeVerifier();
+): PkceSession {
+  const codeVerifier = generateCodeVerifier();
   return {
     codeVerifier,
     estado: state,
     nonce: options.nonce,
-    url: montarUrlDeAutorizacao({
+    url: buildAuthorizationUrl({
       codeChallenge: codeChallengeS256(codeVerifier),
       estado: state,
       nonce: options.nonce,
@@ -70,7 +70,7 @@ export function criarSessaoPkce(
   };
 }
 
-export function montarUrlDeAutorizacao(input: {
+export function buildAuthorizationUrl(input: {
   codeChallenge: string;
   estado: string;
   nonce: string;
@@ -78,29 +78,29 @@ export function montarUrlDeAutorizacao(input: {
   extAgentHostId: string;
   redirectUri?: string;
 }): string {
-  const clientId = input.clientId ?? CLIENTE_DINAMICO_SIWC;
+  const clientId = input.clientId ?? SIWC_DYNAMIC_CLIENT;
   const parameters = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
-    redirect_uri: input.redirectUri ?? REDIRECT_URI_SIWC,
-    scope: ESCOPO_SIWC,
-    resource: RECURSO_SIWC,
+    redirect_uri: input.redirectUri ?? SIWC_REDIRECT_URI,
+    scope: SIWC_SCOPE,
+    resource: SIWC_RESOURCE,
     nonce: input.nonce,
     ext_agent_host_id: input.extAgentHostId,
     code_challenge: input.codeChallenge,
     code_challenge_method: "S256",
     state: input.estado,
   });
-  if (!input.clientId) parameters.set("agent_name_hint", NOME_DO_CLIENTE_SIWC);
-  return `${ENDPOINT_DE_AUTORIZACAO}?${parameters.toString()}`;
+  if (!input.clientId) parameters.set("agent_name_hint", SIWC_CLIENT_NAME);
+  return `${AUTHORIZATION_ENDPOINT}?${parameters.toString()}`;
 }
 
 
-export function novoHostIdSiwc(): string {
+export function newSiwcHostId(): string {
   return `urn:uuid:${randomUUID()}`;
 }
 
-export function lerRetornoColado(
+export function readPastedCallback(
   text: string,
 ): { code: string; state: string; clientId?: string; error?: string } | null {
   const cleaned = text.trim();
@@ -122,11 +122,11 @@ export function lerRetornoColado(
   };
 }
 
-export type MotivoDeFalhaDeToken = "refresh_token_revoked" | "recusado" | "rede";
+export type TokenFailureReason = "refresh_token_revoked" | "recusado" | "rede";
 
-export class ErroDeToken extends Error {
+export class TokenError extends Error {
   constructor(
-    readonly motivo: MotivoDeFalhaDeToken,
+    readonly motivo: TokenFailureReason,
     readonly status: number | null,
     detail?: string,
   ) {
@@ -135,7 +135,7 @@ export class ErroDeToken extends Error {
   }
 }
 
-export function classificarFalhaDeToken(status: number | null, body: unknown): MotivoDeFalhaDeToken {
+export function classifyTokenFailure(status: number | null, body: unknown): TokenFailureReason {
   if (status === null) return "rede";
   const error = (body as { error?: unknown; error_description?: unknown } | null) ?? {};
   const text = `${String(error.error ?? "")} ${String(error.error_description ?? "")}`.toLowerCase();
@@ -145,18 +145,18 @@ export function classificarFalhaDeToken(status: number | null, body: unknown): M
 
 async function replace(input: {
   corpo: Record<string, string>;
-  fetchImpl: FetchDeToken;
-}): Promise<TokensDoCodex> {
+  fetchImpl: TokenFetch;
+}): Promise<CodexTokens> {
   let response: Response;
   try {
-    response = await input.fetchImpl(ENDPOINT_DE_TOKEN, {
+    response = await input.fetchImpl(TOKEN_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(input.corpo).toString(),
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
-    throw new ErroDeToken("rede", null, error instanceof Error ? error.message : String(error));
+    throw new TokenError("rede", null, error instanceof Error ? error.message : String(error));
   }
 
   let body: unknown = null;
@@ -178,8 +178,8 @@ async function replace(input: {
     typeof data?.access_token !== "string" ||
     typeof data.refresh_token !== "string"
   ) {
-    throw new ErroDeToken(
-      classificarFalhaDeToken(response.ok ? 400 : response.status, body),
+    throw new TokenError(
+      classifyTokenFailure(response.ok ? 400 : response.status, body),
       response.status,
     );
   }
@@ -194,38 +194,38 @@ async function replace(input: {
   };
 }
 
-export function trocarCodigoPorTokens(input: {
+export function exchangeCodeForTokens(input: {
   code: string;
   codeVerifier: string;
   clientId: string;
   redirectUri?: string;
-  fetchImpl?: FetchDeToken;
-}): Promise<TokensDoCodex> {
+  fetchImpl?: TokenFetch;
+}): Promise<CodexTokens> {
   return replace({
     fetchImpl: input.fetchImpl ?? platformFetch,
     corpo: {
       grant_type: "authorization_code",
       code: input.code,
-      redirect_uri: input.redirectUri ?? REDIRECT_URI_SIWC,
+      redirect_uri: input.redirectUri ?? SIWC_REDIRECT_URI,
       client_id: input.clientId,
       code_verifier: input.codeVerifier,
-      resource: RECURSO_SIWC,
+      resource: SIWC_RESOURCE,
     },
   });
 }
 
-export function renovarPorRefreshToken(input: {
+export function renewWithRefreshToken(input: {
   refreshToken: string;
   clientId: string;
-  fetchImpl?: FetchDeToken;
-}): Promise<TokensDoCodex> {
+  fetchImpl?: TokenFetch;
+}): Promise<CodexTokens> {
   return replace({
     fetchImpl: input.fetchImpl ?? platformFetch,
     corpo: {
       grant_type: "refresh_token",
       refresh_token: input.refreshToken,
       client_id: input.clientId,
-      resource: RECURSO_SIWC,
+      resource: SIWC_RESOURCE,
     },
   });
 }

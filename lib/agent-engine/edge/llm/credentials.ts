@@ -4,10 +4,10 @@
  */
 import type pg from 'pg';
 
-import { lerLoginCodexRenovandoSeProxima } from '@/lib/ai/credenciais/login-codex';
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from '@/lib/ai/pontos/reserva-da-assinatura';
-import type { TokensDoCodex } from '@/lib/ai/pontos/pkce-da-assinatura';
+import { readCodexLoginRenewingIfDue } from '@/lib/ai/credenciais/login-codex';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/pontos/reserva-da-assinatura';
+import type { CodexTokens } from '@/lib/ai/pontos/pkce-da-assinatura';
 import { z } from 'zod';
 
 import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';
@@ -213,10 +213,10 @@ export async function resolveOrgLlmConfig(
         };
 
 
-  if (provider === PROVEDOR_POR_ASSINATURA) {
-    let tokens: TokensDoCodex | null = null;
+  if (provider === SUBSCRIPTION_PROVIDER) {
+    let tokens: CodexTokens | null = null;
     try {
-      tokens = await lerLoginCodexRenovandoSeProxima({ admin: createAdminClient(), orgId: organizationId });
+      tokens = await readCodexLoginRenewingIfDue({ admin: createAdminClient(), orgId: organizationId });
     } catch {
 
 
@@ -237,7 +237,7 @@ export async function resolveOrgLlmConfig(
     }
     return resolveOrgLlmConfig(db, cfg, organizationId, {
       ...override,
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provider: SUBSCRIPTION_FALLBACK_PROVIDER,
 
 
       credentialId: null,
@@ -258,7 +258,7 @@ export async function resolveOrgLlmConfig(
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and id = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
+           and provider <> '${SUBSCRIPTION_PROVIDER}'
            and is_active and validated_at is not null
          limit 1`,
         [organizationId, override.credentialId],
@@ -273,7 +273,7 @@ export async function resolveOrgLlmConfig(
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and provider = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
+           and provider <> '${SUBSCRIPTION_PROVIDER}'
            and is_active and validated_at is not null
          order by created_at desc
          limit 1`,
@@ -341,7 +341,7 @@ export async function hasFallbackKey(
 ): Promise<boolean> {
   try {
     const fallback = await resolveOrgLlmConfig(db, cfg, organizationId, {
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provider: SUBSCRIPTION_FALLBACK_PROVIDER,
       credentialId: null,
     });
     return fallback.apiKey.length > 0;

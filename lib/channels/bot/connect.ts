@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 import { CHANNEL_PROVIDER_TELEGRAM } from "../capabilities";
@@ -141,7 +141,7 @@ export async function saveBotSession(
 
   const { data, error } = await admin
     .from("channel_sessions")
-    .insert({ ...rowLocal, metadata: metadataInicialDoCanal() })
+    .insert({ ...rowLocal, metadata: initialChannelMetadata() })
     .select("id")
     .maybeSingle();
   return {

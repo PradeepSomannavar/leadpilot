@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PACOTE_PADRAO_DO_ONBOARDING } from "@/lib/ai/agents/capacidades-padrao";
+import { DEFAULT_ONBOARDING_PACKAGE } from "@/lib/ai/agents/capacidades-padrao";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
 import {
   TETO_TOOLS_POR_AGENTE,
@@ -59,13 +59,13 @@ describe("call package reserve the place of your own reviews", () => {
   });
 
   it("from the agent born today, SOME other package still fits", () => {
-    const doOnboarding = ligarPacote([], CATALOG as never, PACOTE_PADRAO_DO_ONBOARDING as never);
+    const doOnboarding = ligarPacote([], CATALOG as never, DEFAULT_ONBOARDING_PACKAGE as never);
 
 
     expect(doOnboarding.length, "o agente novo não nasce com capacidade nenhuma").toBeGreaterThan(5);
 
     const other = [...new Set(CATALOG.flatMap((c) => c.pacotes as string[]))].filter(
-      (p) => p !== PACOTE_PADRAO_DO_ONBOARDING,
+      (p) => p !== DEFAULT_ONBOARDING_PACKAGE,
     );
     const exigencias = other.map((p) => ({
       pacote: p,

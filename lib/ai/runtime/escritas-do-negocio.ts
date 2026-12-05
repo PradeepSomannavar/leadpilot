@@ -2,9 +2,9 @@ import type { McpToolDefinition } from "@/lib/mcp/types";
 import { EPHEMERAL_TOKEN_TTL_SEC } from "@/lib/ai/runtime/prazo-do-token-mcp";
 
 
-export const PRAZO_ESCRITA_NEGOCIO_MS = EPHEMERAL_TOKEN_TTL_SEC * 1000;
+export const DEAL_WRITE_TIMEOUT_MS = EPHEMERAL_TOKEN_TTL_SEC * 1000;
 
-export class EscritaDoNegocioSemDesfechoError extends Error {
+export class UnresolvedDealWriteError extends Error {
   constructor() {
     super("lead_write_outcome_unknown");
   }
@@ -27,7 +27,7 @@ function preservePending(key: string, end: Promise<void>) {
 }
 
 
-export function chaveDaEscritaDoNegocio(
+export function dealWriteKey(
   organizationId: string,
   def: Pick<McpToolDefinition, "category" | "name">,
   args: Record<string, unknown>,
@@ -45,7 +45,7 @@ export function chaveDaEscritaDoNegocio(
 }
 
 
-export function criarFilaDeEscritasDoNegocio() {
+export function createDealWriteQueue() {
   type Queue = {
     fim: Promise<void>;
     bloqueada: boolean;
@@ -55,7 +55,7 @@ export function criarFilaDeEscritasDoNegocio() {
   const pendingItems = new Map<string, Queue>();
   return async function executar<T>(key: string | null, operation: () => Promise<T>): Promise<T> {
     if (key === null) return operation();
-    if (withoutOutcome.has(key)) throw new EscritaDoNegocioSemDesfechoError();
+    if (withoutOutcome.has(key)) throw new UnresolvedDealWriteError();
     let queue = pendingItems.get(key);
     if (!queue) {
       let refuse!: (error: Error) => void;
@@ -64,11 +64,11 @@ export function criarFilaDeEscritasDoNegocio() {
       pendingItems.set(key, queue);
     }
     const state = queue;
-    if (state.bloqueada) throw new EscritaDoNegocioSemDesfechoError();
+    if (state.bloqueada) throw new UnresolvedDealWriteError();
     const result = state.fim.then(() => {
       // A espera não é permissão para agir após o prazo ou uma pendência de outro turno.
       if (state.bloqueada || withoutOutcome.has(key)) {
-        throw new EscritaDoNegocioSemDesfechoError();
+        throw new UnresolvedDealWriteError();
       }
       return operation();
     });
@@ -85,8 +85,8 @@ export function criarFilaDeEscritasDoNegocio() {
     const deadline = setTimeout(() => {
       state.bloqueada = true;
       preservePending(key, state.fim);
-      state.recusar(new EscritaDoNegocioSemDesfechoError());
-    }, PRAZO_ESCRITA_NEGOCIO_MS);
+      state.recusar(new UnresolvedDealWriteError());
+    }, DEAL_WRITE_TIMEOUT_MS);
     try {
       return await Promise.race([result, state.recusa]);
     } finally {

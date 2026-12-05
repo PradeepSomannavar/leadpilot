@@ -1,10 +1,10 @@
 
-import { PROVEDORES } from "./provedores";
+import { CONVERSATION_PROVIDERS } from "./provedores";
 import type { DecisaoDeTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
-import { PONTO_POR_ID, type PontoDeIa } from "./registro";
+import { POINT_BY_ID, type AiPoint } from "./registro";
 
 
-export type OrigemDaEscolha =
+export type ChoiceSource =
   | "fixo_do_produto"
   | "agente_publicado"
   | "binding"
@@ -52,7 +52,7 @@ export type OrigemDaEscolha =
   /** Observação: a IA de sempre falhou, e a nota do Jev, já medida, decidiu. */
   | "jev_cobriu";
 
-export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
+export const SOURCE_EXPLANATION: Record<ChoiceSource, string> = {
   agente_publicado: "Set in the agent's published version.",
   binding: "Chosen by you in the providers panel.",
   variavel_de_ambiente: "Set in an environment variable on the installation.",
@@ -82,7 +82,7 @@ export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
 };
 
 
-export interface LinhaDeBinding {
+export interface BindingRow {
   purpose: string;
   provider: string;
   credential_id: string | null;
@@ -92,63 +92,63 @@ export interface LinhaDeBinding {
 }
 
 
-export interface AgentePublicado {
+export interface PublishedAgent {
   provider: string;
   credentialId: string | null;
   model: string | undefined;
 }
 
 
-export interface PadraoDaOrganizacao {
+export interface OrganizationDefault {
   provider: string;
   defaultModel: string | null;
 }
 
-export interface EntradaDaDecisao {
+export interface DecisionInput {
   pontoId: string;
-  binding: LinhaDeBinding | null;
-  agentePublicado: AgentePublicado | null;
+  binding: BindingRow | null;
+  agentePublicado: PublishedAgent | null;
 
   modeloDeAmbiente: string | undefined;
-  padraoDaOrganizacao: PadraoDaOrganizacao;
+  padraoDaOrganizacao: OrganizationDefault;
 
   economicoDoProvedor?: (provider: string, currentModel: string | null) => string | null;
 
   transcricao?: DecisaoDeTranscricao | null;
 }
 
-export interface DecisaoDeBinding {
+export interface BindingDecision {
   provider: string;
   modelId: string | null;
   credentialId: string | null;
   baseUrl: string | null;
-  origem: OrigemDaEscolha;
+  origem: ChoiceSource;
 
   motivo?: string;
 
   avisos: string[];
 
-  reserva?: { modelId: string; origem: OrigemDaEscolha };
+  reserva?: { modelId: string; origem: ChoiceSource };
 }
 
 
-export const PONTOS_DO_AGENTE_PUBLICADO: ReadonlySet<string> = new Set([
+export const PUBLISHED_AGENT_POINTS: ReadonlySet<string> = new Set([
   "agent_turn",
   "agent_preview",
   "operator_turn",
 ]);
 
 
-export const PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL: ReadonlySet<string> = new Set([
+export const AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD: ReadonlySet<string> = new Set([
   "followup_turn",
 ]);
 
 
 function fromPublishedVersion(
-  agent: AgentePublicado,
-  defaultValue: PadraoDaOrganizacao,
+  agent: PublishedAgent,
+  defaultValue: OrganizationDefault,
   warnings: string[],
-): DecisaoDeBinding {
+): BindingDecision {
 
   if (agent.model === undefined) {
     return {
@@ -172,11 +172,11 @@ function fromPublishedVersion(
 
 
 function fromBinding(
-  binding: LinhaDeBinding,
-  point: PontoDeIa | undefined,
+  binding: BindingRow,
+  point: AiPoint | undefined,
   environmentModel: string | undefined,
   warnings: string[],
-): DecisaoDeBinding {
+): BindingDecision {
   if (environmentModel !== undefined) {
     warnings.push(
       `This point's environment variable is set to "${environmentModel}", but the panel's choice takes priority.`,
@@ -195,7 +195,7 @@ function fromBinding(
 
 
 
-export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
+export const POINTS_INHERITING_FROM_AGENT: ReadonlySet<string> = new Set([
   "stage_classifier",
   "jailbreak_detect",
   "promise_semantic",
@@ -211,18 +211,18 @@ export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
 ]);
 
 
-export const PONTOS_DE_TIER_ECONOMICO: ReadonlySet<string> = new Set([
+export const ECONOMY_TIER_POINTS: ReadonlySet<string> = new Set([
   "stage_classifier",
   "jailbreak_detect",
 ]);
 
 
 const PROVIDERS_WITH_CURATED_CATALOG: ReadonlySet<string> = new Set(
-  PROVEDORES.filter((p) => !p.catalogoSincronizavel).map((p) => p.id),
+  CONVERSATION_PROVIDERS.filter((p) => !p.catalogoSincronizavel).map((p) => p.id),
 );
 
 
-export interface ModeloDoCatalogoEconomico {
+export interface EconomyCatalogModel {
   provider: string;
   model_id: string;
   input_price_per_million_cents: number | null;
@@ -232,8 +232,8 @@ export interface ModeloDoCatalogoEconomico {
 }
 
 
-export function escolherModeloEconomico(
-  catalog: readonly ModeloDoCatalogoEconomico[],
+export function chooseEconomyModel(
+  catalog: readonly EconomyCatalogModel[],
   provider: string,
   currentModel: string | null,
   enabled: readonly string[] = [],
@@ -270,8 +270,8 @@ export function escolherModeloEconomico(
 }
 
 
-function withSavings(input: EntradaDaDecisao, decision: DecisaoDeBinding): DecisaoDeBinding {
-  if (!PONTOS_DE_TIER_ECONOMICO.has(input.pontoId) || input.economicoDoProvedor === undefined) {
+function withSavings(input: DecisionInput, decision: BindingDecision): BindingDecision {
+  if (!ECONOMY_TIER_POINTS.has(input.pontoId) || input.economicoDoProvedor === undefined) {
     return decision;
   }
   if (decision.baseUrl !== null || decision.modelId === null) return decision;
@@ -285,8 +285,8 @@ function withSavings(input: EntradaDaDecisao, decision: DecisaoDeBinding): Decis
   };
 }
 
-export function decidirBinding(input: EntradaDaDecisao): DecisaoDeBinding {
-  const point = PONTO_POR_ID.get(input.pontoId);
+export function decideBinding(input: DecisionInput): BindingDecision {
+  const point = POINT_BY_ID.get(input.pontoId);
   const warnings: string[] = [];
 
 
@@ -347,7 +347,7 @@ export function decidirBinding(input: EntradaDaDecisao): DecisaoDeBinding {
   }
 
 
-  if (PONTOS_DO_AGENTE_PUBLICADO.has(input.pontoId) && input.agentePublicado !== null) {
+  if (PUBLISHED_AGENT_POINTS.has(input.pontoId) && input.agentePublicado !== null) {
     if (input.binding !== null && input.binding.is_enabled) {
       warnings.push(
         "This point uses the model set in the agent's published version; the dashboard's choice doesn't apply.",
@@ -359,7 +359,7 @@ export function decidirBinding(input: EntradaDaDecisao): DecisaoDeBinding {
 
 
   if (
-    PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(input.pontoId) &&
+    AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD.has(input.pontoId) &&
     input.agentePublicado !== null
   ) {
     if (input.binding !== null && input.binding.is_enabled) {
@@ -414,7 +414,7 @@ export function decidirBinding(input: EntradaDaDecisao): DecisaoDeBinding {
 }
 
 
-function capabilityWarnings(point: PontoDeIa | undefined, modelId: string): string[] {
+function capabilityWarnings(point: AiPoint | undefined, modelId: string): string[] {
   if (point === undefined) return [];
   if (point.exige.embeddingDims === undefined) return [];
   if (/embed/i.test(modelId)) return [];

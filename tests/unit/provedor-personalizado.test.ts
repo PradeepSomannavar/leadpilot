@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { buildModel } from "@/lib/ai/runtime/agent";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
+import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
 import { validateCustomKey, validateProviderKey } from "@/lib/ai/provider-validators";
-import { IDS_COM_CHAVE, PROVEDORES, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { IDS_WITH_KEYS, CONVERSATION_PROVIDERS, PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
 
 const dns = vi.hoisted(() => ({
@@ -21,14 +21,14 @@ const ADDRESS = "https://gateway.exemplo/v1";
 
 describe("the option exists and is executable", () => {
   it("is on the list of those who have a key, with the issue label", () => {
-    expect(IDS_COM_CHAVE).toContain("custom");
-    expect(PROVEDOR_POR_ID.get("custom")?.rotulo).toBe(
+    expect(IDS_WITH_KEYS).toContain("custom");
+    expect(PROVIDER_BY_ID.get("custom")?.rotulo).toBe(
       "Custom provider (OpenAI-compatible)",
     );
   });
 
   it("declares itself compatible with its own endpoint (this is what enables the field)", () => {
-    const custom = PROVEDORES.find((p) => p.id === "custom");
+    const custom = CONVERSATION_PROVIDERS.find((p) => p.id === "custom");
     expect(custom?.aceitaEndpointProprio).toBe(true);
 
 
@@ -104,14 +104,14 @@ describe("the connectivity test before saving", () => {
     expect(r).toEqual({ ok: false, error: "provider_status_404" });
     if (r.ok) throw new Error("esperava a falha do /models para descrever o erro");
 
-    const described = descreverErroDeValidacao(r.error, "custom");
+    const described = describeValidationError(r.error, "custom");
     expect(described.generico).toBe(false);
     expect(described.chaveErrada).toBe(false);
     expect(described.frase).toMatch(/base URL/);
   });
 
   it("missing address also becomes a readable phrase on the card", () => {
-    const described = descreverErroDeValidacao("base_url_ausente", "custom");
+    const described = describeValidationError("base_url_ausente", "custom");
     expect(described.generico).toBe(false);
     expect(described.frase).toMatch(/base URL/);
   });
@@ -140,7 +140,7 @@ describe("the company address does not reach the server's internal network", () 
     if (r.ok) return;
     expect(r.error).toMatch(/^unsafe_url:/);
     expect(spy, "a chave saiu para a rede interna").not.toHaveBeenCalled();
-    const described = descreverErroDeValidacao(r.error, "custom");
+    const described = describeValidationError(r.error, "custom");
     expect(described.generico).toBe(false);
     expect(described.chaveErrada).toBe(false);
   });

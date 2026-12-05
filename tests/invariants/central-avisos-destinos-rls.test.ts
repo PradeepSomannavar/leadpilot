@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolverDestinosDosAvisos } from "@/lib/ai/inbox-destino";
+import { resolveNoticeDestinations } from "@/lib/ai/inbox-destino";
 import { sql, lastLine } from "./gov-helpers";
 const org = randomUUID(), external = randomUUID(), actor = randomUUID(), other = randomUUID();
 const convs = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -45,7 +45,7 @@ function authenticated() {
 describe("destinos Central respeitam RLS de registro e organização", () => {
   it.each(["own", "own_and_unassigned"])("agent em %s: própria sim, outro dono não, fila conforme RLS", async mode => {
     sql(`update organizations set settings = jsonb_build_object('visibility_mode', '${mode}') where id = '${org}';`);
-    const items = await resolverDestinosDosAvisos(authenticated(), org, "agent", [
+    const items = await resolveNoticeDestinations(authenticated(), org, "agent", [
       ...convs.map(ref_id => ({ kind: "handoff", ref_kind: "conversation", ref_id })),
       ...leads.map(ref_id => ({ kind: "other", ref_kind: "lead", ref_id })),
     ]);

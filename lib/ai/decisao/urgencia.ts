@@ -5,20 +5,20 @@ import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
-import type { Pergunta, Resposta } from "./cliente";
-import type { EstadoQuePergunta } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { estadoDaTarefaNoPool } from "./pool";
-import { decidirNoPonto, destinoDasTarefas, type DependenciasDoPonto } from "./ponto";
-import { TAREFA_DA_URGENCIA } from "./tarefas";
+import type { Question, Answer } from "./cliente";
+import type { QueryingTaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { taskStateFromPool } from "./pool";
+import { decideAtPoint, taskDestination, type PointDependencies } from "./ponto";
+import { URGENCY_TASK } from "./tarefas";
 
 
-export const LIMIAR_RISCO_AGORA = 0.8;
+export const IMMEDIATE_RISK_THRESHOLD = 0.8;
 
-export const LIMIAR_HIPOTETICO = 0.5;
+export const HYPOTHETICAL_THRESHOLD = 0.5;
 
 
-export const PERGUNTAS_DA_URGENCIA: Record<string, Pergunta> = {
+export const URGENCY_QUESTIONS: Record<string, Question> = {
   risco_agora: {
     tipo: "noul",
     instrucao:
@@ -39,9 +39,9 @@ export const PERGUNTAS_DA_URGENCIA: Record<string, Pergunta> = {
   },
 };
 
-export interface UrgenciaDoJev {
+export interface JevUrgencyAssessment {
 
-  estado: EstadoQuePergunta;
+  estado: QueryingTaskState;
   risco_agora: number;
   hipotetico: number;
 
@@ -54,17 +54,17 @@ export interface UrgenciaDoJev {
 }
 
 
-function noul(response: Resposta | undefined): number | null {
+function noul(response: Answer | undefined): number | null {
   if (response?.tipo !== "noul") return null;
   return Number.isFinite(response.noul) && response.noul >= 0 && response.noul <= 1 ? response.noul : null;
 }
 
 
-export function percebeuRisco(current_risk: number, hypothetical: number): boolean {
-  return current_risk > LIMIAR_RISCO_AGORA && hypothetical < LIMIAR_HIPOTETICO;
+export function isRiskDetected(current_risk: number, hypothetical: number): boolean {
+  return current_risk > IMMEDIATE_RISK_THRESHOLD && hypothetical < HYPOTHETICAL_THRESHOLD;
 }
 
-export interface EntradaDaUrgencia {
+export interface UrgencyInput {
   organizationId: string;
   conversationId: string | null;
 
@@ -75,31 +75,31 @@ export interface EntradaDaUrgencia {
 }
 
 
-export async function perguntarUrgenciaAoJev(
+export async function askJevAboutUrgency(
   pool: pg.Pool,
-  input: EntradaDaUrgencia,
-  deps: DependenciasDoPonto = {},
-): Promise<UrgenciaDoJev | null> {
+  input: UrgencyInput,
+  deps: PointDependencies = {},
+): Promise<JevUrgencyAssessment | null> {
   if (input.mensagem.trim() === "") return null;
-  const state = await estadoDaTarefaNoPool(pool, input.organizationId, TAREFA_DA_URGENCIA);
+  const state = await taskStateFromPool(pool, input.organizationId, URGENCY_TASK);
   if (state === "desligada") return null;
 
-  const target = { organizationId: input.organizationId, tarefa: TAREFA_DA_URGENCIA.id };
-  if (!podeTentar(target)) return null;
+  const target = { organizationId: input.organizationId, tarefa: URGENCY_TASK.id };
+  if (!canTry(target)) return null;
 
-  const questions: Record<string, Pergunta> = PERGUNTAS_DA_URGENCIA;
-  const r = await decidirNoPonto(
+  const questions: Record<string, Question> = URGENCY_QUESTIONS;
+  const r = await decideAtPoint(
     { organizationId: input.organizationId, estado: { mensagem: scrubMessage(input.mensagem) }, perguntas: questions },
     {
       ...deps,
 
       ...(deps.buscarDestino || deps.buscarChave
         ? {}
-        : { buscarDestino: (org: string) => destinoDasTarefas(org, [TAREFA_DA_URGENCIA]) }),
+        : { buscarDestino: (org: string) => taskDestination(org, [URGENCY_TASK]) }),
     },
   );
   if (!r.ok) {
-    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+    recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
     // Sem chave é configuração, não falha. As outras ficam no log sem o texto
     // da mensagem: a regra de hoje continuou decidindo, e ela não pede nada.
     if (r.motivo !== "sem_credencial") {
@@ -114,19 +114,19 @@ export async function perguntarUrgenciaAoJev(
   const risk = noul(r.respostas["risco_agora"]);
   const hypothetical = noul(r.respostas["hipotetico"]);
   if (risk === null || hypothetical === null) {
-    registrarFalha(target, "resposta_ilegivel", Date.now());
+    recordFailure(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu sobre o risco da mensagem represada fora de uma probabilidade", {
       organization_id: input.organizationId,
     });
     return null;
   }
 
-  registrarSucesso(target);
+  recordSuccess(target);
   return {
     estado: state,
     risco_agora: risk,
     hipotetico: hypothetical,
-    percebeu: percebeuRisco(risk, hypothetical),
+    percebeu: isRiskDetected(risk, hypothetical),
     modelo: r.modelo,
     tokensDeEntrada: r.uso.tokensDeEntrada,
     tokensDeSaida: r.uso.tokensDeSaida,
@@ -134,17 +134,17 @@ export async function perguntarUrgenciaAoJev(
   };
 }
 
-export interface RegistroDaUrgencia {
+export interface UrgencyRecord {
   organizationId: string;
   contactId: string | null;
   conversationId: string | null;
   messageId: string | null;
   jobId: string | null;
-  urgencia: UrgenciaDoJev;
+  urgencia: JevUrgencyAssessment;
 }
 
 
-export async function registrarUrgenciaDoJev(pool: pg.Pool, r: RegistroDaUrgencia): Promise<void> {
+export async function recordJevUrgency(pool: pg.Pool, r: UrgencyRecord): Promise<void> {
   try {
     await pool.query(
       `with observacao as (
@@ -162,7 +162,7 @@ export async function registrarUrgenciaDoJev(pool: pg.Pool, r: RegistroDaUrgenci
       values ($1, $12, $6, 'jev_sinal_de_urgencia', 'typesafe', $13, $14, $15, $16, $11, 'ok', $17)`,
       [
         r.organizationId,
-        TAREFA_DA_URGENCIA.id,
+        URGENCY_TASK.id,
         r.urgencia.estado,
         r.conversationId,
         r.messageId,

@@ -1,6 +1,6 @@
 
 
-import { modoProtegeODono } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { doesModeProtectOwner } from "@/lib/ai/elegibilidade/ia-com-dono";
 
 
 export const PRAZO_MIN_MINUTOS = 5;
@@ -32,7 +32,7 @@ export interface ConversaEmHandoff {
 
 
 export function emModoIaComDono(c: ConversaEmHandoff): boolean {
-  return modoProtegeODono({ metadata: c.metadata, assignedToUserId: c.assigned_to_user_id });
+  return doesModeProtectOwner({ metadata: c.metadata, assignedToUserId: c.assigned_to_user_id });
 }
 
 

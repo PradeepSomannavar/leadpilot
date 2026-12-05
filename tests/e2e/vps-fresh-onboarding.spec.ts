@@ -19,7 +19,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
@@ -281,7 +281,7 @@ test.describe("J1 — owner onboarding in a fresh installation", () => {
 
     const notice = page.getByRole("alert").filter({ hasText: /rascunho/i });
     await expect(notice).toBeVisible({ timeout: 20_000 });
-    await expect(notice).toContainText(PROVEDOR_POR_ID.get(chosen)?.rotulo ?? chosen);
+    await expect(notice).toContainText(PROVIDER_BY_ID.get(chosen)?.rotulo ?? chosen);
     await snap(page, "j1.7-sem-chave-rascunho");
 
 

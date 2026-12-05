@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-  TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-  copyDoResumoDaRecuperacao,
-  type MotivoDoResumoDaRecuperacao,
+  UNANSWERED_CUSTOMER_ON_FAILURE_BODY,
+  UNANSWERED_CUSTOMER_ON_FAILURE_TITLE,
+  recoverySummaryCopy,
+  type RecoverySummaryReason,
 } from "@/lib/ai/agent-inbox-copy";
 import { logger } from "@/lib/logger";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
-export type SummaryReason = MotivoDoResumoDaRecuperacao;
+export type SummaryReason = RecoverySummaryReason;
 
 const KIND_SUMMARY = "recuperacao_da_queda" as const;
 const KIND_CUSTOMER = "cliente_sem_resposta_na_queda" as const;
@@ -34,7 +34,7 @@ export async function notifyRecoverySummary(
   args: {
     organizationId: string;
     channelSessionId: string;
-    motivo: MotivoDoResumoDaRecuperacao;
+    motivo: RecoverySummaryReason;
     mensagens?: number;
     conversas?: number;
     desde?: string;
@@ -45,7 +45,7 @@ export async function notifyRecoverySummary(
   try {
     if (args.motivo === "concluida" && !((args.mensagens ?? 0) > 0)) return;
 
-    const { title, body } = copyDoResumoDaRecuperacao(args.motivo, {
+    const { title, body } = recoverySummaryCopy(args.motivo, {
       mensagens: args.mensagens,
       conversas: args.conversas,
       desde: args.desde ? formatMoment(args.desde) : undefined,
@@ -129,8 +129,8 @@ export async function notifyUnansweredCustomer(
       organization_id: args.organizationId,
       kind: KIND_CUSTOMER,
       severity: "warn",
-      title: TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-      body: CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
+      title: UNANSWERED_CUSTOMER_ON_FAILURE_TITLE,
+      body: UNANSWERED_CUSTOMER_ON_FAILURE_BODY,
       ref_kind: "conversation",
       ref_id: args.conversationId,
       status: "open",

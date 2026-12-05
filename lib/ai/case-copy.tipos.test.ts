@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { openHumanCaseInputSchema } from "@/lib/agent-engine/agent/human-cases";
 
-import { TIPOS_DE_CASO, TIPOS_DE_CASO_PARA_A_IA, tipoDeCasoLabel } from "./case-copy";
+import { CASE_TYPES, AI_CASE_TYPES, caseTypeLabel } from "./case-copy";
 
 describe("case subject vocabulary", () => {
   it("every type has a screen label AND AI guidance", () => {
-    for (const k of Object.keys(TIPOS_DE_CASO)) {
-      expect(TIPOS_DE_CASO[k as keyof typeof TIPOS_DE_CASO], k).toBeTruthy();
-      expect(TIPOS_DE_CASO_PARA_A_IA[k as keyof typeof TIPOS_DE_CASO], k).toBeTruthy();
+    for (const k of Object.keys(CASE_TYPES)) {
+      expect(CASE_TYPES[k as keyof typeof CASE_TYPES], k).toBeTruthy();
+      expect(AI_CASE_TYPES[k as keyof typeof CASE_TYPES], k).toBeTruthy();
     }
 
-    expect(Object.keys(TIPOS_DE_CASO_PARA_A_IA).sort()).toEqual(Object.keys(TIPOS_DE_CASO).sort());
+    expect(Object.keys(AI_CASE_TYPES).sort()).toEqual(Object.keys(CASE_TYPES).sort());
   });
 
   it("the tool accepts exactly the source types, no more or less", () => {
-    for (const k of Object.keys(TIPOS_DE_CASO)) {
+    for (const k of Object.keys(CASE_TYPES)) {
       const r = openHumanCaseInputSchema.safeParse({
         title: "t",
         summary: "s",
@@ -46,12 +46,12 @@ describe("case subject vocabulary", () => {
   it("an unknown database value uses the generic label without breaking the screen", () => {
 
 
-    expect(tipoDeCasoLabel("tipo_que_nao_existe")).toBe(TIPOS_DE_CASO.outro);
-    expect(tipoDeCasoLabel("")).toBe(TIPOS_DE_CASO.outro);
-    expect(tipoDeCasoLabel("agendamento")).toBe(TIPOS_DE_CASO.agendamento);
+    expect(caseTypeLabel("tipo_que_nao_existe")).toBe(CASE_TYPES.outro);
+    expect(caseTypeLabel("")).toBe(CASE_TYPES.outro);
+    expect(caseTypeLabel("agendamento")).toBe(CASE_TYPES.agendamento);
   });
 
   it("the list stays short: many categories produce inconsistent classification", () => {
-    expect(Object.keys(TIPOS_DE_CASO).length).toBeLessThanOrEqual(8);
+    expect(Object.keys(CASE_TYPES).length).toBeLessThanOrEqual(8);
   });
 });

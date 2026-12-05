@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { ESTADOS_QUE_PERGUNTAM } from "@/lib/ai/decisao/config";
+import { QUERYING_TASK_STATES } from "@/lib/ai/decisao/config";
 import {
   RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
   RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
@@ -135,7 +135,7 @@ describe("jev_observacoes — what the column accepts", () => {
     );
     const inDatabase = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]).sort();
     expect(inDatabase.length, "o CHECK sumiu ou mudou de forma — ENSINE ESTE TESTE").toBeGreaterThan(0);
-    expect(inDatabase).toEqual([...ESTADOS_QUE_PERGUNTAM].sort());
+    expect(inDatabase).toEqual([...QUERYING_TASK_STATES].sort());
   });
 
   it("`concordou` is generated, and null without a pair — without a pair is not a disagreement", () => {

@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  lerLoginCodexRenovandoSeProxima: vi.fn(async () => ({ access_token: "at" })),
+  readCodexLoginRenewingIfDue: vi.fn(async () => ({ access_token: "at" })),
 }));
 
 function chain(table: string, data: unknown, single: unknown) {

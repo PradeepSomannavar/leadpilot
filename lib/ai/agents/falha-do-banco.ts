@@ -20,7 +20,7 @@ const DATABASE_MESSAGES: readonly RegExp[] = [
 ];
 
 
-export function ehFalhaDoBanco(err: unknown): boolean {
+export function isDatabaseFailure(err: unknown): boolean {
   const code = (err as { code?: unknown } | null | undefined)?.code;
   if (typeof code === "string" && UNAVAILABLE_SQLSTATE.test(code.trim())) {
     return true;

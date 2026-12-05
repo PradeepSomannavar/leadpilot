@@ -2,13 +2,13 @@
  * Publish wrapper around the SQL function fn_publish_ai_agent_version.
  * Spec 10 §4.5.
  */
-import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { platformKey } from "@/lib/ai/runtime/agent";
 import { audit } from "@/lib/audit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "./validation";
 
 
-export interface QuemPublicou {
+export interface PublishActor {
   actorUserId?: string | null;
   actorApiTokenId?: string | null;
   requestId?: string | null;
@@ -39,7 +39,7 @@ interface PublishRow {
 
 export async function publishAgentVersion(
   admin: SupabaseClient,
-  params: { orgId: string; agentId: string; versionId: string; expectedProvenance?: "onboarding" | "legacy_reconciliation"; quemPublicou?: QuemPublicou },
+  params: { orgId: string; agentId: string; versionId: string; expectedProvenance?: "onboarding" | "legacy_reconciliation"; quemPublicou?: PublishActor },
 ): Promise<PublishResult> {
   const { data: version, error: readError } = await admin
     .from("ai_agent_versions")
@@ -51,7 +51,7 @@ export async function publishAgentVersion(
   if (readError || !version)
     return { ok: false, code: "version_not_found", message: "version_not_found" };
   const platform = version.credential_id === null;
-  if (platform && !chaveDePlataforma(version.provider))
+  if (platform && !platformKey(version.provider))
     return { ok: false, code: "credential_missing", message: "credential_missing" };
   const { data, error } = await admin.rpc("fn_publish_ai_agent_version", {
     p_org_id: params.orgId,
@@ -78,7 +78,7 @@ export async function publishAgentVersion(
 
 
 
-  void audarMudancaDeChaveJuridica(admin, {
+  void auditLegalHandoffChange(admin, {
     orgId: params.orgId,
     agentId: params.agentId,
     versionId: row.version_id,
@@ -97,7 +97,7 @@ export async function publishAgentVersion(
 }
 
 
-export async function audarMudancaDeChaveJuridica(
+export async function auditLegalHandoffChange(
   admin: SupabaseClient,
   params: {
     orgId: string;
@@ -105,7 +105,7 @@ export async function audarMudancaDeChaveJuridica(
     versionId: string;
     previousVersionId: string | null;
     enabled: boolean;
-    quemPublicou?: QuemPublicou;
+    quemPublicou?: PublishActor;
   },
 ): Promise<void> {
   let previous = true;

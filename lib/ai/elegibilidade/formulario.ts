@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 
 /** Reservados: preserva os tipos do envio, sem converter privacidade em consentimento. */
-export function camposDeAutorizacaoDoFormulario(payload: Record<string, unknown>) {
+export function formAuthorizationFields(payload: Record<string, unknown>) {
   return {
     ai_service_consent:
       typeof payload.ai_service_consent === "boolean" ? payload.ai_service_consent : null,
@@ -20,16 +20,16 @@ export function camposDeAutorizacaoDoFormulario(payload: Record<string, unknown>
  * Os campos de autorização entram PRIMEIRO: `limitarCampos` guarda só os 60
  * iniciais, e um formulário grande cortaria o consentimento — ou a recusa …
  */
-export function camposDaCaptacao(
+export function leadCaptureFields(
   formFields: Record<string, unknown>,
   payload: Record<string, unknown>,
   authorizesAI: boolean,
 ): Record<string, unknown> {
-  return { ...(authorizesAI ? camposDeAutorizacaoDoFormulario(payload) : {}), ...formFields };
+  return { ...(authorizesAI ? formAuthorizationFields(payload) : {}), ...formFields };
 }
 
 
-export async function autorizarCaptacaoParaIA(
+export async function authorizeLeadCaptureForAi(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -48,7 +48,7 @@ export async function autorizarCaptacaoParaIA(
       p_request_id: input.requestId,
       // `bigint` no banco: dia fracionário daria ms não inteiro, a RPC falharia
       // inteira e a RECUSA deixaria de revogar.
-      p_ttl_ms: Math.round(ttlDaAutorizacaoMs(process.env)),
+      p_ttl_ms: Math.round(authorizationTtlMs(process.env)),
     });
     if (error) throw error;
     return data === true;

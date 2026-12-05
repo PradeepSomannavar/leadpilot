@@ -3,14 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export interface AgenteQueUsa {
+export interface AgentUsingKnowledge {
   id: string;
   nome: string;
   materiais: string[];
 }
 
 
-export const COLUNAS_AGENTES_QUE_USAM =
+export const AGENTS_USING_KNOWLEDGE_COLUMNS =
   "id, name, versao_publicada:ai_agent_versions!ai_agents_published_version_id_fkey(id, knowledge_source_ids)";
 
 interface UsingAgentRow {
@@ -20,7 +20,7 @@ interface UsingAgentRow {
 }
 
 
-export function montarAgentesQueUsam(rows: UsingAgentRow[]): AgenteQueUsa[] {
+export function buildAgentsUsingKnowledge(rows: UsingAgentRow[]): AgentUsingKnowledge[] {
   return rows
     .map((row) => ({
       id: row.id,
@@ -30,13 +30,13 @@ export function montarAgentesQueUsam(rows: UsingAgentRow[]): AgenteQueUsa[] {
     .filter((agent) => agent.materiais.length > 0);
 }
 
-export async function listarAgentesQueUsam(
+export async function listAgentsUsingKnowledge(
   supabase: SupabaseClient,
   organizationId: string,
-): Promise<{ agentes: AgenteQueUsa[]; erro: string | null }> {
+): Promise<{ agentes: AgentUsingKnowledge[]; erro: string | null }> {
   const { data, error } = await supabase
     .from("ai_agents")
-    .select(COLUNAS_AGENTES_QUE_USAM)
+    .select(AGENTS_USING_KNOWLEDGE_COLUMNS)
     .eq("organization_id", organizationId)
     .is("archived_at", null);
 
@@ -53,7 +53,7 @@ export async function listarAgentesQueUsam(
   }
 
   return {
-    agentes: montarAgentesQueUsam((data ?? []) as unknown as UsingAgentRow[]),
+    agentes: buildAgentsUsingKnowledge((data ?? []) as unknown as UsingAgentRow[]),
     erro: null,
   };
 }

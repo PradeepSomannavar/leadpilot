@@ -5,7 +5,7 @@ import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
 
 /** DTO projetado no servidor. O browser nunca deriva URLs de referências livres. */
-export type DestinoDoAviso =
+export type NoticeDestination =
   | { estado: "disponivel"; rotulo: string; href: string; orientacao?: string }
   | { estado: "sem_permissao" | "indisponivel" | "sem_destino"; orientacao: string };
 
@@ -13,7 +13,7 @@ interface NotificationReference { kind: string; ref_kind: string | null; ref_id:
 interface Target { tabela: string; papel: Role; rotulo: string; href: (id: string, pipelineId?: string) => string; ativo?: boolean }
 
 
-export const REFERENCIAS_DE_AVISO = {
+export const NOTICE_REFERENCES = {
   ai_agent: { tabela: "ai_agents", papel: "admin", rotulo: "Review agent", href: (id: string) => `/app/ai/agents/${id}`, ativo: true },
   agenda_reminder_sender: { tabela: "calendar_appointments", papel: "manager", rotulo: "Set up the reminder channel", href: () => "/app/settings/tenant/agenda" },
   appointment: {tabela:"calendar_appointments",papel:"agent",rotulo:"Open appointment",href:(id:string)=>`/app/agenda?compromisso=${id}`},
@@ -38,14 +38,14 @@ export const REFERENCIAS_DE_AVISO = {
   automation_rule_run: { tabela: "automation_rule_runs", papel: "manager", rotulo: "View in automations activity", href: () => "/app/webhooks?aba=atividade" },
 } satisfies Record<string, Target>;
 
-export type InboxRefKind = keyof typeof REFERENCIAS_DE_AVISO | "organization" | "ai_budget" | "plano" | "job_queue" | "cron_jobs";
+export type InboxRefKind = keyof typeof NOTICE_REFERENCES | "organization" | "ai_budget" | "plano" | "job_queue" | "cron_jobs";
 type GeneralContext = { papel: Role; href: string; rotulo: string };
 interface Policy { refs: readonly InboxRefKind[]; orientacao: string; geral?: GeneralContext }
 const EVOLUTION: GeneralContext = { papel: "manager", href: "/app/ai/evolution", rotulo: "Open assistant evolution" };
 const CONNECTIONS: GeneralContext = { papel: "admin", href: "/app/connections", rotulo: "Review connections" };
 
 /** Completude em compile time; pares desconhecidos em clones falham fechados. */
-export const POLITICAS_DE_AVISO = {
+export const NOTICE_POLICIES = {
 
 
   case_stale: { refs: ["agent_case"], orientacao: "Open the conversation and say what to do: close it, ask the client for information, or hand it off to a person." },
@@ -176,17 +176,17 @@ const LABEL_BY_KIND: Record<string, string> = {
   jev_parar_de_receber: "Open the conversation",
 };
 
-const WITHOUT_DESTINATION: DestinoDoAviso = { estado: "sem_destino", orientacao: "This notification doesn't have a context that can be opened in this version." };
-const UNAVAILABLE: DestinoDoAviso = { estado: "indisponivel", orientacao: "This context isn't available to you. It may have been removed or your access may have changed." };
+const WITHOUT_DESTINATION: NoticeDestination = { estado: "sem_destino", orientacao: "This notification doesn't have a context that can be opened in this version." };
+const UNAVAILABLE: NoticeDestination = { estado: "indisponivel", orientacao: "This context isn't available to you. It may have been removed or your access may have changed." };
 const uuid = z.uuid();
 function policy(item: NotificationReference): Policy | undefined {
-  return Object.hasOwn(POLITICAS_DE_AVISO, item.kind) ? POLITICAS_DE_AVISO[item.kind as InboxKind] : undefined;
+  return Object.hasOwn(NOTICE_POLICIES, item.kind) ? NOTICE_POLICIES[item.kind as InboxKind] : undefined;
 }
 function target(ref: string | null): Target | undefined {
-  return ref && Object.hasOwn(REFERENCIAS_DE_AVISO, ref) ? REFERENCIAS_DE_AVISO[ref as keyof typeof REFERENCIAS_DE_AVISO] : undefined;
+  return ref && Object.hasOwn(NOTICE_REFERENCES, ref) ? NOTICE_REFERENCES[ref as keyof typeof NOTICE_REFERENCES] : undefined;
 }
 function allows(role: Role, minimum: Role) { return ROLE_RANK[role] >= ROLE_RANK[minimum]; }
-function withoutPermission(minimum: Role): DestinoDoAviso {
+function withoutPermission(minimum: Role): NoticeDestination {
   return { estado: "sem_permissao", orientacao: minimum === "admin" ? "Ask the admin to review this context." : "Ask the manager to review this context." };
 }
 
@@ -194,9 +194,9 @@ function withoutPermission(minimum: Role): DestinoDoAviso {
  * Recebe EXCLUSIVAMENTE o client autenticado da request. A RLS é dona da regra
  * own/own_and_unassigned, inclusive em suporte;
  */
-export async function resolverDestinosDosAvisos<T extends NotificationReference>(
+export async function resolveNoticeDestinations<T extends NotificationReference>(
   reader: SupabaseClient, organizationId: string, role: Role, items: T[],
-): Promise<Array<T & { destination: DestinoDoAviso }>> {
+): Promise<Array<T & { destination: NoticeDestination }>> {
   const groups = new Map<string, Set<string>>();
   for (const item of items) {
     const p = policy(item), a = target(item.ref_kind);
@@ -234,7 +234,7 @@ export async function resolverDestinosDosAvisos<T extends NotificationReference>
   }));
   return items.map((item) => {
     const p = policy(item);
-    let destination: DestinoDoAviso = WITHOUT_DESTINATION;
+    let destination: NoticeDestination = WITHOUT_DESTINATION;
     if (p) {
       if (item.ref_kind === null && item.ref_id === null) {
         destination = p.geral
@@ -267,9 +267,9 @@ export async function resolverDestinosDosAvisos<T extends NotificationReference>
 }
 
 
-export const PAPEL_MINIMO_DA_CENTRAL: Role = "agent";
+export const INBOX_MINIMUM_ROLE: Role = "agent";
 
 
-export function avisoVisivelPara(userId: string): string {
+export function isNoticeVisibleTo(userId: string): string {
   return `para_user_id.is.null,para_user_id.eq.${userId}`;
 }

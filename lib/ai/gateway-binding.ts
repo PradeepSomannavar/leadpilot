@@ -10,11 +10,11 @@ import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { escolherModeloNoCatalogo } from "./agents/escolher-modelo";
+import { chooseModelFromCatalog } from "./agents/escolher-modelo";
 import { DEFAULT_CLASSIFIER_MODEL, OPENROUTER_BASE_URL, resolveLanguageModel, type ModelId } from "./gateway";
-import { logarResolucaoDeModelo, provedorNaturalDoModelo, validarParProvedorModelo } from "./par-provedor-modelo";
+import { logModelResolution, nativeModelProvider, validateProviderModelPair } from "./par-provedor-modelo";
 
-export interface ModeloResolvido {
+export interface ResolvedModel {
   model: LanguageModel;
 
   modelId: string;
@@ -24,20 +24,20 @@ export interface ModeloResolvido {
 }
 
 
-type ResolutionWithoutProvider = Omit<ModeloResolvido, "provider">;
+type ResolutionWithoutProvider = Omit<ResolvedModel, "provider">;
 
 
-export interface OpcoesDoResolvedor {
+export interface ResolverOptions {
 
   naFaltaUsarOPadraoDaOrganizacao?: boolean;
 }
 
-export async function resolverModeloDoPonto(
+export async function resolvePointModel(
   purpose: string,
   organizationId: string,
   defaultValue: ModelId,
-  options: OpcoesDoResolvedor = {},
-): Promise<ModeloResolvido | null> {
+  options: ResolverOptions = {},
+): Promise<ResolvedModel | null> {
   const defaultId = String(defaultValue);
   const binding = await readBinding(purpose, organizationId);
 
@@ -52,10 +52,10 @@ export async function resolverModeloDoPonto(
     model: string,
     origin: string,
     reason?: string,
-  ): ModeloResolvido | null => {
+  ): ResolvedModel | null => {
 
 
-    logarResolucaoDeModelo(logger, {
+    logModelResolution(logger, {
       organization_id: organizationId,
       purpose,
       provider,
@@ -80,9 +80,9 @@ export async function resolverModeloDoPonto(
 
 
     discardedBinding = false,
-  ): Promise<ModeloResolvido | null> => {
+  ): Promise<ResolvedModel | null> => {
     const defaultProvider = discardedBinding
-      ? provedorNaturalDoModelo(defaultId) ?? effectiveProvider
+      ? nativeModelProvider(defaultId) ?? effectiveProvider
       : effectiveProvider;
     if (defaultDoesNotRunHere && !discardedBinding) {
       const reason =
@@ -90,7 +90,7 @@ export async function resolverModeloDoPonto(
 
 
       if (options.naFaltaUsarOPadraoDaOrganizacao !== true) {
-        logarResolucaoDeModelo(logger, {
+        logModelResolution(logger, {
           organization_id: organizationId,
           purpose,
           provider: effectiveProvider ?? "",
@@ -104,10 +104,10 @@ export async function resolverModeloDoPonto(
       if (consistent !== null) return returnValue(consistent, effectiveProvider ?? "", consistent.modelId, consistent.origem, reason);
 
 
-      const floor = await installationDefault(provedorNaturalDoModelo(defaultId), defaultValue, { purpose, organizationId });
+      const floor = await installationDefault(nativeModelProvider(defaultId), defaultValue, { purpose, organizationId });
       return returnValue(
         floor === null ? null : { model: floor, modelId: defaultId, origem: "padrao" },
-        provedorNaturalDoModelo(defaultId) ?? "",
+        nativeModelProvider(defaultId) ?? "",
         defaultId,
         "padrao",
         `${reason} — and the organization has no runnable pair of its own: the product's default runs as the floor`,
@@ -141,7 +141,7 @@ export async function resolverModeloDoPonto(
     if (fromOrg !== null && fromOrg.apiKey !== null) {
       const providerId = idForProvider(fromOrg.provider ?? "", defaultId);
       if (fromOrg.provider !== null && providerId !== null) {
-        const pair = validarParProvedorModelo(fromOrg.provider, providerId);
+        const pair = validateProviderModelPair(fromOrg.provider, providerId);
         const model =
           pair.valido ? instantiate(fromOrg.provider, fromOrg.apiKey, providerId, null) : null;
         if (model !== null) {
@@ -153,7 +153,7 @@ export async function resolverModeloDoPonto(
           );
         }
         if (!pair.valido) {
-          logarResolucaoDeModelo(logger, {
+          logModelResolution(logger, {
             organization_id: organizationId,
             purpose,
             provider: fromOrg.provider,
@@ -196,7 +196,7 @@ export async function resolverModeloDoPonto(
 
 
 
-  const bindingPair = validarParProvedorModelo(binding.provider, binding.model_id);
+  const bindingPair = validateProviderModelPair(binding.provider, binding.model_id);
   const model =
     bindingPair.valido ? instantiate(binding.provider, apiKey, binding.model_id, binding.base_url) : null;
   if (model !== null) {
@@ -293,7 +293,7 @@ async function installationDefault(
   const refuse = (provider: string, reason: string): null => {
 
 
-    logarResolucaoDeModelo(logger, {
+    logModelResolution(logger, {
       organization_id: context.organizationId,
       purpose: context.purpose,
       provider,
@@ -312,7 +312,7 @@ async function installationDefault(
 
   let providerRefusal: string | null = null;
   if (isBare && canRouteByProvider) {
-    const pair = validarParProvedorModelo(provider, id);
+    const pair = validateProviderModelPair(provider, id);
     if (!pair.valido) providerRefusal = pair.motivo;
   }
   const countRefusal = (): null => {
@@ -338,7 +338,7 @@ async function installationDefault(
 
   const modelProvider = await catalogModelProvider(id);
   if (modelProvider !== null) {
-    const catalogPair = validarParProvedorModelo(modelProvider, id);
+    const catalogPair = validateProviderModelPair(modelProvider, id);
     if (!catalogPair.valido) return refuse(modelProvider, catalogPair.motivo);
 
 
@@ -393,9 +393,9 @@ async function organizationDefault(
       : `${llm.provider}/${defaultModel}`;
 
 
-  const pair = validarParProvedorModelo(llm.provider, modelId);
+  const pair = validateProviderModelPair(llm.provider, modelId);
   if (!pair.valido) {
-    logarResolucaoDeModelo(logger, {
+    logModelResolution(logger, {
       organization_id: organizationId,
       purpose,
       provider: llm.provider,
@@ -449,7 +449,7 @@ async function providerModel(
     if (error) return storedValue(error.message);
     if (data !== null) return defaultModel;
 
-    const choice = await escolherModeloNoCatalogo(admin, provider);
+    const choice = await chooseModelFromCatalog(admin, provider);
     if (choice === null) return storedValue("unreadable catalog");
     if (!choice.escolhido) return defaultModel;
     logger.warn("[gateway-binding] o modelo padrão da organização não é do provedor dela — usando o do catálogo", {

@@ -8,8 +8,8 @@ import {
   type Resultado,
   type Status,
 } from "./lib/gate-ativacao";
-import { lerModoDoGate, ttlDaAutorizacaoMs } from "../lib/ai/elegibilidade/gate";
-import { lerModoDeAcessoDaIa } from "../lib/ai/elegibilidade/pre-go-live";
+import { readGateMode, authorizationTtlMs } from "../lib/ai/elegibilidade/gate";
+import { readAiAccessMode } from "../lib/ai/elegibilidade/pre-go-live";
 
 // ─── Args ─────────────────────────────────────────────────────────────────
 
@@ -41,7 +41,7 @@ if (DB_URL === "") {
 const pool = new pg.Pool({ connectionString: DB_URL, max: 3 });
 
 const ROOT = process.cwd();
-const TTL_MS = ttlDaAutorizacaoMs(process.env);
+const TTL_MS = authorizationTtlMs(process.env);
 
 
 
@@ -70,7 +70,7 @@ async function listChannelsFromOrg(orgId: string): Promise<void> {
   }
   console.info(`\nCanais da organização "${rows[0].org_nome as string}" (${orgId}):\n`);
   for (const r of rows) {
-    const mode = lerModoDoGate(r.ai_gate);
+    const mode = readGateMode(r.ai_gate);
     console.info(
       `  ${r.id as string}\n` +
         `    sessão: ${r.waha_session_name as string}  ·  número: ${(r.phone_number as string) ?? "(sem)"}  ·  nome: ${(r.display_name as string) ?? "(sem)"}\n` +
@@ -125,7 +125,7 @@ async function applyWrite(canal: Channel): Promise<void> {
       [canal.id, canal.organization_id],
     );
     if (before.rows.length === 0) throw new Error("o canal sumiu entre o preflight e a escrita");
-    if (lerModoDoGate(before.rows[0].g) === ALVO_MODO && (before.rows[0].m ?? null) === ALVO_MODO) {
+    if (readGateMode(before.rows[0].g) === ALVO_MODO && (before.rows[0].m ?? null) === ALVO_MODO) {
       await cliente.query("rollback");
       console.info(`\nℹ️  os DOIS campos do gate JÁ estavam em "${ALVO_MODO}" — nada a escrever.\n`);
       return;
@@ -149,8 +149,8 @@ async function applyWrite(canal: Channel): Promise<void> {
     // A leitura que decide é a do MOTOR: `lerModoDeAcessoDaIa` é quem separa o
     // pre-go-live for the origin-based allowlist.
     const read = { ai_gate: stored.rows[0].g, ai_gate_mode: stored.rows[0].m };
-    const readOfEngine = lerModoDeAcessoDaIa(read);
-    if (lerModoDoGate(read.ai_gate) !== ALVO_MODO || readOfEngine !== ALVO_MODO) {
+    const readOfEngine = readAiAccessMode(read);
+    if (readGateMode(read.ai_gate) !== ALVO_MODO || readOfEngine !== ALVO_MODO) {
       throw new Error(
         `o motor leria "${readOfEngine}" depois da escrita, esperado "${ALVO_MODO}" — revertendo`,
       );
@@ -194,7 +194,7 @@ async function main(): Promise<number> {
     `Canal: ${canal.id}\n` +
       `  org: "${canal.org_nome}" (${canal.organization_id})\n` +
       `  sessão: ${canal.waha_session_name}  ·  número: ${canal.phone_number ?? "(sem)"}  ·  status: ${canal.status}\n` +
-      `  gate agora: ${lerModoDoGate(canal.metadata.ai_gate)}\n` +
+      `  gate agora: ${readGateMode(canal.metadata.ai_gate)}\n` +
       `  TTL de autorização: ${Math.round(TTL_MS / 86_400_000)} dias (AI_ALLOWLIST_TTL_DAYS)\n`,
   );
 

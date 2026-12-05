@@ -1,8 +1,8 @@
 /** Conversations RAG ingestion (S-06.07, LGPD-critical L-08). */
 
 import { embedText } from "@/lib/ai/embed";
-import { modeloDeEmbedding, resolverChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
-import { anonymize, detectResidualPii, padroesDaIngestao } from "@/lib/ai/anonymize";
+import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
+import { anonymize, detectResidualPii, ingestionPatterns } from "@/lib/ai/anonymize";
 import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import {
@@ -129,7 +129,7 @@ export async function ingestConversationsBatch(
 
 
 
-  const key = await resolverChaveDeEmbedding(organizationId, "embedding_indexar");
+  const key = await resolveEmbeddingKey(organizationId, "embedding_indexar");
   if (!key) {
     console.warn(
       "[kb-conversations] organização sem chave de embedding; lote adiado",
@@ -179,7 +179,7 @@ export async function ingestConversationsBatch(
       knowledgeSourceId: sourceId,
       agentId,
       sourceType: "conversas",
-      embeddingModel: modeloDeEmbedding(key.provedor),
+      embeddingModel: embeddingModel(key.provedor),
     });
     versionId = v.versionId;
   } catch (err) {
@@ -197,7 +197,7 @@ export async function ingestConversationsBatch(
 
 
 
-  const defaults = padroesDaIngestao(await perfilDaOrganizacao(admin, organizationId));
+  const defaults = ingestionPatterns(await perfilDaOrganizacao(admin, organizationId));
 
   for (const conv of conversations) {
     // Defense in depth: re-check org id.

@@ -2,13 +2,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  MENSAGEM_PROVEDOR_DESLIGADO,
-  provedorDesligadoNaInstalacao,
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabledForInstallation,
 } from "@/lib/ai/pontos/provedores-oferecidos";
 import { nomeDaCopia } from "@/lib/followup/nome-da-copia";
 
 import { mcpAgentDraftRecords } from "./create-draft";
-import { corpoLegadoComoCorpoDeCriacao } from "./legado-para-versao";
+import { legacyBodyAsCreateBody } from "./legado-para-versao";
 import { agentMcpCreateSchema } from "./validation";
 
 export const DUPLICATE_AGENT_COLUMNS =
@@ -115,12 +115,12 @@ const AGENT_NAME_CAP = 120;
  * Nome da cópia, LIVRE na organização. `ai_agents` tem `unique
  * (organization_id, name)`:
  */
-export function nomeLivreDoAgente(original: string, occupied: Iterable<string>): string {
+export function availableAgentName(original: string, occupied: Iterable<string>): string {
   return nomeDaCopia(original, occupied, { teto: AGENT_NAME_CAP, raizVazia: "Agent" });
 }
 
 
-export function modeloDoCadastroDaCopia(
+export function modelForAgentCopy(
   srcAgent: Record<string, unknown>,
   srcVersion: Record<string, unknown> | null,
 ): unknown {
@@ -173,7 +173,7 @@ export async function duplicateAgentWithVersion(
       .from("ai_agents")
       .select("name")
       .eq("organization_id", orgId);
-    return nomeLivreDoAgente(String(src.name), [
+    return availableAgentName(String(src.name), [
       ...(occupiedNames ?? []).map((row) => String((row as { name: unknown }).name)),
       ...alsoOccupied,
     ]);
@@ -184,7 +184,7 @@ export async function duplicateAgentWithVersion(
 
   const legacyBody = legacyUnversionedOrigin
     ? agentMcpCreateSchema.safeParse(
-        corpoLegadoComoCorpoDeCriacao({
+        legacyBodyAsCreateBody({
           system_prompt: (src.system_prompt as string | null) ?? null,
           model: (src.model as string | null) ?? null,
           name: name,
@@ -202,8 +202,8 @@ export async function duplicateAgentWithVersion(
 
 
 
-  if (await provedorDesligadoNaInstalacao(admin, srcVersion?.provider as string | undefined)) {
-    return { ok: false, error: "provedor_desligado", message: MENSAGEM_PROVEDOR_DESLIGADO };
+  if (await isProviderDisabledForInstallation(admin, srcVersion?.provider as string | undefined)) {
+    return { ok: false, error: "provedor_desligado", message: PROVIDER_DISABLED_MESSAGE };
   }
 
 
@@ -219,7 +219,7 @@ export async function duplicateAgentWithVersion(
         description: legacyRecord ? legacyRecord.agent.description : src.description,
 
 
-        model: legacyRecord ? legacyRecord.agent.model : modeloDoCadastroDaCopia(src, srcVersion),
+        model: legacyRecord ? legacyRecord.agent.model : modelForAgentCopy(src, srcVersion),
         system_prompt: legacyRecord ? legacyRecord.agent.system_prompt : src.system_prompt,
 
 

@@ -4,14 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { escolherModeloDoProvedor } from "@/lib/ai/agents/escolher-modelo";
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { capacidadesPadraoDoOnboarding } from "@/lib/ai/agents/capacidades-padrao";
+import { chooseProviderModel } from "@/lib/ai/agents/escolher-modelo";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";
-import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { platformKey } from "@/lib/ai/runtime/agent";
 import { PROVIDERS } from "@/lib/ai/agents/validation";
-import { provedorOferecido } from "@/lib/ai/pontos/provedores-oferecidos";
+import { isProviderOffered } from "@/lib/ai/pontos/provedores-oferecidos";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";
@@ -70,10 +70,10 @@ export async function resolveSetupModel(
   offers: (provider: string) => boolean,
 ): Promise<ModelChoice> {
   let templatesOfSubscription:
-    | Awaited<ReturnType<typeof listarModelosDaAssinaturaOuVazio>>
+    | Awaited<ReturnType<typeof listSubscriptionModelsOrEmpty>>
     | null = null;
   const catalogOfSubscription = async () => {
-    templatesOfSubscription ??= await listarModelosDaAssinaturaOuVazio(orgId);
+    templatesOfSubscription ??= await listSubscriptionModelsOrEmpty(orgId);
     return templatesOfSubscription;
   };
   const published = await db.query(
@@ -90,7 +90,7 @@ export async function resolveSetupModel(
     if (
       !PROVIDERS.includes(row.provider) ||
       !offers(row.provider) ||
-      (!row.credential_id && !chaveDePlataforma(row.provider))
+      (!row.credential_id && !platformKey(row.provider))
     ) {
       continue;
     }
@@ -123,10 +123,10 @@ export async function resolveSetupModel(
   for (const provider of providers) {
     if (!PROVIDERS.includes(provider) || !offers(provider)) continue;
     const credential = credentials.rows.find((c) => c.provider === provider);
-    if (!credential && !chaveDePlataforma(provider)) continue;
+    if (!credential && !platformKey(provider)) continue;
     if (provider === "openai-assinatura") {
       const models = await catalogOfSubscription();
-      const selected = escolherModeloDoProvedor(models);
+      const selected = chooseProviderModel(models);
       if (selected.escolhido) {
         const model = models.find((m) => m.model_id === selected.modelId);
         return {
@@ -142,7 +142,7 @@ export async function resolveSetupModel(
       "select model_id,display_name,is_default_for_provider,supports_tools,input_price_per_million_cents,output_price_per_million_cents from ai_models where provider=$1 and deprecated_at is null",
       [provider],
     );
-    const selected = escolherModeloDoProvedor(models.rows);
+    const selected = chooseProviderModel(models.rows);
     if (selected.escolhido)
       return {
         provider,
@@ -345,7 +345,7 @@ export async function setupProspectingAgent(
         db,
         context.orgId,
         input.channel_session_id,
-        await provedorOferecido(admin),
+        await isProviderOffered(admin),
       );
       const version = versionCreateSchema.parse({
         system_prompt: prospectingAgentPrompt(input, await idiomaDaOrganizacao(db, context.orgId)),
@@ -353,7 +353,7 @@ export async function setupProspectingAgent(
         model: model.model,
         credential_id: model.credential_id,
         channel_session_id: input.channel_session_id,
-        tool_ids: capacidadesPadraoDoOnboarding().filter((id) =>
+        tool_ids: defaultOnboardingCapabilities().filter((id) =>
           [
             "crm_get_lead",
             "crm_list_leads",

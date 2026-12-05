@@ -2,8 +2,8 @@
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { consultarJevNoFollowup, perguntaDoFollowup, type EntradaDoFollowup } from "@/lib/ai/decisao/followup";
-import { SAIDAS_NO_MAXIMO, TAREFA_DO_FOLLOWUP } from "@/lib/ai/decisao/tarefas";
+import { consultJevInFollowup, followupQuestion, type FollowupInput } from "@/lib/ai/decisao/followup";
+import { MAX_OUTPUTS, FOLLOWUP_TASK } from "@/lib/ai/decisao/tarefas";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
@@ -52,7 +52,7 @@ function responseWith(choice: string, type = "choice"): Response {
   );
 }
 
-function input(organizationId: string, over: Partial<EntradaDoFollowup> = {}): EntradaDoFollowup {
+function input(organizationId: string, over: Partial<FollowupInput> = {}): FollowupInput {
   return {
     organizationId,
     contactId: "contato-1",
@@ -80,7 +80,7 @@ const requestBody = (fetchImpl: ReturnType<typeof vi.fn>) =>
 
 describe("perguntaDoFollowup — equal choice among step outcomes alongside the existing AI", () => {
   it("outcomes become criteria without descriptions (name is definition); hints enter instruction, no none option", () => {
-    const p = perguntaDoFollowup(CLASSES, "  Quem pede o link quer.  ");
+    const p = followupQuestion(CLASSES, "  Quem pede o link quer.  ");
     expect(p).toEqual({
       tipo: "choice",
       instrucao: expect.stringContaining("Dica de quem montou o fluxo: Quem pede o link quer."),
@@ -88,8 +88,8 @@ describe("perguntaDoFollowup — equal choice among step outcomes alongside the 
     });
     expect(Object.keys(p?.tipo === "choice" ? p.criterios : {})).toEqual(CLASSES);
 
-    expect(perguntaDoFollowup(CLASSES)?.instrucao).not.toContain("Dica");
-    expect(perguntaDoFollowup(CLASSES, "   ")?.instrucao).not.toContain("Dica");
+    expect(followupQuestion(CLASSES)?.instrucao).not.toContain("Dica");
+    expect(followupQuestion(CLASSES, "   ")?.instrucao).not.toContain("Dica");
   });
 
   it.each([
@@ -99,14 +99,14 @@ describe("perguntaDoFollowup — equal choice among step outcomes alongside the 
     ["uma saída em branco", ["quer", ""]],
     ["uma saída só de espaços", ["quer", "   "]],
     ["duas saídas iguais", ["quer", "quer"]],
-    [`mais de ${SAIDAS_NO_MAXIMO} saídas`, Array.from({ length: SAIDAS_NO_MAXIMO + 1 }, (_, i) => `s${i}`)],
+    [`mais de ${MAX_OUTPUTS} saídas`, Array.from({ length: MAX_OUTPUTS + 1 }, (_, i) => `s${i}`)],
   ])("outside the vendor contract (%s), the question is not sent", (_case, classes) => {
-    expect(perguntaDoFollowup(classes)).toBeNull();
+    expect(followupQuestion(classes)).toBeNull();
   });
 
-  it(`up to ${SAIDAS_NO_MAXIMO} outcomes fit (cap control)`, () => {
-    const p = perguntaDoFollowup(Array.from({ length: SAIDAS_NO_MAXIMO }, (_, i) => `s${i}`));
-    expect(p?.tipo === "choice" && Object.keys(p.criterios)).toHaveLength(SAIDAS_NO_MAXIMO);
+  it(`up to ${MAX_OUTPUTS} outcomes fit (cap control)`, () => {
+    const p = followupQuestion(Array.from({ length: MAX_OUTPUTS }, (_, i) => `s${i}`));
+    expect(p?.tipo === "choice" && Object.keys(p.criterios)).toHaveLength(MAX_OUTPUTS);
   });
 });
 
@@ -115,7 +115,7 @@ describe("consultarJevNoFollowup", () => {
     const { pool } = poolWith({});
     const fetchImpl = vi.fn();
     const e = input(newOrg());
-    const jev = consultarJevNoFollowup(pool, e, deps(fetchImpl));
+    const jev = consultJevInFollowup(pool, e, deps(fetchImpl));
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(e.idDaMensagem).not.toHaveBeenCalled();
@@ -124,14 +124,14 @@ describe("consultarJevNoFollowup", () => {
   it("task paused: sends nothing", async () => {
     const { pool } = poolWith({ jev: { ...ENABLED.jev, tarefas: { followup: { estado: "desligada" } } } });
     const fetchImpl = vi.fn();
-    expect(await consultarJevNoFollowup(pool, input(newOrg()), deps(fetchImpl)).escolha).toBeNull();
+    expect(await consultJevInFollowup(pool, input(newOrg()), deps(fetchImpl)).escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("enabled with no stored setting OBSERVES (R7): only its question, step outcomes and reply, without phone (R4/R6)", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn().mockResolvedValue(responseWith("não quer"));
-    const jev = consultarJevNoFollowup(pool, input(newOrg()), deps(fetchImpl));
+    const jev = consultJevInFollowup(pool, input(newOrg()), deps(fetchImpl));
 
     expect(await jev.escolha).toMatchObject({
       estado: "observando",
@@ -152,14 +152,14 @@ describe("consultarJevNoFollowup", () => {
 
   it("a deciding setting from another version counts as observing: Jev never decides here", async () => {
     const { pool } = poolWith({ jev: { ...ENABLED.jev, tarefas: { followup: { estado: "decidindo" } } } });
-    const jev = consultarJevNoFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("quer"))));
+    const jev = consultJevInFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("quer"))));
     expect((await jev.escolha)?.estado).toBe("observando");
   });
 
   it("media reply with nothing typed sends nothing and reads no state", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoFollowup(pool, input(newOrg(), { mensagem: "  " }), deps(fetchImpl));
+    const jev = consultJevInFollowup(pool, input(newOrg(), { mensagem: "  " }), deps(fetchImpl));
     expect(await jev.escolha).toBeNull();
     expect(pool.query).not.toHaveBeenCalled();
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe("consultarJevNoFollowup", () => {
   it("out-of-contract outcomes send nothing, read no state and write nothing", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoFollowup(pool, input(newOrg(), { classes: ["quer", "quer"] }), deps(fetchImpl));
+    const jev = consultJevInFollowup(pool, input(newOrg(), { classes: ["quer", "quer"] }), deps(fetchImpl));
     expect(await jev.escolha).toBeNull();
     jev.observar("quer");
     await new Promise((r) => setTimeout(r, 0));
@@ -179,7 +179,7 @@ describe("consultarJevNoFollowup", () => {
   it("without a message id, does not ask: the answer would have nowhere to go", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoFollowup(pool, input(newOrg(), { idDaMensagem: async () => null }), deps(fetchImpl));
+    const jev = consultJevInFollowup(pool, input(newOrg(), { idDaMensagem: async () => null }), deps(fetchImpl));
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -189,7 +189,7 @@ describe("consultarJevNoFollowup", () => {
     ["uma resposta que não é escolha", responseWith("quer", "noul")],
   ])("%s is a failure and writes nothing", async (_case, response) => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(response)));
+    const jev = consultJevInFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(response)));
     expect(await jev.escolha).toBeNull();
     jev.observar("quer");
     await new Promise((r) => setTimeout(r, 0));
@@ -198,7 +198,7 @@ describe("consultarJevNoFollowup", () => {
 
   it("a rejected key creates a Runs error row with point purpose and observer origin", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoFollowup(
+    const jev = consultJevInFollowup(
       pool,
       input(newOrg()),
       deps(vi.fn().mockResolvedValue(new Response("{}", { status: 401 }))),
@@ -213,7 +213,7 @@ describe("consultarJevNoFollowup", () => {
 describe("observing — pair and cost in the same statement without customer text", () => {
   async function recorded(aiClass: string | null) {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("não quer"))));
+    const jev = consultJevInFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("não quer"))));
     jev.observar(aiClass);
     await vi.waitFor(() => expect(queries.filter((c) => /insert/i.test(c.sql))).toHaveLength(1));
     return queries.find((c) => /insert/i.test(c.sql))!;
@@ -225,7 +225,7 @@ describe("observing — pair and cost in the same statement without customer tex
     expect(sql).toContain("'followup_classify', 'typesafe'");
     expect(sql).toContain("'jev_observacao'");
     expect(params).toEqual(
-      expect.arrayContaining([TAREFA_DO_FOLLOWUP.id, "observando", "conversa-1", "mensagem-1", "job-1", "não quer", "quer", 0.91]),
+      expect.arrayContaining([FOLLOWUP_TASK.id, "observando", "conversa-1", "mensagem-1", "job-1", "não quer", "quer", 0.91]),
     );
 
     expect(JSON.stringify(params)).not.toContain("quero sim");
@@ -247,7 +247,7 @@ describe("observing — pair and cost in the same statement without customer tex
 
   it("a failed write does not throw: telemetry only", async () => {
     const { pool } = poolWith(ENABLED, { falhaNaEscrita: true });
-    const jev = consultarJevNoFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("quer"))));
+    const jev = consultJevInFollowup(pool, input(newOrg()), deps(vi.fn().mockResolvedValue(responseWith("quer"))));
     await jev.escolha;
     expect(() => jev.observar("quer")).not.toThrow();
     await vi.waitFor(() => expect(vi.mocked(pool.query).mock.calls.some(([sql]) => /insert/i.test(String(sql)))).toBe(true));
@@ -256,9 +256,9 @@ describe("observing — pair and cost in the same statement without customer tex
 
 describe("task text for nonengineers", () => {
   it("does not promise fixed outcomes or Jev decisions", () => {
-    for (const text of [TAREFA_DO_FOLLOWUP.oQueFaz, TAREFA_DO_FOLLOWUP.concordancia.antes]) {
+    for (const text of [FOLLOWUP_TASK.oQueFaz, FOLLOWUP_TASK.concordancia.antes]) {
       expect(text).not.toMatch(/\b(?:accepted|declined|talk later)\b/i);
     }
-    expect(TAREFA_DO_FOLLOWUP.soObserva).toContain("there is no way to let Jev decide");
+    expect(FOLLOWUP_TASK.soObserva).toContain("there is no way to let Jev decide");
   });
 });

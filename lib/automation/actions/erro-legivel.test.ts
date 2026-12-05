@@ -93,7 +93,7 @@ vi.mock("@/lib/automation/guarda-do-contato", () => ({
   }),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: (...args: unknown[]) =>
+  decideChannelPreGoLiveViaSupabase: (...args: unknown[]) =>
     decidePreGoLiveOfChannelViaSupabase(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));

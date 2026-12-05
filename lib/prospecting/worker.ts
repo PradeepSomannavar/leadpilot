@@ -21,8 +21,8 @@ import {
   tetoDiarioDaEsteiraFria,
 } from "./ritmo-da-esteira-fria";
 import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
@@ -182,7 +182,7 @@ export async function sendNextCandidate(
     );
     return;
   }
-  const preflight = await decidirPreGoLiveDoCanalViaSupabase(admin, {
+  const preflight = await decideChannelPreGoLiveViaSupabase(admin, {
     organizationId: c.organization_id,
     channelSessionId: channelLocal,
     contactPhoneNumber: queued.phone ?? "",
@@ -302,7 +302,7 @@ export async function sendNextCandidate(
         "candidato",
       );
     await assertProspectingDelivery(admin, guard);
-    const authorization = await autorizarContatoParaIA(admin, {
+    const authorization = await authorizeContactForAi(admin, {
       organizationId: c.organization_id,
       contactId: p.contact_id,
       reason: `campanha:${c.id}`,

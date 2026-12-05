@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decidirElegibilidade, montarEstadoDeElegibilidade } from "@/lib/ai/elegibilidade/gate";
-import { lerModoDeAcessoDaIa, metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { decideEligibility, buildEligibilityState } from "@/lib/ai/elegibilidade/gate";
+import { readAiAccessMode, initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import {
   checkPlanoDeEscrita,
   metadataComGate,
@@ -47,8 +47,8 @@ function decisionEngine(
   contact: { aiAuthorizedAt: string | null },
   now: Date,
 ) {
-  return decidirElegibilidade(
-    montarEstadoDeElegibilidade({
+  return decideEligibility(
+    buildEligibilityState({
       orgStatus: "active",
       aiGate: metadata.ai_gate,
       aiGateMode: metadata.ai_gate_mode,
@@ -109,7 +109,7 @@ describe("AI access returns to operator track (issue #602)", () => {
     const now = new Date("2026-09-14T12:00:00.000Z");
 
 
-    const toBe = metadataInicialDoCanal();
+    const toBe = initialChannelMetadata();
     expect(toBe).toMatchObject({ ai_gate: "allowlist", ai_gate_mode: "pre_go_live" });
 
 
@@ -120,14 +120,14 @@ describe("AI access returns to operator track (issue #602)", () => {
       ai_gate_mode: "open",
       ai_test_phone_numbers: [PHONE_OF_TEST],
     };
-    expect(lerModoDeAcessoDaIa(open)).toBe("open");
+    expect(readAiAccessMode(open)).toBe("open");
 
 
     const afterDoCli = metadataComGate(open, "allowlist");
 
 
 
-    expect(lerModoDeAcessoDaIa(afterDoCli)).toBe("allowlist");
+    expect(readAiAccessMode(afterDoCli)).toBe("allowlist");
     expect(decisionEngine(afterDoCli, { aiAuthorizedAt: now.toISOString() }, now)).toEqual({
       permite: true,
       motivo: "autorizado",

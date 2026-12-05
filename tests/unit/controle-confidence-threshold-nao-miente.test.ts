@@ -83,7 +83,7 @@ describe("what had to continue, continues", () => {
 
   it("the legacy worker maintains the skip which prevents orphan submission", () => {
     const worker = read(WORKER);
-    expect(worker).toContain("if (!elegivelParaWorkerLegado(ctx.agent))");
+    expect(worker).toContain("if (!isEligibleForLegacyWorker(ctx.agent))");
     expect(worker).toContain("legacy_recovery_required");
 
     expect(worker).toContain("checkG3({");

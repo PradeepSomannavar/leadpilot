@@ -21,7 +21,7 @@ import { notifyMissingCapabilities } from './inbound-turn';
 import { operatorToolset } from './entrega-de-capacidade';
 import { criaRetornoDbPg } from '../../followup/retorno-pg';
 import { emitAgentActivityForContact } from '../../leads/agent-activity';
-import { copyDaPromessaSemDono } from '../../ai/agent-inbox-copy';
+import { unownedPromiseCopy } from '../../ai/agent-inbox-copy';
 import { type Idioma } from '@/lib/i18n/idiomas';
 
 
@@ -559,7 +559,7 @@ export async function recordOutcome(
 
   if (!withoutOwner || owner === null || owner.assumida) return;
 
-  const text = copyDaPromessaSemDono(
+  const text = unownedPromiseCopy(
     inputLocal2.promessasDeclaradas,
     owner.porque,
     await languageFromOrganization(pool, inputLocal2.tenantId),

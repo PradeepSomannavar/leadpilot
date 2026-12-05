@@ -6,7 +6,7 @@
  */
 
 import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import type { OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
+import type { ChoiceSource } from "@/lib/ai/pontos/resolver";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -36,7 +36,7 @@ export interface LogInvocationInput {
    * provedor do binding, na pilha do gateway). Sem ele, vale
    * `providerDoModelo(model)`, que é palpite.
    *
-   * `string` e não `ProvedorComChave`, como no irmão `registrarChamadaDeIa`
+   * `string` e não `ProviderWithKey`, como no irmão `registrarChamadaDeIa`
    * (`lib/ai/usage/registrar-chamada.ts`): o valor vem de
    * `ai_purpose_bindings.provider`, coluna de texto livre desde a 0127 (o CHECK
    * saiu para a OpenRouter e o provedor personalizado caberem). Estreitar o tipo
@@ -45,7 +45,7 @@ export interface LogInvocationInput {
    */
   provider?: string;
 
-  origem_da_escolha?: OrigemDaEscolha;
+  origem_da_escolha?: ChoiceSource;
   finish_reason?: string | null;
 
   error_code?: string;
@@ -84,7 +84,7 @@ export function logInvocation(row: LogInvocationInput): void {
 
 
 
-          provider: provedorDaChamada(row.provider, row.model),
+          provider: callProvider(row.provider, row.model),
           model: row.model,
           origem_da_escolha: row.origem_da_escolha ?? null,
           input_tokens: row.prompt_tokens,
@@ -102,7 +102,7 @@ export function logInvocation(row: LogInvocationInput): void {
 
 
 
-          error_code: row.error_payload ? (row.error_code ?? codigoDoErro(row.error_payload)) : null,
+          error_code: row.error_payload ? (row.error_code ?? errorCode(row.error_payload)) : null,
           error_message: row.error_payload
             ? String(JSON.stringify(row.error_payload)).slice(0, 500)
             : null,
@@ -125,7 +125,7 @@ export function logInvocation(row: LogInvocationInput): void {
 }
 
 
-export function codigoDoErro(payload: Record<string, unknown>): string {
+export function errorCode(payload: Record<string, unknown>): string {
   const message =
     typeof payload.message === "string" && payload.message.trim() !== ""
       ? payload.message
@@ -142,16 +142,16 @@ export function codigoDoErro(payload: Record<string, unknown>): string {
 }
 
 
-export function provedorDaChamada(
+export function callProvider(
   reported: string | null | undefined,
   model: string,
 ): string {
   const said = typeof reported === "string" ? reported.trim() : "";
-  return said === "" ? providerDoModelo(model) : said;
+  return said === "" ? modelProvider(model) : said;
 }
 
 
-export function providerDoModelo(model: string): string {
+export function modelProvider(model: string): string {
   const m = model.toLowerCase();
   if (m.startsWith("anthropic/") || m.startsWith("claude")) return "anthropic";
   if (m.startsWith("openai/") || m.startsWith("gpt") || m.startsWith("text-embedding")) return "openai";

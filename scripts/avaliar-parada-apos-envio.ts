@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 
 import pg from "pg";
 
-import { capacidadesPadraoDoOnboarding } from "@/lib/ai/agents/capacidades-padrao";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 
 import { credenciaisSupabaseDeTeste, destinoEhLocal } from "./lib/env-de-teste";
 import {
@@ -157,7 +157,7 @@ async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Cenario
 
 
   const { tool_ids: extras = [], ...columns } = scenarioLocal.versao;
-  const tools = [...new Set([...capacidadesPadraoDoOnboarding(), ...extras])];
+  const tools = [...new Set([...defaultOnboardingCapabilities(), ...extras])];
   const adjustment = Object.entries(columns);
   const { rows: version } = await pool.query<{ id: string }>(
     `insert into ai_agent_versions (organization_id, agent_id, version_number, system_prompt, provider, model,

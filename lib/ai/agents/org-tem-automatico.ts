@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { agenteAtende } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/no-ar";
 
-export async function orgTemAutomatico(
+export async function orgHasAutomation(
   supabase: Pick<SupabaseClient, "from">,
   organizationId: string,
 ): Promise<boolean | undefined> {
@@ -16,5 +16,5 @@ export async function orgTemAutomatico(
     .is("archived_at", null);
 
   if (error) return undefined;
-  return (data ?? []).some(agenteAtende);
+  return (data ?? []).some(isAgentServing);
 }

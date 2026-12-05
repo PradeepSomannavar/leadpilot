@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { CapacidadeComUso, SinalDeUso } from "@/lib/ai/agents/uso-de-capacidades";
+import type { CapabilityWithUsage, UsageSignal } from "@/lib/ai/agents/uso-de-capacidades";
 
 interface Props {
   agentId: string;
@@ -21,11 +21,11 @@ interface UsageResponse {
     janela_em_dias: number;
     versao_lida: { id: string; status: string } | null;
     resumo: { usos: number; falhas: number; precisam_de_atencao: number };
-    capacidades: CapacidadeComUso[];
+    capacidades: CapabilityWithUsage[];
   };
 }
 
-const SIGNAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
+const SIGNAL: Record<UsageSignal, { rotulo: string; classe: string }> = {
   so_falha: {
     rotulo: "always failing",
     classe: "border-destructive/50 bg-destructive/10 text-destructive",

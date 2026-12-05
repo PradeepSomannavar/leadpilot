@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CredentialCard } from "./CredentialCard";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
-import { AO_EXCLUIR_A_CHAVE_DO_JEV } from "@/lib/ai/decisao/textos";
+import { ON_DELETING_JEV_KEY } from "@/lib/ai/decisao/textos";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));
@@ -50,7 +50,7 @@ describe("CredentialCard — Jev's key", () => {
   it("shows where the key is used and warns before deletion that Jev will be disabled", () => {
     montar(credencial({ provider: "typesafe", label: "Jev" }), {
       usadaEm: ["Measure the conversation's mood"],
-      avisoAoExcluir: [AO_EXCLUIR_A_CHAVE_DO_JEV.usada, AO_EXCLUIR_A_CHAVE_DO_JEV.climaComIa],
+      avisoAoExcluir: [ON_DELETING_JEV_KEY.usada, ON_DELETING_JEV_KEY.climaComIa],
     });
     expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent(
       "Used in: Measure the conversation's mood",

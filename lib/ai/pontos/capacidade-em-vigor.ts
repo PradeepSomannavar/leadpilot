@@ -5,7 +5,7 @@ import {
 } from "@/lib/agent-engine/edge/llm/capabilities";
 
 
-export function enxergaImagem(input: {
+export function supportsImages(input: {
   provider: string;
   modelId: string;
 
@@ -23,7 +23,7 @@ export function enxergaImagem(input: {
 }
 
 
-export async function visaoEmVigor(args: {
+export async function effectiveVision(args: {
   provider: string;
   modelId: string;
 
@@ -31,7 +31,7 @@ export async function visaoEmVigor(args: {
 }): Promise<{ enxerga: boolean; sabemos: boolean }> {
   if (!isRouter(args.provider)) {
     return {
-      enxerga: enxergaImagem({ provider: args.provider, modelId: args.modelId }),
+      enxerga: supportsImages({ provider: args.provider, modelId: args.modelId }),
       sabemos: isKnownCapability(args.provider, args.modelId),
     };
   }
@@ -42,7 +42,7 @@ export async function visaoEmVigor(args: {
     fromCatalog = null;
   }
   return {
-    enxerga: enxergaImagem({ provider: args.provider, modelId: args.modelId, doCatalogo: fromCatalog }),
+    enxerga: supportsImages({ provider: args.provider, modelId: args.modelId, doCatalogo: fromCatalog }),
 
 
     sabemos:

@@ -6,21 +6,21 @@ import { generateText, stepCountIs, streamText, type ModelMessage, type StopCond
 import type pg from 'pg';
 import { z } from 'zod';
 
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { chamarComRetryUnicoEm401 } from '@/lib/ai/pontos/renovacao-da-assinatura';
-import { sincronizarAvisoDaAssinatura } from '@/lib/ai/credenciais/aviso-da-assinatura';
-import { renovarAssinaturaNoTurno, lerLoginCodex } from '@/lib/ai/credenciais/login-codex';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
+import { callWithSingleRetryOn401 } from '@/lib/ai/pontos/renovacao-da-assinatura';
+import { syncSubscriptionNotice } from '@/lib/ai/credenciais/aviso-da-assinatura';
+import { renewSubscriptionOnTurn, readCodexLogin } from '@/lib/ai/credenciais/login-codex';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { PONTO_POR_ID } from '@/lib/ai/pontos/registro';
+import { POINT_BY_ID } from '@/lib/ai/pontos/registro';
 
-import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from '@/lib/ai/par-provedor-modelo';
-import { decidirQuedaDoProvedor, decidirQuedaDoModeloDeReserva } from '@/lib/ai/pontos/reserva-da-assinatura';
+import { InvalidProviderModelPairError, validateProviderModelPair } from '@/lib/ai/par-provedor-modelo';
+import { decideProviderFailover, decideModelFallbackFailover } from '@/lib/ai/pontos/reserva-da-assinatura';
 import { scrubMessage } from '@/lib/sentry/scrub';
 import { identifyBlockedContent } from './conteudo-bloqueado';
 
 import type { Logger } from '../../obs/logger';
 import { decideForSeam, markFailedEconomyModel } from './binding-do-ponto';
-import type { DecisaoDeBinding } from '@/lib/ai/pontos/resolver';
+import type { BindingDecision } from '@/lib/ai/pontos/resolver';
 import {
   resolveOrgLlmConfig,
   hasFallbackKey,
@@ -121,7 +121,7 @@ export function endpointWithoutKeyNoticeBody(d: {
 
   degrau: 'avisa' | 'recusa';
 }): string {
-  const point = PONTO_POR_ID.get(d.purpose)?.rotulo ?? d.purpose;
+  const point = POINT_BY_ID.get(d.purpose)?.rotulo ?? d.purpose;
   // Só o host: uma URL pode carregar usuário e senha (`https://u:s@host`) ou um
   // token na query, e este corpo é lido por qualquer pessoa da equipe.
   let destination = 'a custom address';
@@ -201,7 +201,7 @@ function formatFallbackDecision(
   input: RunModelCallInput,
   purpose: string,
   defaultValue: { provider: string },
-): DecisaoDeBinding {
+): BindingDecision {
   if (purpose !== 'checkpoint' || input.llmOverride === undefined || input.model === undefined) {
     throw new Error('reservaDeFormato only exists for the turn closing, with the model and the agent\'s override');
   }
@@ -595,7 +595,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   let model: string = decidedModel;
   let origin = decision.origem;
 
-  const pair = validarParProvedorModelo(config.provider, model);
+  const pair = validateProviderModelPair(config.provider, model);
   if (!pair.valido) {
     deps.log?.error('llm: provider+model pair refused before a single byte went out', {
       organization_id: input.tenantId,
@@ -605,7 +605,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       origem_da_escolha: decision.origem,
       motivo: pair.motivo,
     });
-    throw new ParProvedorModeloInvalidoError(config.provider, model, pair.motivo, purpose);
+    throw new InvalidProviderModelPairError(config.provider, model, pair.motivo, purpose);
   }
   if (config.enabledModels.length > 0 && !config.enabledModels.includes(model)) {
     throw new LlmModelNotEnabledError(model);
@@ -708,7 +708,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       ...tailCache(cfgUsada.provider, input.maxSteps),
     };
 
-    if (cfgUsada.provider === PROVEDOR_POR_ASSINATURA) {
+    if (cfgUsada.provider === SUBSCRIPTION_PROVIDER) {
 
 
       let originalStreamError: unknown = null;
@@ -794,7 +794,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       if (poll > 0) await sleep(IN_PROGRESS_WAIT_STEP_MS);
       let access_token: string | null = null;
       try {
-        const tokens = await lerLoginCodex({ admin: createAdminClient(), orgId: input.tenantId });
+        const tokens = await readCodexLogin({ admin: createAdminClient(), orgId: input.tenantId });
         access_token = tokens?.access_token ?? null;
       } catch {
 
@@ -821,7 +821,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     fabrica: typeof factory,
   ): Promise<Awaited<ReturnType<typeof generateText>>> => {
     const reread: { cfg: OrgLlmConfig | null } = { cfg: null };
-    const { corpo: body, tentativas: attempts, motivoDaRenovacao: refreshReason } = await chamarComRetryUnicoEm401<SubscriptionAttempt>({
+    const { corpo: body, tentativas: attempts, motivoDaRenovacao: refreshReason } = await callWithSingleRetryOn401<SubscriptionAttempt>({
       tentar: async () => {
 
 
@@ -837,7 +837,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
         }
       },
       renovarApos401: async () => {
-        const r = await renovarAssinaturaNoTurno({
+        const r = await renewSubscriptionOnTurn({
           admin: createAdminClient(),
           orgId: input.tenantId,
         });
@@ -903,14 +903,14 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   const failureFallback = async (failure: unknown): Promise<OrgLlmConfig | null> => {
 
 
-    if (config.provider !== PROVEDOR_POR_ASSINATURA) return null;
+    if (config.provider !== SUBSCRIPTION_PROVIDER) return null;
 
     if (input.abortSignal?.aborted) return null;
     // `error_message` já vem redigida (chaves/Bearer fora) — e é só ela que a
     // classificação usa, para separar "token expirado" de "sem autorização".
     const { http_status: status, error_message: detail } = normalizeError(failure);
     const hasFallback = await hasFallbackKey(db, cfg, input.tenantId);
-    const failureDecision = decidirQuedaDoProvedor({
+    const failureDecision = decideProviderFailover({
       provider: config.provider,
       status,
       detalhe: detail,
@@ -936,7 +936,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
     if (input.abortSignal?.aborted) throw failure;
     const { http_status: status, error_message: detail } = normalizeError(failure);
-    const fallbackDecision = decidirQuedaDoModeloDeReserva({
+    const fallbackDecision = decideModelFallbackFailover({
       reserva: input.llmOverride?.reservaDeModelo ?? null,
       status,
       detalhe: detail,
@@ -949,7 +949,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
 
     if (modelFallbackFactory === undefined) throw failure;
-    const fallbackPair = validarParProvedorModelo(
+    const fallbackPair = validateProviderModelPair(
       fallbackDecision.provedorDeReserva,
       fallbackDecision.modeloDeReserva,
     );
@@ -1012,7 +1012,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
     try {
       result =
-        config.provider === PROVEDOR_POR_ASSINATURA
+        config.provider === SUBSCRIPTION_PROVIDER
           ? await callWithRefreshOn401(config, factory)
           : await callWith(config, factory);
     } catch (primaryFailure) {
@@ -1077,11 +1077,11 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
 
     if (
-      config.provider === PROVEDOR_POR_ASSINATURA &&
+      config.provider === SUBSCRIPTION_PROVIDER &&
       failureStatus === 401 &&
       turnRefresh.recusa !== null
     ) {
-      await sincronizarAvisoDaAssinatura(createAdminClient(), {
+      await syncSubscriptionNotice(createAdminClient(), {
         organizationId: input.tenantId,
         conectada: false,
         recusa: turnRefresh.recusa,

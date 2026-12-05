@@ -10,7 +10,7 @@ const ROOT = join(__dirname, "..", "..");
 const PASSAGES = ["performHumanHandoff"] as const;
 
 
-const NOTICES = ["notifyLeadOfEscalation", "notifyLeadAfterLoadingContact", "avisarLeadDoCrm"] as const;
+const NOTICES = ["notifyLeadOfEscalation", "notifyLeadAfterLoadingContact", "notifyCrmLead"] as const;
 
 const SOURCES = [
   "lib/agent-engine/agent/inbound-turn.ts",
@@ -130,7 +130,7 @@ describe("every transition to human notifies the lead beforehand", () => {
 
   it("triggerHandoff warns BEFORE muting the conversation", () => {
     const source = read("lib/ai/handoff/orchestrator.ts");
-    const postNotice = source.indexOf("avisarLeadDoCrm(");
+    const postNotice = source.indexOf("notifyCrmLead(");
     const postSilence = source.indexOf("bot_silenced_until: SILENCE_INFINITY");
     expect(postNotice, "avisarLeadDoCrm sumiu do orquestrador").toBeGreaterThan(0);
     expect(postSilence, "o UPDATE de silêncio sumiu do orquestrador").toBeGreaterThan(0);

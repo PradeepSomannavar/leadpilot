@@ -3,50 +3,50 @@ import type pg from "pg";
 
 import { logger } from "@/lib/logger";
 
-import { MODELO_DO_JEV, type FalhaDaDecisao } from "./cliente";
-import { lerConfigDoJev, type ConfigDoJev, type EstadoDaTarefa } from "./config";
-import { estadoEfetivoDaTarefa, type TarefaDoJev } from "./tarefas";
-import { codigoDoErroDoJev } from "./textos";
+import { JEV_MODEL, type DecisionFailure } from "./cliente";
+import { readJevConfig, type JevConfig, type TaskState } from "./config";
+import { effectiveTaskState, type JevTask } from "./tarefas";
+import { jevErrorCode } from "./textos";
 
 /**
  * O estado da tarefa nesta organização. Leitura que falha vale desligada: sem
  * saber se a empresa consentiu, nada sai para a rede.
  */
-export async function configDaTarefaNoPool(
+export async function taskConfigFromPool(
   pool: pg.Pool,
   organizationId: string,
-  task: TarefaDoJev,
-): Promise<ConfigDoJev> {
+  task: JevTask,
+): Promise<JevConfig> {
   try {
     const { rows } = await pool.query<{ settings: unknown }>(
       "select settings from public.organizations where id = $1",
       [organizationId],
     );
-    return lerConfigDoJev(rows[0]?.settings);
+    return readJevConfig(rows[0]?.settings);
   } catch (error) {
     logger.warn("estado do Jev não pôde ser lido; a tarefa segue só com a IA de sempre", {
       organization_id: organizationId,
       tarefa: task.id,
       erro: error instanceof Error ? error.name : typeof error,
     });
-    return lerConfigDoJev(null);
+    return readJevConfig(null);
   }
 }
 
 
-export async function estadoDaTarefaNoPool(
+export async function taskStateFromPool(
   pool: pg.Pool,
   organizationId: string,
-  task: TarefaDoJev,
-): Promise<EstadoDaTarefa> {
-  return estadoEfetivoDaTarefa(await configDaTarefaNoPool(pool, organizationId, task), task);
+  task: JevTask,
+): Promise<TaskState> {
+  return effectiveTaskState(await taskConfigFromPool(pool, organizationId, task), task);
 }
 
 
-export async function registrarFalhaQuePedeAcao(
+export async function recordActionableFailure(
   pool: pg.Pool,
   input: { organizationId: string; purpose: string; contactId?: string | null; jobId?: string | null },
-  failure: FalhaDaDecisao,
+  failure: DecisionFailure,
 ): Promise<string | null> {
   if (failure.motivo === "sem_credencial" || failure.motivo === "disjuntor_aberto") return null;
   try {
@@ -61,9 +61,9 @@ export async function registrarFalhaQuePedeAcao(
         input.contactId ?? null,
         input.jobId ?? null,
         input.purpose,
-        `typesafe/${MODELO_DO_JEV}`,
+        `typesafe/${JEV_MODEL}`,
         failure.latenciaMs ?? null,
-        codigoDoErroDoJev(failure.motivo),
+        jevErrorCode(failure.motivo),
         failure.status,
       ],
     );

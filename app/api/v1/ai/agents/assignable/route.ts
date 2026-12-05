@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { agenteAtende } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/no-ar";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       paused_at: string | null;
       archived_at: string | null;
     }>
-  ).filter(agenteAtende);
+  ).filter(isAgentServing);
 
   const publishedIds = rows.map((a) => a.published_version_id).filter((v): v is string => !!v);
   const versionById = new Map<string, number>();

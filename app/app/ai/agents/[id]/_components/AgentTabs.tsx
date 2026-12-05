@@ -6,7 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { AgentForm, type ChannelSessionLite } from "./AgentForm";
 import type { CoberturaPorFunil } from "./FunisDoAgente";
 import type { MaterialDoAcervo } from "./BasesDoAgente";
-import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
 import { TestPanel } from "./TestPanel";
 import { RunsTable } from "./RunsTable";
@@ -24,7 +24,7 @@ interface Props {
 /** The organization's knowledge base, for the "what it consults" section (0181). */
   materiais?: MaterialDoAcervo[];
 /** The organization's skills, for the "which skills it uses" section (9107). */
-  skills?: SkillDisponivel[];
+  skills?: AvailableSkill[];
   agent: AgentRow;
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;

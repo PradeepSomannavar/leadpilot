@@ -1,12 +1,12 @@
 
 import {
-  ehContainerOgg,
-  MIME_DA_NOTA_DE_VOZ_OPUS,
-  SAIDA_OPUS_DA_ELEVENLABS,
-  type FormatoDaVoz,
+  isOggContainer,
+  OPUS_VOICE_NOTE_MIME,
+  ELEVENLABS_OPUS_OUTPUT,
+  type VoiceFormat,
 } from "./formato";
 
-export interface SintetizarVozInput {
+export interface SynthesizeVoiceInput {
   apiKey: string;
   voiceId: string;
 
@@ -17,10 +17,10 @@ export interface SintetizarVozInput {
 
   similarityBoost?: number;
 
-  formato?: FormatoDaVoz;
+  formato?: VoiceFormat;
 }
 
-export interface SintetizarVozResultado {
+export interface SynthesizeVoiceResult {
   audio: Buffer;
 
   mimeType: string;
@@ -33,9 +33,9 @@ const DEFAULT_MODEL = "eleven_multilingual_v2";
 
 
 
-import { ErroDoProvedorDeVoz } from "./erro-do-provedor";
+import { VoiceProviderError } from "./erro-do-provedor";
 
-export { ErroDoProvedorDeVoz };
+export { VoiceProviderError };
 
 
 function refusalReason(body: string): string | null {
@@ -55,13 +55,13 @@ function refusalReason(body: string): string | null {
   return text.slice(0, 300);
 }
 
-export async function sintetizarVoz(
-  input: SintetizarVozInput,
+export async function synthesizeVoice(
+  input: SynthesizeVoiceInput,
   fetchImpl: typeof fetch = fetch,
-): Promise<SintetizarVozResultado> {
+): Promise<SynthesizeVoiceResult> {
   const opus = input.formato === "ogg_opus";
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(input.voiceId)}${
-    opus ? `?output_format=${SAIDA_OPUS_DA_ELEVENLABS}` : ""
+    opus ? `?output_format=${ELEVENLABS_OPUS_OUTPUT}` : ""
   }`;
   const res = await fetchImpl(
     url,
@@ -88,14 +88,14 @@ export async function sintetizarVoz(
 
 
     const body = await res.text().catch(() => "");
-    throw new ErroDoProvedorDeVoz(res.status, refusalReason(body));
+    throw new VoiceProviderError(res.status, refusalReason(body));
   }
   const audio = Buffer.from(await res.arrayBuffer());
   if (opus) {
 
 
-    if (!ehContainerOgg(audio)) throw new Error("synthesis_formato_inesperado");
-    return { audio, mimeType: MIME_DA_NOTA_DE_VOZ_OPUS, caracteres: input.texto.length };
+    if (!isOggContainer(audio)) throw new Error("synthesis_formato_inesperado");
+    return { audio, mimeType: OPUS_VOICE_NOTE_MIME, caracteres: input.texto.length };
   }
   return {
     audio,

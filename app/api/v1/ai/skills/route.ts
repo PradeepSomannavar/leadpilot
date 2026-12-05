@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { compararSkill, type ComparativoEntrada } from "@/lib/ai/skills/comparativo";
-import { temPonteiroCanonico } from "@/lib/ai/skills/ponteiro-canonico";
-import { temVersaoNovaNoCatalogo } from "@/lib/ai/skills/versao-nova-catalogo";
-import { agentesComListaPropria } from "@/lib/ai/skills/skills-do-agente";
+import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
+import { hasCanonicalPointer } from "@/lib/ai/skills/ponteiro-canonico";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
+import { agentsWithOwnLists } from "@/lib/ai/skills/skills-do-agente";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -60,10 +60,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
         version_id: string | null;
       }
     >
-  ).filter(temPonteiroCanonico);
+  ).filter(hasCanonicalPointer);
   const platformRows = (
     (platformPointers ?? []) as Array<{ name: string | null; version_id: string | null }>
-  ).filter(temPonteiroCanonico) as PointerRow[];
+  ).filter(hasCanonicalPointer) as PointerRow[];
 
   const versionIds = [...new Set([...orgRows, ...platformRows].map((p) => p.version_id))];
   let versions: VersionRow[] = [];
@@ -89,23 +89,23 @@ export async function GET(_req: NextRequest): Promise<Response> {
     const v = versionById.get(p.version_id);
     const forked = v?.forked_from_version_id;
     const platformVersion = platformVersionByName.get(p.name);
-    const newVersion = temVersaoNovaNoCatalogo(forked, platformVersion);
+    const newVersion = hasNewCatalogVersion(forked, platformVersion);
     // Comparison (what changed) between the org's copy and the catalog's current version,
     // so the operator can decide to adopt (issue #1962).
     const catalogVersion = platformVersion ? versionById.get(platformVersion) : undefined;
-    let comparison: ReturnType<typeof compararSkill> | null = null;
+    let comparison: ReturnType<typeof compareSkill> | null = null;
     if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {
-      const orgEntry: ComparativoEntrada = {
+      const orgEntry: ComparisonInput = {
         description: v.description,
         body: v.body ?? "",
         matcher: v.matcher,
       };
-      const catalogEntry: ComparativoEntrada = {
+      const catalogEntry: ComparisonInput = {
         description: catalogVersion.description,
         body: catalogVersion.body ?? "",
         matcher: catalogVersion.matcher,
       };
-      comparison = compararSkill(orgEntry, catalogEntry);
+      comparison = compareSkill(orgEntry, catalogEntry);
     }
     return {
       name: p.name,
@@ -127,9 +127,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   // Who does NOT receive an installed skill now (skills per agent, 9107): the screen
   // names those agents in the installation notice instead of saying it applies to all.
-  let agentsWithOwnList: Awaited<ReturnType<typeof agentesComListaPropria>>;
+  let agentsWithOwnList: Awaited<ReturnType<typeof agentsWithOwnLists>>;
   try {
-    agentsWithOwnList = await agentesComListaPropria(admin, org.orgId);
+    agentsWithOwnList = await agentsWithOwnLists(admin, org.orgId);
   } catch {
     return fail("internal_error", t("Error loading the agents with their own skill list."), 500, {
       requestId,

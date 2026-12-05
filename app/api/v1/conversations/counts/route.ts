@@ -9,7 +9,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
-import { orgTemAutomatico } from "@/lib/ai/agents/org-tem-automatico";
+import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
 import { comandosDaFila, comPreFiltroDoComando } from "@/lib/inbox/comando-da-conversa";
 import { aplicarMarcadores, modoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
 import { createClient } from "@/lib/supabase/server";
@@ -102,7 +102,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // Mirrors tabToFilter (InboxLayout): unassigned = open queue with no owner;
   // mine = assigned to me and still OPEN; all = everything the user SEES.
-  const automaticoDaOrg = await orgTemAutomatico(supabase, org);
+  const automaticoDaOrg = await orgHasAutomation(supabase, org);
   // The set of commands the Queue tab requests leaves here ONCE and serves both
   // ends:
   const queueCommands = comandosDaFila(automaticoDaOrg);

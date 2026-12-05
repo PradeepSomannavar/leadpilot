@@ -3,26 +3,26 @@ import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import { MODELO_DO_JEV, type FalhaDaDecisao, type Pergunta, type Resposta } from "./cliente";
-import type { ConfigDoJev, EstadoQuePergunta } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { decidirNoPonto, destinoDasTarefas, type DependenciasDoPonto } from "./ponto";
-import { codigoDoErroDoJev } from "./textos";
+import { JEV_MODEL, type DecisionFailure, type Question, type Answer } from "./cliente";
+import type { JevConfig, QueryingTaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { decideAtPoint, taskDestination, type PointDependencies } from "./ponto";
+import { jevErrorCode } from "./textos";
 import {
-  CONFERENCIA_DE_CAMPO,
-  estadoEfetivoDaTarefa,
-  TAREFA_DA_CONFERENCIA_DE_CAMPO,
+  FIELD_CHECK,
+  effectiveTaskState,
+  FIELD_CHECK_TASK,
 } from "./tarefas";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export const LIMIAR_DITO = 0.7;
+export const STATED_THRESHOLD = 0.7;
 
-export const LIMIAR_CONTRARIO = 0.3;
+export const CONTRADICTION_THRESHOLD = 0.3;
 
 
-export interface CampoPersonalizado {
+export interface CustomField {
 
   chave: string;
 
@@ -30,21 +30,21 @@ export interface CampoPersonalizado {
   valor: unknown;
 }
 
-export type MotivoDaRecusa = "cliente_nao_disse" | "cliente_disse_o_contrario";
+export type RejectionReason = "cliente_nao_disse" | "cliente_disse_o_contrario";
 
-export interface CampoRecusado {
+export interface RejectedField {
   campo: string;
-  motivo: MotivoDaRecusa;
+  motivo: RejectionReason;
   /** O erro de ensino que vai de volta ao MODELO — nunca o texto do cliente. */
   mensagem: string;
 }
 
-export interface ConferenciaDosCampos {
+export interface FieldCheck {
 
   gravaveis: string[];
-  recusados: CampoRecusado[];
+  recusados: RejectedField[];
 
-  estado: EstadoQuePergunta | "desligada" | "sem_conversa";
+  estado: QueryingTaskState | "desligada" | "sem_conversa";
 
   error_code?: string;
 }
@@ -55,7 +55,7 @@ const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 
-export function extrairNumeros(text: string): number[] {
+export function extractNumbers(text: string): number[] {
   const output: number[] = [];
   for (const raw of text.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?/g) ?? []) {
     const n = Number(raw.replace(/\./g, "").replace(",", "."));
@@ -73,7 +73,7 @@ export function extrairNumeros(text: string): number[] {
 }
 
 
-export function numeroDoValor(value: unknown): number | null {
+export function numberFromValue(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value !== "string") return null;
   const t = value.trim();
@@ -83,19 +83,19 @@ export function numeroDoValor(value: unknown): number | null {
 }
 
 
-export function degrauUmCobre(value: unknown): boolean {
+export function firstTierCovers(value: unknown): boolean {
   if (typeof value === "number") return true;
   if (typeof value !== "string") return false;
   const t = value.trim();
-  return RE_EMAIL.test(t) || RE_DATE.test(t) || numeroDoValor(t) !== null;
+  return RE_EMAIL.test(t) || RE_DATE.test(t) || numberFromValue(t) !== null;
 }
 
 
-export function valorDitoLiteralmente(value: unknown, messages: readonly string[]): boolean {
+export function valueStatedVerbatim(value: unknown, messages: readonly string[]): boolean {
   const together = messages.join("\n");
   if (together.trim() === "") return false;
   if (typeof value === "number") {
-    return extrairNumeros(together).some((n) => Math.abs(n - value) < 1e-9);
+    return extractNumbers(together).some((n) => Math.abs(n - value) < 1e-9);
   }
   if (typeof value !== "string") return false;
   const t = value.trim();
@@ -108,9 +108,9 @@ export function valorDitoLiteralmente(value: unknown, messages: readonly string[
 
     return together.includes(`${day}/${month}/${year}`) || together.includes(`${Number(day)}/${Number(month)}/${year}`);
   }
-  const n = numeroDoValor(t);
+  const n = numberFromValue(t);
   if (n === null) return false;
-  return extrairNumeros(together).some((x) => Math.abs(x - n) < 1e-9);
+  return extractNumbers(together).some((x) => Math.abs(x - n) < 1e-9);
 }
 
 
@@ -123,7 +123,7 @@ function valueText(value: unknown): string {
 }
 
 
-export function idDaPergunta(key: string, type: "dito" | "contrario", suffix = ""): string {
+export function questionId(key: string, type: "dito" | "contrario", suffix = ""): string {
   const slug =
     key
       .normalize("NFD")
@@ -135,7 +135,7 @@ export function idDaPergunta(key: string, type: "dito" | "contrario", suffix = "
 }
 
 
-export function perguntasDoCampo(name: string, value: unknown, ids: { dito: string; contrario: string }): Record<string, Pergunta> {
+export function fieldQuestions(name: string, value: unknown, ids: { dito: string; contrario: string }): Record<string, Question> {
   const target = valueText(value);
   return {
     [ids.dito]: {
@@ -158,18 +158,18 @@ export function perguntasDoCampo(name: string, value: unknown, ids: { dito: stri
 }
 
 
-function probability(response: Resposta | undefined): number | null {
+function probability(response: Answer | undefined): number | null {
   if (response?.tipo !== "noul") return null;
   return Number.isFinite(response.noul) && response.noul >= 0 && response.noul <= 1 ? response.noul : null;
 }
 
 
-export function gravaPeloJev(said: number, opposite: number): boolean {
-  return said > LIMIAR_DITO && opposite < LIMIAR_CONTRARIO;
+export function shouldSaveFromJev(said: number, opposite: number): boolean {
+  return said > STATED_THRESHOLD && opposite < CONTRADICTION_THRESHOLD;
 }
 
 
-function guidance(name: string, value: unknown, reason: MotivoDaRecusa): string {
+function guidance(name: string, value: unknown, reason: RejectionReason): string {
   if (reason === "cliente_disse_o_contrario") {
     return `This turn's messages say the opposite of ${name} = ${valueText(value)}: don't save it — ask the customer what the right value is.`;
   }
@@ -178,28 +178,28 @@ function guidance(name: string, value: unknown, reason: MotivoDaRecusa): string 
 
 
 
-export interface EntradaDaConferencia {
+export interface FieldCheckInput {
   organizationId: string;
   conversationId: string | null;
   contactId: string | null;
 
   agentId: string | null;
-  campos: readonly CampoPersonalizado[];
+  campos: readonly CustomField[];
 
   mensagens: readonly string[];
-  config: ConfigDoJev;
+  config: JevConfig;
 }
 
-const ALL = (fields: readonly CampoPersonalizado[]): string[] => fields.map((c) => c.chave);
+const ALL = (fields: readonly CustomField[]): string[] => fields.map((c) => c.chave);
 
 
-export async function conferirCamposDoNegocio(
+export async function checkDealFields(
   admin: Admin,
-  e: EntradaDaConferencia,
-  deps: DependenciasDoPonto = {},
-): Promise<ConferenciaDosCampos> {
-  const task = TAREFA_DA_CONFERENCIA_DE_CAMPO;
-  const state = estadoEfetivoDaTarefa(e.config, task);
+  e: FieldCheckInput,
+  deps: PointDependencies = {},
+): Promise<FieldCheck> {
+  const task = FIELD_CHECK_TASK;
+  const state = effectiveTaskState(e.config, task);
   if (state === "desligada") {
     return { gravaveis: ALL(e.campos), recusados: [], estado: "desligada" };
   }
@@ -210,44 +210,44 @@ export async function conferirCamposDoNegocio(
   }
 
 
-  const remainingItems: CampoPersonalizado[] = [];
+  const remainingItems: CustomField[] = [];
   for (const field of e.campos) {
-    const literal = degrauUmCobre(field.valor) && valorDitoLiteralmente(field.valor, e.mensagens);
+    const literal = firstTierCovers(field.valor) && valueStatedVerbatim(field.valor, e.mensagens);
     if (!literal) remainingItems.push(field);
   }
   if (remainingItems.length === 0) {
     return { gravaveis: ALL(e.campos), recusados: [], estado: state };
   }
 
-  const target = { organizationId: e.organizationId, tarefa: CONFERENCIA_DE_CAMPO.purpose };
-  if (!podeTentar(target)) {
-    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev("disjuntor_aberto") };
+  const target = { organizationId: e.organizationId, tarefa: FIELD_CHECK.purpose };
+  if (!canTry(target)) {
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: jevErrorCode("disjuntor_aberto") };
   }
 
-  const questions: Record<string, Pergunta> = {};
-  const ids = new Map<string, { campo: CampoPersonalizado; dito: string; contrario: string }>();
+  const questions: Record<string, Question> = {};
+  const ids = new Map<string, { campo: CustomField; dito: string; contrario: string }>();
   const used = new Set<string>();
   for (const field of remainingItems) {
-    let base = idDaPergunta(field.chave, "dito").slice("dito_".length);
+    let base = questionId(field.chave, "dito").slice("dito_".length);
     while (used.has(base)) base = `${base}_x`;
     used.add(base);
     const pair = { campo: field, dito: `dito_${base}`, contrario: `contrario_${base}` };
     ids.set(pair.dito, pair);
-    Object.assign(questions, perguntasDoCampo(field.nome, field.valor, pair));
+    Object.assign(questions, fieldQuestions(field.nome, field.valor, pair));
   }
 
-  const r = await decidirNoPonto(
+  const r = await decideAtPoint(
     { organizationId: e.organizationId, estado: e.mensagens.join("\n"), perguntas: questions },
     {
       ...deps,
 
       ...(deps.buscarDestino || deps.buscarChave
         ? {}
-        : { buscarDestino: (org: string) => destinoDasTarefas(org, [task]) }),
+        : { buscarDestino: (org: string) => taskDestination(org, [task]) }),
     },
   );
   if (!r.ok) {
-    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+    recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre os campos do negócio; o valor foi gravado como antes", {
         organization_id: e.organizationId,
@@ -255,7 +255,7 @@ export async function conferirCamposDoNegocio(
       });
     }
     await saveFailure(admin, e, r);
-    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev(r.motivo) };
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: jevErrorCode(r.motivo) };
   }
 
   const paired = [...ids.entries()].map(([reportedId, pair]) => {
@@ -264,7 +264,7 @@ export async function conferirCamposDoNegocio(
     return { ...pair, dito: said, contrario: opposite };
   });
   if (paired.some((p) => p.dito === null || p.contrario === null)) {
-    registrarFalha(target, "resposta_ilegivel", Date.now());
+    recordFailure(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu a um campo do negócio fora de uma probabilidade", {
       organization_id: e.organizationId,
     });
@@ -276,16 +276,16 @@ export async function conferirCamposDoNegocio(
       status: 200,
       latenciaMs: r.latenciaMs,
     });
-    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev("resposta_ilegivel") };
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: jevErrorCode("resposta_ilegivel") };
   }
-  registrarSucesso(target);
+  recordSuccess(target);
   await saveCost(admin, e, state, r);
 
   const verdicts = paired.map((p) => {
     const said = p.dito ?? 0;
     const opposite = p.contrario ?? 0;
-    const ok = gravaPeloJev(said, opposite);
-    const reason: MotivoDaRecusa = opposite >= LIMIAR_CONTRARIO ? "cliente_disse_o_contrario" : "cliente_nao_disse";
+    const ok = shouldSaveFromJev(said, opposite);
+    const reason: RejectionReason = opposite >= CONTRADICTION_THRESHOLD ? "cliente_disse_o_contrario" : "cliente_nao_disse";
     return { ...p, dito: said, contrario: opposite, ok, motivo: reason };
   });
 
@@ -294,7 +294,7 @@ export async function conferirCamposDoNegocio(
 
 
   const vetoedValues = state === "decidindo" ? verdicts.filter((v) => !v.ok) : [];
-  const rejected: CampoRecusado[] = vetoedValues.map((v) => ({
+  const rejected: RejectedField[] = vetoedValues.map((v) => ({
     campo: v.campo.chave,
     motivo: v.motivo,
     mensagem: guidance(v.campo.nome, v.campo.valor, v.motivo),
@@ -310,13 +310,13 @@ export async function conferirCamposDoNegocio(
 /** O que a observação guarda por campo: SÓ rótulos e ponteiros. */
 async function saveObservation(
   admin: Admin,
-  e: EntradaDaConferencia,
-  state: EstadoQuePergunta,
+  e: FieldCheckInput,
+  state: QueryingTaskState,
   verdicts: ReadonlyArray<{
-    campo: CampoPersonalizado;
+    campo: CustomField;
     dito: number;
     ok: boolean;
-    motivo: MotivoDaRecusa;
+    motivo: RejectionReason;
   }>,
   r: { modelo: string; latenciaMs: number },
 ): Promise<void> {
@@ -324,7 +324,7 @@ async function saveObservation(
   const { error } = await admin.from("jev_observacoes").insert(
     verdicts.map((v) => ({
       organization_id: e.organizationId,
-      tarefa: TAREFA_DA_CONFERENCIA_DE_CAMPO.id,
+      tarefa: FIELD_CHECK_TASK.id,
       estado: state,
       conversation_id: e.conversationId,
 
@@ -349,15 +349,15 @@ async function saveObservation(
 
 async function saveCost(
   admin: Admin,
-  e: EntradaDaConferencia,
-  state: EstadoQuePergunta,
+  e: FieldCheckInput,
+  state: QueryingTaskState,
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
 ): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: CONFERENCIA_DE_CAMPO.purpose,
+    purpose: FIELD_CHECK.purpose,
     provider: "typesafe",
     model: `typesafe/${r.modelo}`,
     input_tokens: r.uso.tokensDeEntrada,
@@ -383,20 +383,20 @@ async function saveCost(
 }
 
 
-async function saveFailure(admin: Admin, e: EntradaDaConferencia, failure: FalhaDaDecisao): Promise<void> {
+async function saveFailure(admin: Admin, e: FieldCheckInput, failure: DecisionFailure): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: CONFERENCIA_DE_CAMPO.purpose,
+    purpose: FIELD_CHECK.purpose,
     provider: "typesafe",
-    model: `typesafe/${MODELO_DO_JEV}`,
+    model: `typesafe/${JEV_MODEL}`,
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(failure.motivo),
+    error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
     origem_da_escolha: "jev_observacao",
   });

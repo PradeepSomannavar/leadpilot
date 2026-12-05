@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  avaliarAvisoDaAssinatura,
-  corpoDoAvisoDeAssinatura,
-  KIND_ASSINATURA_DESCONECTADA,
-  TITULO_DO_AVISO_DE_ASSINATURA,
-  type ItemDaAssinaturaAberto,
+  evaluateSubscriptionNotice,
+  subscriptionNoticeBody,
+  SUBSCRIPTION_DISCONNECTED_KIND,
+  SUBSCRIPTION_NOTICE_TITLE,
+  type OpenSubscriptionItem,
 } from "@/lib/ai/credenciais/assinatura-desconectada";
-import { sincronizarAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { syncSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
@@ -20,9 +20,9 @@ const ORG = "44444444-4444-4444-8444-444444444444";
 describe("the rule: 107 turns, ONE warning", () => {
   it("⭐ the first refusal OPENS; the following 106 UPDATE the same item", () => {
     const decisions = [];
-    let item: ItemDaAssinaturaAberto | null = null;
+    let item: OpenSubscriptionItem | null = null;
     for (let shift = 0; shift < 107; shift += 1) {
-      const decisao = avaliarAvisoDaAssinatura(
+      const decisao = evaluateSubscriptionNotice(
         { conectada: false, recusa: "refresh_token_revoked" },
         item,
       );
@@ -37,7 +37,7 @@ describe("the rule: 107 turns, ONE warning", () => {
     expect(decisions[0]?.acao).toBe("abrir");
     expect(decisions.slice(1).every((d) => d.acao === "atualizar")).toBe(true);
     if (decisions[0]?.acao !== "abrir") throw new Error("primeira decisão não abriu");
-    expect(decisions[0].titulo).toBe(TITULO_DO_AVISO_DE_ASSINATURA);
+    expect(decisions[0].titulo).toBe(SUBSCRIPTION_NOTICE_TITLE);
 
 
     expect(decisions[0].corpo).toContain("the AI doesn't reply to customers");
@@ -49,13 +49,13 @@ describe("the rule: 107 turns, ONE warning", () => {
   });
 
   it("⭐ returning login RESOLVES the open item — and nothing happens if it didn't exist", () => {
-    const resolved = avaliarAvisoDaAssinatura({ conectada: true, recusa: null }, {
+    const resolved = evaluateSubscriptionNotice({ conectada: true, recusa: null }, {
       id: "item-1",
-      body: corpoDoAvisoDeAssinatura("invalid_grant"),
+      body: subscriptionNoticeBody("invalid_grant"),
     });
     expect(resolved.acao).toBe("resolver");
 
-    expect(avaliarAvisoDaAssinatura({ conectada: true, recusa: null }, null)).toEqual({
+    expect(evaluateSubscriptionNotice({ conectada: true, recusa: null }, null)).toEqual({
       acao: "nada",
     });
   });
@@ -63,14 +63,14 @@ describe("the rule: 107 turns, ONE warning", () => {
   it("⭐ the reason arrives in the format that the shift passes (`falha:<rótulo>`), not just the pure label", () => {
 
 
-    const body = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
+    const body = subscriptionNoticeBody("falha:refresh_token_revoked");
     expect(body).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
     expect(body).not.toContain("the login renewal failed for no identified reason");
-    expect(corpoDoAvisoDeAssinatura("falha")).toContain("the login renewal failed for no identified reason");
+    expect(subscriptionNoticeBody("falha")).toContain("the login renewal failed for no identified reason");
   });
 
   it("refusal that is NOT login does not announce disconnected account", () => {
-    expect(avaliarAvisoDaAssinatura({ conectada: false, recusa: null }, null)).toEqual({
+    expect(evaluateSubscriptionNotice({ conectada: false, recusa: null }, null)).toEqual({
       acao: "nada",
     });
   });
@@ -84,12 +84,12 @@ describe("the applicator: the item is ONE in the Central", () => {
   it("⭐ two shifts in a row: one INSERT only, and the second is UPDATE", async () => {
     const db = new FakeSupabase();
 
-    const first = await sincronizarAvisoDaAssinatura(db as never, {
+    const first = await syncSubscriptionNotice(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "falha:refresh_token_revoked",
     });
-    const second = await sincronizarAvisoDaAssinatura(db as never, {
+    const second = await syncSubscriptionNotice(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "falha:refresh_token_revoked",
@@ -101,12 +101,12 @@ describe("the applicator: the item is ONE in the Central", () => {
     expect(insercoes, "107 turnos = 107 avisos").toHaveLength(1);
     expect(insercoes[0]?.dados).toMatchObject({
       organization_id: ORG,
-      kind: KIND_ASSINATURA_DESCONECTADA,
+      kind: SUBSCRIPTION_DISCONNECTED_KIND,
 
 
       severity: "critical",
       status: "open",
-      title: TITULO_DO_AVISO_DE_ASSINATURA,
+      title: SUBSCRIPTION_NOTICE_TITLE,
     });
 
     expect(insercoes[0]?.dados).not.toHaveProperty("ref_kind");
@@ -116,7 +116,7 @@ describe("the applicator: the item is ONE in the Central", () => {
 
   it("⭐ when login comes back, the SAME item closes by itself", async () => {
     const db = new FakeSupabase();
-    await sincronizarAvisoDaAssinatura(db as never, {
+    await syncSubscriptionNotice(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "token_expired",
@@ -124,7 +124,7 @@ describe("the applicator: the item is ONE in the Central", () => {
     const idOfItem = db.linha?.id;
     expect(idOfItem).toBeDefined();
 
-    const outcome = await sincronizarAvisoDaAssinatura(db as never, {
+    const outcome = await syncSubscriptionNotice(db as never, {
       organizationId: ORG,
       conectada: true,
       recusa: null,
@@ -140,7 +140,7 @@ describe("the applicator: the item is ONE in the Central", () => {
 
   it("without an item open and with a good login, nothing is written", async () => {
     const db = new FakeSupabase();
-    const outcome = await sincronizarAvisoDaAssinatura(db as never, {
+    const outcome = await syncSubscriptionNotice(db as never, {
       organizationId: ORG,
       conectada: true,
       recusa: null,

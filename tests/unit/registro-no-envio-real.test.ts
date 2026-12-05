@@ -3,19 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import {
-  criarEfeitoDasEscrituras,
-  type DesfechoDaEscrita,
+  createWriteEffect,
+  type WriteOutcome,
 } from "@/lib/ai/runtime/efeito-das-escritas";
 
 const STATEMENT = "Já registrei seu interesse.";
 
-function trySend(body: string, outcome?: DesfechoDaEscrita) {
+function trySend(body: string, outcome?: WriteOutcome) {
   const client = { query: vi.fn().mockResolvedValue({ rows: [] }), release: vi.fn() };
   const pool = {
     connect: vi.fn().mockResolvedValue(client),
     query: vi.fn().mockResolvedValue({ rows: [{ id: "trace-registro" }] }),
   } as unknown as pg.Pool;
-  const effects = criarEfeitoDasEscrituras();
+  const effects = createWriteEffect();
   if (outcome !== undefined) effects.registrar("crm_create_lead", outcome);
   const send = vi.fn(async (bodyLocal: string) => ({
     kind: "sent" as const,

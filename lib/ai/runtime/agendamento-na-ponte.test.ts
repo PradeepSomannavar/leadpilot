@@ -19,7 +19,7 @@ vi.mock("@/lib/leads/escopo-de-funil", () => ({
   recusaParaOModelo: () => null,
 }));
 import { pickToolsFromMcp } from "./tools";
-import { criarEfeitoDasEscrituras } from "./efeito-das-escritas";
+import { createWriteEffect } from "./efeito-das-escritas";
 import type { McpContext } from "@/lib/mcp/types";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 
@@ -35,7 +35,7 @@ const result = {
   },
 };
 function build() {
-  const effects = criarEfeitoDasEscrituras();
+  const effects = createWriteEffect();
   const ctx = {
     organizationId: "22222222-2222-4222-8222-222222222222",
     requestId: "turno-sintetico",

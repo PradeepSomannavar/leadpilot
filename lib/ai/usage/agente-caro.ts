@@ -1,20 +1,20 @@
 
-import { LIMITE_DE_ENTRADA_EM_TOKENS } from "@/lib/ai/custo-escalonado";
+import { INPUT_TOKEN_THRESHOLD } from "@/lib/ai/custo-escalonado";
 
 
-export const FATIA_DE_CHAMADAS_QUE_AVISA = 0.2;
+export const CALL_SHARE_NOTICE_THRESHOLD = 0.2;
 
 
-export const MINIMO_DE_CHAMADAS_MEDIDAS = 20;
+export const MIN_MEASURED_CALLS = 20;
 
-export interface MedidaDeTurnos {
+export interface TurnMeasurement {
 
   chamadas: number;
 
   acima_do_limite: number;
 }
 
-export interface AvisoDeContextoCaro {
+export interface ExpensiveContextNotice {
 
   medido: boolean;
   chamadas: number;
@@ -26,7 +26,7 @@ export interface AvisoDeContextoCaro {
   avisa: boolean;
 }
 
-const WITHOUT_MEASUREMENT: AvisoDeContextoCaro = {
+const WITHOUT_MEASUREMENT: ExpensiveContextNotice = {
   medido: false,
   chamadas: 0,
   acima_do_limite: 0,
@@ -35,24 +35,24 @@ const WITHOUT_MEASUREMENT: AvisoDeContextoCaro = {
   avisa: false,
 };
 
-export function avaliarContextoCaro(measurement: MedidaDeTurnos | null): AvisoDeContextoCaro {
+export function evaluateExpensiveContext(measurement: TurnMeasurement | null): ExpensiveContextNotice {
   if (!measurement) return WITHOUT_MEASUREMENT;
   const calls = Math.max(0, measurement.chamadas);
   const above = Math.min(calls, Math.max(0, measurement.acima_do_limite));
   const share = calls > 0 ? above / calls : 0;
-  const measured = calls >= MINIMO_DE_CHAMADAS_MEDIDAS;
+  const measured = calls >= MIN_MEASURED_CALLS;
   return {
     medido: measured,
     chamadas: calls,
     acima_do_limite: above,
     fatia: share,
     percentual: Math.round(share * 100),
-    avisa: measured && share > FATIA_DE_CHAMADAS_QUE_AVISA,
+    avisa: measured && share > CALL_SHARE_NOTICE_THRESHOLD,
   };
 }
 
 
-export const PROPOSITOS_DE_TURNO = ["agent_turn", "followup_turn"] as const;
+export const TURN_PURPOSES = ["agent_turn", "followup_turn"] as const;
 
 
-export const LIMITE_DE_TOKENS_DE_ENTRADA = LIMITE_DE_ENTRADA_EM_TOKENS;
+export const INPUT_TOKEN_LIMIT = INPUT_TOKEN_THRESHOLD;

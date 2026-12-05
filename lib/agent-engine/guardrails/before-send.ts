@@ -37,7 +37,7 @@ import type { LgpdInput } from './lgpd/legal-basis';
 import { detectHumanHandoffPromise, detectHumanPromise } from './human-promise';
 import { detectAssistantCallbackPromise } from './retorno-do-assistente';
 import { detectRecordClaim } from './registro-sem-efeito';
-import type { EfeitoDasEscrituras, LeituraDoEfeito } from '@/lib/ai/runtime/efeito-das-escritas';
+import type { WriteEffect, EffectRead } from '@/lib/ai/runtime/efeito-das-escritas';
 import { detectInternalLeak, renderLeakVeto } from './vazamento-interno';
 import { detectClinicalClaim, renderClinicalClaimVeto } from './afirmacao-clinica';
 
@@ -138,7 +138,7 @@ export interface GateContext {
 
   followup?: { disponivel: boolean; agendadoNesteTurno: boolean };
 
-  registro?: { active: boolean; ferramentas: readonly string[]; efeitos: EfeitoDasEscrituras };
+  registro?: { active: boolean; ferramentas: readonly string[]; efeitos: WriteEffect };
 
   lastroComercial?: CommercialEvidence;
 }
@@ -509,7 +509,7 @@ export const ineffectiveWriteGate: Gate = {
     const outcomes = registro.ferramentas.map((f) => registro.efeitos.desfechoDe(f));
 
 
-    const outcome: LeituraDoEfeito = outcomes.includes('incerto')
+    const outcome: EffectRead = outcomes.includes('incerto')
       ? 'incerto'
       : outcomes.includes('falhou')
         ? 'falhou'
@@ -525,7 +525,7 @@ export const ineffectiveWriteGate: Gate = {
 };
 
 
-function renderNoEffectRecordVeto(outcome: LeituraDoEfeito, tools: string): string {
+function renderNoEffectRecordVeto(outcome: EffectRead, tools: string): string {
   const honestPath =
     "Tell the customer what's true — the interest is NOT recorded yet — and call the tool now, replying based on its result. If you can't record it, say you'll pass it to the team instead of claiming it's done.";
   if (outcome === 'incerto') {

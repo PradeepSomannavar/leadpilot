@@ -3,19 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export type MotivoDeAutorizacao =
+export type AuthorizationReason =
   | `respondi:${string}`
   | `campanha:${string}`
   | `automacao:${string}`
   | "retomada_manual";
 
 
-export async function autorizarContatoParaIA(
+export async function authorizeContactForAi(
   supabase: SupabaseClient,
   input: {
     organizationId: string;
     contactId: string;
-    reason: MotivoDeAutorizacao;
+    reason: AuthorizationReason;
     apenasSeNaoAutorizado?: boolean;
   },
 ): Promise<{ ok: boolean; autorizou: boolean }> {
@@ -71,7 +71,7 @@ export async function autorizarContatoParaIA(
  * Limpa a autorização — a IA volta a NÃO responder (no gate 'allowlist') até
  * alguém re-autorizar. Best-effort pela mesma razão.
  */
-export async function revogarAutorizacaoDeIA(
+export async function revokeAiAuthorization(
   supabase: SupabaseClient,
   input: { organizationId: string; contactId: string },
 ): Promise<void> {

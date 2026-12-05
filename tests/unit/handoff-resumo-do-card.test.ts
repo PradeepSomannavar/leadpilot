@@ -97,10 +97,10 @@ function worldDoCrm() {
 }
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
-  avisarLeadDoCrm: vi.fn(async () => ({ avisado: true })),
+  notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: vi.fn(async () => ({
+  decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,

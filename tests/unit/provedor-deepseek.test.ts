@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { ehProvedorSuportado, IDS_DE_PROVEDOR, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider, PROVIDER_IDS, PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 import { buildModel } from "@/lib/ai/runtime/agent";
 
@@ -12,8 +12,8 @@ afterEach(() => {
 
 describe("DeepSeek is accepted in WRITING", () => {
   it("is in the single list from which all writing ports derive", () => {
-    expect(IDS_DE_PROVEDOR).toContain("deepseek");
-    expect(ehProvedorSuportado("deepseek")).toBe(true);
+    expect(PROVIDER_IDS).toContain("deepseek");
+    expect(isSupportedProvider("deepseek")).toBe(true);
   });
 
   it("agent version schema accepts provider=deepseek", () => {
@@ -30,7 +30,7 @@ describe("DeepSeek is accepted in WRITING", () => {
 
 describe("DeepSeek is executable", () => {
   it("declares the fields that the screen needs", () => {
-    const p = PROVEDOR_POR_ID.get("deepseek");
+    const p = PROVIDER_BY_ID.get("deepseek");
     expect(p).toBeDefined();
     expect(p!.rotulo.trim().length).toBeGreaterThan(0);
     expect(p!.quandoUsar.trim().length).toBeGreaterThan(20);

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  FamiliaDaBaseIlegivelError,
-  familiaDaBase,
-  resolverChaveDeEmbedding,
+  UnreadableKnowledgeBaseFamilyError,
+  knowledgeBaseFamily,
+  resolveEmbeddingKey,
 } from "@/lib/ai/embeddings/chave";
-import { enfileirarTodosOsMateriais } from "@/lib/ai/knowledge/reprepara-tudo";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -16,13 +16,13 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/ai/knowledge/reprepara-tudo", () => ({ enfileirarTodosOsMateriais: vi.fn() }));
+vi.mock("@/lib/ai/knowledge/reprepara-tudo", () => ({ enqueueAllMaterials: vi.fn() }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
-  resolverChaveDeEmbedding: vi.fn(),
-  familiaDaBase: vi.fn(),
-  FamiliaDaBaseIlegivelError: class FamiliaDaBaseIlegivelError extends Error {},
+  resolveEmbeddingKey: vi.fn(),
+  knowledgeBaseFamily: vi.fn(),
+  UnreadableKnowledgeBaseFamilyError: class FamiliaDaBaseIlegivelError extends Error {},
   // Copy of the pure function: the real module pulls env and database on import.
-  provedorDaBase: (c: { provedor: string }) => (c.provedor === "google" ? "google" : "openai"),
+  knowledgeBaseProvider: (c: { provedor: string }) => (c.provedor === "google" ? "google" : "openai"),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -47,7 +47,7 @@ async function callRoute(body: unknown): Promise<Response> {
 
 /** Which family has a key: the resolver restricted to it answers, or not. */
 function availableKeys(...families: Array<"openai" | "google">) {
-  vi.mocked(resolverChaveDeEmbedding).mockImplementation((async (
+  vi.mocked(resolveEmbeddingKey).mockImplementation((async (
     _org: string,
     _point: string,
     options?: { familia?: "openai" | "google" | null },
@@ -70,14 +70,14 @@ beforeEach(() => {
     user: { id: USER_ID, idioma: "pt-BR" },
     org: { orgId: ORG_ID, role: "admin" },
   } as never);
-  vi.mocked(enfileirarTodosOsMateriais).mockResolvedValue({
+  vi.mocked(enqueueAllMaterials).mockResolvedValue({
     total: 3,
     prioridade1: 0,
     prioridade2: 3,
     emitidos: 3,
   });
   // Today: base indexed with OpenAI, and both families have a key.
-  vi.mocked(familiaDaBase).mockResolvedValue({ familia: "openai", origem: "indice" });
+  vi.mocked(knowledgeBaseFamily).mockResolvedValue({ familia: "openai", origem: "indice" });
   availableKeys("openai", "google");
 
   vi.mocked(createAdminClient).mockReturnValue({
@@ -122,7 +122,7 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
       expect.objectContaining({ resource: "ai_knowledge" }),
     );
     expect(updates).toHaveLength(0);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
   });
 
   it("body outside the contract: 422, and organization in the body is refused (strict)", async () => {
@@ -143,7 +143,7 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
         base_de_conhecimento: { outro: 1, familia: "google" },
       },
     });
-    expect(enfileirarTodosOsMateriais).toHaveBeenCalledWith(
+    expect(enqueueAllMaterials).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG_ID, motivo: "troca_de_provedor" }),
     );
     expect(audit).toHaveBeenCalledWith(
@@ -160,7 +160,7 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(422);
     expect(updates).toHaveLength(0);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -169,12 +169,12 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     expect(r.status).toBe(200);
     expect(((await r.json()) as { data: { mudou: boolean } }).data.mudou).toBe(false);
     expect(updates).toHaveLength(0);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
   it("with no base and no choice, the current provider is the ladder's", async () => {
-    vi.mocked(familiaDaBase).mockResolvedValue(null);
+    vi.mocked(knowledgeBaseFamily).mockResolvedValue(null);
     availableKeys("google");
     const r = await callRoute({ provedor: "google" });
     expect(((await r.json()) as { data: { mudou: boolean } }).data.mudou).toBe(false);
@@ -182,29 +182,29 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
   });
 
   it("back to OpenAI: writes the openai family and redoes the base", async () => {
-    vi.mocked(familiaDaBase).mockResolvedValue({ familia: "google", origem: "escolha" });
+    vi.mocked(knowledgeBaseFamily).mockResolvedValue({ familia: "google", origem: "escolha" });
     const r = await callRoute({ provedor: "openai" });
     expect(r.status).toBe(200);
     expect(updates[0]!.valores).toMatchObject({
       settings: { base_de_conhecimento: { familia: "openai" } },
     });
-    expect(enfileirarTodosOsMateriais).toHaveBeenCalledTimes(1);
+    expect(enqueueAllMaterials).toHaveBeenCalledTimes(1);
   });
 
   it("back to OpenAI with no OpenAI key: 422 and the Google choice stays", async () => {
-    vi.mocked(familiaDaBase).mockResolvedValue({ familia: "google", origem: "escolha" });
+    vi.mocked(knowledgeBaseFamily).mockResolvedValue({ familia: "google", origem: "escolha" });
     availableKeys("google");
     const r = await callRoute({ provedor: "openai" });
     expect(r.status).toBe(422);
     expect(updates).toHaveLength(0);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
   });
 
   it("a write that matches zero rows is 500, not 'switched'", async () => {
     writtenRows = 0;
     const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(500);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
   });
 
   it("the switch holds even if the queue fails — and the answer says the base hasn't started being redone", async () => {
-    vi.mocked(enfileirarTodosOsMateriais).mockRejectedValueOnce(
+    vi.mocked(enqueueAllMaterials).mockRejectedValueOnce(
       new Error("listar_materiais_falhou"),
     );
     const r = await callRoute({ provedor: "google" });
@@ -226,14 +226,14 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
   });
 
   it("the family couldn't be read: 503, no write, no redoing the base", async () => {
-    vi.mocked(familiaDaBase).mockRejectedValue(new FamiliaDaBaseIlegivelError(ORG_ID, "banco fora"));
+    vi.mocked(knowledgeBaseFamily).mockRejectedValue(new UnreadableKnowledgeBaseFamilyError(ORG_ID, "banco fora"));
 
     const res = await callRoute({ provedor: "google" });
 
     expect(res.status).toBe(503);
     expect((await res.json()).error.code).toBe("upstream_unavailable");
     expect(updates).toEqual([]);
-    expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
+    expect(enqueueAllMaterials).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 });

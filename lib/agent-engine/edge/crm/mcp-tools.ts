@@ -21,7 +21,7 @@ import { filtrarToolsComCallbackDesabilitado } from '@/lib/followup/callback-pol
 import type { Logger } from '../../obs/logger';
 import type { CrmEdgeConfig } from './mcp-client';
 import type { PublishedAgentConfig } from '../../agent/agent-config';
-import type { EfeitoDasEscrituras } from '@/lib/ai/runtime/efeito-das-escritas';
+import type { WriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
 
 
 export const BLOCKED_TOOL_IDS: ReadonlySet<string> = IDS_DO_HARNESS;
@@ -60,7 +60,7 @@ export async function buildMcpTurnTools(
   options?: {
     readOnly: boolean;
 
-    efeitos?: EfeitoDasEscrituras;
+    efeitos?: WriteEffect;
 
     nativasDoTurno?: readonly string[];
 

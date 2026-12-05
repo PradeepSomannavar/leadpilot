@@ -13,7 +13,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import { textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -106,7 +106,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
   it("'Stop is not here' receives exit confirmation, not attendant text", async () => {
     lastOfCustomer = "Parar não é daqui";
 
-    await avisarLeadDoCrm(database(), ENTRY);
+    await notifyCrmLead(database(), ENTRY);
 
     const body = bodySent();
     expect(body).toBe(textoDoAviso("suspeita_de_opt_out", WITHOUT_TEAM, CONTACT, "pt-BR"));
@@ -116,7 +116,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
   it("patient's question ('is there a way to stop the pain?') continues with the generic phrase from before", async () => {
     lastOfCustomer = "tem como parar a dor?";
 
-    await avisarLeadDoCrm(database(), ENTRY);
+    await notifyCrmLead(database(), ENTRY);
 
     expect(bodySent()).toBe(textoDoAviso("outro", WITHOUT_TEAM, CONTACT, "pt-BR"));
   });
@@ -124,7 +124,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
   it("without a message from the customer to read, it continues with the generic phrase from before", async () => {
     lastOfCustomer = null;
 
-    await avisarLeadDoCrm(database(), ENTRY);
+    await notifyCrmLead(database(), ENTRY);
 
     expect(bodySent()).toBe(textoDoAviso("outro", WITHOUT_TEAM, CONTACT, "pt-BR"));
   });
@@ -133,7 +133,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
     lastOfCustomer = "Parar não é daqui";
     readingOfCustomerFailure = true;
 
-    await avisarLeadDoCrm(database(), ENTRY);
+    await notifyCrmLead(database(), ENTRY);
 
     expect(bodySent()).toBe(textoDoAviso("outro", WITHOUT_TEAM, CONTACT, "pt-BR"));
   });
@@ -141,7 +141,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
   it("only the GENERIC reason is reevaluated: whoever asked for a person receives the sentence from whoever asked for a person", async () => {
     lastOfCustomer = "PARAR";
 
-    await avisarLeadDoCrm(database(), { ...ENTRY, reason: "requested_human" });
+    await notifyCrmLead(database(), { ...ENTRY, reason: "requested_human" });
 
     expect(bodySent()).toBe(textoDoAviso("pediu_humano", WITHOUT_TEAM, CONTACT, "pt-BR"));
   });
@@ -149,7 +149,7 @@ describe("warning when the mood escalates and the customer wrote 'stop'", () => 
   it("reading the last message filters by organization AND by conversation, only those received", async () => {
     lastOfCustomer = "oi";
 
-    await avisarLeadDoCrm(database(), ENTRY);
+    await notifyCrmLead(database(), ENTRY);
 
 
     expect(filtersOfLast).toEqual(

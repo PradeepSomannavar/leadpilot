@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const inserted: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
 const updated: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
 const openInCentral: { valor: { id: string; body: string } | null } = { valor: null };
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
-  avisarLeadDoCrm: vi.fn(async () => ({ avisado: true })),
+  notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: vi.fn(async () => ({
+  decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,
@@ -313,7 +313,7 @@ describe("the CRM engine records the passage", () => {
     expect(row?.linha.cliente_avisado).toBe(true);
 
 
-    expect(vi.mocked(avisarLeadDoCrm)).toHaveBeenLastCalledWith(
+    expect(vi.mocked(notifyCrmLead)).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ origem: "sentimento" }),
     );

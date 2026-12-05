@@ -9,10 +9,10 @@ import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 
 
-export const PROVIDERS = IDS_DE_PROVEDOR;
+export const PROVIDERS = PROVIDER_IDS;
 export type Provider = (typeof PROVIDERS)[number];
 
 const UUID = z.string().uuid();
@@ -262,11 +262,11 @@ export const agentMcpPatchSchema = z
 export const publishSchema = z.object({ version_id: UUID }).strict();
 
 
-export const LIMITE_DO_HISTORICO_EM_MENSAGENS = 30;
-export const LIMITE_DO_HISTORICO_EM_CARACTERES = 20_000;
+export const HISTORY_MESSAGE_LIMIT = 30;
+export const HISTORY_CHARACTER_LIMIT = 20_000;
 
 
-export const testeHistoryMessageSchema = z
+export const testHistoryMessageSchema = z
   .object({
     direction: z.enum(["inbound", "outbound"]),
     body: z.string().trim().min(1).max(4000),
@@ -277,8 +277,8 @@ export const testRunSchema = z
   .object({
     sample_message: z.string().trim().min(1).max(4000),
     history: z
-      .array(testeHistoryMessageSchema)
-      .max(LIMITE_DO_HISTORICO_EM_MENSAGENS)
+      .array(testHistoryMessageSchema)
+      .max(HISTORY_MESSAGE_LIMIT)
       .optional(),
     sample_contact: z
       .object({

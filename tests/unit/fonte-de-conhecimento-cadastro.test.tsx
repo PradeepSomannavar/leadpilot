@@ -15,7 +15,7 @@ import { NovoMaterialDialog } from "@/components/ai/NovoMaterialDialog";
 import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
 import {
   ChaveDeConhecimento,
-  type EstadoDaChave,
+  type KeyState,
 } from "@/components/ai/ChaveDeConhecimento";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
@@ -62,7 +62,7 @@ function material(over: Partial<SourceRow> = {}): SourceRow {
   };
 }
 
-const KEY_OK: EstadoDaChave = {
+const KEY_OK: KeyState = {
   pode_indexar: true,
   origem: "credencial_da_organizacao",
   explicacao: "Usando a chave OpenAI cadastrada em Credenciais.",

@@ -3,8 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./helpers/test";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { PONTOS_DE_IA } from "@/lib/ai/pontos/registro";
-import { FONTE_MODELS_DEV, sincronizarModelosNativos } from "@/lib/ai/catalogo/models-dev";
+import { AI_POINTS } from "@/lib/ai/pontos/registro";
+import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalogo/models-dev";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
@@ -26,7 +26,7 @@ test("F0/F1 — the panel opens grouped, explains the points and tells the origi
 
   await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
   await expect(page.locator('[data-testid="painel-de-provedores"]')).toContainText(
-    `${PONTOS_DE_IA.length} lugares`,
+    `${AI_POINTS.length} lugares`,
   );
 
   for (const role of ["atender", "entender", "proteger", "lembrar", "perceber", "melhorar"]) {
@@ -115,7 +115,7 @@ test("new synchronized native models arrive in the selector without changing the
     ]),
   );
   try {
-    expect(await sincronizarModelosNativos(admin, async () => source)).toMatchObject({
+    expect(await syncNativeModels(admin, async () => source)).toMatchObject({
       gravados: 2,
     });
     await page.goto("/app/ai/providers");
@@ -142,7 +142,7 @@ test("new synchronized native models arrive in the selector without changing the
     const { error } = await admin
       .from("ai_models")
       .delete()
-      .eq("source", FONTE_MODELS_DEV)
+      .eq("source", MODELS_DEV_SOURCE)
       .in(
         "model_id",
         templates.map((m) => m.id),

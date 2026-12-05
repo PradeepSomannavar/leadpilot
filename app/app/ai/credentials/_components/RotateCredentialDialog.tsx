@@ -24,8 +24,8 @@ import {
   credentialsListQueryKey,
   type CredentialRow,
 } from "@/hooks/ai/useCredentials";
-import { ehProvedorDeDecisao, PROVEDORES_COM_CHAVE } from "@/lib/ai/pontos/provedores";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
+import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
+import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
@@ -54,7 +54,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
   const providerInfo =
-    PROVEDORES_COM_CHAVE.find((p) => p.id === credential.provider) ?? PROVEDORES_COM_CHAVE[0];
+    PROVIDERS_WITH_KEYS.find((p) => p.id === credential.provider) ?? PROVIDERS_WITH_KEYS[0];
 
   const keyChanged = apiKey.trim() !== "";
   const labelChanged = label.trim() !== credential.label;
@@ -119,7 +119,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
             const fresh = qc.getQueryData<CredentialRow[]>(credentialsListQueryKey);
             const current = fresh?.find((c) => c.id === credential.id);
             if (current?.validation_error) {
-              const validationError = descreverErroDeValidacao(current.validation_error, credential.provider);
+              const validationError = describeValidationError(current.validation_error, credential.provider);
               toast.error(
                 validationError.generico
                   ? `${t("Validation failed")} (${current.validation_error}).`
@@ -161,7 +161,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
           <DialogTitle>{t("Edit credential")}</DialogTitle>
           <DialogDescription>
             {/* No agent is linked to Jev's key; Jev itself uses it. */}
-            {ehProvedorDeDecisao(credential.provider)
+            {isDecisionProvider(credential.provider)
               ? t(
                   "Changing the key here keeps Jev active: its next message will already use the new key. Leave the key blank to change only the name.",
                 )

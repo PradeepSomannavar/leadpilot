@@ -1,15 +1,15 @@
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
+import { readJevConfig } from "@/lib/ai/decisao/config";
 import {
-  avisarAEquipe,
-  avisarPelaRegra,
-  turnoRodaria,
-  type IdDoPedido,
-  type PedidosObservados,
+  notifyTeam,
+  notifyByRule,
+  wouldRunTurn,
+  type RequestId,
+  type ObservedRequests,
 } from "@/lib/ai/decisao/pedidos";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { ehOptOutProvavel, ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
@@ -30,8 +30,8 @@ export interface PedidoFalado {
 }
 
 
-export function pedidosQueARegraViuNaTranscricao(transcription: string): IdDoPedido[] {
-  const ids: IdDoPedido[] = [];
+export function pedidosQueARegraViuNaTranscricao(transcription: string): RequestId[] {
+  const ids: RequestId[] = [];
   if (ehPedidoDeOptOut(transcription) || ehOptOutProvavel(transcription)) ids.push("opt_out");
   if (detectHumanHandoffRequest(transcription)) ids.push("humano");
   return ids;
@@ -58,11 +58,11 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
 
 
 
-    const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+    const elegib = await decideConversationEligibilityViaSupabase(admin, {
       organizationId: p.organizationId,
       conversationId: p.conversationId,
       agora: new Date(),
-      ttlMs: ttlDaAutorizacaoMs(process.env),
+      ttlMs: authorizationTtlMs(process.env),
     });
 
     const row = conversation as {
@@ -72,7 +72,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
       active_ai_agent_id: string | null;
     };
 
-    const observados: PedidosObservados | null = await perguntarOsPedidosDoCliente(admin, {
+    const observados: ObservedRequests | null = await perguntarOsPedidosDoCliente(admin, {
       organizationId: p.organizationId,
       messageId: p.messageId,
       conversationId: p.conversationId,
@@ -86,7 +86,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
 
 
       agentId: row.active_ai_agent_id,
-      config: lerConfigDoJev(settings),
+      config: readJevConfig(settings),
 
 
       mensagem: p.transcricao,
@@ -99,8 +99,8 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
 
 
 
-    if (turnoRodaria(observados.entrada.turno)) {
-      await avisarPelaRegra(
+    if (wouldRunTurn(observados.entrada.turno)) {
+      await notifyByRule(
         admin,
         {
           organizationId: p.organizationId,
@@ -113,7 +113,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
     }
 
 
-    await avisarAEquipe(admin, observados, { chamouUmaPessoa: false }, readConversation);
+    await notifyTeam(admin, observados, { chamouUmaPessoa: false }, readConversation);
   } catch (error) {
 
 

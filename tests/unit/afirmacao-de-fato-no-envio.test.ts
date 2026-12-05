@@ -23,11 +23,11 @@ import {
 import { PROMISE_SEMANTIC_INSTRUCTION } from "@/lib/agent-engine/guardrails/promise/semantic";
 import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
 import {
-  conferirAfirmacoes,
-  criarConferidorDeAfirmacoes,
-  perguntasDaAfirmacao,
+  checkClaims,
+  createClaimChecker,
+  claimQuestions,
 } from "@/lib/ai/decisao/afirmacao-de-fato";
-import { TAREFA_DA_AFIRMACAO_DE_FATO } from "@/lib/ai/decisao/tarefas";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decisao/tarefas";
 
 const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
 vi.mock("@/lib/logger", () => ({
@@ -161,7 +161,7 @@ describe("phrases that come out as a simple rule, BEFORE the request", () => {
 describe("typed questions — one per sentence, three per sentence", () => {
   it("claim_i, supported_i and contradicts_i, in the order of the sentences", () => {
     const phrases = sentencesToCheck("Abrimos às 8h. Temos piscina.");
-    const questions = perguntasDaAfirmacao(phrases);
+    const questions = claimQuestions(phrases);
     expect(Object.keys(questions)).toEqual([
       "claim_0",
       "supported_0",
@@ -176,7 +176,7 @@ describe("typed questions — one per sentence, three per sentence", () => {
   });
 
   it("the form 'in any format' is a requirement of the issue: '14h' versus '14:00' would only match it", () => {
-    const questions = perguntasDaAfirmacao(["O check-in é às 12h."]);
+    const questions = claimQuestions(["O check-in é às 12h."]);
     expect(questions["supported_0"]!.instrucao).toMatch(/any wording or format/i);
   });
 });
@@ -245,7 +245,7 @@ describe("decision in code, by the MAXIMUM of the sentences and never by the ave
 describe("the three examples in the table, dubbed", () => {
   it("check-in 12pm based on 2pm → veto with teaching error, in deciding", async () => {
     const f = fetchWith({ claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 });
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "O check-in é a partir das 12h."),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -261,7 +261,7 @@ describe("the three examples in the table, dubbed", () => {
 
   it("heated pool without pool on base → veto due to statement outside the base", async () => {
     const f = fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 });
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "Temos sim, piscina aquecida!"),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -275,7 +275,7 @@ describe("the three examples in the table, dubbed", () => {
 
   it("the third example continues to be from F4-02: it vetoes first and this layer doesn't even evaluate", async () => {
     const f = fetchWith({ claim_0: 0.8, supported_0: 0.05, contradicts_0: 0.05 });
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "Aceitamos pets de pequeno porte sem custo."),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -310,7 +310,7 @@ describe("promise keeping does not change — true neutral sentence continues pa
   });
 
   it("'we open at 8am' at the base → this layer passes; outside the base → this layer vetoes", async () => {
-    const inBase = await conferirAfirmacoes(
+    const inBase = await checkClaims(
       adminFalse(database()),
       {
         ...entry("decidindo", "Abrimos às 8h."),
@@ -323,7 +323,7 @@ describe("promise keeping does not change — true neutral sentence continues pa
     expect(inBase.veredito).toBe("passa");
     expect(factualClaimGate.evaluate(gateContext(inBase)).pass).toBe(true);
 
-    const foradaBase = await conferirAfirmacoes(
+    const foradaBase = await checkClaims(
       adminFalse(database()),
       {
         ...entry("decidindo", "Abrimos às 8h."),
@@ -341,7 +341,7 @@ describe("promise keeping does not change — true neutral sentence continues pa
 describe("issue controls: no veto where there is no affirmation", () => {
   it("'Good morning! How can I help?' does not generate any requests", async () => {
     const f = fetchWith({});
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "Bom dia! Como posso ajudar?"),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -356,7 +356,7 @@ describe("issue controls: no veto where there is no affirmation", () => {
   });
 
   it("'Our service is fast' does not generate a veto (low claim)", async () => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "Nosso atendimento é rápido."),
       { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.2, supported_0: 0.4, contradicts_0: 0.05 }).fetchImpl },
@@ -369,7 +369,7 @@ describe("issue controls: no veto where there is no affirmation", () => {
 describe("a single request per shift", () => {
   it("the second candidate in the same round will no longer go online", async () => {
     const f = fetchWith({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
-    const checkLocal = criarConferidorDeAfirmacoes(
+    const checkLocal = createClaimChecker(
       adminFalse(database({ jev: { ligado: true, aceite: { em: "2026-09-01T00:00:00.000Z", por: ORG } } })),
       {
         organizationId: ORG,
@@ -397,7 +397,7 @@ describe("turnstile: task disconnected or without credentials is zero request an
   it("without Jev connected to the organization: nothing comes out and nothing is recorded", async () => {
     const f = fetchWith({});
     const b = database(null);
-    const checkLocal = criarConferidorDeAfirmacoes(
+    const checkLocal = createClaimChecker(
       adminFalse(b),
       {
         organizationId: ORG,
@@ -419,7 +419,7 @@ describe("turnstile: task disconnected or without credentials is zero request an
   it("without credential: Jev is not even called and llm_calls is left without a line", async () => {
     const f = fetchWith({});
     const b = database();
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(b),
       entry("decidindo", "Temos sim piscina aquecida!"),
       { buscarChave: async () => null, fetchImpl: f.fetchImpl },
@@ -441,7 +441,7 @@ describe("provider failure: the message remains as it is today", () => {
         }),
     );
     const b = database();
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(b),
       { ...entry("decidindo", "Temos sim piscina aquecida!"), organizationId: ORG_OF_FAILURE },
       { buscarChave: async () => "chave-de-teste", fetchImpl },
@@ -458,7 +458,7 @@ describe("provider failure: the message remains as it is today", () => {
 describe("the state that leaves for Jev", () => {
   it("is { phrases, evidence } — just the evidence from this turn, without any of the conversation", async () => {
     const f = fetchWith({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
-    await conferirAfirmacoes(
+    await checkClaims(
       adminFalse(database()),
       entry("decidindo", "Abrimos às 8h."),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -473,7 +473,7 @@ describe("the state that leaves for Jev", () => {
 
   it("without evidence consulted in the shift, the layer does not run — writes 'not checked'", async () => {
     const f = fetchWith({});
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       { ...entry("decidindo", "Abrimos às 8h."), lerEvidencias: () => [] },
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -495,21 +495,21 @@ describe("the shape of the chain", () => {
 
 describe("the seam task", () => {
   it("It's new, with a message, and ONLY OBSERVE in this version ('Let it decide' only later)", () => {
-    expect(TAREFA_DA_AFIRMACAO_DE_FATO).toMatchObject({
+    expect(FACTUAL_CLAIM_TASK).toMatchObject({
       id: "afirmacao_de_fato",
       primitiva: "noul",
       alcance: "mensagem",
       familia: "novo",
     });
-    expect(TAREFA_DA_AFIRMACAO_DE_FATO.soObserva).toBeTruthy();
-    expect(TAREFA_DA_AFIRMACAO_DE_FATO.ponto).toBe("afirmacao_de_fato");
+    expect(FACTUAL_CLAIM_TASK.soObserva).toBeTruthy();
+    expect(FACTUAL_CLAIM_TASK.ponto).toBe("afirmacao_de_fato");
   });
 });
 
 describe("nothing from the candidate leaks to the log or observation line", () => {
   it("observation only records labels", async () => {
     const b = database();
-    await conferirAfirmacoes(
+    await checkClaims(
       adminFalse(b),
       entry("decidindo", "Temos sim, piscina aquecida!"),
       { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
@@ -524,7 +524,7 @@ describe("nothing from the candidate leaks to the log or observation line", () =
     const phrase = "Temos sim, piscina aquecida!";
     const reason = renderClaimVeto("nao_esta_na_base", phrase);
     expect(reason).toContain(phrase);
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", phrase),
       { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
@@ -543,7 +543,7 @@ describe("the task state decides whether the verdict vetoes", () => {
   const contradicts = { claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 };
 
   it("observing: one 'contradicts' PASS — just write it down", async () => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("observando", "O check-in é a partir das 12h."),
       { ...DEPS, fetchImpl: fetchWith(contradicts).fetchImpl },
@@ -554,7 +554,7 @@ describe("the task state decides whether the verdict vetoes", () => {
   });
 
   it("deciding: the same 'contradicts' VETA", async () => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       entry("decidindo", "O check-in é a partir das 12h."),
       { ...DEPS, fetchImpl: fetchWith(contradicts).fetchImpl },
@@ -632,7 +632,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
 
   it("the agent's phrase with the price of evidence passes — and the observation records 'sent'", async () => {
     const b = database();
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(b),
       inStore("observando", "Flexível ou fosca: R$ 119,90"),
       { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -643,7 +643,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
   });
 
   it("in deciding the same sentence DO NOT veto — the gate lets it pass", async () => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       inStore("decidindo", "Flexível ou fosca: R$ 119,90"),
       { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -658,7 +658,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
       "Flexível ou fosca: 119,90",
       "Flexível ou fosca: R$ 119.90",
     ]) {
-      const r = await conferirAfirmacoes(
+      const r = await checkClaims(
         adminFalse(database()),
         inStore("observando", phrase),
         { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -679,7 +679,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
       claim_1: 0.95, supported_1: 0.05, contradicts_1: 0.05,
       claim_2: 0.85, supported_2: 0.9, contradicts_2: 0.05,
     });
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       inStore("observando", candidate),
       { ...DEPS, fetchImpl: f.fetchImpl },
@@ -689,7 +689,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
 
   it("REGRESSION: price that doesn't exist anywhere remains vetoed_sem_base", async () => {
     const b = database();
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(b),
       inStore("decidindo", "Flexível ou fosca: R$ 899,90"),
       { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -702,7 +702,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
 
   it("REGRESSION: one of the items does not have THAT price in the evidence → remains vetoed", async () => {
 
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       inStore("decidindo", "Flexível ou privace: R$ 119,90"),
       { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -724,7 +724,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
     ["valor que só se parece com o da base", "Flexível: R$ 11,99"],
     ["parcela que não está na base", "Flexível em 12x de R$ 9,99"],
   ])("REGRESSION: %s remains vetoed (%s)", async (caseValue, phrase) => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       inStore("decidindo", phrase),
       { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
@@ -734,7 +734,7 @@ describe("#2582 — the paraphrase with the price in evidence cannot become veto
   });
 
   it("REGRESSION: sentence without any number does not gain corroboration — remains vetoed", async () => {
-    const r = await conferirAfirmacoes(
+    const r = await checkClaims(
       adminFalse(database()),
       inStore("decidindo", "Temos sim, piscina aquecida!"),
       { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },

@@ -6,7 +6,7 @@ import {
   type BudgetKey,
   type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
-import { PONTO_TRANSCRICAO_DE_AUDIO } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/pontos/registro";
 import { ORIGENS_DA_TRANSCRICAO_POR_SERVICO } from "@/lib/messaging/media/transcription";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -103,7 +103,7 @@ export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
       .is("cost_cents", null)
       .eq("status", "ok")
       .or(
-        `purpose.neq.${PONTO_TRANSCRICAO_DE_AUDIO},origem_da_escolha.is.null,` +
+        `purpose.neq.${AUDIO_TRANSCRIPTION_POINT},origem_da_escolha.is.null,` +
           `origem_da_escolha.not.in.(${ORIGENS_DA_TRANSCRICAO_POR_SERVICO.join(",")})`,
       )
       .gte("created_at", utcMonthStart()),

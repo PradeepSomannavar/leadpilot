@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddCredentialDialog } from "./AddCredentialDialog";
-import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 /** Assert against `toast`, which displays the subscription provider notice (#2952). */
@@ -17,7 +17,7 @@ vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("sonner", () => ({ toast }));
 
-function mount(initialProvider?: ProvedorComChave) {
+function mount(initialProvider?: ProviderWithKey) {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>

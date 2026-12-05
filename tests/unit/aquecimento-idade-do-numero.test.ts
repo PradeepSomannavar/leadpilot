@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  WARMUP_PULADO,
-  idadeEmDias,
+  WARMUP_SKIPPED,
+  ageInDays,
   knobsView,
   pacingKnobsUpdateSchema,
-  warmupEstaPulado,
+  isWarmupSkipped,
   type ChannelKnobsRow,
 } from "@/lib/ai/pacing-knobs";
 
@@ -76,16 +76,16 @@ describe("API contract — the missing fields", () => {
 describe("number age", () => {
   it("counts full days since activation", () => {
     const row = { ...EMPTY, number_activated_at: "2026-04-29T02:00:00.000Z" };
-    expect(idadeEmDias(row, new Date("2026-08-06T02:00:00.000Z"))).toBe(99);
+    expect(ageInDays(row, new Date("2026-08-06T02:00:00.000Z"))).toBe(99);
   });
 
   it("no date = age 0 — the engine fails closed, and the view does not invent age", () => {
-    expect(idadeEmDias(EMPTY)).toBe(0);
+    expect(ageInDays(EMPTY)).toBe(0);
   });
 
   it("date in the future does not become negative age", () => {
     const row = { ...EMPTY, number_activated_at: "2030-01-01T00:00:00.000Z" };
-    expect(idadeEmDias(row, new Date("2026-08-06T00:00:00.000Z"))).toBe(0);
+    expect(ageInDays(row, new Date("2026-08-06T00:00:00.000Z"))).toBe(0);
   });
 });
 
@@ -112,7 +112,7 @@ describe("knobsView.warmup — the number the screen needed to show", () => {
     const row = {
       ...EMPTY,
       number_activated_at: "2026-08-06T19:00:00.000Z",
-      warmup_daily_caps: [...WARMUP_PULADO],
+      warmup_daily_caps: [...WARMUP_SKIPPED],
     };
     const v = knobsView(row, today);
     expect(v.warmup.age_days).toBe(0);
@@ -123,15 +123,15 @@ describe("knobsView.warmup — the number the screen needed to show", () => {
 
 describe("warmupEstaPulado", () => {
   it("recognizes shape recorded by skip_warmup", () => {
-    expect(warmupEstaPulado({ ...EMPTY, warmup_daily_caps: [...WARMUP_PULADO] })).toBe(true);
+    expect(isWarmupSkipped({ ...EMPTY, warmup_daily_caps: [...WARMUP_SKIPPED] })).toBe(true);
   });
 
   it("standard steps are NOT 'skipped'", () => {
-    expect(warmupEstaPulado(EMPTY)).toBe(false);
+    expect(isWarmupSkipped(EMPTY)).toBe(false);
   });
 
   it("custom steps with ceiling do not count as skipped", () => {
     const row = { ...EMPTY, warmup_daily_caps: [{ minAgeDays: 0, cap: 500 }] };
-    expect(warmupEstaPulado(row)).toBe(false);
+    expect(isWarmupSkipped(row)).toBe(false);
   });
 });

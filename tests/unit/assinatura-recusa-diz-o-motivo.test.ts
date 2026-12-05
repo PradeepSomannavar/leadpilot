@@ -7,12 +7,12 @@ vi.hoisted(() => {
 });
 
 import {
-  lerLoginCodexRenovandoSeProxima,
-  renovarComTravaDeBanco,
+  readCodexLoginRenewingIfDue,
+  renewWithDatabaseLock,
 } from "@/lib/ai/credenciais/login-codex";
-import { ErroDeToken, type TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { detalheDaRecusaDeRenovacao } from "@/lib/ai/pontos/renovacao-da-assinatura";
+import { TokenError, type CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { renewalRejectionDetail } from "@/lib/ai/pontos/renovacao-da-assinatura";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 
@@ -34,7 +34,7 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CRED = "22222222-2222-4222-8222-222222222222";
 const USER = "33333333-3333-4333-8333-333333333333";
 
-const tokens: TokensDoCodex = {
+const tokens: CodexTokens = {
   access_token: "at-1234567890",
   refresh_token: "rt-9876543210",
   client_id: "siwc-client-test",
@@ -48,7 +48,7 @@ function rowEncrypted(extra: Record<string, unknown> = {}) {
   return {
     id: CRED,
     organization_id: ORG,
-    provider: PROVEDOR_POR_ASSINATURA,
+    provider: SUBSCRIPTION_PROVIDER,
     label: "ChatGPT subscription",
     is_active: true,
     validated_at: new Date().toISOString(),
@@ -67,7 +67,7 @@ function admin() {
 
 
 function thatFailure(error: unknown) {
-  return async (): Promise<TokensDoCodex> => {
+  return async (): Promise<CodexTokens> => {
     throw error;
   };
 }
@@ -83,12 +83,12 @@ describe("the reason for refusal comes with a name, not as 'failure'", () => {
     const fake = admin();
     fake.linha = rowEncrypted();
 
-    const r = await renovarComTravaDeBanco({
+    const r = await renewWithDatabaseLock({
       admin: fake as never,
       orgId: ORG,
       credentialId: CRED,
       userId: null,
-      renovar: thatFailure(new ErroDeToken("refresh_token_revoked", 400)),
+      renovar: thatFailure(new TokenError("refresh_token_revoked", 400)),
     });
 
     expect(r.ok).toBe(false);
@@ -116,7 +116,7 @@ describe("the reason for refusal comes with a name, not as 'failure'", () => {
     for (const caseValue of cases) {
       const fake = admin();
       fake.linha = rowEncrypted();
-      const r = await renovarComTravaDeBanco({
+      const r = await renewWithDatabaseLock({
         admin: fake as never,
         orgId: ORG,
         credentialId: CRED,
@@ -130,12 +130,12 @@ describe("the reason for refusal comes with a name, not as 'failure'", () => {
   });
 
   it("and the translation is pure: the same error classified without any bank", () => {
-    expect(detalheDaRecusaDeRenovacao(new ErroDeToken("refresh_token_revoked", 400))).toBe(
+    expect(renewalRejectionDetail(new TokenError("refresh_token_revoked", 400))).toBe(
       "refresh_token_revoked",
     );
-    expect(detalheDaRecusaDeRenovacao(new ErroDeToken("rede", null))).toBe("fetch_failed");
-    expect(detalheDaRecusaDeRenovacao(new ErroDeToken("recusado", 400))).toBe("recusado");
-    expect(detalheDaRecusaDeRenovacao(new Error("coisa estranha"))).toBe("desconhecido");
+    expect(renewalRejectionDetail(new TokenError("rede", null))).toBe("fetch_failed");
+    expect(renewalRejectionDetail(new TokenError("recusado", 400))).toBe("recusado");
+    expect(renewalRejectionDetail(new Error("coisa estranha"))).toBe("desconhecido");
   });
 });
 
@@ -144,14 +144,14 @@ describe("neither the log nor the field carries a token", () => {
     const fake = admin();
     fake.linha = rowEncrypted();
 
-    await renovarComTravaDeBanco({
+    await renewWithDatabaseLock({
       admin: fake as never,
       orgId: ORG,
       credentialId: CRED,
       userId: USER,
 
       renovar: thatFailure(
-        new ErroDeToken(
+        new TokenError(
           "refresh_token_revoked",
           400,
           `invalid_grant: refresh_token rt-9876543210 revogado (Bearer at-1234567890)`,
@@ -197,7 +197,7 @@ describe("the AUTOMATIC path records the same reason (it is the one that ran 500
       throw new TypeError("fetch failed");
     }) as never;
     try {
-      const returned = await lerLoginCodexRenovandoSeProxima({
+      const returned = await readCodexLoginRenewingIfDue({
         admin: fake as never,
         orgId: ORG,
       });

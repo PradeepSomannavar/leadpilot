@@ -21,7 +21,7 @@ const UNIVERSAL_DEFAULTS: readonly PadraoDePiiDoPais[] = [
 ];
 
 
-export function padroesDePii(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoPais[] {
+export function piiPatterns(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoPais[] {
   const list = profiles && profiles.length > 0 ? profiles : [perfilDoPais(null)];
   const seenValues = new Set<string>();
   const output: PadraoDePiiDoPais[] = [];
@@ -34,8 +34,8 @@ export function padroesDePii(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoP
 }
 
 
-export function padroesDaIngestao(profile: PerfilDoPais): PadraoDePiiDoPais[] {
-  return padroesDePii([profile, perfilDoPais(null)]);
+export function ingestionPatterns(profile: PerfilDoPais): PadraoDePiiDoPais[] {
+  return piiPatterns([profile, perfilDoPais(null)]);
 }
 
 /**
@@ -43,7 +43,7 @@ export function padroesDaIngestao(profile: PerfilDoPais): PadraoDePiiDoPais[] {
  * across `.test()` calls and would silently corrupt the leak guard.
  */
 export function buildPiiPatterns(
-  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
 ): Record<string, RegExp> {
   const map: Record<string, RegExp> = {};
   for (const defaultValue of defaults) map[defaultValue.tipo] = new RegExp(defaultValue.fonte, "g");
@@ -67,7 +67,7 @@ export interface AnonymizeResult {
 
 export function anonymize(
   text: string,
-  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
 ): AnonymizeResult {
   const hits: AnonymizeHit[] = [];
   let out = text;
@@ -100,7 +100,7 @@ export function anonymize(
  */
 export function detectResidualPii(
   text: string,
-  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
 ): string | null {
   const patterns = buildPiiPatterns(defaults);
   for (const [type, pattern] of Object.entries(patterns)) {

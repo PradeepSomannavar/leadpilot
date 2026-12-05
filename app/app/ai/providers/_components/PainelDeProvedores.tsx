@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { normalizarVoiceId, problemaNoVoiceId } from "@/lib/ai/voz/voice-id";
+import { normalizeVoiceId, voiceIdIssue } from "@/lib/ai/voz/voice-id";
 
 import { OndeOTextoEProcessado } from "../../_components/OndeOTextoEProcessado";
 import { CartaoDeMapas } from "./CartaoDeMapas";
@@ -455,10 +455,10 @@ function VoiceCard({ podeEditar: canEdit }: { podeEditar: boolean }) {
 
 /** Validate FORMAT before using a request/synthesis. Does not check the list. */
   function idToUse(): string | null {
-    const problem = problemaNoVoiceId(voiceId);
+    const problem = voiceIdIssue(voiceId);
     if (problem === null) {
       setFormatError(null);
-      return normalizarVoiceId(voiceId);
+      return normalizeVoiceId(voiceId);
     }
     setFormatError(
       problem === "vazio"

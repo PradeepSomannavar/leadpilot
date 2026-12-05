@@ -3,23 +3,23 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { valorDeOverride } from "@/lib/ai/pacing-knobs";
+import { overrideValue } from "@/lib/ai/pacing-knobs";
 
 describe("Anti-ban: a Switch that knows how to say 'don't move'", () => {
   it("value equal to default becomes null — saving the record does not create an override", () => {
 
 
-    expect(valorDeOverride(false, false)).toBeNull();
-    expect(valorDeOverride(true, true)).toBeNull();
+    expect(overrideValue(false, false)).toBeNull();
+    expect(overrideValue(true, true)).toBeNull();
   });
 
   it("value other than the default is a choice and becomes an override", () => {
-    expect(valorDeOverride(false, true)).toBe(false);
-    expect(valorDeOverride(true, false)).toBe(true);
+    expect(overrideValue(false, true)).toBe(false);
+    expect(overrideValue(true, false)).toBe(true);
   });
 
   it("the choice survives the change in the product default", () => {
-    const choseTurn = valorDeOverride(false, true);
+    const choseTurn = overrideValue(false, true);
     expect(choseTurn).toBe(false);
   });
 
@@ -29,7 +29,7 @@ describe("Anti-ban: a Switch that knows how to say 'don't move'", () => {
       "utf8",
     );
     expect(
-      /allow_sunday:\s*valorDeOverride\(/.test(sheet),
+      /allow_sunday:\s*overrideValue\(/.test(sheet),
       "AntiBanSheet não usa valorDeOverride no save — o Switch voltou a gravar o default como override",
     ).toBe(true);
     expect(
@@ -41,7 +41,7 @@ describe("Anti-ban: a Switch that knows how to say 'don't move'", () => {
   it("inherit is the state that accompanies the product when it changes its mind", () => {
 
 
-    const inDayOfSave = valorDeOverride(false, false);
+    const inDayOfSave = overrideValue(false, false);
     expect(inDayOfSave).toBeNull();
 
     expect(inDayOfSave ?? true).toBe(true);

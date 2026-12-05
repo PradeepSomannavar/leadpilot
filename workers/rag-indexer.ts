@@ -1,16 +1,16 @@
 
 
-import { embedTexts, SemChaveDeEmbeddingError } from "@/lib/ai/embed";
+import { embedTexts, MissingEmbeddingKeyError } from "@/lib/ai/embed";
 import {
-  FamiliaDaBaseIlegivelError,
-  modeloDeEmbedding,
-  resolverChaveDeEmbedding,
-  type ChaveDeEmbedding,
+  UnreadableKnowledgeBaseFamilyError,
+  embeddingModel,
+  resolveEmbeddingKey,
+  type EmbeddingKey,
 } from "@/lib/ai/embeddings/chave";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
-import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
-import { extrairTextoDoArquivo, ErroDeExtracao } from "@/lib/ai/rag/ingest/documento";
+import { canonicalizeSourceType } from "@/lib/ai/rag/tipos-de-fonte";
+import { extractFileText, ExtractionError } from "@/lib/ai/rag/ingest/documento";
 import { estimateTokens } from "@/lib/ai/runtime/history";
 import { formatProductForRag, type NuvemshopProduct } from "@/lib/ai/rag/format-product";
 import {
@@ -177,9 +177,9 @@ async function piecesOfDocument(source: FonteRow): Promise<Piece[]> {
     ext?: string;
   };
   const blobPath = meta.blob_path;
-  if (!blobPath) throw new ErroDeExtracao("the source doesn't point to any file");
+  if (!blobPath) throw new ExtractionError("the source doesn't point to any file");
 
-  const { texto: text, extensao: extension } = await extrairTextoDoArquivo(blobPath, meta.ext);
+  const { texto: text, extensao: extension } = await extractFileText(blobPath, meta.ext);
   return chunkText(text, { maxChars: 1600, overlapChars: 200 }).map((c) => ({
     content: c,
     metadata: {
@@ -289,9 +289,9 @@ async function credentialsOfStore(
 
 export async function indexarFonte(
   source: FonteRow,
-  key: ChaveDeEmbedding,
+  key: EmbeddingKey,
 ): Promise<Result> {
-  const type = canonizarTipoDeFonte(source.source_type);
+  const type = canonicalizeSourceType(source.source_type);
   if (type === null) {
     return { tipo: "erro", detalhe: `tipo_de_material_desconhecido:${source.source_type}` };
   }
@@ -314,7 +314,7 @@ export async function indexarFonte(
         return { tipo: "pulado", motivo: "conversas_tem_pipeline_proprio" };
     }
   } catch (err) {
-    if (err instanceof ErroDeExtracao) {
+    if (err instanceof ExtractionError) {
 
       return {
         tipo: "erro",
@@ -330,7 +330,7 @@ export async function indexarFonte(
 
 
 
-  const template = modeloDeEmbedding(key.provedor);
+  const template = embeddingModel(key.provedor);
   const hashDoContent = computeContentHash(pieces.map((p) => p.content).join("\n---\n"));
   if (
     source.content_hash === hashDoContent &&
@@ -533,7 +533,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
     }
 
 
-    const key = await resolverChaveDeEmbedding(row.organization_id, "embedding_indexar");
+    const key = await resolveEmbeddingKey(row.organization_id, "embedding_indexar");
     if (!key) {
       await markSource(row.organization_id, source.id, {
         last_index_status: "sem_credencial",
@@ -602,12 +602,12 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
   } catch (err) {
 
 
-    if (err instanceof SemChaveDeEmbeddingError) {
+    if (err instanceof MissingEmbeddingKeyError) {
       return { consumer_key: consumerKey, status: "retry", detail: "sem_chave_de_embedding" };
     }
 
 
-    if (err instanceof FamiliaDaBaseIlegivelError) {
+    if (err instanceof UnreadableKnowledgeBaseFamilyError) {
       return { consumer_key: consumerKey, status: "retry", detail: "familia_da_base_ilegivel" };
     }
     const detail = err instanceof Error ? err.message : String(err);

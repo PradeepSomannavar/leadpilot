@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EstadoDaTarefa } from '@/lib/ai/decisao/config';
-import type { EscolhaDoJev, JevNoRoteador } from '@/lib/ai/decisao/roteador';
+import type { TaskState } from '@/lib/ai/decisao/config';
+import type { JevChoice, JevInRouter } from '@/lib/ai/decisao/roteador';
 
 import { destinationAgent, verdictDestination, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
 import type { PublishedAgentConfig } from './agent-config';
@@ -79,9 +79,9 @@ const baseInput = {
   conversationId: 'conv-1',
 };
 
-function jevFake(state: EstadoDaTarefa = 'desligada', selection: Promise<EscolhaDoJev | null> = Promise.resolve(null), mode: 'comparacao' | 'sob_demanda' = 'comparacao') {
-  const jev = { estado: Promise.resolve(state), escolha: selection, modo: Promise.resolve(mode), observar: vi.fn<JevNoRoteador['observar']>() };
-  return { jev, consultarJev: vi.fn((): JevNoRoteador => jev) };
+function jevFake(state: TaskState = 'desligada', selection: Promise<JevChoice | null> = Promise.resolve(null), mode: 'comparacao' | 'sob_demanda' = 'comparacao') {
+  const jev = { estado: Promise.resolve(state), escolha: selection, modo: Promise.resolve(mode), observar: vi.fn<JevInRouter['observar']>() };
+  return { jev, consultarJev: vi.fn((): JevInRouter => jev) };
 }
 
 function makeDeps(overrides: {
@@ -575,7 +575,7 @@ describe('resolveConversationTurn — short classifier context', () => {
   });
 });
 
-function selectionLocal(intentName: string | null, confidence: number, stateLocal: 'observando' | 'decidindo'): EscolhaDoJev {
+function selectionLocal(intentName: string | null, confidence: number, stateLocal: 'observando' | 'decidindo'): JevChoice {
   return {
     estado: stateLocal,
     veredito: { intentName, confidence },
@@ -649,7 +649,7 @@ describe('Jev in the router (Jev wave 2, block 2.2)', () => {
   });
 
   it('observing: turn does NOT await Jev; regular AI applies, observation emits on Jev reply', async () => {
-    const slow = deferred<EscolhaDoJev | null>();
+    const slow = deferred<JevChoice | null>();
     const jev = jevFake('observando', slow.promessa);
 
 
@@ -740,7 +740,7 @@ describe('Jev in the router (Jev wave 2, block 2.2)', () => {
 
   describe('R2 — without regular AI, today\'s rule applies, NEVER Jev', () => {
     it('no sticky: classifier_failed and fallback; turn does not await Jev', async () => {
-      const slowLocal = deferred<EscolhaDoJev | null>();
+      const slowLocal = deferred<JevChoice | null>();
       const jev = jevFake('decidindo', slowLocal.promessa);
       const { out } = await run({ daIa: null, jev });
       expect(out.outcome).toBe('classifier_failed');

@@ -1,5 +1,5 @@
 import type { Lead } from "@/lib/types/leads";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { SEM_CATEGORIA } from "@/lib/leads/motivos-de-perda-do-funil";
 import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
 import { cardTemMarcador, cardTemTodasNaMesmaCaixa } from "@/lib/kanban/marcadores-do-card";
@@ -110,7 +110,7 @@ export function applyFilters(
 ): Lead[] {
 
 
-  const today = diaDeHojeLocal();
+  const today = localDateToday();
 
 
   const search = termoSemAcento(f.search?.trim() ?? "");

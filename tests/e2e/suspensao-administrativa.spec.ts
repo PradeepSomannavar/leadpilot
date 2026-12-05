@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 
 import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
@@ -135,7 +135,7 @@ test("suspend cala B by the screen; the hub serves those who stayed behind; reac
     });
     const withToken = { headers: { authorization: `Bearer ${tokenPlan}` } };
     const gateOfB = () =>
-      decidirElegibilidadeDaConversaViaSupabase(db, {
+      decideConversationEligibilityViaSupabase(db, {
         organizationId: orgB, conversationId: conversation, agora: new Date(), ttlMs: 86_400_000,
       });
 

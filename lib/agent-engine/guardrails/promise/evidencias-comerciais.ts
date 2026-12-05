@@ -12,14 +12,14 @@ export type EvidenceSource = "catalogo" | "conhecimento" | "servidor_externo";
 const ORIGINS: readonly EvidenceSource[] = ["conhecimento", "catalogo", "servidor_externo"];
 
 import { anonymize } from "@/lib/ai/anonymize";
-import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType, type SourceTypeId } from "@/lib/ai/rag/tipos-de-fonte";
 import type { Queryable } from "../../queue/queue";
 
 /**
  * Lista de PERMISSÃO, não de bloqueio: "Conversas anteriores" guarda o que o
  * CLIENTE escreveu, e um cliente não autoriza oferta.
  */
-const OFFER_EVIDENCE_TYPES: ReadonlySet<TipoDeFonteId> = new Set([
+const OFFER_EVIDENCE_TYPES: ReadonlySet<SourceTypeId> = new Set([
   "faq",
   "documento",
   "catalogo",
@@ -30,7 +30,7 @@ export function sourcesSupportingOffer(
 ): string[] {
   return sources
     .filter((f) => {
-      const type = canonizarTipoDeFonte(f.source_type);
+      const type = canonicalizeSourceType(f.source_type);
       return type !== null && OFFER_EVIDENCE_TYPES.has(type);
     })
     .map((f) => f.id);

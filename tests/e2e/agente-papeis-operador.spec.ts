@@ -5,7 +5,7 @@ import { test, expect, esperarARevelacaoNasCargas, type Browser, type Page } fro
 
 import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
-import { CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA } from "@/lib/ai/guardrails/lista-de-conferencia";
+import { OUTPUT_CHECKS, INPUT_CHECK } from "@/lib/ai/guardrails/lista-de-conferencia";
 let credentials: CredsE2E = lerCreds();
 
 test.use({ locale: "pt-BR" });
@@ -77,9 +77,9 @@ test.describe("The paper flap that organizes the system", () => {
     expect(height, "o painel está no DOM e não ocupa espaço na tela").toBeGreaterThan(100);
 
     const items = panel.locator('[data-testid^="item-conferencia-"]');
-    await expect(items).toHaveCount([...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].length);
+    await expect(items).toHaveCount([...OUTPUT_CHECKS, INPUT_CHECK].length);
 
-    const withChoice = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter((c) => c.escolha !== null);
+    const withChoice = [...OUTPUT_CHECKS, INPUT_CHECK].filter((c) => c.escolha !== null);
     expect(
       withChoice.filter((c) => c.escolha?.consultaModelo).length,
       "as camadas pagas (que consultam modelo) continuam sendo duas",

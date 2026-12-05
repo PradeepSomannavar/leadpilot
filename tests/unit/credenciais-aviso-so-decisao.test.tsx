@@ -69,7 +69,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 vi.mock("@/lib/ai/gateway-binding", () => ({
-  resolverModeloDoPonto: vi.fn(async () =>
+  resolvePointModel: vi.fn(async () =>
     database.iaPrincipal ? { model: {}, modelId: "anthropic/claude-haiku-4-5", origem: "padrao" } : null,
   ),
 }));

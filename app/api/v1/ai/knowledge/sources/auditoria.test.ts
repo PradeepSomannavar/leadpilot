@@ -25,10 +25,10 @@ vi.mock("@/lib/auth/require-role", () => ({
     org: { orgId: ORG_ID, role: "manager" },
   })),
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({ temChaveDeEmbedding: vi.fn(async () => true) }));
+vi.mock("@/lib/ai/embeddings/chave", () => ({ hasEmbeddingKey: vi.fn(async () => true) }));
 vi.mock("@/lib/ai/rag/ingest/documento", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  extrairTextoDoArquivo: vi.fn(async () => "texto"),
+  extractFileText: vi.fn(async () => "texto"),
 }));
 
 /** Fake chainable client: any chain ends in `{ id }`, with no error. */

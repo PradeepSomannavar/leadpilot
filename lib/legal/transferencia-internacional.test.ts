@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
-import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import {
   clausulaDeTransferenciaInternacional,
   CONSULTA_DOS_PAISES_EM,
@@ -109,7 +109,7 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
     expect(text).toContain("ElevenLabs (doesn't declare the country; see the provider's policy)");
   });
 
-  it.each([...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO])(
+  it.each([...CONVERSATION_PROVIDERS, ...DECISION_PROVIDERS, ...SERVICE_PROVIDERS])(
     "gate: $id has declared country in catalog",
     (provider) => {
 

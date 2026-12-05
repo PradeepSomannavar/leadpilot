@@ -2,7 +2,7 @@
 
 
 
-import type { ChamadaDeIa } from "@/lib/ai/usage/registrar-chamada";
+import type { AiCall } from "@/lib/ai/usage/registrar-chamada";
 
 
 export const PURPOSE_DA_VOZ = "voz_ao_vivo";
@@ -73,7 +73,7 @@ export function linhaDaLigacao(entry: {
   uso: UsoDaSessao;
   duracaoMs: number;
   erro: { message: string; status?: number } | null;
-}): ChamadaDeIa {
+}): AiCall {
   return {
     organization_id: entry.organizationId,
     agent_id: entry.agentId,

@@ -10,7 +10,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { avisoVisivelPara, PAPEL_MINIMO_DA_CENTRAL, resolverDestinosDosAvisos } from "@/lib/ai/inbox-destino";
+import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE, resolveNoticeDestinations } from "@/lib/ai/inbox-destino";
 import { attachPaymentLink } from "@/lib/cobranca/central";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -26,12 +26,12 @@ const querySchema = z.object({
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole(PAPEL_MINIMO_DA_CENTRAL, { requestId, resource: "agent_inbox_items" });
+  const authz = await requireRole(INBOX_MINIMUM_ROLE, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   // A notice with a recipient (0689) only shows up for them — in the list AND in the bell.
-  const visible = avisoVisivelPara(authz.user.id);
+  const visible = isNoticeVisibleTo(authz.user.id);
 
   const parsed = querySchema.safeParse(
     Object.fromEntries(new URL(req.url).searchParams.entries()),
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .or(visible)
     .eq("status", "open");
 
-  const withRecipients = await resolverDestinosDosAvisos(await createClient(), org.orgId, org.role, data);
+  const withRecipients = await resolveNoticeDestinations(await createClient(), org.orgId, org.role, data);
   const items = await attachPaymentLink(admin, org.orgId, org.role, withRecipients);
   return ok({ items, open_count: openCount ?? 0 }, { requestId });
 }

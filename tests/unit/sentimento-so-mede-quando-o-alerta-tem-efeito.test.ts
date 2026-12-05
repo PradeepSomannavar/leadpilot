@@ -14,12 +14,12 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/log-invocation", () => ({ logInvocation: vi.fn() }));
 vi.mock("@/lib/ai/cost", () => ({ computeCost: vi.fn(async () => 1) }));
-vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
+vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 import { generateObject } from "ai";
 
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
@@ -151,10 +151,10 @@ async function run(c: Scenario) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(resolverModeloDoPonto).mockResolvedValue({
+  vi.mocked(resolvePointModel).mockResolvedValue({
     model: "modelo-dublê",
     modelId: "anthropic/claude-haiku-4-5",
-  } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
+  } as unknown as Awaited<ReturnType<typeof resolvePointModel>>);
   vi.mocked(generateObject).mockResolvedValue({
     object: { sentiment_score: NOTE_IRRITADA, reasoning_short: "cliente irritado" },
     usage: { inputTokens: 10, outputTokens: 5 },
@@ -187,7 +187,7 @@ describe("sentiment — only measures when the alert would take effect", () => {
 
     expect(r.resultado).toEqual({ skipped: true, reason: `nao_elegivel_para_ia:${reason}` });
     expect(generateObject, "pagou o modelo por um alerta que o handoff recusaria").not.toHaveBeenCalled();
-    expect(resolverModeloDoPonto).not.toHaveBeenCalled();
+    expect(resolvePointModel).not.toHaveBeenCalled();
     expect(r.lidas).not.toContain("ai_agents");
     expect(r.alertas).toHaveLength(0);
   });
@@ -195,6 +195,6 @@ describe("sentiment — only measures when the alert would take effect", () => {
   it("message without text skips before solving the model", async () => {
     const r = await run({ corpo: "   " });
     expect(r.resultado).toEqual({ skipped: true, reason: "empty_body" });
-    expect(resolverModeloDoPonto, "três leituras e uma decifragem antes de uma guarda que não precisa delas").not.toHaveBeenCalled();
+    expect(resolvePointModel, "três leituras e uma decifragem antes de uma guarda que não precisa delas").not.toHaveBeenCalled();
   });
 });

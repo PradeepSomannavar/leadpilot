@@ -28,7 +28,7 @@ vi.mock("next/link", () => ({
     <a href={typeof href === "string" ? href : ""}>{children as never}</a>
   ),
 }));
-vi.mock("@/lib/ai/knowledge/conteudo-do-material", () => ({ lerConteudoDoMaterial: readMock }));
+vi.mock("@/lib/ai/knowledge/conteudo-do-material", () => ({ readMaterialContent: readMock }));
 
 import MaterialPage from "./page";
 
