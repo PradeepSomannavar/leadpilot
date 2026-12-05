@@ -2,8 +2,8 @@ import type { ComponentType } from "react";
 
 import { Bell, Play, Clock, GitBranch, Brain, ChatCircle, ArrowsClockwise, PaperPlaneTilt, Flag, Question, PuzzlePiece, Funnel, Tag } from "@/lib/ui/icons";
 import type { FlowNode, NodeType } from "@/lib/followup/graph-schema";
-import { RESULTADOS_DO_FIM } from "@/lib/followup/vocabulario";
-import { NOS_DA_SUPERFICIE } from "@/lib/followup/validate-publish";
+import { END_RESULTS } from "@/lib/followup/vocabulario";
+import { SURFACE_NODES } from "@/lib/followup/validate-publish";
 
 /**
  * Visual identity per node type — shared by the palette (Task 6.2 increment 2)
@@ -176,7 +176,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
 };
 
 /** The follow-up editor palette: only nodes executed by the CLOCK engine. */
-export const NODE_VISUAL_LIST = NOS_DA_SUPERFICIE.followup.map((type) => NODE_VISUALS[type]);
+export const NODE_VISUAL_LIST = SURFACE_NODES.followup.map((type) => NODE_VISUALS[type]);
 
 type ConfigOf<T extends NodeType> = Extract<FlowNode, { type: T }>["config"];
 
@@ -263,7 +263,7 @@ export function describeNodeConfig(
     }
     case "end": {
       const c = config as ConfigOf<"end">;
-      return t(RESULTADOS_DO_FIM[c.outcome]);
+      return t(END_RESULTS[c.outcome]);
     }
     default: {
       const exhaustive: never = type;

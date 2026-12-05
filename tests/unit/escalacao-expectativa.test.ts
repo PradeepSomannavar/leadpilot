@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   fraseDeExpectativa,
-  quemPodeAssumirAgora,
-  expectativaDeAtendimento,
+  whoCanTakeOverNow,
+  customerServiceExpectation,
 } from "@/lib/escalacao/disponibilidade";
 
 describe("the phrase the agent receives when climbing", () => {
@@ -51,7 +51,7 @@ describe("who can take over now", () => {
   }
 
   it("It only counts those who are online, have a day off and are an attendant", async () => {
-    const q = await quemPodeAssumirAgora(
+    const q = await whoCanTakeOverNow(
       doublePg([
         { user_id: "a", role: "agent", capacity: 5, schedule: {}, carga: "2" },
         { user_id: "b", role: "manager", capacity: 3, schedule: {}, carga: "3" },
@@ -67,7 +67,7 @@ describe("who can take over now", () => {
   it("anyone who has never configured availability is NOT counted as available", async () => {
 
 
-    const q = await quemPodeAssumirAgora(
+    const q = await whoCanTakeOverNow(
       doublePg([{ user_id: "a", role: "agent", capacity: null, schedule: null, carga: "0" }]),
       "org",
       NOW,
@@ -77,7 +77,7 @@ describe("who can take over now", () => {
 
   it("outside the time window does not count, even online and with time off", async () => {
 
-    const q = await quemPodeAssumirAgora(
+    const q = await whoCanTakeOverNow(
       doublePg([
         {
           user_id: "a",
@@ -94,7 +94,7 @@ describe("who can take over now", () => {
   });
 
   it("failed reading becomes conservative instruction, never optimistic silence", async () => {
-    const r = await expectativaDeAtendimento(
+    const r = await customerServiceExpectation(
       { query: () => Promise.reject(new Error("banco fora do ar")) } as never,
       "org",
       NOW,

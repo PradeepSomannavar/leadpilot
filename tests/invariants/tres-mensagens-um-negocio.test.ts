@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
@@ -64,7 +64,7 @@ describe("three messages in a row from the same contact", () => {
 
         const results = await Promise.all(
           Array.from({ length: CONNECTIONS }, () =>
-            garantirLeadDaConversa(db, {
+            ensureConversationLead(db, {
               organizationId: ORG,
               contactId: contact,
               conversationId: CONVERSATION,

@@ -14,7 +14,7 @@ import {
   ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { contactCreateSchemaDoPais } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<Response>
   try {
     const supabase = await createClient();
     // Apply phone rules for the organization's COUNTRY, never one from the request body.
-    const perfil = await perfilDaOrganizacao(supabase, authz.org.orgId);
+    const perfil = await organizationProfile(supabase, authz.org.orgId);
     const phone = contactCreateSchemaDoPais(perfil).shape.phone_number;
     const body = companyContactBody(phone).parse(await req.json()) as CompanyContactInput;
     const data = await createCompanyContactHandler(

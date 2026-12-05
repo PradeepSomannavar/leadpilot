@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { remetenteDaOrganizacaoDeSettings } from "@/lib/email/remetente-da-organizacao";
+import { organizationSenderFromSettings } from "@/lib/email/remetente-da-organizacao";
 
 const EMPTY = { fromName: null, replyTo: null };
 
 describe("Organization sender from settings", () => {
   it("Reads saved name and reply-to from organization branding", () => {
     expect(
-      remetenteDaOrganizacaoDeSettings({
+      organizationSenderFromSettings({
         branding: { email_from_name: "Loja da Ana", email_reply_to: "contato@lojadaana.com" },
       }),
     ).toEqual({ fromName: "Loja da Ana", replyTo: "contato@lojadaana.com" });
@@ -15,7 +15,7 @@ describe("Organization sender from settings", () => {
 
   it("Trims surrounding whitespace from both fields", () => {
     expect(
-      remetenteDaOrganizacaoDeSettings({
+      organizationSenderFromSettings({
         branding: { email_from_name: "  Loja da Ana  ", email_reply_to: "  contato@lojadaana.com " },
       }),
     ).toEqual({ fromName: "Loja da Ana", replyTo: "contato@lojadaana.com" });
@@ -23,7 +23,7 @@ describe("Organization sender from settings", () => {
 
   it("An empty field means no configuration, not a value", () => {
     expect(
-      remetenteDaOrganizacaoDeSettings({
+      organizationSenderFromSettings({
         branding: { email_from_name: "   ", email_reply_to: "" },
       }),
     ).toEqual(EMPTY);
@@ -32,7 +32,7 @@ describe("Organization sender from settings", () => {
   it("Malformed reply-to rejects while the name remains valid", () => {
     for (const invalid of ["não é endereço", "sem-arroba.com", "@semlocal.com", "a@b", "x y@z.com"]) {
       expect(
-        remetenteDaOrganizacaoDeSettings({
+        organizationSenderFromSettings({
           branding: { email_from_name: "Loja da Ana", email_reply_to: invalid },
         }),
         invalid,
@@ -54,19 +54,19 @@ describe("Organization sender from settings", () => {
       { branding: { email_from_name: 7, email_reply_to: { a: 1 } } },
     ];
     for (const entry of garbage) {
-      expect(() => remetenteDaOrganizacaoDeSettings(entry)).not.toThrow();
-      expect(remetenteDaOrganizacaoDeSettings(entry), JSON.stringify(entry) ?? "undefined").toEqual(
+      expect(() => organizationSenderFromSettings(entry)).not.toThrow();
+      expect(organizationSenderFromSettings(entry), JSON.stringify(entry) ?? "undefined").toEqual(
         EMPTY,
       );
     }
   });
 
   it("Name-only and reply-to-only configurations each resolve independently", () => {
-    expect(remetenteDaOrganizacaoDeSettings({ branding: { email_from_name: "Ana" } })).toEqual({
+    expect(organizationSenderFromSettings({ branding: { email_from_name: "Ana" } })).toEqual({
       fromName: "Ana",
       replyTo: null,
     });
-    expect(remetenteDaOrganizacaoDeSettings({ branding: { email_reply_to: "a@b.com" } })).toEqual({
+    expect(organizationSenderFromSettings({ branding: { email_reply_to: "a@b.com" } })).toEqual({
       fromName: null,
       replyTo: "a@b.com",
     });
@@ -74,7 +74,7 @@ describe("Organization sender from settings", () => {
 
   it("BRANDING fields do not accidentally become a sender", () => {
     expect(
-      remetenteDaOrganizacaoDeSettings({
+      organizationSenderFromSettings({
         branding: { app_name: "Loja da Ana", accent_hex: "#b3261e", logo_path: "x/y.png" },
       }),
     ).toEqual(EMPTY);

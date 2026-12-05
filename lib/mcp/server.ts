@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { auditMcpToolCall } from "./audit";
@@ -32,7 +32,7 @@ function summarizeResult(result: unknown): string | undefined {
 export function createMcpServer(
   auth: McpAuthResult,
   requestId: string,
-  enabledModules: readonly ModuloOpcional[] = [],
+  enabledModules: readonly OptionalModule[] = [],
   capabilitiesEnabled: readonly CapacidadeDaOrganizacao[] = [],
   idempotencyKey?: string,
 ): McpServer {

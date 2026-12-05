@@ -1,5 +1,5 @@
 
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 
 import type { McpToolCategory } from "../../types";
@@ -24,7 +24,7 @@ export interface McpToolCatalogEntry {
   /** Capacidade operada por PESSOA, nunca pelo agente. */
   apenasHumano?: boolean;
 
-  modulo?: ModuloOpcional;
+  modulo?: OptionalModule;
   /** Capacidade que a ORGANIZACAO liga para si (`lib/organizacao/capacidades.ts`). */
   capacidade?: CapacidadeDaOrganizacao;
 }

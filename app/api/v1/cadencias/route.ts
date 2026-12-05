@@ -13,7 +13,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { defaultConfig } from "@/lib/cadencias/exemplos";
 import { createCadenceSchema, listCadencesSchema } from "@/lib/cadencias/schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listCadencesSchema.safeParse(params);
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = createCadenceSchema.safeParse(await req.json().catch(() => null));

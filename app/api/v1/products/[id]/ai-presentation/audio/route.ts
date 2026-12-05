@@ -17,7 +17,7 @@ import {
 } from "@/lib/catalogo/apresentacao";
 import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
 import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
@@ -81,7 +81,7 @@ export async function POST(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
@@ -235,7 +235,7 @@ export async function DELETE(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }

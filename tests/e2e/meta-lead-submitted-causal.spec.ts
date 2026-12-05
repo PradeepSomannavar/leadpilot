@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Database } from "@/lib/database.types";
 import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
-import { copiaDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
 import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
@@ -700,7 +700,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
       captured_at: rows[0]!.captured_at,
       status: "sent",
     });
-    const copy = copiaDoTitular(payload, "BR");
+    const copy = dataSubjectCopy(payload, "BR");
     expect(copy.meta_ctwa_click_dispatches).toEqual(payload.meta_ctwa_click_dispatches);
     for (const field of ["claim_token", "claimed_until", "detail", "first_message_id", "event_id"])
       expect(payload.meta_ctwa_click_dispatches?.[0]).not.toHaveProperty(field);

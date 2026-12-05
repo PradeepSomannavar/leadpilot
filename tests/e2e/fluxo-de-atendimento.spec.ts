@@ -9,7 +9,7 @@ import pg from "pg";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
-import { moduloLigado } from "../../lib/instalacao/modulos";
+import { isModuleEnabled } from "../../lib/instalacao/modulos";
 import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { zoomAte } from "./utils/canvas-do-fluxo";
 
@@ -126,7 +126,7 @@ async function shiftOfAgent(pool: pg.Pool, externalId: string): Promise<string> 
   const script = await prepareTurnScript(
     {
       pool,
-      moduloLigado: () => moduloLigado(db, "fluxos_atendimento"),
+      moduloLigado: () => isModuleEnabled(db, "fluxos_atendimento"),
       validar: async () => ({ resultado: "indefinido" as const }),
       log: log as never,
     },
@@ -164,7 +164,7 @@ test("turns on the module, creates a script on the screen, the customer responds
       if ((await key.getAttribute("aria-checked")) !== "true") await key.click();
       await expect(key).toHaveAttribute("aria-checked", "true");
       await expect
-        .poll(async () => moduloLigado(db, "fluxos_atendimento"), { timeout: 15_000 })
+        .poll(async () => isModuleEnabled(db, "fluxos_atendimento"), { timeout: 15_000 })
         .toBe(true);
       await page.screenshot({ path: evidence("01-modulo-ligado.png"), fullPage: true });
     });

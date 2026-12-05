@@ -41,7 +41,7 @@ import { blocoVozVendedor, personalizacaoDaOrganizacao } from "./personalizar";
 import { campaignConfigSchema, type OfertaDaCampanha } from "./schema";
 import { prepararCandidatos } from "./preparo";
 import { providersThatVerifyNumber } from "@/lib/channels";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { CanalReconectandoError, ProspectingError } from "./provider";
 import { mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
 import { canalDaCampanha } from "./canal-da-campanha";
@@ -530,7 +530,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
   // Fail-open: if it fails, organizations already running continue as before.
   let onlyPreparation: string[] = [];
   try {
-    const check = await moduloLigado(admin, "conferir_whatsapp");
+    const check = await isModuleEnabled(admin, "conferir_whatsapp");
     onlyPreparation = (
       await pool.query<{ organization_id: string }>(ORGS_WITH_PREPARATION_PENDING, [
         check ? providersThatVerifyNumber() : [],

@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   decodeLeadCaptureCursor,
   encodeLeadCaptureCursor,
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());

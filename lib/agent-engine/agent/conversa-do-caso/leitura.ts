@@ -3,7 +3,7 @@ import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { caseEventLabel } from "@/lib/ai/case-copy";
-import { lerContinuidadeHumana } from "@/lib/escalacao/continuidade";
+import { readHumanContinuity } from "@/lib/escalacao/continuidade";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
 import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";
@@ -159,7 +159,7 @@ export async function readTeamDecisions(
   organizationId: string,
   conversationId: string,
 ): Promise<string> {
-  const continuity = await lerContinuidadeHumana(admin, organizationId, conversationId);
+  const continuity = await readHumanContinuity(admin, organizationId, conversationId);
   return continuity.resumo;
 }
 

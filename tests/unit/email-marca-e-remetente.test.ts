@@ -304,7 +304,7 @@ describe("email router", () => {
       sendEmail: byResend,
       isEmailConfigured: () => true,
     }));
-    const { sendEmail, transporteDeEmail: transportOfEmail } = await import("@/lib/email/roteador");
+    const { sendEmail, emailTransport: transportOfEmail } = await import("@/lib/email/roteador");
     const result = await sendEmail({ to: "a@b.com", subject: "s", html: "<p>x</p>" });
     const transport = await transportOfEmail();
     vi.doUnmock("@/lib/email/config");
@@ -361,7 +361,7 @@ describe("email router", () => {
     vi.doMock("@/lib/email/config", () => ({ getSmtpConfig: async () => BASE }));
     process.env.RESEND_API_KEY = "";
     process.env.RESEND_FROM_EMAIL = "";
-    const { sendEmail, emailConfigurado: emailConfigured } = await import("@/lib/email/roteador");
+    const { sendEmail, emailConfigured: emailConfigured } = await import("@/lib/email/roteador");
 
     expect(await emailConfigured()).toBe(false);
     expect(await sendEmail({ to: "a@b.com", subject: "s", html: "x" })).toMatchObject({

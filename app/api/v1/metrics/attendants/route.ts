@@ -8,7 +8,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { normalizarEtiqueta } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
 import { membrosDaOrganizacao } from "@/lib/users/nome-do-atendente";
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // spec 13 §6.1: agent floor (sees their own); RLS gates the manager+ comparison.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);

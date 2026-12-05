@@ -1,5 +1,5 @@
 import type { ClickRow } from "@/lib/conversoes/historico-de-cliques";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { ReprocessarClique } from "./_reprocessarClique";
 
@@ -10,7 +10,7 @@ export function HistoricoDeCliques({
   linhas: ClickRow[];
   idioma: Idioma;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return (
     <section className="flex flex-col gap-3" data-testid="historico-de-cliques-ctwa">
       <h2 className="text-base font-semibold">{t("LeadSubmitted per CTWA click")}</h2>

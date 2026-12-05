@@ -3,9 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import type { PrevisaoCarregada } from "@/lib/leads/previsao";
+import type { LoadedForecast } from "@/lib/leads/previsao";
 
-export type PrevisaoDoFunil = PrevisaoCarregada;
+export type PrevisaoDoFunil = LoadedForecast;
 
 export function usePrevisaoFunil() {
   const pipeline = useDefaultPipeline(true);

@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { Fonte } from "@/lib/external-db/fontes";
-import type { ModoDeFontes } from "@/lib/external-db/types";
+import type { Source } from "@/lib/external-db/fontes";
+import type { SourceMode } from "@/lib/external-db/types";
 
 export interface FontesDaConexao {
-  source_mode: ModoDeFontes;
-  sources: Fonte[];
+  source_mode: SourceMode;
+  sources: Source[];
 }
 
 interface SourcesResponse {

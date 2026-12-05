@@ -1,15 +1,15 @@
 
 
-import { IDIOMAS_VISIVEIS, type IdiomaVisivel } from "./registro";
+import { VISIBLE_LANGUAGES, type VisibleLanguage } from "./registro";
 
 
-export type Idioma = IdiomaVisivel["codigo"];
-export const IDIOMAS: readonly Idioma[] = IDIOMAS_VISIVEIS.map((idioma) => idioma.codigo);
+export type Idioma = VisibleLanguage["codigo"];
+export const IDIOMAS: readonly Idioma[] = VISIBLE_LANGUAGES.map((idioma) => idioma.codigo);
 
 export const IDIOMA_PADRAO: Idioma = "en";
 
 
-export function normalizarIdioma(raw: string | null | undefined): Idioma {
+export function normalizeLanguage(raw: string | null | undefined): Idioma {
   return (IDIOMAS as readonly string[]).includes(raw ?? "")
     ? (raw as Idioma)
     : IDIOMA_PADRAO;
@@ -30,7 +30,7 @@ export function parseAcceptLanguage(header: string | null | undefined): Idioma |
 
   for (const { tag } of candidates) {
     const primary = tag.split("-")[0] ?? "";
-    const served = IDIOMAS_VISIVEIS.find((idioma) =>
+    const served = VISIBLE_LANGUAGES.find((idioma) =>
       idioma.subtagsDoNavegador.some((subtag) => subtag === primary),
     );
     if (served) return served.codigo;
@@ -39,11 +39,11 @@ export function parseAcceptLanguage(header: string | null | undefined): Idioma |
 }
 
 
-export function idiomaDelNavegador(languages: readonly string[]): Idioma {
+export function browserLanguage(languages: readonly string[]): Idioma {
   return parseAcceptLanguage(languages.join(",")) ?? IDIOMA_PADRAO;
 }
 
 
-export function idiomaDoTexto(tag: string | null | undefined): Idioma {
+export function textLanguage(tag: string | null | undefined): Idioma {
   return parseAcceptLanguage(tag) ?? IDIOMA_PADRAO;
 }

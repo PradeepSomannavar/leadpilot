@@ -3,29 +3,29 @@ import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
-import { camposDoCardDoContatoNoBanco } from '@/lib/leads/campos-do-resumo-da-passagem';
-import { EVENTO_AVISO_HANDOFF, MARCA_EPISODIO_HANDOFF, MARCA_SOLICITACAO_HANDOFF } from '@/lib/escalacao/aviso-de-handoff';
+import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
+import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
+import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalacao/aviso-de-handoff';
 import {
-  CHAVE_DO_HANDOFF_TECNICO,
-  derivacaoPendenteDoGatilho,
-  turnoSemPalavraDoCliente,
+  TECHNICAL_HANDOFF_KEY,
+  pendingTriggerReferral,
+  turnWithoutCustomerInput,
 } from '@/lib/escalacao/handoff-tecnico';
 import {
-  montarBriefingDaPassagem,
-  type BriefingDaPassagem,
-  type CheckpointParaBriefing,
+  buildHandoffBriefing,
+  type HandoffBriefing,
+  type BriefingCheckpoint,
 } from '@/lib/escalacao/briefing-da-passagem';
 import {
-  corpoCurtoDoAviso,
-  linhaDoAvisoAoCliente,
-  registrarPassagem,
-  type DesfechoDoAvisoDaPassagem,
-  type MotivoDaPassagem,
-  type OrigemDaPassagem,
+  shortNoticeBody,
+  customerNoticeLine,
+  recordHandoff,
+  type HandoffNoticeOutcome,
+  type RecordedHandoffReason,
+  type HandoffSource,
 } from '@/lib/escalacao/passagem';
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { internalContactSql } from '@/lib/contacts/tags-internas';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
 import { ehOptOutProvavel } from '@/lib/opt-out/deteccao';
@@ -242,10 +242,10 @@ export async function performHumanHandoff(
     inboxTitle?: string;
 
     passagem?: {
-      origem: OrigemDaPassagem;
-      motivoCodigo: MotivoDaPassagem;
+      origem: HandoffSource;
+      motivoCodigo: RecordedHandoffReason;
 
-      briefing: BriefingDaPassagem;
+      briefing: HandoffBriefing;
       casoId?: string | null;
 
       idioma?: Idioma;
@@ -270,7 +270,7 @@ export async function performHumanHandoff(
 
   const markFromDerivation = opts.derivacaoPendente
     ? JSON.stringify({
-        [CHAVE_DO_HANDOFF_TECNICO]: {
+        [TECHNICAL_HANDOFF_KEY]: {
           causa: "derivacao_ausente",
           message_id: opts.derivacaoPendente.messageId,
           motivo_gravado: opts.reason,
@@ -302,7 +302,7 @@ export async function performHumanHandoff(
             active_agent_transfer_at = null
       where organization_id = $1 and id = $2
       returning metadata->>$7::text as aviso_episodio`,
-    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, CHAVE_DO_HANDOFF_TECNICO, markFromDerivation, MARCA_EPISODIO_HANDOFF],
+    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, TECHNICAL_HANDOFF_KEY, markFromDerivation, HANDOFF_EPISODE_MARKER],
   );
 
 
@@ -316,7 +316,7 @@ export async function performHumanHandoff(
 
   if (opts.passagem !== undefined) {
     await guardServiceEffect();
-    const recorded = await registrarPassagem(db, {
+    const recorded = await recordHandoff(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -338,12 +338,12 @@ export async function performHumanHandoff(
 
   if (opts.passagem === undefined && hasFieldsCollected(opts.camposColetados)) {
     await guardServiceEffect();
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: null,
       camposColetados: opts.camposColetados,
       motivo: { codigo: 'verificacao_manual' },
     });
-    const recordedLocal = await registrarPassagem(db, {
+    const recordedLocal = await recordHandoff(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -406,16 +406,16 @@ export async function performHumanHandoff(
 
 
       opts.inboxTitle ??
-        traduzir(
+        translate(
           'Human handoff requested — take over the conversation',
           opts.passagem?.idioma ?? (await languageFromOrganization(db, ids.tenantId, opts.log)),
         ),
       await bodyFromCentral(db, ids.tenantId, opts),
       ids.conversationId,
       episodeOfNotice,
-      EVENTO_AVISO_HANDOFF,
-      MARCA_SOLICITACAO_HANDOFF,
-      MARCA_EPISODIO_HANDOFF,
+      HANDOFF_NOTICE_EVENT,
+      HANDOFF_REQUEST_MARKER,
+      HANDOFF_EPISODE_MARKER,
     ],
   );
 
@@ -456,7 +456,7 @@ function hasFieldsCollected(fields: Readonly<Record<string, string>> | undefined
 }
 
 
-function outcomeFromHandoff(aviso: NoticeOutcome): DesfechoDoAvisoDaPassagem {
+function outcomeFromHandoff(aviso: NoticeOutcome): HandoffNoticeOutcome {
   if (aviso.avisado) return { avisado: true };
   return {
     avisado: false,
@@ -471,7 +471,7 @@ async function languageFromOrganization(db: pg.Pool, tenantId: string, log: Logg
       'select locale from organizations where id = $1',
       [tenantId],
     );
-    return normalizarIdioma(rows[0]?.locale ?? null);
+    return normalizeLanguage(rows[0]?.locale ?? null);
   } catch (err) {
     log.warn('idioma da organização não lido — aviso da Central em português', {
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
@@ -487,18 +487,18 @@ async function bodyFromCentral(
   opts: {
     reason: string;
     avisoAoLead?: NoticeOutcome;
-    passagem?: { motivoCodigo: MotivoDaPassagem; idioma?: Idioma };
+    passagem?: { motivoCodigo: RecordedHandoffReason; idioma?: Idioma };
     log: Logger;
   },
 ): Promise<string> {
   const language = opts.passagem?.idioma ?? (await languageFromOrganization(db, tenantId, opts.log));
-  const t = (texto: string): string => traduzir(texto, language);
+  const t = (texto: string): string => translate(texto, language);
   const aviso = opts.avisoAoLead === undefined ? null : outcomeFromHandoff(opts.avisoAoLead);
   if (opts.passagem === undefined) {
-    const row = linhaDoAvisoAoCliente(aviso, t);
+    const row = customerNoticeLine(aviso, t);
     return [`${t('Reason')}: ${opts.reason}.`, ...(row === null ? [] : [row])].join(' · ');
   }
-  return corpoCurtoDoAviso({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
+  return shortNoticeBody({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
 }
 
 /** Whitelist EXATA do payload da tool (mesmo padrão .strict() da F2-10/F3-02). */
@@ -538,7 +538,7 @@ export async function applyRequestHumanHandoff(
     avisoAoLead?: NoticeOutcome;
 
     contextoDoTurno?: {
-      checkpoint?: CheckpointParaBriefing | null;
+      checkpoint?: BriefingCheckpoint | null;
       pendentesDoCliente?: readonly string[];
       declaracaoDoTurno?: TurnDeclaration | null;
     };
@@ -566,8 +566,8 @@ export async function applyRequestHumanHandoff(
   const reasonCode = declared.motivo_codigo ?? 'low_confidence';
 
 
-  const fieldsOfCard = await camposDoCardDoContatoNoBanco(db, ids.tenantId, ids.leadId);
-  const briefing = montarBriefingDaPassagem({
+  const fieldsOfCard = await contactCardFieldsInDatabase(db, ids.tenantId, ids.leadId);
+  const briefing = buildHandoffBriefing({
     checkpoint: opts.contextoDoTurno?.checkpoint ?? null,
     declaradoPeloModelo: {
       ...(declared.o_que_tentei !== undefined ? { tentativas: declared.o_que_tentei } : {}),
@@ -585,8 +585,8 @@ export async function applyRequestHumanHandoff(
 
 
 
-  const derivationPending = turnoSemPalavraDoCliente(opts.contextoDoTurno?.pendentesDoCliente)
-    ? await derivacaoPendenteDoGatilho(db, ids.tenantId, opts.gatilho?.inboundMessageId)
+  const derivationPending = turnWithoutCustomerInput(opts.contextoDoTurno?.pendentesDoCliente)
+    ? await pendingTriggerReferral(db, ids.tenantId, opts.gatilho?.inboundMessageId)
     : null;
 
   await performHumanHandoff(db, ids, {
@@ -600,7 +600,7 @@ export async function applyRequestHumanHandoff(
 
 
 
-  const { frase: phrase } = await expectativaDeAtendimento(db, ids.tenantId, new Date());
+  const { frase: phrase } = await customerServiceExpectation(db, ids.tenantId, new Date());
 
 
 
@@ -628,5 +628,5 @@ export function buildHandoffSummary(
     declaracao?: TurnDeclaration | null;
   } | null,
 ): string {
-  return montarBriefingDaPassagem({ checkpoint: previous }).body;
+  return buildHandoffBriefing({ checkpoint: previous }).body;
 }

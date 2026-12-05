@@ -2,29 +2,29 @@
 import { scrubMessage } from '@/lib/sentry/scrub';
 
 
-export const MAX_FUNIS_NO_CLASSIFICADOR = 3;
+export const MAX_CLASSIFIER_PIPELINES = 3;
 
-export const MAX_ETAPAS_POR_FUNIL = 2;
+export const MAX_STAGES_PER_PIPELINE = 2;
 
-export const MAX_ETIQUETAS_NO_CLASSIFICADOR = 8;
+export const MAX_CLASSIFIER_LABELS = 8;
 
-export const MAX_CARACTERES_DE_NOME = 40;
+export const MAX_NAME_CHARACTERS = 40;
 
-export const MAX_CARACTERES_DOS_FATOS = 600;
+export const MAX_FACT_CHARACTERS = 600;
 
 
-export const CABECALHO_DOS_FATOS_NO_PROMPT =
+export const PROMPT_FACTS_HEADER =
   'This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):';
 
 
-export interface FunilComNegocioAberto {
+export interface PipelineWithOpenDeal {
   funil: string;
   etapas: string[];
 }
 
 
-export interface FatosDoCrm {
-  funis: FunilComNegocioAberto[];
+export interface CrmFacts {
+  funis: PipelineWithOpenDeal[];
   etiquetas: string[];
 
   funisOmitidos: number;
@@ -33,19 +33,19 @@ export interface FatosDoCrm {
 }
 
 
-export interface LeituraDosFatosDoCrm {
-  fatos: FatosDoCrm;
+export interface CrmFactsRead {
+  fatos: CrmFacts;
   motivo: 'contato_inexistente' | 'falha_na_leitura' | null;
 }
 
 
-export interface NegocioAbertoRow {
+export interface OpenDealRow {
   funil: string | null;
   etapa: string | null;
 }
 
 
-export const FATOS_VAZIOS: FatosDoCrm = {
+export const EMPTY_FACTS: CrmFacts = {
   funis: [],
   etiquetas: [],
   funisOmitidos: 0,
@@ -53,12 +53,12 @@ export const FATOS_VAZIOS: FatosDoCrm = {
 };
 
 
-export function normalizarNome(raw: unknown): string {
+export function normalizeName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const clean = scrubMessage(raw.replace(/\s+/g, ' ').trim());
   if (clean === '') return '';
-  return clean.length > MAX_CARACTERES_DE_NOME
-    ? `${clean.slice(0, MAX_CARACTERES_DE_NOME - 1)}…`
+  return clean.length > MAX_NAME_CHARACTERS
+    ? `${clean.slice(0, MAX_NAME_CHARACTERS - 1)}…`
     : clean;
 }
 
@@ -68,16 +68,16 @@ function keyOfTag(tag: string): string {
 }
 
 
-export function montarFatosDoCrm(
-  deals: readonly NegocioAbertoRow[],
+export function buildCrmFacts(
+  deals: readonly OpenDealRow[],
   tagsRaw: readonly unknown[] | null | undefined,
-): FatosDoCrm {
+): CrmFacts {
   const byPipeline = new Map<string, { funil: string; etapas: Set<string> }>();
   for (const row of deals) {
-    const pipeline = normalizarNome(row?.funil);
+    const pipeline = normalizeName(row?.funil);
     if (pipeline === '') continue;
     const current = byPipeline.get(pipeline) ?? { funil: pipeline, etapas: new Set<string>() };
-    const stage = normalizarNome(row?.etapa);
+    const stage = normalizeName(row?.etapa);
     if (stage !== '') current.etapas.add(stage);
     byPipeline.set(pipeline, current);
   }
@@ -89,7 +89,7 @@ export function montarFatosDoCrm(
   const tags: string[] = [];
   const seenItems = new Set<string>();
   for (const raw of tagsRaw ?? []) {
-    const tag = normalizarNome(raw);
+    const tag = normalizeName(raw);
     if (tag === '') continue;
     const key = keyOfTag(tag);
     if (seenItems.has(key)) continue;
@@ -99,25 +99,25 @@ export function montarFatosDoCrm(
   tags.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   return {
-    funis: pipelines.slice(0, MAX_FUNIS_NO_CLASSIFICADOR).map((f) => ({
+    funis: pipelines.slice(0, MAX_CLASSIFIER_PIPELINES).map((f) => ({
       funil: f.funil,
-      etapas: f.etapas.slice(0, MAX_ETAPAS_POR_FUNIL),
+      etapas: f.etapas.slice(0, MAX_STAGES_PER_PIPELINE),
     })),
-    etiquetas: tags.slice(0, MAX_ETIQUETAS_NO_CLASSIFICADOR),
-    funisOmitidos: Math.max(0, pipelines.length - MAX_FUNIS_NO_CLASSIFICADOR),
-    etiquetasOmitidas: Math.max(0, tags.length - MAX_ETIQUETAS_NO_CLASSIFICADOR),
+    etiquetas: tags.slice(0, MAX_CLASSIFIER_LABELS),
+    funisOmitidos: Math.max(0, pipelines.length - MAX_CLASSIFIER_PIPELINES),
+    etiquetasOmitidas: Math.max(0, tags.length - MAX_CLASSIFIER_LABELS),
   };
 }
 
 
-export function temFatosDoCrm(facts: FatosDoCrm | null | undefined): facts is FatosDoCrm {
+export function hasCrmFacts(facts: CrmFacts | null | undefined): facts is CrmFacts {
   if (!facts) return false;
   return facts.funis.length > 0 || facts.etiquetas.length > 0;
 }
 
 
-export function formatarFatosDoCrm(facts: FatosDoCrm | null | undefined): string {
-  if (!temFatosDoCrm(facts)) return '';
+export function formatCrmFacts(facts: CrmFacts | null | undefined): string {
+  if (!hasCrmFacts(facts)) return '';
 
   const rows: string[] = [];
   for (const f of facts.funis) {
@@ -140,7 +140,7 @@ export function formatarFatosDoCrm(facts: FatosDoCrm | null | undefined): string
   const fit: string[] = [];
   let total = 0;
   for (const row of rows) {
-    if (total + row.length + 1 > MAX_CARACTERES_DOS_FATOS && fit.length > 0) {
+    if (total + row.length + 1 > MAX_FACT_CHARACTERS && fit.length > 0) {
       fit.push('- (more facts left out because of the size limit)');
       break;
     }

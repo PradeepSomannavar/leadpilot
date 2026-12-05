@@ -1,25 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  resolveDestinoDoAgente,
-  sincronizaEstagioDoAgente,
-  type EstagioCandidato,
+  resolveAgentDestination,
+  syncAgentStage,
+  type CandidateStage,
 } from "@/lib/leads/agent-stage-sync";
 import { mirrorLeadStageToCrm, MIRROR_WARN_ONLY } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
 
-function pipelineOfClinic(over: Partial<EstagioCandidato> = {}): EstagioCandidato[] {
+function pipelineOfClinic(over: Partial<CandidateStage> = {}): CandidateStage[] {
   return [
     { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
     { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Procedure", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
     { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Lost", agent_stage_hint: "lost", is_archived: false, is_lost: true },
-    ...(over ? [over as EstagioCandidato] : []),
+    ...(over ? [over as CandidateStage] : []),
   ];
 }
 
 describe("the agent resolver and the loss step (#917)", () => {
   it("loss step: DO NOT move — the card stays where it is and the reason is the human", () => {
-    const destination = resolveDestinoDoAgente(
+    const destination = resolveAgentDestination(
       pipelineOfClinic(),
       "lost",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -33,7 +33,7 @@ describe("the agent resolver and the loss step (#917)", () => {
   });
 
   it("COMMON stage continues moving (refusal did not become general blockage)", () => {
-    const destination = resolveDestinoDoAgente(
+    const destination = resolveAgentDestination(
       pipelineOfClinic(),
       "negotiating",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -48,7 +48,7 @@ describe("the agent resolver and the loss step (#917)", () => {
   it("it is the bank's COLUMN that decides, never the name of the stage", () => {
 
 
-    const destination = resolveDestinoDoAgente(
+    const destination = resolveAgentDestination(
       [
         {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
@@ -146,7 +146,7 @@ describe("the reopened business that retains the old motif (#917)", () => {
   it("the AI DOES NOT move — the recorded reason is for the PREVIOUS loss, and no one stated this", async () => {
     const { admin, escritas: writes } = adminFalse();
 
-    const r = await sincronizaEstagioDoAgente(admin, {
+    const r = await syncAgentStage(admin, {
       organizationId: "org-1",
       contactId: "contato-1",
       passo: "lost",

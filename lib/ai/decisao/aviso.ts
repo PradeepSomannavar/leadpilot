@@ -1,5 +1,5 @@
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +13,7 @@ type Admin = ReturnType<typeof createAdminClient>;
 export const JEV_NOTICE_TITLES = [
   ...new Set(
     [JEV_NOTICE.titulo, ...LEGACY_JEV_NOTICE_TITLES].flatMap((title) =>
-      IDIOMAS.map((i) => traduzir(title, i)),
+      IDIOMAS.map((i) => translate(title, i)),
     ),
   ),
 ];
@@ -36,7 +36,7 @@ export async function postNoticeToInbox(
   const { title, body } = jevInboxNotice(
     a.motivo,
     a.temReserva,
-    (t) => traduzir(t, a.idioma),
+    (t) => translate(t, a.idioma),
     a.quedaSustentada,
   );
 

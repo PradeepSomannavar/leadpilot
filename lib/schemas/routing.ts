@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { VISIBILITY_MODES as MODOS_DE_VISIBILIDADE } from "@/lib/auth/types";
-import { PRAZO_MAX_MINUTOS, PRAZO_MAX_MINUTOS_DEVOLUCAO, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
+import { MAX_DEADLINE_MINUTES, MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
 import { fusoValido } from "@/lib/tempo/fusos";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -16,22 +16,22 @@ export const routingConfigSchema = z.object({
   handoff_return_after_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS_DEVOLUCAO)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_RETURN_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   manual_reply_silence_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   unanswered_return_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   conversation_stays_with_attendant: z.boolean().default(false),
@@ -53,23 +53,23 @@ export const atendimentoConfigPatchSchema = routingConfigSchema.extend({
   handoff_return_after_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS_DEVOLUCAO)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_RETURN_DEADLINE_MINUTES)
     .nullable()
     .optional(),
   conversation_stays_with_attendant: z.boolean().optional(),
   manual_reply_silence_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .optional(),
   unanswered_return_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .optional(),
 });

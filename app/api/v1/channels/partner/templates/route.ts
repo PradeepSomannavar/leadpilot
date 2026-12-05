@@ -16,7 +16,7 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { findPartnerSession } from "@/lib/channels/connect";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,7 +62,7 @@ async function contexto(
   const authz = await requireRole(role, { requestId, resource: "channel_templates" });
   if (!authz.ok) return { ok: false, res: authz.response };
   const { user, org } = authz;
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   const admin = createAdminClient();
   const session = await findPartnerSession(admin, org.orgId);
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const r = await contexto(requestId, "admin");
   if (!r.ok) return r.res;
-  const t = (text: string) => traduzir(text, r.ctx.idioma);
+  const t = (text: string) => translate(text, r.ctx.idioma);
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TenantBadge } from "@/components/admin/inbox/TenantBadge";
 import { useAdminLgpdRequest } from "@/hooks/useAdminLgpdRequest";
 import type { AdminLgpdStatus, AdminLgpdRequestType } from "@/hooks/useAdminLGPDRequests";
-import { diasAtePrazo, prazoEmBr, progressoDoPrazo } from "@/lib/lgpd/sla";
+import { daysUntilDeadline, deadlineInBrazil, deadlineProgress } from "@/lib/lgpd/sla";
 import { useT } from "@/hooks/i18n/useT";
 
 // Inline SLA Timeline (simplified — no approve button, admin observe-only)
@@ -30,10 +30,10 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
 
   // The saved end of day anchors the bar and countdown. Previously, both
   // measured to midnight UTC on the deadline date:
-  const daysRemaining = diasAtePrazo(due_at, now);
+  const daysRemaining = daysUntilDeadline(due_at, now);
 
   const elapsed = now.getTime() - receivedAt.getTime();
-  const progress = progressoDoPrazo(received_at, due_at, now);
+  const progress = deadlineProgress(received_at, due_at, now);
   const progressPct = Math.round(progress * 100);
 
   const daysElapsed = Math.floor(elapsed / (1000 * 60 * 60 * 24));
@@ -276,7 +276,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
           {request.due_at && (
             <>
               {" · "}
-              {t("Due on")} {prazoEmBr(request.due_at)}
+              {t("Due on")} {deadlineInBrazil(request.due_at)}
             </>
           )}
         </p>

@@ -1,7 +1,7 @@
 import postcss, { type Root } from "postcss";
 
-import { ESCOPO_DA_INSTALACAO } from "@/lib/extensions/tema";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { INSTALLATION_SCOPE } from "@/lib/extensions/tema";
+import { installationValue } from "@/lib/instalacao/config";
 
 export const CUSTOM_CSS_KEY = "APP_CUSTOM_CSS";
 
@@ -13,8 +13,8 @@ export type CustomCssScope = "claro" | "escuro";
 
 
 const SCOPE_PREFIX: Record<CustomCssScope, string> = {
-  claro: ESCOPO_DA_INSTALACAO[0][0],
-  escuro: ESCOPO_DA_INSTALACAO[1][0],
+  claro: INSTALLATION_SCOPE[0][0],
+  escuro: INSTALLATION_SCOPE[1][0],
 };
 
 const TTL_MEMO_MS = 30_000;
@@ -203,7 +203,7 @@ async function readOfInstallation(
   if (current && current.expiraEm > Date.now()) return current;
 
   const generation = global.__geracaoCssPersonalizadoDaInstalacao ?? 0;
-  const { valor: value } = await valorDaInstalacao(key);
+  const { valor: value } = await installationValue(key);
   const css = value ?? "";
   const read: CacheCss = {
     valor: css,

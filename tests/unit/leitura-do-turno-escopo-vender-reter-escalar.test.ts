@@ -11,10 +11,10 @@ vi.mock("@/lib/agenda/consulta", async (original) => ({
 }));
 vi.mock("@/lib/followup/retorno-crm", async (original) => ({
   ...(await original<typeof import("@/lib/followup/retorno-crm")>()),
-  listaRetornosNoCrm: vi.fn(),
+  listCallbacksInCrm: vi.fn(),
 }));
 vi.mock("@/lib/escalacao/continuidade", () => ({
-  lerContinuidadeHumana: vi.fn().mockResolvedValue({
+  readHumanContinuity: vi.fn().mockResolvedValue({
     houveAtendimentoHumano: false,
     resumo: null,
     pendenciaComOCliente: null,
@@ -23,7 +23,7 @@ vi.mock("@/lib/escalacao/continuidade", () => ({
 }));
 
 const { listAppointments: listAppointments } = await import("@/lib/agenda/consulta");
-const { listaRetornosNoCrm: listReturnsInCrm } = await import("@/lib/followup/retorno-crm");
+const { listCallbacksInCrm: listReturnsInCrm } = await import("@/lib/followup/retorno-crm");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

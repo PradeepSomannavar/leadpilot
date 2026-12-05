@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   RECEITA_WORDPRESS_CONTEUDO,
-  chaveDoRotulo,
-  chaveUnica,
-  descreverFiltrosDaInstancia,
-  validarFiltrosDaBusca,
+  labelKey,
+  uniqueKey,
+  describeInstanceFilters,
+  validateSearchFilters,
 } from "./wordpress-conteudo";
-import { MODELO_EM_BRANCO, MODELO_IMOVEIS, categoriasDoModelo, camposDoModelo } from "./modelos-wordpress";
-import { validarConsultaDeReceita } from "./validador";
+import { BLANK_TEMPLATE, REAL_ESTATE_TEMPLATE, templateCategories, templateFields } from "./modelos-wordpress";
+import { validateRecipeQuery } from "./validador";
 
 
 const FIXED_REAL_ESTATE = {
@@ -93,10 +93,10 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
     it("Real Estate template passes Zod validation", () => {
       const fixedOfModel = {
         prefixo: "wp_",
-        post_type: MODELO_IMOVEIS.post_type,
-        campos: camposDoModelo(MODELO_IMOVEIS),
-        categorias: categoriasDoModelo(MODELO_IMOVEIS),
-        ...(MODELO_IMOVEIS.esconder ? { esconder: MODELO_IMOVEIS.esconder } : {}),
+        post_type: REAL_ESTATE_TEMPLATE.post_type,
+        campos: templateFields(REAL_ESTATE_TEMPLATE),
+        categorias: templateCategories(REAL_ESTATE_TEMPLATE),
+        ...(REAL_ESTATE_TEMPLATE.esconder ? { esconder: REAL_ESTATE_TEMPLATE.esconder } : {}),
       };
       const parsed = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(fixedOfModel);
       expect(parsed.success, JSON.stringify(parsed.success ? {} : parsed.error.issues)).toBe(
@@ -263,14 +263,14 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
   describe("search matches instance mapping", () => {
     it("absent instance filters produce readable errors", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { bairro: "centro" } }),
+        validateSearchFilters(FIXED_VEHICLES, { filtros: { bairro: "centro" } }),
       ).toThrowError(/não existe nesta receita/);
     });
 
     it("rejection explains accepted instance filters", () => {
       let messageLocal = "";
       try {
-        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { bairro: "centro" } });
+        validateSearchFilters(FIXED_VEHICLES, { filtros: { bairro: "centro" } });
       } catch (err) {
         messageLocal = (err as Error).message;
       }
@@ -281,35 +281,35 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
 
     it("configured but nonfiltering fields reject instead of silently returning everything", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXED_REAL_ESTATE, { filtros: { codigo: "IM-001" } }),
+        validateSearchFilters(FIXED_REAL_ESTATE, { filtros: { codigo: "IM-001" } }),
       ).toThrowError(/não pode ser filtrado/);
     });
 
     it("values must match filter types", () => {
 
-      expect(() => validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { ano: "2020" } })).toThrowError(
+      expect(() => validateSearchFilters(FIXED_VEHICLES, { filtros: { ano: "2020" } })).toThrowError(
         /espera um número/,
       );
 
       expect(() =>
-        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { cambio: 5 } }),
+        validateSearchFilters(FIXED_VEHICLES, { filtros: { cambio: 5 } }),
       ).toThrowError(/espera um texto/);
     });
 
     it("supported instance filters pass", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXED_VEHICLES, {
+        validateSearchFilters(FIXED_VEHICLES, {
           filtros: { ano: 2020, marca: "fiat", combustivel: "flex" },
         }),
       ).not.toThrow();
     });
 
     it("filter descriptions derive from fixed configuration in agent-readable format", () => {
-      expect(descreverFiltrosDaInstancia(FIXED_VEHICLES)).toBe(
+      expect(describeInstanceFilters(FIXED_VEHICLES)).toBe(
         "available filters: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Preço, máximo); cambio (Câmbio, contém); marca (Marca, contém); combustivel (Combustível, igual)",
       );
 
-      expect(descreverFiltrosDaInstancia(FIXED_REAL_ESTATE)).not.toContain("codigo");
+      expect(describeInstanceFilters(FIXED_REAL_ESTATE)).not.toContain("codigo");
     });
   });
 
@@ -526,20 +526,20 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
       expect(sql).not.toMatch(/as (key|order|rank)\b/);
 
       expect(() =>
-        validarConsultaDeReceita(sql, RECEITA_WORDPRESS_CONTEUDO.tabelas(fixedWithReserved)),
+        validateRecipeQuery(sql, RECEITA_WORDPRESS_CONTEUDO.tabelas(fixedWithReserved)),
       ).not.toThrow();
     });
 
     it("SQL passes with allowed tables and fails without category tables", () => {
       const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
       const withCategory = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXED_REAL_ESTATE);
-      expect(() => validarConsultaDeReceita(sql, withCategory)).not.toThrow();
+      expect(() => validateRecipeQuery(sql, withCategory)).not.toThrow();
 
       const withoutCategory = RECEITA_WORDPRESS_CONTEUDO.tabelas({
         ...FIXED_REAL_ESTATE,
         categorias: [],
       });
-      expect(() => validarConsultaDeReceita(sql, withoutCategory)).toThrow();
+      expect(() => validateRecipeQuery(sql, withoutCategory)).toThrow();
     });
   });
 
@@ -594,51 +594,51 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
 
   describe("label-generated keys", () => {
     it("removes accents, lowercases and replaces spaces with underscores", () => {
-      expect(chaveDoRotulo("Selling price")).toBe("selling_price");
-      expect(chaveDoRotulo("Area")).toBe("area");
-      expect(chaveDoRotulo("Quilometragem")).toBe("quilometragem");
+      expect(labelKey("Selling price")).toBe("selling_price");
+      expect(labelKey("Area")).toBe("area");
+      expect(labelKey("Quilometragem")).toBe("quilometragem");
     });
 
     it("digit-leading labels gain a letter prefix", () => {
-      expect(chaveDoRotulo("2024")).toBe("c_2024");
+      expect(labelKey("2024")).toBe("c_2024");
     });
 
     it("duplicate labels produce distinct keys", () => {
-      expect(chaveUnica("preco", ["preco"])).toBe("preco_2");
-      expect(chaveUnica("preco", ["preco", "preco_2"])).toBe("preco_3");
-      expect(chaveUnica("preco", ["outro"])).toBe("preco");
+      expect(uniqueKey("preco", ["preco"])).toBe("preco_2");
+      expect(uniqueKey("preco", ["preco", "preco_2"])).toBe("preco_3");
+      expect(uniqueKey("preco", ["outro"])).toBe("preco");
     });
 
     it("reserved output names count as used: Título becomes titulo_2", () => {
-      expect(chaveUnica("titulo", [])).toBe("titulo_2");
-      expect(chaveUnica("titulo", ["titulo_2"])).toBe("titulo_3");
-      expect(chaveUnica("id", [])).toBe("id_2");
-      expect(chaveUnica("link", [])).toBe("link_2");
+      expect(uniqueKey("titulo", [])).toBe("titulo_2");
+      expect(uniqueKey("titulo", ["titulo_2"])).toBe("titulo_3");
+      expect(uniqueKey("id", [])).toBe("id_2");
+      expect(uniqueKey("link", [])).toBe("link_2");
 
-      expect(chaveUnica("preco", [])).toBe("preco");
+      expect(uniqueKey("preco", [])).toBe("preco");
     });
 
     it("unconvertible labels yield empty keys and readable UI rejection", () => {
-      expect(chaveDoRotulo("!!!")).toBe("");
-      expect(chaveDoRotulo("   ")).toBe("");
-      expect(chaveUnica(chaveDoRotulo("!!!"), [])).toBe("");
+      expect(labelKey("!!!")).toBe("");
+      expect(labelKey("   ")).toBe("");
+      expect(uniqueKey(labelKey("!!!"), [])).toBe("");
     });
   });
 
   describe("templates", () => {
     it("Real Estate template includes agency fields and categories", () => {
-      expect(MODELO_IMOVEIS.campos.map((c) => c.chave)).toContain("preco");
-      expect(MODELO_IMOVEIS.campos.map((c) => c.chave)).toContain("quartos");
-      expect(MODELO_IMOVEIS.categorias.map((c) => c.chave)).toContain("bairro");
-      expect(MODELO_IMOVEIS.categorias.find((c) => c.chave === "bairro")?.nivel).toBe("filho");
-      expect(MODELO_IMOVEIS.categorias.find((c) => c.chave === "finalidade")?.filtro).toBe("igual");
-      expect(MODELO_IMOVEIS.esconder?.meta_key).toBe("status_imovel");
-      expect(MODELO_IMOVEIS.esconder?.valores).toEqual(["vendido", "alugado"]);
+      expect(REAL_ESTATE_TEMPLATE.campos.map((c) => c.chave)).toContain("preco");
+      expect(REAL_ESTATE_TEMPLATE.campos.map((c) => c.chave)).toContain("quartos");
+      expect(REAL_ESTATE_TEMPLATE.categorias.map((c) => c.chave)).toContain("bairro");
+      expect(REAL_ESTATE_TEMPLATE.categorias.find((c) => c.chave === "bairro")?.nivel).toBe("filho");
+      expect(REAL_ESTATE_TEMPLATE.categorias.find((c) => c.chave === "finalidade")?.filtro).toBe("igual");
+      expect(REAL_ESTATE_TEMPLATE.esconder?.meta_key).toBe("status_imovel");
+      expect(REAL_ESTATE_TEMPLATE.esconder?.valores).toEqual(["vendido", "alugado"]);
     });
 
     it("Blank template suggests no site-specific post type", () => {
-      expect(MODELO_EM_BRANCO.post_type).toBe("");
-      expect(MODELO_EM_BRANCO.campos).toHaveLength(0);
+      expect(BLANK_TEMPLATE.post_type).toBe("");
+      expect(BLANK_TEMPLATE.campos).toHaveLength(0);
     });
   });
 });

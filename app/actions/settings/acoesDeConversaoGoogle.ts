@@ -1,7 +1,7 @@
 "use server";
 
 /** Create and list conversion actions directly in the Google Ads account (0436). */
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -82,7 +82,7 @@ export async function criarAcaoDeConversaoGoogle(
     resourceType: "ad_platform_connections",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       conversion_action_id: created.dados.id,

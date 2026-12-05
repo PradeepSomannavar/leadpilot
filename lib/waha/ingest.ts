@@ -10,22 +10,22 @@ import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
 import { saveMessageReaction } from "@/lib/channels/reacao";
 import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
 import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import {
-  MOTIVO_COMANDO_OFF,
-  pausarIaDuravelmente,
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
+  CONTROL_OFF_REASON,
+  pauseAiDurably,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
 } from "@/lib/escalacao/atendimento-manual";
-import { agenteAceitaComandoDeCelular, lerComandoDeControle } from "@/lib/escalacao/comando-de-canal";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalacao/comando-de-canal";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { getWahaClient } from "@/lib/waha/client";
-import { acelerarPipelineDeEventos } from "@/lib/dev/kick-local-pipeline";
+import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
-import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
 import type { RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
 import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 import { PREVIA_DA_APAGADA_PELO_CONTATO } from "@/lib/messaging/texto-retido";
@@ -41,15 +41,15 @@ import { logger } from "@/lib/logger";
 import { isNumberWarmedUp } from "@/lib/ai/pacing-knobs";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
 import {
-  ehNumeroInternoDeAviso,
-  registrarMensagemIgnorada,
-  type ChatIdentidade,
+  isInternalNoticeNumber,
+  recordIgnoredMessage,
+  type NoticeChatIdentity,
 } from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
 export type Admin = ReturnType<typeof createAdminClient>;
 
-function notifyPauseNotStored(failure: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failure: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failure.organizationId,
@@ -327,7 +327,7 @@ export function telefoneAlternativoDe(p: WahaPayload): string | null {
   return phoneOfJid(p._data?.key?.remoteJidAlt ?? p._data?.key?.participantAlt ?? null);
 }
 
-export function identidadeDoRemetente(p: WahaPayload, parsed: ChatIdentity): ChatIdentidade {
+export function identidadeDoRemetente(p: WahaPayload, parsed: ChatIdentity): NoticeChatIdentity {
   return parsed.kind === "lid" ? { ...parsed, phone: telefoneAlternativoDe(p) } : parsed;
 }
 
@@ -414,7 +414,7 @@ async function ingestMessageOfGroup(
   if (!p.id) return;
   const now = new Date().toISOString();
   try {
-    await gravarMensagemDeGrupo(criarIngestDeGrupoDb(admin as unknown as SupabaseClient), {
+    await recordGroupMessage(createGroupIngestDb(admin as unknown as SupabaseClient), {
       organizationId: session.organization_id,
       channelSessionId: session.id,
       groupChatId,
@@ -625,7 +625,7 @@ async function handleInbound(
     return;
   }
 
-  if (await consumirRespostaDoSuporteNoWhatsApp(admin, {
+  if (await consumeSupportReplyOnWhatsApp(admin, {
     organizationId: session.organization_id,
     channelSessionId: session.id,
     identidade: identidadeDoRemetente(p, parsed),
@@ -647,7 +647,7 @@ async function handleInbound(
   if (!contactId) return;
 
   const assignment = extrairAtribuicaoWaha(p._data?.message);
-  if (assignment) await estamparAtribuicaoDoContato(admin, session.organization_id, contactId, assignment);
+  if (assignment) await stampContactAttribution(admin, session.organization_id, contactId, assignment);
 
   const conversationId = await upsertConversation(admin, session.organization_id, contactId, session.id);
   if (!conversationId) return;
@@ -683,8 +683,8 @@ async function handleInbound(
         ack_name: p.ackName,
         ...(localizacaoDoPayload(p) ? { location: localizacaoDoPayload(p) } : {}),
         ...(citation?.texto && !quotedId ? { reply_to_body: citation.texto } : {}),
-        ...metadataDoAnuncio(assignment),
-        ...ancoraCtwaDaMensagem(assignment),
+        ...adMetadata(assignment),
+        ...messageCtwaAnchor(assignment),
         ...(nameOfFile ? { media_filename: nameOfFile } : {}),
       },
     })
@@ -704,7 +704,7 @@ async function handleInbound(
     const existing = await messageIngestedByExternalId(admin, session.organization_id, p.id);
     if (existing) {
       try {
-        await acelerarPipelineDeEventos(admin, {
+        await accelerateEventPipeline(admin, {
           organizationId: session.organization_id,
           contactId: existing.contact_id,
           messageId: existing.id,
@@ -808,7 +808,7 @@ async function createLeadOfConversationByMobile(
       return;
     }
 
-    const leadBirth = await garantirLeadDaConversa(admin, {
+    const leadBirth = await ensureConversationLead(admin, {
       organizationId: session.organization_id,
       contactId,
       conversationId,
@@ -859,8 +859,8 @@ async function handleOutboundFromUserPhone(
     return;
   }
 
-  if (!group && (await ehNumeroInternoDeAviso(admin, session.organization_id, identidadeDoRemetente(p, parsed)))) {
-    await registrarMensagemIgnorada(admin, session.organization_id, {
+  if (!group && (await isInternalNoticeNumber(admin, session.organization_id, identidadeDoRemetente(p, parsed)))) {
+    await recordIgnoredMessage(admin, session.organization_id, {
       direction: "outbound",
       sessionId: session.id,
     });
@@ -900,7 +900,7 @@ async function handleOutboundFromUserPhone(
     ? await resolveMessageQuoted(admin, session.organization_id, conversationId, citationLocal.id, chatId)
     : null;
 
-  const command = lerComandoDeControle(bodyOf(p));
+  const command = readControlCommand(bodyOf(p));
 
   const now = new Date().toISOString();
   const nameOfFileLocal = mediaFilenameOf(p);
@@ -974,18 +974,18 @@ async function handleOutboundFromUserPhone(
   let commandApplied: typeof command = null;
   if (!ehEco) {
     let revoke = true;
-    const accepts = await agenteAceitaComandoDeCelular(admin, session.organization_id, conversationId);
+    const accepts = await agentAcceptsMobileCommand(admin, session.organization_id, conversationId);
     commandApplied = accepts ? command : null;
     if (commandApplied === "off") {
-      await pausarIaDuravelmente(admin, {
+      await pauseAiDurably(admin, {
         organizationId: session.organization_id,
         conversationId,
         canal: "waha",
-        motivo: MOTIVO_COMANDO_OFF,
+        motivo: CONTROL_OFF_REASON,
         avisar: notifyPauseNotStored,
       });
     } else if (commandApplied === "on") {
-      const returning = await devolverAtendimentoAoAgente(
+      const returning = await returnCustomerServiceToAgent(
         {
           supabase: admin,
           organizationId: session.organization_id,
@@ -1004,7 +1004,7 @@ async function handleOutboundFromUserPhone(
         });
       }
     } else {
-      await pausarIaPorAtendimentoManual(admin, {
+      await pauseAiForManualCustomerService(admin, {
         organizationId: session.organization_id,
         conversationId,
         canal: "waha",

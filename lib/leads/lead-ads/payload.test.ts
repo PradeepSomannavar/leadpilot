@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { lerLeadsDoFormularioMeta } from "./payload";
+import { readMetaFormLeads } from "./payload";
 import {
-  ESPERADO_DO_EXEMPLO,
-  PAYLOAD_DOCUMENTADO_DA_META,
-  entregaDoLeadAds,
+  EXPECTED_EXAMPLE,
+  META_DOCUMENTED_PAYLOAD,
+  leadAdsDelivery,
 } from "./payload-de-exemplo";
 
 describe("lerLeadsDoFormularioMeta", () => {
   it("reads documented Meta payload: identity, answers and signal timestamp", () => {
-    const read = lerLeadsDoFormularioMeta(PAYLOAD_DOCUMENTADO_DA_META);
+    const read = readMetaFormLeads(META_DOCUMENTED_PAYLOAD);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
 
@@ -17,19 +17,19 @@ describe("lerLeadsDoFormularioMeta", () => {
     expect(read.leads).toHaveLength(1);
     const lead = read.leads[0]!;
 
-    expect(lead.leadgenId).toBe(ESPERADO_DO_EXEMPLO.leadgenId);
-    expect(lead.formId).toBe(ESPERADO_DO_EXEMPLO.formId);
-    expect(lead.pageId).toBe(ESPERADO_DO_EXEMPLO.pageId);
-    expect(lead.adId).toBe(ESPERADO_DO_EXEMPLO.adId);
-    expect(lead.campaignId).toBe(ESPERADO_DO_EXEMPLO.campaignId);
+    expect(lead.leadgenId).toBe(EXPECTED_EXAMPLE.leadgenId);
+    expect(lead.formId).toBe(EXPECTED_EXAMPLE.formId);
+    expect(lead.pageId).toBe(EXPECTED_EXAMPLE.pageId);
+    expect(lead.adId).toBe(EXPECTED_EXAMPLE.adId);
+    expect(lead.campaignId).toBe(EXPECTED_EXAMPLE.campaignId);
     expect(lead.entradaEm).toBe(1793448000);
     expect(lead.criadoEm).toBe(1793447940);
 
-    expect(lead.nome).toBe(ESPERADO_DO_EXEMPLO.nome);
+    expect(lead.nome).toBe(EXPECTED_EXAMPLE.nome);
 
 
-    expect(lead.telefone).toBe(ESPERADO_DO_EXEMPLO.telefone);
-    expect(lead.email).toBe(ESPERADO_DO_EXEMPLO.email);
+    expect(lead.telefone).toBe(EXPECTED_EXAMPLE.telefone);
+    expect(lead.email).toBe(EXPECTED_EXAMPLE.email);
 
 
     expect(lead.respostas.map((r) => r.campo)).toEqual([
@@ -47,14 +47,14 @@ describe("lerLeadsDoFormularioMeta", () => {
   });
 
   it("without field_data returns ANONYMOUS lead: entry point decides after lookup", () => {
-    const read = lerLeadsDoFormularioMeta(entregaDoLeadAds({ comRespostas: false }));
+    const read = readMetaFormLeads(leadAdsDelivery({ comRespostas: false }));
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.descartados).toEqual([]);
     expect(read.leads).toHaveLength(1);
     const lead = read.leads[0]!;
-    expect(lead.leadgenId).toBe(ESPERADO_DO_EXEMPLO.leadgenId);
-    expect(lead.pageId).toBe(ESPERADO_DO_EXEMPLO.pageId);
+    expect(lead.leadgenId).toBe(EXPECTED_EXAMPLE.leadgenId);
+    expect(lead.pageId).toBe(EXPECTED_EXAMPLE.pageId);
     expect(lead.respostas).toEqual([]);
     expect(lead.nome).toBeNull();
     expect(lead.telefone).toBeNull();
@@ -63,7 +63,7 @@ describe("lerLeadsDoFormularioMeta", () => {
   });
 
   it("without leadgen_id: named discard, not identity-less lead", () => {
-    const read = lerLeadsDoFormularioMeta(entregaDoLeadAds({ comLeadgenId: false }));
+    const read = readMetaFormLeads(leadAdsDelivery({ comLeadgenId: false }));
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.leads).toEqual([]);
@@ -75,7 +75,7 @@ describe("lerLeadsDoFormularioMeta", () => {
       object: "page",
       entry: [{ id: "102938475657483", time: 1793448000, changes: [{ field: "feed", value: {} }] }],
     });
-    const read = lerLeadsDoFormularioMeta(body);
+    const read = readMetaFormLeads(body);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.leads).toEqual([]);
@@ -83,16 +83,16 @@ describe("lerLeadsDoFormularioMeta", () => {
   });
 
   it("invalid JSON does not throw: `json_invalido`", () => {
-    expect(lerLeadsDoFormularioMeta("{ isso não é json")).toEqual({
+    expect(readMetaFormLeads("{ isso não é json")).toEqual({
       ok: false,
       motivo: "json_invalido",
     });
 
-    expect(lerLeadsDoFormularioMeta("42")).toEqual({ ok: false, motivo: "json_invalido" });
+    expect(readMetaFormLeads("42")).toEqual({ ok: false, motivo: "json_invalido" });
   });
 
   it("unrecognized phone becomes null while raw answer stays visible", () => {
-    const read = lerLeadsDoFormularioMeta(entregaDoLeadAds({ telefone: "não tenho" }));
+    const read = readMetaFormLeads(leadAdsDelivery({ telefone: "não tenho" }));
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     const lead = read.leads[0]!;
@@ -125,7 +125,7 @@ describe("lerLeadsDoFormularioMeta", () => {
         },
       ],
     });
-    const read = lerLeadsDoFormularioMeta(body);
+    const read = readMetaFormLeads(body);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.leads[0]?.nome).toBe("Maria Souza");

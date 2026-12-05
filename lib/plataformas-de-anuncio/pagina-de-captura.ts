@@ -1,12 +1,12 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 /** Mesma lição de `lib/auth/rate-limit.ts`: sem IP identificável, não conta —
  * um balde global aqui trancaria a landing page da instalação inteira. */
 export function clientIp(req: NextRequest): string | null {
-  return ipDoCliente(req.headers);
+  return clientIpFromHeaders(req.headers);
 }
 
 

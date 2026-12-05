@@ -8,7 +8,7 @@ import {
 import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import type { WahaClient } from "@/lib/waha/client";
 import { WahaSessionError } from "@/lib/waha/client";
-import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
 import { readExceededLimit } from "@/lib/cobranca/limites";
 
 const channelSchema = z.object({
@@ -88,7 +88,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     if (persisted.organization_id !== input.organizationId || persisted.id !== channel.id || persisted.status !== remote.status) {
       throw new Error("connection_checkpoint_mismatch");
     }
-    await sincronizarRecebimentoDeGrupos(
+    await syncGroupReception(
       serviceDb,
       waha.definirRecebimentoDeGrupos ? (ref, receive) => waha.definirRecebimentoDeGrupos!(ref, receive) : undefined,
       { organizationId: input.organizationId, channelSessionId: channel.id, sessionRef: channel.waha_session_name },

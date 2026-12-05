@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { idiomaDaInstalacao, idiomaDoEmail } from "./idioma-do-email";
+import { installationLanguage, idiomaDoEmail } from "./idioma-do-email";
 
 describe("(b) Precedence: recipient overrides organization, organization overrides installation", () => {
   it("Recipient preference wins even when organization and installation use another language", () => {
@@ -64,17 +64,17 @@ describe("Installation APP_LOCALE", () => {
 
   it("Reads the installer-saved language", () => {
     vi.stubEnv("APP_LOCALE", "en");
-    expect(idiomaDaInstalacao()).toBe("en");
+    expect(installationLanguage()).toBe("en");
   });
 
   it("Missing or invalid values use pt-BR without environment errors breaking sending", () => {
     vi.stubEnv("APP_LOCALE", "");
-    expect(idiomaDaInstalacao()).toBe("en");
+    expect(installationLanguage()).toBe("en");
     vi.stubEnv("APP_LOCALE", "2");
-    expect(idiomaDaInstalacao()).toBe("en");
+    expect(installationLanguage()).toBe("en");
     vi.stubEnv("APP_LOCALE", "fr");
-    expect(idiomaDaInstalacao()).toBe("en");
+    expect(installationLanguage()).toBe("en");
     vi.stubEnv("APP_LOCALE", "en");
-    expect(idiomaDaInstalacao()).toBe("en");
+    expect(installationLanguage()).toBe("en");
   });
 });

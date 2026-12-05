@@ -10,9 +10,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import { openConversationWithContactSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
-import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
+import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ async function claimConversationIfFree(p: {
   requestId: string;
 }): Promise<boolean> {
   try {
-    const { conversation, error } = await assumirConversaComEfeitos(p.supabase, {
+    const { conversation, error } = await takeOverConversationWithEffects(p.supabase, {
       organizationId: p.organizationId,
       conversationId: p.conversationId,
       actor: { type: "user", id: p.userId, role: p.role },
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const writeLimit = await tokenWriteLimit(authz, "conversations.open", requestId);
   if (writeLimit) return writeLimit;
   // The token branch carries no user language: fall back to the product default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
 
   let input;
   try {

@@ -9,8 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   createSupabaseFollowupGateDb,
-  exigeAgente,
-  fluxoPedeAgente,
+  requiresAgent,
+  flowRequiresAgent,
   type FollowupGateDb,
 } from "@/lib/followup/agent-followup-gate";
 
@@ -51,7 +51,7 @@ function pointerStillNeedsAgent(graph: unknown | undefined): boolean {
   if (graph == null || typeof graph !== "object") return true;
   const nodes = (graph as { nodes?: unknown }).nodes;
   if (!Array.isArray(nodes)) return true;
-  return fluxoPedeAgente({ nodes });
+  return flowRequiresAgent({ nodes });
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -79,7 +79,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const candidates: UnarmedPointer[] = (data ?? []).flatMap((row) => {
     const cfg = row.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
-    return exigeAgente(kind)
+    return requiresAgent(kind)
       ? [{
           id: row.id as string,
           organization_id: row.organization_id as string,

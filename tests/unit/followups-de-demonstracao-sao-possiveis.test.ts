@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { runFollowupTick, type AdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
-import { descreveEvento, resumoDoNo } from "@/lib/followup/eventos-legiveis";
+import { describeEvent, nodeSummary } from "@/lib/followup/eventos-legiveis";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 import { applyReactivityEvent, type ReactivityAdminClient } from "@/lib/followup/reactivity";
@@ -76,10 +76,10 @@ describe("demo track vocabulary", () => {
   });
 
   it("the screen knows how to say each step — none fall into the 'Step registered by the motor'", () => {
-    const inValue = Object.fromEntries(GRAPH.nodes.map((n) => [n.id, resumoDoNo(n)]));
+    const inValue = Object.fromEntries(GRAPH.nodes.map((n) => [n.id, nodeSummary(n)]));
     for (const [i, registration] of ENROLLMENTS.entries()) {
       for (const [j, step] of registration.passos(idOfRegistration(i)).entries()) {
-        const readable = descreveEvento({ id: `p${j}`, ...step }, inValue, "pt-BR");
+        const readable = describeEvent({ id: `p${j}`, ...step }, inValue, "pt-BR");
         expect(readable.detalhe ?? "", `"${registration.contato.nome}", passo ${step.event_type}`).not.toMatch(/^código:/);
         expect(readable.onde, `"${registration.contato.nome}": o passo aponta para um nó fora do grafo`).not.toMatch(
           /não existe mais/,

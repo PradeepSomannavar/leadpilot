@@ -1,5 +1,5 @@
-import { lerMoldeDeIa } from "@/lib/instalacao/molde-de-ia-servidor";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { readAiTemplate } from "@/lib/instalacao/molde-de-ia-servidor";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { NewTenantForm, type PlanoParaEscolher } from "./_form";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function NewTenantPage() {
   const admin = createAdminClient();
-  const billingEnabled = await moduloLigado(admin, "cobranca");
+  const billingEnabled = await isModuleEnabled(admin, "cobranca");
   let plans: PlanoParaEscolher[] = [];
   if (billingEnabled) {
     const { data, error } = await admin
@@ -28,7 +28,7 @@ export default async function NewTenantPage() {
     <NewTenantForm
       cobranca={{ ligada: billingEnabled, planos: plans }}
       moldeDeIa={await templateAiName(admin)}
-      agenciasLigado={await moduloLigado(admin, "agencias")}
+      agenciasLigado={await isModuleEnabled(admin, "agencias")}
     />
   );
 }
@@ -38,7 +38,7 @@ export default async function NewTenantPage() {
  * no template or the read fails. A failure here does NOT throw, unlike plan reads:
  */
 async function templateAiName(admin: ReturnType<typeof createAdminClient>): Promise<{ nome: string } | null> {
-  const templateId = await lerMoldeDeIa(admin);
+  const templateId = await readAiTemplate(admin);
   if (!templateId) return null;
   const { data } = await admin.from("organizations").select("display_name").eq("id", templateId).maybeSingle();
   const displayName = (data as { display_name?: string | null } | null)?.display_name?.trim();

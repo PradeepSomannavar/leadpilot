@@ -9,10 +9,10 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerFontesDoBanco } from "@/lib/external-db/fontes";
-import { atualizarFontesSchema } from "@/lib/external-db/schemas";
+import { readSourcesFromDatabase } from "@/lib/external-db/fontes";
+import { updateSourcesSchema } from "@/lib/external-db/schemas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { seModuloDesligado } from "../../../_falha";
@@ -29,7 +29,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { data, error } = await createAdminClient()
     .from("external_db_connections")
@@ -43,7 +43,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // A corrupted list comes back EMPTY: what the assistant sees in that case is nothing,
   // and the screen must show the same (fail closed).
-  const loaded = lerFontesDoBanco(data.sources);
+  const loaded = readSourcesFromDatabase(data.sources);
   return ok(
     { source_mode: data.source_mode as string, sources: loaded.ok ? loaded.fontes : [] },
     { requestId },
@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
@@ -78,7 +78,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = atualizarFontesSchema.safeParse(rawBody);
+  const parsed = updateSourcesSchema.safeParse(rawBody);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,

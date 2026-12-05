@@ -1,6 +1,6 @@
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 
 export type ContatoDaLista = {
   id: string;
@@ -44,7 +44,7 @@ export type MotivoForaDaLista = (typeof MOTIVOS_FORA_DA_LISTA)[number];
 export function motivoForaDaLista(c: CandidatoDaLista): MotivoForaDaLista | null {
   const contacts = c.contatos ?? [];
   if (c.suprimida === true || contacts.some((k) => k.is_anonymized === true)) return "dados_apagados";
-  if (contacts.some((k) => k.is_blocked === true || recusaRegistrada(k.consent, "marketing")))
+  if (contacts.some((k) => k.is_blocked === true || recordedRejection(k.consent, "marketing")))
     return "pediu_para_parar";
   if (contacts.some((k) => k.is_personal === true)) return "ficha_pessoal";
   return null;

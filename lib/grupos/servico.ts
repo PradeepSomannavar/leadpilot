@@ -9,7 +9,7 @@ import { resolveSessionRef, CHANNEL_SESSION_REF_COLUMNS, type ChannelSessionRef 
 import type { ChannelGroup, ChannelProvider } from "@/lib/channels/types";
 import { logger } from "@/lib/logger";
 
-export class GrupoError extends Error {
+export class GroupError extends Error {
   constructor(
     public readonly code: "sessao_nao_encontrada" | "canal_sem_grupos" | "filtro_nao_confirmado" | "grupo_desligado",
   ) {
@@ -22,7 +22,7 @@ export class GrupoError extends Error {
 
 const chatIdOfGroup = z.string().regex(/^[\d-]+@g\.us$/);
 
-export interface GrupoDoNumero {
+export interface NumberGroup {
   chatId: string;
   subject: string | null;
   enabled: boolean;
@@ -45,7 +45,7 @@ interface GroupRow {
 
 type WriteRow = Omit<GroupRow, "ia_responde"> & { enabled_by_user_id: string | null };
 
-export interface GruposDb {
+export interface GroupsDb {
   lerSessao(
     org: string,
     sessionId: string,
@@ -57,8 +57,8 @@ export interface GruposDb {
   definirIa(org: string, sessionId: string, groupChatId: string, value: boolean): Promise<{ id: string } | null>;
 }
 
-export interface DepsDeGrupos {
-  db: GruposDb;
+export interface GroupDeps {
+  db: GroupsDb;
   listGroups(provider: ChannelProvider, sessionRef: string): Promise<ChannelGroup[]>;
 
   setGroupIntake(provider: ChannelProvider, sessionRef: string, receive: boolean): Promise<boolean>;
@@ -73,17 +73,17 @@ export interface DepsDeGrupos {
   agora(): Date;
 }
 
-async function sessionWithGroups(deps: DepsDeGrupos, org: string, sessionId: string) {
+async function sessionWithGroups(deps: GroupDeps, org: string, sessionId: string) {
   const s = await deps.db.lerSessao(org, sessionId);
-  if (!s) throw new GrupoError("sessao_nao_encontrada");
-  if (s.groupsCapability === "none") throw new GrupoError("canal_sem_grupos");
+  if (!s) throw new GroupError("sessao_nao_encontrada");
+  if (s.groupsCapability === "none") throw new GroupError("canal_sem_grupos");
   return s;
 }
 
-export async function listarGruposDoNumero(
-  deps: DepsDeGrupos,
+export async function listGroupsForNumber(
+  deps: GroupDeps,
   e: { organizationId: string; channelSessionId: string },
-): Promise<GrupoDoNumero[]> {
+): Promise<NumberGroup[]> {
   const s = await sessionWithGroups(deps, e.organizationId, e.channelSessionId);
   const [ofChannel, recorded] = await Promise.all([
     deps.listGroups(s.provider, s.sessionRef),
@@ -122,8 +122,8 @@ export async function listarGruposDoNumero(
 }
 
 
-export async function alternarGrupo(
-  deps: DepsDeGrupos,
+export async function toggleGroup(
+  deps: GroupDeps,
   e: {
     organizationId: string;
     channelSessionId: string;
@@ -152,7 +152,7 @@ interface ToggleInput {
 }
 
 
-async function enableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
+async function enableGroup(deps: GroupDeps, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
 
 
   let confirmou: boolean;
@@ -161,7 +161,7 @@ async function enableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleIn
   } catch {
     confirmou = false;
   }
-  if (!confirmou) throw new GrupoError("filtro_nao_confirmado");
+  if (!confirmou) throw new GroupError("filtro_nao_confirmado");
   const agora = deps.agora().toISOString();
   const row = await deps.db.gravarLinha(e.organizationId, e.channelSessionId, {
     group_chat_id: e.groupChatId,
@@ -182,7 +182,7 @@ async function enableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleIn
 }
 
 
-async function disableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
+async function disableGroup(deps: GroupDeps, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
   const row = await deps.db.gravarLinha(e.organizationId, e.channelSessionId, {
     group_chat_id: e.groupChatId,
     subject: e.subject,
@@ -229,8 +229,8 @@ async function disableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleI
 }
 
 
-export async function definirIaDoGrupo(
-  deps: DepsDeGrupos,
+export async function setGroupAi(
+  deps: GroupDeps,
   e: {
     organizationId: string;
     channelSessionId: string;
@@ -244,7 +244,7 @@ export async function definirIaDoGrupo(
   await sessionWithGroups(deps, e.organizationId, e.channelSessionId);
 
   const row = await deps.db.definirIa(e.organizationId, e.channelSessionId, e.groupChatId, e.iaResponde);
-  if (!row) throw new GrupoError("grupo_desligado");
+  if (!row) throw new GroupError("grupo_desligado");
   await deps.audit({
     action: e.iaResponde ? "channel.group_ai_enabled" : "channel.group_ai_disabled",
     organizationId: e.organizationId,
@@ -261,7 +261,7 @@ export async function definirIaDoGrupo(
 }
 
 /** Dependências reais. `admin` é service role: TODA consulta filtra `organization_id`. */
-export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
+export function createGroupDeps(admin: SupabaseClient): GroupDeps {
   return {
     db: {
       async lerSessao(org, sessionId) {
@@ -319,7 +319,7 @@ export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
     },
     async listGroups(provider, sessionRef) {
       const adapter = getAdapter(provider);
-      if (!adapter.listGroups) throw new GrupoError("canal_sem_grupos");
+      if (!adapter.listGroups) throw new GroupError("canal_sem_grupos");
       return adapter.listGroups({ sessionRef });
     },
     async setGroupIntake(provider, sessionRef, receive) {

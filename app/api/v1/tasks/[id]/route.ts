@@ -10,8 +10,8 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { portaDaAplicacao } from "@/lib/db";
+import { translate } from "@/lib/i18n/dicionario";
+import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
 import { conferirDemanda } from "@/lib/tarefas/demanda";
@@ -59,7 +59,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = editSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -73,7 +73,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
     // another organization (or from someone who left the team) would save without error.
     const verdict = await conferirResponsavel(
-      portaDaAplicacao(),
+      applicationPort(),
       authz.org.orgId,
       parsed.data.assigned_to,
     );
@@ -93,7 +93,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     // The foreign key does not go through RLS: without this check, a request from
     // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
     const verdict = await conferirDemanda(
-      portaDaAplicacao(),
+      applicationPort(),
       authz.org.orgId,
       parsed.data.demanda_id,
     );
@@ -181,7 +181,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   const closedNow =
     task.status === "done" && (previous as { status?: string } | null)?.status !== "done";
   if (closedNow) {
-    await registraAtividadeDaTarefa(portaDaAplicacao(), {
+    await registraAtividadeDaTarefa(applicationPort(), {
       organizationId: authz.org.orgId,
       tarefa: task,
       tipo: "task_completed",
@@ -201,7 +201,7 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   // `.select()` on the delete to know whether ANY row left. Without it, deleting a

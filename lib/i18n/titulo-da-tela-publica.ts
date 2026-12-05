@@ -1,8 +1,8 @@
 
 import type { Metadata } from "next";
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import { createClient } from "@/lib/supabase/server";
 
 async function languageFromScreenPublic() {
@@ -10,10 +10,10 @@ async function languageFromScreenPublic() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return idiomaDoVisitante((user?.user_metadata?.locale as string | undefined) ?? null);
+  return visitorLanguage((user?.user_metadata?.locale as string | undefined) ?? null);
 }
 
-export async function tituloDaTelaPublica(titleLocal: (t: (text: string) => string) => string): Promise<Metadata> {
+export async function publicPageTitle(titleLocal: (t: (text: string) => string) => string): Promise<Metadata> {
   const language = await languageFromScreenPublic();
-  return { title: titleLocal((textLocal) => traduzir(textLocal, language)) };
+  return { title: titleLocal((textLocal) => translate(textLocal, language)) };
 }

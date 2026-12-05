@@ -2,9 +2,9 @@
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 
 import {
-  carregarComportamento,
-  type ComportamentoDaInstalacao,
-  type DivulgacaoDePagamento,
+  loadBehavior,
+  type InstallationBehavior,
+  type PaymentDisclosure,
 } from "./comportamento";
 
 
@@ -21,22 +21,22 @@ const COLUMNS =
 const SQL = `select ${COLUMNS} from public.platform_settings where id = 1`;
 
 
-export async function carregarComportamentoPorPool(
+export async function loadBehaviorByPool(
   pool: ExecutorDeSql,
-  threshold: ComportamentoDaInstalacao,
-): Promise<ComportamentoDaInstalacao> {
-  return carregarComportamento(async () => {
+  threshold: InstallationBehavior,
+): Promise<InstallationBehavior> {
+  return loadBehavior(async () => {
     const { rows } = await pool.query(SQL);
     return rows[0] ?? null;
   }, threshold);
 }
 
 
-export function pisoDoComportamentoDoMotor(env: {
+export function engineBehaviorFallback(env: {
   AI_BUDGET_ENFORCEMENT?: string;
-  DISCLOSURE_MODE: DivulgacaoDePagamento;
+  DISCLOSURE_MODE: PaymentDisclosure;
   PROMISE_SEMANTIC_ENABLED: boolean;
-}): ComportamentoDaInstalacao {
+}): InstallationBehavior {
   return {
     orcamento_de_ia: normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
     exigir_assinatura_no_webhook: false,

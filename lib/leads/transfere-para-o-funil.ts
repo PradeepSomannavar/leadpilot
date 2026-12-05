@@ -3,35 +3,35 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 import {
-  escolheEtapaDeDestino,
-  recusaTrocaDeFunil,
-  type EtapaDoFunil,
-  type OrigemParaClonar,
+  chooseDestinationStage,
+  rejectPipelineChange,
+  type PipelineStage,
+  type CloneSource,
 } from "@/lib/leads/clonar-para-funil";
-import { criarCloneNoFunil } from "@/lib/leads/clone-com-anexos";
-import { encerraDemanda } from "@/lib/leads/encerramento";
-import { motivoDaPerdaDaOrigem } from "@/lib/leads/motivo-da-perda";
+import { createPipelineClone } from "@/lib/leads/clone-com-anexos";
+import { closeRequest } from "@/lib/leads/encerramento";
+import { sourceLossReason } from "@/lib/leads/motivo-da-perda";
 
 
-export const COLUNAS_DA_ORIGEM =
+export const SOURCE_COLUMNS =
   "id, pipeline_id, status, title, description, contact_id, value_cents, currency, " +
   "owner_user_id, owner_agent_id, expected_close_date, tags, source, custom_fields, source_metadata";
 
 
-export type OrigemDaTransferencia = OrigemParaClonar;
+export type TransferSource = CloneSource;
 
 
-export async function transfereParaOFunil(
+export async function transferToPipeline(
   admin: SupabaseClient,
   organizationId: string,
   handlerCtx: HandlerCtx,
-  source: OrigemParaClonar,
+  source: CloneSource,
   pipelineId: string,
   stageId: string | null,
   reasonInTimeline: string,
@@ -39,7 +39,7 @@ export async function transfereParaOFunil(
   | { ok: true; clone: Record<string, unknown>; anexos: { copiados: number; falhas: number } }
   | { ok: false; error: string }
 > {
-  const rejection = recusaTrocaDeFunil(source, pipelineId);
+  const rejection = rejectPipelineChange(source, pipelineId);
   if (rejection) return { ok: false, error: rejection.code };
 
   const { data: stages, error: stagesErr } = await admin
@@ -51,7 +51,7 @@ export async function transfereParaOFunil(
     .order("position", { ascending: true });
   if (stagesErr) return { ok: false, error: stagesErr.message };
 
-  const destination = escolheEtapaDeDestino((stages ?? []) as EtapaDoFunil[], stageId);
+  const destination = chooseDestinationStage((stages ?? []) as PipelineStage[], stageId);
   if (!destination.ok) return { ok: false, error: destination.code };
 
   const { data: stageOfLoss, error: lossErr } = await admin
@@ -68,16 +68,16 @@ export async function transfereParaOFunil(
 
 
 
-  const settingsOfSource = await settingsDoFunil(admin, source.pipeline_id);
-  const verdictOfSource = validaCamposExigidos({
+  const settingsOfSource = await pipelineSettings(admin, source.pipeline_id);
+  const verdictOfSource = validateRequiredFields({
     lead: source as unknown as Record<string, unknown>,
     settingsDoFunil: settingsOfSource,
-    camposComAnexo: await camposComAnexo(admin, settingsOfSource, organizationId, source.id),
+    camposComAnexo: await fieldsWithAttachment(admin, settingsOfSource, organizationId, source.id),
     destino: { stageId: stageOfLoss.id, desfecho: "lost" },
     motivoDeGanho: null,
   });
   if (verdictOfSource.faltando.length > 0) {
-    const rejectionOfSource = recusaDeCamposObrigatorios(
+    const rejectionOfSource = requiredFieldsRejection(
       verdictOfSource.faltando,
       handlerCtx.idioma,
     );
@@ -92,12 +92,12 @@ export async function transfereParaOFunil(
 
 
 
-  const { clone, anexos: attachments } = await criarCloneNoFunil(admin, handlerCtx, source, destination.etapa);
+  const { clone, anexos: attachments } = await createPipelineClone(admin, handlerCtx, source, destination.etapa);
 
-  await encerraDemanda(admin, handlerCtx, {
+  await closeRequest(admin, handlerCtx, {
     leadId: source.id,
     desfecho: "lost",
-    motivo: motivoDaPerdaDaOrigem(null),
+    motivo: sourceLossReason(null),
     razaoNaTimeline: reasonInTimeline,
     payloadNaTimeline: { to_pipeline_id: pipelineId, to_lead_id: clone.id },
   });

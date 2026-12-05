@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { s
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/lib/auth/rate-limit", () => ({ authRateLimited: async () => false, AUTH_LIMITS: { signup: {} } }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/cobranca/cadastro", () => ({ signupRequiresPlanSelection: () => false,
   readSignupPlans: async () => ({ padraoId: h.plano, oferecidos: h.offered ? [{ id: h.plano, trial_dias: h.trial }] : [] }) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit, hashEmail: () => "hash-de-teste" }));

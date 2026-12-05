@@ -13,7 +13,7 @@ import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/agenda/duracao-escolhi
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate as translateText } from "@/lib/i18n/dicionario";
 
 const querySchema = z.object({
   event_type_id: z.string().uuid(),
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const translate = (text: string) => traduzir(text, authz.user.idioma);
+  const translate = (text: string) => translateText(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);

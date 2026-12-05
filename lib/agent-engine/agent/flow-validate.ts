@@ -4,7 +4,7 @@ import type pg from 'pg';
 import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { respostaTemLastro, valorBateComTipo } from '@/lib/followup/captura-do-fluxo';
+import { hasResponseEvidence, valueMatchesType } from '@/lib/followup/captura-do-fluxo';
 import type { ContactFlowFieldType } from '@/lib/followup/graph-schema';
 import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import type { AuxModelArgs } from './aux-model-args';
@@ -196,10 +196,10 @@ export async function validateFlowReply(
       type: target.type ?? ('text' as const),
       ...(target.options !== undefined ? { options: target.options } : {}),
     };
-    if (!valorBateComTipo(fieldForValidate, r.valor)) continue;
+    if (!valueMatchesType(fieldForValidate, r.valor)) continue;
 
     if (
-      !respostaTemLastro(fieldForValidate, r.valor, textOfCustomer, {
+      !hasResponseEvidence(fieldForValidate, r.valor, textOfCustomer, {
         perguntaAtual: pending !== undefined && pending.key === (args.perguntaAtual ?? null),
       })
     ) {

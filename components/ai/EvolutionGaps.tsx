@@ -5,11 +5,11 @@ import { Card } from "@/components/ui/card";
 import { CheckCircle, Warning } from "@/lib/ui/icons";
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import type { EvolutionPayload } from "@/lib/ai/evolution/aggregate";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 
 
 function namesSteps(steps: string[]): string {
-  return steps.map((s) => ROTULO_DO_PASSO[s as LeadStage] ?? s).join(", ");
+  return steps.map((s) => STEP_LABEL[s as LeadStage] ?? s).join(", ");
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -26,7 +26,7 @@ interface Gap {
 function caveatOfClosing(steps: string[]): string {
   const closing = steps.filter((s) => s === "won" || s === "lost");
   if (closing.length === 0) return "";
-  const names = closing.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" and ");
+  const names = closing.map((s) => `«${STEP_LABEL[s as LeadStage]}»`).join(" and ");
   return (
     ` ${names} ${plural(closing.length, "is an exception", "are exceptions")}: ${plural(closing.length, "it can only point", "they can only point")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );

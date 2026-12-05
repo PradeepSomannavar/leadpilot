@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
 import {
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data: pipelines, error } = await supabase

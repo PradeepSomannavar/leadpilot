@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
 import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
 import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
   const admin = createAdminClient();
 
@@ -89,7 +89,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
@@ -142,7 +142,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
   const admin = createAdminClient();
 

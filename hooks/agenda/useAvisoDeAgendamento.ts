@@ -5,7 +5,7 @@ import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import type { MotivoDoTeste } from "@/lib/escalacao/aviso-de-teste";
-import type { GrupoDoNumero } from "@/lib/grupos/servico";
+import type { NumberGroup } from "@/lib/grupos/servico";
 
 export const CHAVE_DO_AVISO_DE_AGENDAMENTO = ["agenda-aviso-de-agendamento"] as const;
 
@@ -50,7 +50,7 @@ export function useGruposDaConexao(channelSessionId: string | null) {
     retry: false,
     queryFn: () =>
       apiClient
-        .get<{ data: GrupoDoNumero[] }>(`/api/v1/channel-sessions/${channelSessionId}/groups`)
+        .get<{ data: NumberGroup[] }>(`/api/v1/channel-sessions/${channelSessionId}/groups`)
         .then((r) => r.data),
   });
 }

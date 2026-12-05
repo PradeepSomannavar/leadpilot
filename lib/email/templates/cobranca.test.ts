@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { OutputBranding } from "@/lib/branding/saida";
 
-import { buildEmailDaCobranca } from "./cobranca";
+import { buildBillingEmail } from "./cobranca";
 
 const BRAND: OutputBranding = {
   nome: "Revenda <Teste>", logoUrl: null, accent: "#336699", accentFg: "#ffffff", origens: { nome: "padrao", cor: "padrao" },
@@ -10,7 +10,7 @@ const BRAND: OutputBranding = {
 
 describe("Billing email", () => {
   it("⭐ Title in subject, escaped text and payment button", () => {
-    const e = buildEmailDaCobranca({
+    const e = buildBillingEmail({
       titulo: "Não identificamos o pagamento de 05/10",
       corpo: "Pague <já>",
       marca: BRAND,
@@ -26,7 +26,7 @@ describe("Billing email", () => {
   });
 
   it("Without a button, only text", () => {
-    const e = buildEmailDaCobranca({ titulo: "t", corpo: "c", marca: BRAND, botao: null, rodape: "r", idioma: "en" });
+    const e = buildBillingEmail({ titulo: "t", corpo: "c", marca: BRAND, botao: null, rodape: "r", idioma: "en" });
     expect(e.html).not.toContain("<a ");
   });
 });

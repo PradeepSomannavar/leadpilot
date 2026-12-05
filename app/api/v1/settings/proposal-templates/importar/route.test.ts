@@ -23,7 +23,7 @@ vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
 vi.mock("@/lib/propostas/modelos/importar", () => ({ gerarModeloDoTexto: mocks.gerarModeloDoTexto }));
 vi.mock("@/lib/ai/rag/extractors/pdf", () => ({
   PdfExtractError: class PdfExtractError extends Error {},

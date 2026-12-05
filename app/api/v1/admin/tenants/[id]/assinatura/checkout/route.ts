@@ -18,7 +18,7 @@ import { generatePaymentLink } from "@/lib/cobranca/checkout";
 import { companyAdminEmail } from "@/lib/cobranca/emails";
 import { companyDashboardUrl } from "@/lib/cobranca/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
   const idempotencyKey = requestKey(req);

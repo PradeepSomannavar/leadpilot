@@ -112,7 +112,7 @@
       "col": 2,
       "type": "service",
       "label": "lib/escalacao/retomada.ts",
-      "sublabel": "devolverAtendimentoAoAgente — solta as TRÊS travas"
+      "sublabel": "returnCustomerServiceToAgent — solta as TRÊS travas"
     },
     {
       "id": "continuidade",
@@ -128,7 +128,7 @@
       "col": 1,
       "type": "service",
       "label": "lib/escalacao/chamados.ts",
-      "sublabel": "listarChamados · lerChamado"
+      "sublabel": "listTickets · readTicket"
     },
     {
       "id": "atendentes",
@@ -136,7 +136,7 @@
       "col": 4,
       "type": "service",
       "label": "lib/escalacao/atendentes.ts",
-      "sublabel": "roster + podeAssumirAgora"
+      "sublabel": "roster + canTakeOverNow"
     },
     {
       "id": "maquina",
@@ -384,7 +384,7 @@
       "col": 4,
       "type": "service",
       "label": "lib/escalacao/atendimento-manual.ts",
-      "sublabel": "pausarIaPorAtendimentoManual — pessoa respondeu por fora do CRM (pausa COM PRAZO)"
+      "sublabel": "pauseAiForManualCustomerService — pessoa respondeu por fora do CRM (pausa COM PRAZO)"
     },
     {
       "id": "avisoSuporteMotor",
@@ -678,7 +678,7 @@
       "id": "e2",
       "from": "cases",
       "to": "chamadosLib",
-      "label": "listarChamados · lerChamado"
+      "label": "listTickets · readTicket"
     },
     {
       "id": "e3",
@@ -1056,7 +1056,7 @@
       "id": "e65",
       "from": "atendimentoManual",
       "to": "conversas",
-      "label": "bot_silenced_until = agora + prazo da empresa (manual_reply_silence_minutes; padrão PRAZO_DO_SILENCIO_MS, 60 min; falha ao ler = 60), renovado a cada fala humana e NUNCA encurtando um silêncio maior, + last_handoff_reason — NÃO toca ai_authorized_at (a origem do lead é outro estado)"
+      "label": "bot_silenced_until = agora + prazo da empresa (manual_reply_silence_minutes; padrão SILENCE_DURATION_MS, 60 min; falha ao ler = 60), renovado a cada fala humana e NUNCA encurtando um silêncio maior, + last_handoff_reason — NÃO toca ai_authorized_at (a origem do lead é outro estado)"
     },
     {
       "id": "e66",
@@ -1502,7 +1502,7 @@
       "id": "e134",
       "from": "prazoConfig",
       "to": "atendimentoManual",
-      "label": "manual_reply_silence_minutes (5 min a 24 h; null = 60): quanto a IA fica calada depois de uma resposta pelo celular — lido a cada pausa por lerPrazoDoSilencioManualMinutos (diagnóstico de @gaberaldo-svg, #2005)"
+      "label": "manual_reply_silence_minutes (5 min a 24 h; null = 60): quanto a IA fica calada depois de uma resposta pelo celular — lido a cada pausa por readManualSilenceMinutes (diagnóstico de @gaberaldo-svg, #2005)"
     },
     {
       "from": "lembreteConfig",

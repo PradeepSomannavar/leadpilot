@@ -4,8 +4,8 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { donoDoFiltro, lerFiltrosDaLista } from "@/lib/kanban/filtros-da-lista";
+import { translate } from "@/lib/i18n/dicionario";
+import { filterOwner, readListFilters } from "@/lib/kanban/filtros-da-lista";
 import { createClient } from "@/lib/supabase/server";
 import type { Lead } from "@/lib/types/leads";
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // permission as opening the board. WRITES remain where they have always been, in the lead routes.
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const params = req.nextUrl.searchParams;
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const pageSize = requestedPageSize(params.get("per_page"));
   const offset = (page - 1) * pageSize;
 
-  const filterResult = lerFiltrosDaLista(params);
+  const filterResult = readListFilters(params);
   if (!filterResult.ok) {
     return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // that have ALREADY passed the filters.
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.owner) {
-    const owner = donoDoFiltro(filters.owner);
+    const owner = filterOwner(filters.owner);
     query =
       owner === "ninguem"
         ? query.is("owner_user_id", null).is("owner_agent_id", null)

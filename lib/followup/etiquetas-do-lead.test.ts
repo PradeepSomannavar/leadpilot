@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { etiquetasDoLead } from "./etiquetas-do-lead";
+import { leadLabels } from "./etiquetas-do-lead";
 
 describe("etiquetasDoLead", () => {
   it("junta a etiqueta do negócio com a do contato — a da campanha não some", () => {
-    expect(etiquetasDoLead(["vip"], ["dentista"])).toEqual(["vip", "dentista"]);
+    expect(leadLabels(["vip"], ["dentista"])).toEqual(["vip", "dentista"]);
   });
 
   it("não repete a mesma etiqueta nas duas caixas", () => {
-    expect(etiquetasDoLead(["dentista"], ["dentista"])).toEqual(["dentista"]);
+    expect(leadLabels(["dentista"], ["dentista"])).toEqual(["dentista"]);
   });
 
   it("card sem etiqueta e contato etiquetado pela campanha devolve a do contato", () => {
-    expect(etiquetasDoLead([], ["dentista"])).toEqual(["dentista"]);
+    expect(leadLabels([], ["dentista"])).toEqual(["dentista"]);
   });
 
   it("contato antigo sem `tags` não quebra nem inventa etiqueta", () => {
-    expect(etiquetasDoLead(["vip"], null)).toEqual(["vip"]);
-    expect(etiquetasDoLead(undefined, undefined)).toEqual([]);
-    expect(etiquetasDoLead(null, [])).toEqual([]);
+    expect(leadLabels(["vip"], null)).toEqual(["vip"]);
+    expect(leadLabels(undefined, undefined)).toEqual([]);
+    expect(leadLabels(null, [])).toEqual([]);
   });
 
   it("descarta vazio e o que não é texto em vez de propagar para a comparação", () => {
-    expect(etiquetasDoLead([""], ["dentista", null as unknown as string])).toEqual(["dentista"]);
+    expect(leadLabels([""], ["dentista", null as unknown as string])).toEqual(["dentista"]);
   });
 });

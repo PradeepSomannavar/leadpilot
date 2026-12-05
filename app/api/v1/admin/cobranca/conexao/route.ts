@@ -26,8 +26,8 @@ import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabula
 import { encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { estadoParaTela, gravarPelaTela, voltarAoAmbiente } from "@/lib/instalacao/config";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { screenState, saveFromScreen, revertToEnvironment } from "@/lib/instalacao/config";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     return platformAdminWriteFailure(err, requestId);
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
   const body = bodySchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
@@ -187,7 +187,7 @@ export async function POST(req: NextRequest) {
       ? { segredo: preparation.segredo, automatico: preparation, webhook: "automatico" as const }
       : { segredo: preparation.manual.segredo, automatico: null, webhook: { manual: preparation.manual } };
 
-  const previousLast4 = (await estadoParaTela(names.chave, true)).last4;
+  const previousLast4 = (await screenState(names.chave, true)).last4;
   // Read BEFORE saving: on publish, the old test key deletes the test-mode webhook.
   const previousMode = await providerMode(provider);
   const oldKey = await providerKey(provider);
@@ -201,13 +201,13 @@ export async function POST(req: NextRequest) {
   const completedWrites: Array<(typeof gravacoes)[number]> = [];
   for (const g of gravacoes) {
     const [configName, value, isSecret] = g;
-    const saved = await gravarPelaTela(configName, value, { ehSegredo: isSecret, ator: ctx.user.id });
+    const saved = await saveFromScreen(configName, value, { ehSegredo: isSecret, ator: ctx.user.id });
     if (!saved.ok) {
       logger.error("cobranca.conexao_nao_gravada", { chave: configName, motivo: saved.motivo });
       // A new key with the old secret would read webhooks from the wrong account: undo completed writes.
       let restored = true;
       for (const [n, , secret, before] of completedWrites) {
-        const rollback = before === null ? await voltarAoAmbiente(n) : await gravarPelaTela(n, before, { ehSegredo: secret, ator: ctx.user.id });
+        const rollback = before === null ? await revertToEnvironment(n) : await saveFromScreen(n, before, { ehSegredo: secret, ator: ctx.user.id });
         if (!rollback.ok) {
           restored = false;
           logger.error("cobranca.conexao_nao_restaurada", { chave: n, motivo: rollback.motivo });

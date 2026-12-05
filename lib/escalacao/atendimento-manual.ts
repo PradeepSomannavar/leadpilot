@@ -6,21 +6,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
-import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
+import { MAX_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
 
 
-export const PRAZO_PADRAO_DO_SILENCIO_MINUTOS = 60;
+export const DEFAULT_SILENCE_DURATION_MINUTES = 60;
 
 
-export const PRAZO_DO_SILENCIO_MS = PRAZO_PADRAO_DO_SILENCIO_MINUTOS * 60 * 1000;
+export const SILENCE_DURATION_MS = DEFAULT_SILENCE_DURATION_MINUTES * 60 * 1000;
 
 
-export function lerPrazoDoSilencioManualMinutos(settings: unknown): number {
+export function readManualSilenceMinutes(settings: unknown): number {
   const routing = (settings as { routing?: unknown } | null)?.routing;
   const value = (routing as { manual_reply_silence_minutes?: unknown } | null)
     ?.manual_reply_silence_minutes;
-  if (typeof value !== "number" || !Number.isFinite(value)) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
-  if (value < PRAZO_MIN_MINUTOS || value > PRAZO_MAX_MINUTOS) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SILENCE_DURATION_MINUTES;
+  if (value < MIN_DEADLINE_MINUTES || value > MAX_DEADLINE_MINUTES) return DEFAULT_SILENCE_DURATION_MINUTES;
   return Math.floor(value);
 }
 
@@ -43,26 +43,26 @@ async function deadlineOfSilenceFromCompanyMs(
         organization_id: organizationId,
         detail: error.message.slice(0, 160),
       });
-      return PRAZO_DO_SILENCIO_MS;
+      return SILENCE_DURATION_MS;
     }
     const settings = (data as { settings?: unknown } | null)?.settings;
-    return lerPrazoDoSilencioManualMinutos(settings) * 60 * 1000;
+    return readManualSilenceMinutes(settings) * 60 * 1000;
   } catch (err) {
     logger.warn("[atendimento-manual] leitura do ajuste do prazo lançou — vale o padrão de 60 min", {
       organization_id: organizationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "erro",
     });
-    return PRAZO_DO_SILENCIO_MS;
+    return SILENCE_DURATION_MS;
   }
 }
 
 
-export const MOTIVO_ATENDIMENTO_MANUAL = "Manual support through the channel (reply outside the CRM)";
+export const MANUAL_CUSTOMER_SERVICE_REASON = "Manual support through the channel (reply outside the CRM)";
 
 
-export const MOTIVO_COMANDO_OFF = "#off command sent from the phone";
+export const CONTROL_OFF_REASON = "#off command sent from the phone";
 
-export interface PausaPorAtendimentoManualInput {
+export interface PauseForManualCustomerServiceInput {
   organizationId: string;
   conversationId: string;
 
@@ -74,11 +74,11 @@ export interface PausaPorAtendimentoManualInput {
 
   agora?: Date;
 
-  avisar?: (failure: FalhaDaPausa) => void | Promise<void>;
+  avisar?: (failure: PauseFailure) => void | Promise<void>;
 }
 
 
-export type MotivoDaPausaNaoGravada =
+export type UnsavedPauseReason =
 
   | "conversa_inexistente"
   /** A linha existe, mas a escrita não é visível — nem depois da repetição. */
@@ -91,9 +91,9 @@ export type MotivoDaPausaNaoGravada =
   | "erro_inesperado";
 
 
-export type ResultadoDaPausa =
+export type PauseResult =
   | { pausada: true; gravada: boolean }
-  | { pausada: false; motivo: MotivoDaPausaNaoGravada; detalhe?: string };
+  | { pausada: false; motivo: UnsavedPauseReason; detalhe?: string };
 
 type ConversationRead =
   | { estado: "ok"; botSilencedUntil: string | null }
@@ -134,7 +134,7 @@ type PauseWrite =
 
 async function writePause(
   admin: SupabaseClient,
-  input: PausaPorAtendimentoManualInput,
+  input: PauseForManualCustomerServiceInput,
   recorded: string,
   motivo: string,
   now: Date,
@@ -167,12 +167,12 @@ function instantOfSilence(valueLocal: string | null): number {
 }
 
 
-export async function pausarIaPorAtendimentoManualDetalhado(
+export async function pauseAiForManualCustomerServiceDetailed(
   admin: SupabaseClient,
-  input: PausaPorAtendimentoManualInput,
-): Promise<ResultadoDaPausa> {
+  input: PauseForManualCustomerServiceInput,
+): Promise<PauseResult> {
   const nowLocal = input.agora ?? new Date();
-  const motivo = input.motivo ?? MOTIVO_ATENDIMENTO_MANUAL;
+  const motivo = input.motivo ?? MANUAL_CUSTOMER_SERVICE_REASON;
 
   try {
 
@@ -304,11 +304,11 @@ export async function pausarIaPorAtendimentoManualDetalhado(
 }
 
 
-export async function pausarIaPorAtendimentoManual(
+export async function pauseAiForManualCustomerService(
   admin: SupabaseClient,
-  input: PausaPorAtendimentoManualInput,
+  input: PauseForManualCustomerServiceInput,
 ): Promise<boolean> {
-  const result = await pausarIaPorAtendimentoManualDetalhado(admin, input);
+  const result = await pauseAiForManualCustomerServiceDetailed(admin, input);
   if (result.pausada) return result.gravada;
 
   logger.error(
@@ -347,33 +347,33 @@ export async function pausarIaPorAtendimentoManual(
 }
 
 
-export interface FalhaDaPausa {
+export interface PauseFailure {
   organizationId: string;
   conversationId: string;
   canal?: string;
-  motivo: MotivoDaPausaNaoGravada;
+  motivo: UnsavedPauseReason;
   detalhe?: string;
 }
 
 
-export function motivoDaPausaNaoGravada(
-  resultLocal: ResultadoDaPausa,
-): MotivoDaPausaNaoGravada | null {
+export function unsavedPauseReason(
+  resultLocal: PauseResult,
+): UnsavedPauseReason | null {
   return resultLocal.pausada ? null : resultLocal.motivo;
 }
 
 
-export async function pausarIaDuravelmenteDetalhado(
+export async function pauseAiDurablyDetailed(
   admin: SupabaseClient,
-  input: Omit<PausaPorAtendimentoManualInput, "duravel">,
-): Promise<ResultadoDaPausa> {
-  return pausarIaPorAtendimentoManualDetalhado(admin, { ...input, duravel: true });
+  input: Omit<PauseForManualCustomerServiceInput, "duravel">,
+): Promise<PauseResult> {
+  return pauseAiForManualCustomerServiceDetailed(admin, { ...input, duravel: true });
 }
 
 
-export async function pausarIaDuravelmente(
+export async function pauseAiDurably(
   admin: SupabaseClient,
-  input: Omit<PausaPorAtendimentoManualInput, "duravel">,
+  input: Omit<PauseForManualCustomerServiceInput, "duravel">,
 ): Promise<boolean> {
-  return pausarIaPorAtendimentoManual(admin, { ...input, duravel: true });
+  return pauseAiForManualCustomerService(admin, { ...input, duravel: true });
 }

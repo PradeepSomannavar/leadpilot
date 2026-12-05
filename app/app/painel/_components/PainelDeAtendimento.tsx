@@ -9,12 +9,12 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { apiClient } from "@/lib/api/client";
 import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
-import { automaticoNoComando, consultasDoPainel, haQuantoTempo, montarColunas, type ConversaDoPainel } from "@/lib/inbox/painel-de-atendimento";
+import { automationInControl, dashboardQueries, howLongAgo, buildColumns, type DashboardConversation } from "@/lib/inbox/painel-de-atendimento";
 import { Robot } from "@/lib/ui/icons";
 
-interface Conversa extends ConversaDoPainel {
+interface Conversa extends DashboardConversation {
   last_message_preview: string | null;
-  contacts?: (NameableContact & NonNullable<ConversaDoPainel["contacts"]>) | null;
+  contacts?: (NameableContact & NonNullable<DashboardConversation["contacts"]>) | null;
 }
 
 interface RespostaDaLista {
@@ -65,7 +65,7 @@ function Coluna<C extends Conversa>({
                 </span>
               </div>
               <p className="mt-1 line-clamp-2 text-xs text-text-muted">
-                {automaticoNoComando(c, automaticoDaOrg) && <Robot className="mr-1 inline h-3 w-3" aria-label={rotuloIA} />}
+                {automationInControl(c, automaticoDaOrg) && <Robot className="mr-1 inline h-3 w-3" aria-label={rotuloIA} />}
                 {c.last_message_preview ?? ""}
               </p>
             </Link>
@@ -85,7 +85,7 @@ export function PainelDeAtendimento() {
 
   const { data: automaticoDaOrg } = useAutomaticoAtivo();
   const fuso = activeOrg?.timezone;
-  const consultas = consultasDoPainel({ numero, automaticoDaOrg, fuso });
+  const consultas = dashboardQueries({ numero, automaticoDaOrg, fuso });
 
   const abertas = useQuery({
     queryKey: ["painel-de-atendimento", consultas.abertas],
@@ -113,13 +113,13 @@ export function PainelDeAtendimento() {
   });
 
   const colunas = useMemo(
-    () => montarColunas([...(abertas.data?.data ?? []), ...(fila.data?.data ?? []), ...(encerradas.data?.data ?? [])], fuso),
+    () => buildColumns([...(abertas.data?.data ?? []), ...(fila.data?.data ?? []), ...(encerradas.data?.data ?? [])], fuso),
     [abertas.data, fila.data, encerradas.data, fuso],
   );
   const casosAbertos = casos.data?.data?.open_count ?? 0;
   const rotulo = (c: Conversa) => contactLabel(c.contacts, t);
   const rotuloIA = t("Automatic responding");
-  const haTempo = (iso: string) => t("{tempo} ago").replace("{tempo}", haQuantoTempo(iso));
+  const haTempo = (iso: string) => t("{tempo} ago").replace("{tempo}", howLongAgo(iso));
   // Cada consulta devolve no máximo 100: se há mais, a coluna não é a lista inteira.
   const truncado = [abertas, fila, encerradas].some((lista) => lista.data?.meta?.has_more === true);
 
@@ -169,7 +169,7 @@ export function PainelDeAtendimento() {
           rotulo={rotulo}
           automaticoDaOrg={automaticoDaOrg}
           rotuloIA={rotuloIA}
-          tempo={(c) => t("waiting for {tempo}").replace("{tempo}", haQuantoTempo(c.esperandoDesde))}
+          tempo={(c) => t("waiting for {tempo}").replace("{tempo}", howLongAgo(c.esperandoDesde))}
         />
         <Coluna
           titulo={t("In progress")}

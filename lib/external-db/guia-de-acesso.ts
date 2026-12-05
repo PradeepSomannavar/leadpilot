@@ -1,8 +1,8 @@
 
-export const SQL_MYSQL_CRIAR_USUARIO =
+export const SQL_MYSQL_CREATE_USER =
   "CREATE USER 'crm_leitura'@'%' IDENTIFIED BY 'TROQUE_POR_UMA_SENHA_FORTE';";
 
-export const SQL_MYSQL_CRIAR_E_LIBERAR_VIEW = [
+export const SQL_MYSQL_CREATE_AND_GRANT_VIEW = [
   "CREATE VIEW NOME_DO_BANCO.vitrine_do_assistente AS",
   "  SELECT id, nome, preco",
   "  FROM DATABASE_NAME.PRODUCTS_TABLE",

@@ -1,19 +1,19 @@
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export interface AvisoDeTrocaDeEmailOpcoes {
+export interface EmailChangeNoticeOptions {
   marca: OutputBranding;
   data: string;
   idioma: Idioma;
 }
 
-export function buildAvisoDeTrocaDeEmail(opts: AvisoDeTrocaDeEmailOpcoes): {
+export function buildEmailChangeNotice(opts: EmailChangeNoticeOptions): {
   subject: string;
   html: string;
   text: string;
 } {
-  const t = (textLocal: string) => traduzir(textLocal, opts.idioma);
+  const t = (textLocal: string) => translate(textLocal, opts.idioma);
   const subject = t("Your account's login email was changed");
   const when = t("Your account's login email was changed by the platform administrator on {data}.")
     .replace("{data}", opts.data);

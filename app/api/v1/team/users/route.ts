@@ -20,7 +20,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createTeamUserSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org: activeOrg } = authz;
-  const t = (text: string) => traduzir(text, authUser.idioma);
+  const t = (text: string) => translate(text, authUser.idioma);
 
   if (!isServiceRoleConfigured()) {
     return fail("internal_error", t("Service unavailable right now."), 503, { requestId });

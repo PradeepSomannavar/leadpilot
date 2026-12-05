@@ -18,8 +18,8 @@ import {
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -77,8 +77,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg, user } = authz;
-  const idioma = normalizarIdioma(user.locale);
-  const t = (text: string) => traduzir(text, idioma);
+  const idioma = normalizeLanguage(user.locale);
+  const t = (text: string) => translate(text, idioma);
 
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
@@ -166,7 +166,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg, user } = authz;
 
   let body: unknown;

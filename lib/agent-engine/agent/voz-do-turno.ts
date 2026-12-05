@@ -3,7 +3,7 @@ import type pg from 'pg';
 
 import { resolveOrgLlmConfig, type LlmEdgeConfig } from '../edge/llm/credentials';
 import { applyBudget, LlmBudgetExceededError, type CallTrace } from '../edge/llm/run-model-call';
-import { chaveDeOrcamentoDaInstalacao } from '@/lib/instalacao/comportamento';
+import { installationBudgetKey } from '@/lib/instalacao/comportamento';
 import { logger } from '@/lib/logger';
 import type { ChannelCapabilities } from '@/lib/channels/types';
 import { voiceFormatForChannel, type VoiceFormat } from '@/lib/ai/voz/formato';
@@ -130,7 +130,7 @@ export async function resolveTurnVoice(
       orcamentoDaConfig: elevenlabs.orcamento,
       orcamentoIndisponivelPorque: elevenlabs.orcamentoIndisponivelPorque,
 
-      chave: chaveDeOrcamentoDaInstalacao(input.cfg.budgetEnforcement ?? 'on'),
+      chave: installationBudgetKey(input.cfg.budgetEnforcement ?? 'on'),
 
       origemDaChave: elevenlabs.origemDaChave,
       purpose: 'sintese_de_voz',

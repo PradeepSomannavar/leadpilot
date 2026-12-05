@@ -5,11 +5,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { ApiError } from "@/lib/api/types";
 import {
-  arquivarEtapa,
-  atualizarEtapa,
-  criarEtapa,
-  lerFunil,
-  corpo as corpoDoFunil,
+  archiveStage,
+  updateStage,
+  createStage,
+  readPipeline,
+  body as corpoDoFunil,
 } from "@/lib/leads/stage-operations";
 import {
   criarEntradaAutomatica,
@@ -59,7 +59,7 @@ export const crmListStages: McpToolDefinition<typeof listStagesShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const stages = await lerFunil(ctx.supabase, ctx.organizationId, input.pipeline_id);
+    const stages = await readPipeline(ctx.supabase, ctx.organizationId, input.pipeline_id);
     if (!stages) {
       throw new ApiError(404, "not_found", undefined, ctx.requestId, "Pipeline not found.");
     }
@@ -81,7 +81,7 @@ export const crmCreateStage: McpToolDefinition<typeof createStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { stageId, funil: pipeline } = await criarEtapa(deps(ctx), {
+    const { stageId, funil: pipeline } = await createStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       nome: input.name,
     });
@@ -112,7 +112,7 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const request: Parameters<typeof atualizarEtapa>[1]["pedido"] = {};
+    const request: Parameters<typeof updateStage>[1]["pedido"] = {};
     if (input.name !== undefined) request.name = input.name;
     if (input.is_won !== undefined) request.is_won = input.is_won;
     if (input.is_lost !== undefined) request.is_lost = input.is_lost;
@@ -130,7 +130,7 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
         "Say what to change in the stage: the name, the order, the cooling window or its role in the deal's outcome.",
       );
     }
-    const { funil: pipeline } = await atualizarEtapa(deps(ctx), {
+    const { funil: pipeline } = await updateStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
       pedido: request,
@@ -155,7 +155,7 @@ export const crmArchiveStage: McpToolDefinition<typeof archiveStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { funil: pipeline, negociosMovidos: dealsMoved } = await arquivarEtapa(deps(ctx), {
+    const { funil: pipeline, negociosMovidos: dealsMoved } = await archiveStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
       destinoId: input.move_leads_to_stage_id,

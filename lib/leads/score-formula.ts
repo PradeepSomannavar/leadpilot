@@ -4,7 +4,7 @@ import { resolveBand, type ScoreBand } from "@/lib/kanban/score-band";
 
 
 
-export interface SinaisDoLead {
+export interface LeadSignals {
   commitments: string[];
   objections: string[];
 
@@ -20,7 +20,7 @@ export interface SinaisDoLead {
 }
 
 
-export interface FatorDoScore {
+export interface ScoreFactor {
 
   pontos: number;
   frase: string;
@@ -31,14 +31,14 @@ export interface FatorDoScore {
 
 export const FORMULA_V = 1;
 
-export interface ScoreCalculado {
+export interface CalculatedScore {
 
   score: number | null;
   reason: string;
 
   evidence: {
     formula_v?: number;
-    factors?: FatorDoScore[];
+    factors?: ScoreFactor[];
   };
   band: ScoreBand | null;
 
@@ -83,7 +83,7 @@ function plural(n: number, singular: string, plural_: string): string {
 }
 
 
-export function calculaScore(signals: SinaisDoLead): ScoreCalculado {
+export function calculateScore(signals: LeadSignals): CalculatedScore {
 
 
   if (signals.status !== "open") {
@@ -107,7 +107,7 @@ export function calculaScore(signals: SinaisDoLead): ScoreCalculado {
   }
 
   const anchor = { kind: "checkpoint" as const, id: signals.checkpointId };
-  const factors: FatorDoScore[] = [];
+  const factors: ScoreFactor[] = [];
   const nComp = Math.min(commitments.length, LIMIT_COMMITMENTS);
   if (nComp > 0) {
     factors.push({
@@ -175,6 +175,6 @@ export function calculaScore(signals: SinaisDoLead): ScoreCalculado {
   };
 }
 
-function writeInstallment(f: FatorDoScore): string {
+function writeInstallment(f: ScoreFactor): string {
   return `${f.pontos > 0 ? "+" : "−"}${Math.abs(f.pontos)} ${f.frase}`;
 }

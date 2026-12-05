@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
-import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
+import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 
 import { pendingDerivableMedia } from '../edge/crm/midia-derivavel';
 import type { Logger } from '../obs/logger';
@@ -116,7 +116,7 @@ export async function waitForDerivableMedia(
     });
 
 
-    acordarLacoDeEventLog();
+    wakeEventLogLoop();
     await sleepLocal(Math.min(interval, remaining));
   }
 }

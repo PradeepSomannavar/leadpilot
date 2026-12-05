@@ -1,25 +1,25 @@
 import { z } from "zod";
 
-import { AGENT_OWNER_PREFIX, type LeadFilters, marcadoresDoFiltro } from "@/lib/kanban/filters";
+import { AGENT_OWNER_PREFIX, type LeadFilters, filterMarkers } from "@/lib/kanban/filters";
 
 
 
-export interface FiltrosDaLista {
+export interface ListFilters {
   owner?: string;
 
   status?: "open" | "won" | "lost";
 }
 
 
-export function filtrosDaLista(f: LeadFilters): FiltrosDaLista {
-  const out: FiltrosDaLista = {};
+export function listFilters(f: LeadFilters): ListFilters {
+  const out: ListFilters = {};
   if (f.owner && f.owner !== "any") out.owner = f.owner;
   if (f.status && f.status !== "all") out.status = f.status;
   return out;
 }
 
 
-export function paramsDosFiltrosDaLista(f: FiltrosDaLista): string {
+export function listFilterParams(f: ListFilters): string {
   const p = new URLSearchParams();
   if (f.owner) p.set("owner", f.owner);
   if (f.status) p.set("status", f.status);
@@ -27,13 +27,13 @@ export function paramsDosFiltrosDaLista(f: FiltrosDaLista): string {
 }
 
 
-export type FiltroForaDaLista = "busca" | "etiqueta" | "atrasados" | "motivo" | "categoria";
+export type OffListFilter = "busca" | "etiqueta" | "atrasados" | "motivo" | "categoria";
 
 
-export function filtrosForaDaLista(f: LeadFilters): FiltroForaDaLista[] {
-  const outside: FiltroForaDaLista[] = [];
+export function offListFilters(f: LeadFilters): OffListFilter[] {
+  const outside: OffListFilter[] = [];
   if (f.search?.trim()) outside.push("busca");
-  if (marcadoresDoFiltro(f.tag).length > 0) outside.push("etiqueta");
+  if (filterMarkers(f.tag).length > 0) outside.push("etiqueta");
   if (f.overdueOnly) outside.push("atrasados");
   if (f.lostReason) outside.push("motivo");
   if (f.lostCategory) outside.push("categoria");
@@ -41,11 +41,11 @@ export function filtrosForaDaLista(f: LeadFilters): FiltroForaDaLista[] {
 }
 
 
-export type DonoDoFiltro =
+export type FilterOwner =
   | { coluna: "owner_user_id" | "owner_agent_id"; id: string }
   | "ninguem";
 
-export function donoDoFiltro(owner: string): DonoDoFiltro {
+export function filterOwner(owner: string): FilterOwner {
   if (owner === "unassigned") return "ninguem";
   if (owner.startsWith(AGENT_OWNER_PREFIX)) {
     return { coluna: "owner_agent_id", id: owner.slice(AGENT_OWNER_PREFIX.length) };
@@ -56,10 +56,10 @@ export function donoDoFiltro(owner: string): DonoDoFiltro {
 const uuid = z.string().uuid();
 
 
-export function lerFiltrosDaLista(
+export function readListFilters(
   sp: URLSearchParams,
-): { ok: true; filtros: FiltrosDaLista } | { ok: false; campo: "owner" | "status" } {
-  const filters: FiltrosDaLista = {};
+): { ok: true; filtros: ListFilters } | { ok: false; campo: "owner" | "status" } {
+  const filters: ListFilters = {};
 
   const owner = sp.get("owner")?.trim();
   if (owner && owner !== "any") {

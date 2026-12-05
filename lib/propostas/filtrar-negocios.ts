@@ -1,6 +1,6 @@
 
 import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
 export interface NegocioBuscavel {
@@ -10,13 +10,13 @@ export interface NegocioBuscavel {
 
 
 export function filtrarNegocios<T extends NegocioBuscavel>(deals: T[], search: string): T[] {
-  const term = termoSemAcento(search.trim());
+  const term = termWithoutAccents(search.trim());
   if (!term) return deals;
   return deals.filter(
     (deal) =>
-      termoSemAcento(deal.title ?? "").includes(term) ||
+      termWithoutAccents(deal.title ?? "").includes(term) ||
 
-      termoSemAcento(contactLabel(deal.contact)).includes(term) ||
+      termWithoutAccents(contactLabel(deal.contact)).includes(term) ||
       (deal.contact?.phone_number ?? "").toLowerCase().includes(term),
   );
 }

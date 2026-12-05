@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({ toast: { success: success, error: error } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { FraseDoAviso } from "@/app/app/ai/agents/[id]/_components/FraseDoAviso";
-import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { NOTICE_PHRASE_CAP } from "@/lib/escalacao/frase-do-aviso-configurada";
 
 const AGENT = "agente-1";
 
@@ -60,7 +60,7 @@ describe("handoff notice phrase card", () => {
 
   it("does not submit a phrase above the limit", async () => {
     render(<FraseDoAviso agentId={AGENT} />);
-    fireEvent.change(field(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
+    fireEvent.change(field(), { target: { value: "x".repeat(NOTICE_PHRASE_CAP + 1) } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalled();

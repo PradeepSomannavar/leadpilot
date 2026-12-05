@@ -9,19 +9,19 @@ import {
   type FlowNode,
 } from "./graph-schema";
 import {
-  FRASE_DE_OUTROS_CASOS,
-  RAMOS_RESERVADOS_EM_FRASE,
-  fraseDaClasse,
-  fraseDaRegraNomeada,
-  fraseDaRegraSemNome,
-  fraseDoRamo,
-  type NomesDeValor,
+  OTHER_CASES_PHRASE,
+  RESERVED_BRANCH_PHRASES,
+  classPhrase,
+  namedRulePhrase,
+  unnamedRulePhrase,
+  branchPhrase,
+  type ValueNames,
 } from "./vocabulario";
 
 
 
 
-export function duracaoLegivel(ms: number): string {
+export function readableDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "undefined time";
   const minutes = Math.round(ms / 60_000);
   if (minutes < 1) return "less than a minute";
@@ -39,10 +39,10 @@ export function duracaoLegivel(ms: number): string {
 
 
 
-export type TomDoStatus = "neutral" | "success" | "warning" | "error" | "info";
+export type StatusTone = "neutral" | "success" | "warning" | "error" | "info";
 
 
-const STATUS: Record<string, { rotulo: string; tom: TomDoStatus }> = {
+const STATUS: Record<string, { rotulo: string; tom: StatusTone }> = {
   active: { rotulo: "Active", tom: "success" },
   waiting_reply: { rotulo: "Waiting for reply", tom: "info" },
   dormente: { rotulo: "Waiting for the follow-up date", tom: "info" },
@@ -61,18 +61,18 @@ const STATUS: Record<string, { rotulo: string; tom: TomDoStatus }> = {
   "não disparada": { rotulo: "Not triggered", tom: "warning" },
 };
 
-export function rotuloDoStatus(status: string, t: (text: string) => string = (textLocal) => textLocal): string {
+export function statusLabel(status: string, t: (text: string) => string = (textLocal) => textLocal): string {
   return t(STATUS[status]?.rotulo ?? status);
 }
 
-export function tomDoStatus(status: string): TomDoStatus {
+export function statusTone(status: string): StatusTone {
   return STATUS[status]?.tom ?? "neutral";
 }
 
 
 
 
-export interface NoDoDossie {
+export interface DossierNode {
   id: string;
   tipo: FlowNode["type"];
 
@@ -109,11 +109,11 @@ const OUTCOME: Record<string, string> = {
 };
 
 
-export function tipoDoNo(typeLocal: FlowNode["type"]): string {
+export function nodeType(typeLocal: FlowNode["type"]): string {
   return TYPE_OF_IN[typeLocal] ?? "Step";
 }
 
-export function resumoDoNo(node: FlowNode): NoDoDossie {
+export function nodeSummary(node: FlowNode): DossierNode {
   const base = { id: node.id, tipo: node.type, rotulo: node.label };
   switch (node.type) {
     case "trigger":
@@ -123,8 +123,8 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         ...base,
         resumo:
           node.config.mode === "fixed"
-            ? `waits ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
-            : `adaptive wait, between ${duracaoLegivel(node.config.min_ms)} and ${duracaoLegivel(node.config.max_ms)}`,
+            ? `waits ${readableDuration(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
+            : `adaptive wait, between ${readableDuration(node.config.min_ms)} and ${readableDuration(node.config.max_ms)}`,
       };
     case "condition":
       return {
@@ -179,39 +179,39 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
 }
 
 
-export function rotuloDaAresta(edge: FlowEdge, origin?: FlowNode, names: NomesDeValor = {}): string {
+export function edgeLabel(edge: FlowEdge, origin?: FlowNode, names: ValueNames = {}): string {
   const c = edge.condition;
   if (c.type === "always") {
 
 
     return origin !== undefined && nodeBranches(origin).length > 1
-      ? FRASE_DE_OUTROS_CASOS
-      : RAMOS_RESERVADOS_EM_FRASE[FALLBACK_BRANCH_ID];
+      ? OTHER_CASES_PHRASE
+      : RESERVED_BRANCH_PHRASES[FALLBACK_BRANCH_ID];
   }
   if (c.type === "cond_result") {
-    return RAMOS_RESERVADOS_EM_FRASE[c.value ? CONDITION_TRUE_BRANCH_ID : CONDITION_FALSE_BRANCH_ID];
+    return RESERVED_BRANCH_PHRASES[c.value ? CONDITION_TRUE_BRANCH_ID : CONDITION_FALSE_BRANCH_ID];
   }
 
   if (c.type === "class_match") {
     return c.value === NO_REPLY_BRANCH_ID
-      ? RAMOS_RESERVADOS_EM_FRASE[NO_REPLY_BRANCH_ID]
-      : fraseDaClasse(c.value);
+      ? RESERVED_BRANCH_PHRASES[NO_REPLY_BRANCH_ID]
+      : classPhrase(c.value);
   }
 
 
 
-  return fraseDoRamo(c.branch_id) ?? phraseOfBranchDeclared(origin, c.branch_id, names);
+  return branchPhrase(c.branch_id) ?? phraseOfBranchDeclared(origin, c.branch_id, names);
 }
 
 const BRANCH_WITHOUT_NAME = "through an unnamed path";
 
 
-function phraseOfBranchDeclared(originLocal: FlowNode | undefined, branchId: string, namesLocal: NomesDeValor): string {
+function phraseOfBranchDeclared(originLocal: FlowNode | undefined, branchId: string, namesLocal: ValueNames): string {
   if (!originLocal) return BRANCH_WITHOUT_NAME;
 
   if (originLocal.type === "ai_classify") {
     const label = originLocal.config.branches?.find((b) => b.id === branchId)?.label;
-    return label ? fraseDaClasse(label) : BRANCH_WITHOUT_NAME;
+    return label ? classPhrase(label) : BRANCH_WITHOUT_NAME;
   }
 
   if (originLocal.type === "match_reply") {
@@ -225,15 +225,15 @@ function phraseOfBranchDeclared(originLocal: FlowNode | undefined, branchId: str
 
 
     return check.label
-      ? fraseDaRegraNomeada(check.label)
-      : fraseDaRegraSemNome(check.field, check.op, check.value, namesLocal);
+      ? namedRulePhrase(check.label)
+      : unnamedRulePhrase(check.field, check.op, check.value, namesLocal);
   }
 
   return BRANCH_WITHOUT_NAME;
 }
 
 
-export function refDoNo(nodeId: string | null, nodes: Record<string, NoDoDossie>): string {
+export function refDoNo(nodeId: string | null, nodes: Record<string, DossierNode>): string {
   if (!nodeId) return "no associated step";
   const no = nodes[nodeId];
 
@@ -242,7 +242,7 @@ export function refDoNo(nodeId: string | null, nodes: Record<string, NoDoDossie>
 
 // Os eventos
 
-export interface EventoDeEnrollment {
+export interface EnrollmentEvent {
   id: string;
   node_id: string | null;
   event_type: string;
@@ -250,7 +250,7 @@ export interface EventoDeEnrollment {
   created_at: string;
 }
 
-export interface EventoLegivel {
+export interface ReadableEvent {
   /** O QUE aconteceu. */
   titulo: string;
 
@@ -279,11 +279,11 @@ function whenReadable(iso: unknown, language: string): string | null {
 }
 
 
-export function descreveEvento(
-  event: EventoDeEnrollment,
-  nodesLocal: Record<string, NoDoDossie>,
+export function describeEvent(
+  event: EnrollmentEvent,
+  nodesLocal: Record<string, DossierNode>,
   languageLocal: string,
-): EventoLegivel {
+): ReadableEvent {
 
 
   const where = refDoNo(event.node_id, nodesLocal);

@@ -3,7 +3,7 @@
 /** Calendar-day counting for the stored due_at deadline. */
 import type { AdminLgpdStatus } from "@/hooks/useAdminLGPDRequests";
 
-import { diasDeAtraso, horasAteOFimDoPrazo } from "./sla";
+import { daysOverdue, hoursUntilDeadline } from "./sla";
 
 
 const TERMINAL: ReadonlySet<AdminLgpdStatus> = new Set<AdminLgpdStatus>(["completed", "failed"]);
@@ -12,14 +12,14 @@ const TERMINAL: ReadonlySet<AdminLgpdStatus> = new Set<AdminLgpdStatus>(["comple
 const withoutTranslate = (text: string) => text;
 
 
-export function contagemDoPrazo(
+export function deadlineCount(
   dueAt: string | null,
   status: AdminLgpdStatus,
   t: (text: string) => string = withoutTranslate,
   now: Date = new Date(),
 ): string {
   if (TERMINAL.has(status)) return "—";
-  const hours = horasAteOFimDoPrazo(dueAt, now);
+  const hours = hoursUntilDeadline(dueAt, now);
   if (hours === null) return "—";
 
 
@@ -31,7 +31,7 @@ export function contagemDoPrazo(
 
 
 
-  if (diasDeAtraso(dueAt, now) > 0) {
+  if (daysOverdue(dueAt, now) > 0) {
 
 
 
@@ -45,16 +45,16 @@ export function contagemDoPrazo(
 }
 
 
-export function distanciaDoPrazo(
+export function distanceToDeadline(
   dueAt: string | null,
   t: (text: string) => string = withoutTranslate,
   now: Date = new Date(),
 ): { label: string; urgent: boolean } {
   if (!dueAt) return { label: "—", urgent: false };
-  const hours = horasAteOFimDoPrazo(dueAt, now);
+  const hours = hoursUntilDeadline(dueAt, now);
   if (hours === null) return { label: dueAt, urgent: false };
 
-  if (diasDeAtraso(dueAt, now) > 0) {
+  if (daysOverdue(dueAt, now) > 0) {
     const hoursOfDelay = -hours;
     return {
       label:

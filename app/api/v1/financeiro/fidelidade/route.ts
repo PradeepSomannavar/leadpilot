@@ -8,7 +8,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   // #1907 — `loyalty_ledger` is a table of the `financeiro` module: without it installed the
   // route doesn't exist (404), same shape as the tab routes.
-  if (!(await moduloLigado(createAdminClient(), "financeiro"))) {
+  if (!(await isModuleEnabled(createAdminClient(), "financeiro"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   // #1907 — `loyalty_ledger` is a table of the `financeiro` module: without it installed the
   // route doesn't exist (404), same shape as the tab routes.
-  if (!(await moduloLigado(createAdminClient(), "financeiro"))) {
+  if (!(await isModuleEnabled(createAdminClient(), "financeiro"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
   const supportDenied = await requireSupportWrite();

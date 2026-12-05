@@ -3,7 +3,7 @@ import type pg from "pg";
 import { buildLeadActivityRow, type ActivityEvidence } from "@/lib/leads/activity-emitter";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
-import { podeOperarNoFunil } from "@/lib/leads/escopo-de-funil";
+import { canOperateInPipeline } from "@/lib/leads/escopo-de-funil";
 
 export interface AgentActivityInput {
   pool: pg.Pool;
@@ -72,7 +72,7 @@ export async function emitAgentActivityForContact(
 
 
           r.organization_id === organizationId &&
-          podeOperarNoFunil(input.escopoDoNegocioEscolhido, r.pipeline_id).permitido,
+          canOperateInPipeline(input.escopoDoNegocioEscolhido, r.pipeline_id).permitido,
       )
     : undefined;
   const target = chosen

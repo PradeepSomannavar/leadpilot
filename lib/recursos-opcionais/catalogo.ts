@@ -1,5 +1,5 @@
 import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
-import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, MODULOS_SO_DA_INSTALACAO, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, INSTALLATION_ONLY_MODULES, type OptionalModule } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
@@ -15,7 +15,7 @@ export type EstadoDoRecurso = "ligado" | "desligado" | "varia" | "nao_verificado
 export type QuemDecide = "dono_do_servidor" | "admin" | "manager";
 
 export interface FontesDeEstado {
-  modulos: readonly ModuloOpcional[] | null;
+  modulos: readonly OptionalModule[] | null;
   settings: Record<string, unknown> | null;
   servidor: Readonly<Record<string, boolean | null>>;
   telefonia: boolean | null;
@@ -29,7 +29,7 @@ export interface RecursoOpcional {
   padrao: "ligado" | "desligado" | "varia";
   quemDecide: QuemDecide;
   href: string | null;
-  modulo?: ModuloOpcional;
+  modulo?: OptionalModule;
   capacidade?: CapacidadeDaOrganizacao;
   comoLigar?: string;
   ler?: (f: FontesDeEstado) => EstadoDoRecurso;
@@ -53,7 +53,7 @@ function byServer(id: string) {
   };
 }
 
-const TEXT_OF_MODULE: Record<ModuloOpcional, { nome: string; oQueFaz: string }> = {
+const TEXT_OF_MODULE: Record<OptionalModule, { nome: string; oQueFaz: string }> = {
   banco_externo: {
     nome: "External database",
     oQueFaz: "The agent queries the database of another system the company uses, like an ERP or another CRM.",
@@ -156,18 +156,18 @@ const TEXT_OF_MODULE: Record<ModuloOpcional, { nome: string; oQueFaz: string }> 
   },
 };
 
-export function portaDoModuloNaEmpresa(module: ModuloOpcional): { href: string; minRole?: Role } | null {
+export function portaDoModuloNaEmpresa(module: OptionalModule): { href: string; minRole?: Role } | null {
   const entry = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.modulo === module);
   return entry ? { href: entry.href, minRole: entry.minRole } : null;
 }
 
-const byFlag = (moduleLocal: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(moduleLocal);
+const byFlag = (moduleLocal: OptionalModule) => (OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(moduleLocal);
 
-function moduleHasRow(moduleLocal2: ModuloOpcional): boolean {
+function moduleHasRow(moduleLocal2: OptionalModule): boolean {
   return byFlag(moduleLocal2) || moduloDoCatalogo(moduleLocal2) !== undefined;
 }
 
-const MODULES: RecursoOpcional[] = MODULOS_OPCIONAIS.filter(moduleHasRow).map((moduleLocal3) => ({
+const MODULES: RecursoOpcional[] = OPTIONAL_MODULES.filter(moduleHasRow).map((moduleLocal3) => ({
   id: `modulo:${moduleLocal3}`,
   ...TEXT_OF_MODULE[moduleLocal3],
   nivel: "instalacao" as const,
@@ -735,8 +735,8 @@ export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS
   (r) =>
     r.nivel === "instalacao" &&
     !!r.modulo &&
-    !MODULOS_SO_DA_INSTALACAO.includes(r.modulo) &&
-    !MODULOS_AINDA_NAO_LIGAVEIS.includes(r.modulo),
+    !INSTALLATION_ONLY_MODULES.includes(r.modulo) &&
+    !MODULES_NOT_YET_ENABLEABLE.includes(r.modulo),
 );
 
 export function estadoDoRecurso(feature: RecursoOpcional, sources: FontesDeEstado): EstadoDoRecurso {

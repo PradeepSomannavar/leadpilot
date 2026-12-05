@@ -10,8 +10,8 @@ import { ensureConversation } from "@/lib/automation/start-conversation";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { spaceOutSend } from "@/lib/automation/throttle";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { IDIOMA_PADRAO, normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -123,7 +123,7 @@ export function pecasDoLembrete(input: {
   link?: string | null;
 }): Record<string, string> {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const label = tagDeIdioma(idioma);
 
   const day = new Intl.DateTimeFormat(label, {
@@ -156,7 +156,7 @@ export function pecasDoLembrete(input: {
 /** Placeholders for the approved template: `{{1}}` is never empty (the platform rejects empty parameters). */
 function partsForTemplate(input: Parameters<typeof pecasDoLembrete>[0]): Record<string, string> {
   const parts = pecasDoLembrete(input);
-  if (!parts.primeiro_nome) parts.primeiro_nome = traduzir("cliente", input.idioma ?? IDIOMA_PADRAO);
+  if (!parts.primeiro_nome) parts.primeiro_nome = translate("cliente", input.idioma ?? IDIOMA_PADRAO);
   return parts;
 }
 
@@ -179,7 +179,7 @@ export function montarLembrete(input: {
   linkDaReuniao?: MeetingLink | null;
 }): string {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const link = input.linkDaReuniao ?? null;
   const parts = pecasDoLembrete({ ...input, link: link?.url ?? null });
   const { nome: name = "", dia: day = "", hora: time = "" } = parts;
@@ -466,7 +466,7 @@ async function handle(req: NextRequest): Promise<Response> {
       quando: new Date(linha.starts_at),
       timezone: organization?.timezone ?? "America/Sao_Paulo",
       local: linha.location_details ?? appointmentType.location_details ?? null,
-      idioma: normalizarIdioma(organization?.locale),
+      idioma: normalizeLanguage(organization?.locale),
       tipoNome: appointmentType.name,
     };
 

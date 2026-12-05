@@ -1,7 +1,7 @@
 /** The tenant CSV file — columns, escaping, and redaction (issue #2777). */
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { neutralizeFormula } from "@/lib/csv/neutralizar-formula";
-import { NOTA_REDIGIDA, jaRedigida } from "@/lib/lgpd/cascata";
+import { REDACTED_NOTE, alreadyRedacted } from "@/lib/lgpd/cascata";
 
 /**
  * The 11 `AdminTenantRow` columns (`hooks/useAdminTenants.ts`), in the SAME
@@ -45,10 +45,10 @@ function redactedText(value: string | null): string | null {
   if (value === null) return null;
   // Already redacted by anonymization: this EXACT value goes into the file.
   // Rewriting it would remove the marker that makes the row understandable.
-  if (value === NOTA_REDIGIDA || jaRedigida(value)) {
+  if (value === REDACTED_NOTE || alreadyRedacted(value)) {
     return value;
   }
-  return NOTA_REDIGIDA;
+  return REDACTED_NOTE;
 }
 
 /** One data row, in the exact order of `COLUNAS_DO_CSV`. */

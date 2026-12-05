@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +31,7 @@ const enrollmentSchema = z.strictObject({
 });
 
 async function whenModuleDisabled(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "lista_de_espera")) return null;
+  if (await isModuleEnabled(createAdminClient(), "lista_de_espera")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 

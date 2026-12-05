@@ -5,7 +5,7 @@ import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { enumsDoFollowup } from "@/tests/support/enums-do-grafo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { triggerConfigSchema } from "./api-schemas";
 import { conditionLabel } from "./edge-condition-options";
@@ -20,29 +20,29 @@ import {
 } from "./graph-schema";
 import * as vocabulario from "./vocabulario";
 import {
-  ALVOS_DA_CLASSIFICACAO,
-  CAMPOS_DA_CONDICAO,
+  CLASSIFICATION_TARGETS,
+  CONDITION_FIELDS,
   COMBINADORES,
-  DESFECHOS,
-  ESPERA_PELA_RESPOSTA,
-  GATILHOS,
-  MODOS_DA_ACAO,
-  MODOS_DE_ESPERA,
-  MODOS_DE_RAMIFICACAO,
-  RAMOS_RESERVADOS,
-  RAMOS_RESERVADOS_EM_FRASE,
-  RESULTADOS_DO_FIM,
-  SITUACOES_DO_ACOMPANHAMENTO,
+  OUTCOMES,
+  WAIT_FOR_RESPONSE,
+  TRIGGERS,
+  ACTION_MODES,
+  WAIT_MODES,
+  BRANCHING_MODES,
+  RESERVED_BRANCHES,
+  RESERVED_BRANCH_PHRASES,
+  END_RESULTS,
+  FOLLOWUP_STATUSES,
   comparador,
-  comparadoresDoCampo,
-  fraseDaCondicao,
-  fraseDaClasse,
-  fraseDaRegraNomeada,
-  fraseDaRegraSemNome,
-  fraseDoRamo,
-  opcoes,
-  type CampoDaCondicao,
-  type OperadorDaCondicao,
+  fieldComparators,
+  conditionPhrase,
+  classPhrase,
+  namedRulePhrase,
+  unnamedRulePhrase,
+  branchPhrase,
+  options,
+  type ConditionField,
+  type ConditionOperator,
 } from "./vocabulario";
 
 
@@ -176,17 +176,17 @@ describe("measurement instrument is live", () => {
 
 describe("every wire value has a translation", () => {
   const cases: Array<[string, string[], string[]]> = [
-    ["campos da condição", FIELDS_IN_SCHEMA, Object.keys(CAMPOS_DA_CONDICAO)],
+    ["campos da condição", FIELDS_IN_SCHEMA, Object.keys(CONDITION_FIELDS)],
     ["combinadores", COMBINATORS_IN_SCHEMA, Object.keys(COMBINADORES)],
-    ["alvos da classificação", TARGETS_IN_SCHEMA, Object.keys(ALVOS_DA_CLASSIFICACAO)],
-    ["resultados do nó final", SCHEMA_OUTCOMES, Object.keys(RESULTADOS_DO_FIM)],
-    ["modos de espera", MODES_OF_WAIT_IN_SCHEMA, Object.keys(MODOS_DE_ESPERA)],
-    ["modos da ação", MODES_FROM_ACTION_IN_SCHEMA, Object.keys(MODOS_DA_ACAO)],
-    ["tipos de gatilho", TRIGGERS_IN_SCHEMA, Object.keys(GATILHOS)],
-    ["situações do acompanhamento", SITUATIONS_IN_TYPE, Object.keys(SITUACOES_DO_ACOMPANHAMENTO)],
-    ["desfechos", OUTCOMES_IN_TYPE, Object.keys(DESFECHOS)],
-    ["modos de ramificação", BRANCHING_IN_SCHEMA, Object.keys(MODOS_DE_RAMIFICACAO)],
-    ["ramos reservados", [...RESERVED_BRANCH_IDS], Object.keys(RAMOS_RESERVADOS)],
+    ["alvos da classificação", TARGETS_IN_SCHEMA, Object.keys(CLASSIFICATION_TARGETS)],
+    ["resultados do nó final", SCHEMA_OUTCOMES, Object.keys(END_RESULTS)],
+    ["modos de espera", MODES_OF_WAIT_IN_SCHEMA, Object.keys(WAIT_MODES)],
+    ["modos da ação", MODES_FROM_ACTION_IN_SCHEMA, Object.keys(ACTION_MODES)],
+    ["tipos de gatilho", TRIGGERS_IN_SCHEMA, Object.keys(TRIGGERS)],
+    ["situações do acompanhamento", SITUATIONS_IN_TYPE, Object.keys(FOLLOWUP_STATUSES)],
+    ["desfechos", OUTCOMES_IN_TYPE, Object.keys(OUTCOMES)],
+    ["modos de ramificação", BRANCHING_IN_SCHEMA, Object.keys(BRANCHING_MODES)],
+    ["ramos reservados", [...RESERVED_BRANCH_IDS], Object.keys(RESERVED_BRANCHES)],
   ];
 
   it.each(cases)("%s: dictionary exactly covers wire definitions", (_name, inWire, translated) => {
@@ -196,19 +196,19 @@ describe("every wire value has a translation", () => {
   });
 
   it("every field/operator pair has text, including retired options", () => {
-    for (const fieldLocal2 of FIELDS_IN_SCHEMA as CampoDaCondicao[]) {
-      for (const op of OPERATORS_IN_SCHEMA as OperadorDaCondicao[]) {
+    for (const fieldLocal2 of FIELDS_IN_SCHEMA as ConditionField[]) {
+      for (const op of OPERATORS_IN_SCHEMA as ConditionOperator[]) {
         const c = comparador(fieldLocal2, op);
         expect(c, `par sem tradução: ${fieldLocal2} + ${op}`).toBeDefined();
         expect(c.rotulo.trim().length).toBeGreaterThan(0);
-        expect(fraseDaCondicao(fieldLocal2, op, "x").trim().length).toBeGreaterThan(0);
+        expect(conditionPhrase(fieldLocal2, op, "x").trim().length).toBeGreaterThan(0);
       }
     }
   });
 
   it("every field offers at least one schema-known operator", () => {
-    for (const fieldLocal3 of FIELDS_IN_SCHEMA as CampoDaCondicao[]) {
-      const offered = comparadoresDoCampo(fieldLocal3);
+    for (const fieldLocal3 of FIELDS_IN_SCHEMA as ConditionField[]) {
+      const offered = fieldComparators(fieldLocal3);
       expect(offered.length, `campo '${fieldLocal3}' sem operador oferecido`).toBeGreaterThan(0);
       for (const { op } of offered) {
         expect(OPERATORS_IN_SCHEMA).toContain(op);
@@ -283,8 +283,8 @@ describe("translations never disguise raw values", () => {
   it("no labels EQUAL wire values, even without underscores", () => {
     const everything: Array<[string, string]> = [
       ...labelsByValue,
-      ...(FIELDS_IN_SCHEMA as CampoDaCondicao[]).flatMap((fieldLocal4) =>
-        (OPERATORS_IN_SCHEMA as OperadorDaCondicao[]).map(
+      ...(FIELDS_IN_SCHEMA as ConditionField[]).flatMap((fieldLocal4) =>
+        (OPERATORS_IN_SCHEMA as ConditionOperator[]).map(
           (op) => [`${fieldLocal4}+${op}`, comparador(fieldLocal4, op).rotulo] as [string, string],
         ),
       ),
@@ -301,10 +301,10 @@ describe("translations never disguise raw values", () => {
   it("grace never appears in user-facing text", () => {
     const everythingLocal = [
       ...labelsByValue.map(([, r]) => r),
-      ESPERA_PELA_RESPOSTA.rotulo,
-      ESPERA_PELA_RESPOSTA.ajuda(),
-      ...(FIELDS_IN_SCHEMA as CampoDaCondicao[]).flatMap((fieldLocal5) =>
-        (OPERATORS_IN_SCHEMA as OperadorDaCondicao[]).flatMap((op) => {
+      WAIT_FOR_RESPONSE.rotulo,
+      WAIT_FOR_RESPONSE.ajuda(),
+      ...(FIELDS_IN_SCHEMA as ConditionField[]).flatMap((fieldLocal5) =>
+        (OPERATORS_IN_SCHEMA as ConditionOperator[]).flatMap((op) => {
           const c = comparador(fieldLocal5, op);
           return [c.rotulo, c.frase("x"), c.aviso ?? ""];
         }),
@@ -322,13 +322,13 @@ describe("tags represent membership, not equality", () => {
 
     expect(comparador("tag", "eq").rotulo).toBe("has the tag");
     expect(comparador("tag", "neq").rotulo).toBe("doesn't have the tag");
-    expect(fraseDaCondicao("tag", "eq", "vip")).toBe("The contact has the tag “vip”");
+    expect(conditionPhrase("tag", "eq", "vip")).toBe("The contact has the tag “vip”");
     expect(comparador("tag", "eq").rotulo).not.toMatch(/Equals/i);
   });
 
   it("tag contains matches eq semantics without duplicate selector entries", () => {
     expect(comparador("tag", "contains").frase("vip")).toBe(comparador("tag", "eq").frase("vip"));
-    expect(comparadoresDoCampo("tag").map((o) => o.op)).toEqual(["eq", "neq"]);
+    expect(fieldComparators("tag").map((o) => o.op)).toEqual(["eq", "neq"]);
   });
 
   it("impossible greater/less tag comparisons leave selector with warning", () => {
@@ -341,41 +341,41 @@ describe("tags represent membership, not equality", () => {
 
 describe("branch prose in dossier records", () => {
   it("four reserved branches have prose; no_reply retains Queue wording", () => {
-    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
+    expect(branchPhrase(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
     for (const branch of RESERVED_BRANCH_IDS) {
-      expect(fraseDoRamo(branch), `ramo reservado '${branch}' sem frase`).toBeTruthy();
-      expect(fraseDoRamo(branch) ?? "", `phrase for '${branch}' must not be the raw ID`).not.toBe(branch);
+      expect(branchPhrase(branch), `ramo reservado '${branch}' sem frase`).toBeTruthy();
+      expect(branchPhrase(branch) ?? "", `phrase for '${branch}' must not be the raw ID`).not.toBe(branch);
     }
   });
 
   it("AI classes and deal rules use DIFFERENT templates", () => {
 
 
-    expect(fraseDaClasse("interessado")).toBe("when the AI classifies the reply as “interessado”");
-    expect(fraseDaRegraNomeada("Cliente VIP")).toBe("when the rule “Cliente VIP” holds");
-    expect(fraseDaClasse("x")).not.toBe(fraseDaRegraNomeada("x"));
+    expect(classPhrase("interessado")).toBe("when the AI classifies the reply as “interessado”");
+    expect(namedRulePhrase("Cliente VIP")).toBe("when the rule “Cliente VIP” holds");
+    expect(classPhrase("x")).not.toBe(namedRulePhrase("x"));
   });
 
   it("an unnamed rule becomes the full condition, with lowercase continuation", () => {
-    expect(fraseDaRegraSemNome("tag", "eq", "vip")).toBe("when the contact has the tag “vip”");
-    expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("when the flow has taken at least 3 steps");
+    expect(unnamedRulePhrase("tag", "eq", "vip")).toBe("when the contact has the tag “vip”");
+    expect(unnamedRulePhrase("steps_taken", "gte", 3)).toBe("when the flow has taken at least 3 steps");
   });
 
   it("fraseDoRamo returns null for unreserved branches", () => {
 
 
-    expect(fraseDoRamo("br_7f3a")).toBeNull();
-    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
+    expect(branchPhrase("br_7f3a")).toBeNull();
+    expect(branchPhrase(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
   });
 
   it("both records express same meaning in distinct noncopied tones", () => {
     for (const branchLocal of RESERVED_BRANCH_IDS) {
-      expect(RAMOS_RESERVADOS[branchLocal].length, `chip de '${branchLocal}' vazio`).toBeGreaterThan(0);
-      expect(RAMOS_RESERVADOS_EM_FRASE[branchLocal].length, `frase de '${branchLocal}' vazia`).toBeGreaterThan(0);
+      expect(RESERVED_BRANCHES[branchLocal].length, `chip de '${branchLocal}' vazio`).toBeGreaterThan(0);
+      expect(RESERVED_BRANCH_PHRASES[branchLocal].length, `frase de '${branchLocal}' vazia`).toBeGreaterThan(0);
     }
 
 
-    const equal = RESERVED_BRANCH_IDS.filter((r) => RAMOS_RESERVADOS[r] === RAMOS_RESERVADOS_EM_FRASE[r]);
+    const equal = RESERVED_BRANCH_IDS.filter((r) => RESERVED_BRANCHES[r] === RESERVED_BRANCH_PHRASES[r]);
     expect(equal.length, `${equal.join(", ")} têm chip e frase idênticos — sobra um registro`).toBeLessThan(
       RESERVED_BRANCH_IDS.length,
     );
@@ -389,51 +389,51 @@ describe("rules display selected values, never identifiers", () => {
   it("id-stored stages display names with pipeline", () => {
 
 
-    expect(fraseDaCondicao("lead_stage", "eq", ID_FROM_STAGE, names)).toBe("The lead is in stage “Paid · Sales”");
-    expect(fraseDaRegraSemNome("lead_stage", "neq", ID_FROM_STAGE, names)).toBe(
+    expect(conditionPhrase("lead_stage", "eq", ID_FROM_STAGE, names)).toBe("The lead is in stage “Paid · Sales”");
+    expect(unnamedRulePhrase("lead_stage", "neq", ID_FROM_STAGE, names)).toBe(
       "when the lead isn't in stage “Paid · Sales”",
     );
   });
 
   it("legacy nonstage-id values retain original text", () => {
-    expect(fraseDaCondicao("lead_stage", "eq", "Paid", names)).toBe("The lead is in stage “Paid”");
+    expect(conditionPhrase("lead_stage", "eq", "Paid", names)).toBe("The lead is in stage “Paid”");
   });
 
   it("unresolved stage ids never reach UI", () => {
 
 
     const OTHER_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-    expect(fraseDaCondicao("lead_stage", "eq", OTHER_ID, names)).toBe("The lead is in stage (not found)");
-    expect(fraseDaCondicao("lead_stage", "neq", ID_FROM_STAGE)).toBe("The lead isn't in stage (not found)");
+    expect(conditionPhrase("lead_stage", "eq", OTHER_ID, names)).toBe("The lead is in stage (not found)");
+    expect(conditionPhrase("lead_stage", "neq", ID_FROM_STAGE)).toBe("The lead isn't in stage (not found)");
   });
 
   it("stage-name resolution applies only to stage field", () => {
     const everythingBecomesName = { etapa: () => "MUST NOT APPEAR" };
-    expect(fraseDaCondicao("tag", "eq", "vip", everythingBecomesName)).toBe("The contact has the tag “vip”");
-    expect(fraseDaCondicao("last_outcome", "eq", "x", everythingBecomesName)).toBe("The previous step's outcome was “x”");
+    expect(conditionPhrase("tag", "eq", "vip", everythingBecomesName)).toBe("The contact has the tag “vip”");
+    expect(conditionPhrase("last_outcome", "eq", "x", everythingBecomesName)).toBe("The previous step's outcome was “x”");
   });
 
   it("valueless rules request completion rather than empty quotes", () => {
 
-    expect(fraseDaCondicao("lead_stage", "eq", "")).toBe("The lead is in stage (to be filled in)");
-    expect(fraseDaCondicao("tag", "eq", "  ")).toBe("The contact has the tag (to be filled in)");
-    expect(fraseDaCondicao("steps_taken", "gte", "")).toBe("The flow has taken at least (to be filled in) steps");
-    expect(fraseDaCondicao("lead_stage", "eq", "", names)).toBe("The lead is in stage (to be filled in)");
+    expect(conditionPhrase("lead_stage", "eq", "")).toBe("The lead is in stage (to be filled in)");
+    expect(conditionPhrase("tag", "eq", "  ")).toBe("The contact has the tag (to be filled in)");
+    expect(conditionPhrase("steps_taken", "gte", "")).toBe("The flow has taken at least (to be filled in) steps");
+    expect(conditionPhrase("lead_stage", "eq", "", names)).toBe("The lead is in stage (to be filled in)");
   });
 });
 
 describe("old Grace becomes a question explaining consequences", () => {
   it("declared minimum exactly matches schema floor", () => {
     const base = { classes: ["x"], target: "last_reply" as const };
-    const floor = ESPERA_PELA_RESPOSTA.minimoMinutos * 60_000;
+    const floor = WAIT_FOR_RESPONSE.minimoMinutos * 60_000;
     expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: floor }).success).toBe(true);
     expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: floor - 1 }).success).toBe(false);
   });
 
   it("help names the chosen path using displayed edge text", () => {
     const labelFromEdge = conditionLabel({ type: "class_match", value: "no_reply" });
-    expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(labelFromEdge);
-    expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(String(ESPERA_PELA_RESPOSTA.minimoMinutos));
+    expect(WAIT_FOR_RESPONSE.ajuda()).toContain(labelFromEdge);
+    expect(WAIT_FOR_RESPONSE.ajuda()).toContain(String(WAIT_FOR_RESPONSE.minimoMinutos));
   });
 
 });
@@ -442,28 +442,28 @@ describe("labels under e2e contracts", () => {
   it("final node retains Convertido/Esgotado wording", () => {
     // tests/e2e/followup-journey.spec.ts escolhe a opção pelo nome e confere o
     // texto no card. Trocar a palavra sem trocar o spec quebra o e2e.
-    expect(RESULTADOS_DO_FIM.converted).toBe("Converted");
-    expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
+    expect(END_RESULTS.converted).toBe("Converted");
+    expect(END_RESULTS.exhausted).toBe("Exhausted");
   });
 
   it("trigger retains Manual/Silêncio wording", () => {
     // tests/e2e/followup-builder.spec.ts seleciona as duas opções pelo nome exato.
-    expect(GATILHOS.manual).toBe("Manual");
-    expect(GATILHOS.silence).toBe("Silence");
+    expect(TRIGGERS.manual).toBe("Manual");
+    expect(TRIGGERS.silence).toBe("Silence");
   });
 });
 
 describe("outcomes use dossier-operator language (#2014)", () => {
 
   it("exhausted outcomes say Encerrado sem conversão while final nodes retain Esgotado", () => {
-    expect(DESFECHOS.exhausted).toBe("Ended without conversion");
-    expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
+    expect(OUTCOMES.exhausted).toBe("Ended without conversion");
+    expect(END_RESULTS.exhausted).toBe("Exhausted");
   });
 });
 
 describe("opcoes()", () => {
   it("preserves map declaration order", () => {
-    expect(opcoes(RESULTADOS_DO_FIM)).toEqual([
+    expect(options(END_RESULTS)).toEqual([
       { valor: "converted", rotulo: "Converted" },
       { valor: "exhausted", rotulo: "Exhausted" },
       { valor: "custom", rotulo: "Custom" },

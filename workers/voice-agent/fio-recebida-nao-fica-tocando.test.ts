@@ -60,7 +60,7 @@ vi.mock("@/lib/voip/resolve-caller", () => ({
   resolveOrCreateCallerContact: async () => ({ id: "contato-do-fio", is_blocked: false }),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: async () => ({ criado: false, motivo: "ja_existe" }),
+  ensureConversationLead: async () => ({ criado: false, motivo: "ja_existe" }),
 }));
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({

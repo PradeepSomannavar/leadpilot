@@ -1,5 +1,5 @@
 
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 import {
   GRUPO_NO_RODAPE,
@@ -51,6 +51,6 @@ function pathOf(d: NavMetadata): PortaDoModulo {
   }
 }
 
-export function ondeOModuloAparece(module: ModuloOpcional): PortaDoModulo[] {
+export function ondeOModuloAparece(module: OptionalModule): PortaDoModulo[] {
   return (NAV_CATALOG as readonly NavMetadata[]).filter((d) => d.modulo === module).map(pathOf);
 }

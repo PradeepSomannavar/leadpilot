@@ -1,8 +1,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
 
@@ -10,24 +10,24 @@ export const DESTINATION_REJECTED_NOTICE_TITLE =
   "Transfer to the intent's pipeline rejected";
 
 export function destinationRejectedNoticeTitle(language: Idioma): string {
-  return traduzir(DESTINATION_REJECTED_NOTICE_TITLE, language);
+  return translate(DESTINATION_REJECTED_NOTICE_TITLE, language);
 }
 
 /** Sem PII: diz o que aconteceu com o negócio, nunca quem é o cliente. */
 export function destinationRejectedNoticeBody(reason: string, languageLocal: Idioma = "en"): string {
-  const base = traduzir(
+  const base = translate(
     "The deal stays OPEN in the source pipeline: the rejection doesn't close or move anything.",
     languageLocal,
   );
 
 
   if (reason === "required_fields_missing") {
-    return `${base} ${traduzir(
+    return `${base} ${translate(
       "The destination stage requires mandatory fields this deal doesn't have. Open the deal, fill in what's missing and redo the action.",
       languageLocal,
     )}`;
   }
-  return `${base} ${traduzir("Reason:", languageLocal)} ${reason}.`;
+  return `${base} ${translate("Reason:", languageLocal)} ${reason}.`;
 }
 
 export interface DestinationNoticeInput {
@@ -49,7 +49,7 @@ export async function openDestinationRejectedNotice(
       .select("locale")
       .eq("id", input.organizationId)
       .maybeSingle();
-    const languageLocal2 = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
+    const languageLocal2 = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
     const titleLocal = destinationRejectedNoticeTitle(languageLocal2);
 
     const { data: alreadyOpen, error: errorFromSearch } = await admin

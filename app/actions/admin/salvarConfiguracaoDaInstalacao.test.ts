@@ -10,18 +10,18 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/instalacao/config", () => ({
-  gravarPelaTela: deps.gravar,
-  voltarAoAmbiente: deps.voltar,
-  estadoParaTela: async (key: string) => ({
+  saveFromScreen: deps.gravar,
+  revertToEnvironment: deps.voltar,
+  screenState: async (key: string) => ({
     chave: key, fonte: "banco", configurado: true, last4: null, ehSegredo: false, valorVisivel: null,
   }),
 }));
 
-import { CATALOGO_DA_INSTALACAO } from "@/lib/instalacao/catalogo";
+import { INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
 
 import { salvarConfiguracaoDaInstalacao, voltarConfiguracaoAoPadrao } from "./salvarConfiguracaoDaInstalacao";
 
-const BILLING_KEYS = CATALOGO_DA_INSTALACAO.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
+const BILLING_KEYS = INSTALLATION_CATALOG.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
 
 beforeEach(() => {
   vi.clearAllMocks();

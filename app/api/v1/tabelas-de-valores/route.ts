@@ -6,7 +6,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   criarTabelaDeValores,
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const cap = await tokenWriteLimit(authz, "tabela_de_valores", requestId);
   if (cap) return cap;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   // As with prospecting imports, creating a price table is a
   // UI operation.
   if (authz.via === "token")

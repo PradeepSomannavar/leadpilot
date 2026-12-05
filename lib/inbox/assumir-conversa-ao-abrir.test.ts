@@ -20,7 +20,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({
   showApiError: (...args: unknown[]) => showApiError(...args),
 }));
 
-import { assumirConversaAoAbrir } from "./assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "./assumir-conversa-ao-abrir";
 
 const ME = "usuario-eu";
 
@@ -40,7 +40,7 @@ describe("assumirConversaAoAbrir", () => {
   });
 
   it("⭐ requests a claim with null expected_assignee and returns true", async () => {
-    await expect(assumirConversaAoAbrir("conv-1", { userId: ME, t })).resolves.toBe(true);
+    await expect(takeOverConversationOnOpen("conv-1", { userId: ME, t })).resolves.toBe(true);
 
     expect(post).toHaveBeenCalledWith("/api/v1/conversations/conv-1/claim", {
       expected_assignee: null,
@@ -55,7 +55,7 @@ describe("assumirConversaAoAbrir", () => {
     post.mockRejectedValueOnce(rejection(409));
     get.mockResolvedValueOnce({ data: { assigned_to_user_id: ME, assigned_to_user_name: "Me" } });
 
-    await expect(assumirConversaAoAbrir("conv-1", { userId: ME, t })).resolves.toBe(true);
+    await expect(takeOverConversationOnOpen("conv-1", { userId: ME, t })).resolves.toBe(true);
     expect(toast.info).not.toHaveBeenCalled();
     expect(showApiError).not.toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe("assumirConversaAoAbrir", () => {
       data: { assigned_to_user_id: "outra", assigned_to_user_name: "Ana" },
     });
 
-    await expect(assumirConversaAoAbrir("conv-1", { userId: ME, t })).resolves.toBe(false);
+    await expect(takeOverConversationOnOpen("conv-1", { userId: ME, t })).resolves.toBe(false);
     expect(toast.info).toHaveBeenCalledWith("The conversation on this number is with Ana.");
   });
 
@@ -75,7 +75,7 @@ describe("assumirConversaAoAbrir", () => {
 
     post.mockRejectedValueOnce(rejection(403));
 
-    await expect(assumirConversaAoAbrir("conv-1", { userId: ME, t })).resolves.toBe(false);
+    await expect(takeOverConversationOnOpen("conv-1", { userId: ME, t })).resolves.toBe(false);
     expect(showApiError).toHaveBeenCalledTimes(1);
     expect(get).not.toHaveBeenCalled();
     expect(toast.info).not.toHaveBeenCalled();
@@ -85,7 +85,7 @@ describe("assumirConversaAoAbrir", () => {
     post.mockRejectedValueOnce(rejection(409));
     get.mockRejectedValueOnce(rejection(500));
 
-    await expect(assumirConversaAoAbrir("conv-1", { userId: ME, t })).resolves.toBe(false);
+    await expect(takeOverConversationOnOpen("conv-1", { userId: ME, t })).resolves.toBe(false);
     expect(toast.info).toHaveBeenCalledWith("The conversation on this number is with another agent.");
   });
 });

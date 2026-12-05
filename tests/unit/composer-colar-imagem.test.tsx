@@ -23,7 +23,7 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
+import { clipboardImage } from "@/lib/inbox/clipboard-image";
 
 const STAMP = new Date("2026-08-07T19:26:03.000Z");
 
@@ -54,7 +54,7 @@ const field = () => screen.getByLabelText("Message");
 
 describe("imagemDoClipboard", () => {
   it("find the image in `files` (Chrome in a screenshot)", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png()] }), STAMP);
+    const r = clipboardImage(clipboard({ files: [png()] }), STAMP);
     expect(r).not.toBeNull();
     expect(r!.type).toBe("image/png");
   });
@@ -62,38 +62,38 @@ describe("imagemDoClipboard", () => {
   it("finds the image in `items` when `files` is empty (Firefox)", () => {
     const f = png();
     const dt = clipboard({ items: [{ kind: "file", type: "image/png", getAsFile: () => f }] });
-    expect(imagemDoClipboard(dt, STAMP)).not.toBeNull();
+    expect(clipboardImage(dt, STAMP)).not.toBeNull();
   });
 
   it("returns null for text pasting — this is what preserves normal Ctrl+V", () => {
-    expect(imagemDoClipboard(clipboard({ texto: "orçamento 300 mil" }), STAMP)).toBeNull();
+    expect(clipboardImage(clipboard({ texto: "orçamento 300 mil" }), STAMP)).toBeNull();
   });
 
   it("returns null for file that is not an image", () => {
     const pdf = new File([new Uint8Array([1])], "contrato.pdf", { type: "application/pdf" });
-    expect(imagemDoClipboard(clipboard({ files: [pdf] }), STAMP)).toBeNull();
+    expect(clipboardImage(clipboard({ files: [pdf] }), STAMP)).toBeNull();
   });
 
   it("returns null for 0 byte file instead of adding an empty one", () => {
-    expect(imagemDoClipboard(clipboard({ files: [png("image.png", [])] }), STAMP)).toBeNull();
+    expect(clipboardImage(clipboard({ files: [png("image.png", [])] }), STAMP)).toBeNull();
   });
 
   it("returns null when there is no clipboard", () => {
-    expect(imagemDoClipboard(null, STAMP)).toBeNull();
+    expect(clipboardImage(null, STAMP)).toBeNull();
   });
 
   it("names the print with time — every print arrives as 'image.png'", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("image.png")] }), STAMP);
+    const r = clipboardImage(clipboard({ files: [png("image.png")] }), STAMP);
     expect(r!.name).toBe("imagem-colada-2026-08-07-19-26-03.png");
   });
 
   it("preserves the real name when the file has a", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("orcamento-final.png")] }), STAMP);
+    const r = clipboardImage(clipboard({ files: [png("orcamento-final.png")] }), STAMP);
     expect(r!.name).toBe("orcamento-final.png");
   });
 
   it("understands mime with parameter (image/png;charset=binary)", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("image.png", [1], "image/png;charset=binary")] }), STAMP);
+    const r = clipboardImage(clipboard({ files: [png("image.png", [1], "image/png;charset=binary")] }), STAMP);
     expect(r).not.toBeNull();
   });
 });

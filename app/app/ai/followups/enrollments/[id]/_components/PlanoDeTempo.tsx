@@ -1,13 +1,13 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { descreveEspera, type TimingPlan } from "@/lib/followup/plano-de-tempo";
-import type { NoDoDossie } from "@/lib/followup/eventos-legiveis";
+import { describeWait, type TimingPlan } from "@/lib/followup/plano-de-tempo";
+import type { DossierNode } from "@/lib/followup/eventos-legiveis";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
   plano: TimingPlan | null;
-  nos: NoDoDossie[];
+  nos: DossierNode[];
 /** When the plan was decided, as relative text already formatted by the caller. */
   decididoRelativo: string | null;
 }
@@ -29,7 +29,7 @@ export function PlanoDeTempoBloco({ plano, nos: authors, decididoRelativo: decid
       </header>
       <ul className="flex flex-col gap-3">
         {Object.entries(plano.esperas).map(([nodeId, wait]) => {
-          const d = descreveEspera(wait);
+          const d = describeWait(wait);
           return (
             <li key={nodeId} className="flex flex-col gap-0.5" data-testid="dossie-espera">
               <div className="flex flex-wrap items-center gap-2">

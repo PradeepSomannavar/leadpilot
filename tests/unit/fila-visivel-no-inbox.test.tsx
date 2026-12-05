@@ -95,7 +95,7 @@ describe("#3876 — the count per queue", () => {
     const route = source("app/api/v1/conversations/counts/route.ts");
     expect(route).toMatch(/por_fila: Object\.fromEntries\(contagensPorFila\)/);
     expect(route).toMatch(/countExact\(\[\.\.\.semOFiltroDaTela, \["sector_id", idDaFila\] as const\]\)/);
-    expect(route).toMatch(/comandosDaFila\(automaticoDaOrg\)/);
+    expect(route).toMatch(/queueControls\(automaticoDaOrg\)/);
 
 
     expect(route).toMatch(/auxiliares\.filter\(\(\[coluna\]\) => coluna !== "sector_id"\)/);

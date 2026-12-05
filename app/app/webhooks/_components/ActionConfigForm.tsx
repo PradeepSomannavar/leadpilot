@@ -32,8 +32,8 @@ import {
   type SendChoice,
 } from "@/lib/agenda/escolha-no-envio";
 import { EscolhaQuandoHaCompromisso } from "@/components/agenda/EscolhaQuandoHaCompromisso";
-import { camposDeDataDoNegocio, camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { motivosDoFunil, opcoesDeMotivoDePerda } from "@/lib/leads/motivos-de-perda-do-funil";
+import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -271,7 +271,7 @@ function CreateOrMoveLeadForm({
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
   /** #4297 — A ETAPA DE DESTINO FECHA O NEGÓCIO COMO PERDA? */
   const etapaDePerda = stages.find((s) => s.id === config.stage_id)?.is_lost === true;
-  const motivos = opcoesDeMotivoDePerda(motivosDoFunil(funil?.settings ?? null));
+  const motivos = lossReasonOptions(pipelineReasons(funil?.settings ?? null));
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -361,7 +361,7 @@ function CreateOrMoveLeadForm({
 function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): AtalhoDeVariavel[] {
   return [
     { chave: "lead.title", rotulo: t("Lead title"), grupo: "campo-do-negocio" },
-    ...camposDoFunil(settings as Parameters<typeof camposDoFunil>[0]).map((f) => ({
+    ...pipelineFields(settings as Parameters<typeof pipelineFields>[0]).map((f) => ({
       chave: f.key,
       rotulo: f.label,
     })),
@@ -1550,7 +1550,7 @@ function SetLeadDateFieldForm({
   const { data: pipelinesRes, isLoading } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
-  const campos = camposDeDataDoNegocio(funil?.settings ?? null);
+  const campos = dealDateFields(funil?.settings ?? null);
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">

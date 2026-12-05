@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 
@@ -88,8 +88,8 @@ export function lostStageWithoutReasonMessage(
     .map((stage) => (stage.name ?? "").trim())
     .filter((name) => name.length > 0)
     .map((name) => `“${name}”`);
-  if (names.length === 0) return traduzir(LOST_STAGE_WITHOUT_REASON_MESSAGE, language);
-  return `${traduzir(LOST_STAGE_WITHOUT_REASON_MESSAGE, language)} ${traduzir(
+  if (names.length === 0) return translate(LOST_STAGE_WITHOUT_REASON_MESSAGE, language);
+  return `${translate(LOST_STAGE_WITHOUT_REASON_MESSAGE, language)} ${translate(
     "Loss stage: {etapas}.",
     language,
   ).replace("{etapas}", names.join(", "))}`;

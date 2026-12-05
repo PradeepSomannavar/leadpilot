@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { aplicarLinks, normalizarLink, type LinksDoContato } from "@/lib/leads/links-de-contato";
+import { applyLinks, normalizeLink, type ContactLinks } from "@/lib/leads/links-de-contato";
 import { DOMINIOS_DE_REDE, ehAgregador, hostDeSite } from "./site-classify";
 import type { Prospect } from "./schema";
 
@@ -18,19 +18,19 @@ function networkOfHost(host: string): TypeOfNetwork | null {
   return null;
 }
 
-export function linksDoCandidato(data: DadosDeLinkDoCandidato): LinksDoContato {
-  const links: LinksDoContato = {};
+export function linksDoCandidato(data: DadosDeLinkDoCandidato): ContactLinks {
+  const links: ContactLinks = {};
 
   const socialsRaw: unknown = data?.socials;
   const socials: unknown[] = Array.isArray(socialsRaw) ? socialsRaw : [];
   for (const raw of socials) {
-    const href = normalizarLink(typeof raw === "string" ? raw : null);
+    const href = normalizeLink(typeof raw === "string" ? raw : null);
     const host = hostDeSite(href);
     const networkLocal = host ? networkOfHost(host) : null;
     if (href && networkLocal && !links[networkLocal]) links[networkLocal] = href;
   }
 
-  const site = normalizarLink(data?.website);
+  const site = normalizeLink(data?.website);
   const hostOfSite = hostDeSite(site);
   if (site && hostOfSite) {
     const networkLocal2 = networkOfHost(hostOfSite);
@@ -43,7 +43,7 @@ export function linksDoCandidato(data: DadosDeLinkDoCandidato): LinksDoContato {
     }
   }
 
-  const maps = normalizarLink(data?.maps_url);
+  const maps = normalizeLink(data?.maps_url);
   if (maps) links.google_meu_negocio = maps;
 
   return links;
@@ -53,9 +53,9 @@ export async function completarLinksDoContato(
   db: pg.PoolClient,
   org: string,
   contactId: string,
-  links: LinksDoContato,
+  links: ContactLinks,
 ): Promise<boolean> {
-  const newLocal = aplicarLinks({}, links);
+  const newLocal = applyLinks({}, links);
   const keysLocal = Object.keys(newLocal);
   if (keysLocal.length === 0) return false;
   const result = await db.query(
@@ -73,9 +73,9 @@ export async function contatoPrecisaDeLinks(
   db: pg.PoolClient,
   org: string,
   contactId: string,
-  links: LinksDoContato,
+  links: ContactLinks,
 ): Promise<boolean> {
-  const keysLocal2 = Object.keys(aplicarLinks({}, links));
+  const keysLocal2 = Object.keys(applyLinks({}, links));
   if (keysLocal2.length === 0) return false;
   const result = await db.query(
     `select 1 from public.contacts

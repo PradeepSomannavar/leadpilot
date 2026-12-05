@@ -14,7 +14,7 @@ import {
   AGENT_NAME_IN_USE,
   isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   agentPatchSchema,
   AGENT_CONFIG_DEFAULTS,
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -89,7 +89,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
@@ -245,7 +245,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);

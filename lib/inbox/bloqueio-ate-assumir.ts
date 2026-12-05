@@ -1,5 +1,5 @@
 
-export function composerBloqueadoAteAssumir(entry: {
+export function composerLockedUntilTakeover(entry: {
 
   ligada: boolean | undefined;
 

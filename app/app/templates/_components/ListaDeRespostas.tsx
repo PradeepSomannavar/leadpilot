@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PencilSimple, Trash, DragHandle } from "@/lib/ui/icons";
 import type { MessageTemplate, GrupoDeRespostas } from "@/hooks/inbox/useMessageTemplates";
-import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
+import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import { secoesDeRespostas } from "@/lib/templates/grupos";
 
 /** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
@@ -56,7 +56,7 @@ function ItemDeResposta({
 }) {
   const t = useT();
   /** A MESMA régua da barra e do envio (#3009). Aqui ela vira ETIQUETA: */
-  const leitura = lerRespostaRapidaGravada(template);
+  const leitura = readSavedQuickReply(template);
   const descricao = !leitura.ok
     ? t("Quick reply without content")
     : leitura.texto.trim() !== ""

@@ -4,12 +4,12 @@
 import { type CSSProperties, type ReactNode, createElement } from "react";
 
 import { channelBranding, accessibleChannelLabel } from "@/lib/channels/marca-do-canal";
-import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 
 export function MarcaDoCanal({ canal: channel }: { canal?: string | null }) {
   const brand = channelBranding(channel);
-  const label = accessibleChannelLabel(brand, idiomaAtual());
+  const label = accessibleChannelLabel(brand, currentLanguage());
   const Icon = brand.Icone;
   return (
     <span className="inline-flex items-center" style={{ color: brand.cor }} title={label}>

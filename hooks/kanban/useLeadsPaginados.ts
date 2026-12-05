@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
 import { apiClient } from "@/lib/api/client";
-import { type FiltrosDaLista, paramsDosFiltrosDaLista } from "@/lib/kanban/filtros-da-lista";
+import { type ListFilters, listFilterParams } from "@/lib/kanban/filtros-da-lista";
 import type { Lead } from "@/lib/types/leads";
 
 export const LEADS_POR_PAGINA = 50;
@@ -27,18 +27,18 @@ type RouteResponse = {
 export function chaveDosLeadsPaginados(
   pipelineId: string | null,
   page: number,
-  filters: FiltrosDaLista = {},
+  filters: ListFilters = {},
 ) {
-  return [...chaveDoQuadro(pipelineId), "lista", page, paramsDosFiltrosDaLista(filters)] as const;
+  return [...chaveDoQuadro(pipelineId), "lista", page, listFilterParams(filters)] as const;
 }
 
 export function useLeadsPaginados(
   pipelineId: string | null,
   page: number,
-  filters: FiltrosDaLista = {},
+  filters: ListFilters = {},
   perPage: number = LEADS_POR_PAGINA,
 ) {
-  const fromFilter = paramsDosFiltrosDaLista(filters);
+  const fromFilter = listFilterParams(filters);
   return useQuery({
     queryKey: chaveDosLeadsPaginados(pipelineId, page, filters),
     enabled: !!pipelineId,

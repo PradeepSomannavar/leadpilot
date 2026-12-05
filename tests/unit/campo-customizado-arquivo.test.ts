@@ -19,13 +19,13 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/components/kanban/KanbanCardActions", () => ({ KanbanCardActions: () => null }));
 
 import {
-  MAX_ARQUIVOS_NO_CARD,
-  anexarAnexosAosNegocios,
-  caminhoDaMidiaDoAnexo,
-  type AnexosDoCampoNoCard,
-  type LinhaDoAnexoNoQuadro,
+  MAX_CARD_FILES,
+  attachFilesToDeals,
+  attachmentMediaPath,
+  type CardFieldAttachments,
+  type BoardAttachmentRow,
 } from "@/lib/kanban/anexos-no-card";
-import { camposDeArquivoDoNegocio } from "@/lib/leads/campos-do-funil";
+import { dealFileFields } from "@/lib/leads/campos-do-funil";
 import { ArquivosNoCard } from "@/components/kanban/ArquivosNoCard";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import type { CardInput } from "@/lib/kanban/card-state";
@@ -63,7 +63,7 @@ function deals(...ids: string[]): Lead[] {
   );
 }
 
-function attachment(over: Partial<LinhaDoAnexoNoQuadro> = {}): LinhaDoAnexoNoQuadro {
+function attachment(over: Partial<BoardAttachmentRow> = {}): BoardAttachmentRow {
   return {
     lead_id: DEAL,
     field_key: "documentos",
@@ -77,13 +77,13 @@ function attachment(over: Partial<LinhaDoAnexoNoQuadro> = {}): LinhaDoAnexoNoQua
 }
 
 
-function blockOf(lead: Lead): AnexosDoCampoNoCard {
+function blockOf(lead: Lead): CardFieldAttachments {
   return first(lead.anexos ?? []);
 }
 
 describe("camposDeArquivoDoNegocio", () => {
   it("isolates type `file` from BUSINESS scope — contact file and text are left out", () => {
-    const fields = camposDeArquivoDoNegocio({
+    const fields = dealFileFields({
       fields: [
         FIELD_DOCUMENT,
         { key: "doc_do_contato", label: "RG", type: "file", escopo: "contato" },
@@ -96,16 +96,16 @@ describe("camposDeArquivoDoNegocio", () => {
 
   it("funnel without file field returns empty list", () => {
     expect(
-      camposDeArquivoDoNegocio({ fields: [{ key: "obs", label: "Obs", type: "text" }] }),
+      dealFileFields({ fields: [{ key: "obs", label: "Obs", type: "text" }] }),
     ).toEqual([]);
-    expect(camposDeArquivoDoNegocio(null)).toEqual([]);
+    expect(dealFileFields(null)).toEqual([]);
   });
 });
 
 describe("anexarAnexosAosNegocios", () => {
   it("⭐ two PDFs in the same field become ONE block with total 2 and both media paths", () => {
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         deals(DEAL),
         [
           attachment(),
@@ -122,8 +122,8 @@ describe("anexarAnexosAosNegocios", () => {
     expect(block.total).toBe(2);
     expect(block.arquivos.map((a) => a.nome)).toEqual(["contrato.pdf", "voucher.pdf"]);
     expect(block.arquivos.map((a) => a.href)).toEqual([
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_1),
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_2),
+      attachmentMediaPath(DEAL, ATTACHMENT_1),
+      attachmentMediaPath(DEAL, ATTACHMENT_2),
     ]);
     expect(first(block.arquivos).href).toBe(
       `/api/v1/leads/${DEAL}/attachments/${ATTACHMENT_1}/media`,
@@ -131,7 +131,7 @@ describe("anexarAnexosAosNegocios", () => {
   });
 
   it("⭐ field declared and EMPTY appears as such: total 0 and no files", () => {
-    const lead = first(anexarAnexosAosNegocios(deals(DEAL), [], [FIELD_DOCUMENT]));
+    const lead = first(attachFilesToDeals(deals(DEAL), [], [FIELD_DOCUMENT]));
 
     expect(lead.anexos).toEqual([
       { campo: "documentos", rotulo: "Documentos", total: 0, arquivos: [] },
@@ -142,7 +142,7 @@ describe("anexarAnexosAosNegocios", () => {
     const original = first(deals(DEAL));
 
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         [original],
         [attachment()],
         [{ key: "observacao", label: "Note", type: "text" as const }],
@@ -155,7 +155,7 @@ describe("anexarAnexosAosNegocios", () => {
 
   it("field attachment that the funnel does NOT declare does not become a block — the card does not create a field", () => {
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         deals(DEAL),
         [attachment({ field_key: "campo_que_sumiu_do_funil" })],
         [FIELD_DOCUMENT],
@@ -168,7 +168,7 @@ describe("anexarAnexosAosNegocios", () => {
   });
 
   it("attachment to ANOTHER business does not contaminate this block", () => {
-    const leads = anexarAnexosAosNegocios(
+    const leads = attachFilesToDeals(
       deals(DEAL, NEIGHBOR),
       [attachment(), attachment({ lead_id: NEIGHBOR, id: ATTACHMENT_2, file_name: "do-vizinho.pdf" })],
       [FIELD_DOCUMENT],
@@ -181,7 +181,7 @@ describe("anexarAnexosAosNegocios", () => {
   });
 
   it("above the ceiling the card shows the first ones and the real TOTAL (nothing is hidden in the count)", () => {
-    const rows = Array.from({ length: MAX_ARQUIVOS_NO_CARD + 2 }, (_, i) =>
+    const rows = Array.from({ length: MAX_CARD_FILES + 2 }, (_, i) =>
       attachment({
         id: `eeeeeeee-5555-4555-8555-55555555555${i}`,
         file_name: `doc-${i}.pdf`,
@@ -189,10 +189,10 @@ describe("anexarAnexosAosNegocios", () => {
       }),
     );
 
-    const block = blockOf(first(anexarAnexosAosNegocios(deals(DEAL), rows, [FIELD_DOCUMENT])));
+    const block = blockOf(first(attachFilesToDeals(deals(DEAL), rows, [FIELD_DOCUMENT])));
 
-    expect(block.total).toBe(MAX_ARQUIVOS_NO_CARD + 2);
-    expect(block.arquivos).toHaveLength(MAX_ARQUIVOS_NO_CARD);
+    expect(block.total).toBe(MAX_CARD_FILES + 2);
+    expect(block.arquivos).toHaveLength(MAX_CARD_FILES);
     expect(first(block.arquivos).nome).toBe("doc-0.pdf");
   });
 });
@@ -201,7 +201,7 @@ describe("ArquivosNoCard", () => {
   it("⭐ shows the two PDFs with the count, and clicking on one of them opens the FILE (not the dossier)", () => {
     const openDossier = vi.fn();
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         deals(DEAL),
         [attachment(), attachment({ id: ATTACHMENT_2, file_name: "voucher.pdf" })],
         [FIELD_DOCUMENT],
@@ -215,8 +215,8 @@ describe("ArquivosNoCard", () => {
 
     const links = screen.getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_1),
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_2),
+      attachmentMediaPath(DEAL, ATTACHMENT_1),
+      attachmentMediaPath(DEAL, ATTACHMENT_2),
     ]);
     const firstLink = first(links);
     expect(firstLink).toHaveAttribute("target", "_blank");
@@ -227,7 +227,7 @@ describe("ArquivosNoCard", () => {
   });
 
   it("⭐ empty field appears as such, with the funnel label, and does not break the card", () => {
-    const lead = first(anexarAnexosAosNegocios(deals(DEAL), [], [FIELD_DOCUMENT]));
+    const lead = first(attachFilesToDeals(deals(DEAL), [], [FIELD_DOCUMENT]));
 
     render(h(ArquivosNoCard, { lead }));
 
@@ -245,7 +245,7 @@ describe("ArquivosNoCard", () => {
   it("removed one of the two, the other remains clickable and the count drops", () => {
 
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         deals(DEAL),
         [attachment({ id: ATTACHMENT_2, file_name: "voucher.pdf" })],
         [FIELD_DOCUMENT],
@@ -258,7 +258,7 @@ describe("ArquivosNoCard", () => {
     expect(screen.queryByText("contrato.pdf")).toBeNull();
     expect(screen.getByRole("link", { name: "Open file: voucher.pdf" })).toHaveAttribute(
       "href",
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_2),
+      attachmentMediaPath(DEAL, ATTACHMENT_2),
     );
   });
 });
@@ -281,7 +281,7 @@ function cardOfBoard(id: string): CardInput {
 describe("KanbanCard — the entire board card", () => {
   it("⭐ the card draws the lead FUNNIL file block, with the two PDFs", () => {
     const lead = first(
-      anexarAnexosAosNegocios(
+      attachFilesToDeals(
         deals(DEAL),
         [attachment(), attachment({ id: ATTACHMENT_2, file_name: "voucher.pdf" })],
         [FIELD_DOCUMENT],
@@ -292,7 +292,7 @@ describe("KanbanCard — the entire board card", () => {
 
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("2");
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toContain(
-      caminhoDaMidiaDoAnexo(DEAL, ATTACHMENT_2),
+      attachmentMediaPath(DEAL, ATTACHMENT_2),
     );
   });
 
@@ -346,7 +346,7 @@ describe("wiring — the frame card reads the attachment that the route attached
     );
 
 
-    expect(caminhoDaMidiaDoAnexo("lead-1", "anexo-1")).toBe(
+    expect(attachmentMediaPath("lead-1", "anexo-1")).toBe(
       "/api/v1/leads/lead-1/attachments/anexo-1/media",
     );
   });

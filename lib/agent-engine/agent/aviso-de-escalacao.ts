@@ -2,14 +2,14 @@ import type {JobClaim} from "../queue/claim";
 
 import type pg from 'pg';
 
-import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
 import { deriveLgpdFromContact } from '../guardrails/lgpd/legal-basis';
-import { textoDoAviso, type MotivoDoAviso } from '@/lib/escalacao/aviso-ao-lead';
+import { noticeText, type NoticeReason } from '@/lib/escalacao/aviso-ao-lead';
 
 
 import type {
-  DesfechoDoAvisoAoCliente,
-  MotivoDoAviso as CodigoDeAvisoNaoEntregue,
+  CustomerNoticeOutcome,
+  NoticeReason as CodigoDeAvisoNaoEntregue,
 } from '@/lib/escalacao/passagem';
 
 import type { ChannelAdapter } from '../channel-adapter';
@@ -30,7 +30,7 @@ const CODE_OF_VETO: Readonly<Record<string, CodigoDeAvisoNaoEntregue>> = {
 };
 
 
-export type NoticeOutcome = DesfechoDoAvisoAoCliente;
+export type NoticeOutcome = CustomerNoticeOutcome;
 
 export interface EscalationNoticeIds {
   jobClaim?:JobClaim;
@@ -42,7 +42,7 @@ export interface EscalationNoticeIds {
 }
 
 export interface EscalationNoticeOptions {
-  motivo: MotivoDoAviso;
+  motivo: NoticeReason;
   channel: ChannelAdapter;
 
   /** `contacts.is_blocked` lido no contexto deste turno (fonte confiável). */
@@ -79,15 +79,15 @@ export async function notifyLeadOfEscalation(
     language = null;
   }
   try {
-    const { quem: who } = await expectativaDeAtendimento(pool, ids.tenantId, opts.now);
-    body = textoDoAviso(opts.motivo, who, ids.leadId, language, opts.fraseConfigurada ?? null);
+    const { quem: who } = await customerServiceExpectation(pool, ids.tenantId, opts.now);
+    body = noticeText(opts.motivo, who, ids.leadId, language, opts.fraseConfigurada ?? null);
   } catch (err) {
 
 
     opts.log.warn('aviso de escalação: disponibilidade não lida, usando a frase conservadora', {
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
     });
-    body = textoDoAviso(opts.motivo, null, ids.leadId, language, opts.fraseConfigurada ?? null);
+    body = noticeText(opts.motivo, null, ids.leadId, language, opts.fraseConfigurada ?? null);
   }
 
   try {

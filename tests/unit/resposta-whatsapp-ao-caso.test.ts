@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  consumirComResultado,
-  consumirRespostaDoSuporteNoWhatsApp,
+  consumeWithResult,
+  consumeSupportReplyOnWhatsApp,
 } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
-import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
+import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
 import { identidadeDoRemetente, parseChatId, type WahaPayload } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: async () => ({
+  createNoticeTransport: async () => ({
     configurado: mocks.config,
     resolveDestino: mocks.resolve,
     envia: mocks.send,
@@ -77,14 +77,14 @@ function entry(text: string | null, externalId = "msg-1") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  limparCacheDoNumeroInterno();
+  clearInternalNumberCache();
   mocks.decide.mockResolvedValue({ liberado: true });
 });
 
 describe("command confirmations via WhatsApp", () => {
   it("responds to the accepted command and registers the sending in the same pacing", async () => {
     const { db: client } = db();
-    const result = await consumirComResultado(client, entry(`RESPONDER ${CASE} Resolvido`));
+    const result = await consumeWithResult(client, entry(`RESPONDER ${CASE} Resolvido`));
     expect(result).toEqual({ consumed: true, result: "accepted" });
     expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Received. The AI will continue with the customer.");
     expect(mocks.register).toHaveBeenCalledTimes(1);
@@ -92,16 +92,16 @@ describe("command confirmations via WhatsApp", () => {
 
   it("informs that the case does not exist or has already been answered", async () => {
     const { db: client } = db({ result: "case_unavailable" });
-    await consumirComResultado(client, entry(`RESPONDER ${CASE} Resolvido`));
+    await consumeWithResult(client, entry(`RESPONDER ${CASE} Resolvido`));
     expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Couldn't do it: this case was already answered or doesn't exist.");
   });
 
   it("warns about invalid command format, without responding to common messages", async () => {
     const { db: client } = db();
-    await consumirComResultado(client, entry("RESPONDER"));
+    await consumeWithResult(client, entry("RESPONDER"));
     expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, expect.stringContaining("Formato:"));
     vi.clearAllMocks();
-    await consumirComResultado(client, entry("bom dia"));
+    await consumeWithResult(client, entry("bom dia"));
     expect(mocks.send).not.toHaveBeenCalled();
     expect((client as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc.mock.calls.map((call: unknown[]) => call[0]))
       .not.toContain("fn_responder_caso_por_whatsapp");
@@ -109,10 +109,10 @@ describe("command confirmations via WhatsApp", () => {
 
   it("does not send duplicate receipt even when opt-in is turned off", async () => {
     const duplicate = db({ result: "duplicate" });
-    await consumirComResultado(duplicate.db, entry(`RESPONDER ${CASE} Resolvido`));
+    await consumeWithResult(duplicate.db, entry(`RESPONDER ${CASE} Resolvido`));
     expect(mocks.send).not.toHaveBeenCalled();
     const disabled = db({ enabled: false });
-    limparCacheDoNumeroInterno();
+    clearInternalNumberCache();
     disabled.from.mockImplementation(((table: string) => {
       const builder: Record<string, unknown> = {};
       builder.select = () => builder;
@@ -127,7 +127,7 @@ describe("command confirmations via WhatsApp", () => {
       builder.then = (resolve: (x: unknown) => unknown) => resolve({ error: null });
       return builder;
     }) as never);
-    await consumirComResultado(disabled.db, entry(`RESPONDER ${CASE} Resolvido`));
+    await consumeWithResult(disabled.db, entry(`RESPONDER ${CASE} Resolvido`));
     expect((disabled.rpc as ReturnType<typeof vi.fn>).mock.calls.map((call: unknown[]) => call[0]))
       .not.toContain("fn_responder_caso_por_whatsapp");
     expect(mocks.send).not.toHaveBeenCalled();
@@ -136,13 +136,13 @@ describe("command confirmations via WhatsApp", () => {
   it("failure to send confirmation does not drop ingestion", async () => {
     mocks.send.mockRejectedValueOnce(new Error("transport unavailable"));
     const { db: client } = db();
-    await expect(consumirComResultado(client, entry(`RESPONDER ${CASE} Resolvido`)))
+    await expect(consumeWithResult(client, entry(`RESPONDER ${CASE} Resolvido`)))
       .resolves.toEqual({ consumed: true, result: "accepted" });
   });
 
   it("the public function consumes messages from the internal number without opening a conversation", async () => {
     const { db: client } = db({ result: "unauthorized" });
-    await expect(consumirRespostaDoSuporteNoWhatsApp(client, entry("mensagem comum")))
+    await expect(consumeSupportReplyOnWhatsApp(client, entry("mensagem comum")))
       .resolves.toBe(true);
     expect((client as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc.mock.calls.map((call: unknown[]) => call[0]))
       .not.toContain("fn_responder_caso_por_whatsapp");
@@ -150,7 +150,7 @@ describe("command confirmations via WhatsApp", () => {
 
   it("RPC failure is registered, does not drop the webhook or create support conversation", async () => {
     const { db: client } = db({ error: true });
-    await expect(consumirRespostaDoSuporteNoWhatsApp(
+    await expect(consumeSupportReplyOnWhatsApp(
       client,
       entry(`RESPONDER ${CASE} Resolvido`),
     )).resolves.toBe(true);
@@ -159,7 +159,7 @@ describe("command confirmations via WhatsApp", () => {
 
   it("the accepted one goes to the audit without user and with the origin; the duplicate does not", async () => {
     const { db: client } = db();
-    await consumirComResultado(client, entry(`PERGUNTAR ${CASE} Qual o pedido?`));
+    await consumeWithResult(client, entry(`PERGUNTAR ${CASE} Qual o pedido?`));
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "ai.case_replied",
@@ -170,8 +170,8 @@ describe("command confirmations via WhatsApp", () => {
       metadata: expect.objectContaining({ case_action: "need_lead_info", source: "whatsapp" }),
     }));
     vi.clearAllMocks();
-    limparCacheDoNumeroInterno();
-    await consumirComResultado(db({ result: "duplicate" }).db, entry(`RESPONDER ${CASE} Resolvido`, "msg-2"));
+    clearInternalNumberCache();
+    await consumeWithResult(db({ result: "duplicate" }).db, entry(`RESPONDER ${CASE} Resolvido`, "msg-2"));
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
@@ -198,7 +198,7 @@ describe("command confirmations via WhatsApp", () => {
   it("number in privacy mode (@lid) responds to remoteJidAlt's phone", async () => {
     const lid = db({ jid: "5531998966398@c.us" });
     const p = payloadLid(`RESPONDER ${CASE} Resolvido`);
-    const result = await consumirComResultado(lid.db, {
+    const result = await consumeWithResult(lid.db, {
       ...entry(p.body ?? null, p.id ?? ""),
       identidade: identityOf(p),
     });
@@ -212,7 +212,7 @@ describe("command confirmations via WhatsApp", () => {
   it("@lid of OTHER phone is not the number of warnings: follows the client path", async () => {
     const lid = db({ jid: "5531998966398@c.us" });
     const p = payloadLid(`RESPONDER ${CASE} Resolvido`, "5511900000001@s.whatsapp.net");
-    await expect(consumirRespostaDoSuporteNoWhatsApp(lid.db, {
+    await expect(consumeSupportReplyOnWhatsApp(lid.db, {
       ...entry(p.body ?? null, p.id ?? ""),
       identidade: identityOf(p),
     })).resolves.toBe(false);
@@ -222,7 +222,7 @@ describe("command confirmations via WhatsApp", () => {
   it("@lid common message still counts as ignored", async () => {
     const lid = db({ jid: "5531998966398@c.us" });
     const p = payloadLid("bom dia");
-    const result = await consumirComResultado(lid.db, {
+    const result = await consumeWithResult(lid.db, {
       ...entry(p.body ?? null, p.id ?? ""),
       identidade: identityOf(p),
     });
@@ -235,9 +235,9 @@ describe("command confirmations via WhatsApp", () => {
   it("command that arrives through the SALES connection is not interpreted or responded to", async () => {
     for (const textLocal of ["RESPONDER esse aqui", `RESPONDER ${CASE} Resolvido`]) {
       vi.clearAllMocks();
-      limparCacheDoNumeroInterno();
+      clearInternalNumberCache();
       const sales = db();
-      const result = await consumirComResultado(sales.db, {
+      const result = await consumeWithResult(sales.db, {
         ...entry(textLocal),
         channelSessionId: SESSION_OF_SALES,
       });

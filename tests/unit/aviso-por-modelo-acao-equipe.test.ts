@@ -6,7 +6,7 @@ const transport = vi.hoisted(() => ({
   envia: vi.fn(async () => ({ externalId: "modelo.TESTE" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transport),
+  createNoticeTransport: vi.fn(async () => transport),
 }));
 const pacing = vi.hoisted(() => ({
   decide: vi.fn(async () => ({ liberado: true })),
@@ -20,12 +20,12 @@ vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: false })),
 }));
 const loadTemplateOfNotice = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/escalacao/modelo-do-aviso", () => ({ carregarModeloDoAviso: loadTemplateOfNotice }));
+vi.mock("@/lib/escalacao/modelo-do-aviso", () => ({ loadNoticeTemplate: loadTemplateOfNotice }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/notify-team";
 import type { ActionCtx } from "@/lib/automation/types";
-import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
+import type { NoticeTemplate } from "@/lib/escalacao/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "33333333-3333-4333-8333-333333333333";
@@ -34,7 +34,7 @@ const CHANNEL = "55555555-5555-4555-8555-555555555555";
 const TEMPLATE_ID = "66666666-6666-4666-8666-666666666666";
 const DESTINATION = "+5531900000001";
 
-const TEMPLATE: ModeloDoAviso = {
+const TEMPLATE: NoticeTemplate = {
   id: TEMPLATE_ID,
   name: "aviso_da_equipe",
   language: "pt_BR",
@@ -131,7 +131,7 @@ describe("notify_team — official number", () => {
       unknown,
       string,
       string,
-      { modelo: ModeloDoAviso },
+      { modelo: NoticeTemplate },
     ];
     expect(destination).toBe(DESTINATION);
     expect(body).toContain("Ana");

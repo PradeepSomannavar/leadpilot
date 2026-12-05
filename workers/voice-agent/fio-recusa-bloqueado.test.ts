@@ -46,7 +46,7 @@ vi.mock("@/lib/voip/resolve-caller", () => ({
 }));
 
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...args: Array<unknown>) => fakes.garantir(...args),
+  ensureConversationLead: (...args: Array<unknown>) => fakes.garantir(...args),
 }));
 
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));

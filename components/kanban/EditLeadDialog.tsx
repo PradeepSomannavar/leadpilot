@@ -21,7 +21,7 @@ import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { EcoDoValor } from "./EcoDoValor";
 
 interface FormShape {
@@ -93,7 +93,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
 
     const deletedAMonthlyFee =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       deletedAMonthlyFee ? "" : values.recorrenciaMeses,
       currencyOfValue,

@@ -35,15 +35,15 @@ import { toast } from "sonner";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useUploadMedia, type DestinoDoUpload } from "@/hooks/inbox/useUploadMedia";
 import { useRascunhoAssistido } from "@/hooks/inbox/useRascunhoAssistido";
-import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
+import { clipboardImage } from "@/lib/inbox/clipboard-image";
 import {
   interpolateTemplate,
-  motivoDoCuringaLiteral,
-  payloadDeUso,
+  literalPlaceholderReason,
+  usagePayload,
   type TemplateContact,
 } from "@/lib/inbox/template-vars";
 import {
-  type AvisoDeRascunho,
+  type DraftNotice,
   type MotivoDeRecusa,
 } from "@/lib/inbox/rascunho-sugerido";
 import { apiClient } from "@/lib/api/client";
@@ -60,8 +60,8 @@ import {
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
-import { type Recurso } from "@/lib/inbox/recursos";
-import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
+import { type Feature } from "@/lib/inbox/recursos";
+import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import type { Message } from "@/lib/types/messaging";
 import { MensagensAgendadasBotao } from "./MensagensAgendadas";
 
@@ -104,7 +104,7 @@ interface Props {
   contactName?: string | null;
   contactDisplayName?: string | null;
   currentContactId?: string | null;
-  rascunho?: AvisoDeRascunho | null;
+  rascunho?: DraftNotice | null;
   usuarioId?: string | null;
   onAbrirConversa?: (id: string) => void;
   recusaNotaDeVoz?: boolean;
@@ -198,7 +198,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   const draftInField = !responseBlocked && text.trim() !== "" && !slash.open;
 
-  const reasonWildcard = mode === "reply" ? motivoDoCuringaLiteral(text, contact) : null;
+  const reasonWildcard = mode === "reply" ? literalPlaceholderReason(text, contact) : null;
   const sendingBlocked = responseBlocked || !!reasonWildcard;
 
   function chooseFiles(files: File[]) {
@@ -340,7 +340,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     });
   }
 
-  function chooseFeature(feature: Recurso) {
+  function chooseFeature(feature: Feature) {
     void applyTemplate(feature);
   }
 
@@ -356,18 +356,18 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     return new File([blob], nameLocal2, { type: mimeDaMidia(media.storage_path) });
   }
 
-  async function applyTemplate(template: Recurso) {
-    const readLocal = lerRespostaRapidaGravada(template);
+  async function applyTemplate(template: Feature) {
+    const readLocal = readSavedQuickReply(template);
     if (!readLocal.ok) {
       setMenuDismissed(true);
       toast.error(t(readLocal.motivo));
       return;
     }
 
-    const payload = payloadDeUso(template, contact, instantOfComposer());
+    const payload = usagePayload(template, contact, instantOfComposer());
     setMenuDismissed(true);
 
-    if (motivoDoCuringaLiteral(template.body, contact)) {
+    if (literalPlaceholderReason(template.body, contact)) {
       toast.warning(
         t("Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending."),
       );
@@ -450,7 +450,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     if (responseBlocked || pendingFiles.length > 0) return;
-    const image = imagemDoClipboard(e.clipboardData, new Date());
+    const image = clipboardImage(e.clipboardData, new Date());
     if (!image) return;
     e.preventDefault();
     chooseFile(image);

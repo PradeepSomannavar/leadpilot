@@ -14,8 +14,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { lerPlanilhaDeLeads, type ErroDaLinha } from "@/lib/leads/planilha";
+import { translate } from "@/lib/i18n/dicionario";
+import { readLeadSpreadsheet, type RowError } from "@/lib/leads/planilha";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ interface ImportSummary {
   total_linhas: number;
   criados: number;
   contatos_criados: number;
-  erros: ErroDaLinha[];
+  erros: RowError[];
   colunas_ignoradas: string[];
 }
 
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // 64 KB of slack for the multipart envelope; CSV size is checked below.
   const body = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("validation_failed", t(decodificado.erro), 422, { requestId });
   }
 
-  const parsed = lerPlanilhaDeLeads(decodificado.texto, t);
+  const parsed = readLeadSpreadsheet(decodificado.texto, t);
   if ("erro" in parsed) {
     return fail("validation_failed", parsed.erro, 422, { requestId });
   }

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  camposQueMudaram,
-  defsDoPadraoDoFunil,
-  MENSAGEM_DE_FORA_DO_PADRAO,
-  MENSAGEM_DE_PADRAO_INVALIDO,
-  mensagemDaRecusa,
-  recusasDePadrao,
-  validaPadraoDoCampo,
+  fieldsThatChanged,
+  pipelinePatternDefs,
+  PATTERN_MISMATCH_MESSAGE,
+  INVALID_PATTERN_MESSAGE,
+  rejectionMessage,
+  patternRejections,
+  validateFieldPattern,
 } from "@/lib/leads/padrao-do-campo";
 
 
@@ -22,46 +22,46 @@ const IDADES = {
 describe("validatePadraoDoCampo — no default, the field is the same as usual", () => {
   it("absence of `padrao` leaves the value free, whatever it may be", () => {
     expect(
-      validaPadraoDoCampo({ key: "obs", label: "Notes" }, "qualquer coisa digitada"),
+      validateFieldPattern({ key: "obs", label: "Notes" }, "qualquer coisa digitada"),
     ).toEqual({
       ok: true,
     });
-    expect(validaPadraoDoCampo({ key: "obs", padrao: undefined }, 42)).toEqual({ ok: true });
+    expect(validateFieldPattern({ key: "obs", padrao: undefined }, 42)).toEqual({ ok: true });
 
     expect(
-      validaPadraoDoCampo({ key: "obs", mensagem_padrao: "só números" }, "texto livre"),
+      validateFieldPattern({ key: "obs", mensagem_padrao: "só números" }, "texto livre"),
     ).toEqual({ ok: true });
   });
 
   it("the example from the issue: `2,9` matches, `dois` and `123` do not match", () => {
-    expect(validaPadraoDoCampo(IDADES, "2,9")).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, "2")).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, "1,2,3,4")).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, "123")).toEqual({ ok: false, motivo: "fora_do_padrao" });
-    expect(validaPadraoDoCampo(IDADES, "dois")).toEqual({ ok: false, motivo: "fora_do_padrao" });
-    expect(validaPadraoDoCampo(IDADES, " 2,9 ")).toEqual({ ok: false, motivo: "fora_do_padrao" });
+    expect(validateFieldPattern(IDADES, "2,9")).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, "2")).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, "1,2,3,4")).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, "123")).toEqual({ ok: false, motivo: "fora_do_padrao" });
+    expect(validateFieldPattern(IDADES, "dois")).toEqual({ ok: false, motivo: "fora_do_padrao" });
+    expect(validateFieldPattern(IDADES, " 2,9 ")).toEqual({ ok: false, motivo: "fora_do_padrao" });
   });
 
   it("blank or null value remains free: mandatory is another rule", () => {
-    expect(validaPadraoDoCampo(IDADES, "")).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, "   ")).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, null)).toEqual({ ok: true });
-    expect(validaPadraoDoCampo(IDADES, undefined)).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, "")).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, "   ")).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, null)).toEqual({ ok: true });
+    expect(validateFieldPattern(IDADES, undefined)).toEqual({ ok: true });
   });
 
   it("number and boolean are validated as text; object and list CLOSE", () => {
-    expect(validaPadraoDoCampo(IDADES, 29)).toEqual({ ok: true });
-    expect(validaPadraoDoCampo({ key: "x", padrao: "^(sim|nao)$" }, true)).toEqual({
+    expect(validateFieldPattern(IDADES, 29)).toEqual({ ok: true });
+    expect(validateFieldPattern({ key: "x", padrao: "^(sim|nao)$" }, true)).toEqual({
       ok: false,
       motivo: "fora_do_padrao",
     });
 
 
-    expect(validaPadraoDoCampo(IDADES, ["2", "9"])).toEqual({
+    expect(validateFieldPattern(IDADES, ["2", "9"])).toEqual({
       ok: false,
       motivo: "fora_do_padrao",
     });
-    expect(validaPadraoDoCampo(IDADES, { valor: "2,9" })).toEqual({
+    expect(validateFieldPattern(IDADES, { valor: "2,9" })).toEqual({
       ok: false,
       motivo: "fora_do_padrao",
     });
@@ -72,27 +72,27 @@ describe("invalid regex configured — failure CLOSED and readable", () => {
   const BROKEN = { key: "idades", label: "Idades", padrao: "^\\d{1,2(" };
 
   it("does not launch: the door closes with reason, the form does not drop", () => {
-    expect(() => validaPadraoDoCampo(BROKEN, "2,9")).not.toThrow();
-    expect(validaPadraoDoCampo(BROKEN, "2,9")).toEqual({ ok: false, motivo: "padrao_invalido" });
+    expect(() => validateFieldPattern(BROKEN, "2,9")).not.toThrow();
+    expect(validateFieldPattern(BROKEN, "2,9")).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
   it("does not become 'accept all': the broken regex refuses, does not approve", () => {
-    expect(validaPadraoDoCampo(BROKEN, "qualquer coisa")).toEqual({
+    expect(validateFieldPattern(BROKEN, "qualquer coisa")).toEqual({
       ok: false,
       motivo: "padrao_invalido",
     });
 
 
-    expect(validaPadraoDoCampo(BROKEN, "")).toEqual({ ok: false, motivo: "padrao_invalido" });
-    expect(validaPadraoDoCampo(BROKEN, null)).toEqual({ ok: false, motivo: "padrao_invalido" });
+    expect(validateFieldPattern(BROKEN, "")).toEqual({ ok: false, motivo: "padrao_invalido" });
+    expect(validateFieldPattern(BROKEN, null)).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
   it('`padrao` blank also closes: `new RegExp("")` matches everything', () => {
-    expect(validaPadraoDoCampo({ key: "x", padrao: "" }, "qualquer coisa")).toEqual({
+    expect(validateFieldPattern({ key: "x", padrao: "" }, "qualquer coisa")).toEqual({
       ok: false,
       motivo: "padrao_invalido",
     });
-    expect(validaPadraoDoCampo({ key: "x", padrao: "   " }, "qualquer coisa")).toEqual({
+    expect(validateFieldPattern({ key: "x", padrao: "   " }, "qualquer coisa")).toEqual({
       ok: false,
       motivo: "padrao_invalido",
     });
@@ -101,40 +101,40 @@ describe("invalid regex configured — failure CLOSED and readable", () => {
 
 describe("messageOfRefusal — the phrase is FROM THE FIELD, never generic", () => {
   it("non-standard: the `mensagem_padrao` of the field", () => {
-    const [refusal] = recusasDePadrao([IDADES], { idades: "dois" });
+    const [refusal] = patternRejections([IDADES], { idades: "dois" });
     expect(refusal).toBeDefined();
-    expect(mensagemDaRecusa(refusal!)).toBe(IDADES.mensagem_padrao);
-    expect(mensagemDaRecusa(refusal!)).not.toBe(MENSAGEM_DE_FORA_DO_PADRAO);
+    expect(rejectionMessage(refusal!)).toBe(IDADES.mensagem_padrao);
+    expect(rejectionMessage(refusal!)).not.toBe(PATTERN_MISMATCH_MESSAGE);
   });
 
   it("without `mensagem_padrao`, the generic one — and it exists in the three catalogs", () => {
-    const [refusal] = recusasDePadrao([{ key: "idades", padrao: "^\\d+$" }], { idades: "abc" });
-    expect(mensagemDaRecusa(refusal!)).toBe(MENSAGEM_DE_FORA_DO_PADRAO);
+    const [refusal] = patternRejections([{ key: "idades", padrao: "^\\d+$" }], { idades: "abc" });
+    expect(rejectionMessage(refusal!)).toBe(PATTERN_MISMATCH_MESSAGE);
   });
 
   it("broken regex uses CONFIG phrase, not format phrase", () => {
-    const [refusal] = recusasDePadrao(
+    const [refusal] = patternRejections(
       [{ key: "idades", padrao: "^\\d{1,2(", mensagem_padrao: IDADES.mensagem_padrao }],
       { idades: "2,9" },
     );
     expect(refusal?.motivo).toBe("padrao_invalido");
-    expect(mensagemDaRecusa(refusal!)).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
-    expect(mensagemDaRecusa(refusal!)).not.toBe(IDADES.mensagem_padrao);
+    expect(rejectionMessage(refusal!)).toBe(INVALID_PATTERN_MESSAGE);
+    expect(rejectionMessage(refusal!)).not.toBe(IDADES.mensagem_padrao);
   });
 });
 
 describe("refusalsDePadrao — the batch that the API and AI send", () => {
   it("only WRITTEN and WITH definition keys are evaluated", () => {
-    expect(recusasDePadrao([], { idades: "dois" })).toEqual([]);
-    expect(recusasDePadrao([{ key: "outro", label: "Other" }], { idades: "dois" })).toEqual([]);
-    expect(recusasDePadrao([IDADES], { outro: "dois" })).toEqual([]);
+    expect(patternRejections([], { idades: "dois" })).toEqual([]);
+    expect(patternRejections([{ key: "outro", label: "Other" }], { idades: "dois" })).toEqual([]);
+    expect(patternRejections([IDADES], { outro: "dois" })).toEqual([]);
 
-    expect(recusasDePadrao([IDADES], {})).toEqual([]);
-    expect(recusasDePadrao([IDADES], undefined)).toEqual([]);
+    expect(patternRejections([IDADES], {})).toEqual([]);
+    expect(patternRejections([IDADES], undefined)).toEqual([]);
   });
 
   it("loads field, label, reason and configured message", () => {
-    expect(recusasDePadrao([IDADES], { idades: "dois" })).toEqual([
+    expect(patternRejections([IDADES], { idades: "dois" })).toEqual([
       {
         campo: "idades",
         rotulo: "Idades das crianças",
@@ -143,7 +143,7 @@ describe("refusalsDePadrao — the batch that the API and AI send", () => {
       },
     ]);
 
-    expect(recusasDePadrao([{ key: "idades", padrao: "^\\d+$" }], { idades: "x" })).toEqual([
+    expect(patternRejections([{ key: "idades", padrao: "^\\d+$" }], { idades: "x" })).toEqual([
       { campo: "idades", rotulo: "idades", motivo: "fora_do_padrao" },
     ]);
   });
@@ -155,11 +155,11 @@ describe("refusalsDePadrao — the batch that the API and AI send", () => {
     ];
 
 
-    expect(recusasDePadrao(twoPipelines, { idades: "2,9" })).toEqual([
+    expect(patternRejections(twoPipelines, { idades: "2,9" })).toEqual([
       { campo: "idades", rotulo: "Idades", motivo: "fora_do_padrao" },
     ]);
 
-    expect(recusasDePadrao(twoPipelines, { idades: "2" })).toEqual([
+    expect(patternRejections(twoPipelines, { idades: "2" })).toEqual([
       { campo: "idades", rotulo: "Idades (import)", motivo: "fora_do_padrao" },
     ]);
   });
@@ -167,9 +167,9 @@ describe("refusalsDePadrao — the batch that the API and AI send", () => {
   it("several non-standard fields are all output, in order of values", () => {
     const defs = [IDADES, { key: "localizador", label: "Localizador", padrao: "^[A-Z0-9]{6}$" }];
     expect(
-      recusasDePadrao(defs, { idades: "dois", localizador: "abc" }).map((r) => r.campo),
+      patternRejections(defs, { idades: "dois", localizador: "abc" }).map((r) => r.campo),
     ).toEqual(["idades", "localizador"]);
-    expect(recusasDePadrao(defs, { idades: "2,9", localizador: "ABC123" })).toEqual([]);
+    expect(patternRejections(defs, { idades: "2,9", localizador: "ABC123" })).toEqual([]);
   });
 });
 
@@ -178,24 +178,24 @@ describe("refusalsDePadrao — the batch that the API and AI send", () => {
 describe("campoQueMudaram — the map that PATCH sends against what is recorded", () => {
   it("key with the SAME value is out of judgment", () => {
 
-    expect(camposQueMudaram({ tem_criancas: "nao", idades: "dois" }, { tem_criancas: "nao", idades: "dois" })).toEqual({});
+    expect(fieldsThatChanged({ tem_criancas: "nao", idades: "dois" }, { tem_criancas: "nao", idades: "dois" })).toEqual({});
   });
 
   it("the key that changed enters, with the new value", () => {
-    expect(camposQueMudaram({ idades: "x" }, { idades: "2,9" })).toEqual({ idades: "x" });
+    expect(fieldsThatChanged({ idades: "x" }, { idades: "2,9" })).toEqual({ idades: "x" });
   });
 
   it("new field enters; field that disappeared does not become a refusal", () => {
-    expect(camposQueMudaram({ entrega: "15 dias" }, {})).toEqual({ entrega: "15 dias" });
+    expect(fieldsThatChanged({ entrega: "15 dias" }, {})).toEqual({ entrega: "15 dias" });
 
 
-    expect(camposQueMudaram({}, { idades: "dois" })).toEqual({});
+    expect(fieldsThatChanged({}, { idades: "dois" })).toEqual({});
   });
 
   it("without previous readable state everything is new — the old behavior", () => {
-    expect(camposQueMudaram({ idades: "dois" }, null)).toEqual({ idades: "dois" });
-    expect(camposQueMudaram({ idades: "dois" }, "lixo")).toEqual({ idades: "dois" });
-    expect(camposQueMudaram(undefined, { idades: "dois" })).toEqual({});
+    expect(fieldsThatChanged({ idades: "dois" }, null)).toEqual({ idades: "dois" });
+    expect(fieldsThatChanged({ idades: "dois" }, "lixo")).toEqual({ idades: "dois" });
+    expect(fieldsThatChanged(undefined, { idades: "dois" })).toEqual({});
   });
 });
 
@@ -208,17 +208,17 @@ describe("defsDoPadraoDoFunil — the scope separates the two tokens (#2852)", (
   };
 
   it("without a declared scope, the standard applies to BUSINESS — business as usual", () => {
-    expect(defsDoPadraoDoFunil(settings).map((d) => d.key)).toEqual(["idades"]);
-    expect(defsDoPadraoDoFunil(settings, "negocio").map((d) => d.key)).toEqual(["idades"]);
+    expect(pipelinePatternDefs(settings).map((d) => d.key)).toEqual(["idades"]);
+    expect(pipelinePatternDefs(settings, "negocio").map((d) => d.key)).toEqual(["idades"]);
   });
 
   it("Only the fields `contato` are included in the contact form", () => {
-    expect(defsDoPadraoDoFunil(settings, "contato").map((d) => d.key)).toEqual(["aniversario"]);
+    expect(pipelinePatternDefs(settings, "contato").map((d) => d.key)).toEqual(["aniversario"]);
   });
 
   it("crooked reading continues fail-open", () => {
-    expect(defsDoPadraoDoFunil(null, "contato")).toEqual([]);
-    expect(defsDoPadraoDoFunil({ fields: "x" }, "contato")).toEqual([]);
+    expect(pipelinePatternDefs(null, "contato")).toEqual([]);
+    expect(pipelinePatternDefs({ fields: "x" }, "contato")).toEqual([]);
   });
 });
 

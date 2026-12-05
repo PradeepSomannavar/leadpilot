@@ -1,4 +1,4 @@
-import { contemAssuntoComercialNaSaida, contemAssuntoComercialRestrito, comercialExigeHumano } from '@/lib/escalacao/assunto-comercial';
+import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
 import { prospectingConversationContext } from "@/lib/prospecting/context";
 import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
 import { CASE_TYPES, AI_CASE_TYPES } from "@/lib/ai/case-copy";
@@ -67,7 +67,7 @@ import { openMirrorRejectedNotice, mirrorLeadStageToCrm } from '../edge/crm/move
 import { insertInboxItem } from '../db/repository';
 import { createClaimChecker } from '@/lib/ai/decisao/afirmacao-de-fato';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { moverLeadParaEtapaDeHandoff } from '@/lib/leads/handoff-stage-move';
+import { moveLeadToHandoffStage } from '@/lib/leads/handoff-stage-move';
 import { detectUrgencySignal } from '../guardrails/sinal-de-urgencia';
 import { buildNativeMediaParts } from './media-parts';
 import {
@@ -141,7 +141,7 @@ import {
 import { buildContactSourceBlock } from './abertura/origem-do-contato';
 import { calendarAtClose } from './abertura/agenda-no-fechamento';
 import { applyScheduleFollowup, type FollowupWindowKnobs } from './schedule-followup';
-import { podeExporScheduleFollowup } from '@/lib/followup/callback-policy';
+import { canExposeScheduleFollowup } from '@/lib/followup/callback-policy';
 import {
   notifyLeadOfEscalation,
   notifyLeadAfterLoadingContact,
@@ -201,7 +201,7 @@ import {
 import { versionModelFallback } from './reserva-do-modelo-da-versao';
 import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript } from './roteiro-no-turno';
 import { validateFlowReply } from './flow-validate';
-import { moduloLigadoComMemo } from '@/lib/instalacao/modulos';
+import { isModuleEnabledWithMemo } from '@/lib/instalacao/modulos';
 import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './janela-de-atendimento';
 import { turnTriggersOnMessages } from './palavra-chave-do-gatilho';
 import { agentHasRepliedInCustomerService } from './agente-ja-respondeu';
@@ -278,11 +278,11 @@ import { createEvidenceRetriever } from '../guardrails/promise/recuperar-evidenc
 import { classifyPromise, memoizeByCandidate, guardSchedulingReview } from '../guardrails/promise/semantic';
 import { buildReviewContext } from '../guardrails/promise/contexto-da-revisao';
 import { shouldOpenFailsafeCase } from '../guardrails/failsafe-do-caso';
-import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
-import { montarResumoDoCaso } from '@/lib/escalacao/resumo-do-caso';
+import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
+import { buildCaseSummary } from '@/lib/escalacao/resumo-do-caso';
 import {
-  montarBriefingDaPassagem,
-  type BriefingDaPassagem,
+  buildHandoffBriefing,
+  type HandoffBriefing,
 } from '@/lib/escalacao/briefing-da-passagem';
 import { diffCheckpoint } from '@/lib/leads/checkpoint-diff';
 import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } from './turno-mudo';
@@ -307,7 +307,7 @@ import { bodiesSentSinceLastInbound } from './memoria-envio';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { applyIntentDestination, routerProductPipelines } from './destino-da-intencao';
-import { recalculaScoreDoLead } from '@/lib/leads/score-writer';
+import { recalculateLeadScore } from '@/lib/leads/score-writer';
 import {
   JAILBREAK_ESCALATION_LEVEL,
   classifyJailbreak,
@@ -763,7 +763,7 @@ export async function withHandoffOnBudgetExhaustion<T>(
     leadId: string;
     conversationId: string;
 
-    briefingDoCheckpoint: () => Promise<BriefingDaPassagem>;
+    briefingDoCheckpoint: () => Promise<HandoffBriefing>;
 
     avisarLead: () => Promise<NoticeOutcome>;
     log: Logger;
@@ -787,7 +787,7 @@ export async function withHandoffOnBudgetExhaustion<T>(
       notice = { avisado: false, porque: 'erro_no_envio' };
     }
 
-    const briefing: BriefingDaPassagem = {
+    const briefing: HandoffBriefing = {
       ...ofCheckpoint,
       body: `${BUDGET_HANDOFF_SUMMARY}\n\n${ofCheckpoint.body}`,
     };
@@ -816,9 +816,9 @@ async function briefingOfCheckpointDurable(
   tenantId: string,
   leadId: string,
   log: Logger,
-): Promise<BriefingDaPassagem> {
+): Promise<HandoffBriefing> {
   const build = (checkpoint: Awaited<ReturnType<typeof latestCheckpoint>>) =>
-    montarBriefingDaPassagem({ checkpoint, motivo: { codigo: 'orcamento_de_ia' } });
+    buildHandoffBriefing({ checkpoint, motivo: { codigo: 'orcamento_de_ia' } });
   try {
     return build(await latestCheckpoint(pool, tenantId, leadId));
   } catch (err) {
@@ -1381,7 +1381,7 @@ export async function assistedModeDeterministicDetections(
         matchesHandoffKeyword(texto, agent.handoffKeywords),
     )
   ) {
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: await latestCheckpoint(pool, tenantId, leadId),
       pendentesDoCliente: inboundsPendentes,
       motivo: { codigo: 'requested_human' },
@@ -1414,7 +1414,7 @@ export async function assistedModeDeterministicDetections(
   // STOP AMBÍGUO — o rascunho pendente NÃO segura este ramo: o pedido de parar
   // vale por si, e é ele que cancela os follow-ups agendados (LGPD #1648).
   if (inboundsPendentes.some((texto) => detectAmbiguousOptOut(texto))) {
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: await latestCheckpoint(pool, tenantId, leadId),
       pendentesDoCliente: inboundsPendentes,
       motivo: { codigo: 'suspected_optout' },
@@ -1629,7 +1629,7 @@ async function escalateCommercialBeforeOfModel(
   turno: { leadId: string; conversationId: string; channelSessionId: string },
 ): Promise<boolean> {
   const tenantId = job.organization_id;
-  if (!(await comercialExigeHumano(pool, tenantId))) return false;
+  if (!(await commercialRequiresHuman(pool, tenantId))) return false;
   const texts = (await pool.query<{ body: string | null }>(
     `select m.body from messages m
      where m.organization_id = $1 and m.conversation_id = $2 and m.direction = 'inbound'
@@ -1640,7 +1640,7 @@ async function escalateCommercialBeforeOfModel(
   // STOP e pedido de humano VENCEM o desvio comercial. "Quanto custa? Para de me
   // mandar mensagem" caía aqui:
   if (texts.some((t) => detectAmbiguousOptOut(t) || detectHumanHandoffRequest(t))) return false;
-  if (!texts.some(contemAssuntoComercialRestrito)) return false;
+  if (!texts.some(containsRestrictedCommercialSubject)) return false;
   const log = withFields(deps.log, { job_id: job.id, tenant_id: tenantId, lead_id: turno.leadId });
   const noticeLocal3 = await notifyLeadAfterLoadingContact(
     pool,
@@ -1662,7 +1662,7 @@ async function escalateCommercialBeforeOfModel(
       ...(deps.sleep !== undefined ? { sleep: deps.sleep } : {}),
     },
   );
-  const briefing = montarBriefingDaPassagem({ checkpoint: null, pendentesDoCliente: texts,
+  const briefing = buildHandoffBriefing({ checkpoint: null, pendentesDoCliente: texts,
     motivo: { codigo: 'restricao_comercial', texto: 'Amounts and negotiation: outside the AI\'s scope.' } });
   await performHumanHandoff(pool, { tenantId, leadId: turno.leadId, conversationId: turno.conversationId },
     { reason: 'restricao_comercial', conversationSummary: briefing.body,
@@ -1726,7 +1726,7 @@ async function executarTurnoDoAgente(
   const camadas = await readOrganizationLayers(pool, tenantId);
   // Valores e negociação só com a equipe (#2877): lida à parte porque falha
   // FECHADA (ver `comercialExigeHumano`) — e uma vez, para a prévia e para o envio.
-  const restrictionCommercial = await comercialExigeHumano(pool, tenantId);
+  const restrictionCommercial = await commercialRequiresHuman(pool, tenantId);
 
 
   const { fuso: timeZoneFromOrg, idioma: idiomaDaOrg } = await organizationFacts(pool, tenantId, runLog);
@@ -1848,7 +1848,7 @@ async function executarTurnoDoAgente(
   if (
     preview &&
     restrictionCommercial &&
-    unansweredInboundMessages(preview.context.context.messages).some(contemAssuntoComercialRestrito)
+    unansweredInboundMessages(preview.context.context.messages).some(containsRestrictedCommercialSubject)
   ) {
     preview.result.proposals.push({ tool: 'crm_request_human_handoff', arguments: {
       reason: 'Amounts and negotiation: human-only support.',
@@ -2288,7 +2288,7 @@ async function executarTurnoDoAgente(
       ...noticeFromEscalationLocal().base,
       motivo: 'outro',
     });
-    const briefing = montarBriefingDaPassagem({ checkpoint: null, pendentesDoCliente: [],
+    const briefing = buildHandoffBriefing({ checkpoint: null, pendentesDoCliente: [],
       motivo: { codigo: 'restricao_comercial', texto: 'Commercial reply blocked; amounts and negotiation are exclusive to the team.' } });
     await performHumanHandoff(pool, { tenantId, leadId, conversationId: input.conversationId },
       { reason: 'restricao_comercial', conversationSummary: briefing.body,
@@ -2321,7 +2321,7 @@ async function executarTurnoDoAgente(
     });
 
 
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: previous,
       pendentesDoCliente: inboundsPendentes,
       motivo: { codigo: 'requested_human' },
@@ -2353,7 +2353,7 @@ async function executarTurnoDoAgente(
       ...noticeFromEscalationLocal().base,
       motivo: 'suspeita_de_opt_out',
     });
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: previous,
       pendentesDoCliente: inboundsPendentes,
       motivo: { codigo: 'suspected_optout' },
@@ -2532,7 +2532,7 @@ async function executarTurnoDoAgente(
       ? await prepareTurnScript(
           {
             pool,
-            moduloLigado: () => moduloLigadoComMemo(deps.crmCfg.supabase, 'fluxos_atendimento'),
+            moduloLigado: () => isModuleEnabledWithMemo(deps.crmCfg.supabase, 'fluxos_atendimento'),
             validar: (args) =>
               validateFlowReply(
                 pool,
@@ -2841,7 +2841,7 @@ async function executarTurnoDoAgente(
 
 
   const moverParaHandoffBestEffort = (reason: string): void => {
-    moverLeadParaEtapaDeHandoff(createAdminClient(), {
+    moveLeadToHandoffStage(createAdminClient(), {
       organizationId: tenantId,
       leadId,
       reason,
@@ -3297,7 +3297,7 @@ async function executarTurnoDoAgente(
         const body = formatForWhatsApp(bodyOfModel);
 
 
-        if (vetoesCommercialWithoutPendingItem >= 2 && contemAssuntoComercialNaSaida(body)) {
+        if (vetoesCommercialWithoutPendingItem >= 2 && containsCommercialSubjectInOutput(body)) {
           return { ok: false, error: { code: 'commercial_requires_human', message: ERROR_COMMERCIAL_WITHOUT_PENDING_ITEM_2 } };
         }
 
@@ -3788,7 +3788,7 @@ async function executarTurnoDoAgente(
             corpo: body,
             alvosExtras: agentConfig?.handoffKeywords ?? [],
           });
-          const summaryOfFailsafe = montarResumoDoCaso(
+          const summaryOfFailsafe = buildCaseSummary(
             [...effectiveContext.messages, { direction: 'outbound', body }],
             'the AI promised a human without an open case (guardrail fail-safe)',
           );
@@ -4238,7 +4238,7 @@ async function executarTurnoDoAgente(
 
 
   const followupKnobs = deps.knobs.followup;
-  if (podeExporScheduleFollowup(agentConfig?.followup, followupKnobs)) {
+  if (canExposeScheduleFollowup(agentConfig?.followup, followupKnobs)) {
     rawTools.schedule_followup = tool({
       // Com `crm_schedule_followup` ligada, a nativa leva o que só ela tinha (o
       // negócio e a frase de compromisso) — a do catálogo sai do turno.
@@ -4379,7 +4379,7 @@ async function executarTurnoDoAgente(
           moverParaHandoffBestEffort('open_human_case');
 
 
-          const { frase } = await expectativaDeAtendimento(pool, tenantId, new Date());
+          const { frase } = await customerServiceExpectation(pool, tenantId, new Date());
           return {
             ok: true,
             case_id: res.caseId,
@@ -5693,7 +5693,7 @@ ${preview.feedback}` : '',
         ).rows,
       );
       if (target.routed) {
-        const r = await recalculaScoreDoLead(pool, tenantId, target.leadId);
+        const r = await recalculateLeadScore(pool, tenantId, target.leadId);
         runLog.info('score do negócio recalculado', {
           lead_id: target.leadId,
           gravou: r.gravou,

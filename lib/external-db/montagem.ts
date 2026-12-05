@@ -1,20 +1,20 @@
 
-import { LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE } from "./limites";
-import type { OperadorDeFiltro, PedidoDeLeitura } from "./types";
+import { ROW_LIMIT, DEFAULT_GRID_LIMIT } from "./limites";
+import type { FilterOperator, ReadRequest } from "./types";
 
-export const LIMITE_PADRAO = LIMITE_PADRAO_DA_GRADE;
+export const DEFAULT_LIMIT = DEFAULT_GRID_LIMIT;
 
 
-export const MAX_TEXTO = 20_000;
+export const MAX_TEXT_LENGTH = 20_000;
 
-export class LeituraInvalidaError extends Error {
+export class InvalidReadError extends Error {
   constructor(reason: string) {
     super(reason);
     this.name = "LeituraInvalidaError";
   }
 }
 
-export interface SintaxeSql {
+export interface SqlSyntax {
 
   quotar(nameLocal: string): string;
 
@@ -25,7 +25,7 @@ export interface SintaxeSql {
   comparaTexto(columnQuoted: string, markerOfDefault: string): string;
 }
 
-export const SINTAXE_POSTGRES: SintaxeSql = {
+export const POSTGRES_SYNTAX: SqlSyntax = {
   quotar: (nameLocal2) => `"${nameLocal2.replace(/"/g, '""')}"`,
   marcador: (values, valueLocal2) => {
     values.push(valueLocal2);
@@ -36,7 +36,7 @@ export const SINTAXE_POSTGRES: SintaxeSql = {
     `replace(lower(cast(${coluna} as text)), ' ', '') like ${marker} escape '\\'`,
 };
 
-export const SINTAXE_MYSQL: SintaxeSql = {
+export const MYSQL_SYNTAX: SqlSyntax = {
   quotar: (nameLocal3) => `\`${nameLocal3.replace(/`/g, "``")}\``,
   marcador: (values, valueLocal4) => {
     values.push(valueLocal4);
@@ -51,14 +51,14 @@ export const SINTAXE_MYSQL: SintaxeSql = {
 
 function requireColumn(coluna: string, allowed: ReadonlySet<string>): void {
   if (!allowed.has(coluna)) {
-    throw new LeituraInvalidaError(`coluna_inexistente:${coluna}`);
+    throw new InvalidReadError(`coluna_inexistente:${coluna}`);
   }
 }
 
 
 function filterClause(
-  syntax: SintaxeSql,
-  operator: OperadorDeFiltro,
+  syntax: SqlSyntax,
+  operator: FilterOperator,
   columnQuotedLocal: string,
   valueLocal6: unknown,
   values: unknown[],
@@ -93,7 +93,7 @@ function filterClause(
       return syntax.comparaTexto(columnQuotedLocal, placeholder(`${targetLocal}%`));
     }
     case "in": {
-      if (!Array.isArray(valueLocal6)) throw new LeituraInvalidaError("in_exige_array");
+      if (!Array.isArray(valueLocal6)) throw new InvalidReadError("in_exige_array");
       if (valueLocal6.length === 0) return "false";
       const placeholders = valueLocal6.map((v) => placeholder(v));
       return `${columnQuotedLocal} in (${placeholders.join(", ")})`;
@@ -104,12 +104,12 @@ function filterClause(
       return `${columnQuotedLocal} is not null`;
     default: {
       const exhaustive: never = operator;
-      throw new LeituraInvalidaError(`operador_desconhecido:${String(exhaustive)}`);
+      throw new InvalidReadError(`operador_desconhecido:${String(exhaustive)}`);
     }
   }
 }
 
-export interface ConsultaMontada {
+export interface BuiltQuery {
   text: string;
   values: unknown[];
   limite: number;
@@ -117,14 +117,14 @@ export interface ConsultaMontada {
 }
 
 
-export function montarConsultaCom(
-  syntaxLocal: SintaxeSql,
-  request: PedidoDeLeitura,
+export function buildQueryWith(
+  syntaxLocal: SqlSyntax,
+  request: ReadRequest,
   allowedLocal: ReadonlySet<string>,
   options: { limiteMax?: number } = {},
-): ConsultaMontada {
+): BuiltQuery {
   if (!request.schema || !request.tabela) {
-    throw new LeituraInvalidaError("tabela_obrigatoria");
+    throw new InvalidReadError("tabela_obrigatoria");
   }
 
   const columns = [...new Set(request.colunas)];
@@ -145,12 +145,12 @@ export function montarConsultaCom(
 
 
 
-  const capFromConnection = Math.floor(options.limiteMax ?? LIMITE_LINHAS.maximo);
+  const capFromConnection = Math.floor(options.limiteMax ?? ROW_LIMIT.maximo);
   const cap = Math.min(
-    LIMITE_LINHAS.maximo,
-    Number.isFinite(capFromConnection) && capFromConnection > 0 ? capFromConnection : LIMITE_LINHAS.maximo,
+    ROW_LIMIT.maximo,
+    Number.isFinite(capFromConnection) && capFromConnection > 0 ? capFromConnection : ROW_LIMIT.maximo,
   );
-  const limit = Math.min(cap, Math.max(1, Math.floor(request.limite) || LIMITE_PADRAO));
+  const limit = Math.min(cap, Math.max(1, Math.floor(request.limite) || DEFAULT_LIMIT));
   const offset = Math.max(0, Math.floor(request.offset) || 0);
   const projection = columns.length > 0 ? columns.map((c) => syntaxLocal.quotar(c)).join(", ") : "*";
   const onde = clauses.length > 0 ? ` where ${clauses.join(" and ")}` : "";
@@ -163,19 +163,19 @@ export function montarConsultaCom(
 }
 
 
-export function serializarValor(v: unknown, binaryPrefix: string): unknown {
+export function serializeValue(v: unknown, binaryPrefix: string): unknown {
   if (v === null || v === undefined) return null;
   if (typeof v === "bigint") return v.toString();
   if (v instanceof Date) return v.toISOString();
   if (Buffer.isBuffer(v) || v instanceof Uint8Array) return `${binaryPrefix}${Buffer.from(v).toString("hex")}`;
-  if (typeof v === "string" && v.length > MAX_TEXTO) {
-    return `${v.slice(0, MAX_TEXTO)}…(truncado, ${v.length} chars)`;
+  if (typeof v === "string" && v.length > MAX_TEXT_LENGTH) {
+    return `${v.slice(0, MAX_TEXT_LENGTH)}…(truncado, ${v.length} chars)`;
   }
   return v;
 }
 
-export function serializarLinha(row: Record<string, unknown>, binaryPrefixLocal: string): Record<string, unknown> {
+export function serializeRow(row: Record<string, unknown>, binaryPrefixLocal: string): Record<string, unknown> {
   const output: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) output[k] = serializarValor(v, binaryPrefixLocal);
+  for (const [k, v] of Object.entries(row)) output[k] = serializeValue(v, binaryPrefixLocal);
   return output;
 }

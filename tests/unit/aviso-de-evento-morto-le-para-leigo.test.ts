@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  avisoDaMensagemDoNumeroOficial,
-  avisoDeEventoMorto,
-  DETALHE_TECNICO,
-  IA_QUE_NAO_RESPONDEU,
-  MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
+  officialNumberMessageNotice,
+  deadEventNotice,
+  TECHNICAL_DETAIL,
+  AI_DID_NOT_RESPOND,
+  OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/aviso-de-evento-morto";
 
 
@@ -26,13 +26,13 @@ const CASES = [
       tentativas: 5,
       motivo:
         'insert or update on table "job_queue" violates foreign key constraint "job_queue_contact_id_fkey"',
-      efeito: IA_QUE_NAO_RESPONDEU,
+      efeito: AI_DID_NOT_RESPOND,
     },
   },
 ];
 
 function parts(bodyLocal: string): { leitura: string; detalhe: string } {
-  const i = bodyLocal.indexOf(DETALHE_TECNICO);
+  const i = bodyLocal.indexOf(TECHNICAL_DETAIL);
   return { leitura: i < 0 ? bodyLocal : bodyLocal.slice(0, i), detalhe: i < 0 ? "" : bodyLocal.slice(i) };
 }
 
@@ -47,7 +47,7 @@ describe("dead event warning, for those who read the Central", () => {
 
   for (const { nome: name, evento: event } of CASES) {
     it(`${name}: body starts with no event name or infrastructure English`, () => {
-      const { body } = avisoDeEventoMorto(event);
+      const { body } = deadEventNotice(event);
       const { leitura: reading } = parts(body);
 
       expect(reading.trim().length, "o corpo começa direto no detalhe técnico").toBeGreaterThan(40);
@@ -58,10 +58,10 @@ describe("dead event warning, for those who read the Central", () => {
     });
 
     it(`${name}: the technical detail is still there, whole and at the end`, () => {
-      const { body } = avisoDeEventoMorto(event);
+      const { body } = deadEventNotice(event);
       const { detalhe } = parts(body);
 
-      expect(body.split(DETALHE_TECNICO).length - 1, "o rótulo aparece uma vez").toBe(1);
+      expect(body.split(TECHNICAL_DETAIL).length - 1, "o rótulo aparece uma vez").toBe(1);
       expect(detalhe).toContain(event.eventType);
       expect(detalhe).toContain(event.motivo);
       expect(detalhe).toContain(`${event.tentativas} tentativas`);
@@ -72,9 +72,9 @@ describe("dead event warning, for those who read the Central", () => {
   it("the unanswered message does not state a request to leave that she may not have made", () => {
 
 
-    const { body } = avisoDaMensagemDoNumeroOficial(
+    const { body } = officialNumberMessageNotice(
       { eventType: "zernio.message", tentativas: 1, motivo: "passou da janela" },
-      MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
+      OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
     );
 
     expect(body).not.toMatch(/sair da lista|respeitado/i);
@@ -86,7 +86,7 @@ describe("dead event warning, for those who read the Central", () => {
     [1, "1 tentativa"],
     [2, "2 tentativas"],
   ])("the technical detail agrees with the count: %i", (tentativas, expected) => {
-    const { body } = avisoDeEventoMorto({ eventType: "media.persist_requested", tentativas, motivo: "x" });
+    const { body } = deadEventNotice({ eventType: "media.persist_requested", tentativas, motivo: "x" });
 
     expect(body).toContain(`media.persist_requested, ${expected}; motivo: x`);
   });

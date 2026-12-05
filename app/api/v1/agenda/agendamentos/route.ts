@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api/types";
 import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -147,7 +147,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // `viewer`: looking at the calendar is this feature's least privilege.
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -298,7 +298,7 @@ async function dispatch<T>(
   if (!authz.ok) return authz.response;
   // `idioma` only comes in the session branch (`resolveAuthDual`); the token branch has
   // no person's language preference — it degrades to the default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const { supabase, organizationId, actor } = authz;
 
   const idempotencyKey = acceptsIdempotencyKey ? requestKey(req) : null;

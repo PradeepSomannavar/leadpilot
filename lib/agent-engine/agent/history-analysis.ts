@@ -12,7 +12,7 @@ import {
   type AnalysisSkipReason,
 } from "@/lib/channels/historico/analise";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import { recalculaScoreDoLead } from "@/lib/leads/score-writer";
+import { recalculateLeadScore } from "@/lib/leads/score-writer";
 
 import { runModelCall } from "../edge/llm/run-model-call";
 import { withFields } from "../obs/logger";
@@ -151,7 +151,7 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         [job.organization_id, job.contact_id],
       );
       const target = resolveActiveLeadForContact(leads);
-      if (target.routed) await recalculaScoreDoLead(client, job.organization_id, target.leadId);
+      if (target.routed) await recalculateLeadScore(client, job.organization_id, target.leadId);
       await client.query("commit");
       log.info("histórico analisado sem saída ao cliente", {
         mensagens: rows.length,

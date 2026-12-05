@@ -6,8 +6,8 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/instalacao/config", () => ({ gravarPelaTela: h.gravar }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/instalacao/config", () => ({ saveFromScreen: h.gravar }));
 vi.mock("@/lib/cobranca/configuracao", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/cobranca/configuracao")>()),
   gracePeriodDays: async () => 7,

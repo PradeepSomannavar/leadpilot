@@ -1,4 +1,4 @@
-import type { AnexosDoCampoNoCard } from "@/lib/kanban/anexos-no-card";
+import type { CardFieldAttachments } from "@/lib/kanban/anexos-no-card";
 import type { ScoreBand } from "@/lib/kanban/score-band";
 import type { ResumoDasTarefas } from "@/lib/tarefas/tipos";
 
@@ -68,7 +68,7 @@ export interface Lead {
   contact_links?: Array<{ tipo: string; href: string }>;
   conversation_tags?: string[];
   tarefas?: ResumoDasTarefas;
-  anexos?: AnexosDoCampoNoCard[];
+  anexos?: CardFieldAttachments[];
   created_at: string;
   updated_at: string;
   created_by_user_id: string | null;

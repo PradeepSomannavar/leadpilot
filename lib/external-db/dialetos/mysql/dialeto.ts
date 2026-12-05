@@ -1,18 +1,18 @@
-import type { RegraDeFontes } from "../../fontes";
-import { criarDialetoDeLeitura, type Dialeto } from "../../dialeto";
-import type { ConexaoExterna } from "../../types";
-import { obterPoolMysql } from "./conexao";
-import { descreverTabelaMysql, listarTabelasMysql } from "./introspeccao";
-import { executarReceitaMysql, lerTabelaMysql } from "./leitura";
+import type { SourceRule } from "../../fontes";
+import { createReadDialect, type Dialect } from "../../dialeto";
+import type { ExternalConnection } from "../../types";
+import { getMysqlPool } from "./conexao";
+import { describeMysqlTable, listMysqlTables } from "./introspeccao";
+import { executarReceitaMysql, readMysqlTable } from "./leitura";
 
-export function criarDialetoMysql(connection: ConexaoExterna, rule: RegraDeFontes): Dialeto {
-  const pool = obterPoolMysql(connection);
+export function createMysqlDialect(connection: ExternalConnection, rule: SourceRule): Dialect {
+  const pool = getMysqlPool(connection);
   const databaseLocal = connection.database;
-  return criarDialetoDeLeitura(
+  return createReadDialect(
     {
-      listarTabelas: () => listarTabelasMysql(pool, databaseLocal),
-      descreverTabela: (schema, table) => descreverTabelaMysql(pool, databaseLocal, schema, table),
-      lerTabela: (request, allowed, options) => lerTabelaMysql(pool, databaseLocal, request, allowed, options),
+      listarTabelas: () => listMysqlTables(pool, databaseLocal),
+      descreverTabela: (schema, table) => describeMysqlTable(pool, databaseLocal, schema, table),
+      lerTabela: (request, allowed, options) => readMysqlTable(pool, databaseLocal, request, allowed, options),
       schemaDasReceitas: () => databaseLocal,
       executarReceita: (query, optionsLocal) =>
         executarReceitaMysql(pool, databaseLocal, query, connection.maxResponseBytes, optionsLocal),

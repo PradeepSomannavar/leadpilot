@@ -33,7 +33,7 @@ import {
   type ConexaoExternaRow,
 } from "@/hooks/external-db/useConexoesExternas";
 import { useT } from "@/hooks/i18n/useT";
-import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_RESPOSTA_BYTES } from "@/lib/external-db/limites";
+import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "@/lib/external-db/limites";
 
 import { ComoCriarAcesso } from "./ComoCriarAcesso";
 
@@ -62,8 +62,8 @@ type Motor = (typeof MOTORES)[number]["valor"];
 
 /** O tamanho da resposta é gravado em bytes, mas a tela fala em KB. */
 const KB = 1024;
-const KB_MIN = Math.ceil(LIMITE_RESPOSTA_BYTES.minimo / KB);
-const KB_MAX = Math.floor(LIMITE_RESPOSTA_BYTES.maximo / KB);
+const KB_MIN = Math.ceil(RESPONSE_BYTE_LIMIT.minimo / KB);
+const KB_MAX = Math.floor(RESPONSE_BYTE_LIMIT.maximo / KB);
 
 const schema = z.object({
   label: z.string().trim().min(1, "Required").max(80),
@@ -75,13 +75,13 @@ const schema = z.object({
   max_rows: z.coerce
     .number()
     .int()
-    .min(LIMITE_LINHAS.minimo, "Outside the allowed limit")
-    .max(LIMITE_LINHAS.maximo, "Outside the allowed limit"),
+    .min(ROW_LIMIT.minimo, "Outside the allowed limit")
+    .max(ROW_LIMIT.maximo, "Outside the allowed limit"),
   max_filters: z.coerce
     .number()
     .int()
-    .min(LIMITE_FILTROS.minimo, "Outside the allowed limit")
-    .max(LIMITE_FILTROS.maximo, "Outside the allowed limit"),
+    .min(FILTER_LIMIT.minimo, "Outside the allowed limit")
+    .max(FILTER_LIMIT.maximo, "Outside the allowed limit"),
   max_response_kb: z.coerce
     .number()
     .int()
@@ -118,10 +118,10 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
   const [password, setPassword] = useState("");
   const [sslMode, setSslMode] = useState<string>(conexao?.ssl_mode ?? "require");
   const [enabled, setEnabled] = useState(conexao?.enabled ?? true);
-  const [maxRows, setMaxRows] = useState(String(conexao?.max_rows ?? LIMITE_LINHAS.padrao));
-  const [maxFilters, setMaxFilters] = useState(String(conexao?.max_filters ?? LIMITE_FILTROS.padrao));
+  const [maxRows, setMaxRows] = useState(String(conexao?.max_rows ?? ROW_LIMIT.padrao));
+  const [maxFilters, setMaxFilters] = useState(String(conexao?.max_filters ?? FILTER_LIMIT.padrao));
   const [maxResponseKb, setMaxResponseKb] = useState(
-    String(Math.round((conexao?.max_response_bytes ?? LIMITE_RESPOSTA_BYTES.padrao) / KB)),
+    String(Math.round((conexao?.max_response_bytes ?? RESPONSE_BYTE_LIMIT.padrao) / KB)),
   );
   const [identificador, setIdentificador] = useState<Identificador>(
     conexao?.customer_key_kind ?? "nenhum",
@@ -439,7 +439,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                   inputMode="numeric"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  {LIMITE_LINHAS.minimo}–{LIMITE_LINHAS.maximo}
+                  {ROW_LIMIT.minimo}–{ROW_LIMIT.maximo}
                 </p>
                 {erros.max_rows && <p className="text-xs text-destructive">{erros.max_rows}</p>}
               </div>
@@ -452,7 +452,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                   inputMode="numeric"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  {LIMITE_FILTROS.minimo}–{LIMITE_FILTROS.maximo}
+                  {FILTER_LIMIT.minimo}–{FILTER_LIMIT.maximo}
                 </p>
                 {erros.max_filters && <p className="text-xs text-destructive">{erros.max_filters}</p>}
               </div>

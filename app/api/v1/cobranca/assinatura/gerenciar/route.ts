@@ -11,7 +11,7 @@ import { adapter } from "@/lib/cobranca/provedores";
 import { companyDashboardUrl } from "@/lib/cobranca/url";
 import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function POST() {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
   const { data, error } = await admin
     .from("cobranca_assinaturas")

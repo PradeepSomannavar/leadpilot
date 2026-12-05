@@ -7,15 +7,15 @@ import { outputBranding } from "@/lib/branding/saida";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/cobranca/cadastro";
 import { selectLinkPlan } from "@/lib/cobranca/selecao-do-link";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Create account"));
+export const generateMetadata = () => publicPageTitle((t) => t("Create account"));
 
 /**
  * Accepts `?invite=<token>`: this is the path for someone who was invited and does not yet have
@@ -35,10 +35,10 @@ export default async function SignupPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const locale = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
   // The brand name comes from the resolver that READS THE DATABASE (`marcaDaSaida`):
   const brand = await outputBranding(null);
   // When a plan is offered, the selector appears. Google does not carry over the selection:

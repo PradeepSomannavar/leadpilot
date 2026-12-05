@@ -1,7 +1,7 @@
 
 
 
-export function primeiroNomeDeQuemEnviou(name: unknown): string | null {
+export function senderFirstName(name: unknown): string | null {
   if (typeof name !== "string") return null;
   const clean = name.trim();
   if (!clean) return null;

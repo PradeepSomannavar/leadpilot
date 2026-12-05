@@ -27,7 +27,7 @@
     { "id": "funis", "lane": "borda", "col": 1, "type": "service", "label": "_funis.ts", "sublabel": "lerFunis · lerDependencias · corpo · conflitoDoBanco" },
 
     { "id": "regras", "lane": "regra", "col": 2, "type": "service", "label": "pipeline-editing.ts", "sublabel": "as recusas, em português, citando o nome" },
-    { "id": "slug", "lane": "regra", "col": 1, "type": "service", "label": "stage-editing (reuso)", "sublabel": "chaveDeNome dobra acento · slugDeNome" },
+    { "id": "slug", "lane": "regra", "col": 1, "type": "service", "label": "stage-editing (reuso)", "sublabel": "nameKey dobra acento · slugFromName" },
     { "id": "padrao", "lane": "regra", "col": 3, "type": "service", "label": "updatesDePadrao", "sublabel": "libera o anterior ANTES de marcar o novo" },
 
     { "id": "pipelines", "lane": "dados", "col": 2, "type": "database", "label": "crm_pipelines", "sublabel": "position numeric · is_archived · is_default" },

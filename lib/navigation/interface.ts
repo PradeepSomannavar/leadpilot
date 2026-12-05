@@ -1,7 +1,7 @@
 /** Apresentação por vínculo. Nunca é autorização de página, API ou ação. */
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
 
@@ -70,7 +70,7 @@ export function canSee(
 export function permitidos(
   platform: boolean,
   role: Role | null,
-  modules?: readonly ModuloOpcional[],
+  modules?: readonly OptionalModule[],
   capabilities?: readonly CapacidadeDaOrganizacao[],
 ): NavMetadata[] {
   return (NAV_CATALOG as readonly NavMetadata[]).filter(
@@ -117,7 +117,7 @@ export function destinosDaInterface(
   raw: unknown,
   platform: boolean,
   role: Role | null,
-  modules?: readonly ModuloOpcional[],
+  modules?: readonly OptionalModule[],
   capabilities?: readonly CapacidadeDaOrganizacao[],
 ): NavMetadata[] {
   const { settings } = lerInterface(raw);

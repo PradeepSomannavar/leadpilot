@@ -4,15 +4,15 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import {
   agendaRetornoNoCrm,
-  cancelaRetornoNoCrm,
-  listaRetornosNoCrm,
+  cancelCallbackInCrm,
+  listCallbacksInCrm,
 } from "@/lib/followup/retorno-crm";
-import { duracaoLegivel } from "@/lib/followup/retorno";
+import { readableDuration } from "@/lib/followup/retorno";
 import { ApiError } from "@/lib/api/types";
-import { encerraDemanda } from "@/lib/leads/encerramento";
-import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
+import { closeRequest } from "@/lib/leads/encerramento";
+import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 import { contatoDoNegocio } from "@/lib/operacao/modelos-de-mensagem";
-import { propoeReativacao } from "@/lib/leads/reactivation";
+import { proposeReactivation } from "@/lib/leads/reactivation";
 import { resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { McpContext, McpToolDefinition } from "../types";
 
@@ -112,7 +112,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof scheduleShape> = {
           instante_no_passado:
             `the given date has already passed: NOW is ${nowIso}. Add the agreed time frame to this instant and send the resulting absolute date — don't repeat the same date.`,
           instante_fora_da_janela:
-            `time outside the acceptable window. NOW is ${nowIso}; the follow-up has to fall between ${earlyTooMuch} and ${lateTooMuch} (${duracaoLegivel(minAheadMs)} to ${duracaoLegivel(maxAheadMs)} from now).`,
+            `time outside the acceptable window. NOW is ${nowIso}; the follow-up has to fall between ${earlyTooMuch} and ${lateTooMuch} (${readableDuration(minAheadMs)} to ${readableDuration(maxAheadMs)} from now).`,
           ja_existe_retorno:
             "this customer ALREADY has a follow-up scheduled — don't schedule another (avoids insisting with the same person several times). If you need to change the time, cancel the existing one first.",
         };
@@ -184,7 +184,7 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelShape> = {
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const result = await cancelaRetornoNoCrm(
+    const result = await cancelCallbackInCrm(
       {
         admin: ctx.supabase,
         orgId: ctx.organizationId,
@@ -270,7 +270,7 @@ export const crmListFollowups: McpToolDefinition<typeof listShape> = {
         };
       }
     }
-    const result = await listaRetornosNoCrm(
+    const result = await listCallbacksInCrm(
       { admin: ctx.supabase, orgId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
       { leadId: leadId ?? null, contactId: ofShift ?? input.contact_id ?? null },
       { limite: input.limit },
@@ -320,7 +320,7 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const radar = await carregaRadarDeRisco(ctx.supabase, {
+    const radar = await loadRiskRadar(ctx.supabase, {
       organizationId: ctx.organizationId,
 
 
@@ -351,7 +351,7 @@ export const crmCloseDemand: McpToolDefinition<typeof closeShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     try {
-      const { lead, jaEstava: alreadyWas } = await encerraDemanda(
+      const { lead, jaEstava: alreadyWas } = await closeRequest(
         ctx.supabase,
         {
           organization_id: ctx.organizationId,
@@ -435,7 +435,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reactivationShape>
       stage as { expected_duration_hours: number | null } | null,
     );
 
-    const proposal = await propoeReativacao(ctx.supabase, {
+    const proposal = await proposeReactivation(ctx.supabase, {
       organizationId: ctx.organizationId,
       leadId: input.lead_id,
       coldHours,

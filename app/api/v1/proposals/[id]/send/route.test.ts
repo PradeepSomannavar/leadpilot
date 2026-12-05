@@ -48,7 +48,7 @@ vi.mock("@/lib/propostas/modelos/resolver", () => ({ resolverModelo: mocks.resol
 vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ resolverAvisoDeRevisaoSeProntaOuEncerrada: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

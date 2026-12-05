@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { listaLegivel, ACTIVITY_LABELS, activityLabel } from "@/lib/leads/activity-vocabulary";
+import { readableList, ACTIVITY_LABELS, activityLabel } from "@/lib/leads/activity-vocabulary";
 
 describe("human editing on the timeline", () => {
   it("the type has a label in Portuguese, not the machine name", () => {
@@ -11,20 +11,20 @@ describe("human editing on the timeline", () => {
   it("the reason tells WHICH fields changed", () => {
 
 
-    expect(listaLegivel(["value_cents"])).toBe("o valor");
-    expect(listaLegivel(["title", "value_cents"])).toBe("the title e o valor");
-    expect(listaLegivel(["title", "tags", "owner_user_id"])).toBe(
+    expect(readableList(["value_cents"])).toBe("o valor");
+    expect(readableList(["title", "value_cents"])).toBe("the title e o valor");
+    expect(readableList(["title", "tags", "owner_user_id"])).toBe(
       "the title, as tags e the person responsible",
     );
   });
 
   it("unknown field appears by raw name instead of disappearing", () => {
-    expect(listaLegivel(["campo_novo"])).toBe("campo_novo");
-    expect(listaLegivel(["title", "campo_novo"])).toBe("the title e campo_novo");
+    expect(readableList(["campo_novo"])).toBe("campo_novo");
+    expect(readableList(["title", "campo_novo"])).toBe("the title e campo_novo");
   });
 
   it("empty list does not become broken sentence", () => {
-    expect(listaLegivel([])).toBe("nada");
+    expect(readableList([])).toBe("nada");
   });
 
   it("no human-readable name is the same as the column name", () => {
@@ -36,7 +36,7 @@ describe("human editing on the timeline", () => {
       "expected_close_date",
       "tags",
     ]) {
-      expect(listaLegivel([column])).not.toBe(column);
+      expect(readableList([column])).not.toBe(column);
     }
   });
 });

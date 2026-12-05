@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listConversationsQuerySchema } from "@/lib/schemas";
-import { PISO_DA_BUSCA } from "@/lib/inbox/termo-de-busca";
+import { MIN_SEARCH_LENGTH } from "@/lib/inbox/termo-de-busca";
 
 describe("the search does not go to the bank with 1 character", () => {
   it("CONTROL: 2-character term is accepted", () => {
@@ -25,8 +25,8 @@ describe("the search does not go to the bank with 1 character", () => {
   });
 
   it("the schema exactly honors the PISO_DA_BUSCA that the screen reads", () => {
-    const short = "a".repeat(PISO_DA_BUSCA - 1);
-    const exactly = "a".repeat(PISO_DA_BUSCA);
+    const short = "a".repeat(MIN_SEARCH_LENGTH - 1);
+    const exactly = "a".repeat(MIN_SEARCH_LENGTH);
     expect(listConversationsQuerySchema.safeParse({ search: short }).success).toBe(false);
     expect(listConversationsQuerySchema.safeParse({ search: exactly }).success).toBe(true);
   });

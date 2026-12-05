@@ -58,7 +58,7 @@ describe("the reason for birth has a translation", () => {
   it("the default source is ONE object — not a second copy of the text", () => {
     expect(dealSourceFromChannel(undefined)).toBe(WHATSAPP_SOURCE);
     const leadBirth = readFileSync("lib/leads/nascimento-do-lead.ts", "utf8");
-    expect(leadBirth).toMatch(/const ORIGEM_PADRAO: OrigemDoNascimento = WHATSAPP_SOURCE;/);
+    expect(leadBirth).toMatch(/const ORIGEM_PADRAO: CreationSource = WHATSAPP_SOURCE;/);
     expect(leadBirth).not.toMatch(/motivo: "primeira mensagem recebida no WhatsApp"/);
   });
 });
@@ -74,13 +74,13 @@ vi.mock("@/lib/channels/marcar-conversa", () => ({
 }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/leads/atribuicao-de-anuncio")>()),
-  estamparAtribuicaoDoContato: vi.fn(async () => {}),
+  stampContactAttribution: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({
   extrairEEstamparAtribuicaoGoogle: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
-  pausarIaPorAtendimentoManual: vi.fn(async () => {}),
+  pauseAiForManualCustomerService: vi.fn(async () => {}),
 }));
 
 

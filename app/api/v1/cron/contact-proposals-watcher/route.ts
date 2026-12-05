@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { expireDataProposals } from "@/lib/contacts/proposta-de-dado";
-import { vencePropostasDeCampo } from "@/lib/leads/proposta-de-campos-por-documento";
+import { expireFieldProposals } from "@/lib/leads/proposta-de-campos-por-documento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
@@ -82,7 +82,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     try {
-      const r = await vencePropostasDeCampo(admin, org, now);
+      const r = await expireFieldProposals(admin, org, now);
       expiredOnCard += r.vencidas;
     } catch (e) {
       withError.push(org);

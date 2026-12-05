@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { nomeLegivel } from "@/lib/kanban/nome-do-dono";
-import { fundeRespostaNoCard, resolveLeadOwner } from "@/lib/kanban/owner";
+import { readableName } from "@/lib/kanban/nome-do-dono";
+import { mergeResponseIntoCard, resolveLeadOwner } from "@/lib/kanban/owner";
 import type { Lead } from "@/lib/types/leads";
 
 const NOW = new Date("2026-11-07T12:00:00.000Z");
@@ -84,7 +84,7 @@ describe("responsible person who left the team and changes ownership of the cach
 
   it("⭐ the mutation response changes the owner: the name of the PREVIOUS owner leaves the card", () => {
     const inCache = lead({ owner_user_name: "Ana Souza", owner_user_removed: true }) as unknown as Lead;
-    const merged = fundeRespostaNoCard(inCache, { owner_user_id: "u-2", updated_at: "x" } as Partial<Lead>);
+    const merged = mergeResponseIntoCard(inCache, { owner_user_id: "u-2", updated_at: "x" } as Partial<Lead>);
 
     expect(merged.owner_user_id).toBe("u-2");
     expect(merged.owner_user_name).toBeUndefined();
@@ -95,7 +95,7 @@ describe("responsible person who left the team and changes ownership of the cach
 
   it("the answer without changing ownership keeps the name resolved by the frame", () => {
     const inCache = lead({ owner_user_name: "Ana Souza" }) as unknown as Lead;
-    const merged = fundeRespostaNoCard(inCache, { owner_user_id: "u-1", stage_id: "e2" } as Partial<Lead>);
+    const merged = mergeResponseIntoCard(inCache, { owner_user_id: "u-1", stage_id: "e2" } as Partial<Lead>);
 
     expect(merged.owner_user_name).toBe("Ana Souza");
   });
@@ -103,22 +103,22 @@ describe("responsible person who left the team and changes ownership of the cach
 
 describe("legible name — what can become a label", () => {
   it("collapses internal space and trims the ends", () => {
-    expect(nomeLegivel("  Ana   Souza ")).toBe("Ana Souza");
+    expect(readableName("  Ana   Souza ")).toBe("Ana Souza");
   });
 
   it("emptiness, space and absence are not names", () => {
-    expect(nomeLegivel("")).toBeNull();
-    expect(nomeLegivel("   ")).toBeNull();
-    expect(nomeLegivel(null)).toBeNull();
-    expect(nomeLegivel(undefined)).toBeNull();
+    expect(readableName("")).toBeNull();
+    expect(readableName("   ")).toBeNull();
+    expect(readableName(null)).toBeNull();
+    expect(readableName(undefined)).toBeNull();
   });
 
   it("raw email is not a name — `full_name` is a free field and receives email upon registration", () => {
-    expect(nomeLegivel("ana@exemplo.com")).toBeNull();
-    expect(nomeLegivel("  Ana <ana@exemplo.com>  ")).toBeNull();
+    expect(readableName("ana@exemplo.com")).toBeNull();
+    expect(readableName("  Ana <ana@exemplo.com>  ")).toBeNull();
   });
 
   it("name with accent and compound surname passes in full", () => {
-    expect(nomeLegivel("João da Silva")).toBe("João da Silva");
+    expect(readableName("João da Silva")).toBe("João da Silva");
   });
 });

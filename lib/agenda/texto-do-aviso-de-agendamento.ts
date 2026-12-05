@@ -1,5 +1,5 @@
-import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { firstName } from "@/lib/escalacao/texto-do-aviso";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import type { AppointmentNoticeEvent } from "./vocabulario-do-aviso-de-agendamento";
@@ -91,17 +91,17 @@ export interface AppointmentNotice {
 }
 
 export function buildAppointmentNotice(notice: AppointmentNotice): string {
-  const t = (text: string): string => traduzir(text, notice.idioma);
+  const t = (text: string): string => translate(text, notice.idioma);
   const rows = [
     `${EVENT_ICON[notice.evento]} ${notice.marca}: ${t(EVENT_TITLE[notice.evento])}`,
     "",
   ];
-  const customer = primeiroNome(notice.cliente);
+  const customer = firstName(notice.cliente);
   if (customer) rows.push(`${t("Client")}: ${customer}`);
   const service = short(notice.servico);
   if (service) rows.push(`${t("Service")}: ${service}`);
   rows.push(`${t("When")}: ${dayAndTime(notice.inicio, notice.fuso, notice.idioma)}`);
-  const professional = primeiroNome(notice.profissional);
+  const professional = firstName(notice.profissional);
   if (professional) rows.push(`${t("Professional")}: ${professional}`);
   rows.push(`${t("Source")}: ${t(ORIGIN_LABEL[notice.origem])}`);
   return rows.join("\n");
@@ -130,7 +130,7 @@ export interface DailySummary {
 }
 
 export function buildDailySummary(summary: DailySummary): string {
-  const t = (text: string): string => traduzir(text, summary.idioma);
+  const t = (text: string): string => translate(text, summary.idioma);
   const rows = [
     `☀️ ${summary.marca}: ${t("today's schedule")} (${dayOnly(summary.dia, summary.fuso, summary.idioma)})`,
     "",
@@ -142,11 +142,11 @@ export function buildDailySummary(summary: DailySummary): string {
   } else {
     for (const row of calendar) {
       const parts = [timeOnly(row.inicio, summary.fuso, summary.idioma)];
-      const customer = primeiroNome(row.cliente);
+      const customer = firstName(row.cliente);
       if (customer) parts.push(customer);
       const service = short(row.servico, 40);
       if (service) parts.push(service);
-      const professional = primeiroNome(row.profissional);
+      const professional = firstName(row.profissional);
       if (professional) parts.push(`${t("with")} ${professional}`);
       rows.push(parts.join(" · "));
     }
@@ -158,7 +158,7 @@ export function buildDailySummary(summary: DailySummary): string {
     const atNight = [...summary.daNoite].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
     for (const m of atNight) {
       const parts = [t(EVENT_TITLE[m.evento]), dayAndTime(m.inicio, summary.fuso, summary.idioma)];
-      const customer = primeiroNome(m.cliente);
+      const customer = firstName(m.cliente);
       if (customer) parts.push(customer);
       rows.push(`• ${parts.join(" · ")}`);
     }
@@ -167,7 +167,7 @@ export function buildDailySummary(summary: DailySummary): string {
 }
 
 export function buildAppointmentNoticeTest(entry: { marca: string; idioma: Idioma }): string {
-  const t = (text: string): string => traduzir(text, entry.idioma);
+  const t = (text: string): string => translate(text, entry.idioma);
   return [
     `📅 ${entry.marca}: ${t("appointment alert test")}`,
     "",
@@ -204,9 +204,9 @@ function noticeLocal(stepMin: number, t: (text: string) => string): string {
 }
 
 export function buildOwnerReminder(l: OwnerReminder): string {
-  const t = (text: string): string => traduzir(text, l.idioma);
+  const t = (text: string): string => translate(text, l.idioma);
   const rows = [`⏰ ${l.marca}: ${t("appointment reminder")} ${noticeLocal(l.degrauMin, t)}`, ""];
-  const customer = primeiroNome(l.cliente);
+  const customer = firstName(l.cliente);
   if (customer) rows.push(`${t("Client")}: ${customer}`);
   const service = short(l.servico);
   if (service) rows.push(`${t("Service")}: ${service}`);

@@ -1,6 +1,6 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -93,7 +93,7 @@ async function saveInterface(
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Read before writing: the menu and the Inbox lock share a column, and

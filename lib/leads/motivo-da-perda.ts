@@ -1,42 +1,42 @@
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
 
 
 
 
-export const MOTIVO_DA_TRANSFERENCIA = "moved_to_another_pipeline";
+export const TRANSFER_REASON = "moved_to_another_pipeline";
 
 
-export const MOTIVO_PADRAO_DA_TROCA = MOTIVO_DA_TRANSFERENCIA;
+export const DEFAULT_CHANGE_REASON = TRANSFER_REASON;
 
 
-export function motivoDaPerdaDaOrigem(provided?: string | null): string {
+export function sourceLossReason(provided?: string | null): string {
   const clean = provided?.trim();
-  return clean && clean.length > 0 ? clean : MOTIVO_PADRAO_DA_TROCA;
+  return clean && clean.length > 0 ? clean : DEFAULT_CHANGE_REASON;
 }
 
 
 
-export const MOTIVO_DA_PERDA_OBRIGATORIO =
+export const LOSS_REASON_REQUIRED =
   "Provide the reason for the loss: use “Mark as lost” in the card menu, which asks for the reason.";
 
 
-export const MOTIVO_DA_PERDA_FORA_DO_VOCABULARIO =
+export const LOSS_REASON_OUTSIDE_VOCABULARY =
   "That loss reason isn't on this pipeline's list — choose one of the configured reasons.";
 
 
-export interface EtapaDeDestino {
+export interface DestinationStage {
   id?: string;
   name?: string | null;
   is_lost?: boolean | null;
 }
 
 
-export type PatchDoMotivoDaPerda = { lost_reason?: string };
+export type LossReasonPatch = { lost_reason?: string };
 
-export type VereditoDoMotivoDaPerda =
-  | { ok: true; patch: PatchDoMotivoDaPerda }
+export type LossReasonVerdict =
+  | { ok: true; patch: LossReasonPatch }
   | {
       ok: false;
 
@@ -45,25 +45,25 @@ export type VereditoDoMotivoDaPerda =
     };
 
 
-export function razaoDaPerdaNaTimeline(reason: string): string {
+export function timelineLossReason(reason: string): string {
   return `Perdido — ${reason}`;
 }
 
 
-export function etapaDePerda(stage: EtapaDeDestino | null | undefined): boolean {
+export function lostStage(stage: DestinationStage | null | undefined): boolean {
   return stage?.is_lost === true;
 }
 
 
-export function decideMotivoDaPerda(input: {
-  etapaDeDestino: EtapaDeDestino | null | undefined;
+export function decideLossReason(input: {
+  etapaDeDestino: DestinationStage | null | undefined;
 
   motivo?: string | null;
 
   motivoAtual?: string | null;
   idioma?: Idioma | null;
-}): VereditoDoMotivoDaPerda {
-  if (!etapaDePerda(input.etapaDeDestino)) return { ok: true, patch: {} };
+}): LossReasonVerdict {
+  if (!lostStage(input.etapaDeDestino)) return { ok: true, patch: {} };
 
   const reason = (input.motivo ?? "").trim();
   if (reason.length > 0) return { ok: true, patch: { lost_reason: reason } };
@@ -74,23 +74,23 @@ export function decideMotivoDaPerda(input: {
   return {
     ok: false,
     codigo: "lost_reason_required",
-    mensagem: traduzir(MOTIVO_DA_PERDA_OBRIGATORIO, input.idioma ?? IDIOMA_PADRAO),
+    mensagem: translate(LOSS_REASON_REQUIRED, input.idioma ?? IDIOMA_PADRAO),
   };
 }
 
 
-export function recusaDeMotivoDaPerda(language?: Idioma | null): {
+export function lossReasonRejection(language?: Idioma | null): {
   codigo: "lost_reason_required";
   mensagem: string;
 } {
   return {
     codigo: "lost_reason_required",
-    mensagem: traduzir(MOTIVO_DA_PERDA_OBRIGATORIO, language ?? IDIOMA_PADRAO),
+    mensagem: translate(LOSS_REASON_REQUIRED, language ?? IDIOMA_PADRAO),
   };
 }
 
 
-export function recusaDeMotivoDaPerdaPeloBanco(
+export function databaseLossReasonRejection(
   error: { code?: string | null; message?: string | null } | null | undefined,
   language?: Idioma | null,
 ): { codigo: "lost_reason_required" | "lost_reason_invalid"; mensagem: string } | null {
@@ -98,15 +98,15 @@ export function recusaDeMotivoDaPerdaPeloBanco(
   const text = error?.message ?? "";
 
   if (code === "23514" && text.includes("crm_leads_lost_reason_required")) {
-    return recusaDeMotivoDaPerda(language);
+    return lossReasonRejection(language);
   }
   if (code === "22023" && text.includes("lost_reason_required")) {
-    return recusaDeMotivoDaPerda(language);
+    return lossReasonRejection(language);
   }
   if (code === "22023" && text.includes("lost_reason_invalid")) {
     return {
       codigo: "lost_reason_invalid",
-      mensagem: traduzir(MOTIVO_DA_PERDA_FORA_DO_VOCABULARIO, language ?? IDIOMA_PADRAO),
+      mensagem: translate(LOSS_REASON_OUTSIDE_VOCABULARY, language ?? IDIOMA_PADRAO),
     };
   }
   return null;
@@ -137,6 +137,6 @@ export function recusaDeMotivoForaDoVocabulario(input: {
 
   return {
     codigo: "lost_reason_invalid",
-    mensagem: traduzir(MOTIVO_DA_PERDA_FORA_DO_VOCABULARIO, input.idioma ?? IDIOMA_PADRAO),
+    mensagem: translate(LOSS_REASON_OUTSIDE_VOCABULARY, input.idioma ?? IDIOMA_PADRAO),
   };
 }

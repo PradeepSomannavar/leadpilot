@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { editTemplateSchema } from "@/lib/campanhas/schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,7 +27,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = editTemplateSchema.safeParse(await req.json().catch(() => null));
@@ -70,7 +70,7 @@ export async function DELETE(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const admin = createAdminClient();

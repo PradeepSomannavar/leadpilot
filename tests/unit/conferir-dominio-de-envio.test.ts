@@ -7,10 +7,10 @@ const { conferirNoDns: checkInDns, carregar: load, oficial: official, admin, log
   admin: vi.fn(),
   loggerError: vi.fn(),
 }));
-vi.mock("@/lib/email/dominio-de-envio-dns", () => ({ conferirDominioDeEnvio: checkInDns }));
+vi.mock("@/lib/email/dominio-de-envio-dns", () => ({ checkSendingDomain: checkInDns }));
 vi.mock("@/lib/email/resend-da-organizacao", () => ({
-  carregarContaResend: load,
-  dominioOficialDaContaResend: official,
+  loadResendAccount: load,
+  officialResendAccountDomain: official,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: admin }));
 vi.mock("@/lib/auth/server", () => ({

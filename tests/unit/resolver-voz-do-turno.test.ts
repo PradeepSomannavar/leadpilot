@@ -6,7 +6,7 @@ const { resolveOrgLlmConfigMock, aplicarOrcamentoMock: applyBudgetMock, chaveDaT
   chaveDaTelaMock: vi.fn(),
 }));
 
-vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: keyOfScreenMock }));
+vi.mock("@/lib/instalacao/comportamento", () => ({ installationBudgetKey: keyOfScreenMock }));
 
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: resolveOrgLlmConfigMock,

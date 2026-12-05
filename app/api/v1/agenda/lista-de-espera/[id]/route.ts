@@ -12,7 +12,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const authz = await requireRole("agent", { requestId, resource: "calendar_waitlist" });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "lista_de_espera"))) return fail("not_found", "Not found.", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "lista_de_espera"))) return fail("not_found", "Not found.", 404, { requestId });
 
   const { id } = await context.params;
   const body = bodySchema.safeParse(await req.json().catch(() => null));

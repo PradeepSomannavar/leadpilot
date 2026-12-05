@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { ApiErrorCodes } from "@/lib/api/errors";
-import { diaDe } from "@/lib/kanban/calendario-do-funil";
+import { dayOf } from "@/lib/kanban/calendario-do-funil";
 
 import { chaveDeCampoDoFunilSchema } from "./settings";
 
@@ -25,7 +25,7 @@ const keyOfFieldOptionalOfQuerySchema = z.preprocess(
 );
 
 function isDayOfCalendar(day: string): boolean {
-  return diaDe(day) === day;
+  return dayOf(day) === day;
 }
 
 export const datasDosNegociosQuerySchema = z

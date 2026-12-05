@@ -33,8 +33,8 @@ import {
 import { loadContactFacts, type ContactFacts } from './publico-do-gatilho';
 import {
   loadContactCrmFacts,
-  temFatosDoCrm,
-  type LeituraDosFatosDoCrm,
+  hasCrmFacts,
+  type CrmFactsRead,
 } from './fatos-do-crm-do-contato';
 import { messageBody, type MessageBodyRow } from '../edge/crm/get-lead-context';
 
@@ -515,8 +515,8 @@ export async function resolveTurnAgent(
     }
 
 
-    let readOfFacts: Promise<LeituraDosFatosDoCrm> | null = null;
-    const factsOfTurn = (): Promise<LeituraDosFatosDoCrm> => {
+    let readOfFacts: Promise<CrmFactsRead> | null = null;
+    const factsOfTurn = (): Promise<CrmFactsRead> => {
       readOfFacts ??= (async () => {
         const read = await _loadFactsOfCrm(db, input.tenantId, input.leadId);
         if (read.motivo !== null) {
@@ -526,7 +526,7 @@ export async function resolveTurnAgent(
             contactId: input.leadId,
             motivo: read.motivo,
           });
-        } else if (temFatosDoCrm(read.fatos)) {
+        } else if (hasCrmFacts(read.fatos)) {
           deps.log.info('classificador: fatos do CRM do contato no contexto (#3917)', {
             tenantId: input.tenantId,
             conversationId: input.conversationId,

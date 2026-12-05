@@ -14,30 +14,30 @@ export const TIPOS_DE_LINK = [
   { id: "outro", rotulo: "Other", curto: "Link" },
 ] as const;
 
-export type TipoDeLink = (typeof TIPOS_DE_LINK)[number]["id"];
+export type LinkType = (typeof TIPOS_DE_LINK)[number]["id"];
 
 
 export const EXEMPLO_DE_LINK = "https://…";
 
-export const PREFIXO_DA_CHAVE = "link_";
-export const TAMANHO_MAXIMO_DO_LINK = 1000;
+export const KEY_PREFIX = "link_";
+export const MAX_LINK_LENGTH = 1000;
 
-export type LinksDoContato = Partial<Record<TipoDeLink, string>>;
+export type ContactLinks = Partial<Record<LinkType, string>>;
 
 
 export interface LinkExibivel {
-  tipo: TipoDeLink;
+  tipo: LinkType;
   href: string;
 }
 
-export function chaveDoLink(type: TipoDeLink): string {
-  return `${PREFIXO_DA_CHAVE}${type}`;
+export function linkKey(type: LinkType): string {
+  return `${KEY_PREFIX}${type}`;
 }
 
 
-export function normalizarLink(raw: string | null | undefined): string | null {
+export function normalizeLink(raw: string | null | undefined): string | null {
   const text = (raw ?? "").trim();
-  if (!text || text.length > TAMANHO_MAXIMO_DO_LINK) return null;
+  if (!text || text.length > MAX_LINK_LENGTH) return null;
   if (text.startsWith("@")) return null;
 
 
@@ -56,65 +56,65 @@ export function normalizarLink(raw: string | null | undefined): string | null {
 }
 
 
-export function lerLinks(customFields: Record<string, unknown> | null | undefined): LinksDoContato {
-  const links: LinksDoContato = {};
+export function readLinks(customFields: Record<string, unknown> | null | undefined): ContactLinks {
+  const links: ContactLinks = {};
   for (const { id } of TIPOS_DE_LINK) {
-    const value = customFields?.[chaveDoLink(id)];
+    const value = customFields?.[linkKey(id)];
     if (typeof value === "string" && value.trim()) links[id] = value.trim();
   }
   return links;
 }
 
 
-export function linksParaExibir(
+export function linksToDisplay(
   customFields: Record<string, unknown> | null | undefined,
 ): LinkExibivel[] {
-  const links = lerLinks(customFields);
+  const links = readLinks(customFields);
   const output: LinkExibivel[] = [];
   for (const { id } of TIPOS_DE_LINK) {
-    const href = normalizarLink(links[id]);
+    const href = normalizeLink(links[id]);
     if (href) output.push({ tipo: id, href });
   }
   return output;
 }
 
 
-export function tiposInvalidos(links: LinksDoContato): TipoDeLink[] {
+export function invalidTypes(links: ContactLinks): LinkType[] {
   return TIPOS_DE_LINK.filter(({ id }) => {
     const value = (links[id] ?? "").trim();
-    return value !== "" && normalizarLink(value) === null;
+    return value !== "" && normalizeLink(value) === null;
   }).map(({ id }) => id);
 }
 
 
-export function aplicarLinks(
+export function applyLinks(
   customFields: Record<string, unknown> | null | undefined,
-  links: LinksDoContato,
+  links: ContactLinks,
 ): Record<string, unknown> {
-  const keysOurs = new Set<string>(TIPOS_DE_LINK.map(({ id }) => chaveDoLink(id)));
+  const keysOurs = new Set<string>(TIPOS_DE_LINK.map(({ id }) => linkKey(id)));
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(customFields ?? {})) {
     if (!keysOurs.has(key)) output[key] = value;
   }
   for (const { id } of TIPOS_DE_LINK) {
     const value = (links[id] ?? "").trim();
-    if (value) output[chaveDoLink(id)] = value;
+    if (value) output[linkKey(id)] = value;
   }
   return output;
 }
 
 
-export function aplicarLinksAlterados(
+export function applyChangedLinks(
   customFields: Record<string, unknown> | null | undefined,
-  initial: LinksDoContato,
-  edited: LinksDoContato,
+  initial: ContactLinks,
+  edited: ContactLinks,
 ): Record<string, unknown> {
   const output: Record<string, unknown> = { ...(customFields ?? {}) };
   for (const { id } of TIPOS_DE_LINK) {
     const newValue = (edited[id] ?? "").trim();
     if (newValue === (initial[id] ?? "").trim()) continue;
-    if (newValue) output[chaveDoLink(id)] = newValue;
-    else delete output[chaveDoLink(id)];
+    if (newValue) output[linkKey(id)] = newValue;
+    else delete output[linkKey(id)];
   }
   return output;
 }

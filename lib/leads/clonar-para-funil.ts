@@ -1,10 +1,10 @@
 
 import type { CreateLeadInput } from "@/lib/schemas";
-import { removerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
+import { removeMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
 import { type ModoReabertura } from "@/lib/leads/reabertura";
 
 
-export interface OrigemParaClonar {
+export interface CloneSource {
   id: string;
   pipeline_id: string;
   status: string;
@@ -27,7 +27,7 @@ export interface OrigemParaClonar {
 }
 
 
-export interface EtapaDoFunil {
+export interface PipelineStage {
   id: string;
   pipeline_id: string;
 
@@ -38,14 +38,14 @@ export interface EtapaDoFunil {
 }
 
 
-export const RECUSA_DE_TROCA_DE_FUNIL =
+export const PIPELINE_CHANGE_REJECTION =
   "Cross-pipeline move isn't allowed. Use POST /api/v1/leads/[id]/clone to move the deal to another pipeline.";
 
 
-export const FUNIL_DE_DESTINO_NAO_ENCONTRADO = "Destination pipeline not found.";
+export const DESTINATION_PIPELINE_NOT_FOUND = "Destination pipeline not found.";
 
 
-export const ORIGEM_SEM_ETAPA_DE_PERDA =
+export const SOURCE_WITHOUT_LOST_STAGE =
   "The source pipeline has no loss stage to close the deal.";
 
 export interface Recusa {
@@ -55,12 +55,12 @@ export interface Recusa {
   texto: string;
 }
 
-export type ResultadoDaEtapa =
-  | { ok: true; etapa: EtapaDoFunil }
+export type StageResult =
+  | { ok: true; etapa: PipelineStage }
   | { ok: false; status: number; code: string; texto: string };
 
 
-export function recusaTrocaDeFunil(
+export function rejectPipelineChange(
   source: { pipeline_id: string; status: string },
   pipelineDestinationId: string,
   mode?: ModoReabertura,
@@ -83,10 +83,10 @@ export function recusaTrocaDeFunil(
 }
 
 
-export function escolheEtapaDeDestino(
-  stages: EtapaDoFunil[],
+export function chooseDestinationStage(
+  stages: PipelineStage[],
   stageProvidedId?: string | null,
-): ResultadoDaEtapa {
+): StageResult {
   const open = stages.filter((stage) => !stage.is_archived);
 
   if (stageProvidedId) {
@@ -126,9 +126,9 @@ export function escolheEtapaDeDestino(
 }
 
 
-export function montaPayloadDoClone(
-  source: OrigemParaClonar,
-  stage: EtapaDoFunil,
+export function buildClonePayload(
+  source: CloneSource,
+  stage: PipelineStage,
 ): CreateLeadInput & {
   custom_fields: Record<string, unknown>;
   custom_fields_da_origem: Record<string, unknown>;
@@ -165,7 +165,7 @@ export function montaPayloadDoClone(
 
     custom_fields_da_origem: source.custom_fields ?? {},
     source_metadata: {
-      ...removerProvaMetaLeadSubmitted(source.source_metadata),
+      ...removeMetaLeadSubmittedProof(source.source_metadata),
       clonado_de: {
         lead_id: source.id,
         pipeline_id: source.pipeline_id,
@@ -177,7 +177,7 @@ export function montaPayloadDoClone(
 }
 
 
-export function registroDoDestino(
+export function destinationRecord(
   clone: { id?: unknown; pipeline_id?: unknown; stage_id?: unknown },
 ): Record<string, unknown> {
   return {

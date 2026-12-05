@@ -17,9 +17,9 @@ import {
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
-import { IDIOMAS_VISIVEIS } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import { MOEDAS_SERVIDAS, simboloDaMoeda, type MoedaServida } from "@/lib/money";
-import { paisesOferecidos, perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries, countryProfile } from "@/lib/legal/perfil-do-pais";
 import { tenantSchema, type Locale, type TenantInput } from "@/lib/schemas/settings";
 import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
 
@@ -47,7 +47,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
   // (issue #1946, item 4): a mesma troca de país que muda o documento do
   // contato muda estes dois rótulos. Escrevê-los aqui em duro mostrava
   // "Razão social"/"CNPJ" para uma organização em Portugal.
-  const perfil = perfilDoPais(form.country);
+  const perfil = countryProfile(form.country);
 
   function set<K extends keyof TenantInput>(key: K, value: TenantInput[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -124,7 +124,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               </SelectContent>
             </Select>
           </div>
-          {IDIOMAS_VISIVEIS.length > 1 && (
+          {VISIBLE_LANGUAGES.length > 1 && (
             <div className="space-y-2">
               <Label htmlFor="locale">{t("Language")}</Label>
               <Select
@@ -135,7 +135,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
+                  {VISIBLE_LANGUAGES.map(({ codigo, nomeNativo }) => (
                     <SelectItem key={codigo} value={codigo}>
                       {nomeNativo}
                     </SelectItem>
@@ -175,7 +175,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
                 // `America/Sao_Paulo` do padrão e mandava ao titular datas em
                 // GMT-3. A sugestão entra no campo logo acima — e quem quiser
                 // outro fuso ainda pode recusá-la, que é só trocar ali.
-                const sugerido = perfilDoPais(v).fusoDoSugerido;
+                const sugerido = countryProfile(v).fusoDoSugerido;
                 setForm((f) => ({ ...f, country: v, timezone: sugerido }));
               }}
             >
@@ -183,7 +183,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {paisesOferecidos().map((pais) => (
+                {offeredCountries().map((pais) => (
                   <SelectItem key={pais.codigo} value={pais.codigo}>
                     {pais.nome}
                   </SelectItem>

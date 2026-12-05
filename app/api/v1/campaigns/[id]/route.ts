@@ -20,7 +20,7 @@ import {
 import { campaignVariablesSchema } from "@/lib/campanhas/modelo";
 import { editCampaignSchema } from "@/lib/campanhas/schemas";
 import { isCampaignSpeed } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +43,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
@@ -71,7 +71,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = editCampaignSchema.safeParse(await req.json().catch(() => null));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 import {
   campoDoCabecalho,
@@ -151,6 +151,6 @@ describe("Spreadsheet rejection messages translated by the route have Spanish tr
   it("keeps the English validation message when passed through the dictionary", () => {
     const r = lerPlanilhaDaTabelaDeValores(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
     if (!("erro" in r)) throw new Error("Expected the missing value column to be rejected");
-    expect(traduzir(r.erro, "en")).toContain("The spreadsheet has no value column.");
+    expect(translate(r.erro, "en")).toContain("The spreadsheet has no value column.");
   });
 });

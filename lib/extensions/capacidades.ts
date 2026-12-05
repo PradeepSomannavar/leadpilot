@@ -36,7 +36,7 @@ interface CapabilityPort {
 }
 
 
-export const PORTA_DA_CAPACIDADE: Record<ExtensionCapability, CapabilityPort> = {
+export const CAPABILITY_PORT: Record<ExtensionCapability, CapabilityPort> = {
   "tasks.open": { destino: "/app/tasks", permissao: "navigation.tasks" },
   "inbox.open": { destino: "/app/inbox", permissao: "navigation.inbox" },
   "kanban.open": { destino: "/app/kanban", permissao: "navigation.kanban" },
@@ -46,23 +46,23 @@ export const PORTA_DA_CAPACIDADE: Record<ExtensionCapability, CapabilityPort> = 
 };
 
 
-export const DESTINOS_PERMITIDOS: readonly string[] = Object.values(PORTA_DA_CAPACIDADE).map(
+export const ALLOWED_DESTINATIONS: readonly string[] = Object.values(CAPABILITY_PORT).map(
   (port) => port.destino,
 );
 
-export function ehCapacidade(value: unknown): value is ExtensionCapability {
+export function isCapability(value: unknown): value is ExtensionCapability {
   return (EXTENSION_CAPABILITIES as readonly unknown[]).includes(value);
 }
 
-export function ehPermissao(valueLocal: unknown): valueLocal is ExtensionPermission {
+export function isPermission(valueLocal: unknown): valueLocal is ExtensionPermission {
   return (EXTENSION_PERMISSIONS as readonly unknown[]).includes(valueLocal);
 }
 
 
-export function destinoDaCapacidade(capability: unknown): string | null {
-  return ehCapacidade(capability) ? PORTA_DA_CAPACIDADE[capability].destino : null;
+export function capabilityDestination(capability: unknown): string | null {
+  return isCapability(capability) ? CAPABILITY_PORT[capability].destino : null;
 }
 
-export function permissaoDaCapacidade(capabilityLocal: ExtensionCapability): ExtensionPermission {
-  return PORTA_DA_CAPACIDADE[capabilityLocal].permissao;
+export function capabilityPermission(capabilityLocal: ExtensionCapability): ExtensionPermission {
+  return CAPABILITY_PORT[capabilityLocal].permissao;
 }

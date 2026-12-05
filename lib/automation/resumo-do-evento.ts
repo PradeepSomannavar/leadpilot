@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
-import { linkDoNegocio, urlPublicaUsavel } from "@/lib/escalacao/url-publica";
+import { dealLink, usablePublicUrl } from "@/lib/escalacao/url-publica";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 
 import {
@@ -78,6 +78,6 @@ export async function loadTeamSummary(entry: {
     lead,
     contato: contactFromContext(context.contact),
     pontuacao: await leadScore(admin, organizationId, lead.id),
-    link: urlPublicaUsavel(base) ? linkDoNegocio(base, lead.id) : null,
+    link: usablePublicUrl(base) ? dealLink(base, lead.id) : null,
   });
 }

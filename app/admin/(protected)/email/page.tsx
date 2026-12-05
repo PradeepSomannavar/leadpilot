@@ -2,10 +2,10 @@ import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import { getSmtpConfig } from "@/lib/email/config";
-import { transporteEmVigor } from "@/lib/email/roteador";
-import { CATALOGO_DA_INSTALACAO } from "@/lib/instalacao/catalogo";
-import { estadoParaTela } from "@/lib/instalacao/config";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { currentTransport } from "@/lib/email/roteador";
+import { INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
+import { screenState } from "@/lib/instalacao/config";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 
 import { FormularioDeSmtp } from "./_form";
 
@@ -21,13 +21,13 @@ export default async function Page() {
   if (!user?.is_platform_admin) notFound();
 
   const config = await getSmtpConfig();
-  const transport = await transporteEmVigor();
+  const transport = await currentTransport();
 
   /** The EXTERNAL SERVICE has lived here since DEC-009 (option A). */
   const externalServiceRows = await Promise.all(
-    CATALOGO_DA_INSTALACAO.filter((d) => d.telaDona === "email").map(async (definition) => ({
+    INSTALLATION_CATALOG.filter((d) => d.telaDona === "email").map(async (definition) => ({
       definicao: definition,
-      estado: await estadoParaTela(definition.chave, definition.natureza === "segredo"),
+      estado: await screenState(definition.chave, definition.natureza === "segredo"),
     })),
   );
 
@@ -48,7 +48,7 @@ export default async function Page() {
       transporte={transport}
       servicoExterno={externalServiceRows}
       // Same wording as the Credentials screen for matching fields:
-      idioma={normalizarIdioma(user.locale)}
+      idioma={normalizeLanguage(user.locale)}
     />
   );
 }

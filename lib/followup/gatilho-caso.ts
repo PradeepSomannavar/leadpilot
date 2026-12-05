@@ -7,34 +7,34 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  canalDaConversaSupabase,
-  decidirAgenteDoEnrollmentAutomatico,
-  noDeGatilhoDoGrafo,
+  conversationChannelSupabase,
+  decideAutomaticEnrollmentAgent,
+  graphTriggerNode,
   type FollowupGateDb,
-  type NoDeGatilho,
+  type TriggerNode,
 } from "./agent-followup-gate";
 
 
-export const EVENTO_CASO_ABERTO = "ai.case_opened";
-export const EVENTO_CASO_FECHADO = "ai.case_closed";
+export const CASE_OPENED_EVENT = "ai.case_opened";
+export const CASE_CLOSED_EVENT = "ai.case_closed";
 
 
-export const IDADE_MAXIMA_MS = 60 * 60 * 1000;
+export const MAX_AGE_MS = 60 * 60 * 1000;
 
 
-export interface PointerDeCaso {
+export interface CasePointer {
   id: string;
   organization_id: string;
   active_version_id: string;
 }
 
-export interface GatilhoCasoDb {
-  carregaPointersDeCaso(orgId: string): Promise<PointerDeCaso[]>;
+export interface CaseTriggerDb {
+  carregaPointersDeCaso(orgId: string): Promise<CasePointer[]>;
 
   carregaContatoDaConversa(orgId: string, conversationId: string): Promise<string | null>;
 
   carregaCanalDaConversa?(orgId: string, conversationId: string): Promise<string | null>;
-  carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
+  carregaNoDeGatilho(orgId: string, versionId: string): Promise<TriggerNode | null>;
   insereEnrollment(input: {
     source_case_id?: string | null;
     organization_id: string;
@@ -65,7 +65,7 @@ export interface GatilhoCasoDb {
   cancelaEnrollment(orgId: string, id: string): Promise<boolean>;
 }
 
-export interface GatilhoCasoSummary {
+export interface CaseTriggerSummary {
 
   matched: boolean;
   pointers_armados: number;
@@ -80,8 +80,8 @@ export interface GatilhoCasoSummary {
   vencidos: number;
 }
 
-export interface GatilhoCasoDeps {
-  db: GatilhoCasoDb;
+export interface CaseTriggerDeps {
+  db: CaseTriggerDb;
   gateDb: FollowupGateDb;
   clock: () => Date;
 }
@@ -90,7 +90,7 @@ function textOrNullValue(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-function empty(): GatilhoCasoSummary {
+function empty(): CaseTriggerSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -108,17 +108,17 @@ function passedOfCap(row: EventRow, now: Date): boolean {
   if (!row.created_at) return false;
   const emitted = Date.parse(row.created_at);
   if (Number.isNaN(emitted)) return false;
-  return now.getTime() - emitted > IDADE_MAXIMA_MS;
+  return now.getTime() - emitted > MAX_AGE_MS;
 }
 
 
-export async function aplicaGatilhoDeCaso(
-  deps: GatilhoCasoDeps,
+export async function applyCaseTrigger(
+  deps: CaseTriggerDeps,
   row: EventRow,
-): Promise<GatilhoCasoSummary> {
+): Promise<CaseTriggerSummary> {
   const summary = empty();
-  const opened = row.event_type === EVENTO_CASO_ABERTO;
-  const closed = row.event_type === EVENTO_CASO_FECHADO;
+  const opened = row.event_type === CASE_OPENED_EVENT;
+  const closed = row.event_type === CASE_CLOSED_EVENT;
   if (!opened && !closed) return summary;
 
   const conversationId = textOrNullValue(row.payload.conversation_id);
@@ -184,7 +184,7 @@ export async function aplicaGatilhoDeCaso(
   for (const pointer of armed) {
     const inOfTrigger = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
     if (!inOfTrigger) continue;
-    const { agentId, barrado: blocked } = await decidirAgenteDoEnrollmentAutomatico(
+    const { agentId, barrado: blocked } = await decideAutomaticEnrollmentAgent(
       deps.gateDb,
       row.organization_id,
       pointer.id,
@@ -237,7 +237,7 @@ export async function aplicaGatilhoDeCaso(
 
 // Adapter de produção — `GatilhoCasoDb` sobre o client service-role real.
 
-export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoDb {
+export function createSupabaseCaseTriggerDb(admin: SupabaseClient): CaseTriggerDb {
   return {
     async carregaPointersDeCaso(orgId) {
       const { data, error } = await admin
@@ -248,7 +248,7 @@ export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoD
         .not("active_version_id", "is", null);
       if (error) throw new Error(error.message);
 
-      const pointers: PointerDeCaso[] = [];
+      const pointers: CasePointer[] = [];
       for (const row of (data ?? []) as Array<{
         id: string;
         organization_id: string;
@@ -285,7 +285,7 @@ export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoD
 
     carregaCanalDaConversa(orgId, conversationId) {
 
-      return canalDaConversaSupabase(admin, orgId, conversationId);
+      return conversationChannelSupabase(admin, orgId, conversationId);
     },
 
     async carregaNoDeGatilho(orgId, versionId) {
@@ -298,7 +298,7 @@ export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoD
       if (error) throw new Error(error.message);
       if (!data) return null;
       const graph = flowGraphSchema.parse(data.graph);
-      return noDeGatilhoDoGrafo(graph);
+      return graphTriggerNode(graph);
     },
 
     async insereEnrollment(input) {

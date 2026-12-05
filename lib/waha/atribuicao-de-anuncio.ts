@@ -1,7 +1,7 @@
-import type { AtribuicaoDeAnuncio, Bruto } from "@/lib/leads/atribuicao-de-anuncio";
+import type { AdAttribution, Bruto } from "@/lib/leads/atribuicao-de-anuncio";
 import { obj, str } from "@/lib/leads/atribuicao-de-anuncio";
 
-export function extrairAtribuicaoWaha(messageRaw: unknown): AtribuicaoDeAnuncio | null {
+export function extrairAtribuicaoWaha(messageRaw: unknown): AdAttribution | null {
   const m = obj(messageRaw);
   if (!m) return null;
 

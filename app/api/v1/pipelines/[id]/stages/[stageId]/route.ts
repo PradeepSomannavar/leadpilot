@@ -10,9 +10,9 @@ import { z } from "zod";
 import { rejectionResponse } from "@/lib/api/recusa";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { arquivarEtapa, atualizarEtapa } from "@/lib/leads/stage-operations";
+import { archiveStage, updateStage } from "@/lib/leads/stage-operations";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_stages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: pipelineId, stageId } = await ctx.params;
 
@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const supabase = await createClient();
   try {
-    const { funil: pipeline } = await atualizarEtapa(
+    const { funil: pipeline } = await updateStage(
       {
         supabase,
         organizationId: authz.org.orgId,
@@ -99,7 +99,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const supabase = await createClient();
   try {
-    const { funil: pipeline } = await arquivarEtapa(
+    const { funil: pipeline } = await archiveStage(
       {
         supabase,
         organizationId: authz.org.orgId,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { validaCamposExigidos } from "@/lib/leads/campos-exigidos";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
 import {
   campoVisivel,
   camposVisiveis,
@@ -222,7 +222,7 @@ describe("Opposite sides (#4041)", () => {
     expect(customFieldSchema.safeParse(invalid).success).toBe(false);
     expect(pipelineConfigPatchSchema.safeParse({ fields: [invalid] }).success).toBe(false);
     expect(pipelineConfigPatchSchema.safeParse({ fields: [fieldOfFlight(OR)] }).success).toBe(true);
-    expect(camposDoFunil({ fields: [invalid] })).toEqual([]);
+    expect(pipelineFields({ fields: [invalid] })).toEqual([]);
   });
 
   it("(e) List-HIDDEN fields are NOT required by server validation", () => {
@@ -242,21 +242,21 @@ describe("Opposite sides (#4041)", () => {
       ],
     };
 
-    const hosting = validaCamposExigidos({
+    const hosting = validateRequiredFields({
       lead: { custom_fields: { [TYPE]: "Hospedagem" } },
       settingsDoFunil: settings,
       destino: { stageId: STAGE },
     });
     expect(hosting.faltando).toEqual([]);
 
-    const packageLocal = validaCamposExigidos({
+    const packageLocal = validateRequiredFields({
       lead: { custom_fields: { [TYPE]: "Pacote" } },
       settingsDoFunil: settings,
       destino: { stageId: STAGE },
     });
     expect(packageLocal.faltando.map((c) => c.chave)).toEqual(["localizador"]);
 
-    const filled = validaCamposExigidos({
+    const filled = validateRequiredFields({
       lead: { custom_fields: { [TYPE]: "Pacote", localizador: "XYZ987" } },
       settingsDoFunil: settings,
       destino: { stageId: STAGE },

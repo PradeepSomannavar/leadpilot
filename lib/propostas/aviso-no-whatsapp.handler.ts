@@ -5,8 +5,8 @@ import { audit } from "@/lib/audit";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { env } from "@/lib/env";
-import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
-import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { createSupabaseNoticeDb } from "@/lib/escalacao/aviso-ao-suporte";
+import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { EVENTO_PROPOSTA_PRONTA, aplicaAvisoDeProposta } from "./aviso-no-whatsapp";
@@ -21,7 +21,7 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const ofCase = createSupabaseAvisoDb(admin);
+      const ofCase = createSupabaseNoticeDb(admin);
       const outcome = await aplicaAvisoDeProposta(
         {
           db: {
@@ -74,7 +74,7 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
             registraJidDoAviso: (orgId, jid) => ofCase.registraJidDoAviso(orgId, jid),
             marcaDaOrganizacao: (orgId) => ofCase.marcaDaOrganizacao(orgId),
           },
-          transporte: await criarTransporteDoAviso(admin),
+          transporte: await createNoticeTransport(admin),
           pacing: await createChannelPacing(admin),
           clock: () => new Date(),
           urlPublica: env.NEXT_PUBLIC_APP_URL,

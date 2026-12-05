@@ -5,7 +5,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   buscarTabelaDeValores,
   lerItemPorCodigo,
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   // for the agent is the tool in the next slice, with its own scope — opening …
   const authz = await requireRole("viewer", { requestId, resource: "tabela_de_valores" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: tableId } = await ctx.params;
   const filter = parameters.safeParse(

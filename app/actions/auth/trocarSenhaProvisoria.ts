@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
@@ -48,7 +48,7 @@ export async function trocarSenhaProvisoria(
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const supabase = await createClient();

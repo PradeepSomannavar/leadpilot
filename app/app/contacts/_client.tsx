@@ -29,8 +29,8 @@ import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContacts
 import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 import { exportQuery, type ExportFormat } from "@/lib/contacts/exportar";
 import { roleAtLeast } from "@/lib/auth/types";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
-import { type ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
+import { type LabelMode } from "@/lib/inbox/marcador-da-conversa";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { MergeDialog } from "@/components/contacts/MergeDialog";
 import { EmptyContacts } from "@/components/empty";
@@ -43,7 +43,7 @@ const SOURCE_OPTIONS = [
   { value: "site", label: "Website (landing page)" },
   { value: "nuvemshop", label: "Nuvemshop" },
   { value: "import_csv", label: "Imported (CSV)" },
-  { value: ORIGEM_AGENDA_DO_CELULAR, label: "Phone contacts" },
+  { value: PHONE_ADDRESS_BOOK_SOURCE, label: "Phone contacts" },
   // The two values ad attribution writes to `contacts.source`
   // (`PlataformaDeAnuncio` in lib/leads/atribuicao-de-anuncio.ts).
   { value: "meta_ads", label: "Meta ad" },
@@ -61,7 +61,7 @@ export function ContactsListClient() {
   // MULTIPLE tags with AND/OR (#1274). State is the LIST, and one tag is
   // a one-item list — making "nenhuma escolha" and "vip escolhida" go through …
   const [tags, setTags] = useState<string[]>([]);
-  const [tagMode, setTagMode] = useState<ModoDeEtiqueta | undefined>(undefined);
+  const [tagMode, setTagMode] = useState<LabelMode | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
   // Personal only (spec 21, stage 15 — "Pessoais" filter): enabled lists ONLY
   // personal contacts (`?pessoais=true`, stage 13); disabled is the excluding default.

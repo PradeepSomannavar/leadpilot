@@ -6,8 +6,8 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { invalidateInstallationBranding } from "@/lib/branding/instalacao";
 import { normalizeHex } from "@/lib/branding/rampa";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/erros/para-operador";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -33,7 +33,7 @@ export async function updateBranding(
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const values = {
@@ -68,7 +68,7 @@ export async function updateBranding(
   // #3747: `platform_branding_accent_hex` and `_accent_dark_hex` have their own message
   // in the mapper (the color must be hexadecimal); the raw text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[marca] failed to save the installation branding",
     });
   }

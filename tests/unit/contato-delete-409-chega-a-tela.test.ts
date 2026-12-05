@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { mensagemDeBloqueioPorVinculo } from "@/hooks/contacts/useDeleteContact";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -60,7 +60,7 @@ describe("DELETE /api/v1/contacts/[id] — 409 per link", () => {
 });
 
 describe("mensagemDeBloqueioPorVinculo", () => {
-  const pt = (s: string) => traduzir(s, "en");
+  const pt = (s: string) => translate(s, "en");
 
   it("single with 1 appointment", () => {
     expect(mensagemDeBloqueioPorVinculo({ por_tabela: { calendar_appointments: 1 } }, pt)).toBe(

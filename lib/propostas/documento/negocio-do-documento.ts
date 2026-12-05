@@ -3,8 +3,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
-import { semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { formatCents, parseReaisToCents } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
@@ -55,7 +55,7 @@ function dayMonthYear(value: string): string | null {
 
 
 function currencyOfText(value: string, currency: string): string | null {
-  const cents = parseReaisToCents(semAMoeda(value, currency), currency);
+  const cents = parseReaisToCents(withoutCurrency(value, currency), currency);
   return cents === null ? null : formatCents(cents, currency);
 }
 
@@ -71,7 +71,7 @@ function textOfField(
 
   switch (field.type) {
     case "currency": {
-      if (typeof value === "number" && Number.isFinite(value)) return valorDoCampoDeMoeda(value, currency);
+      if (typeof value === "number" && Number.isFinite(value)) return currencyFieldValue(value, currency);
       if (typeof value === "string") return currencyOfText(value, currency) ?? textWithContent(value);
       return null;
     }
@@ -127,7 +127,7 @@ export function dadosDoNegocio(
   if (assigneePhone !== null) output.responsavel_telefone = assigneePhone;
 
   const stored = fieldsStored(deal.custom_fields);
-  const declared = camposPorEscopo(camposDoFunil(settings), "negocio").filter(
+  const declared = fieldsByScope(pipelineFields(settings), "negocio").filter(
 
 
     (field) => field.type !== "file" && !CHAVES_FIXAS_DO_NEGOCIO.has(field.key),
@@ -264,7 +264,7 @@ export async function lerNegocioDoDocumento(
 
     return {
       dados: dadosDoNegocio(deal, settings, currencyOfProposal),
-      rotulos: rotulosDoNegocio(camposPorEscopo(camposDoFunil(settings), "negocio")),
+      rotulos: rotulosDoNegocio(fieldsByScope(pipelineFields(settings), "negocio")),
     };
   } catch {
 

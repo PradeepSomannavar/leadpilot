@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 import { audit } from "@/lib/audit";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/api/auth-dual", () => ({ resolveAuthDual: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => undefined),
+  recordControlChange: vi.fn(async () => undefined),
 }));
 
 const organizationId = "22222222-2222-4222-8222-222222222222";
@@ -76,7 +76,7 @@ describe("POST /messages after human response, with the setting ON", () => {
       p_enforce_expected: true,
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "conversation.claimed" }));
-    expect(registrarTrocaDeComando).toHaveBeenCalledWith(
+    expect(recordControlChange).toHaveBeenCalledWith(
       expect.objectContaining({ tipo: "conversation_claimed", conversationId }),
     );
     expect(rpc).toHaveBeenCalledWith(
@@ -129,6 +129,6 @@ describe("POST /messages after human response, with the setting OFF", () => {
     error.mockRestore();
     expect(rpc).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
-    expect(registrarTrocaDeComando).not.toHaveBeenCalled();
+    expect(recordControlChange).not.toHaveBeenCalled();
   });
 });

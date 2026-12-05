@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { conteudoNaTelaBloqueada } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ export async function ConteudoNaTelaBloqueada() {
   if (error) {
     return (
       <Card className="p-4 text-sm" data-testid="tela-bloqueada-erro">
-        {traduzir("I couldn't read this setting right now.", user.idioma)}
+        {translate("I couldn't read this setting right now.", user.idioma)}
       </Card>
     );
   }

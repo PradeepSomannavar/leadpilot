@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
   ...(await importOriginal<typeof ConfigDaInstalacao>()),
-  valorDaInstalacao: async (key: string) =>
+  installationValue: async (key: string) =>
     key === "ASAAS_API_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({

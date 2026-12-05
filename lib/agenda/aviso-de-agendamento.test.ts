@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {
@@ -25,7 +25,7 @@ const SEVEN_AND_TEN = new Date("2026-10-22T10:10:00.000Z");
 interface World {
   config: AppointmentNoticeConfig | null;
   agendamento: NoticeAppointment | null;
-  canal: CanalDoAviso | null;
+  canal: NoticeChannel | null;
   pacing: DecisaoDePacing;
   destinoProprio: boolean;
   anonimizado: boolean;

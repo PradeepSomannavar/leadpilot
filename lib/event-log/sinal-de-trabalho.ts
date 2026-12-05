@@ -4,7 +4,7 @@
 export type MotivoDaSoneca = 'prazo' | 'trabalho' | 'abortado';
 
 
-export interface SinalDeTrabalhoDeEventLog {
+export interface EventLogWorkSignal {
 
   inicioDoTick(): void;
   /** Pede um tick agora. Idempotente; nunca acumula. */
@@ -13,7 +13,7 @@ export interface SinalDeTrabalhoDeEventLog {
   dormir(ms: number, signal: AbortSignal): Promise<MotivoDaSoneca>;
 }
 
-export function criarSinalDeTrabalho(): SinalDeTrabalhoDeEventLog {
+export function createWorkSignal(): EventLogWorkSignal {
   let request = false;
   let cut = false;
   let sleeping: (() => void) | null = null;
@@ -81,18 +81,18 @@ export function criarSinalDeTrabalho(): SinalDeTrabalhoDeEventLog {
 }
 
 
-let signalOfProduction = criarSinalDeTrabalho();
+let signalOfProduction = createWorkSignal();
 
-export function sinalDeTrabalhoDoLacoDeEventLog(): SinalDeTrabalhoDeEventLog {
+export function eventLogLoopWorkSignal(): EventLogWorkSignal {
   return signalOfProduction;
 }
 
 
-export function acordarLacoDeEventLog(): void {
+export function wakeEventLogLoop(): void {
   signalOfProduction.acordar();
 }
 
 
-export function _reiniciarSinalDeTrabalho(): void {
-  signalOfProduction = criarSinalDeTrabalho();
+export function _resetWorkSignal(): void {
+  signalOfProduction = createWorkSignal();
 }

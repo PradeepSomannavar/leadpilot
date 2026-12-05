@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   // ask whether the database attested a change for them.
   const authz = await requireRole("viewer", { requestId, resource: "leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) {

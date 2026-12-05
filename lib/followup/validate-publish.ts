@@ -1,14 +1,14 @@
 import type { FlowGraph, FlowEdge, FlowNode, NodeType } from './graph-schema';
 import type { FollowupFlowSurface, TriggerConfig } from './api-schemas';
 import { branchIdForCondition, nodeBranches } from './graph-schema';
-import { rotuloDoRamo } from './rotulo-do-ramo';
-import type { NomesDeValor } from './vocabulario';
-import type { EtapaCitada } from './etapas-citadas';
-import type { ModelosDaConta } from './modelos-citados';
+import { branchLabel } from './rotulo-do-ramo';
+import type { ValueNames } from './vocabulario';
+import type { ReferencedStage } from './etapas-citadas';
+import type { AccountTemplates } from './modelos-citados';
 import { recusaDeMotivoForaDoVocabulario } from '../leads/motivo-da-perda';
 import { capabilitiesOf, carriesMessages, type ChannelProvider } from '../channels/capabilities';
-import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
-import { horarioDaEsperaValido } from './espera-no-horario';
+import { ENGINE_COST, ENGINE_STEP_CAP } from './custo-no-motor';
+import { isWaitScheduleValid } from './espera-no-horario';
 
 /** Structural publish validator for follow-up flow graphs. */
 
@@ -91,25 +91,25 @@ export type PublishValidationResult =
 
 export interface ContextoDoPublish {
 
-  etapas?: ReadonlyMap<string, EtapaCitada>;
+  etapas?: ReadonlyMap<string, ReferencedStage>;
 
   surface?: FollowupFlowSurface;
 
-  roteiro?: RoteiroDoPublish;
+  roteiro?: PublishScript;
 
   exigeModeloForaDaJanela?: boolean;
 
   trigger?: TriggerConfig;
 
-  modelos?: ModelosDaConta;
+  modelos?: AccountTemplates;
 }
 
 
-export const MENSAGEM_MODELO_INEXISTENTE =
+export const MISSING_TEMPLATE_MESSAGE =
   'Choose a message template: the one that was here doesn\'t exist in this account.';
 
 
-export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishValidationWarning[] {
+export function triggerNotices(trigger: TriggerConfig | undefined): PublishValidationWarning[] {
   if (!trigger || trigger.kind !== 'silence') return [];
   const notices: PublishValidationWarning[] = [];
   const p = trigger.params;
@@ -139,7 +139,7 @@ export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishVali
 }
 
 
-export function algumCanalExigeModeloForaDaJanela(providers: readonly (string | null)[]): boolean {
+export function anyChannelRequiresTemplateOutsideWindow(providers: readonly (string | null)[]): boolean {
   return providers.some((p) => {
     if (!carriesMessages(p)) return false;
     const caps = capabilitiesOf(p as ChannelProvider);
@@ -147,13 +147,13 @@ export function algumCanalExigeModeloForaDaJanela(providers: readonly (string | 
   });
 }
 
-export interface RoteiroDoPublish {
+export interface PublishScript {
   pointerId: string;
   encadeamentos: ReadonlyMap<string, { nome: string; proximos: readonly string[] }>;
 }
 
 
-export function proximosDoGrafo(graph: unknown): string[] {
+export function nextGraphNodes(graph: unknown): string[] {
   const nodes = (graph as { nodes?: unknown } | null)?.nodes;
   if (!Array.isArray(nodes)) return [];
   return nodes.flatMap((n) => {
@@ -168,7 +168,7 @@ export function proximosDoGrafo(graph: unknown): string[] {
 
 function cycleOfChaining(
   graph: FlowGraph,
-  script: RoteiroDoPublish,
+  script: PublishScript,
 ): string[] | null {
   const visitedLocal = new Set<string>();
   const search = (id: string, path: string[]): string[] | null => {
@@ -183,7 +183,7 @@ function cycleOfChaining(
     }
     return null;
   };
-  for (const prox of proximosDoGrafo(graph)) {
+  for (const prox of nextGraphNodes(graph)) {
     const foundLocal = search(prox, [script.encadeamentos.get(prox)?.nome ?? 'this script']);
     if (foundLocal) return foundLocal;
   }
@@ -191,7 +191,7 @@ function cycleOfChaining(
 }
 
 
-export const NOS_DA_SUPERFICIE: Record<FollowupFlowSurface, readonly NodeType[]> = {
+export const SURFACE_NODES: Record<FollowupFlowSurface, readonly NodeType[]> = {
   followup: ['trigger', 'wait', 'condition', 'ai_classify', 'match_reply', 'repeat', 'action', 'internal_task', 'move_lead', 'edit_lead_tag', 'end'],
   crm_automation: ['trigger', 'wait', 'condition', 'ai_classify', 'match_reply', 'repeat', 'action', 'internal_task', 'move_lead', 'edit_lead_tag', 'end'],
   atendimento: ['trigger', 'collect', 'skill', 'end'],
@@ -224,9 +224,9 @@ function validateSurface(
   graph: FlowGraph,
   surface: FollowupFlowSurface,
   errors: PublishValidationError[],
-  scriptLocal?: RoteiroDoPublish,
+  scriptLocal?: PublishScript,
 ): void {
-  const allowed = new Set<NodeType>(NOS_DA_SUPERFICIE[surface]);
+  const allowed = new Set<NodeType>(SURFACE_NODES[surface]);
   for (const n of [...graph.nodes].sort(byId)) {
     if (!allowed.has(n.type)) {
       errors.push({
@@ -278,7 +278,7 @@ function validateSurface(
   if (scriptLocal) {
     const cycle = cycleOfChaining(graph, scriptLocal);
     if (cycle) {
-      const endLocal2 = [...graph.nodes].sort(byId).find((n) => proximosDoGrafo({ nodes: [n] }).length > 0);
+      const endLocal2 = [...graph.nodes].sort(byId).find((n) => nextGraphNodes({ nodes: [n] }).length > 0);
       errors.push({
         node_id: endLocal2?.id ?? null,
         code: 'roteiro_em_ciclo',
@@ -295,7 +295,7 @@ const MAX_PATH_STEPS = 30;
 
 
 
-export const CONTA_NO_TETO: Record<NodeType, boolean> = {
+export const COUNTS_TOWARD_CAP: Record<NodeType, boolean> = {
 
   action: true,
   collect: true,
@@ -443,7 +443,7 @@ function analyzeCondensedPaths(
   const stepWeight = components.map((comp) =>
     comp.reduce((sum, id) => {
       const node = nodesById.get(id);
-      return node !== undefined && CONTA_NO_TETO[node.type] ? sum + 1 : sum;
+      return node !== undefined && COUNTS_TOWARD_CAP[node.type] ? sum + 1 : sum;
     }, 0)
   );
 
@@ -506,7 +506,7 @@ function byId(a: { id: string }, b: { id: string }): number {
 
 const CAP_OF_RETURNS = 1_000_000;
 
-export interface CustoNoMotorDoFluxo {
+export interface FlowEngineCost {
 
   total: number;
 
@@ -514,8 +514,8 @@ export interface CustoNoMotorDoFluxo {
 }
 
 
-export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
-  const withoutCycle: CustoNoMotorDoFluxo = { total: 0, cicloDeRepeat: null };
+export function flowEngineCost(graph: FlowGraph): FlowEngineCost {
+  const withoutCycle: FlowEngineCost = { total: 0, cicloDeRepeat: null };
   const nodesById = new Map(graph.nodes.map((n) => [n.id, n]));
   const outEdges = buildOutEdges(graph.edges);
   const trigger = graph.nodes.find((n) => n.type === 'trigger');
@@ -534,7 +534,7 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
   const weight = components.map((comp) =>
     comp.reduce((sum, id) => {
       const node = nodesById.get(id);
-      return sum + (node ? CUSTO_NO_MOTOR[node.type] : 0);
+      return sum + (node ? ENGINE_COST[node.type] : 0);
     }, 0)
   );
 
@@ -555,7 +555,7 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
     if (!inCycle[idx]) return 0;
     return comp.reduce((sum, id) => {
       const node = nodesById.get(id);
-      return node?.type === 'repeat' ? sum + CUSTO_NO_MOTOR.repeat : sum;
+      return node?.type === 'repeat' ? sum + ENGINE_COST.repeat : sum;
     }, 0);
   });
 
@@ -589,9 +589,9 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
   const arrivesIn = new Map<number, number>([[startComp, 0]]);
 
 
-  const cycleInPath = new Map<number, CustoNoMotorDoFluxo['cicloDeRepeat']>([[startComp, null]]);
+  const cycleInPath = new Map<number, FlowEngineCost['cicloDeRepeat']>([[startComp, null]]);
   let total = 0;
-  let cycleOfRepeat: CustoNoMotorDoFluxo['cicloDeRepeat'] = null;
+  let cycleOfRepeat: FlowEngineCost['cicloDeRepeat'] = null;
 
 
 
@@ -629,7 +629,7 @@ function coverBranches(
   node: FlowNode,
   outgoing: FlowEdge[],
   errors: PublishValidationError[],
-  names: NomesDeValor
+  names: ValueNames
 ): void {
   for (const branch of nodeBranches(node)) {
     if (outgoing.some((e) => branchIdForCondition(node, e.condition) === branch.id)) continue;
@@ -646,7 +646,7 @@ function coverBranches(
       node_id: node.id,
       code: 'missing_branch_edge',
       branch_id: branch.id,
-      message: `Node "${node.id}": the exit "${rotuloDoRamo(branch, names)}" isn't connected to anything.`,
+      message: `Node "${node.id}": the exit "${branchLabel(branch, names)}" isn't connected to anything.`,
     });
   }
 }
@@ -813,7 +813,7 @@ export function validateFlowForPublish(
   validateSurface(graph, surface, errors, contextLocal2.roteiro);
   validateOnlyInternal(graph, surface, errors);
   const stages = contextLocal2.etapas;
-  const namesLocal: NomesDeValor = stages ? { etapa: (id) => stages.get(id)?.nome ?? null } : {};
+  const namesLocal: ValueNames = stages ? { etapa: (id) => stages.get(id)?.nome ?? null } : {};
   const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const outEdges = buildOutEdges(edges);
   const inEdges = buildOutEdges(edges.map((e) => ({ ...e, source: e.target, target: e.source })));
@@ -886,8 +886,8 @@ export function validateFlowForPublish(
 
 
     if (surface !== 'atendimento') {
-      const { total: costInEngine, cicloDeRepeat: cycleOfRepeatLocal } = custoNoMotorDoFluxo(graph);
-      if (costInEngine > TETO_DE_PASSOS_DO_MOTOR) {
+      const { total: costInEngine, cicloDeRepeat: cycleOfRepeatLocal } = flowEngineCost(graph);
+      if (costInEngine > ENGINE_STEP_CAP) {
 
 
         const repeatThatWeighs = cycleOfRepeatLocal && cycleOfRepeatLocal.voltas > 1 ? cycleOfRepeatLocal : null;
@@ -897,7 +897,7 @@ export function validateFlowForPublish(
         errors.push({
           node_id: null,
           code: 'max_engine_steps_exceeded',
-          message: `This flow's longest path costs ${costInEngine} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${TETO_DE_PASSOS_DO_MOTOR} — the re-engagement would die halfway, without reaching the end.${repeatThatWeighs
+          message: `This flow's longest path costs ${costInEngine} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${ENGINE_STEP_CAP} — the re-engagement would die halfway, without reaching the end.${repeatThatWeighs
               ? ` The stretch the box "${labelOfRepeat}" repeats costs ${repeatThatWeighs.peso} steps per round and it allows up to ${repeatThatWeighs.voltas} rounds — reduce the rounds or remove a touch from inside the repeat.`
               : ' Shorten the cadence.'}`,
         });
@@ -925,7 +925,7 @@ export function validateFlowForPublish(
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'wait' || node.config.mode !== 'fixed') continue;
     const time = node.config.ate_o_horario;
-    if (time === undefined || horarioDaEsperaValido(time)) continue;
+    if (time === undefined || isWaitScheduleValid(time)) continue;
     errors.push({
       node_id: node.id,
       code: 'horario_da_espera_invalido',
@@ -959,7 +959,7 @@ export function validateFlowForPublish(
           ? !!cfg.template_id && !ready.has(cfg.template_id) && !ofChannel.has(cfg.template_id)
           : cfg.mode === 'ai_message' && !!cfg.fallback_template_id && !ofChannel.has(cfg.fallback_template_id);
       if (missing) {
-        errors.push({ node_id: node.id, code: 'modelo_inexistente', message: MENSAGEM_MODELO_INEXISTENTE });
+        errors.push({ node_id: node.id, code: 'modelo_inexistente', message: MISSING_TEMPLATE_MESSAGE });
       }
     }
   }
@@ -1042,7 +1042,7 @@ export function validateFlowForPublish(
     });
   }
 
-  const warnings = avisosDoGatilho(contextLocal2.trigger);
+  const warnings = triggerNotices(contextLocal2.trigger);
 
   if (errors.length === 0) {
     return warnings.length > 0 ? { ok: true, warnings } : { ok: true };

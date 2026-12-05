@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
 import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const inserted: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
@@ -92,7 +92,7 @@ function logFalse() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
-const BRIEFING = montarBriefingDaPassagem({
+const BRIEFING = buildHandoffBriefing({
   checkpoint: {
     commitments: ["enviar o orçamento"],
     objections: [],

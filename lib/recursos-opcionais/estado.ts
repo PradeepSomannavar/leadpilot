@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isGoogleConfigured } from "@/lib/agenda/google/config";
 import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
 import { metaApp } from "@/lib/channels/meta/app";
-import { emailConfigurado } from "@/lib/email/roteador";
+import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { vapidPronto } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";
@@ -30,7 +30,7 @@ async function detect(id: string, read: () => boolean | Promise<boolean>): Promi
 
 export async function detectarServidor(): Promise<Record<string, boolean | null>> {
   const pairs = await Promise.all([
-    detect("email", emailConfigurado),
+    detect("email", emailConfigured),
     detect("google_agenda", isGoogleConfigured),
     detect("meta", async () => {
       const app = await metaApp();
@@ -49,7 +49,7 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
 
 export async function fontesDaEmpresa(db: SupabaseClient, organizationId: string): Promise<FontesDeEstado> {
   const [modules, settings, telephony] = await Promise.all([
-    modulosLigados(db),
+    enabledModules(db),
     (async (): Promise<FontesDeEstado["settings"]> => {
       try {
         const { data, error } = await db

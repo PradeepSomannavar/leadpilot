@@ -11,8 +11,8 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 
-import { abreCardAdicionalNoFunil } from "./abre-card-adicional";
-import type { OrigemParaClonar } from "./clonar-para-funil";
+import { openAdditionalPipelineCard } from "./abre-card-adicional";
+import type { CloneSource } from "./clonar-para-funil";
 
 const create = vi.mocked(createLeadHandler);
 
@@ -56,13 +56,13 @@ const source = {
   source: "whatsapp",
   custom_fields: { valor_da_carta: 300000 },
   source_metadata: { utm_source: "anuncio" },
-} as unknown as OrigemParaClonar;
+} as unknown as CloneSource;
 
 describe("abreCardAdicionalNoFunil", () => {
   beforeEach(() => create.mockClear());
 
   it("creates card in destination pipeline and requested stage, carrying only identity", async () => {
-    const r = await abreCardAdicionalNoFunil(
+    const r = await openAdditionalPipelineCard(
       admin([stage("e1", 1000), stage("e2", 2000)]),
       "org-1",
       handlerCtx,
@@ -91,7 +91,7 @@ describe("abreCardAdicionalNoFunil", () => {
   });
 
   it("no declared stage → first open stage in pipeline", async () => {
-    await abreCardAdicionalNoFunil(
+    await openAdditionalPipelineCard(
       admin([stage("ganho", 100, { is_won: true }), stage("e2", 2000), stage("e1", 1000)]),
       "org-1",
       handlerCtx,
@@ -104,7 +104,7 @@ describe("abreCardAdicionalNoFunil", () => {
   });
 
   it("stage from another pipeline → rejection code without creation", async () => {
-    const r = await abreCardAdicionalNoFunil(
+    const r = await openAdditionalPipelineCard(
       admin([stage("e1", 1000)]),
       "org-1",
       handlerCtx,
@@ -118,7 +118,7 @@ describe("abreCardAdicionalNoFunil", () => {
   });
 
   it("closing stage as destination → rejection", async () => {
-    const r = await abreCardAdicionalNoFunil(
+    const r = await openAdditionalPipelineCard(
       admin([stage("perdido", 9000, { is_lost: true })]),
       "org-1",
       handlerCtx,
@@ -132,7 +132,7 @@ describe("abreCardAdicionalNoFunil", () => {
   });
 
   it("stage read failure → returns error without throwing", async () => {
-    const r = await abreCardAdicionalNoFunil(admin([], { message: "banco fora" }), "org-1", handlerCtx, source, "pipe-destino", null);
+    const r = await openAdditionalPipelineCard(admin([], { message: "banco fora" }), "org-1", handlerCtx, source, "pipe-destino", null);
 
     expect(r).toEqual({ ok: false, error: "banco fora" });
     expect(create).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ describe("abreCardAdicionalNoFunil", () => {
     create.mockRejectedValueOnce(Object.assign(new Error("faltam campos"), { code: "required_fields_missing" }));
 
     await expect(
-      abreCardAdicionalNoFunil(admin([stage("e1", 1000)]), "org-1", handlerCtx, source, "pipe-destino", null),
+      openAdditionalPipelineCard(admin([stage("e1", 1000)]), "org-1", handlerCtx, source, "pipe-destino", null),
     ).rejects.toMatchObject({ code: "required_fields_missing" });
   });
 });

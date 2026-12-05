@@ -41,7 +41,7 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", async (orig) => ({
   ...(await orig<typeof import("@/lib/escalacao/atendimento-manual")>()),
-  pausarIaPorAtendimentoManual: vi.fn(async () => true),
+  pauseAiForManualCustomerService: vi.fn(async () => true),
 }));
 vi.mock("@/lib/campanhas/transmissao", async (orig) => ({
   ...(await orig<typeof import("@/lib/campanhas/transmissao")>()),
@@ -52,7 +52,7 @@ vi.mock("@/lib/campanhas/transmissao", async (orig) => ({
 import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campanhas/transmissao";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
-import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual";
+import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";
 
 const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 
@@ -97,7 +97,7 @@ beforeEach(() => {
   conversationExisting = null;
   vi.mocked(broadcastEcho).mockReset();
   vi.mocked(linkEchoToRecipient).mockClear();
-  vi.mocked(pausarIaPorAtendimentoManual).mockClear();
+  vi.mocked(pauseAiForManualCustomerService).mockClear();
 });
 
 describe("the exit notice says where she came from", () => {
@@ -153,7 +153,7 @@ describe("the echo of a campaign broadcast", () => {
   it("⭐ does not silence the agent — the transmission is not a person responding on a cell phone", async () => {
     vi.mocked(broadcastEcho).mockResolvedValue(ECHO);
     await ingestZernioInbound(admin, { ...ENTRY, payload: output() });
-    expect(vi.mocked(pausarIaPorAtendimentoManual)).not.toHaveBeenCalled();
+    expect(vi.mocked(pauseAiForManualCustomerService)).not.toHaveBeenCalled();
   });
 
   it("in the conversation already associated with the thread, the echo also connects to the recipient", async () => {
@@ -166,7 +166,7 @@ describe("the echo of a campaign broadcast", () => {
       ECHO,
       expect.objectContaining({ conversationId: "conv-antiga" }),
     );
-    expect(vi.mocked(pausarIaPorAtendimentoManual)).not.toHaveBeenCalled();
+    expect(vi.mocked(pauseAiForManualCustomerService)).not.toHaveBeenCalled();
   });
 });
 
@@ -178,7 +178,7 @@ describe("broadcast that is not from any campaign (created in the provider panel
     expect(ins.body).toBe("[Template: recordatorio_pedido_web]");
     expect(ins.sent_via).toBe("external_device");
     expect(vi.mocked(linkEchoToRecipient)).not.toHaveBeenCalled();
-    expect(vi.mocked(pausarIaPorAtendimentoManual)).not.toHaveBeenCalled();
+    expect(vi.mocked(pauseAiForManualCustomerService)).not.toHaveBeenCalled();
   });
 });
 
@@ -189,7 +189,7 @@ describe("control: the common output done from outside the CRM", () => {
       payload: output({ sentVia: null, broadcastId: null, text: "te paso el precio" }),
     });
     expect(vi.mocked(broadcastEcho)).not.toHaveBeenCalled();
-    expect(vi.mocked(pausarIaPorAtendimentoManual)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(pauseAiForManualCustomerService)).toHaveBeenCalledTimes(1);
     expect(insertOfMessage().body).toBe("te paso el precio");
   });
 });

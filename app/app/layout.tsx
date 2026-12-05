@@ -17,13 +17,13 @@ import { EstiloDaMarcaDaOrganizacao } from "./_components/EstiloDaMarcaDaOrganiz
 import { EstiloDoTemaDaExtensao } from "./_components/EstiloDoTemaDaExtensao";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
 import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
-import { cssDaExtensaoDeTema, linhaBrutaDeTema, temaAplicavel } from "@/lib/extensions/tema";
+import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";
 import { installationBranding } from "@/lib/branding/instalacao";
 import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -94,7 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         activeOrg.orgId,
       ),
       // Da INSTALAÇÃO: decide se a porta de um módulo opcional entra no menu.
-      modulosLigados(admin),
+      enabledModules(admin),
       // Da ORGANIZAÇÃO (#1290): a telefonia não tem chave de instalação que o app
       // leia — o que se mede é o tronco SIP que esta empresa salvou.
       telefoniaEmUso(admin, activeOrg.orgId),
@@ -290,10 +290,10 @@ async function lerCssDoTemaDaExtensao(
       .limit(50);
     if (temaTrace.error) return null;
     const linhas = (temaTrace.data ?? [])
-      .map(linhaBrutaDeTema)
+      .map(rawThemeRow)
       .filter((linha): linha is NonNullable<typeof linha> => linha !== null);
-    const temaEscolhido = temaAplicavel(linhas);
-    return temaEscolhido === null ? null : cssDaExtensaoDeTema(temaEscolhido).css;
+    const temaEscolhido = applicableTheme(linhas);
+    return temaEscolhido === null ? null : extensionThemeCss(temaEscolhido).css;
   } catch {
     return null;
   }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
-import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
+import { SILENCE_DURATION_MS } from "@/lib/escalacao/atendimento-manual";
 
 interface Row {
   id: string;
@@ -209,7 +209,7 @@ describe("echo of the sending itself — the AI does not remain silent because i
     expect(conversation.bot_silenced_until, "voltou a calar a IA para sempre").not.toBe("infinity");
     const until = new Date(String(conversation.bot_silenced_until)).getTime();
     expect(Number.isFinite(until), "bot_silenced_until tem de ser um instante real").toBe(true);
-    expect(until).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
+    expect(until).toBeLessThanOrEqual(Date.now() + SILENCE_DURATION_MS);
   });
 
   it("CONTROL 2: without sending in flight, any cell phone message is silenced", async () => {

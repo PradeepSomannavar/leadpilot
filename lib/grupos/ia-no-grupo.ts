@@ -1,4 +1,4 @@
 
-export function grupoLiberaIa(aiReplies: unknown): boolean {
+export function groupAllowsAi(aiReplies: unknown): boolean {
   return aiReplies === true;
 }

@@ -10,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { podeVerTextoRetido } from "@/lib/messaging/texto-retido";
 import { createClient } from "@/lib/supabase/server";
 
@@ -47,7 +47,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const authz = await requireRole("viewer", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (text: string) => traduzir(text, user.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, user.idioma ?? "pt-BR");
 
   const supabase = await createClient();
 

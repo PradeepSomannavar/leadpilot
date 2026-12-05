@@ -4,21 +4,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import {
-  motivoDoAviso,
-  textoDoAviso,
-  type MotivoDoAviso as MotivoDaFrase,
+  noticeReason,
+  noticeText,
+  type NoticeReason as MotivoDaFrase,
 } from "@/lib/escalacao/aviso-ao-lead";
 import { comecaComPalavraDeSaida } from "@/lib/opt-out/deteccao";
-import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
-import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
+import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
 
 
 import type {
-  DesfechoDoAvisoAoCliente,
-  MotivoDoAviso as MotivoDoAvisoDaPassagem,
-  OrigemDaPassagem,
+  CustomerNoticeOutcome,
+  NoticeReason as MotivoDoAvisoDaPassagem,
+  HandoffSource,
 } from "@/lib/escalacao/passagem";
-import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
+import type { EligibleAgent } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
 
 
@@ -36,14 +36,14 @@ export interface CrmNoticeInput {
 
   reason: string;
 
-  origem?: OrigemDaPassagem;
+  origem?: HandoffSource;
 }
 
 
 const DELIVERED_STATUS = new Set(["sent", "delivered", "read"]);
 
 
-export type CrmNoticeOutcome = DesfechoDoAvisoAoCliente;
+export type CrmNoticeOutcome = CustomerNoticeOutcome;
 
 
 const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
@@ -118,7 +118,7 @@ export async function notifyCrmLead(
     } catch {
       language = null;
     }
-    const body = textoDoAviso(
+    const body = noticeText(
       await phraseReason(admin, input),
       await eligibleAssignees(admin, input.organizationId),
       input.contactId,
@@ -188,7 +188,7 @@ async function agentPhrase(
       .eq("organization_id", input.organizationId)
       .eq("id", agentId)
       .maybeSingle();
-    return lerFraseDoAvisoConfigurada((agent as { config?: unknown } | null)?.config);
+    return readConfiguredNoticePhrase((agent as { config?: unknown } | null)?.config);
   } catch {
     return null;
   }
@@ -199,7 +199,7 @@ async function phraseReason(
   admin: SupabaseClient,
   input: CrmNoticeInput,
 ): Promise<MotivoDaFrase> {
-  const recorded = motivoDoAviso(input.reason);
+  const recorded = noticeReason(input.reason);
   if (recorded !== "outro") return recorded;
   try {
     const { data } = await admin
@@ -222,13 +222,13 @@ async function phraseReason(
 async function eligibleAssignees(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<QuemPodeAssumir | null> {
+): Promise<EligibleAgent | null> {
   try {
     const now = new Date();
-    const roster = await carregarRosterDeAtendimento(admin, organizationId, now);
+    const roster = await loadCustomerServiceRoster(admin, organizationId, now);
     return {
       total: roster.length,
-      disponiveis: roster.filter((a) => podeAssumirAgora(a, now)).length,
+      disponiveis: roster.filter((a) => canTakeOverNow(a, now)).length,
     };
   } catch (err) {
     logger.warn("[handoff-orchestrator] disponibilidade não lida — aviso sem prazo", {

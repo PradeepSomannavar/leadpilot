@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export function CabecalhoDaSubTela({
@@ -25,7 +25,7 @@ export function CabecalhoDaSubTela({
         className="mb-2 flex w-fit items-center gap-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
       >
         <span aria-hidden="true">←</span>
-        {traduzir("Back to Settings", idioma)}
+        {translate("Back to Settings", idioma)}
       </Link>
       {title != null ? <h1 className={titleClassName}>{title}</h1> : null}
       {children}

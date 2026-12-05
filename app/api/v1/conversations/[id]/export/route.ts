@@ -16,7 +16,7 @@ import {
   type ConversationForPdf,
   type MessageForPdf,
 } from "@/lib/conversas/exporta-pdf";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   // Scope first: role, organization, and language come from the JWT, not the path.
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {

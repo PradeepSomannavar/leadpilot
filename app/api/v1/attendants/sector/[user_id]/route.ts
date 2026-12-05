@@ -13,7 +13,7 @@ import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { sectorAssignmentSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export async function PUT(
   if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sector_members" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { user_id: targetUserId } = await ctx.params;
 

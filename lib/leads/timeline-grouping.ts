@@ -22,7 +22,7 @@ const NEVER_COLLAPSES = new Set([
 
 const WINDOW_MS = 60_000;
 
-export type BlocoDaTimeline =
+export type TimelineBlock =
   | { tipo: "item"; item: TimelineItemView; aoVivo: boolean }
   | {
       tipo: "grupo";
@@ -51,13 +51,13 @@ function instant(item: TimelineItemView): number {
 }
 
 
-export function agrupaTimeline(
+export function groupTimeline(
   items: TimelineItemView[],
   reachedLive: Set<string> = new Set(),
 
 
   language: string = "pt-BR",
-): BlocoDaTimeline[] {
+): TimelineBlock[] {
   const fine = groupFinely(items, reachedLive);
   return fine.length <= LIMIT_OF_BLOCKS ? fine : groupByDay(items, reachedLive, language);
 }
@@ -84,11 +84,11 @@ function groupByDay(
   items: TimelineItemView[],
   reachedLive: Set<string>,
   language: string,
-): BlocoDaTimeline[] {
+): TimelineBlock[] {
 
 
-  const blocks: BlocoDaTimeline[] = [];
-  const byDay = new Map<string, BlocoDaTimeline & { tipo: "dia" }>();
+  const blocks: TimelineBlock[] = [];
+  const byDay = new Map<string, TimelineBlock & { tipo: "dia" }>();
   for (const item of items) {
     const live = reachedLive.has(item.id);
     if (live || NEVER_COLLAPSES.has(item.type)) {
@@ -112,8 +112,8 @@ function groupByDay(
 function groupFinely(
   items: TimelineItemView[],
   reachedLive: Set<string>,
-): BlocoDaTimeline[] {
-  const blocks: BlocoDaTimeline[] = [];
+): TimelineBlock[] {
+  const blocks: TimelineBlock[] = [];
 
   for (const item of items) {
     const live = reachedLive.has(item.id);
@@ -145,11 +145,11 @@ function groupFinely(
 }
 
 
-export function ehBlocoColapsavel(b: BlocoDaTimeline): boolean {
+export function isCollapsibleBlock(b: TimelineBlock): boolean {
   return b.tipo === "grupo" && b.itens.length > 1;
 }
 
 
-export function ehBlocoDeDia(b: BlocoDaTimeline): boolean {
+export function isDayBlock(b: TimelineBlock): boolean {
   return b.tipo === "dia" && b.itens.length > 1;
 }

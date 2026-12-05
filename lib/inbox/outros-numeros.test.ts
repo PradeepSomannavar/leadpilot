@@ -6,9 +6,9 @@ import {
   NON_MESSAGING_PROVIDERS,
 } from "@/lib/channels/capabilities";
 
-import { numeroForaDoArComSaida, outrosNumerosDoContato, type SessaoDeNumero } from "./outros-numeros";
+import { offlineNumberWithAlternative, contactOtherNumbers, type NumberSession } from "./outros-numeros";
 
-const session = (id: string, over: Partial<SessaoDeNumero> = {}): SessaoDeNumero => ({
+const session = (id: string, over: Partial<NumberSession> = {}): NumberSession => ({
   id,
   provider: DEFAULT_CHANNEL_PROVIDER,
   status: "WORKING",
@@ -19,7 +19,7 @@ const session = (id: string, over: Partial<SessaoDeNumero> = {}): SessaoDeNumero
 
 describe("outrosNumerosDoContato", () => {
   it("lists other phone numbers and marks connected ones", () => {
-    const r = outrosNumerosDoContato(
+    const r = contactOtherNumbers(
       [session("a"), session("b"), session("c", { status: "FAILED" })],
       "a",
     );
@@ -30,7 +30,7 @@ describe("outrosNumerosDoContato", () => {
   });
 
   it("excludes social networks without phones and voice lines without messaging", () => {
-    const r = outrosNumerosDoContato(
+    const r = contactOtherNumbers(
       [
         session("a"),
         session("social", { phone_number: null, provider: CHANNEL_PROVIDER_SOCIAL }),
@@ -44,21 +44,21 @@ describe("outrosNumerosDoContato", () => {
 
 describe("numeroForaDoArComSaida", () => {
   it("warns when the conversation number goes offline and another is connected", () => {
-    expect(numeroForaDoArComSaida([session("a", { status: "FAILED" }), session("b")], "a")).toBe(true);
+    expect(offlineNumberWithAlternative([session("a", { status: "FAILED" }), session("b")], "a")).toBe(true);
   });
 
   it("stays silent when the conversation number is connected", () => {
-    expect(numeroForaDoArComSaida([session("a"), session("b")], "a")).toBe(false);
+    expect(offlineNumberWithAlternative([session("a"), session("b")], "a")).toBe(false);
   });
 
   it("stays silent without another connected number to switch to", () => {
     expect(
-      numeroForaDoArComSaida([session("a", { status: "FAILED" }), session("b", { status: "STOPPED" })], "a"),
+      offlineNumberWithAlternative([session("a", { status: "FAILED" }), session("b", { status: "STOPPED" })], "a"),
     ).toBe(false);
   });
 
   it("does not claim an outage without reading status (missing list or session)", () => {
-    expect(numeroForaDoArComSaida(undefined, "a")).toBe(false);
-    expect(numeroForaDoArComSaida([session("b")], "a")).toBe(false);
+    expect(offlineNumberWithAlternative(undefined, "a")).toBe(false);
+    expect(offlineNumberWithAlternative([session("b")], "a")).toBe(false);
   });
 });

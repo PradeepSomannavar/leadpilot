@@ -9,8 +9,8 @@ import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
-import { idiomaDoEmailDaOrganizacao } from "@/lib/email/idioma-da-organizacao";
-import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/lib/email/roteador";
+import { organizationEmailLanguage } from "@/lib/email/idioma-da-organizacao";
+import { sendEmail, type EmailDeliveryError, type EmailTransport } from "@/lib/email/roteador";
 import { outputBranding } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -53,14 +53,14 @@ export async function issueInvite(input: {
   let dispatched = false;
 
   let deliveryError: EmailDeliveryError | undefined;
-  let via: TransporteDeEmail | undefined;
+  let via: EmailTransport | undefined;
 
   if (input.dispatch !== false) {
     try {
       const brand = await outputBranding(input.organizationId, { semMemo: true });
 
 
-      const language = input.idioma ?? (await idiomaDoEmailDaOrganizacao(input.organizationId));
+      const language = input.idioma ?? (await organizationEmailLanguage(input.organizationId));
       const message = buildInviteEmail({
         inviterName: input.inviterName,
         orgName: input.orgName,

@@ -7,12 +7,12 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  CHAVE_TEMA_DA_PLATAFORMA,
-  conferirTemaDaPlataforma,
-  invalidarTemaDaPlataforma,
+  PLATFORM_THEME_KEY,
+  checkPlatformTheme,
+  invalidatePlatformTheme,
 } from "@/lib/extensions/tema-da-plataforma";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { gravarPelaTela, voltarAoAmbiente } from "@/lib/instalacao/config";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { saveFromScreen, revertToEnvironment } from "@/lib/instalacao/config";
 
 export type UpdatePlatformThemeResult = { ok: true } | { ok: false; error: string };
 
@@ -45,7 +45,7 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
 
   let palette: string | null = null;
   if (selected !== null) {
-    const check = await conferirTemaDaPlataforma(selected);
+    const check = await checkPlatformTheme(selected);
     if (!check.ok) {
       if (check.motivo === "banco_indisponivel") {
         return { ok: false, error: "We couldn't check the extension right now. Try again." };
@@ -63,8 +63,8 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
 
   const result =
     selected === null
-      ? await voltarAoAmbiente(CHAVE_TEMA_DA_PLATAFORMA)
-      : await gravarPelaTela(CHAVE_TEMA_DA_PLATAFORMA, selected, {
+      ? await revertToEnvironment(PLATFORM_THEME_KEY)
+      : await saveFromScreen(PLATFORM_THEME_KEY, selected, {
           ehSegredo: false,
           ator: user.id,
         });
@@ -72,7 +72,7 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
     return { ok: false, error: "We couldn't save the theme to the installation database." };
   }
 
-  invalidarTemaDaPlataforma();
+  invalidatePlatformTheme();
   const hdrs = await headers();
   await audit({
     action: "platform_branding.updated",
@@ -80,7 +80,7 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
     resourceType: "platform_branding",
     resourceId: null,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
     actingAsPlatformAdmin: true,
     metadata: {

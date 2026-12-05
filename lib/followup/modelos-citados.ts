@@ -5,13 +5,13 @@ import type { FlowNode } from "./graph-schema";
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
-export interface ModelosDaConta {
+export interface AccountTemplates {
   prontos: ReadonlySet<string>;
   doCanal: ReadonlySet<string>;
 }
 
 
-export function idsDeModeloCitados(nodes: readonly FlowNode[]): string[] {
+export function referencedTemplateIds(nodes: readonly FlowNode[]): string[] {
   const ids = new Set<string>();
   for (const node of nodes) {
     if (node.type !== "action") continue;
@@ -23,14 +23,14 @@ export function idsDeModeloCitados(nodes: readonly FlowNode[]): string[] {
 }
 
 
-export async function carregaModelosCitados(
+export async function loadReferencedTemplates(
   client: SupabaseClient,
   orgId: string,
   nodes: readonly FlowNode[],
-): Promise<{ ok: true; modelos: ModelosDaConta } | { ok: false; mensagem: string }> {
+): Promise<{ ok: true; modelos: AccountTemplates } | { ok: false; mensagem: string }> {
 
 
-  const ids = idsDeModeloCitados(nodes).filter((id) => UUID_RX.test(id));
+  const ids = referencedTemplateIds(nodes).filter((id) => UUID_RX.test(id));
   if (ids.length === 0) return { ok: true, modelos: { prontos: new Set(), doCanal: new Set() } };
 
   const [ready, ofChannel] = await Promise.all([

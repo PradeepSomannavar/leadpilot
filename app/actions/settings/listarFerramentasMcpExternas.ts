@@ -5,7 +5,7 @@
  * announces — in the format ready to become `tool_ids` (#2147, item 6).
  */
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
-import { regraPlatformAdmin } from "@/lib/extensions/http";
+import { platformAdminRule } from "@/lib/extensions/http";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { carregarServidorMcpExterno } from "@/lib/mcp/servidor-externo/carregar";
 import { toolIdRemoto, type MarcaRemota } from "@/lib/mcp/servidor-externo/ids";
@@ -43,7 +43,7 @@ export async function listarFerramentasMcpExternas(): Promise<ResultadoDaListage
   // Same support barrier as the write actions in this folder:
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 
-  const rule = await regraPlatformAdmin(user);
+  const rule = await platformAdminRule(user);
   if (!rule.ok) {
     return {
       ok: false,

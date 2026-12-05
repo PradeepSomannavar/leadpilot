@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 
-export async function exigirControleDaConversa(
+export async function requireConversationControl(
   supabase: SupabaseClient,
   ctx: HandlerCtx,
   conversation: { assigned_to_user_id: string | null },
@@ -17,5 +17,5 @@ export async function exigirControleDaConversa(
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   if (data !== true) throw new ApiError(403, "forbidden", undefined, ctx.requestId,
-    traduzir("The invitation allows replies without changing the owner or closing the conversation.", ctx.idioma ?? "en"));
+    translate("The invitation allows replies without changing the owner or closing the conversation.", ctx.idioma ?? "en"));
 }

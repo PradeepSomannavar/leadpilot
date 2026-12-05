@@ -30,8 +30,8 @@ vi.mock("@/lib/branding/css-personalizado", () => ({
   validateCustomCss: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
 }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
-  temasInstaladosDaPlataforma: mocks.temasInstaladosDaPlataforma,
-  idDoTemaDaPlataforma: mocks.idDoTemaDaPlataforma,
+  installedPlatformThemes: mocks.temasInstaladosDaPlataforma,
+  platformThemeId: mocks.idDoTemaDaPlataforma,
 }));
 vi.mock("@/app/admin/(protected)/marca/_form", () => ({
   FormularioDaMarca: () => <form data-testid="formulario-da-marca" />,

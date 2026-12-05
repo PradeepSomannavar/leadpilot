@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
 
 import { DELETE, GET, PATCH } from "./route";
 

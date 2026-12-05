@@ -1,5 +1,5 @@
 
-import { semUrls } from "@/lib/escalacao/sanitizar-texto-do-lead";
+import { withoutUrls } from "@/lib/escalacao/sanitizar-texto-do-lead";
 
 
 export const MAX_TEAM_MESSAGE_LENGTH = 900;
@@ -68,7 +68,7 @@ export function sanitizeTeamSummary(
   labels: SanitizationLabels,
 ): string {
   const brand = labels.marca.trim();
-  const clean = withoutInstructionsOfConversation(semUrls(text)).trim();
+  const clean = withoutInstructionsOfConversation(withoutUrls(text)).trim();
   const budget = Math.max(0, MAX_TEAM_MESSAGE_LENGTH - [...brand].length - 1);
   const body = shorten(clean, budget);
   if (body === "") return brand;

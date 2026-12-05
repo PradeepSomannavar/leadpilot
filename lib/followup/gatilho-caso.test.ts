@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { EnabledFollowupAgent, FollowupGateDb } from "./agent-followup-gate";
 import {
-  EVENTO_CASO_ABERTO,
-  EVENTO_CASO_FECHADO,
-  IDADE_MAXIMA_MS,
-  aplicaGatilhoDeCaso,
-  type GatilhoCasoDb,
-  type PointerDeCaso,
+  CASE_OPENED_EVENT,
+  CASE_CLOSED_EVENT,
+  MAX_AGE_MS,
+  applyCaseTrigger,
+  type CaseTriggerDb,
+  type CasePointer,
 } from "./gatilho-caso";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
@@ -40,7 +40,7 @@ function record(): RecordRow {
 }
 
 function fakeDb(opts: {
-  pointers?: PointerDeCaso[];
+  pointers?: CasePointer[];
   contato?: string | null;
   noDeGatilho?: string | null;
   pedeAgente?: boolean;
@@ -51,7 +51,7 @@ function fakeDb(opts: {
 
   canal?: string | null;
   reg: RecordRow;
-}): GatilhoCasoDb {
+}): CaseTriggerDb {
   return {
     async carregaPointersDeCaso() {
       return opts.pointers ?? [{ id: POINTER, organization_id: ORG, active_version_id: VERSION }];
@@ -105,7 +105,7 @@ function eventLocal(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
-    event_type: EVENTO_CASO_ABERTO,
+    event_type: CASE_OPENED_EVENT,
     entity_kind: "agent_case",
     entity_id: CASE,
     payload: {
@@ -123,14 +123,14 @@ function eventLocal(over: Partial<EventRow> = {}): EventRow {
   };
 }
 
-function deps(db: GatilhoCasoDb, gate = fakeGate([AGENT_PUBLISHED])) {
+function deps(db: CaseTriggerDb, gate = fakeGate([AGENT_PUBLISHED])) {
   return { db, gateDb: gate, clock: () => NOW };
 }
 
 describe("case trigger — opening", () => {
   it("enrolls and records case/conversation provenance", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal());
 
     expect(s.enrolled).toBe(1);
     expect(s.matched).toBe(true);
@@ -150,13 +150,13 @@ describe("case trigger — opening", () => {
 
   it("uses PAYLOAD contact without database lookup", async () => {
     const reg = record();
-    await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal());
+    await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal());
     expect(reg.contatoConsultado, "o payload do trigger já traz o contato").toBe(0);
   });
 
   it("missing payload contact falls back to database", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg })),
       eventLocal({ payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
@@ -166,7 +166,7 @@ describe("case trigger — opening", () => {
 
   it("contactless conversations are COUNTED, not swallowed", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, contato: null })),
       eventLocal({ payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
@@ -176,7 +176,7 @@ describe("case trigger — opening", () => {
 
   it("unpublished agents block with summarized rejection", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), fakeGate([])), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg }), fakeGate([])), eventLocal());
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
@@ -187,7 +187,7 @@ describe("case trigger — opening", () => {
       { agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] },
       { agentId: AGENT_OF_B, pointerIds: [POINTER], channelSessionIds: [NUMBER_B] },
     ]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
     expect(s.enrolled).toBe(1);
 
     expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT_OF_B, conversation_id: CONVERSATION });
@@ -196,7 +196,7 @@ describe("case trigger — opening", () => {
   it("#3852: unarmed-number conversations BLOCK instead of borrowing agents", async () => {
     const reg = record();
     const gate = fakeGate([{ agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] }]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
@@ -204,14 +204,14 @@ describe("case trigger — opening", () => {
   it("channel-unaware adapters retain organization-based selection", async () => {
     const reg = record();
     const gate = fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), gate), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg }), gate), eventLocal());
     expect(s.enrolled).toBe(1);
     expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT });
   });
 
   it("agentless fixed-text graphs enroll with null agent_id", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, pedeAgente: false }), fakeGate([])),
       eventLocal(),
     );
@@ -222,14 +222,14 @@ describe("case trigger — opening", () => {
 
   it("contacts already live elsewhere skip without error", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, jaVivo: true })), eventLocal());
+    const s = await applyCaseTrigger(deps(fakeDb({ reg, jaVivo: true })), eventLocal());
     expect(s.skipped_existing).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
   it("conversationless events return matched:false", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ payload: { case_id: CASE } }));
+    const s = await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal({ payload: { case_id: CASE } }));
     expect(s.matched).toBe(false);
     expect(s.enrolled).toBe(0);
   });
@@ -238,8 +238,8 @@ describe("case trigger — opening", () => {
 describe("case trigger — age cap", () => {
   it("over-age events are DISCARDED and counted expired", async () => {
     const reg = record();
-    const old = new Date(NOW.getTime() - IDADE_MAXIMA_MS - 1_000).toISOString();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: old }));
+    const old = new Date(NOW.getTime() - MAX_AGE_MS - 1_000).toISOString();
+    const s = await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal({ created_at: old }));
 
     expect(s.vencidos, "descartar é decisão, e decisão aparece no resumo").toBe(1);
     expect(s.enrolled).toBe(0);
@@ -248,15 +248,15 @@ describe("case trigger — age cap", () => {
 
   it("in-range events pass; age limit is enforced both ways", async () => {
     const reg = record();
-    const almost = new Date(NOW.getTime() - IDADE_MAXIMA_MS + 60_000).toISOString();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: almost }));
+    const almost = new Date(NOW.getTime() - MAX_AGE_MS + 60_000).toISOString();
+    const s = await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal({ created_at: almost }));
     expect(s.enrolled).toBe(1);
     expect(s.vencidos).toBe(0);
   });
 
   it("absent created_at fails open on missing information", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: undefined }));
+    const s = await applyCaseTrigger(deps(fakeDb({ reg })), eventLocal({ created_at: undefined }));
     expect(s.enrolled).toBe(1);
     expect(s.vencidos).toBe(0);
   });
@@ -265,9 +265,9 @@ describe("case trigger — age cap", () => {
 describe("case trigger — closing", () => {
   it("cancels case-origin enrollments and records why", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: "n2" }] })),
-      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION, status: "resolved" } }),
+      eventLocal({ event_type: CASE_CLOSED_EVENT, payload: { case_id: CASE, conversation_id: CONVERSATION, status: "resolved" } }),
     );
 
     expect(s.cancelados).toBe(1);
@@ -278,9 +278,9 @@ describe("case trigger — closing", () => {
 
   it("no case-origin follow-up means nothing cancels", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, vivos: [] })),
-      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
+      eventLocal({ event_type: CASE_CLOSED_EVENT, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(s.cancelados).toBe(0);
     expect(reg.eventos).toHaveLength(0);
@@ -288,9 +288,9 @@ describe("case trigger — closing", () => {
 
   it("losing engine races neither counts cancellations nor records events", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeCaso(
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: null }], cancelaFalha: true })),
-      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
+      eventLocal({ event_type: CASE_CLOSED_EVENT, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(s.cancelados).toBe(0);
     expect(reg.eventos).toHaveLength(0);
@@ -300,11 +300,11 @@ describe("case trigger — closing", () => {
 
 
     const reg = record();
-    const oldLocal = new Date(NOW.getTime() - IDADE_MAXIMA_MS * 48).toISOString();
-    const s = await aplicaGatilhoDeCaso(
+    const oldLocal = new Date(NOW.getTime() - MAX_AGE_MS * 48).toISOString();
+    const s = await applyCaseTrigger(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: "n2" }] })),
       eventLocal({
-        event_type: EVENTO_CASO_FECHADO,
+        event_type: CASE_CLOSED_EVENT,
         created_at: oldLocal,
         payload: { case_id: CASE, conversation_id: CONVERSATION },
       }),
@@ -317,7 +317,7 @@ describe("case trigger — closing", () => {
 
 it("stale origins are not counted as existing enrollments", async () => {
   const reg = record();
-  const result = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, stale: true })), eventLocal());
+  const result = await applyCaseTrigger(deps(fakeDb({ reg, stale: true })), eventLocal());
   expect(result.skipped_stale_origin).toBe(1);
   expect(result.skipped_existing).toBe(0);
   expect(reg.enrollments).toEqual([]);

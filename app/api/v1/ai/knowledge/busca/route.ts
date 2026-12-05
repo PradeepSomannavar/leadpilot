@@ -13,7 +13,7 @@ import {
   searchKnowledge,
   resolveAgentKnowledgeCollection,
 } from "@/lib/ai/knowledge/busca";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // The inbox's minimum role: an attendant reads conversations and reads the library.
   const authz = await requireRole("agent", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {

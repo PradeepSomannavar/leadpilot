@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { WelcomeForm } from "./_form";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
-import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
+import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
 import { JaEstaPronto } from "../_components/JaEstaPronto";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +20,16 @@ export default async function WelcomePage() {
   const marca = await outputBranding(null);
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({ supabase, orgId: activeOrg.orgId });
+  const retrato = await readInstallationSnapshot({ supabase, orgId: activeOrg.orgId });
 
   return (
     <div className="space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Welcome to", idioma)} {marca.nome}
+          {translate("Welcome to", idioma)} {marca.nome}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Let's set up who'll handle your clients — and where they'll work.", idioma)}
+          {translate("Let's set up who'll handle your clients — and where they'll work.", idioma)}
         </p>
       </header>
 

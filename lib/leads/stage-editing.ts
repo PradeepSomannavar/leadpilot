@@ -1,9 +1,9 @@
-import { rotuloDoPasso, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
+import { stepLabel, type MappingStage } from "@/lib/leads/agent-mapping";
 
 
 
 
-export interface EtapaEditavel extends EtapaDoMapa {
+export interface EditableStage extends MappingStage {
 
   win_probability?: number | null;
 
@@ -13,20 +13,20 @@ export interface EtapaEditavel extends EtapaDoMapa {
   is_archived: boolean;
 }
 
-export type Resultado = { ok: true } | { ok: false; erro: string };
+export type Result = { ok: true } | { ok: false; erro: string };
 
 
-export type ResultadoDeArquivamento =
+export type ArchiveResult =
   | { ok: true }
   | { ok: false; erro: string; precisaDestino?: true };
 
 
-function activeItems(stages: EtapaEditavel[]): EtapaEditavel[] {
+function activeItems(stages: EditableStage[]): EditableStage[] {
   return stages.filter((e) => !e.is_archived);
 }
 
 
-export function chaveDeNome(name: string): string {
+export function nameKey(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -36,19 +36,19 @@ export function chaveDeNome(name: string): string {
 }
 
 
-export function validarNomeDeEtapa(
+export function validateStageName(
   name: string,
-  stages: EtapaEditavel[],
+  stages: EditableStage[],
   stageId: string | null,
-): Resultado {
+): Result {
   if (!name.trim()) {
     return { ok: false, erro: "Give the stage a name — it's what appears at the top of the column." };
   }
 
-  const key = chaveDeNome(name);
+  const key = nameKey(name);
 
 
-  const collision = activeItems(stages).find((e) => e.id !== stageId && chaveDeNome(e.name) === key);
+  const collision = activeItems(stages).find((e) => e.id !== stageId && nameKey(e.name) === key);
   if (collision) {
     return {
       ok: false,
@@ -60,15 +60,15 @@ export function validarNomeDeEtapa(
 }
 
 
-export const JANELA_MIN_H = 1;
-export const JANELA_MAX_H = 8760;
+export const MIN_WINDOW_H = 1;
+export const MAX_WINDOW_H = 8760;
 
 
-export function validarJanelaDeEsfriamento(hours: number): Resultado {
-  if (!Number.isInteger(hours) || hours < JANELA_MIN_H || hours > JANELA_MAX_H) {
+export function validateCooldownWindow(hours: number): Result {
+  if (!Number.isInteger(hours) || hours < MIN_WINDOW_H || hours > MAX_WINDOW_H) {
     return {
       ok: false,
-      erro: `The cooling window goes from ${JANELA_MIN_H} to ${JANELA_MAX_H} hours (one hour to one year).`,
+      erro: `The cooling window goes from ${MIN_WINDOW_H} to ${MAX_WINDOW_H} hours (one hour to one year).`,
     };
   }
   return { ok: true };
@@ -79,7 +79,7 @@ const SLUG_MIN = 2;
 const SLUG_MAX = 40;
 
 
-export function slugDeNome(
+export function slugFromName(
   name: string,
   slugsExisting: string[] = [],
   rootDefault = "etapa",
@@ -107,7 +107,7 @@ export function slugDeNome(
 }
 
 
-export interface Marcacao {
+export interface Marker {
   is_won?: boolean;
   is_lost?: boolean;
 }
@@ -116,11 +116,11 @@ const FIELD_OF_STEP = { won: "is_won", lost: "is_lost" } as const;
 type OutcomeStep = keyof typeof FIELD_OF_STEP;
 
 
-export function validarMarcacao(
-  stages: EtapaEditavel[],
+export function validateMarker(
+  stages: EditableStage[],
   stageId: string,
-  marking: Marcacao,
-): Resultado {
+  marking: Marker,
+): Result {
   const stage = stages.find((e) => e.id === stageId);
   if (!stage) {
     return { ok: false, erro: "That stage isn't part of this pipeline. Reload the page and try again." };
@@ -154,7 +154,7 @@ export function validarMarcacao(
       return {
         ok: false,
         erro:
-          `The stage «${stage.name}» represents «${rotuloDoPasso(stage.agent_stage_hint)}» in the assistant's conversation, so it can't be the ${outcome} stage. Change the assistant's mapping first.`,
+          `The stage «${stage.name}» represents «${stepLabel(stage.agent_stage_hint)}» in the assistant's conversation, so it can't be the ${outcome} stage. Change the assistant's mapping first.`,
       };
     }
   }
@@ -162,28 +162,28 @@ export function validarMarcacao(
   return { ok: true };
 }
 
-export interface PatchDeMarcacao {
+export interface MarkerPatch {
   is_won?: boolean;
   is_lost?: boolean;
   agent_stage_hint?: string | null;
 }
 
-export interface UpdateDeMarcacao {
+export interface MarkerUpdate {
   stageId: string;
-  patch: PatchDeMarcacao;
+  patch: MarkerPatch;
 }
 
 
-export function updatesDeMarcacao(
-  stages: EtapaEditavel[],
+export function markerUpdates(
+  stages: EditableStage[],
   stageId: string,
-  marking: Marcacao,
-): UpdateDeMarcacao[] {
+  marking: Marker,
+): MarkerUpdate[] {
   const target = stages.find((e) => e.id === stageId);
   if (!target) return [];
 
-  const releases: UpdateDeMarcacao[] = [];
-  const patchOfTarget: PatchDeMarcacao = {};
+  const releases: MarkerUpdate[] = [];
+  const patchOfTarget: MarkerPatch = {};
 
   for (const step of ["won", "lost"] as const) {
     const field = FIELD_OF_STEP[step];
@@ -201,7 +201,7 @@ export function updatesDeMarcacao(
     const previous = activeItems(stages).find((e) => e.id !== target.id && e[field]);
     if (!previous) continue;
 
-    const patch: PatchDeMarcacao = { [field]: false };
+    const patch: MarkerPatch = { [field]: false };
     if (previous.agent_stage_hint === step) {
       patch.agent_stage_hint = null;
       patchOfTarget.agent_stage_hint = step;
@@ -216,7 +216,7 @@ export function updatesDeMarcacao(
 
 export { midpoint as posicaoEntre } from "@/lib/kanban/fractional-indexing";
 
-export interface PedidoDeArquivamento {
+export interface ArchiveRequest {
 
   negocios: number;
 
@@ -224,11 +224,11 @@ export interface PedidoDeArquivamento {
 }
 
 
-export function validarArquivamento(
-  stages: EtapaEditavel[],
+export function validateArchiving(
+  stages: EditableStage[],
   stageId: string,
-  { negocios: deals, destinoId: destinationId }: PedidoDeArquivamento,
-): ResultadoDeArquivamento {
+  { negocios: deals, destinoId: destinationId }: ArchiveRequest,
+): ArchiveResult {
   const stage = stages.find((e) => e.id === stageId);
   if (!stage) {
     return { ok: false, erro: "That stage isn't part of this pipeline. Reload the page and try again." };

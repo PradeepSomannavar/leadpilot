@@ -2,7 +2,7 @@
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -32,7 +32,7 @@ export async function acessoDaOuvidoria(): Promise<AcessoDaOuvidoria> {
   if (ROLE_RANK[org.role] < ROLE_RANK[PAPEL_MINIMO_DA_OUVIDORIA]) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (!(await moduloLigado(createAdminClient(), "ouvidoria"))) return { ok: false, error: "not_found" };
+  if (!(await isModuleEnabled(createAdminClient(), "ouvidoria"))) return { ok: false, error: "not_found" };
 
   return { ok: true, user, org };
 }

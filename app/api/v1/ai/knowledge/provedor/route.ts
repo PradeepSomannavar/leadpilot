@@ -14,7 +14,7 @@ import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +31,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const authz = await requireRole("admin", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
   const { org, user } = authz;
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   let raw: unknown;
   try {

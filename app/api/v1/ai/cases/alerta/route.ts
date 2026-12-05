@@ -11,11 +11,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { env } from "@/lib/env";
-import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
-import { carregarModeloDoAviso, type MotivoDoModeloRecusado } from "@/lib/escalacao/modelo-do-aviso";
-import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
-import { lerEstadoDaTelaDeAviso } from "@/lib/escalacao/tela-do-aviso";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { mask } from "@/lib/escalacao/aviso-ao-suporte";
+import { loadNoticeTemplate, type TemplateRejectionReason } from "@/lib/escalacao/modelo-do-aviso";
+import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
+import { readNoticeScreenStatus } from "@/lib/escalacao/tela-do-aviso";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -71,7 +71,7 @@ const requestSchema = z
  * (`lib/escalacao/modelo-do-aviso.ts`).
  */
 const TEMPLATE_REJECTIONS: Record<
-  MotivoDoModeloRecusado,
+  TemplateRejectionReason,
   { status: 422 | 503; frase: string }
 > = {
   inexistente: {
@@ -153,7 +153,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const db = await createClient();
-  const state = await lerEstadoDaTelaDeAviso({
+  const state = await readNoticeScreenStatus({
     db,
     admin: createAdminClient(),
     organizationId: authz.org.orgId,
@@ -171,7 +171,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "config_aviso_de_caso" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -196,7 +196,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // that it belongs to this organization and connection, but "approved" and "one variable" live in …
   const templateId = payloadData.modelo_id ?? null;
   if (templateId) {
-    const assessment = await carregarModeloDoAviso(db, {
+    const assessment = await loadNoticeTemplate(db, {
       organizationId: authz.org.orgId,
       channelSessionId: payloadData.channel_session_id,
       modeloId: templateId,
@@ -255,7 +255,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceType: "config_aviso_de_caso",
     resourceId: authz.org.orgId,
     metadata: {
-      destino_mascarado: mascara(payloadData.telefone),
+      destino_mascarado: mask(payloadData.telefone),
       trocou_numero: Boolean(result.trocou_numero),
       antes_ligado: Boolean(result.antes_ligado),
       depois_ligado: payloadData.ligado,
@@ -282,7 +282,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   });
 
   // The response is the full recalculated STATE, not `{ ok: true }`:
-  const state = await lerEstadoDaTelaDeAviso({
+  const state = await readNoticeScreenStatus({
     db,
     admin: createAdminClient(),
     organizationId: authz.org.orgId,
@@ -301,7 +301,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "config_aviso_de_caso" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // The SAME check enforced by the RPC (`fn_session_mfa_proven`, via `isMfaOutstanding`):
   // anyone with a registered factor must also verify the code to REMOVE this.
@@ -335,7 +335,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
 
   // ⚠️ The rule's 30-second memo still contains the OLD configuration, and it is what
   // answers the ingestor for each incoming message:
-  limparCacheDoNumeroInterno();
+  clearInternalNumberCache();
 
   // Removing no rows is not a mutation, and without a mutation there is nothing to audit —
   // the same rule as the push subscription that was already absent.
@@ -349,7 +349,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
       metadata: {
         // Masked for the SAME reason as PUT: `api_audit_log` is append-only and the
         // LGPD cascade does not reach it.
-        destino_mascarado: mascara(removed.telefone_destino ?? ""),
+        destino_mascarado: mask(removed.telefone_destino ?? ""),
         // The pause decision AS IT WAS, and nothing more: this handler does not
         // write `ligado` anywhere, so this field records …
         antes_ligado: Boolean(removed.ligado),
@@ -359,7 +359,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   }
 
   const db = await createClient();
-  const state = await lerEstadoDaTelaDeAviso({
+  const state = await readNoticeScreenStatus({
     db,
     admin,
     organizationId: authz.org.orgId,

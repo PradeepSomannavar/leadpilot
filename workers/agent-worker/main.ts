@@ -60,8 +60,8 @@ import { seedPlatformPlaybook } from "@/lib/agent-engine/agent/playbook-seed";
 import { runCronLoop } from "@/lib/agent-engine/cron/scheduler";
 import { createPool } from "@/lib/agent-engine/db/pool";
 import {
-  carregarComportamentoPorPool,
-  pisoDoComportamentoDoMotor,
+  loadBehaviorByPool,
+  engineBehaviorFallback,
 } from "@/lib/instalacao/comportamento-sql";
 import { aiDrainReadiness, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
 import { syncDrainNotice } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
@@ -168,7 +168,7 @@ export async function startWorker(
 
 
 
-  await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
+  await loadBehaviorByPool(pool, engineBehaviorFallback(env));
 
   const server = createHealthzServer(pool, log, env.METRICS_WINDOW_MS);
   await new Promise<void>((resolve, reject) => {
@@ -183,7 +183,7 @@ export async function startWorker(
 
   const reaperTimer = setInterval(() => {
 
-    carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env)).catch((err: unknown) =>
+    loadBehaviorByPool(pool, engineBehaviorFallback(env)).catch((err: unknown) =>
       log.error("comportamento da instalação: releitura falhou", { error: errMsg(err) }),
     );
     reapExpiredJobs(pool, { visibilityTimeoutMs: env.QUEUE_VISIBILITY_TIMEOUT_MS })

@@ -12,7 +12,7 @@ import {
   internalDestinationsState,
   saveInternalDestinations,
 } from "@/lib/automation/destinos-internos-autorizados";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateDestinosInternosResult =
   | { ok: true }
@@ -69,7 +69,7 @@ export async function updateDestinosInternos(
       vinha_do_env: previous.vemDoPiso,
     },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

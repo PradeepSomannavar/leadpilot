@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   IMPORT_MAX_BYTES,
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const cap = await tokenWriteLimit(authz, "tabela_de_valores", requestId);
   if (cap) return cap;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   if (authz.via === "token")
     return fail("forbidden", t("Importing a spreadsheet requires the screen."), 403, { requestId, headers });
 

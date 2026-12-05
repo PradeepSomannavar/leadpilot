@@ -13,7 +13,7 @@ import {
 import type { NoticeOutcome } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 import { blockBody } from "@/lib/agent-engine/edge/llm/orcamento";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
 
 const ROOT = process.cwd();
 const INBOUND = join(ROOT, "lib/agent-engine/agent/inbound-turn.ts");
@@ -53,7 +53,7 @@ function context(pool: unknown, log: unknown, warnLead = noticeSpy()) {
     leadId: LEAD,
     conversationId: CONVERSATION,
     briefingDoCheckpoint: async () =>
-      montarBriefingDaPassagem({
+      buildHandoffBriefing({
         checkpoint: {
           commitments: ["enviar orçamento"],
           objections: [],

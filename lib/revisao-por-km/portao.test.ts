@@ -11,7 +11,7 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 
 import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
 import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
-import { gravarRespostaNoNegocio } from "@/lib/followup/atendimento";
+import { saveResponseOnDeal } from "@/lib/followup/atendimento";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";
 const LEAD = "00000000-0000-4000-8000-0000000000b2";
@@ -137,27 +137,27 @@ describe("Save deal reply — restructured return remains unchanged", () => {
 
   it("Disabled + saved returns true with ONE update query as on main", async () => {
     const { db, consultas: queriesLocal2 } = countedPool();
-    expect(await gravarRespostaNoNegocio(db, args)).toBe(true);
+    expect(await saveResponseOnDeal(db, args)).toBe(true);
     expect(queriesLocal2).toHaveLength(1);
     expect(queriesLocal2[0]!.sql).toMatch(/update crm_leads/);
   });
 
   it("Unsaved closed/anonymized cards return false without consulting the gate", async () => {
     const { db, consultas: queriesLocal3 } = countedPool({ rowCountDoUpdate: 0 });
-    expect(await gravarRespostaNoNegocio(db, args)).toBe(false);
+    expect(await saveResponseOnDeal(db, args)).toBe(false);
     expect(queriesLocal3).toHaveLength(1);
     expect(gate.ligadaComMemo).not.toHaveBeenCalled();
   });
 
   it("Missing rowCount still means unsaved", async () => {
     const query = vi.fn(async () => ({ rows: [], rowCount: null }));
-    expect(await gravarRespostaNoNegocio({ query } as never, args)).toBe(false);
+    expect(await saveResponseOnDeal({ query } as never, args)).toBe(false);
   });
 
   it("Enabled + saved returns true and projects using the script organizationId", async () => {
     gate.ligadaComMemo.mockResolvedValue(true);
     const { db, consultas: queriesLocal4 } = countedPool();
-    expect(await gravarRespostaNoNegocio(db, args)).toBe(true);
+    expect(await saveResponseOnDeal(db, args)).toBe(true);
     const read = queriesLocal4.find((c) => /from crm_leads l/.test(c.sql));
     const writing = queriesLocal4.find((c) => /fn_lead_anotar_campos/.test(c.sql));
     expect(read?.params.slice(0, 2)).toEqual([ORG, LEAD]);
@@ -167,12 +167,12 @@ describe("Save deal reply — restructured return remains unchanged", () => {
   it("Enabled with failed projection preserves saved mileage and true", async () => {
     gate.ligadaComMemo.mockResolvedValue(true);
     const { db } = countedPool({ falhaNaLeitura: true });
-    expect(await gravarRespostaNoNegocio(db, args)).toBe(true);
+    expect(await saveResponseOnDeal(db, args)).toBe(true);
   });
 
   it("Enabled with throwing gate preserves saved mileage and true", async () => {
     gate.ligadaComMemo.mockRejectedValue(new Error("inesperado"));
     const { db } = countedPool();
-    expect(await gravarRespostaNoNegocio(db, args)).toBe(true);
+    expect(await saveResponseOnDeal(db, args)).toBe(true);
   });
 });

@@ -2,15 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
-import { contagemDoPrazo, distanciaDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
+import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
 import {
   computeDueAt,
-  diaDoPrazo,
-  diasAtePrazo,
-  diasDeAtraso,
-  fimDoPrazo,
-  horasAteOFimDoPrazo,
-  prazoEmBr,
+  deadlineDay,
+  daysUntilDeadline,
+  daysOverdue,
+  deadlineEnd,
+  hoursUntilDeadline,
+  deadlineInBrazil,
 } from "@/lib/lgpd/sla";
 
 
@@ -69,16 +69,16 @@ function readingIn(now: Date): Reading {
   const iso = deadline.toISOString();
   return {
     dueCalculado: iso,
-    dia: diaDoPrazo(deadline) ?? "",
-    rotulo: prazoEmBr(deadline) ?? "",
-    atraso: diasDeAtraso(deadline, now),
-    falta: diasAtePrazo(deadline, now),
-    fim: fimDoPrazo(deadline)?.toISOString() ?? null,
-    horas: horasAteOFimDoPrazo(deadline, now),
+    dia: deadlineDay(deadline) ?? "",
+    rotulo: deadlineInBrazil(deadline) ?? "",
+    atraso: daysOverdue(deadline, now),
+    falta: daysUntilDeadline(deadline, now),
+    fim: deadlineEnd(deadline)?.toISOString() ?? null,
+    horas: hoursUntilDeadline(deadline, now),
     balde: computeSlaBucket(iso, RECEIVED, now),
     selo: computeRiskLevel(iso, RECEIVED, now),
-    colunaAdmin: contagemDoPrazo(iso, "processing", (text) => text, now),
-    colunaOrg: distanciaDoPrazo(iso, (text) => text, now),
+    colunaAdmin: deadlineCount(iso, "processing", (text) => text, now),
+    colunaOrg: distanceToDeadline(iso, (text) => text, now),
   };
 }
 
@@ -159,8 +159,8 @@ describe("the instant is ambiguous by time zone, the column day is not", () => {
     expect(dayInTimezone(deadline, "Africa/Luanda")).toBe("2026-10-05");
 
     for (const timezone of TIMEZONES) {
-      expect(inTimezone(timezone, () => diaDoPrazo(deadline))).toBe("2026-10-05");
-      expect(inTimezone(timezone, () => prazoEmBr(deadline))).toBe("05/10/2026");
+      expect(inTimezone(timezone, () => deadlineDay(deadline))).toBe("2026-10-05");
+      expect(inTimezone(timezone, () => deadlineInBrazil(deadline))).toBe("05/10/2026");
     }
   });
 });

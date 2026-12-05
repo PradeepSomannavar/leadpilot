@@ -10,8 +10,8 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import {
   PARAMETRO_DO_RECEBIMENTO_NA_URL,
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   const provider = bruto;
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "link_de_pagamento"))) {
+  if (!(await isModuleEnabled(admin, "link_de_pagamento"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   if (!verdict.ok || !read.recebimento) {
     // The bucket is the IP of whoever did NOT authenticate. With no proxy in front, it is a single
     // bucket — and only refusals divide it, so it does not really block anyone.
-    const bucket = ipDoCliente(req.headers) ?? "sem-proxy";
+    const bucket = clientIpFromHeaders(req.headers) ?? "sem-proxy";
     const rate = await checkRateLimit(`pagamento-webhook-recusado:${bucket}`, REFUSALS_PER_MINUTE, 60);
     if (!rate.allowed) {
       return fail("rate_limited", "Too many refused notifications in a row.", 429, {

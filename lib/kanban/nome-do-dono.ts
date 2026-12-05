@@ -8,7 +8,7 @@ import type { Lead } from "@/lib/types/leads";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 
 
-export function nomeLegivel(raw: string | null | undefined): string | null {
+export function readableName(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim().replace(/\s+/g, " ");
   if (name.length === 0) return null;
@@ -71,7 +71,7 @@ export async function withOwnerUserNames(organizationId: string, leads: Lead[]):
       const withName: Lead = {
         ...lead,
 
-        owner_user_name: nomeLegivel(names.get(lead.owner_user_id)),
+        owner_user_name: readableName(names.get(lead.owner_user_id)),
       };
       if (inTeam?.get(lead.owner_user_id) === false) withName.owner_user_removed = true;
       return withName;

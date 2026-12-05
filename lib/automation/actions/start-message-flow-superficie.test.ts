@@ -3,23 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionCtx } from "@/lib/automation/types";
 
 vi.mock("@/lib/followup/enroll", () => ({ enrollFollowupFlow: vi.fn() }));
-vi.mock("@/lib/followup/atendimento", () => ({ iniciarFluxoDeAtendimento: vi.fn() }));
+vi.mock("@/lib/followup/atendimento", () => ({ startCustomerServiceFlow: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({ serviceForAutomation: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn() }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn() }));
 
 import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 import { executeStartMessageFlow } from "@/lib/automation/actions/start-message-flow";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { iniciarFluxoDeAtendimento } from "@/lib/followup/atendimento";
+import { startCustomerServiceFlow } from "@/lib/followup/atendimento";
 import { enrollFollowupFlow } from "@/lib/followup/enroll";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 const enroll = vi.mocked(enrollFollowupFlow);
-const start = vi.mocked(iniciarFluxoDeAtendimento);
+const start = vi.mocked(startCustomerServiceFlow);
 const ofPool = vi.mocked(getRequestPool);
 const service = vi.mocked(serviceForAutomation);
-const mod = vi.mocked(moduloLigado);
+const mod = vi.mocked(isModuleEnabled);
 
 const POINTER = "11111111-1111-4111-8111-111111111111";
 

@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  fontePrevisao,
+  forecastSource,
   previsao,
-  probabilidadeDoLead,
-  type EtapaDaPrevisao,
+  leadProbability,
+  type ForecastStage,
   type LeadDaPrevisao,
 } from "@/lib/leads/previsao";
 
 const stageOf = (
   id: string,
-  extra: Partial<EtapaDaPrevisao> = {},
-): EtapaDaPrevisao => ({
+  extra: Partial<ForecastStage> = {},
+): ForecastStage => ({
   id,
   name: id,
   is_won: false,
@@ -63,7 +63,7 @@ function numbers(value: unknown, matches: number[] = []): number[] {
 }
 
 
-const STAGES: EtapaDaPrevisao[] = [
+const STAGES: ForecastStage[] = [
   stageOf("qualificada", { win_probability: 50 }),
   stageOf("proposta", { win_probability: 25 }),
   stageOf("sem_calibracao"),
@@ -351,9 +351,9 @@ describe("probabilidadeDoLead — pipeline-selected source", () => {
     const won = stageOf("g", { is_won: true, win_probability: null });
     const lost = stageOf("p", { is_lost: true, win_probability: null });
 
-    expect(probabilidadeDoLead(leadOf("a"), won, "etapa")).toBe(100);
-    expect(probabilidadeDoLead(leadOf("a"), lost, "etapa")).toBe(0);
-    expect(probabilidadeDoLead(leadOf("a"), won, "ia_quando_houver")).toBe(100);
+    expect(leadProbability(leadOf("a"), won, "etapa")).toBe(100);
+    expect(leadProbability(leadOf("a"), lost, "etapa")).toBe(0);
+    expect(leadProbability(leadOf("a"), won, "ia_quando_houver")).toBe(100);
   });
 
   it("'etapa' source IGNORES AI even with stored score", () => {
@@ -427,34 +427,34 @@ describe("probabilidadeDoLead — pipeline-selected source", () => {
 
   it("AI score outside 0–100 is clamped, not propagated", () => {
     expect(
-      probabilidadeDoLead(leadOf("a", { ai_probability: 400 }), STAGES[0], "ia_quando_houver"),
+      leadProbability(leadOf("a", { ai_probability: 400 }), STAGES[0], "ia_quando_houver"),
     ).toBe(100);
     expect(
-      probabilidadeDoLead(leadOf("a", { ai_probability: -3 }), STAGES[0], "ia_quando_houver"),
+      leadProbability(leadOf("a", { ai_probability: -3 }), STAGES[0], "ia_quando_houver"),
     ).toBe(0);
     expect(
-      probabilidadeDoLead(leadOf("a", { ai_probability: NaN }), STAGES[0], "ia_quando_houver"),
+      leadProbability(leadOf("a", { ai_probability: NaN }), STAGES[0], "ia_quando_houver"),
     ).toBe(50);
   });
 
   it("lead without known stage → no probability", () => {
-    expect(probabilidadeDoLead(leadOf("a", { stage_id: null }), undefined, "etapa")).toBeNull();
+    expect(leadProbability(leadOf("a", { stage_id: null }), undefined, "etapa")).toBeNull();
   });
 });
 
 describe("fontePrevisao — pipeline declaration", () => {
   it("undeclared defaults to 'etapa'", () => {
-    expect(fontePrevisao(null)).toBe("etapa");
-    expect(fontePrevisao({})).toBe("etapa");
-    expect(fontePrevisao({ previsao: {} })).toBe("etapa");
+    expect(forecastSource(null)).toBe("etapa");
+    expect(forecastSource({})).toBe("etapa");
+    expect(forecastSource({ previsao: {} })).toBe("etapa");
   });
 
   it("valid declaration respected", () => {
-    expect(fontePrevisao({ previsao: { fonte: "ia_quando_houver" } })).toBe("ia_quando_houver");
+    expect(forecastSource({ previsao: { fonte: "ia_quando_houver" } })).toBe("ia_quando_houver");
   });
 
   it("malformed value falls back to default instead of breaking read", () => {
-    expect(fontePrevisao({ previsao: { fonte: "qualquer_coisa" } })).toBe("etapa");
-    expect(fontePrevisao("lixo")).toBe("etapa");
+    expect(forecastSource({ previsao: { fonte: "qualquer_coisa" } })).toBe("etapa");
+    expect(forecastSource("lixo")).toBe("etapa");
   });
 });

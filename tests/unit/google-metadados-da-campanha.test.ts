@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizarMetadadosGoogle } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
 import { criarClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
 import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -10,7 +10,7 @@ vi.mock("@/lib/campanhas/origem-do-lead", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(),
 }));
-vi.mock("@/lib/leads/reabrir-perdido", () => ({ reabrirPerdidoRecente: vi.fn(async () => null) }));
+vi.mock("@/lib/leads/reabrir-perdido", () => ({ reopenRecentlyLostDeal: vi.fn(async () => null) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
@@ -110,7 +110,7 @@ beforeEach(() => {
 });
 
 const be = (contactId = "a") =>
-  garantirLeadDaConversa(admin, {
+  ensureConversationLead(admin, {
     organizationId: ORG,
     contactId,
     conversationId: "conversa",
@@ -218,7 +218,7 @@ describe("Google receipt → contact → native birth", () => {
       ad_id: null,
     });
     expect(
-      await garantirLeadDaConversa(admin, {
+      await ensureConversationLead(admin, {
         organizationId: ORG,
         contactId: "a",
         conversationId: "conversa",
@@ -272,7 +272,7 @@ describe("Google receipt → contact → native birth", () => {
       "a",
       `[ref:${created!.token}]`,
     );
-    await garantirLeadDaConversa(admin, {
+    await ensureConversationLead(admin, {
       organizationId: ORG,
       contactId: "a",
       conversationId: "conversa",
@@ -368,7 +368,7 @@ describe("Google receipt → contact → native birth", () => {
         telefone: null,
       },
     });
-    await garantirLeadDaConversa(admin, {
+    await ensureConversationLead(admin, {
       organizationId: ORG,
       contactId: "a",
       conversationId: "conversa",

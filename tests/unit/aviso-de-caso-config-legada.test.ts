@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  modoDoDestinoDoAviso,
-  resolverDestinoDoAviso,
+  noticeDestinationMode,
+  resolveNoticeDestination,
 } from "@/lib/escalacao/destino-do-aviso";
 
 
@@ -20,32 +20,32 @@ const RESPONSIBLE = "44444444-4444-4444-8444-444444444444";
 
 describe("WarningDestinationmode — missing value is `fixo`, never a new mode", () => {
   it("row without column: fixed", () => {
-    expect(modoDoDestinoDoAviso(ROW_OLD)).toBe("fixo");
+    expect(noticeDestinationMode(ROW_OLD)).toBe("fixo");
   });
 
   it("`fixo` recorded: fixed", () => {
-    expect(modoDoDestinoDoAviso({ destino_modo: "fixo" })).toBe("fixo");
+    expect(noticeDestinationMode({ destino_modo: "fixo" })).toBe("fixo");
   });
 
   it("`responsavel` recorded: responsible", () => {
-    expect(modoDoDestinoDoAviso({ destino_modo: "responsavel" })).toBe("responsavel");
+    expect(noticeDestinationMode({ destino_modo: "responsavel" })).toBe("responsavel");
   });
 
   it("garbage (future version, crooked field): returns to fixed instead of bursting", () => {
     for (const lixo of ["RESPONSAVEL", "responsável", "", 0, null, undefined, {}]) {
-      expect(modoDoDestinoDoAviso({ destino_modo: lixo })).toBe("fixo");
+      expect(noticeDestinationMode({ destino_modo: lixo })).toBe("fixo");
     }
   });
 
   it("missing configuration (organization without warning): fixed, not launching", () => {
-    expect(modoDoDestinoDoAviso(null)).toBe("fixo");
-    expect(modoDoDestinoDoAviso(undefined)).toBe("fixo");
+    expect(noticeDestinationMode(null)).toBe("fixo");
+    expect(noticeDestinationMode(undefined)).toBe("fixo");
   });
 });
 
 describe("old config with fixed number is still accepted", () => {
   it("resolves to the SAME number, without reformatting", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: ROW_OLD,
       conversa: { assigned_to_user_id: RESPONSIBLE, assignee_kind: "human" },
       negocio: { owner_user_id: RESPONSIBLE, owner_kind: "human" },
@@ -61,7 +61,7 @@ describe("old config with fixed number is still accepted", () => {
   });
 
   it("does not search responsible when the mode is fixed — not even with the entire string filled", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: { ...ROW_OLD, destino_modo: "fixo" },
       conversa: { assigned_to_user_id: RESPONSIBLE, assignee_kind: "human" },
       negocio: { owner_user_id: RESPONSIBLE, owner_kind: "human" },
@@ -74,7 +74,7 @@ describe("old config with fixed number is still accepted", () => {
   });
 
   it("the columns that the old line already had (`rotulo`, `destino_jid`, `ligado`) do not change the decision", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: { ...ROW_OLD, destino_jid: "5531988887777@s.whatsapp.net", ligado: false },
       conversa: null,
       negocio: null,
@@ -86,7 +86,7 @@ describe("old config with fixed number is still accepted", () => {
   });
 
   it("the new mode, in the SAME line, uses the company number only as the last link", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: { ...ROW_OLD, destino_modo: "responsavel" },
       conversa: { assigned_to_user_id: RESPONSIBLE, assignee_kind: "human" },
       negocio: null,

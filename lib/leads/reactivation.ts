@@ -1,19 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 
 
 
 
-export interface PropostaCriada {
+export interface CreatedProposal {
   id: string;
   leadId: string;
   expiresAt: Date;
 }
 
 
-export async function propoeReativacao(
+export async function proposeReactivation(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -22,7 +22,7 @@ export async function propoeReativacao(
     coldHours: number;
     now?: Date;
   },
-): Promise<PropostaCriada | null> {
+): Promise<CreatedProposal | null> {
   const now = input.now ?? new Date();
   const expiresAt = new Date(now.getTime() + input.coldHours * 3_600_000);
 
@@ -60,7 +60,7 @@ export async function propoeReativacao(
   return { id: (data as { id: string }).id, leadId: input.leadId, expiresAt };
 }
 
-export interface ResultadoDoVencimento {
+export interface ExpirationResult {
   vencidas: number;
   itensDeCaixa: number;
   falhasDeAtividade: number;
@@ -75,11 +75,11 @@ interface ExpiredProposal {
 }
 
 
-export async function venceReativacoes(
+export async function expireReactivations(
   admin: SupabaseClient,
   organizationId: string,
   now: Date = new Date(),
-): Promise<ResultadoDoVencimento> {
+): Promise<ExpirationResult> {
   const { data, error } = await admin
     .from("crm_lead_reactivations")
     .select("id, lead_id, organization_id, expires_at, crm_leads(title, contact_id)")
@@ -89,7 +89,7 @@ export async function venceReativacoes(
   if (error) throw new Error(`reactivation due date: ${error.message}`);
 
   const expiredItems = (data ?? []) as unknown as ExpiredProposal[];
-  const r: ResultadoDoVencimento = { vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 };
+  const r: ExpirationResult = { vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 };
   if (expiredItems.length === 0) return r;
 
   for (const p of expiredItems) {
@@ -118,7 +118,7 @@ export async function venceReativacoes(
     });
     if (!activity.ok) {
       r.falhasDeAtividade += 1;
-      await registraFalhaDeAtividade(admin, {
+      await recordActivityFailure(admin, {
         organizationId,
         leadId: p.lead_id,
         tipo: "reactivation_expired",

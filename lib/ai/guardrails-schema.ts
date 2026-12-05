@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
-import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { NOTICE_PHRASE_CAP } from "@/lib/escalacao/frase-do-aviso-configurada";
 
 
 
@@ -130,7 +130,7 @@ export const agentConfigSchema = z.object({
 
   knowledge_mode: z.enum(["busca", "leitura_direta"]).default("busca"),
 
-  aviso_de_handoff: z.string().max(TETO_DA_FRASE_DO_AVISO).nullable().optional(),
+  aviso_de_handoff: z.string().max(NOTICE_PHRASE_CAP).nullable().optional(),
 });
 export type AgentConfig = z.infer<typeof agentConfigSchema>;
 

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { desfazerOrigemDeduzida } from "@/lib/leads/origem-por-horario";
+import { undoInferredSource } from "@/lib/leads/origem-por-horario";
 import { logger } from "@/lib/logger";
 
 export interface ClickRefDaPaginaCasado {
@@ -60,6 +60,6 @@ export async function casarClickRef(
 
 
   if (!utm || Object.keys(utm).length === 0) return null;
-  if (inferredTo) await desfazerOrigemDeduzida(admin, organizationId, inferredTo);
+  if (inferredTo) await undoInferredSource(admin, organizationId, inferredTo);
   return { utm };
 }

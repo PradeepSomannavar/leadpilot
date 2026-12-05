@@ -1,5 +1,5 @@
 import { useT } from "@/hooks/i18n/useT";
-import type { OrigemDoContato } from "@/lib/leads/origem-do-contato";
+import type { ContactSource } from "@/lib/leads/origem-do-contato";
 
 function LevelOfSource({ rotulo: label, valor: value }: { rotulo: string; valor: string | null }) {
   if (!value) return null;
@@ -11,7 +11,7 @@ function LevelOfSource({ rotulo: label, valor: value }: { rotulo: string; valor:
   );
 }
 
-export function NiveisDaOrigem({ origem: source }: { origem: OrigemDoContato }) {
+export function NiveisDaOrigem({ origem: source }: { origem: ContactSource }) {
   const t = useT();
   return (
     <>

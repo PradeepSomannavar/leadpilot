@@ -10,7 +10,7 @@ import { verifyCampaignTemplate } from "@/lib/campanhas/modelo-da-conexao";
 import { previewAudience, type PreparedTemplate } from "@/lib/campanhas/preparacao";
 import { previewSchema } from "@/lib/campanhas/schemas";
 import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = previewSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

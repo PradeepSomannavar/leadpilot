@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -138,7 +138,7 @@ export function JanelaFechadaAviso({
         onSuccess: (res) => {
           const sent = res.data;
           if (sent?.status === "failed") {
-            toast.error(t("Couldn't send the template."), { description: motivoDaFalhaDaMensagem(sent, t) });
+            toast.error(t("Couldn't send the template."), { description: messageFailureReason(sent, t) });
             return;
           }
           saveInTemplate(templateLocal3, sentItemsLocal);

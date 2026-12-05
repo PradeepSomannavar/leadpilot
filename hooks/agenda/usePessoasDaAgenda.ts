@@ -9,8 +9,8 @@ import { ROTA_DA_LISTA_DE_PESSOAS, peopleListFailureReason } from "@/lib/agenda/
 import { teamTracks } from "@/lib/agenda/tipos";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
+import { translate } from "@/lib/i18n/dicionario";
+import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
 
@@ -37,12 +37,12 @@ export function usePessoasDaAgenda() {
         return active.map((m) => ({
           id: m.user_id,
           nome: ownerLabel(m.user_id, m.display_label, m.full_name,
-            (text) => traduzir(text, idiomaAtual())),
+            (text) => translate(text, currentLanguage())),
           trilha: trails.get(m.user_id) ?? 1,
         }));
       } catch (err) {
         if (err instanceof ApiError && (err.status === 403 || err.status === 401)) {
-          toast.warning(traduzir(peopleListFailureReason(err.status), idiomaAtual()));
+          toast.warning(translate(peopleListFailureReason(err.status), currentLanguage()));
         } else {
           showApiError(err);
         }

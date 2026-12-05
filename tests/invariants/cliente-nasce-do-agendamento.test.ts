@@ -7,7 +7,7 @@ import { BUSY_STATUSES } from "@/lib/agenda/ocupados";
 import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { evaluateConditions } from "@/lib/automation/conditions";
 import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
-import { funilDeEntrada, garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
 
 import { pgComoSupabase } from "../pg-como-supabase";
@@ -1011,7 +1011,7 @@ describe("the customer funnel", () => {
     const contact = await createContact(ORG, "Antiga");
     await mark(ORG, contact, "2024-02-02T10:00:00Z");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -1039,7 +1039,7 @@ describe("the customer funnel", () => {
     const contact = await createContact(ORG_B, "Congelada");
     await pool.query("update contacts set first_service_at = '2022-01-01T10:00:00Z' where id = $1", [contact]);
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_B,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -1048,7 +1048,7 @@ describe("the customer funnel", () => {
 
     expect(r.criado, `esperava criar, veio ${JSON.stringify(r)}`).toBe(true);
     if (!r.criado) return;
-    const defaultValue = await funilDeEntrada(db, ORG_B);
+    const defaultValue = await entryPipeline(db, ORG_B);
     if ("erro" in defaultValue) throw new Error(`a B precisa de funil padrão: ${defaultValue.erro}`);
     expect(r.pipelineId).toBe(defaultValue.pipelineId);
     expect(r.pipelineId).not.toBe(pipelineOfCustomers);
@@ -1056,7 +1056,7 @@ describe("the customer funnel", () => {
 
   it("I25 · anyone who is NOT a customer remains in the entry funnel, even though there is a customer funnel", async () => {
     const contact = await createContact(ORG, "New");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -1065,7 +1065,7 @@ describe("the customer funnel", () => {
 
     expect(r.criado).toBe(true);
     if (!r.criado) return;
-    const defaultValue = await funilDeEntrada(db, ORG);
+    const defaultValue = await entryPipeline(db, ORG);
     expect("erro" in defaultValue).toBe(false);
     if ("erro" in defaultValue) return;
     expect(r.pipelineId).toBe(defaultValue.pipelineId);
@@ -1085,7 +1085,7 @@ describe("the customer funnel", () => {
       [ORG, withoutStageOpen],
     );
 
-    const destination = await funilDeEntrada(db, ORG, true);
+    const destination = await entryPipeline(db, ORG, true);
     expect("erro" in destination, `esperava destino, veio ${JSON.stringify(destination)}`).toBe(false);
     if ("erro" in destination) return;
     expect(destination.pipelineId).not.toBe(withoutStageOpen);

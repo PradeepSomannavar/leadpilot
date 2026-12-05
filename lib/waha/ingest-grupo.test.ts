@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() }));
-vi.mock("@/lib/dev/kick-local-pipeline", () => ({ acelerarPipelineDeEventos: vi.fn() }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: vi.fn() }));
-vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ estamparAtribuicaoDoContato: vi.fn() }));
+vi.mock("@/lib/dev/kick-local-pipeline", () => ({ accelerateEventPipeline: vi.fn() }));
+vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
+vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ stampContactAttribution: vi.fn() }));
 vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extrairEEstamparAtribuicaoGoogle: vi.fn() }));
 
 import { audit } from "@/lib/audit";
 import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
-import { acelerarPipelineDeEventos } from "@/lib/dev/kick-local-pipeline";
-import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
+import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
+import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import {
   dispatchWahaEvent,
@@ -123,9 +123,9 @@ const OF_MOBILE: WahaPayload = {
 
 const effectsOfConversationIndividual = [
   applyPostInboundEffects,
-  acelerarPipelineDeEventos,
-  pausarIaPorAtendimentoManual,
-  estamparAtribuicaoDoContato,
+  accelerateEventPipeline,
+  pauseAiForManualCustomerService,
+  stampContactAttribution,
   extrairEEstamparAtribuicaoGoogle,
   audit,
 ];

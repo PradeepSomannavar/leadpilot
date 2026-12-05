@@ -10,7 +10,7 @@ import { sinceDoBucket } from "@/lib/leads/risk-since";
 
 
 
-export interface EstadoCalculado {
+export interface CalculatedState {
   leadId: string;
   contactId: string | null;
   bucket: RiskBucket;
@@ -18,7 +18,7 @@ export interface EstadoCalculado {
   coldHours: number;
 }
 
-export interface ResultadoDoSeed {
+export interface SeedResult {
   gravados: number;
   porBucket: Record<RiskBucket, number>;
 
@@ -35,11 +35,11 @@ interface LeadRow {
 }
 
 
-export async function calculaBucketsAtuais(
+export async function calculateCurrentBuckets(
   admin: SupabaseClient,
   organizationId: string,
   now: Date = new Date(),
-): Promise<EstadoCalculado[]> {
+): Promise<CalculatedState[]> {
   const { estados: states } = await collectEClassify(admin, organizationId, now);
   return states;
 }
@@ -48,7 +48,7 @@ async function collectEClassify(
   admin: SupabaseClient,
   organizationId: string,
   now: Date,
-): Promise<{ estados: EstadoCalculado[]; semRelogio: number }> {
+): Promise<{ estados: CalculatedState[]; semRelogio: number }> {
   const { data: leadRows, error: leadErr } = await admin
     .from("crm_leads")
     .select("id, stage_id, contact_id, last_activity_at, created_at")
@@ -97,7 +97,7 @@ async function collectEClassify(
 
   const calendar = await calendarProtectionSupabase(admin, organizationId, contactIds, now);
   if ([...calendar.values()].some(p => p.motivo === "leitura_indisponivel")) throw new Error("risk_agenda_indisponivel");
-  const states: EstadoCalculado[] = [];
+  const states: CalculatedState[] = [];
   let withoutClock = 0;
 
   for (const l of leads) {
@@ -128,11 +128,11 @@ async function collectEClassify(
   return { estados: states, semRelogio: withoutClock };
 }
 
-export async function semeiaEstadosDeRisco(
+export async function seedRiskStates(
   admin: SupabaseClient,
   organizationId: string,
   now: Date = new Date(),
-): Promise<ResultadoDoSeed> {
+): Promise<SeedResult> {
   const { estados: states, semRelogio: withoutClock } = await collectEClassify(admin, organizationId, now);
   const byBucket: Record<RiskBucket, number> = { critico: 0, em_risco: 0, em_voo: 0, em_dia: 0 };
   for (const e of states) byBucket[e.bucket] += 1;

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { formatCnpj, normalizeCnpj } from "@/lib/crm-b2b/normalize";
-import { aplicarLinksAlterados, type LinksDoContato } from "@/lib/leads/links-de-contato";
+import { applyChangedLinks, type ContactLinks } from "@/lib/leads/links-de-contato";
 
 export const DIAGNOSTIC_KEYS = {
   segmento: "segmento",
@@ -202,8 +202,8 @@ export function canEditDiagnostic(
 export interface TabEdit {
   inicial: DiagnosticTexts;
   editado: DiagnosticTexts;
-  linksIniciais: LinksDoContato;
-  linksEditados: LinksDoContato;
+  linksIniciais: ContactLinks;
+  linksEditados: ContactLinks;
   autor: string;
   agora?: Date;
 }
@@ -212,6 +212,6 @@ export function tabWrite(
   reread: Record<string, unknown> | null | undefined,
   editing: TabEdit,
 ): Record<string, unknown> {
-  const withLinks = aplicarLinksAlterados(reread, editing.linksIniciais, editing.linksEditados);
+  const withLinks = applyChangedLinks(reread, editing.linksIniciais, editing.linksEditados);
   return applyDiagnostic(withLinks, editing.inicial, editing.editado, editing.autor, editing.agora);
 }

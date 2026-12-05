@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
   ROTULO_DE_QUEM_DECIDE,
@@ -38,22 +38,22 @@ export function LinhaDoRecurso({
       data-recurso={feature.id}
     >
       <div className="min-w-0 space-y-1">
-        <p className="font-medium">{traduzir(feature.nome, language)}</p>
-        <p className="text-sm text-muted-foreground">{traduzir(feature.oQueFaz, language)}</p>
+        <p className="font-medium">{translate(feature.nome, language)}</p>
+        <p className="text-sm text-muted-foreground">{translate(feature.oQueFaz, language)}</p>
         {feature.comoLigar && (
-          <p className="text-sm text-muted-foreground">{traduzir(feature.comoLigar, language)}</p>
+          <p className="text-sm text-muted-foreground">{translate(feature.comoLigar, language)}</p>
         )}
         <p className="text-xs text-muted-foreground">
-          {traduzir(ROTULO_DE_QUEM_DECIDE[feature.quemDecide], language)} ·{" "}
-          {traduzir(ROTULO_DO_PADRAO[feature.padrao], language)}
+          {translate(ROTULO_DE_QUEM_DECIDE[feature.quemDecide], language)} ·{" "}
+          {translate(ROTULO_DO_PADRAO[feature.padrao], language)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Badge variant={VARIANT[state]}>{labelOfState}</Badge>
         {adjust && (
           <Button asChild size="sm" variant="outline">
-            <Link href={adjust} aria-label={`${traduzir("Adjust", language)}: ${traduzir(feature.nome, language)}`}>
-              {traduzir("Adjust", language)}
+            <Link href={adjust} aria-label={`${translate("Adjust", language)}: ${translate(feature.nome, language)}`}>
+              {translate("Adjust", language)}
             </Link>
           </Button>
         )}

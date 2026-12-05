@@ -9,7 +9,7 @@
     { "id": "handoff", "lane": "regra", "col": 1, "type": "backend", "label": "performHumanHandoff: episódio na conversa" },
     { "id": "evento", "lane": "dados", "col": 2, "type": "database", "label": "event_log: ai.handoff_aviso_solicitado", "sublabel": "emitido com a Central; reserva CAS na metadata" },
     { "id": "aviso", "lane": "regra", "col": 3, "type": "backend", "label": "aviso-de-handoff: worker, revalidação e uma tentativa" },
-    { "id": "canal", "lane": "dados", "col": 4, "type": "external", "label": "TransporteDoAviso + pacing existentes" },
+    { "id": "canal", "lane": "dados", "col": 4, "type": "external", "label": "NoticeTransport + pacing existentes" },
     { "id": "central", "lane": "tela", "col": 4, "type": "frontend", "label": "Central: agent_inbox_items.body com recibo" },
     { "id": "inbox", "lane": "tela", "col": 5, "type": "frontend", "label": "Inbox: pessoa continua ou devolve ao automático" },
     { "id": "configNome", "lane": "tela", "col": 1, "type": "frontend", "label": "NomeInformado → definirNomeInformado", "sublabel": "Distribuição de atendimento; desligado por padrão" },

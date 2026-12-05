@@ -1,6 +1,6 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { rotuloDoMembro, type Tradutor } from "@/lib/users/rotulo-do-atendente";
 import { cn } from "@/lib/utils";
 
@@ -27,13 +27,13 @@ export function opcoesDeMencao(
   query: string,
   t: Tradutor,
 ): OpcaoDeMencao[] {
-  const q = termoSemAcento(query.trim());
+  const q = termWithoutAccents(query.trim());
   return members
     .map((member) => ({
       membro: member,
       rotulo: rotuloDoMembro(member, t),
     }))
-    .filter((option) => termoSemAcento(option.rotulo).includes(q));
+    .filter((option) => termWithoutAccents(option.rotulo).includes(q));
 }
 
 interface Props {

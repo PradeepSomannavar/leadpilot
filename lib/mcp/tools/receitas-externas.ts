@@ -2,9 +2,9 @@
 import { z } from "zod";
 
 import { redactRecipeArgs } from "@/lib/ai/runtime/serialize";
-import { abrirAcesso } from "@/lib/external-db/acesso";
-import { lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
-import { limiteDaReceita } from "@/lib/external-db/receitas/limite";
+import { openAccess } from "@/lib/external-db/acesso";
+import { readRecipesFromDatabase } from "@/lib/external-db/receitas/instancias";
+import { recipeLimit } from "@/lib/external-db/receitas/limite";
 import { receitaDe } from "@/lib/external-db/receitas/registro";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 
@@ -103,7 +103,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof queryRecipeShape> = {
       return { erro: "nao_encontrada", mensagem: "that connection doesn't exist in this company." };
     }
 
-    const read = lerReceitasDoBanco(connections.receitas);
+    const read = readRecipesFromDatabase(connections.receitas);
     if (!read.ok) {
       return { erro: "falha_na_leitura", mensagem: "the connection's recipes are corrupted." };
     }
@@ -166,7 +166,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof queryRecipeShape> = {
       };
     }
 
-    const access = await abrirAcesso(ctx.supabase, ctx.organizationId, resolved.connectionId);
+    const access = await openAccess(ctx.supabase, ctx.organizationId, resolved.connectionId);
     if (!access.ok) {
       return { erro: "acesso_negado", mensagem: "couldn't open the connection." };
     }
@@ -183,7 +183,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof queryRecipeShape> = {
     }
 
     // Limite igual à prévia — mesma conta em lib/external-db/receitas/limite.
-    const { limiteItens: limitItems, limiteMax: limitMax } = limiteDaReceita({
+    const { limiteItens: limitItems, limiteMax: limitMax } = recipeLimit({
       buscaLimite: (searchValidated as { limite?: number }).limite,
       tetoDeItens: recipe.tetoDeItens,
       maxRows: connections.max_rows,

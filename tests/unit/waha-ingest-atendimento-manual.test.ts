@@ -23,7 +23,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
-import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
+import { SILENCE_DURATION_MS } from "@/lib/escalacao/atendimento-manual";
 
 const ORG = "org-1";
 const SESSION = { id: "sess-1", organization_id: ORG, is_warmup_complete: true, warmup_started_at: null };
@@ -114,8 +114,8 @@ describe("R8 · manual response via cell phone pauses the AI", () => {
 
     expect(pause!.bot_silenced_until).not.toBe("infinity");
     const until = new Date(String(pause!.bot_silenced_until)).getTime();
-    expect(until).toBeGreaterThanOrEqual(before + PRAZO_DO_SILENCIO_MS);
-    expect(until).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
+    expect(until).toBeGreaterThanOrEqual(before + SILENCE_DURATION_MS);
+    expect(until).toBeLessThanOrEqual(Date.now() + SILENCE_DURATION_MS);
     expect(pause).toHaveProperty("last_handoff_at");
     expect(String(pause!.last_handoff_reason)).toMatch(/manual/i);
 
@@ -135,7 +135,7 @@ describe("R8 · manual response via cell phone pauses the AI", () => {
       resolve(__dirname, "../../lib/channels/zernio/ingest.ts"),
       "utf-8",
     );
-    expect(source).toContain("pausarIaPorAtendimentoManual");
-    expect(source).toMatch(/direction === "outbound"[\s\S]{0,200}pausarIaPorAtendimentoManual/);
+    expect(source).toContain("pauseAiForManualCustomerService");
+    expect(source).toMatch(/direction === "outbound"[\s\S]{0,200}pauseAiForManualCustomerService/);
   });
 });

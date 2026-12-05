@@ -26,7 +26,7 @@ import {
   type OrganizationLlm,
 } from "@/lib/ai/par-provedor-modelo";
 import { logger } from "@/lib/logger";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);

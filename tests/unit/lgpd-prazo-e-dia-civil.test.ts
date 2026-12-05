@@ -5,17 +5,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeDueAt,
-  corteDaJanela,
-  diaDoPrazo,
-  diasAtePrazo,
-  diasDeAtraso,
-  fimDoPrazo,
-  horasAteOFimDoPrazo,
-  progressoDoPrazo,
-  prazoEmBr,
+  windowCutoff,
+  deadlineDay,
+  daysUntilDeadline,
+  daysOverdue,
+  deadlineEnd,
+  hoursUntilDeadline,
+  deadlineProgress,
+  deadlineInBrazil,
 } from "@/lib/lgpd/sla";
 import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
-import { contagemDoPrazo, distanciaDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
+import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
 
 const ROOT = process.cwd();
 const DAY_MS = 86_400_000;
@@ -65,8 +65,8 @@ describe("the due_at column is a calendar day", () => {
 
   it("diaOfDeadline returns the day that the column stores, without depending on the time zone", () => {
     const deadline = computeDueAt(d("2026-09-14"), 15);
-    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
-    expect(diaDoPrazo(deadline.toISOString())).toBe("2026-10-05");
+    expect(deadlineDay(deadline)).toBe("2026-10-05");
+    expect(deadlineDay(deadline.toISOString())).toBe("2026-10-05");
   });
 
   it("the SAME deadline is the previous day for anyone reading west of UTC — the defect", () => {
@@ -74,7 +74,7 @@ describe("the due_at column is a calendar day", () => {
 
     expect(inArePaulo(deadline)).toBe("2026-10-04");
 
-    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
+    expect(deadlineDay(deadline)).toBe("2026-10-05");
   });
 });
 
@@ -85,8 +85,8 @@ describe("the deadline is not a delay", () => {
 
     for (const hour of [0, 3, 6, 9, 12, 15, 18, 21, 23]) {
       const instant = new Date(deadline.getTime() + hour * 3_600_000);
-      expect(diasDeAtraso(deadline, instant)).toBe(0);
-      expect(diasAtePrazo(deadline, instant)).toBe(0);
+      expect(daysOverdue(deadline, instant)).toBe(0);
+      expect(daysUntilDeadline(deadline, instant)).toBe(0);
     }
   });
 
@@ -95,29 +95,29 @@ describe("the deadline is not a delay", () => {
 
     const noveOfMorning = new Date("2026-10-05T12:00:00.000Z");
     expect(inArePaulo(noveOfMorning)).toBe("2026-10-05");
-    expect(diasDeAtraso(deadline, noveOfMorning)).toBe(0);
+    expect(daysOverdue(deadline, noveOfMorning)).toBe(0);
 
 
     const nightOfYesterday = new Date("2026-10-05T00:00:00.000Z");
     expect(inArePaulo(nightOfYesterday)).toBe("2026-10-04");
-    expect(diasDeAtraso(deadline, nightOfYesterday)).toBe(0);
+    expect(daysOverdue(deadline, nightOfYesterday)).toBe(0);
   });
 
   it("account from the day AFTER the deadline", () => {
-    expect(diasDeAtraso(deadline, new Date("2026-10-06T00:00:00.000Z"))).toBe(1);
-    expect(diasDeAtraso(deadline, new Date("2026-10-06T00:00:00.000Z"))).not.toBe(
+    expect(daysOverdue(deadline, new Date("2026-10-06T00:00:00.000Z"))).toBe(1);
+    expect(daysOverdue(deadline, new Date("2026-10-06T00:00:00.000Z"))).not.toBe(
       Math.round((new Date("2026-10-06T12:00:00.000Z").getTime() - deadline.getTime()) / DAY_MS) + 1,
     );
-    expect(diasDeAtraso(deadline, new Date("2026-10-07T23:00:00.000Z"))).toBe(2);
-    expect(diasDeAtraso(deadline, new Date("2026-09-20T12:00:00.000Z"))).toBe(-15);
+    expect(daysOverdue(deadline, new Date("2026-10-07T23:00:00.000Z"))).toBe(2);
+    expect(daysOverdue(deadline, new Date("2026-09-20T12:00:00.000Z"))).toBe(-15);
   });
 
   it("the axis is the same in both directions: sum of calendar days, not milliseconds", () => {
 
     const deadlineInMonth = computeDueAt(d("2026-09-28"), 5);
-    expect(diaDoPrazo(deadlineInMonth)).toBe("2026-10-05");
-    expect(diasDeAtraso(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(8);
-    expect(diasAtePrazo(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(-8);
+    expect(deadlineDay(deadlineInMonth)).toBe("2026-10-05");
+    expect(daysOverdue(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(8);
+    expect(daysUntilDeadline(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(-8);
   });
 });
 
@@ -125,7 +125,7 @@ describe("deadlineEmBr writes the day, not the instant", () => {
   const deadline = computeDueAt(d("2026-09-14"), 15); // 2026-10-05T00:00:00Z
 
   it("formats DD/MM/YYYY from the calendar day", () => {
-    expect(prazoEmBr(deadline)).toBe("05/10/2026");
+    expect(deadlineInBrazil(deadline)).toBe("05/10/2026");
   });
 
   it("the same deadline, formatted with time zone, would be the previous day — the defect measured", () => {
@@ -136,24 +136,24 @@ describe("deadlineEmBr writes the day, not the instant", () => {
       year: "numeric",
     });
     expect(withTimezone).toContain("04/10/2026");
-    expect(prazoEmBr(deadline)).not.toContain("04/10/2026");
+    expect(deadlineInBrazil(deadline)).not.toContain("04/10/2026");
   });
 });
 
 describe("illegible value never becomes a delay or an invented deadline", () => {
   it("null/undefined become zero and missing label", () => {
     for (const invalido of [null, undefined, "", "não-é-data"]) {
-      expect(diasDeAtraso(invalido, new Date())).toBe(0);
-      expect(diasAtePrazo(invalido, new Date())).toBe(0);
-      expect(diaDoPrazo(invalido)).toBeNull();
-      expect(prazoEmBr(invalido)).toBeNull();
+      expect(daysOverdue(invalido, new Date())).toBe(0);
+      expect(daysUntilDeadline(invalido, new Date())).toBe(0);
+      expect(deadlineDay(invalido)).toBeNull();
+      expect(deadlineInBrazil(invalido)).toBeNull();
     }
   });
 
   it("an impossible calendar date does not become January of the following year", () => {
 
 
-    expect(diaDoPrazo("2026-13-45T00:00:00.000Z")).toBeNull();
+    expect(deadlineDay("2026-13-45T00:00:00.000Z")).toBeNull();
   });
 });
 
@@ -260,14 +260,14 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
     const morning = new Date("2026-10-05T12:00:00.000Z");
     expect(inArePaulo(morning)).toBe("2026-10-05");
     expect(countOld(morning)).toBe("12h em atraso");
-    expect(contagemDoPrazo(deadline, "received", t, morning)).toBe("12h remaining");
+    expect(deadlineCount(deadline, "received", t, morning)).toBe("12h remaining");
   });
 
   it("at 9pm the night before there is still a whole day left", () => {
     const night = new Date("2026-10-05T00:00:00.000Z");
     expect(inArePaulo(night)).toBe("2026-10-04");
     expect(countOld(night)).toBe("0h restantes");
-    expect(contagemDoPrazo(deadline, "received", t, night)).toBe("1d remaining");
+    expect(deadlineCount(deadline, "received", t, night)).toBe("1d remaining");
   });
 
   it("'overdue' begins in the first full hour after the DAY ends", () => {
@@ -275,13 +275,13 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
     const vinteHours = new Date("2026-10-05T23:00:00.000Z");
     expect(inArePaulo(vinteHours)).toBe("2026-10-05");
     expect(countOld(vinteHours)).toBe("23h em atraso");
-    expect(contagemDoPrazo(deadline, "received", t, vinteHours)).toBe("1h remaining");
+    expect(deadlineCount(deadline, "received", t, vinteHours)).toBe("1h remaining");
 
 
     const oneHourAfter = new Date("2026-10-06T01:30:00.000Z");
     expect(inArePaulo(oneHourAfter)).toBe("2026-10-05");
     expect(countOld(oneHourAfter)).toBe("25h em atraso");
-    expect(contagemDoPrazo(deadline, "received", t, oneHourAfter)).toBe("1h overdue");
+    expect(deadlineCount(deadline, "received", t, oneHourAfter)).toBe("1h overdue");
   });
 
   it("the last hour of the deadline day does not contradict the seal (21:00 to 21:59 São Paulo)", () => {
@@ -291,7 +291,7 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
 
       expect(computeRiskLevel(deadline, deadline, instant)).toBe("expired");
 
-      expect(contagemDoPrazo(deadline, "received", t, instant)).toBe("1h overdue");
+      expect(deadlineCount(deadline, "received", t, instant)).toBe("1h overdue");
       expect(computeSlaBucket(deadline, deadline, instant)).toBe("overdue");
     }
   });
@@ -302,7 +302,7 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
     for (let h = -48; h <= 48; h += 1) {
       for (const minute of [0, 30]) {
         const instant = new Date(new Date(deadline).getTime() + h * 3_600_000 + minute * 60_000);
-        const rowSaysDelay = contagemDoPrazo(deadline, "received", t, instant).includes("overdue");
+        const rowSaysDelay = deadlineCount(deadline, "received", t, instant).includes("overdue");
         const badgeSaysWon = computeRiskLevel(deadline, deadline, instant) === "expired";
         expect(
           rowSaysDelay,
@@ -315,10 +315,10 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
   it("the finished order and the illegible deadline have nothing to say", () => {
     const now = new Date("2026-10-05T12:00:00.000Z");
     for (const status of ["completed", "failed"] as const) {
-      expect(contagemDoPrazo(deadline, status, t, now)).toBe("—");
+      expect(deadlineCount(deadline, status, t, now)).toBe("—");
     }
-    expect(contagemDoPrazo(null, "received", t, now)).toBe("—");
-    expect(contagemDoPrazo("não-é-data", "received", t, now)).toBe("—");
+    expect(deadlineCount(null, "received", t, now)).toBe("—");
+    expect(deadlineCount("não-é-data", "received", t, now)).toBe("—");
   });
 
   it("the vocabulary did not gain any new words", () => {
@@ -327,7 +327,7 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
     const forms = new Set<string>();
     for (let h = -96; h <= 96; h += 1) {
       const instant = new Date(new Date(deadline).getTime() + h * 3_600_000);
-      forms.add(contagemDoPrazo(deadline, "received", t, instant));
+      forms.add(deadlineCount(deadline, "received", t, instant));
     }
     const withoutNumber = (s: string) => s.replace(/^\d+[hd] /, "").trim();
     expect([...new Set([...forms].map(withoutNumber))].sort()).toEqual(["overdue", "remaining"]);
@@ -340,7 +340,7 @@ describe("the 'Dues in' column counts until the END of the day, not until midnig
       return `[${text}]`;
     };
     const turn = new Date("2026-10-06T01:30:00.000Z");
-    expect(contagemDoPrazo(deadline, "received", coletor, turn)).toBe("1h [overdue]");
+    expect(deadlineCount(deadline, "received", coletor, turn)).toBe("1h [overdue]");
     expect(call).toEqual(["overdue"]);
   });
 });
@@ -367,8 +367,8 @@ describe("the organization list label measures to the END of the deadline day", 
     const vesperaNight = new Date("2026-10-05T01:00:00.000Z");
     expect(inArePaulo(vesperaNight)).toBe("2026-10-04");
     expect(labelOld(vesperaNight)).toBe("overdue today");
-    expect(diasDeAtraso(deadline, vesperaNight)).toBe(0);
-    expect(distanciaDoPrazo(deadline, t, vesperaNight).label).toBe("in 23h");
+    expect(daysOverdue(deadline, vesperaNight)).toBe(0);
+    expect(distanceToDeadline(deadline, t, vesperaNight).label).toBe("in 23h");
   });
 
   it("measures 23 defect hours, one at a time", () => {
@@ -377,7 +377,7 @@ describe("the organization list label measures to the END of the deadline day", 
     let hoursOfDefect = 0;
     for (let h = -72; h <= 72; h += 1) {
       const now = new Date(new Date(deadline).getTime() + h * 3_600_000);
-      if (labelOld(now) === "overdue today" && diasDeAtraso(deadline, now) === 0) {
+      if (labelOld(now) === "overdue today" && daysOverdue(deadline, now) === 0) {
         hoursOfDefect++;
       }
     }
@@ -385,43 +385,43 @@ describe("the organization list label measures to the END of the deadline day", 
   });
 
   it("the turn of the delay is the same as that of the seal, even at the exact moment of the end", () => {
-    const end = fimDoPrazo(deadline)!;
+    const end = deadlineEnd(deadline)!;
     expect(inArePaulo(end)).toBe("2026-10-05");
-    expect(distanciaDoPrazo(deadline, t, end).label).toBe("overdue today");
-    expect(diasDeAtraso(deadline, end)).toBe(1);
+    expect(distanceToDeadline(deadline, t, end).label).toBe("overdue today");
+    expect(daysOverdue(deadline, end)).toBe(1);
     expect(computeRiskLevel(deadline, received, end)).toBe("expired");
     expect(computeSlaBucket(deadline, received, end)).toBe("overdue");
 
-    expect(distanciaDoPrazo(deadline, t, new Date(end.getTime() - 60_000)).label).toBe("in 0h");
+    expect(distanceToDeadline(deadline, t, new Date(end.getTime() - 60_000)).label).toBe("in 0h");
   });
 
   it("the labels remain the four from before, and the 'em Nd' counts until the end", () => {
     const forms = new Set<string>();
     for (let h = -240; h <= 240; h += 1) {
       const now = new Date(new Date(deadline).getTime() + h * 3_600_000);
-      forms.add(distanciaDoPrazo(deadline, t, now).label.replace(/\d+/, "N"));
+      forms.add(distanceToDeadline(deadline, t, now).label.replace(/\d+/, "N"));
     }
     expect([...forms].sort()).toEqual(["Nd overdue", "overdue today", "in Nd", "in Nh"].sort());
 
 
     const twoDaysBefore = new Date("2026-10-03T12:00:00.000Z");
     expect(labelOld(twoDaysBefore)).toBe("em 1d");
-    expect(distanciaDoPrazo(deadline, t, twoDaysBefore).label).toBe("in 2d");
+    expect(distanceToDeadline(deadline, t, twoDaysBefore).label).toBe("in 2d");
   });
 
   it("the urgent became 48h until the end, not 48h until the start", () => {
     const twoDaysBefore = new Date("2026-10-03T12:00:00.000Z");
-    expect(distanciaDoPrazo(deadline, t, twoDaysBefore).urgent).toBe(false);
+    expect(distanceToDeadline(deadline, t, twoDaysBefore).urgent).toBe(false);
     const vespera = new Date("2026-10-04T12:00:00.000Z");
-    expect(distanciaDoPrazo(deadline, t, vespera).urgent).toBe(true);
+    expect(distanceToDeadline(deadline, t, vespera).urgent).toBe(true);
     const late = new Date("2026-10-20T12:00:00.000Z");
-    expect(distanciaDoPrazo(deadline, t, late).urgent).toBe(true);
+    expect(distanceToDeadline(deadline, t, late).urgent).toBe(true);
   });
 
   it("missing or illegible deadline does not become late or disappear", () => {
     const now = new Date("2026-10-20T12:00:00.000Z");
-    expect(distanciaDoPrazo(null, t, now)).toEqual({ label: "—", urgent: false });
-    expect(distanciaDoPrazo("não-é-data", t, now)).toEqual({
+    expect(distanceToDeadline(null, t, now)).toEqual({ label: "—", urgent: false });
+    expect(distanceToDeadline("não-é-data", t, now)).toEqual({
       label: "não-é-data",
       urgent: false,
     });
@@ -442,19 +442,19 @@ describe("detail screens deadline bar reads end of day, not midnight UTC", () =>
     return Math.min(1, Math.max(0, total > 0 ? elapsed / total : 0));
   };
 
-  const progressNew = (now: Date): number => progressoDoPrazo(received, deadline, now);
+  const progressNew = (now: Date): number => deadlineProgress(received, deadline, now);
 
   it("endOfDeadline is midnight UTC on the day following the save", () => {
-    expect(fimDoPrazo(deadline)?.toISOString()).toBe("2026-10-06T00:00:00.000Z");
+    expect(deadlineEnd(deadline)?.toISOString()).toBe("2026-10-06T00:00:00.000Z");
 
-    expect(inArePaulo(fimDoPrazo(deadline)!)).toBe("2026-10-05");
+    expect(inArePaulo(deadlineEnd(deadline)!)).toBe("2026-10-05");
 
-    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
+    expect(deadlineDay(deadline)).toBe("2026-10-05");
 
-    expect(fimDoPrazo(null)).toBeNull();
-    expect(fimDoPrazo(undefined)).toBeNull();
-    expect(fimDoPrazo("não-é-data")).toBeNull();
-    expect(fimDoPrazo("2026-13-45T00:00:00.000Z")).toBeNull();
+    expect(deadlineEnd(null)).toBeNull();
+    expect(deadlineEnd(undefined)).toBeNull();
+    expect(deadlineEnd("não-é-data")).toBeNull();
+    expect(deadlineEnd("2026-13-45T00:00:00.000Z")).toBeNull();
   });
 
   it("the bar does not close 100% on the EVE of the deadline", () => {
@@ -480,7 +480,7 @@ describe("detail screens deadline bar reads end of day, not midnight UTC", () =>
       (new Date(deadline).getTime() - morningDeadline.getTime()) / DAY_MS,
     );
     expect(cPiaAdminOld).toBe(-1);
-    expect(diasAtePrazo(deadline, morningDeadline)).toBe(0);
+    expect(daysUntilDeadline(deadline, morningDeadline)).toBe(0);
     expect(computeRiskLevel(deadline, received, morningDeadline)).toBe("at_risk");
     expect(computeSlaBucket(deadline, received, morningDeadline)).toBe("critical");
   });
@@ -492,7 +492,7 @@ describe("detail screens deadline bar reads end of day, not midnight UTC", () =>
       (new Date(deadline).getTime() - vesperaNight.getTime()) / DAY_MS,
     );
     expect(cPiaAdminOld).toBe(-1);
-    expect(diasAtePrazo(deadline, vesperaNight)).toBe(0);
+    expect(daysUntilDeadline(deadline, vesperaNight)).toBe(0);
   });
 
   it("BOTH copies use the same ruler — the 92-hour divergence does not return", () => {
@@ -501,8 +501,8 @@ describe("detail screens deadline bar reads end of day, not midnight UTC", () =>
       "app/admin/(protected)/lgpd/requests/[id]/_client.tsx",
     ]) {
       const source = codeWithoutComment(file);
-      expect(source, `${file} deixou de usar diasAtePrazo`).toContain("diasAtePrazo(");
-      expect(source, `${file} deixou de usar progressoDoPrazo`).toContain("progressoDoPrazo(");
+      expect(source, `${file} deixou de usar diasAtePrazo`).toContain("daysUntilDeadline(");
+      expect(source, `${file} deixou de usar progressoDoPrazo`).toContain("deadlineProgress(");
       expect(
         /differenceInDays\(\s*due/.test(source) || /msUntilDue/.test(source),
         `${file} voltou a medir o prazo a partir de due_at em vez do helper`,
@@ -518,9 +518,9 @@ describe("detail screens deadline bar reads end of day, not midnight UTC", () =>
     const vespera = new Date("2026-10-05T01:00:00.000Z");
 
     expect(new Date(deadline).getTime() < vespera.getTime()).toBe(true);
-    expect(diasDeAtraso(deadline, vespera)).toBe(0);
-    expect(diasDeAtraso(deadline, before)).toBe(0);
-    expect(diasDeAtraso(deadline, after)).toBe(1);
+    expect(daysOverdue(deadline, vespera)).toBe(0);
+    expect(daysOverdue(deadline, before)).toBe(0);
+    expect(daysOverdue(deadline, after)).toBe(1);
     expect(new Date(deadline).getTime() < after.getTime()).toBe(true);
   });
 });
@@ -532,9 +532,9 @@ describe("the panel's 5-day window counts until the END of the deadline day", ()
 
 
     const ingNuo = new Date(now.getTime() + 5 * DAY_MS);
-    const cut = corteDaJanela(now, 5);
+    const cut = windowCutoff(now, 5);
     const distanciaDoDay =
-      fimDoPrazo(stored("2026-10-05"))!.getTime() - stored("2026-10-05").getTime();
+      deadlineEnd(stored("2026-10-05"))!.getTime() - stored("2026-10-05").getTime();
     expect(ingNuo.getTime() - cut.getTime()).toBe(distanciaDoDay);
     expect(distanciaDoDay).toBe(DAY_MS);
   });
@@ -543,24 +543,24 @@ describe("the panel's 5-day window counts until the END of the deadline day", ()
 
 
     const dayDeadline = stored("2026-10-08");
-    const expiresInHours = (fimDoPrazo(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
+    const expiresInHours = (deadlineEnd(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
     expect(expiresInHours).toBeGreaterThan(120);
 
     expect(dayDeadline.getTime() < now.getTime() + 5 * DAY_MS).toBe(true);
 
-    expect(dayDeadline.getTime() <= corteDaJanela(now, 5).getTime()).toBe(false);
+    expect(dayDeadline.getTime() <= windowCutoff(now, 5).getTime()).toBe(false);
   });
 
   it("whoever expires in 4 and a half days ENTER — the window has not shrunk", () => {
 
     const dayDeadline = stored("2026-10-07");
-    const expiresInHours = (fimDoPrazo(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
+    const expiresInHours = (deadlineEnd(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
     expect(expiresInHours).toBeLessThanOrEqual(120);
-    expect(dayDeadline.getTime() <= corteDaJanela(now, 5).getTime()).toBe(true);
+    expect(dayDeadline.getTime() <= windowCutoff(now, 5).getTime()).toBe(true);
   });
 
   it("the 0 day window only counts those who have already expired (the cutoff is now minus the day saved)", () => {
-    expect(corteDaJanela(now, 0).getTime()).toBe(now.getTime() - DAY_MS);
+    expect(windowCutoff(now, 0).getTime()).toBe(now.getTime() - DAY_MS);
   });
 });
 
@@ -572,7 +572,7 @@ describe("the 'expired' alert on the panel turns along with the seal", () => {
 
 
   const expiredOld = (now: Date) => deadline.getTime() < now.getTime();
-  const expiredNew = (now: Date) => diasDeAtraso(deadlineIso, now) > 0;
+  const expiredNew = (now: Date) => daysOverdue(deadlineIso, now) > 0;
 
   it("does not say 'due' the day before the deadline", () => {
     const vespera = new Date("2026-10-05T01:00:00.000Z");
@@ -598,24 +598,24 @@ describe("the 'expired' alert on the panel turns along with the seal", () => {
   });
 
   it("the three surfaces turn at the same instant", () => {
-    const end = fimDoPrazo(deadline)!;
+    const end = deadlineEnd(deadline)!;
     expect(expiredNew(end)).toBe(true);
-    expect(diasDeAtraso(deadlineIso, end)).toBe(1);
+    expect(daysOverdue(deadlineIso, end)).toBe(1);
     expect(computeRiskLevel(deadlineIso, received, end)).toBe("expired");
     expect(computeSlaBucket(deadlineIso, received, end)).toBe("overdue");
-    expect(distanciaDoPrazo(deadlineIso, t, end).label).toBe("overdue today");
+    expect(distanceToDeadline(deadlineIso, t, end).label).toBe("overdue today");
   });
 
   it("the route filters `due_at` only by the window cut, and does not read its instant", () => {
     const source = codeWithoutComment("app/api/v1/admin/dashboard/kpis/route.ts");
     const filters = source.match(/\.(?:lt|lte|gt|gte|eq)\(\s*"due_at"[^)]*\)/g) ?? [];
     expect(filters).toEqual(['.lte("due_at", corteDeRisco)', '.lte("due_at", corteDeRisco)']);
-    expect(source).toMatch(/const corteDeRisco = corteDaJanela\(/);
+    expect(source).toMatch(/const corteDeRisco = windowCutoff\(/);
     expect(source).not.toMatch(/(?:Date\.parse|new Date)\(\s*row\.due_at/);
   });
 
   it("the alert text carries the saved DIA, not the process zone", () => {
-    expect(prazoEmBr(deadlineIso)).toBe("05/10/2026");
+    expect(deadlineInBrazil(deadlineIso)).toBe("05/10/2026");
     const dependentTimezone = new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Sao_Paulo",
       day: "2-digit",

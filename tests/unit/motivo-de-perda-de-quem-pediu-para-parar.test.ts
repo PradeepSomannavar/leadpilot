@@ -6,7 +6,7 @@ import {
   categoriaPadraoDoMotivo,
   rotuloDoMotivoDePerda,
 } from "@/lib/schemas/leads";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const REASON = "opted_out_of_messages";
 const root = path.resolve(__dirname, "../..");

@@ -1,6 +1,6 @@
 
 
-export function quotarIdentificadorMysql(name: string): string {
+export function quoteMysqlIdentifier(name: string): string {
   return `\`${name.replace(/`/g, "``")}\``;
 }
 

@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ base: "", chave: ["rk", "test", "contratoDoDub
 
 vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/config")>()),
-  valorDaInstalacao: async (key: string) =>
+  installationValue: async (key: string) =>
     key === "STRIPE_SECRET_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({

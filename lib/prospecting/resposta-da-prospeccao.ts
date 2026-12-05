@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Db } from "@/lib/db";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { normalizarTexto } from "@/lib/opt-out/deteccao";
 import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
 import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
@@ -120,7 +120,7 @@ export async function criarTarefaDeRetomada(db: Db, request: PedidoDeRetomada): 
     );
     const r = await criarTarefaInterna(db, {
       organizationId: request.organizationId,
-      titulo: traduzir(TITULO_DA_RETOMADA, normalizarIdioma(org?.locale)),
+      titulo: translate(TITULO_DA_RETOMADA, normalizeLanguage(org?.locale)),
       venceEmDias: prazoDaRetomadaEmDias(request.texto),
       atribuirA: { usuario_id: owner.user_id },
       prioridade: "medium",

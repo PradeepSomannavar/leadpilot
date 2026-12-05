@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PipelinesClient, type EtapaDoFunil, type PipelineRow } from "./_client";
 import { BlueprintDeFunis } from "./_blueprint-de-funis";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -46,15 +46,15 @@ export default async function PipelinesSettingsPage() {
   }
   const idioma = user.idioma;
   // #1907: sem o módulo `financeiro` não há comanda, e o interruptor do ganho some.
-  const comandaDisponivel = podeEditarConfig && (await moduloLigado(createAdminClient(), "financeiro"));
+  const comandaDisponivel = podeEditarConfig && (await isModuleEnabled(createAdminClient(), "financeiro"));
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Pipeline stages", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={translate("Pipeline stages", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Where the agent takes the card at each step of the conversation", idioma)}
+          {translate("Where the agent takes the card at each step of the conversation", idioma)}
           {podeEditarConfig
-            ? traduzir(", vocabulary, custom fields, and loss reasons", idioma)
+            ? translate(", vocabulary, custom fields, and loss reasons", idioma)
             : ""}
           .
         </p>

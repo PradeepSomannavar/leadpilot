@@ -16,58 +16,58 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { resolveOwnerPatch, type OwnerPatch, type OwnerPatchInput } from "@/lib/leads/owner-patch";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { listaLegivel } from "@/lib/leads/activity-vocabulary";
-import { camposAlterados } from "@/lib/leads/campos-alterados";
-import { valoresAntesDepois } from "@/lib/leads/valores-audit";
+import { readableList } from "@/lib/leads/activity-vocabulary";
+import { changedFields } from "@/lib/leads/campos-alterados";
+import { beforeAfterValues } from "@/lib/leads/valores-audit";
 import {
-  mencionaRecorrencia,
-  recorrenciaParaGravar,
-  type RecorrenciaNoPatch,
+  mentionsRecurrence,
+  recurrenceToSave,
+  type RecurrenceInPatch,
 } from "@/lib/leads/valor-recorrente";
-import { RECUSA_DE_TROCA_DE_FUNIL } from "@/lib/leads/clonar-para-funil";
+import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-para-funil";
 import {
-  camposQueMudaram,
-  defsDoPadraoDoFunil,
-  erroDePadrao,
-  recusasDePadrao,
+  fieldsThatChanged,
+  pipelinePatternDefs,
+  patternError,
+  patternRejections,
 } from "@/lib/leads/padrao-do-campo";
-import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
-import { canonizaOpcoesDoFunil } from "@/lib/leads/opcao-do-campo-no-servidor";
+import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { canonicalizePipelineOptions } from "@/lib/leads/opcao-do-campo-no-servidor";
 import {
-  RECUSA_RETOMADA_ETAPA_INDISPONIVEL,
-  RECUSA_RETOMADA_LEAD_ABERTO,
-  RECUSA_RETOMADA_SEM_ETAPA,
-  camposCopiadosNaRetomada,
+  RESUME_STAGE_UNAVAILABLE_REJECTION,
+  RESUME_OPEN_LEAD_REJECTION,
+  RESUME_NO_STAGE_REJECTION,
+  fieldsCopiedOnResume,
   modoDeReabertura,
   recusaReabertura,
 } from "@/lib/leads/reabertura";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  recusaDeMotivoDoGanho,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  winReasonRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
-import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import {
-  desativaRecorrenciaDoNegocio,
-  recorrenciaDoNegocio,
+  deactivateDealRecurrence,
+  dealRecurrence,
 } from "@/lib/financeiro/recorrencia-do-negocio";
 import {
-  decideMotivoDaPerda,
-  recusaDeMotivoDaPerdaPeloBanco,
+  decideLossReason,
+  databaseLossReasonRejection,
 } from "@/lib/leads/motivo-da-perda";
-import { motivosDaCategoria } from "@/lib/leads/motivos-de-perda-do-funil";
+import { categoryReasons } from "@/lib/leads/motivos-de-perda-do-funil";
 import type { CreateLeadInput, UpdateLeadInput } from "@/lib/schemas";
-import { ehCorrecaoDeMovimentoDaIa } from "@/lib/leads/correcao-humana";
-import { ocultarProvaMetaNaResposta, removerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
-import { ehRecusaDaVisibilidadeDoFunil } from "@/lib/leads/recusa-da-visibilidade";
-import { posicaoDeEntradaNaEtapa } from "@/lib/kanban/entrada-na-etapa";
+import { isAiMoveCorrection } from "@/lib/leads/correcao-humana";
+import { hideMetaProofInResponse, removeMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
+import { isPipelineVisibilityRejection } from "@/lib/leads/recusa-da-visibilidade";
+import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
 
 type SB = SupabaseClient;
 
@@ -94,7 +94,7 @@ async function ownerPatchOrThrow(
       "validation_failed",
       undefined,
       ctx.requestId,
-      traduzir("A lead has one owner: provide owner_user_id OR owner_agent_id.", ctx.idioma ?? "en"),
+      translate("A lead has one owner: provide owner_user_id OR owner_agent_id.", ctx.idioma ?? "en"),
     );
   }
   if (!result.patch) return null;
@@ -117,7 +117,7 @@ async function ownerPatchOrThrow(
         "validation_failed",
         undefined,
         ctx.requestId,
-        traduzir("Agent not found in this organization.", ctx.idioma ?? "en"),
+        translate("Agent not found in this organization.", ctx.idioma ?? "en"),
       );
     }
   }
@@ -154,7 +154,7 @@ async function ownerPatchOrThrow(
         "validation_failed",
         undefined,
         ctx.requestId,
-        traduzir("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
+        translate("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
       );
     }
   }
@@ -192,7 +192,7 @@ async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: s
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   // Personal contacts are outside the operation (spec 21, decision 3): no deal
@@ -203,7 +203,7 @@ async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: s
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+      translate("Contact marked as personal.", ctx.idioma ?? "en"),
     );
   }
 }
@@ -247,7 +247,7 @@ async function refusePersonalWrite(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+      translate("Contact marked as personal.", ctx.idioma ?? "en"),
     );
   }
 }
@@ -274,7 +274,7 @@ function refuseDatabaseGuard(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   if (error?.code === "PT422") {
@@ -283,18 +283,18 @@ function refuseDatabaseGuard(
       "validation_failed",
       undefined,
       ctx.requestId,
-      traduzir("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
+      translate("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
     );
   }
   // Only the `crm_leads` policy (the rule lives in the predicate); a missing GRANT's 42501
   // remains a 500 with the database message.
-  if (ehRecusaDaVisibilidadeDoFunil(error)) {
+  if (isPipelineVisibilityRejection(error)) {
     return new ApiError(
       403,
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir(
+      translate(
         "No permission to save this deal: based on the visibility set in the organization, it would fall outside what you can see.",
         ctx.idioma ?? "en",
       ),
@@ -430,7 +430,7 @@ export async function listLeadsHandler(
     const escopados = q.pipeline_id
       ? (pipelines ?? []).filter((f) => f.id === q.pipeline_id)
       : (pipelines ?? []);
-    const allowed = motivosDaCategoria(
+    const allowed = categoryReasons(
       escopados.map((f) => ({ settings: f.settings })),
       q.lost_reason_category,
     );
@@ -446,7 +446,7 @@ export async function listLeadsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     query = query.or(
@@ -466,7 +466,7 @@ export async function listLeadsHandler(
     hasMore && last
       ? encLeadCursor({ created_at: String(last.created_at), id: String(last.id) })
       : null;
-  return { leads: page.map(ocultarProvaMetaNaResposta), cursor, has_more: hasMore };
+  return { leads: page.map(hideMetaProofInResponse), cursor, has_more: hasMore };
 }
 
 // ---------------------------------------------------------------------------
@@ -502,7 +502,7 @@ export async function getLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
   // Personal-contact deals disappear even by direct link (spec 21, step 12): the same
@@ -514,10 +514,10 @@ export async function getLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
-  return ocultarProvaMetaNaResposta(data as Record<string, unknown>);
+  return hideMetaProofInResponse(data as Record<string, unknown>);
 }
 
 // ---------------------------------------------------------------------------
@@ -620,7 +620,7 @@ export async function createLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Stage not found.", ctx.idioma ?? "en"),
+      translate("Stage not found.", ctx.idioma ?? "en"),
     );
   }
   if (stage.pipeline_id !== input.pipeline_id) {
@@ -629,7 +629,7 @@ export async function createLeadHandler(
       "stage_pipeline_mismatch",
       undefined,
       ctx.requestId,
-      traduzir("Stage doesn't belong to the specified pipeline.", ctx.idioma ?? "en"),
+      translate("Stage doesn't belong to the specified pipeline.", ctx.idioma ?? "en"),
     );
   }
 
@@ -648,11 +648,11 @@ export async function createLeadHandler(
   const bodyFields = input.custom_fields ?? {};
   const initialSlice =
     input.custom_fields_da_origem !== undefined
-      ? camposQueMudaram(bodyFields, input.custom_fields_da_origem)
+      ? fieldsThatChanged(bodyFields, input.custom_fields_da_origem)
       : bodyFields;
   const creationSettings =
     options.exigirCamposDaEtapa !== false || Object.keys(initialSlice).length > 0
-      ? await settingsDoFunil(supabase, input.pipeline_id)
+      ? await pipelineSettings(supabase, input.pipeline_id)
       : null;
 
   // ── SELECT-FIELD OPTION (#3508) — incoming value becomes the `value` ─────────
@@ -666,7 +666,7 @@ export async function createLeadHandler(
   // Deliberately BEFORE the default rule: the next rule must judge what WILL be
   // stored (`sp`), not the text that arrived (`São Paulo`).
   if (Object.keys(initialSlice).length > 0) {
-    const { mudados } = canonizaOpcoesDoFunil(creationSettings, initialSlice, ctx, options);
+    const { mudados } = canonicalizePipelineOptions(creationSettings, initialSlice, ctx, options);
     if (Object.keys(mudados).length > 0) {
       input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
     }
@@ -678,7 +678,7 @@ export async function createLeadHandler(
     options.exigirPadraoDoCampo === false
       ? {}
       : input.custom_fields_da_origem !== undefined
-        ? camposQueMudaram(input.custom_fields, input.custom_fields_da_origem)
+        ? fieldsThatChanged(input.custom_fields, input.custom_fields_da_origem)
         : input.custom_fields ?? {};
 
   // ── DEFAULT (#2730) — field value must MATCH before the deal is created ───────
@@ -692,12 +692,12 @@ export async function createLeadHandler(
   // the read fails, `defsDoPadraoDoFunil` returns an empty list, and creation proceeds
   // as before — the rule can only govern what it can read.
   if (Object.keys(fieldsToJudge).length > 0) {
-    const refusals = recusasDePadrao(
-      defsDoPadraoDoFunil(creationSettings, "negocio"),
+    const refusals = patternRejections(
+      pipelinePatternDefs(creationSettings, "negocio"),
       fieldsToJudge,
-      testaComPrazo,
+      testWithTimeout,
     );
-    if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
+    if (refusals.length > 0) throw patternError(refusals, ctx.requestId, ctx.idioma);
   }
 
   // ── THE STAGE WHERE A DEAL IS CREATED IS ALSO AN ENTRY (issue #1710) ────────
@@ -725,7 +725,7 @@ export async function createLeadHandler(
   // the read fails): a pipeline without `obrigatorio_em` validates `faltando: []`, and
   // creation proceeds byte-for-byte as before — the rule remains opt-in.
   if (options.exigirCamposDaEtapa !== false) {
-    const fieldVerdict = validaCamposExigidos({
+    const fieldVerdict = validateRequiredFields({
       lead: { custom_fields: input.custom_fields ?? {} },
       settingsDoFunil: creationSettings,
       destino: { stageId: stage.id, desfecho: null },
@@ -738,7 +738,7 @@ export async function createLeadHandler(
       semAnexosAinda: true,
     });
     if (fieldVerdict.faltando.length > 0) {
-      const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
+      const recusa = requiredFieldsRejection(fieldVerdict.faltando, ctx.idioma);
       throw new ApiError(
         422,
         recusa.codigo,
@@ -775,7 +775,7 @@ export async function createLeadHandler(
   if (firstError) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, firstError.message);
   }
-  const nextPosition = posicaoDeEntradaNaEtapa(
+  const nextPosition = stageEntryPosition(
     firstRow?.position_in_stage == null ? null : Number(firstRow.position_in_stage),
   );
 
@@ -825,7 +825,7 @@ export async function createLeadHandler(
       // can display "R$ 3,000 + R$ 500/month". The trio's consistency
       // (null recurring value ⇒ null frequency and duration; recurring value without
       // frequency ⇒ monthly) is enforced by the pure rule, SAME as PATCH.
-      ...recorrenciaParaGravar(input),
+      ...recurrenceToSave(input),
       currency,
       ...ownerPatch,
       assigned_at:
@@ -833,7 +833,7 @@ export async function createLeadHandler(
       expected_close_date: input.expected_close_date ?? null,
       tags: input.tags ?? [],
       source: input.source,
-      source_metadata: removerProvaMetaLeadSubmitted(input.source_metadata),
+      source_metadata: removeMetaLeadSubmittedProof(input.source_metadata),
       external_id: input.external_id ?? null,
       webhook_source_id: input.webhook_source_id ?? null,
       custom_fields: input.custom_fields ?? {},
@@ -863,7 +863,7 @@ export async function createLeadHandler(
   // and drag — one question, one answer: the database rejection becomes a BUSINESS
   // rejection (422 `lost_reason_required`, translated message), while a database
   // error of another class remains untouched as a 500.
-  const recusaDeMotivoNoInsert = recusaDeMotivoDaPerdaPeloBanco(insErr, ctx.idioma);
+  const recusaDeMotivoNoInsert = databaseLossReasonRejection(insErr, ctx.idioma);
   if (recusaDeMotivoNoInsert) {
     throw new ApiError(
       422,
@@ -880,7 +880,7 @@ export async function createLeadHandler(
       "internal_error",
       undefined,
       ctx.requestId,
-      insErr?.message ?? traduzir("Failed to create lead.", ctx.idioma ?? "en"),
+      insErr?.message ?? translate("Failed to create lead.", ctx.idioma ?? "en"),
     );
   }
 
@@ -898,7 +898,7 @@ export async function createLeadHandler(
       payload: { fields: ["owner_user_id", "owner_agent_id"], motivo: "dono_da_origem_inativo" },
     });
     if (!activity.ok) {
-      await registraFalhaDeAtividade(supabase, {
+      await recordActivityFailure(supabase, {
         organizationId: ctx.organization_id,
         leadId,
         tipo: "lead_edited",
@@ -924,7 +924,7 @@ export async function createLeadHandler(
       p_metadata: {
         request_id: ctx.requestId,
         ...a.metadataActor,
-        ...(input.via_planilha ? { via: ORIGEM_DA_PLANILHA } : {}),
+        ...(input.via_planilha ? { via: SPREADSHEET_SOURCE } : {}),
       },
       p_organization_id: ctx.organization_id,
     })
@@ -947,7 +947,7 @@ export async function createLeadHandler(
     },
   });
 
-  return ocultarProvaMetaNaResposta(lead as Record<string, unknown>);
+  return hideMetaProofInResponse(lead as Record<string, unknown>);
 }
 
 // ---------------------------------------------------------------------------
@@ -986,7 +986,7 @@ export async function updateLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -1007,29 +1007,29 @@ export async function updateLeadHandler(
   // per PATCH, and the second read could see a different pipeline version.
   let editSettings: unknown;
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    const changedFields = camposQueMudaram(
+    const changedFields = fieldsThatChanged(
       input.custom_fields,
       (existing as { custom_fields?: unknown }).custom_fields,
     );
     if (Object.keys(changedFields).length > 0) {
-      editSettings = await settingsDoFunil(supabase, existing.pipeline_id);
+      editSettings = await pipelineSettings(supabase, existing.pipeline_id);
       // ── OPTION (#3508) — same rule as creation, on the SAME slice ──────────
       //
       // Only changed values are checked (see above), and a match becomes the option's
       // `value`. A non-match: 422 here, or `manterForaDaLista` during
       // capture. It runs BEFORE the default rule because that rule must check the value that
       // will be stored, not the text received.
-      const { mudados } = canonizaOpcoesDoFunil(editSettings, changedFields, ctx, options);
+      const { mudados } = canonicalizePipelineOptions(editSettings, changedFields, ctx, options);
       if (Object.keys(mudados).length > 0) {
         input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
       }
-      const refusals = recusasDePadrao(
-        defsDoPadraoDoFunil(editSettings, "negocio"),
+      const refusals = patternRejections(
+        pipelinePatternDefs(editSettings, "negocio"),
         // The canonical `value` already applied is what the next rule reads.
-        camposQueMudaram(input.custom_fields, (existing as { custom_fields?: unknown }).custom_fields),
-        testaComPrazo,
+        fieldsThatChanged(input.custom_fields, (existing as { custom_fields?: unknown }).custom_fields),
+        testWithTimeout,
       );
-      if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
+      if (refusals.length > 0) throw patternError(refusals, ctx.requestId, ctx.idioma);
     }
   }
 
@@ -1058,15 +1058,15 @@ export async function updateLeadHandler(
   // a title-only PATCH that wrote `null` to all three would silently erase the deal's
   // monthly amount. And when touched, write the CONSISTENT TRIO — sending only
   // `recurring_months` would leave a duration without a monthly amount in the database.
-  if (mencionaRecorrencia(input)) {
+  if (mentionsRecurrence(input)) {
     // A missing key uses the value the row ALREADY has: MCP and REST send only what
     // changed, and "duration is now 24" must not erase the stored monthly amount.
-    const current = existing as RecorrenciaNoPatch;
-    const valueOf = <K extends keyof RecorrenciaNoPatch>(k: K) =>
+    const current = existing as RecurrenceInPatch;
+    const valueOf = <K extends keyof RecurrenceInPatch>(k: K) =>
       input[k] !== undefined ? input[k] : current[k];
     Object.assign(
       patch,
-      recorrenciaParaGravar({
+      recurrenceToSave({
         recurring_value_cents: valueOf("recurring_value_cents"),
         recurring_period: valueOf("recurring_period"),
         recurring_months: valueOf("recurring_months"),
@@ -1143,7 +1143,7 @@ export async function updateLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -1252,7 +1252,7 @@ export async function updateLeadHandler(
         : {};
     auditFields.custom_fields = { ...previousValues, ...input.custom_fields };
   }
-  const fields = camposAlterados(auditFields, existing as Record<string, unknown>);
+  const fields = changedFields(auditFields, existing as Record<string, unknown>);
 
   // HUMAN EDITS ENTER THE TIMELINE (wave 6). Before this, changing a field
   // was invisible: AI edits left a trail and human edits didn't — half of the continuity
@@ -1299,13 +1299,13 @@ export async function updateLeadHandler(
     // DON'T confuse this with the expired-authorization activity (wave 4), which deliberately
     // shows before-and-after: there the text is the proposal written by the AGENT ITSELF,
     // generated by a machine. The text's origin determines the rule, not its wording.
-    reason: `Alterou ${listaLegivel(fields)}`,
+    reason: `Alterou ${readableList(fields)}`,
     payload: { fields },
   });
   if (!editActivity.ok) {
     // Trace of a mutation that already happened: fail LOW, but count it (see
     // lib/leads/activity-write-failure.ts).
-    await registraFalhaDeAtividade(supabase, {
+    await recordActivityFailure(supabase, {
       organizationId: existing.organization_id,
       leadId,
       tipo: "lead_edited",
@@ -1374,7 +1374,7 @@ export async function updateLeadHandler(
   // for why it's an allowlist (append-only audit that the LGPD cascade doesn't rewrite).
   // Title, description, tags, and `custom_fields` are excluded by design —
   // `fields`, containing the NAMES, still records that they changed.
-  const values = valoresAntesDepois(
+  const values = beforeAfterValues(
     auditFields,
     existing as Record<string, unknown>,
     fields,
@@ -1395,7 +1395,7 @@ export async function updateLeadHandler(
     },
   });
 
-  return ocultarProvaMetaNaResposta((fresh ?? updated) as Record<string, unknown>);
+  return hideMetaProofInResponse((fresh ?? updated) as Record<string, unknown>);
 }
 
 // ---------------------------------------------------------------------------
@@ -1447,7 +1447,7 @@ export async function moveLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
   // Moving a personal-contact deal is a write outside the operation (spec 21, step 12).
@@ -1471,7 +1471,7 @@ export async function moveLeadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Stage not found.", ctx.idioma ?? "en"),
+      translate("Stage not found.", ctx.idioma ?? "en"),
     );
   }
   if (stage.pipeline_id !== lead.pipeline_id) {
@@ -1480,7 +1480,7 @@ export async function moveLeadHandler(
       "pipeline_immutable_use_clone",
       { use: "/api/v1/leads/{id}/clone" },
       ctx.requestId,
-      traduzir(RECUSA_DE_TROCA_DE_FUNIL, ctx.idioma ?? "en"),
+      translate(PIPELINE_CHANGE_REJECTION, ctx.idioma ?? "en"),
     );
   }
 
@@ -1493,7 +1493,7 @@ export async function moveLeadHandler(
   // because duplicating a rule is how bugs begin.
   // Runs BEFORE required-field validation, as in drag: a closed deal that cannot reopen
   // has no destination-stage fields to request.
-  const settings = await settingsDoFunil(supabase, lead.pipeline_id);
+  const settings = await pipelineSettings(supabase, lead.pipeline_id);
   {
     const recusa = recusaReabertura({
       modo: modoDeReabertura(settings),
@@ -1539,7 +1539,7 @@ export async function moveLeadHandler(
       ? edgeValue == null
         ? 1000
         : edgeValue + 1000
-      : posicaoDeEntradaNaEtapa(edgeValue);
+      : stageEntryPosition(edgeValue);
   }
 
   // ── SAME STAGE IS A REORDER, NOT AN ENTRY ──────────────────────────────────
@@ -1565,10 +1565,10 @@ export async function moveLeadHandler(
   // the customer or hands off to a human instead of moving silently.
   const fieldVerdict = sameStage
     ? { faltando: [] }
-    : validaCamposExigidos({
+    : validateRequiredFields({
         lead: lead as Record<string, unknown>,
         settingsDoFunil: settings,
-        camposComAnexo: await camposComAnexo(supabase, settings, ctx.organization_id, leadId),
+        camposComAnexo: await fieldsWithAttachment(supabase, settings, ctx.organization_id, leadId),
         destino: {
           stageId: stage.id,
           desfecho: stage.is_won ? "won" : stage.is_lost ? "lost" : null,
@@ -1576,7 +1576,7 @@ export async function moveLeadHandler(
         motivoDeGanho: input.won_reason ?? null,
       });
   if (fieldVerdict.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
+    const recusa = requiredFieldsRejection(fieldVerdict.faltando, ctx.idioma);
     throw new ApiError(
       422,
       recusa.codigo,
@@ -1586,7 +1586,7 @@ export async function moveLeadHandler(
     );
   }
   if (stage.is_won) {
-    const winRefusal = recusaDeMotivoDoGanho({
+    const winRefusal = winReasonRejection({
       motivo: input.won_reason,
       settingsDoFunil: settings,
       idioma: ctx.idioma,
@@ -1601,7 +1601,7 @@ export async function moveLeadHandler(
   // This handler writes stages for ALL clients other than the board
   // (MCP `crm_move_lead_stage`, automation actions), and uses the same rule as
   // drag: a loss stage requires a reason, and the reason is saved in the same write.
-  const verdict = decideMotivoDaPerda({
+  const verdict = decideLossReason({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
     motivoAtual: (lead as { lost_reason?: string | null }).lost_reason ?? null,
@@ -1637,7 +1637,7 @@ export async function moveLeadHandler(
   if (updErr) {
     // Safety net (#917), same as the drag route: a database rejection for
     // missing loss reason becomes a business-rule rejection, never a 500.
-    const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
+    const recusa = databaseLossReasonRejection(updErr, ctx.idioma);
     if (recusa) {
       throw new ApiError(422, recusa.codigo, undefined, ctx.requestId, recusa.mensagem);
     }
@@ -1649,7 +1649,7 @@ export async function moveLeadHandler(
       "lead_stage_changed_concurrent",
       undefined,
       ctx.requestId,
-      traduzir("Lead was modified concurrently.", ctx.idioma ?? "en"),
+      translate("Lead was modified concurrently.", ctx.idioma ?? "en"),
     );
   }
 
@@ -1693,7 +1693,7 @@ export async function moveLeadHandler(
         // With no declared amount there is no monthly revenue: it never reaches the database (the
         // common path is a one-time-value win).
         if (recurringValue !== null) {
-          const outcome = await recorrenciaDoNegocio(finance, {
+          const outcome = await dealRecurrence(finance, {
             organizationId: lead.organization_id,
             leadId,
             pipelineId: lead.pipeline_id,
@@ -1711,7 +1711,7 @@ export async function moveLeadHandler(
           }
         }
       } else {
-        const outcome = await desativaRecorrenciaDoNegocio(finance, {
+        const outcome = await deactivateDealRecurrence(finance, {
           organizationId: lead.organization_id,
           leadId,
         });
@@ -1819,7 +1819,7 @@ export async function moveLeadHandler(
           agentId: h.actor_agent_id,
         }));
 
-      const verdict = ehCorrecaoDeMovimentoDaIa({
+      const verdict = isAiMoveCorrection({
         anteriores: previousValues,
         deEtapa: lead.stage_id,
         paraEtapa: input.to_stage_id,
@@ -1859,7 +1859,7 @@ export async function moveLeadHandler(
     // Fail LOW: the card has already moved; blocking would hold the deal hostage to the
     // timeline. But failing low means choosing not to block, not choosing not to
     // count — the lost trace becomes an event and an alert.
-    await registraFalhaDeAtividade(supabase, {
+    await recordActivityFailure(supabase, {
       organizationId: lead.organization_id,
       leadId,
       tipo: "stage_changed",
@@ -1907,7 +1907,7 @@ export async function moveLeadHandler(
     },
   });
 
-  return ocultarProvaMetaNaResposta(finalLead);
+  return hideMetaProofInResponse(finalLead);
 }
 
 
@@ -1956,7 +1956,7 @@ export async function retomarLeadHandler(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, selErr.message);
   }
   if (!origem || origem.organization_id !== ctx.organization_id) {
-    throw new ApiError(404, "not_found", undefined, ctx.requestId, traduzir("Lead not found.", idioma));
+    throw new ApiError(404, "not_found", undefined, ctx.requestId, translate("Lead not found.", idioma));
   }
   const origemTipada = origem as {
     id: string;
@@ -1986,7 +1986,7 @@ export async function retomarLeadHandler(
       "reabertura_lead_aberto",
       { use: "/api/v1/leads/{id}/move" },
       ctx.requestId,
-      traduzir(RECUSA_RETOMADA_LEAD_ABERTO, idioma),
+      translate(RESUME_OPEN_LEAD_REJECTION, idioma),
     );
   }
 
@@ -2008,7 +2008,7 @@ export async function retomarLeadHandler(
   if (jaErr) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, jaErr.message);
   }
-  if (jaRetomado) return ocultarProvaMetaNaResposta(jaRetomado as Record<string, unknown>);
+  if (jaRetomado) return hideMetaProofInResponse(jaRetomado as Record<string, unknown>);
 
   const { data: pipeline, error: pipelineError } = await supabase
     .from("crm_pipelines")
@@ -2048,7 +2048,7 @@ export async function retomarLeadHandler(
         "stage_pipeline_mismatch",
         undefined,
         ctx.requestId,
-        traduzir(RECUSA_RETOMADA_ETAPA_INDISPONIVEL, idioma),
+        translate(RESUME_STAGE_UNAVAILABLE_REJECTION, idioma),
       );
     }
     stage = data;
@@ -2070,13 +2070,13 @@ export async function retomarLeadHandler(
         "pipeline_without_initial_stage",
         undefined,
         ctx.requestId,
-        traduzir(RECUSA_RETOMADA_SEM_ETAPA, idioma),
+        translate(RESUME_NO_STAGE_REJECTION, idioma),
       );
     }
     stage = openStage;
   }
 
-  const fields = camposCopiadosNaRetomada(settings);
+  const fields = fieldsCopiedOnResume(settings);
   const copy = (field: string): boolean => (fields as readonly string[]).includes(field);
 
   const payload: CreateLeadInput & {
@@ -2148,7 +2148,7 @@ export async function retomarLeadHandler(
   // `createLeadHandler` path (which skips the file, #3433) was
   // never reached. The requirement returns on the next move, batch operation, or close,
   // where `camposComAnexo` is actually checked.
-  const fieldVerdict = validaCamposExigidos({
+  const fieldVerdict = validateRequiredFields({
     lead: { custom_fields: payload.custom_fields ?? {} },
     settingsDoFunil: settings,
     destino: { stageId: stage.id, desfecho: null },
@@ -2156,7 +2156,7 @@ export async function retomarLeadHandler(
     semAnexosAinda: true,
   });
   if (fieldVerdict.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, idioma);
+    const recusa = requiredFieldsRejection(fieldVerdict.faltando, idioma);
     throw new ApiError(
       422,
       recusa.codigo,

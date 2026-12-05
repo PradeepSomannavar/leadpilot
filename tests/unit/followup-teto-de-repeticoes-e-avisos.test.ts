@@ -7,7 +7,7 @@ import {
 } from "../../lib/followup/silence-sweep";
 import { triggerConfigSchema } from "../../lib/followup/api-schemas";
 import {
-  avisosDoGatilho,
+  triggerNotices,
   validateFlowForPublish,
   PUBLISH_WARNING_CODES,
 } from "../../lib/followup/validate-publish";
@@ -136,25 +136,25 @@ describe("trigger warnings in publication", () => {
     triggerConfigSchema.parse({ kind: "silence", params: { threshold_minutes: 180, ...params } });
 
   it("flow of raw silence yields the THREE warnings", () => {
-    const notices = avisosDoGatilho(silence({}));
+    const notices = triggerNotices(silence({}));
     expect(notices.map((a) => a.code).sort()).toEqual([...PUBLISH_WARNING_CODES].sort());
   });
 
   it("each filled knob silences its warning, and only your", () => {
-    expect(avisosDoGatilho(silence({ max_silence_minutes: 360 })).map((a) => a.code)).toEqual([
+    expect(triggerNotices(silence({ max_silence_minutes: 360 })).map((a) => a.code)).toEqual([
       "silencio_sem_limite_de_repeticoes",
       "silencio_alcanca_nao_atendido",
     ]);
     expect(
-      avisosDoGatilho(silence({ max_enrollments_por_contato: 3 })).map((a) => a.code),
+      triggerNotices(silence({ max_enrollments_por_contato: 3 })).map((a) => a.code),
     ).toEqual(["silencio_sem_teto", "silencio_alcanca_nao_atendido"]);
     expect(
-      avisosDoGatilho(silence({ exige_resposta_da_equipe: true })).map((a) => a.code),
+      triggerNotices(silence({ exige_resposta_da_equipe: true })).map((a) => a.code),
     ).toEqual(["silencio_sem_teto", "silencio_sem_limite_de_repeticoes"]);
   });
 
   it("with all three filled in, no warning", () => {
-    const notices = avisosDoGatilho(
+    const notices = triggerNotices(
       silence({
         max_silence_minutes: 360,
         max_enrollments_por_contato: 3,
@@ -165,9 +165,9 @@ describe("trigger warnings in publication", () => {
   });
 
   it("trigger that is NOT silent does not give any warning", () => {
-    expect(avisosDoGatilho(triggerConfigSchema.parse({ kind: "manual" }))).toEqual([]);
+    expect(triggerNotices(triggerConfigSchema.parse({ kind: "manual" }))).toEqual([]);
     expect(
-      avisosDoGatilho(
+      triggerNotices(
         triggerConfigSchema.parse({
           kind: "stage_change",
           params: { stage_id: "44444444-4444-4444-8444-444444444444" },
@@ -177,11 +177,11 @@ describe("trigger warnings in publication", () => {
   });
 
   it("missing trigger does not give warning (nothing to say about what is not known)", () => {
-    expect(avisosDoGatilho(undefined)).toEqual([]);
+    expect(triggerNotices(undefined)).toEqual([]);
   });
 
   it("every warning message tells you what to DO, not just that there is something wrong", () => {
-    for (const notice of avisosDoGatilho(silence({}))) {
+    for (const notice of triggerNotices(silence({}))) {
       expect(notice.message.length).toBeGreaterThan(80);
     }
   });

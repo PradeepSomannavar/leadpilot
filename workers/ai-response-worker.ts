@@ -26,7 +26,7 @@ import {
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import type { LlmKeySource } from "@/lib/agent-engine/edge/llm/credentials";
 import { computeCost } from "@/lib/ai/cost";
-import { silencioVigente } from "@/lib/inbox/comando-da-conversa";
+import { currentSilence } from "@/lib/inbox/comando-da-conversa";
 import { logInvocation } from "@/lib/ai/log-invocation";
 import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";
@@ -699,7 +699,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     if (age > WINDOW_24_H_MS) return skip("window_24h_expired");
   }
 
-  if (silencioVigente(c.bot_silenced_until, new Date()).vigente) {
+  if (currentSilence(c.bot_silenced_until, new Date()).vigente) {
     return skip("silenced_post_handoff");
   }
 

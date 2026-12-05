@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Clock, MagnifyingGlass, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
+import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
 import { statusCancelavel } from "@/lib/followup/vocabulario";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
@@ -80,8 +80,8 @@ function canCancel(row: FollowupQueueRow): boolean {
 function QueueStatusBadge({ status }: { status: string }) {
   const t = useT();
   return (
-    <Badge variant={tomDoStatus(status)} aria-label={`${t("status")}: ${rotuloDoStatus(status, t)}`}>
-      {rotuloDoStatus(status, t)}
+    <Badge variant={statusTone(status)} aria-label={`${t("status")}: ${statusLabel(status, t)}`}>
+      {statusLabel(status, t)}
     </Badge>
   );
 }
@@ -156,7 +156,7 @@ export function QueueTab({ canWrite }: Props) {
             <SelectItem value="all">{t("All statuses")}</SelectItem>
             {STATUS_OPTIONS.filter((s) => s !== "coletando" || activeFlows).map((s) => (
               <SelectItem key={s} value={s}>
-                {rotuloDoStatus(s, t)}
+                {statusLabel(s, t)}
               </SelectItem>
             ))}
           </SelectContent>

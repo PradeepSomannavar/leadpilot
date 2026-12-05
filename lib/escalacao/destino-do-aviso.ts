@@ -10,40 +10,40 @@ import {
 } from "@/lib/automation/destino-do-atribuir";
 
 
-export const MODOS_DO_DESTINO = ["fixo", "responsavel"] as const;
-export type ModoDoDestinoDoAviso = (typeof MODOS_DO_DESTINO)[number];
+export const DESTINATION_MODES = ["fixo", "responsavel"] as const;
+export type NoticeDestinationMode = (typeof DESTINATION_MODES)[number];
 
 
-export const CADEIA_DO_AVISO: readonly DestinationCandidate[] = [
+export const NOTICE_CHAIN: readonly DestinationCandidate[] = [
   "responsavel_da_conversa",
   "responsavel_do_negocio",
   "dono_da_carteira",
 ];
 
 
-export type EloDoAviso = DestinationCandidate | "numero_da_empresa";
+export type NoticeChainLink = DestinationCandidate | "numero_da_empresa";
 
 
-export type MotivoDoDescarteDoAviso = "ausente" | "id_invalido" | "sem_telefone" | "recusado";
+export type NoticeDiscardReason = "ausente" | "id_invalido" | "sem_telefone" | "recusado";
 
-export type DescarteDoAviso = { elo: EloDoAviso; motivo: MotivoDoDescarteDoAviso };
+export type NoticeDiscard = { elo: NoticeChainLink; motivo: NoticeDiscardReason };
 
-export type DestinoDoAviso = {
+export type NoticeDestination = {
 
   telefone: string | null;
 
-  origem: EloDoAviso | "sem_destino";
+  origem: NoticeChainLink | "sem_destino";
 
   user_id: string | null;
 
-  descartes: DescarteDoAviso[];
+  descartes: NoticeDiscard[];
 };
 
 
-export type ConfigDoDestinoDoAviso = Record<string, unknown> | null | undefined;
+export type NoticeDestinationConfig = Record<string, unknown> | null | undefined;
 
 
-export function modoDoDestinoDoAviso(config: ConfigDoDestinoDoAviso): ModoDoDestinoDoAviso {
+export function noticeDestinationMode(config: NoticeDestinationConfig): NoticeDestinationMode {
   if (!config || typeof config !== "object") return "fixo";
   return config.destino_modo === "responsavel" ? "responsavel" : "fixo";
 }
@@ -54,7 +54,7 @@ function text(value: unknown): string | null {
 }
 
 
-export function idsDaCadeiaDoAviso(input: {
+export function noticeChainIds(input: {
   conversa?: DestinationConversation;
   negocio?: DestinationDeal;
   contato?: DestinationContact;
@@ -77,15 +77,15 @@ export function idsDaCadeiaDoAviso(input: {
 }
 
 
-function withoutPhone(ids: readonly string[], whatsapps: WhatsappsDosMembros): Set<string> {
+function withoutPhone(ids: readonly string[], whatsapps: MemberWhatsAppNumbers): Set<string> {
   return new Set(ids.filter((id) => text(whatsapps.get(id)) === null));
 }
 
 
-export type WhatsappsDosMembros = ReadonlyMap<string, string | null | undefined>;
+export type MemberWhatsAppNumbers = ReadonlyMap<string, string | null | undefined>;
 
 
-function linkOfNotice(link: DestinationLink): EloDoAviso | null {
+function linkOfNotice(link: DestinationLink): NoticeChainLink | null {
   return link === "responsavel_da_conversa" || link === "responsavel_do_negocio" || link === "dono_da_carteira"
     ? link
     : null;
@@ -95,13 +95,13 @@ function linkOfNotice(link: DestinationLink): EloDoAviso | null {
 function discardsOfNotice(
   discards: readonly DescarteDaCadeia[],
   vetoedByPhone: Set<string>,
-  idsByLink: Map<EloDoAviso, string>,
-): DescarteDoAviso[] {
-  const output: DescarteDoAviso[] = [];
+  idsByLink: Map<NoticeChainLink, string>,
+): NoticeDiscard[] {
+  const output: NoticeDiscard[] = [];
   for (const d of discards) {
     const linkLocal = linkOfNotice(d.elo);
     if (!linkLocal) continue;
-    const reason: MotivoDoDescarteDoAviso =
+    const reason: NoticeDiscardReason =
       d.motivo === "recusado" && vetoedByPhone.has(idsByLink.get(linkLocal) ?? "")
         ? "sem_telefone"
         : d.motivo;
@@ -111,27 +111,27 @@ function discardsOfNotice(
 }
 
 
-export function resolverDestinoDoAviso(inputLocal: {
-  config: ConfigDoDestinoDoAviso;
+export function resolveNoticeDestination(inputLocal: {
+  config: NoticeDestinationConfig;
   conversa?: DestinationConversation;
   negocio?: DestinationDeal;
   contato?: DestinationContact;
-  whatsapps: WhatsappsDosMembros;
-}): DestinoDoAviso {
+  whatsapps: MemberWhatsAppNumbers;
+}): NoticeDestination {
   const fromConfig = (inputLocal.config ?? null) as Record<string, unknown> | null;
   const numberFromCompany = text(fromConfig?.telefone_destino);
 
 
 
-  if (modoDoDestinoDoAviso(fromConfig) === "fixo") {
+  if (noticeDestinationMode(fromConfig) === "fixo") {
     return numberFromCompany
       ? { telefone: numberFromCompany, origem: "numero_da_empresa", user_id: null, descartes: [] }
       : { telefone: null, origem: "sem_destino", user_id: null, descartes: [] };
   }
 
-  const ids = idsDaCadeiaDoAviso(inputLocal);
+  const ids = noticeChainIds(inputLocal);
   const vetoed = withoutPhone(ids, inputLocal.whatsapps);
-  const idsByLinkLocal = new Map<EloDoAviso, string>();
+  const idsByLinkLocal = new Map<NoticeChainLink, string>();
   const fromConversationLocal = inputLocal.conversa as { assigned_to_user_id?: unknown; assignee_kind?: unknown } | null | undefined;
   const ofDealLocal = inputLocal.negocio as { owner_user_id?: unknown; owner_kind?: unknown } | null | undefined;
   const ofContactLocal = inputLocal.contato as { carteira_user_id?: unknown } | null | undefined;
@@ -150,7 +150,7 @@ export function resolverDestinoDoAviso(inputLocal: {
   const chain = resolveAssignmentDestination(
     inputLocal.negocio,
     inputLocal.contato,
-    { modo: "destino", destinos: CADEIA_DO_AVISO },
+    { modo: "destino", destinos: NOTICE_CHAIN },
     [...vetoed],
     inputLocal.conversa,
   );
@@ -160,7 +160,7 @@ export function resolverDestinoDoAviso(inputLocal: {
   if (chain.user_id) {
     return {
       telefone: text(inputLocal.whatsapps.get(chain.user_id)) ?? null,
-      origem: chain.motivo as EloDoAviso,
+      origem: chain.motivo as NoticeChainLink,
       user_id: chain.user_id,
       descartes: discardsLocal,
     };

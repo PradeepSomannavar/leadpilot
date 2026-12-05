@@ -3,30 +3,30 @@ import { env } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { origemDoDreno } from '@/lib/event-log/origem-do-dreno';
 import { createChannelPacing } from '@/lib/agent-engine/pacing/ledger-supabase';
-import { createSupabaseAvisoDb } from './aviso-ao-suporte';
-import { criarTransporteDoAviso } from './aviso-ao-suporte.handler';
+import { createSupabaseNoticeDb } from './aviso-ao-suporte';
+import { createNoticeTransport } from './aviso-ao-suporte.handler';
 import {
-  aplicaAvisoHandoff, criarPersistenciaAvisoHandoff, EVENTO_AVISO_HANDOFF,
-  HANDLER_AVISO_HANDOFF,
+  applyHandoffNotice, createHandoffNoticePersistence, HANDOFF_NOTICE_EVENT,
+  HANDOFF_NOTICE_HANDLER,
 } from './aviso-de-handoff';
 
-export const avisoDeHandoffHandler: EventHandler = {
-  key: HANDLER_AVISO_HANDOFF,
-  events: [EVENTO_AVISO_HANDOFF],
+export const handoffNoticeHandler: EventHandler = {
+  key: HANDOFF_NOTICE_HANDLER,
+  events: [HANDOFF_NOTICE_EVENT],
   naOrgParada: 'pula',
   async handle(row) {
     try {
       const admin = createAdminClient();
-      return await aplicaAvisoHandoff({
-        ...criarPersistenciaAvisoHandoff(admin),
-        db: createSupabaseAvisoDb(admin),
-        transporte: await criarTransporteDoAviso(admin),
+      return await applyHandoffNotice({
+        ...createHandoffNoticePersistence(admin),
+        db: createSupabaseNoticeDb(admin),
+        transporte: await createNoticeTransport(admin),
         pacing: await createChannelPacing(admin),
         clock: () => new Date(), urlPublica: env.NEXT_PUBLIC_APP_URL, origemDoDreno,
       }, row);
     } catch {
 
-      return { consumer_key: HANDLER_AVISO_HANDOFF, status: 'error', detail: 'aviso_handoff_falha_persistencia' };
+      return { consumer_key: HANDOFF_NOTICE_HANDLER, status: 'error', detail: 'aviso_handoff_falha_persistencia' };
     }
   },
 };

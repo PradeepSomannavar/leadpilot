@@ -12,7 +12,7 @@ import {
 } from "@/lib/campanhas/schemas";
 import { platformCode, failurePhrase } from "@/lib/channels/erro-da-plataforma";
 import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());

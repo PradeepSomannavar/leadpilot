@@ -6,7 +6,7 @@ import {
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 
-export interface HorarioDaEspera {
+export interface WaitSchedule {
   /** `HH:MM` local. */
   start: string;
 
@@ -16,8 +16,8 @@ export interface HorarioDaEspera {
 }
 
 
-export function janelaDaEspera(
-  time: HorarioDaEspera | undefined,
+export function waitWindow(
+  time: WaitSchedule | undefined,
   timeZone: string | null | undefined,
 ): CustomerServiceWindow | null {
   if (!time) return null;
@@ -34,13 +34,13 @@ export function janelaDaEspera(
 }
 
 
-export function primeiroInstanteNoHorario(instant: Date, window: CustomerServiceWindow | null): Date {
+export function firstInstantInSchedule(instant: Date, window: CustomerServiceWindow | null): Date {
   if (window === null) return instant;
   const missing = msUntilWindowOpens(window, instant);
   return missing === null ? instant : new Date(instant.getTime() + missing);
 }
 
 
-export function horarioDaEsperaValido(timeLocal: HorarioDaEspera): boolean {
-  return janelaDaEspera(timeLocal, "UTC") !== null;
+export function isWaitScheduleValid(timeLocal: WaitSchedule): boolean {
+  return waitWindow(timeLocal, "UTC") !== null;
 }

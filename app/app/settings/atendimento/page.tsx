@@ -24,8 +24,8 @@ import {
   satisfactionSummary,
   type SatisfactionSummary,
 } from "@/lib/atendimento/satisfacao";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -90,9 +90,9 @@ export default async function AtendimentoSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Conversation distribution", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={translate("Conversation distribution", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Who receives each new client, and what each agent sees. The two decisions go together: distributing without restricting leaves everyone seeing their colleague's portfolio; restricting without distributing leaves everyone's pipeline empty.",
             idioma,
           )}
@@ -101,7 +101,7 @@ export default async function AtendimentoSettingsPage() {
 
       <AtendimentoForm
         initial={{ ...routing, visibility_mode: settings.visibility_mode ?? DEFAULT_VISIBILITY_MODE }}
-        setoresLigado={await moduloLigado(admin, "setores")}
+        setoresLigado={await isModuleEnabled(admin, "setores")}
       />
       <ChannelRoutingForm initial={channels} />
       <AssinaturaForm initial={assinaturaInicial} />

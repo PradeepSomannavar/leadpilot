@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { gravarSeAusente } from "./config";
+import { saveIfAbsent } from "./config";
 
 beforeEach(() => {
   h.linhas.clear();
@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe("gravarSeAusente", () => {
   it("first write: encrypted, no plaintext, returns value", async () => {
-    expect(await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true })).toBe("valor-um");
+    expect(await saveIfAbsent("SEGREDO_X", "valor-um", { ehSegredo: true })).toBe("valor-um");
     const [{ linha: row, opcoes: options }] = h.upserts as [{ linha: Record<string, unknown>; opcoes: unknown }];
     expect(options).toEqual({ onConflict: "chave", ignoreDuplicates: true });
     expect(row).toMatchObject({ chave: "SEGREDO_X", eh_segredo: true, semeado_do_env: false });
@@ -61,13 +61,13 @@ describe("gravarSeAusente", () => {
   });
 
   it("second write does not overwrite: returns first stored value", async () => {
-    await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true });
-    expect(await gravarSeAusente("SEGREDO_X", "valor-dois", { ehSegredo: true })).toBe("valor-um");
+    await saveIfAbsent("SEGREDO_X", "valor-um", { ehSegredo: true });
+    expect(await saveIfAbsent("SEGREDO_X", "valor-dois", { ehSegredo: true })).toBe("valor-um");
   });
 
   it("without encryption key nothing is stored", async () => {
     h.semCifra = true;
-    expect(await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true })).toBeNull();
+    expect(await saveIfAbsent("SEGREDO_X", "valor-um", { ehSegredo: true })).toBeNull();
     expect(h.upserts).toEqual([]);
   });
 });

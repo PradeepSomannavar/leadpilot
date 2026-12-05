@@ -1,16 +1,16 @@
 
 
 
-export const STATUS_DA_ENTREGA_DE_AVISO = [
+export const NOTICE_DELIVERY_STATUSES = [
   "pendente",
   "enviado",
   "falhou",
   "cancelado",
 ] as const;
-export type StatusDaEntregaDeAviso = (typeof STATUS_DA_ENTREGA_DE_AVISO)[number];
+export type NoticeDeliveryStatus = (typeof NOTICE_DELIVERY_STATUSES)[number];
 
 
-export const ERROS_DA_ENTREGA_DE_AVISO = [
+export const NOTICE_DELIVERY_ERRORS = [
   "canal_desconectado",
   "canal_arquivado",
   "canal_nao_aceita_aviso_livre",
@@ -27,10 +27,10 @@ export const ERROS_DA_ENTREGA_DE_AVISO = [
   "falha_no_envio",
   "indeterminado",
 ] as const;
-export type ErroDaEntregaDeAviso = (typeof ERROS_DA_ENTREGA_DE_AVISO)[number];
+export type NoticeDeliveryError = (typeof NOTICE_DELIVERY_ERRORS)[number];
 
 
-export const FRASE_DO_ERRO_DO_AVISO = {
+export const NOTICE_ERROR_PHRASE = {
   canal_desconectado: "The WhatsApp connection chosen for alerts is down.",
   canal_arquivado: "The WhatsApp connection chosen for alerts was removed.",
   canal_nao_aceita_aviso_livre:
@@ -51,4 +51,4 @@ export const FRASE_DO_ERRO_DO_AVISO = {
   expirou: "The alert went more than 24 hours without being able to go out and was closed.",
   falha_no_envio: "WhatsApp rejected sending the alert.",
   indeterminado: "The alert didn't go out and the cause couldn't be identified.",
-} as const satisfies Record<ErroDaEntregaDeAviso, string>;
+} as const satisfies Record<NoticeDeliveryError, string>;

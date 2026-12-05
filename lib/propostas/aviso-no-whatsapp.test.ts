@@ -1,7 +1,7 @@
 // lib/propostas/aviso-no-whatsapp.test.ts
 import { describe, expect, it, vi } from "vitest";
 
-import type { MundoDoAviso } from "@/lib/escalacao/membros-do-aviso";
+import type { NoticeContextData } from "@/lib/escalacao/membros-do-aviso";
 
 import { aplicaAvisoDeProposta, montarAvisoDeProposta, type AvisoDePropostaDeps } from "./aviso-no-whatsapp";
 
@@ -35,7 +35,7 @@ function deps(over: Partial<{
   enviaFalha: boolean;
   /** Os números (só dígitos) que são conexão ATIVA da organização. */
   conectados: string[];
-  mundo: MundoDoAviso;
+  mundo: NoticeContextData;
 }> = {}) {
   const sends = vi.fn(async () => {
     if (over.enviaFalha) throw new Error("recusado");
@@ -60,7 +60,7 @@ function deps(over: Partial<{
       carregaCanal: async () =>
         (over.canal === undefined ? { id: "canal-1", status: "WORKING", archived_at: null, aceitaMensagemLivre: true } : over.canal) as never,
       destinoEhDaPropriaOrganizacao: destinationIsOfOwnOrganization,
-      ...(over.mundo ? { carregaMundoDoAviso: async () => over.mundo as MundoDoAviso } : {}),
+      ...(over.mundo ? { carregaMundoDoAviso: async () => over.mundo as NoticeContextData } : {}),
       registraJidDoAviso: async () => undefined,
       marcaDaOrganizacao: async () => ({ nome: "Acme", idioma: "en" as const }),
     },

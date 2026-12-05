@@ -12,7 +12,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import type { Actor } from "@/lib/api/handlers/types";
 import { requireRole } from "@/lib/auth/require-role";
 import { extractBearer, validateBearerToken, ensureRole, ensureScope, McpAuthError } from "@/lib/mcp/auth";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
   contactCreateSchemaDoPais,
@@ -20,7 +20,7 @@ import {
   validateRequest,
   type ContactCreate,
 } from "@/lib/schemas";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const auth = await resolveContactsAuth(req, requestId);
   if (!auth.ok) return auth.response;
   const { organizationId, actor, supabase, idioma } = auth;
-  const t = (text: string) => traduzir(text, idioma ?? "en");
+  const t = (text: string) => translate(text, idioma ?? "en");
 
   const url = new URL(req.url);
   const qsParsed = contactListQuerySchema.safeParse({
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The data subject's document is validated using the organization's COUNTRY rules (issue
   // #1033):
-  const profile = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  const profile = await organizationProfile(supabase, activeOrg.orgId);
 
   let input;
   try {

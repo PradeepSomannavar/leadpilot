@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followup";
-import { cancelaRetorno, listaRetornos, situacaoDoRetorno } from "@/lib/followup/retorno";
+import { cancelCallback, listCallbacks, callbackStatus } from "@/lib/followup/retorno";
 import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -134,7 +134,7 @@ describe("cancel the return — the human decides and the agent finds out", () =
     const alive = await db.buscaRetornoVivo(ORG, CONTACT);
     expect(alive).not.toBeNull();
 
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       db,
       { agora: new Date("2026-08-05T09:00:00Z") },
       { orgId: ORG, retornoId: alive!.id },
@@ -150,11 +150,11 @@ describe("cancel the return — the human decides and the agent finds out", () =
     expect(enabled).toBe("false");
     expect(cancelledAt).not.toBe("");
     expect(motivo).toBe("desmarcado por uma pessoa da equipe");
-    expect(situacaoDoRetorno({ enabled: false, cancelled_at: cancelledAt! })).toBe("cancelado");
+    expect(callbackStatus({ enabled: false, cancelled_at: cancelledAt! })).toBe("cancelado");
   });
 
   it("agent, when listing, sees 'cancelled' with reason — not 'fired'", async () => {
-    const returns = await listaRetornos(criaRetornoDbPg(pool), {
+    const returns = await listCallbacks(criaRetornoDbPg(pool), {
       orgId: ORG,
       contactId: CONTACT,
     });
@@ -170,7 +170,7 @@ describe("cancel the return — the human decides and the agent finds out", () =
     ) as Array<{ id: string }>;
     const id = rows[0]!.id;
 
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       db,
       { agora: new Date("2026-08-05T10:00:00Z") },
       { orgId: ORG, retornoId: id },
@@ -196,7 +196,7 @@ describe("the organization is in the query, not just the caller", () => {
 
     expect(await db.buscaRetornoVivo(ORG, CONTACT)).not.toBeNull();
     expect(await db.buscaRetornoVivo(ORG_B, CONTACT)).toBeNull();
-    expect(await listaRetornos(db, { orgId: ORG_B, contactId: CONTACT })).toEqual([]);
+    expect(await listCallbacks(db, { orgId: ORG_B, contactId: CONTACT })).toEqual([]);
   });
 });
 

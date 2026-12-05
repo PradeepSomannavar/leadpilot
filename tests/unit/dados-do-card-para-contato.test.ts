@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { dadosDoCardParaContato } from "@/lib/leads/dados-do-card-para-contato";
+import { cardDataForContact } from "@/lib/leads/dados-do-card-para-contato";
 it("aproveita somente identificadores rotulados, sem inferir endereço ou documento", () => {
-  const result = dadosDoCardParaContato({
+  const result = cardDataForContact({
     custom_fields: {},
     description:
       "CPF: 12345678900\nRua: 123\nEmail: pessoa@example.invalid\nWhatsApp: +5511999999999",
@@ -19,9 +19,9 @@ it("não escolhe entre telefones ambíguos e respeita campo explícito", () => {
     description: "Telefone: +5511999999999\nTelefone 2: +5511888888888",
     tags: [],
   };
-  expect(dadosDoCardParaContato(card).phone_number).toBeUndefined();
+  expect(cardDataForContact(card).phone_number).toBeUndefined();
   expect(
-    dadosDoCardParaContato({ ...card, custom_fields: { phone_number: "+5511777777777" } })
+    cardDataForContact({ ...card, custom_fields: { phone_number: "+5511777777777" } })
       .phone_number,
   ).toBe("+5511777777777");
 });

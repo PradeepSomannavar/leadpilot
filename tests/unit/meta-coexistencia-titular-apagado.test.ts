@@ -11,11 +11,11 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
   findContactByPhoneWithAnonymization: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => false,
-  registrarMensagemIgnorada: async () => undefined,
+  isInternalNoticeNumber: async () => false,
+  recordIgnoredMessage: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: async () => true }));
+vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";

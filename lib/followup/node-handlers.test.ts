@@ -4,12 +4,12 @@ import {
   BACKOFF_MS,
   actionTurnCompleted,
   occupancyEventCount,
-  pisoDoInboundDaEspera,
+  waitInboundFloor,
   processNode,
-  rechecksOciososDaAcao,
+  idleActionRechecks,
   resolveWaitPhase,
   selectEdge,
-  turnoDaAcaoDescartado,
+  wasActionTurnDiscarded,
   type EnrollmentRow,
   type LeadFacts,
 } from "./node-handlers";
@@ -165,11 +165,11 @@ describe("pisoDoInboundDaEspera", () => {
   };
 
   it("anchors wait start rather than wake updated_at", () => {
-    expect(pisoDoInboundDaEspera(inValue, [wait], "2026-09-20T19:18:00.000Z")).toBe(park);
+    expect(waitInboundFloor(inValue, [wait], "2026-09-20T19:18:00.000Z")).toBe(park);
   });
 
   it("absent wait_started uses fallback", () => {
-    expect(pisoDoInboundDaEspera(inValue, [], "2026-09-20T19:18:00.000Z")).toBe("2026-09-20T19:18:00.000Z");
+    expect(waitInboundFloor(inValue, [], "2026-09-20T19:18:00.000Z")).toBe("2026-09-20T19:18:00.000Z");
   });
 });
 
@@ -1154,22 +1154,22 @@ describe("suspension-discarded turns (migration 0501)", () => {
 
   it("latest unreplaced discarded turn requests a new turn", () => {
     const eventsLocal = [ev("turn_enqueued"), ev("action_recheck"), ev("turn_discarded")];
-    expect(turnoDaAcaoDescartado(eventsLocal, "a1")).toBe(true);
+    expect(wasActionTurnDiscarded(eventsLocal, "a1")).toBe(true);
   });
 
   it("after new turn, node visit waits for it", () => {
     const eventsLocal2 = [ev("turn_enqueued"), ev("turn_discarded"), ev("turn_enqueued"), ev("action_recheck")];
-    expect(turnoDaAcaoDescartado(eventsLocal2, "a1")).toBe(false);
+    expect(wasActionTurnDiscarded(eventsLocal2, "a1")).toBe(false);
   });
 
   it("discard from another visit does not count", () => {
     const eventsLocal3 = [ev("turn_discarded"), ev("node_advanced", "w1"), ev("turn_enqueued")];
-    expect(turnoDaAcaoDescartado(eventsLocal3, "a1")).toBe(false);
+    expect(wasActionTurnDiscarded(eventsLocal3, "a1")).toBe(false);
   });
 
   it("discard resets dead-man budget for the new turn", () => {
     const before = [ev("turn_enqueued"), ...Array.from({ length: 13 }, () => ev("action_recheck"))];
-    expect(rechecksOciososDaAcao(before, "a1")).toBe(14);
-    expect(rechecksOciososDaAcao([...before, ev("turn_discarded"), ev("turn_enqueued")], "a1")).toBe(1);
+    expect(idleActionRechecks(before, "a1")).toBe(14);
+    expect(idleActionRechecks([...before, ev("turn_discarded"), ev("turn_enqueued")], "a1")).toBe(1);
   });
 });

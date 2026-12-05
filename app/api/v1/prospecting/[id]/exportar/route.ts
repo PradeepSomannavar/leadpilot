@@ -9,7 +9,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { idiomaDaOrganizacao } from "@/lib/prospecting/idioma";
 import {
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const idioma: Idioma = actor === "todas" ? await idiomaDaOrganizacao(db, org) : "en";
   const csv = csvDaLista(exportedRows, {
     comSituacao: actor === "todas",
-    rotuloDaSituacao: (s) => traduzir(s, idioma),
+    rotuloDaSituacao: (s) => translate(s, idioma),
   });
 
   return withRequestId(

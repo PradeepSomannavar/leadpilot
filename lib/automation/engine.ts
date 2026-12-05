@@ -20,7 +20,7 @@ import {
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
 import { readSendChoice } from "@/lib/agenda/escolha-no-envio";
-import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 
@@ -81,7 +81,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
           .maybeSingle()
       : { data: null };
     if (lead) {
-      context.lead = ocultarProvaMetaNaResposta(lead as Record<string, unknown>);
+      context.lead = hideMetaProofInResponse(lead as Record<string, unknown>);
       if (lead.contact_id) {
         const { data: contact } = await admin
           .from("contacts")
@@ -145,7 +145,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (lead) context.lead = ocultarProvaMetaNaResposta(lead as Record<string, unknown>);
+      if (lead) context.lead = hideMetaProofInResponse(lead as Record<string, unknown>);
     }
   }
   return context;

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
+import { translate } from "@/lib/i18n/dicionario";
+import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 import { aderecosDoAviso } from "@/lib/notifications/marca-do-aviso";
 import { conteudoNaTelaBloqueadaWriteSchema, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
 import { emitNotification } from "./emit";
@@ -43,9 +43,9 @@ async function contentOfTray(): Promise<ConteudoNaTelaBloqueada> {
 export function entregarAviso(input: EntregarAvisoInput): void {
   // Mesmo padrão de showApiError: a chave do dicionário é o PT; sem `t()` o
   // toast da esquina fica em português mesmo com idioma=es (e as chaves de CRM …
-  const idioma = idiomaAtual();
-  const title = traduzir(input.title, idioma);
-  const body = input.corpoDoCliente ? input.body : traduzir(input.body, idioma);
+  const idioma = currentLanguage();
+  const title = translate(input.title, idioma);
+  const body = input.corpoDoCliente ? input.body : translate(input.body, idioma);
   const href = input.href;
 
   if (canalLigado(input.category, "in_app")) {
@@ -55,7 +55,7 @@ export function entregarAviso(input: EntregarAvisoInput): void {
       description: body,
       action: href
         ? {
-            label: traduzir("Open conversation", idioma),
+            label: translate("Open conversation", idioma),
             onClick: () => {
               window.location.assign(href);
             },
@@ -76,10 +76,10 @@ export function entregarAviso(input: EntregarAvisoInput): void {
       );
       emitNotification({
         kind: input.kind,
-        title: traduzir(bandeja.title, idioma),
+        title: translate(bandeja.title, idioma),
         body: input.corpoDoCliente && content === "nome_e_previa"
           ? bandeja.body
-          : traduzir(bandeja.body, idioma),
+          : translate(bandeja.body, idioma),
         tag: input.tag,
         href: input.href,
         icon: bandeja.icon,

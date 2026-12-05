@@ -22,7 +22,7 @@ import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => true),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));

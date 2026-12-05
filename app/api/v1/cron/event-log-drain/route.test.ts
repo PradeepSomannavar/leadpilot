@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 const { drenar } = vi.hoisted(() => ({ drenar: vi.fn() }));
 
 vi.mock("@/lib/event-log/trava-do-dreno", () => ({
-  drenarSozinho: (...args: unknown[]) => drenar(...args),
+  drainExclusively: (...args: unknown[]) => drenar(...args),
 }));
 vi.mock("@/lib/event-log/register-handlers", () => ({ ensureHandlersRegistered: () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ fake: "admin" }) }));

@@ -30,13 +30,13 @@ import {
 } from "@/lib/contacts/diagnostico-do-contato";
 import {
   EXEMPLO_DE_LINK,
-  lerLinks,
-  linksParaExibir,
-  tiposInvalidos,
+  readLinks,
+  linksToDisplay,
+  invalidTypes,
   TIPOS_DE_LINK,
-  TAMANHO_MAXIMO_DO_LINK,
-  type LinksDoContato,
-  type TipoDeLink,
+  MAX_LINK_LENGTH,
+  type ContactLinks,
+  type LinkType,
 } from "@/lib/leads/links-de-contato";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -50,7 +50,7 @@ export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, us
   const t = useT();
   const localeOfData = useLocaleDeData();
   const diagnosis = readDiagnostic(contact.custom_fields);
-  const links = linksParaExibir(contact.custom_fields);
+  const links = linksToDisplay(contact.custom_fields);
   const ofAi = writtenByAI(diagnosis);
 
   const header = (
@@ -124,12 +124,12 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
     diagnosticTexts(readDiagnostic(contactLocal.custom_fields)),
   );
   const [texts, setTexts] = useState<DiagnosticTexts>(initial);
-  const [linksInitials] = useState<LinksDoContato>(() => lerLinks(contactLocal.custom_fields));
-  const [links, setLinks] = useState<LinksDoContato>(linksInitials);
+  const [linksInitials] = useState<ContactLinks>(() => readLinks(contactLocal.custom_fields));
+  const [links, setLinks] = useState<ContactLinks>(linksInitials);
   const [attemptedSave, setAttemptedSave] = useState(false);
   const [rereading, setRereading] = useState(false);
   const busy = rereading || update.isPending;
-  const linksInvalidItems = new Set<TipoDeLink>(tiposInvalidos(links));
+  const linksInvalidItems = new Set<LinkType>(invalidTypes(links));
   const cnpjRejected = invalidCnpj(texts.cnpj);
 
   function set(field: TextField, valueLocal2: string) {
@@ -255,7 +255,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
                   id={`diag-link-${typeLocal.id}`}
                   value={links[typeLocal.id] ?? ""}
                   onChange={(e) => setLinks((currentLocal) => ({ ...currentLocal, [typeLocal.id]: e.target.value }))}
-                  maxLength={TAMANHO_MAXIMO_DO_LINK}
+                  maxLength={MAX_LINK_LENGTH}
                   placeholder={EXEMPLO_DE_LINK}
                   aria-invalid={errorLocal || undefined}
                 />

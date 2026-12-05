@@ -1,6 +1,6 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
-import { aplicarTextoNosFollowups, textoDoPayloadInbound } from "@/lib/followup/aplicar-inbound";
+import { applyTextToFollowups, inboundPayloadText } from "@/lib/followup/aplicar-inbound";
 import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,10 +28,10 @@ export const followupReactivityHandler: EventHandler = {
       if (row.event_type === "message.received") {
         const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
         if (contactId) {
-          await aplicarTextoNosFollowups(admin, {
+          await applyTextToFollowups(admin, {
             organizationId: row.organization_id,
             contactId,
-            texto: textoDoPayloadInbound(row.payload) || null,
+            texto: inboundPayloadText(row.payload) || null,
           });
         }
       }

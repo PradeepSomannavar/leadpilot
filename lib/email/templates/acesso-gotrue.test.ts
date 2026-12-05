@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { PUBLIC_PATHS } from "@/lib/auth/public-paths";
 import type { OutputBranding } from "@/lib/branding/saida";
 import {
-  MODELOS_DE_ACESSO,
-  assuntoDoModelo,
-  montarTemplateDeAcesso,
+  ACCESS_TEMPLATES,
+  templateSubject,
+  buildAccessTemplate,
 } from "@/lib/email/templates/acesso-gotrue";
 
 const BRAND: OutputBranding = {
@@ -17,9 +17,9 @@ const BRAND: OutputBranding = {
 };
 
 describe("GoTrue access templates", () => {
-  for (const template of MODELOS_DE_ACESSO) {
+  for (const template of ACCESS_TEMPLATES) {
     describe(template, () => {
-      const html = montarTemplateDeAcesso(template, BRAND);
+      const html = buildAccessTemplate(template, BRAND);
 
       it("Links through token_hash without depending on cookies", () => {
         expect(html).toContain("{{ .TokenHash }}");
@@ -41,19 +41,19 @@ describe("GoTrue access templates", () => {
       });
 
       it("The subject includes branding instead of default GoTrue English", () => {
-        expect(assuntoDoModelo(template, BRAND)).toContain(BRAND.nome);
+        expect(templateSubject(template, BRAND)).toContain(BRAND.nome);
       });
     });
   }
 
   it("Without a configured logo, nothing is rendered in its place", () => {
-    const html = montarTemplateDeAcesso("confirmation", { ...BRAND, logoUrl: null });
+    const html = buildAccessTemplate("confirmation", { ...BRAND, logoUrl: null });
     expect(html).not.toContain("<img");
   });
 
   it("The template route is PUBLIC so GoTrue does not receive a login screen", () => {
     const publicValue = (p: string) => PUBLIC_PATHS.some((re) => re.test(p));
-    for (const templateLocal of MODELOS_DE_ACESSO) {
+    for (const templateLocal of ACCESS_TEMPLATES) {
       expect(publicValue(`/email-templates/${templateLocal}`)).toBe(true);
     }
     expect(publicValue("/email-templates/qualquer-outra")).toBe(false);

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ ligado: vi.fn(async () => true) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: h.ligado }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: h.ligado }));
 
 import { readSignupView, initialSelectorPlan, plansInLinkCurrency, type SignupPlan } from "./cadastro";
 

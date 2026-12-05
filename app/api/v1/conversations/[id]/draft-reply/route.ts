@@ -11,13 +11,13 @@ import { failureReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 import { logger } from "@/lib/logger";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ id: string }> };
 async function loadContext(ctx: RouteContext, requestId: string) {
   const auth = await requireRole("agent", { requestId, resource: "conversations" });
   if (!auth.ok) return { response: auth.response } as const;
-  const t = (text: string) => traduzir(text, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
   const { id } = await ctx.params;
   const db = await createClient();
   const { data: conversation } = await db

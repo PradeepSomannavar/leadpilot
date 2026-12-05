@@ -3,7 +3,7 @@ import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
 import { renderOptions } from "@/lib/automation/opcoes-do-render";
 import { hourInTimeZone } from "@/lib/campanhas/relogio";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
-import { formatarValorComModificadorDeData } from "@/lib/i18n/data-na-mensagem";
+import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
 import { MODIFICADOR_DA_VARIAVEL } from "@/lib/texto/modificador-da-variavel";
 import { RESERVA_DA_VARIAVEL } from "@/lib/texto/reserva-da-variavel";
 
@@ -219,7 +219,7 @@ function withModifier(
   contextLocal3: ContextoDeVariaveis,
 ): string {
   if (modifierLocal === undefined) return valueLocal2;
-  return formatarValorComModificadorDeData(valueLocal2, modifierLocal, renderOptions(contextLocal3));
+  return formatValueWithDateModifier(valueLocal2, modifierLocal, renderOptions(contextLocal3));
 }
 
 function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, optionsLocal4: OpcoesDaResolucao): Read {

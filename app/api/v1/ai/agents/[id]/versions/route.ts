@@ -12,8 +12,8 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId } = authz;
 
   const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .maybeSingle();
 
     // ⚠️ FAIL CLOSED: `credential_id: null` means "use the installation key".
-    if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
+    if (v.credential_id === null && readEnvironment().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
         `This installation has no ${v.provider} key in its environment. Add a key in AI › Credentials or choose another AI company.`,

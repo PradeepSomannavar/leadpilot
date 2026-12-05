@@ -1,5 +1,5 @@
-import type { ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
-import { marcadoresEscolhidos } from "@/lib/inbox/marcador-da-conversa";
+import type { LabelMode } from "@/lib/inbox/marcador-da-conversa";
+import { selectedMarkers } from "@/lib/inbox/marcador-da-conversa";
 
 export const CSV_COLUMNS = [
   "name",
@@ -89,7 +89,7 @@ export function fileName(format: ExportFormat, today: Date = new Date()): string
 export interface ViewFilters {
   search?: string;
   tags?: readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   source?: string;
   pessoais?: boolean;
   order_by?: string;
@@ -103,7 +103,7 @@ export function exportQuery(
   const qs = new URLSearchParams();
   qs.set("formato", formatLocal);
   if (filters.search) qs.set("search", filters.search);
-  for (const marker of marcadoresEscolhidos(filters.tags ?? [])) qs.append("tag", marker);
+  for (const marker of selectedMarkers(filters.tags ?? [])) qs.append("tag", marker);
   if (filters.tagMode === "ou") qs.set("modo", "ou");
   if (filters.source) qs.set("source", filters.source);
   if (filters.pessoais) qs.set("pessoais", "true");

@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { windowState } from "@/lib/channels/janela";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   const body = bodySchema.safeParse(await req.json().catch(() => ({})));

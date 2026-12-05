@@ -18,7 +18,7 @@ import {
   reasonToWrite,
   synchronizeConnectionHealth,
 } from "@/lib/channels/health";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { isE2ESessionName } from "@/lib/channels/sessoes-e2e";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +49,7 @@ async function organizationLanguage(
   organizationId: string,
 ): Promise<Idioma> {
   const { data } = await admin.from("organizations").select("locale").eq("id", organizationId).maybeSingle();
-  return normalizarIdioma((data as { locale?: string | null } | null)?.locale);
+  return normalizeLanguage((data as { locale?: string | null } | null)?.locale);
 }
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

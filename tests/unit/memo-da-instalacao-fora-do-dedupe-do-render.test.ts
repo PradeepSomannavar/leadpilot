@@ -5,8 +5,8 @@ import {
   installationCustomCss,
   invalidateInstallationCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { esquecerComportamento, invalidarComportamento } from "@/lib/instalacao/comportamento";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { forgetBehavior, invalidateBehavior } from "@/lib/instalacao/comportamento";
 import {
   forgetSignupMode,
   invalidateSignupMode,
@@ -115,8 +115,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_settings",
     antes: { promessa_semantica: false },
     depois: { promessa_semantica: true },
-    ler: async () => (await carregarComportamentoDaInstalacao()).promessa_semantica,
-    invalidar: invalidarComportamento,
+    ler: async () => (await loadInstallationBehavior()).promessa_semantica,
+    invalidar: invalidateBehavior,
     esperado: true,
   },
   {
@@ -154,7 +154,7 @@ beforeEach(() => {
   render = null;
   vi.stubGlobal("fetch", fetchHowNext);
   for (const memo of MEMOS) memo.invalidar();
-  esquecerComportamento();
+  forgetBehavior();
   forgetSignupMode();
 });
 

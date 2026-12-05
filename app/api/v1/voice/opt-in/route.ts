@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "org_voice_calls" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBodySchema.safeParse(await req.json().catch(() => null));

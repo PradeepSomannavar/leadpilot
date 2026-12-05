@@ -1,7 +1,7 @@
 
 
 import { IDIOMA_PADRAO, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { idiomaVisivelPorCodigo } from "@/lib/i18n/registro";
+import { visibleLanguageByCode } from "@/lib/i18n/registro";
 
 
 export interface EnderecoAproximado {
@@ -109,7 +109,7 @@ export function textoDoEnderecoAproximado(e: EnderecoAproximado): string {
 
 
 export function idiomaDaConsulta(locale: string | null | undefined): string {
-  return idiomaVisivelPorCodigo(parseAcceptLanguage(locale) ?? IDIOMA_PADRAO).tagBcp47;
+  return visibleLanguageByCode(parseAcceptLanguage(locale) ?? IDIOMA_PADRAO).tagBcp47;
 }
 
 export async function geocodificarReverso(

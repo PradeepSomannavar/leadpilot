@@ -9,7 +9,7 @@ import { collectExportData } from "@/lib/lgpd/export-collector";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/lgpd/export-collector", () => ({ collectExportData: vi.fn() }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: vi.fn(async () => ({ valor: null })) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: vi.fn(async () => ({ valor: null })) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORDER = "22222222-2222-4222-8222-222222222222";

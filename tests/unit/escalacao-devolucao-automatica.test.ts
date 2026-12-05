@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PRAZO_MAX_MINUTOS_DEVOLUCAO,
-  avaliarDevolucao,
-  lerPrazoDeDevolucaoMinutos,
-  selecionarVencidas,
-  ultimoSinalHumanoMs,
-  type ConversaEmHandoff,
+  MAX_RETURN_DEADLINE_MINUTES,
+  assessReturn,
+  readReturnDeadlineMinutes,
+  selectOverdue,
+  lastHumanSignalMs,
+  type ConversationInHandoff,
 } from "@/lib/escalacao/devolucao-automatica";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -14,7 +14,7 @@ const SESSION = "33333333-3333-4333-8333-333333333333";
 const NOW = Date.parse("2026-09-17T15:00:00Z");
 const min = (n: number) => new Date(NOW - n * 60_000).toISOString();
 
-function conversation(overwrites: Partial<ConversaEmHandoff> = {}): ConversaEmHandoff {
+function conversation(overwrites: Partial<ConversationInHandoff> = {}): ConversationInHandoff {
   return {
     id: "44444444-4444-4444-8444-444444444444",
     organization_id: ORG,
@@ -40,31 +40,31 @@ const selection = (deadline = 60) => ({
 
 describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
   it("missing, null, out of range or of wrong type is 'never'", () => {
-    expect(lerPrazoDeDevolucaoMinutos(null)).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({})).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({ routing: {} })).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: null } })).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: "60" } })).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 2 } })).toBeNull();
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 100_000 } })).toBeNull();
+    expect(readReturnDeadlineMinutes(null)).toBeNull();
+    expect(readReturnDeadlineMinutes({})).toBeNull();
+    expect(readReturnDeadlineMinutes({ routing: {} })).toBeNull();
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: null } })).toBeNull();
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: "60" } })).toBeNull();
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 2 } })).toBeNull();
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 100_000 } })).toBeNull();
   });
 
   it("within range returns the integer", () => {
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 60 } })).toBe(60);
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 5 } })).toBe(5);
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 1440 } })).toBe(1440);
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 60 } })).toBe(60);
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 5 } })).toBe(5);
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 1440 } })).toBe(1440);
   });
 
   it("accepts long terms, up to 30 days — and still refuses above the ceiling", () => {
-    expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 5000 } })).toBe(5000);
+    expect(readReturnDeadlineMinutes({ routing: { handoff_return_after_minutes: 5000 } })).toBe(5000);
     expect(
-      lerPrazoDeDevolucaoMinutos({
-        routing: { handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO },
+      readReturnDeadlineMinutes({
+        routing: { handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES },
       }),
-    ).toBe(PRAZO_MAX_MINUTOS_DEVOLUCAO);
+    ).toBe(MAX_RETURN_DEADLINE_MINUTES);
     expect(
-      lerPrazoDeDevolucaoMinutos({
-        routing: { handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO + 1 },
+      readReturnDeadlineMinutes({
+        routing: { handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES + 1 },
       }),
     ).toBeNull();
   });
@@ -73,29 +73,29 @@ describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
 describe("ultimoSinalHumanoMs — where the clock counts from", () => {
   it("is the BIGGEST between passing, taking over and last exit", () => {
     const c = conversation({ last_handoff_at: min(90), assigned_at: min(80), last_outbound_at: min(10) });
-    expect(ultimoSinalHumanoMs(c)).toBe(NOW - 10 * 60_000);
+    expect(lastHumanSignalMs(c)).toBe(NOW - 10 * 60_000);
   });
 
   it("without any stamp falls into status_changed_at; Without this one too, it's null", () => {
     expect(
-      ultimoSinalHumanoMs(conversation({ last_handoff_at: null, status_changed_at: min(70) })),
+      lastHumanSignalMs(conversation({ last_handoff_at: null, status_changed_at: min(70) })),
     ).toBe(NOW - 70 * 60_000);
     expect(
-      ultimoSinalHumanoMs(conversation({ last_handoff_at: null, status_changed_at: null })),
+      lastHumanSignalMs(conversation({ last_handoff_at: null, status_changed_at: null })),
     ).toBeNull();
   });
 });
 
 describe("evaluateReturn — who wins", () => {
   it("formal handoff stopped longer than the deadline: return it, and say the deadline", () => {
-    expect(avaliarDevolucao(conversation({ last_handoff_at: min(61) }), selection(60))).toEqual({
+    expect(assessReturn(conversation({ last_handoff_at: min(61) }), selection(60))).toEqual({
       devolver: true,
       minutos: 60,
     });
   });
 
   it("within the deadline: no refund — even in the exact minute before", () => {
-    expect(avaliarDevolucao(conversation({ last_handoff_at: min(59) }), selection(60))).toEqual({
+    expect(assessReturn(conversation({ last_handoff_at: min(59) }), selection(60))).toEqual({
       devolver: false,
       motivo: "dentro_do_prazo",
     });
@@ -103,12 +103,12 @@ describe("evaluateReturn — who wins", () => {
 
   it("the person replied a while ago: the clock resets, even with the old ticket", () => {
     const c = conversation({ last_handoff_at: min(200), last_outbound_at: min(15) });
-    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: false, motivo: "dentro_do_prazo" });
+    expect(assessReturn(c, selection(60))).toEqual({ devolver: false, motivo: "dentro_do_prazo" });
   });
 
   it("organization without deadline: never (IA-06 always)", () => {
     const sel = { ...selection(60), prazoPorOrg: new Map<string, number>() };
-    expect(avaliarDevolucao(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
+    expect(assessReturn(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
       devolver: false,
       motivo: "sem_prazo",
     });
@@ -121,7 +121,7 @@ describe("evaluateReturn — who wins", () => {
       bot_silenced_until: min(-30),
       last_handoff_at: min(90),
     });
-    expect(avaliarDevolucao(c, selection(60))).toEqual({
+    expect(assessReturn(c, selection(60))).toEqual({
       devolver: false,
       motivo: "nao_esta_com_humano",
     });
@@ -135,11 +135,11 @@ describe("evaluateReturn — who wins", () => {
       bot_silenced_until: null,
       last_handoff_at: null,
     });
-    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: true, minutos: 60 });
+    expect(assessReturn(c, selection(60))).toEqual({ devolver: true, minutos: 60 });
   });
 
   it("Ended conversation is not returned", () => {
-    expect(avaliarDevolucao(conversation({ status: "closed", last_handoff_at: min(500) }), selection(60))).toEqual({
+    expect(assessReturn(conversation({ status: "closed", last_handoff_at: min(500) }), selection(60))).toEqual({
       devolver: false,
       motivo: "status_nao_devolvivel",
     });
@@ -147,7 +147,7 @@ describe("evaluateReturn — who wins", () => {
 
   it("session without published agent: does not return it to anyone", () => {
     const sel = { ...selection(60), sessoesComAgente: new Map<string, Set<string>>() };
-    expect(avaliarDevolucao(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
+    expect(assessReturn(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
       devolver: false,
       motivo: "sessao_sem_agente",
     });
@@ -155,7 +155,7 @@ describe("evaluateReturn — who wins", () => {
 
   it("without any watch: do not return blindly", () => {
     const c = conversation({ last_handoff_at: null, status_changed_at: null });
-    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: false, motivo: "sem_relogio" });
+    expect(assessReturn(c, selection(60))).toEqual({ devolver: false, motivo: "sem_relogio" });
   });
 });
 
@@ -184,7 +184,7 @@ describe("select Expired — the batch", () => {
         last_handoff_at: min(30),
       }),
     ];
-    expect(selecionarVencidas(batch, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
+    expect(selectOverdue(batch, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
       ["a", 60],
       ["c", 15],
     ]);

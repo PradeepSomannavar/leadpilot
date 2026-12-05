@@ -14,25 +14,25 @@ import { catalogoExternoQueryKey } from "@/hooks/external-db/useCatalogoExterno"
 import { conexoesExternasQueryKey } from "@/hooks/external-db/useConexoesExternas";
 import { fontesQueryKey, salvarFontes, useFontesDaConexao } from "@/hooks/external-db/useFontesDaConexao";
 import { useT } from "@/hooks/i18n/useT";
-import { MAX_DESCRICAO, type Fonte } from "@/lib/external-db/fontes";
+import { MAX_DESCRICAO, type Source } from "@/lib/external-db/fontes";
 import {
-  alternarColuna,
-  alternarTabela,
-  contarLiberadas,
-  definirDescricao,
-  desmarcarVisiveis,
-  filtrarCatalogo,
-  fontesNaoEncontradas,
-  indiceDaFonte,
-  listaValida,
-  marcarVisiveis,
-  rascunhoMudou,
-  tabelaSemColunaDoCliente,
-  usarColunasMarcadas,
-  usarTodasAsColunas,
-  type TabelaDoCatalogo,
+  toggleColumn,
+  toggleTable,
+  countAllowed,
+  setDescription,
+  uncheckVisible,
+  filterCatalog,
+  missingSources,
+  sourceIndex,
+  isListValid,
+  checkVisible,
+  hasDraftChanged,
+  tableWithoutCustomerColumn,
+  useCheckedColumns,
+  useAllColumns,
+  type CatalogTable,
 } from "@/lib/external-db/painel-de-fontes";
-import type { ModoDeFontes } from "@/lib/external-db/types";
+import type { SourceMode } from "@/lib/external-db/types";
 import { CaretDown, CaretRight, CircleNotch } from "@/lib/ui/icons";
 
 interface Props {
@@ -45,7 +45,7 @@ interface Props {
   abertoInicial: boolean;
 }
 
-type Rascunho = { modo: ModoDeFontes; fontes: Fonte[] };
+type Rascunho = { modo: SourceMode; fontes: Source[] };
 
 function textoDeContagem(t: (s: string) => string, n: number): string {
   return n === 1 ? t("1 table allowed") : `${n} ${t("tables allowed")}`;
@@ -93,10 +93,10 @@ function DetalheDaFonte({
   colunaDoCliente,
   aplicar,
 }: {
-  fonte: Fonte;
-  tabela: TabelaDoCatalogo;
+  fonte: Source;
+  tabela: CatalogTable;
   colunaDoCliente: string | null;
-  aplicar: (f: (lista: Fonte[]) => Fonte[]) => void;
+  aplicar: (f: (lista: Source[]) => Source[]) => void;
 }) {
   const t = useT();
   const todas = tabela.colunas.map((c) => c.nome);
@@ -111,14 +111,14 @@ function DetalheDaFonte({
           value={fonte.descricao}
           maxLength={MAX_DESCRICAO}
           placeholder={t("E.g.: customer orders, with status and amount")}
-          onChange={(e) => aplicar((l) => definirDescricao(l, tabela.schema, tabela.nome, e.target.value))}
+          onChange={(e) => aplicar((l) => setDescription(l, tabela.schema, tabela.nome, e.target.value))}
         />
         <span className="text-xs text-muted-foreground">
           {fonte.descricao.length}/{MAX_DESCRICAO}
         </span>
       </label>
 
-      {colunaDoCliente !== null && tabelaSemColunaDoCliente(tabela, colunaDoCliente) && (
+      {colunaDoCliente !== null && tableWithoutCustomerColumn(tabela, colunaDoCliente) && (
         <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
           {t("This table doesn't have the column that identifies the customer:")} <code>{colunaDoCliente}</code>.{" "}
           {t("In conversations, the assistant can't query it.")}
@@ -133,7 +133,7 @@ function DetalheDaFonte({
             name={nomeDoGrupo}
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
             checked={!todasEFuturas}
-            onChange={() => aplicar((l) => usarColunasMarcadas(l, tabela, colunaDoCliente))}
+            onChange={() => aplicar((l) => useCheckedColumns(l, tabela, colunaDoCliente))}
           />
           <span>{t("Only the checked columns (recommended)")}</span>
         </label>
@@ -143,7 +143,7 @@ function DetalheDaFonte({
             name={nomeDoGrupo}
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
             checked={todasEFuturas}
-            onChange={() => aplicar((l) => usarTodasAsColunas(l, tabela.schema, tabela.nome))}
+            onChange={() => aplicar((l) => useAllColumns(l, tabela.schema, tabela.nome))}
           />
           <span>{t("All, including those created later")}</span>
         </label>
@@ -164,7 +164,7 @@ function DetalheDaFonte({
                       className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
                       checked={marcada}
                       disabled={ehDoCliente || (marcada && marcadas.size <= 1)}
-                      onChange={() => aplicar((l) => alternarColuna(l, tabela, coluna, colunaDoCliente))}
+                      onChange={() => aplicar((l) => toggleColumn(l, tabela, coluna, colunaDoCliente))}
                       aria-label={coluna}
                     />
                     <span className="truncate font-mono text-xs">{coluna}</span>
@@ -195,8 +195,8 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
     ? { modo: salvas.data.source_mode, fontes: salvas.data.sources }
     : null;
   const atual = alteracoes ?? guardado;
-  const tabelas = useMemo<TabelaDoCatalogo[]>(() => catalogo.data ?? [], [catalogo.data]);
-  const visiveis = useMemo(() => filtrarCatalogo(tabelas, { busca, soViews }), [tabelas, busca, soViews]);
+  const tabelas = useMemo<CatalogTable[]>(() => catalogo.data ?? [], [catalogo.data]);
+  const visiveis = useMemo(() => filterCatalog(tabelas, { busca, soViews }), [tabelas, busca, soViews]);
   const porSchema = useMemo(() => {
     const mapa = new Map<string, typeof visiveis>();
     for (const tabela of visiveis) {
@@ -207,15 +207,15 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
     return [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [visiveis]);
 
-  const mudou = guardado !== null && atual !== null && rascunhoMudou(guardado, atual);
-  const podeSalvar = canWrite && mudou && atual !== null && listaValida(atual.fontes) && !salvando;
+  const mudou = guardado !== null && atual !== null && hasDraftChanged(guardado, atual);
+  const podeSalvar = canWrite && mudou && atual !== null && isListValid(atual.fontes) && !salvando;
 
   function editar(proximo: Partial<Rascunho>) {
     if (!atual) return;
     setAlteracoes({ ...atual, ...proximo });
   }
 
-  function aplicar(f: (lista: Fonte[]) => Fonte[]) {
+  function aplicar(f: (lista: Source[]) => Source[]) {
     if (!atual) return;
     editar({ fontes: f(atual.fontes) });
   }
@@ -239,8 +239,8 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
     }
   }
 
-  const sumidas = atual && catalogo.isSuccess ? fontesNaoEncontradas(atual.fontes, tabelas) : [];
-  const contagem = atual && catalogo.isSuccess ? contarLiberadas(atual.fontes, tabelas) : null;
+  const sumidas = atual && catalogo.isSuccess ? missingSources(atual.fontes, tabelas) : [];
+  const contagem = atual && catalogo.isSuccess ? countAllowed(atual.fontes, tabelas) : null;
 
   return (
     <Card id="fontes" className="overflow-hidden p-0">
@@ -344,7 +344,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                       size="sm"
                       disabled={visiveis.length === 0}
                       onClick={() => {
-                        const r = marcarVisiveis(atual.fontes, visiveis, colunaDoCliente);
+                        const r = checkVisible(atual.fontes, visiveis, colunaDoCliente);
                         editar({ fontes: r.lista });
                         if (r.cortadas > 0) {
                           toast.info(t("Some tables weren't checked (limit of 200 sources, or table without columns)."));
@@ -358,7 +358,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                       variant="outline"
                       size="sm"
                       disabled={visiveis.length === 0}
-                      onClick={() => editar({ fontes: desmarcarVisiveis(atual.fontes, visiveis) })}
+                      onClick={() => editar({ fontes: uncheckVisible(atual.fontes, visiveis) })}
                     >
                       {t("Uncheck visible")}
                     </Button>
@@ -395,7 +395,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                         <ul className="space-y-1">
                           {lista.map((tabela) => {
                             const nomeCompleto = `${tabela.schema}.${tabela.nome}`;
-                            const idx = indiceDaFonte(atual.fontes, tabela.schema, tabela.nome);
+                            const idx = sourceIndex(atual.fontes, tabela.schema, tabela.nome);
                             const fonte = idx >= 0 ? atual.fontes[idx] : undefined;
                             return (
                               <li key={nomeCompleto} className="rounded-md border">
@@ -404,7 +404,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                                     type="checkbox"
                                     className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
                                     checked={fonte !== undefined}
-                                    onChange={() => aplicar((l) => alternarTabela(l, tabela, colunaDoCliente))}
+                                    onChange={() => aplicar((l) => toggleTable(l, tabela, colunaDoCliente))}
                                     aria-label={`${t("Release")} ${nomeCompleto}`}
                                   />
                                   <span className="min-w-0 flex-1 truncate text-sm">{tabela.nome}</span>

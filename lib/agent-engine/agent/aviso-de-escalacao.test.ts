@@ -8,10 +8,10 @@ const runBeforeSend = vi.hoisted(() =>
 );
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
-  expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
+  customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-lead", () => ({
-  textoDoAviso: vi.fn(() => "Uma pessoa vai te atender."),
+  noticeText: vi.fn(() => "Uma pessoa vai te atender."),
 }));
 vi.mock("@/lib/agent-engine/guardrails/lgpd/legal-basis", () => ({
   deriveLgpdFromContact: vi.fn(() => ({})),

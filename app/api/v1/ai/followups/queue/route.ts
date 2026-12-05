@@ -4,10 +4,10 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { statusDaPromessaNaFila } from "@/lib/followup/retorno";
+import { queuedPromiseStatus } from "@/lib/followup/retorno";
 import { createClient } from "@/lib/supabase/server";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "followup_queue" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const sp = req.nextUrl.searchParams;
@@ -246,7 +246,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       next_fire_at: j.next_run_at,
       // `enabled=false` meant TWO things — it fired or someone unmarked it —
       // and the queue called both "completed".
-      status: statusDaPromessaNaFila(j),
+      status: queuedPromiseStatus(j),
       detail: payload.promise ?? null,
     };
   });

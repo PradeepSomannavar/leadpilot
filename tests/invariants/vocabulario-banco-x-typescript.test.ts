@@ -192,37 +192,37 @@ const PAIRS: Array<{
     tabela: "passagens_de_atendimento",
     coluna: "motor",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTORES_DA_PASSAGEM",
+    simbolo: "HANDOFF_ENGINES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "origem",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "ORIGENS_DA_PASSAGEM",
+    simbolo: "HANDOFF_SOURCES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "motivo_codigo",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTIVOS_DA_PASSAGEM",
+    simbolo: "HANDOFF_REASONS",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "aviso_motivo_codigo",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTIVOS_DO_AVISO",
+    simbolo: "NOTICE_REASONS",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "status",
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "STATUS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_STATUSES",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "erro_codigo",
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "ERROS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
@@ -260,7 +260,7 @@ const PAIRS: Array<{
 
 
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "ERROS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
     tabela: "team_invites",
@@ -355,13 +355,13 @@ const PAIRS: Array<{
     tabela: "external_db_connections",
     coluna: "source_mode",
     arquivo: "lib/external-db/types.ts",
-    simbolo: "ModoDeFontes",
+    simbolo: "SourceMode",
   },
   {
     tabela: "external_db_connections",
     coluna: "db_type",
     arquivo: "lib/external-db/types.ts",
-    simbolo: "TipoBanco",
+    simbolo: "DatabaseType",
   },
 ];
 

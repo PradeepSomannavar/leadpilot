@@ -13,7 +13,7 @@ import { logger } from "@/lib/logger";
 import { ehOperante, STATUS_OPERANTE } from "@/lib/organizacao/operante";
 
 
-export async function lerMoldeDeIa(db: SupabaseClient): Promise<string | null | undefined> {
+export async function readAiTemplate(db: SupabaseClient): Promise<string | null | undefined> {
   try {
     const { data, error } = await db
       .from("platform_settings")
@@ -33,7 +33,7 @@ export async function lerMoldeDeIa(db: SupabaseClient): Promise<string | null | 
 }
 
 
-export async function empresasParaMolde(
+export async function companiesForTemplate(
   db: SupabaseClient,
   templateCurrent: string | null,
 ): Promise<CompanyForTemplate[] | null> {
@@ -61,7 +61,7 @@ export async function empresasParaMolde(
 }
 
 
-export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): Promise<TemplateSummary | null> {
+export async function databaseTemplateSummary(db: SupabaseClient, orgId: string): Promise<TemplateSummary | null> {
   try {
     const [functions, org] = await Promise.all([
       db
@@ -87,7 +87,7 @@ export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): P
 }
 
 
-export async function gravarMoldeDeIa(
+export async function saveAiTemplate(
   db: SupabaseClient,
   templateId: string | null,
   actorUserId: string,

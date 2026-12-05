@@ -27,14 +27,14 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { configuracaoAoSalvar } from "@/lib/extensions/configuracao-da-tela";
+import { settingsOnSave } from "@/lib/extensions/configuracao-da-tela";
 import {
   localize,
   type ExtensionConfiguration,
   type ExtensionManifest,
 } from "@/lib/extensions/manifest";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
-import type { PaletaDeTema } from "@/lib/extensions/tema";
+import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import type { ThemePalette } from "@/lib/extensions/tema";
 import type { InstalledExtensionView } from "@/lib/extensions/view";
 import { BookOpen, CircleNotch, Lightbulb, ListChecks } from "@/lib/ui/icons";
 
@@ -46,7 +46,7 @@ const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   Lightbulb,
 };
 
-function labelOfPalette(palette: PaletaDeTema, t: (key: string) => string): string {
+function labelOfPalette(palette: ThemePalette, t: (key: string) => string): string {
   switch (palette) {
     case "sage":
       return t("Sage");
@@ -109,7 +109,7 @@ export function InstalledExtensionCard({
     paletteOffered !== null && extension.configuration.theme === paletteOffered
       ? paletteOffered
       : null;
-  const [theme, setTheme] = useState<PaletaDeTema | null>(paletteEffective);
+  const [theme, setTheme] = useState<ThemePalette | null>(paletteEffective);
   const changed =
     enabled !== extension.enabled ||
     density !== extension.configuration.density ||
@@ -120,7 +120,7 @@ export function InstalledExtensionCard({
     await onConfigure(
       extension,
       enabled,
-      configuracaoAoSalvar(
+      settingsOnSave(
         extension.configuration,
         {
           density,
@@ -213,7 +213,7 @@ export function InstalledExtensionCard({
         </div>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">{t("Permission")}</dt>
-          <dd className="mt-0.5">{portasLegiveis(extension.permissions, t)}</dd>
+          <dd className="mt-0.5">{readablePorts(extension.permissions, t)}</dd>
         </div>
       </dl>
 
@@ -316,7 +316,7 @@ export function InstalledExtensionCard({
                   value={theme ?? "none"}
                   disabled={actionsDisabled}
                   onValueChange={(value) =>
-                    setTheme(value === "none" ? null : (value as PaletaDeTema))
+                    setTheme(value === "none" ? null : (value as ThemePalette))
                   }
                 >
                   <SelectTrigger

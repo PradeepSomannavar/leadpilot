@@ -15,7 +15,7 @@ import type { AuthUser } from '@/lib/auth/types';
 import { recordStaleCaseReply } from '@/lib/atendimento/aviso-caso-obsoleto';
 import { channelHealthTick } from '@/lib/agent-engine/health/circuit';
 import { enforceHolds } from '@/lib/agent-engine/edge/crm/session-watchdog';
-import { consultar } from '@/lib/external-db/conexao';
+import { query } from '@/lib/external-db/conexao';
 import { resolveCaseFromHuman } from '@/lib/agent-engine/agent/human-cases';
 import { chatAboutAgent } from '@/lib/prospecting/agent-chat';
 import { setupProspectingAgent } from '@/lib/prospecting/agent-setup';
@@ -400,7 +400,7 @@ describe('#2624 · external-db/conexao.ts (consult)', () => {
     const customer = customerFalse('from clientes');
     const pool = poolFalse(customer);
 
-    await expect(consultar(pool, 'select nome from clientes')).rejects.toThrow(MESSAGE);
+    await expect(query(pool, 'select nome from clientes')).rejects.toThrow(MESSAGE);
 
     expect(commandsOfTransaction(customer)).toEqual([
       'begin read only',
@@ -417,7 +417,7 @@ describe('#2624 · external-db/conexao.ts (consult)', () => {
     const customer = customerFalse(undefined, [['select nome from clientes', [{ nome: 'Ana' }]]]);
     const pool = poolFalse(customer);
 
-    const r = await consultar<{ nome: string }>(pool, 'select nome from clientes');
+    const r = await query<{ nome: string }>(pool, 'select nome from clientes');
 
     expect(r.rows).toEqual([{ nome: 'Ana' }]);
     expect(commandsOfTransaction(customer)).toContain('commit');

@@ -9,19 +9,19 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { MAX_FOLLOWUP_FLOW_NAME } from "./nome-da-copia";
 
 
-export const FORMATO_DO_ARQUIVO = "followup_flow" as const;
+export const FILE_FORMAT = "followup_flow" as const;
 
-export const VERSAO_DO_FORMATO = 1 as const;
+export const FORMAT_VERSION = 1 as const;
 
 
-export const TAMANHO_MAXIMO_DO_ARQUIVO = 512 * 1024;
+export const MAX_FILE_SIZE = 512 * 1024;
 
 export const HANDOFF_POLICIES = ["pause", "cancel", "allow"] as const;
 
 const namesSchema = z.record(z.string().uuid(), z.string().min(1).max(200));
 
 
-export const referenciasSchema = z.strictObject({
+export const referencesSchema = z.strictObject({
 
   stages: namesSchema.optional(),
 
@@ -31,11 +31,11 @@ export const referenciasSchema = z.strictObject({
 
   event_types: namesSchema.optional(),
 });
-export type Referencias = z.infer<typeof referenciasSchema>;
+export type References = z.infer<typeof referencesSchema>;
 
-export const arquivoDeFluxoSchema = z.strictObject({
-  format: z.literal(FORMATO_DO_ARQUIVO),
-  version: z.literal(VERSAO_DO_FORMATO),
+export const flowFileSchema = z.strictObject({
+  format: z.literal(FILE_FORMAT),
+  version: z.literal(FORMAT_VERSION),
   exported_at: z.string().max(40).optional(),
   flow: z.strictObject({
     name: z.string().trim().min(1).max(MAX_FOLLOWUP_FLOW_NAME),
@@ -46,12 +46,12 @@ export const arquivoDeFluxoSchema = z.strictObject({
     trigger_config: triggerConfigSchema.default({ kind: "manual" }),
     graph: flowGraphSchema,
   }),
-  references: referenciasSchema.optional(),
+  references: referencesSchema.optional(),
 });
-export type ArquivoDeFluxo = z.infer<typeof arquivoDeFluxoSchema>;
+export type FlowFile = z.infer<typeof flowFileSchema>;
 
 
-export interface FluxoParaExportar {
+export interface FlowToExport {
   name: string;
   surface: string | null;
   handoff_policy: string;
@@ -61,7 +61,7 @@ export interface FluxoParaExportar {
 }
 
 
-export interface NomesDaOrigem {
+export interface SourceNames {
   stages: Map<string, string>;
   templates: Map<string, string>;
   flows: Map<string, string>;
@@ -71,7 +71,7 @@ export interface NomesDaOrigem {
 
 
 
-export interface IdsCitados {
+export interface ReferencedIds {
   stages: Set<string>;
   templates: Set<string>;
   users: Set<string>;
@@ -81,8 +81,8 @@ export interface IdsCitados {
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function idsCitados(graph: FlowGraph, trigger: TriggerConfig | null): IdsCitados {
-  const ids: IdsCitados = {
+export function referencedIds(graph: FlowGraph, trigger: TriggerConfig | null): ReferencedIds {
+  const ids: ReferencedIds = {
     stages: new Set(),
     templates: new Set(),
     users: new Set(),
@@ -149,11 +149,11 @@ function mapForRecord(
 }
 
 
-export function montarArquivoDeFluxo(
-  flowLocal: FluxoParaExportar,
-  namesLocal: NomesDaOrigem,
+export function buildFlowFile(
+  flowLocal: FlowToExport,
+  namesLocal: SourceNames,
   now: Date,
-): ArquivoDeFluxo {
+): FlowFile {
   const triggerLocal = triggerConfigSchema.safeParse(flowLocal.trigger_config ?? { kind: "manual" });
   const trigger_config: TriggerConfig = triggerLocal.success ? triggerLocal.data : { kind: "manual" };
   const handoff = (HANDOFF_POLICIES as readonly string[]).includes(flowLocal.handoff_policy)
@@ -163,8 +163,8 @@ export function montarArquivoDeFluxo(
     ? (flowLocal.surface as (typeof FOLLOWUP_FLOW_SURFACES)[number])
     : undefined;
 
-  const cited = idsCitados(flowLocal.graph, trigger_config);
-  const references: Referencias = {};
+  const cited = referencedIds(flowLocal.graph, trigger_config);
+  const references: References = {};
   const stages = mapForRecord(cited.stages, namesLocal.stages);
   const templates = mapForRecord(cited.templates, namesLocal.templates);
   const flows = mapForRecord(cited.flows, namesLocal.flows);
@@ -175,8 +175,8 @@ export function montarArquivoDeFluxo(
   if (event_types) references.event_types = event_types;
 
   return {
-    format: FORMATO_DO_ARQUIVO,
-    version: VERSAO_DO_FORMATO,
+    format: FILE_FORMAT,
+    version: FORMAT_VERSION,
     exported_at: now.toISOString(),
     flow: {
       name: flowLocal.name.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Flow",
@@ -191,7 +191,7 @@ export function montarArquivoDeFluxo(
 }
 
 
-export function nomeDoArquivo(nameOfFlow: string): string {
+export function fileName(nameOfFlow: string): string {
   const base = nameOfFlow
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -206,7 +206,7 @@ export function nomeDoArquivo(nameOfFlow: string): string {
 
 
 
-export interface ContextoDaConta {
+export interface AccountContext {
   stages: Map<string, string>;
   templates: Map<string, string>;
 
@@ -215,7 +215,7 @@ export interface ContextoDaConta {
   event_types: Map<string, string>;
 }
 
-export type CodigoDaPendencia =
+export type UnresolvedIssueCode =
   | "etapa_remapeada"
   | "etapa_nao_encontrada"
   | "modelo_remapeado"
@@ -227,8 +227,8 @@ export type CodigoDaPendencia =
   | "gatilho_trocado_para_manual";
 
 
-export interface Pendencia {
-  codigo: CodigoDaPendencia;
+export interface UnresolvedIssue {
+  codigo: UnresolvedIssueCode;
   bloqueia: boolean;
 
   no?: { id: string; label: string };
@@ -236,10 +236,10 @@ export interface Pendencia {
   referencia?: string;
 }
 
-export interface ResultadoDaImportacao {
+export interface ImportResult {
   graph: FlowGraph;
   trigger_config: TriggerConfig;
-  pendencias: Pendencia[];
+  pendencias: UnresolvedIssue[];
 }
 
 
@@ -247,7 +247,7 @@ function normalizeLocal(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 }
 
-export function resolverPorNome(
+export function resolveByName(
   nameLocal2: string | undefined,
   fromNow: Map<string, string>,
 ): string | null {
@@ -273,17 +273,17 @@ function resolve(
   namesOfOutside: Record<string, string> | undefined,
 ): Resolution {
   if (fromNowLocal.has(id)) return { tipo: "mantido" };
-  const remapped = resolverPorNome(namesOfOutside?.[id], fromNowLocal);
+  const remapped = resolveByName(namesOfOutside?.[id], fromNowLocal);
   return remapped ? { tipo: "remapeado", id: remapped } : { tipo: "ausente" };
 }
 
 
-export function reconciliarComAConta(
-  file: ArquivoDeFluxo,
-  account: ContextoDaConta,
-): ResultadoDaImportacao {
+export function reconcileWithAccount(
+  file: FlowFile,
+  account: AccountContext,
+): ImportResult {
   const refs = file.references ?? {};
-  const pendingItems: Pendencia[] = [];
+  const pendingItems: UnresolvedIssue[] = [];
   const inRef = (node: FlowNode) => ({ id: node.id, label: node.label });
 
   const nodes: FlowNode[] = file.flow.graph.nodes.map((node) => {
@@ -492,7 +492,7 @@ export function reconciliarComAConta(
 }
 
 
-export function nomeDoImportado(original: string, occupied: Iterable<string>): string {
+export function importedName(original: string, occupied: Iterable<string>): string {
   const taken = new Set(occupied);
   const root = original.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Imported flow";
   if (!taken.has(root)) return root;
@@ -519,7 +519,7 @@ export function zodNoIdioma(language: Idioma): { error: z.core.$ZodErrorMap } {
 }
 
 
-export function problemasDoArquivo(errorLocal: z.ZodError, limit = 20): string[] {
+export function fileIssues(errorLocal: z.ZodError, limit = 20): string[] {
   return errorLocal.issues.slice(0, limit).map((issue) => {
     const pathLocal = issue.path.map(String).join(".");
     return pathLocal ? `${pathLocal}: ${issue.message}` : issue.message;

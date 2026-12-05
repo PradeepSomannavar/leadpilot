@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  callbacksHabilitados,
-  filtrarToolsComCallbackDesabilitado,
-  podeExporScheduleFollowup,
+  callbacksEnabled,
+  filterToolsWithDisabledCallback,
+  canExposeScheduleFollowup,
 } from "./callback-policy";
 
 describe("agent-created return policy", () => {
@@ -15,15 +15,15 @@ describe("agent-created return policy", () => {
     [null, true],
     ["inválido", true],
   ])("interprets %j as callback_enabled=%s", (followup, expected) => {
-    expect(callbacksHabilitados(followup)).toBe(expected);
+    expect(callbacksEnabled(followup)).toBe(expected);
   });
 
   it("offers schedule_followup only with knobs and enabled callbacks", () => {
     const knobs = { minAheadMs: 60_000 };
-    expect(podeExporScheduleFollowup(undefined, knobs)).toBe(true);
-    expect(podeExporScheduleFollowup({ callback_enabled: true }, knobs)).toBe(true);
-    expect(podeExporScheduleFollowup({ callback_enabled: false }, knobs)).toBe(false);
-    expect(podeExporScheduleFollowup(undefined, undefined)).toBe(false);
+    expect(canExposeScheduleFollowup(undefined, knobs)).toBe(true);
+    expect(canExposeScheduleFollowup({ callback_enabled: true }, knobs)).toBe(true);
+    expect(canExposeScheduleFollowup({ callback_enabled: false }, knobs)).toBe(false);
+    expect(canExposeScheduleFollowup(undefined, undefined)).toBe(false);
   });
 
   it("removes only return-creation MCP tool, retaining reads/cancellation/flows/calendar", () => {
@@ -37,7 +37,7 @@ describe("agent-created return policy", () => {
       "crm_find_and_book_appointment",
     ];
 
-    expect(filtrarToolsComCallbackDesabilitado(ids, { callback_enabled: false })).toEqual([
+    expect(filterToolsWithDisabledCallback(ids, { callback_enabled: false })).toEqual([
       "crm_list_followups",
       "crm_cancel_followup",
       "crm_enroll_followup_flow",
@@ -45,7 +45,7 @@ describe("agent-created return policy", () => {
       "crm_book_appointment",
       "crm_find_and_book_appointment",
     ]);
-    expect(filtrarToolsComCallbackDesabilitado(ids, undefined)).toEqual(ids);
-    expect(filtrarToolsComCallbackDesabilitado(ids, { callback_enabled: true })).toEqual(ids);
+    expect(filterToolsWithDisabledCallback(ids, undefined)).toEqual(ids);
+    expect(filterToolsWithDisabledCallback(ids, { callback_enabled: true })).toEqual(ids);
   });
 });

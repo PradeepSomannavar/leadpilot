@@ -8,7 +8,7 @@ import {
 import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
-import { comandoDaConversa } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl } from "@/lib/inbox/comando-da-conversa";
 import { resolverRoteamentoPorNumero } from "@/lib/routing/decide";
 import { estaDePlantao } from "@/lib/routing/eligibility";
 import { carregarRegraDoNumero } from "@/lib/routing/worker";
@@ -166,7 +166,7 @@ async function aiLeads(
     is_group: conv.is_group,
     automaticoDaOrg: true,
   };
-  if (comandoDaConversa(facts, now).comando.quem !== "automatico") return false;
+  if (conversationControl(facts, now).comando.quem !== "automatico") return false;
 
   let contactRead: { force_human: boolean | null; is_blocked: boolean | null } | null = null;
   if (contact) {
@@ -180,7 +180,7 @@ async function aiLeads(
     contactRead = c.data;
   }
   const withContact = { ...facts, force_human: contactRead?.force_human, is_blocked: contactRead?.is_blocked };
-  if (comandoDaConversa(withContact, now).comando.quem !== "automatico") return false;
+  if (conversationControl(withContact, now).comando.quem !== "automatico") return false;
 
   if (!(await aiServesInNumber(db, organizationId, conversationId, conv.channel_session_id, conv.service_started_at ?? null))) return false;
 

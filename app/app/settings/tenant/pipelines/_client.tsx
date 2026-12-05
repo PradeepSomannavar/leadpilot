@@ -20,30 +20,30 @@ import {
 } from "@/components/ui/select";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import type { PipelineConfigPatch } from "@/lib/schemas/settings";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import {
-  DIAS_MAXIMO_DO_RECORTE,
-  DIAS_MINIMO_DO_RECORTE,
-  DIAS_PADRAO_DO_RECORTE,
-  diasDeRecorte,
+  MAX_CUTOFF_DAYS,
+  MIN_CUTOFF_DAYS,
+  DEFAULT_CUTOFF_DAYS,
+  cutoffDays,
 } from "@/lib/kanban/recorte-de-encerrados";
 import {
-  buscarOpcoes,
-  exportarOpcoesCsv,
-  importarOpcoesCsv,
+  searchOptions,
+  exportCsvOptions,
+  importCsvOptions,
 } from "@/lib/leads/campos-pesquisaveis";
-import { atalhosDoFunil, motivoDaRecusaDoModelo, type AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
+import { pipelineShortcuts, templateRejectionReason, type CardShortcut } from "@/lib/leads/atalhos-do-card";
 import {
-  DIAS_MAXIMO_PARA_REABRIR,
-  DIAS_MINIMO_PARA_REABRIR,
-  DIAS_PADRAO_PARA_REABRIR,
-  diasParaReabrirPerdido,
+  MAX_REOPEN_DAYS,
+  MIN_REOPEN_DAYS,
+  DEFAULT_REOPEN_DAYS,
+  daysToReopenLostDeal,
 } from "@/lib/leads/janela-do-perdido";
 import { modoDeReabertura } from "@/lib/leads/reabertura";
 import {
-  categoriasEditaveisDoFunil,
-  categoriasQueSobrevivemAoTexto,
-  rotulosDaCaixaDeMotivos,
+  editablePipelineCategories,
+  categoriesPersistingAfterTextEdit,
+  reasonGroupLabels,
 } from "@/lib/leads/motivos-de-perda-do-funil";
 import { rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
 import { EditorDeAtalhos } from "./_atalhos-do-card";
@@ -577,12 +577,12 @@ export function OpcoesDaLista({
   const pesquisavel = campo.type === "searchable_select";
   // A MESMA busca do autocompletar da ficha (`buscarOpcoes`): prefixo primeiro,
   // depois trecho, sem caixa, acento nem espaço a mais.
-  const encontradas = aberta ? buscarOpcoes(opcoes, termo, opcoes.length) : [];
+  const encontradas = aberta ? searchOptions(opcoes, termo, opcoes.length) : [];
   const visiveis = encontradas.slice(0, pagina * OPCOES_POR_PAGINA);
 
   function importar() {
     if (csv.trim() === "") return;
-    const r = importarOpcoesCsv(opcoes, csv);
+    const r = importCsvOptions(opcoes, csv);
     aoMudarOpcoes(r.opcoes);
     aoMudarCsv("");
     if (r.adicionadas.length > 0) {
@@ -712,7 +712,7 @@ export function OpcoesDaLista({
                 variant="outline"
                 size="sm"
                 data-testid={`exportar-opcoes-${indice + 1}`}
-                onClick={() => baixarCsv(`${campo.key}.csv`, exportarOpcoesCsv(opcoes))}
+                onClick={() => baixarCsv(`${campo.key}.csv`, exportCsvOptions(opcoes))}
               >
                 {t("Export CSV")}
               </Button>
@@ -754,7 +754,7 @@ function PipelineEditor({
   );
   /** AS CATEGORIAS DO FUNIL (#4437) — a lista que esta tela edita. */
   const [categoriasDoFunil, setCategoriasDoFunil] = useState<string[]>(() =>
-    categoriasEditaveisDoFunil(pipeline.settings),
+    editablePipelineCategories(pipeline.settings),
   );
   const [wonRequired, setWonRequired] = useState(
     (pipeline.settings as { won_reason_required?: unknown } | null)?.won_reason_required === true,
@@ -771,19 +771,19 @@ function PipelineEditor({
    * REABRIR O NEGÓCIO PERDIDO RECENTE (#4076) — opção POR FUNIL, desligada por
    * padrão.
    */
-  const diasParaReabrirRelidos = diasParaReabrirPerdido(pipeline.settings);
+  const diasParaReabrirRelidos = daysToReopenLostDeal(pipeline.settings);
   const [reabrePerdido, setReabrePerdido] = useState(diasParaReabrirRelidos !== null);
   const [diasParaReabrir, setDiasParaReabrir] = useState(
     diasParaReabrirRelidos !== null
       ? String(diasParaReabrirRelidos)
-      : String(DIAS_PADRAO_PARA_REABRIR),
+      : String(DEFAULT_REOPEN_DAYS),
   );
   // O recorte de encerrados antigos do quadro (#2995): opção POR FUNIL em
   // `settings.ocultar_encerrados_dias`, desligada por padrão.
-  const diasRelidos = diasDeRecorte(pipeline.settings);
+  const diasRelidos = cutoffDays(pipeline.settings);
   const [ocultarEncerrados, setOcultarEncerrados] = useState(diasRelidos !== null);
   const [diasDosEncerrados, setDiasDosEncerrados] = useState(
-    diasRelidos !== null ? String(diasRelidos) : String(DIAS_PADRAO_DO_RECORTE),
+    diasRelidos !== null ? String(diasRelidos) : String(DEFAULT_CUTOFF_DAYS),
   );
   /**
    * A ENTRADA DAS CONVERSAS DO INBOX (#3011) — quantas fatias da tela o ajuste
@@ -795,13 +795,13 @@ function PipelineEditor({
   // O texto CSV de importação de opções (#2521), por chave de campo — vive só
   // enquanto a pessoa cola; "Importar" o transforma em opções e o limpa.
   const [csvDeOpcoes, setCsvDeOpcoes] = useState<Record<string, string>>({});
-  const [fields, setFields] = useState<CustomFieldDef[]>(camposDoFunil(pipeline.settings));
+  const [fields, setFields] = useState<CustomFieldDef[]>(pipelineFields(pipeline.settings));
   /**
    * OS ATALHOS DO CARD (#3487) — os botões que abrem outro sistema com o dado
    * do cliente.
    */
-  const atalhosIniciais = atalhosDoFunil(pipeline.settings);
-  const [atalhos, setAtalhos] = useState<AtalhoDoCard[]>(atalhosIniciais);
+  const atalhosIniciais = pipelineShortcuts(pipeline.settings);
+  const [atalhos, setAtalhos] = useState<CardShortcut[]>(atalhosIniciais);
   const [isPending, startTransition] = useTransition();
 
   /**
@@ -869,7 +869,7 @@ function PipelineEditor({
 
     // #4437 — a lista de categorias só vai no patch quando MUDOU. Um funil que
     // ninguém tocou aqui continua sem a chave, e sem a chave vale a fábrica mais …
-    const categoriasIniciais = categoriasEditaveisDoFunil(pipeline.settings);
+    const categoriasIniciais = editablePipelineCategories(pipeline.settings);
     const categoriasMudaram =
       categoriasIniciais.length !== categoriasDoFunil.length ||
       categoriasIniciais.some((categoria, i) => categoria !== categoriasDoFunil[i]);
@@ -885,8 +885,8 @@ function PipelineEditor({
     if (
       ocultarEncerrados &&
       (!Number.isInteger(diasDigitados) ||
-        diasDigitados < DIAS_MINIMO_DO_RECORTE ||
-        diasDigitados > DIAS_MAXIMO_DO_RECORTE)
+        diasDigitados < MIN_CUTOFF_DAYS ||
+        diasDigitados > MAX_CUTOFF_DAYS)
     ) {
       toast.error(t("Choose 1 to 3650 days to hide closed deals from the board."));
       return;
@@ -898,8 +898,8 @@ function PipelineEditor({
     if (
       reabrePerdido &&
       (!Number.isInteger(diasDaReabertura) ||
-        diasDaReabertura < DIAS_MINIMO_PARA_REABRIR ||
-        diasDaReabertura > DIAS_MAXIMO_PARA_REABRIR)
+        diasDaReabertura < MIN_REOPEN_DAYS ||
+        diasDaReabertura > MAX_REOPEN_DAYS)
     ) {
       toast.error(
         t(
@@ -916,7 +916,7 @@ function PipelineEditor({
       toast.error(t("Give each card shortcut a name before saving."));
       return;
     }
-    const comModeloRuim = atalhos.filter((a) => motivoDaRecusaDoModelo(a.url) !== null);
+    const comModeloRuim = atalhos.filter((a) => templateRejectionReason(a.url) !== null);
     if (comModeloRuim.length > 0) {
       toast.error(
         t("Fix the card shortcuts' address: only tel:, http:// and https:// are accepted."),
@@ -968,9 +968,9 @@ function PipelineEditor({
   /** EDITAR A CAIXA CARREGA A CATEGORIA JUNTO (#4437). */
   const aoEditarMotivosDePerda = (novo: string) => {
     setCategorias((atual) =>
-      categoriasQueSobrevivemAoTexto(
-        rotulosDaCaixaDeMotivos(reasonsText),
-        rotulosDaCaixaDeMotivos(novo),
+      categoriesPersistingAfterTextEdit(
+        reasonGroupLabels(reasonsText),
+        reasonGroupLabels(novo),
         atual,
       ),
     );
@@ -1170,8 +1170,8 @@ function PipelineEditor({
             {t("Reopen a deal lost less than")}
             <Input
               type="number"
-              min={DIAS_MINIMO_PARA_REABRIR}
-              max={DIAS_MAXIMO_PARA_REABRIR}
+              min={MIN_REOPEN_DAYS}
+              max={MAX_REOPEN_DAYS}
               aria-label={t("Days to reopen the lost deal")}
               className="h-8 w-20 text-xs"
               disabled={!reabrePerdido}
@@ -1289,8 +1289,8 @@ function PipelineEditor({
           {t("Hide from the board deals closed more than")}
           <Input
             type="number"
-            min={DIAS_MINIMO_DO_RECORTE}
-            max={DIAS_MAXIMO_DO_RECORTE}
+            min={MIN_CUTOFF_DAYS}
+            max={MAX_CUTOFF_DAYS}
             aria-label={t("Days closed before hiding from the board")}
             className="h-8 w-20 text-xs"
             disabled={!ocultarEncerrados}
@@ -1615,7 +1615,7 @@ function PipelineEditor({
                 idêntico ao de antes (ausente = desligado, ver o schema). Só
                 campo do NEGÓCIO: é o `crm_leads.custom_fields` que a passagem
                 lê — prometer o mesmo para campo do contato seria mentir. */}
-            {escopoDoCampo(f) === "negocio" && (
+            {fieldScope(f) === "negocio" && (
               <div className="space-y-1 lg:col-span-4">
                 <label className="flex items-center gap-1 text-xs">
                   <input
@@ -1848,11 +1848,11 @@ function PipelineEditor({
                 idêntico ao de antes. */}
             {/* Fora do funil padrão o seletor só aparece para DESFAZER uma marca
                 "Contato" que já exista (gravada quando este era o padrão). */}
-            {(ehFunilPadrao || escopoDoCampo(f) === "contato") && (
+            {(ehFunilPadrao || fieldScope(f) === "contato") && (
               <div className="flex flex-wrap items-center gap-3 lg:col-span-4">
                 <span className="text-xs font-medium">{t("This field belongs to:")}</span>
                 <Select
-                  value={escopoDoCampo(f)}
+                  value={fieldScope(f)}
                   onValueChange={(escopo) => {
                     const next = [...fields];
                     const copia = { ...next[i] } as CustomFieldDef;
@@ -1886,7 +1886,7 @@ function PipelineEditor({
           </Droppable>
         </DragDropContext>
         {/* A cota é do NEGÓCIO (issue #3111): o campo do contato não esconde o botão. */}
-        {fields.filter((f) => escopoDoCampo(f) === "negocio").length < MAX_CAMPOS_DO_NEGOCIO && (
+        {fields.filter((f) => fieldScope(f) === "negocio").length < MAX_CAMPOS_DO_NEGOCIO && (
           <Button
             type="button"
             variant="outline"

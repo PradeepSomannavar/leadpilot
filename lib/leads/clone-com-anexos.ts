@@ -4,31 +4,31 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-import { copiarAnexosDoClone, copiarObjetoPeloAdmin, type CopiarObjetoDoStorage } from "./anexos-do-clone";
-import { montaPayloadDoClone, type EtapaDoFunil, type OrigemParaClonar } from "./clonar-para-funil";
+import { copyCloneAttachments, copiarObjetoPeloAdmin, type CopyStorageObject } from "./anexos-do-clone";
+import { buildClonePayload, type PipelineStage, type CloneSource } from "./clonar-para-funil";
 
-export interface CloneComAnexos {
+export interface CloneWithAttachments {
   clone: Record<string, unknown>;
   anexos: { copiados: number; falhas: number };
 }
 
-export interface OpcoesDoClone {
+export interface CloneOptions {
 
   ajustes?: Record<string, unknown>;
 
-  copiarObjeto?: CopiarObjetoDoStorage;
+  copiarObjeto?: CopyStorageObject;
 }
 
-export async function criarCloneNoFunil(
+export async function createPipelineClone(
   db: SupabaseClient,
   ctx: HandlerCtx,
-  source: OrigemParaClonar,
-  stage: EtapaDoFunil,
-  options: OpcoesDoClone = {},
-): Promise<CloneComAnexos> {
-  const payload = { ...montaPayloadDoClone(source, stage), ...(options.ajustes ?? {}) };
+  source: CloneSource,
+  stage: PipelineStage,
+  options: CloneOptions = {},
+): Promise<CloneWithAttachments> {
+  const payload = { ...buildClonePayload(source, stage), ...(options.ajustes ?? {}) };
   const clone = await createLeadHandler(db, ctx, payload);
-  const attachments = await copiarAnexosDoClone(
+  const attachments = await copyCloneAttachments(
     db,
     {
       organizationId: ctx.organization_id,

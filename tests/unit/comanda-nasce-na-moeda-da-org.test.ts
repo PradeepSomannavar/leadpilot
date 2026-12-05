@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { abrirComandaSchema } from "@/lib/financeiro/comanda";
+import { openOrderTicketSchema } from "@/lib/financeiro/comanda";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -13,7 +13,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => true),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -155,7 +155,7 @@ describe("POST /api/v1/financieiro/comandas", () => {
     expect(row.organization_id).toBe(ORG);
 
 
-    const { success, data } = abrirComandaSchema.safeParse({
+    const { success, data } = openOrderTicketSchema.safeParse({
       contact_id: CONTACT,
       currency: "USD",
     });

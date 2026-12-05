@@ -1,14 +1,14 @@
 import { headers } from "next/headers";
 
 import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
-import { cssDoTemaDaPlataforma } from "@/lib/extensions/tema-da-plataforma";
+import { platformThemeCss } from "@/lib/extensions/tema-da-plataforma";
 
 /** O `<style>` do TEMA DA PLATAFORMA no layout raiz (#3790). */
 export async function EstiloDoTemaDaPlataforma() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
   // Nunca lança: a leitura degrada para `null` com aviso no log. Ver o
   // cabeçalho de `lib/extensions/tema-da-plataforma.ts`.
-  const css = await cssDoTemaDaPlataforma(desligada);
+  const css = await platformThemeCss(desligada);
   if (!css) return null;
   // Conteúdo derivado de um manifesto que já passou pela allowlist de nome e
   // pela régua de forma de `lib/extensions/tema.ts`, que recusa `<` e `;}` e …

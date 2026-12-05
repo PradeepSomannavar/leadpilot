@@ -1,7 +1,7 @@
 "use server";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import {
   invalidateSession,
@@ -48,7 +48,7 @@ export async function signOut(): Promise<void> {
       action: "auth.logout",
       actorUserId: user.id,
       requestId,
-      ip: ipDoCliente(hdrs),
+      ip: clientIpFromHeaders(hdrs),
       userAgent: hdrs.get("user-agent") ?? null,
       metadata: { scope: "global" },
     });

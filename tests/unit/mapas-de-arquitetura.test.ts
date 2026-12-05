@@ -185,7 +185,7 @@ describe("architecture maps — internal coherence", () => {
     ] as const) {
       expect(league(ofValue, to), why).toBe(true);
     }
-    expect(text, "o mapa ainda diz que a chave está travada").not.toContain("MODULOS_AINDA_NAO_LIGAVEIS");
+    expect(text, "o mapa ainda diz que a chave está travada").not.toMatch(/\b(?:MODULOS_AINDA_NAO_LIGAVEIS|MODULES_NOT_YET_ENABLEABLE)\b/);
   });
 
   it("Asaas comes in the same slot: recurring Pix and bill, warning with token that only wakes up reading", () => {

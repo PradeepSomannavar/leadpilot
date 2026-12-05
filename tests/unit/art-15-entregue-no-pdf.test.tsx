@@ -65,7 +65,7 @@ vi.mock("@/lib/supabase/admin", () => {
   };
 });
 
-import { PERFIS_DO_PAIS, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { sendEmail } from "@/lib/email/roteador";
 import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
@@ -119,7 +119,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete PERFIS_DO_PAIS.XI;
+  delete COUNTRY_PROFILES.XI;
 });
 
 function agent(fields: Record<string, unknown>): Record<string, unknown> {
@@ -231,12 +231,12 @@ describe("art. 15th, no. 1 — paragraph by paragraph in PDF", () => {
   });
 
   it("country without revised citation does not inherit the GDPR list nor Portugal's CNPD", async () => {
-    PERFIS_DO_PAIS.XI = {
-      ...perfilDoPais("PT"),
+    COUNTRY_PROFILES.XI = {
+      ...countryProfile("PT"),
       codigo: "XI",
       nome: "Xistão",
       lei: null,
-    } as PerfilDoPais;
+    } as CountryProfile;
     org("XI", SETTINGS_FILLED);
     const payload = await collectExportData({
       organizationId: "org-1",
@@ -316,7 +316,7 @@ describe("art. 15th, no. 3 — the copy", () => {
       signedUrlDados: "https://storage.test/data.json?token=abc",
       expiresAt: new Date("2026-10-08T12:00:00.000Z"),
       marca: { nome: "Bem Viver", logoUrl: null, accent: "#2f6f4e", accentFg: "#fff", origens: { nome: "banco", cor: "banco" } },
-      perfil: perfilDoPais("PT"),
+      perfil: countryProfile("PT"),
       fuso: "Europe/Lisbon",
     });
     const sent = (sendEmail as unknown as Mock).mock.calls[0]![0] as {

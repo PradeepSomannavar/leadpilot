@@ -58,8 +58,8 @@ vi.mock("@/lib/followup/silence-sweep", () => ({
     skipped_cooldown: 0,
   }),
 }));
-vi.mock("@/lib/followup/enviar-texto-fixo", () => ({ enviarTextoFixoPendente: async () => 0 }));
-vi.mock("@/lib/followup/atendimento", () => ({ encerrarRoteirosVencidos: async () => 0 }));
+vi.mock("@/lib/followup/enviar-texto-fixo", () => ({ sendPendingFixedText: async () => 0 }));
+vi.mock("@/lib/followup/atendimento", () => ({ closeExpiredScripts: async () => 0 }));
 
 import { GET } from "@/app/api/v1/cron/followup-flow-worker/route";
 

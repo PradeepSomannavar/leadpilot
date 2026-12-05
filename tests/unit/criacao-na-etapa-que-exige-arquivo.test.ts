@@ -45,7 +45,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { recusaDeCamposObrigatorios, validaCamposExigidos } from "@/lib/leads/campos-exigidos";
+import { requiredFieldsRejection, validateRequiredFields } from "@/lib/leads/campos-exigidos";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -141,7 +141,7 @@ beforeEach(() => {
 
 describe("the pure ruler — `semAnexosAinda` skips ONLY the file field", () => {
   it("with `semAnexosAinda`, the required file field is not charged", () => {
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: REQUIRES_FILE,
       destino: DESTINATION,
@@ -153,7 +153,7 @@ describe("the pure ruler — `semAnexosAinda` skips ONLY the file field", () => 
   });
 
   it("CONTROL: without the option, the SAME ruler continues returning the file", () => {
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: REQUIRES_FILE,
       destino: DESTINATION,
@@ -164,7 +164,7 @@ describe("the pure ruler — `semAnexosAinda` skips ONLY the file field", () => 
   });
 
   it("CONTROL: MOVE continues to charge the file — empty missing, attachment passed", () => {
-    const withoutAttachment = validaCamposExigidos({
+    const withoutAttachment = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: REQUIRES_FILE,
       destino: DESTINATION,
@@ -173,7 +173,7 @@ describe("the pure ruler — `semAnexosAinda` skips ONLY the file field", () => 
     }).faltando;
     expect(withoutAttachment.map((field) => field.chave)).toEqual(["comprovante"]);
 
-    const withAttachment = validaCamposExigidos({
+    const withAttachment = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: REQUIRES_FILE,
       destino: DESTINATION,
@@ -207,7 +207,7 @@ describe("createLeadHandler — create in a step that requires a file", () => {
       details: { faltando: missing },
     });
 
-    expect((error as Error).message).toBe(recusaDeCamposObrigatorios(missing, undefined).mensagem);
+    expect((error as Error).message).toBe(requiredFieldsRejection(missing, undefined).mensagem);
     expect(inserted).toHaveLength(0);
   });
 

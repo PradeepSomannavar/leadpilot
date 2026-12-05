@@ -49,7 +49,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
 vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
+  isModuleEnabled: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
 
 vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {

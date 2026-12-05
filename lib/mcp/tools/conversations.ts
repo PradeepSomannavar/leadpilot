@@ -15,7 +15,7 @@ import {
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { criarRascunho, JANELA_MAXIMA_HORAS, TEXTO_MAXIMO } from "@/lib/inbox/rascunho-sugerido";
+import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/rascunho-sugerido";
 import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -465,9 +465,9 @@ const draftInputShape = {
   texto: z
     .string()
     .min(1)
-    .max(TEXTO_MAXIMO)
+    .max(MAX_TEXT_LENGTH)
     .describe(
-      `Suggested text for the person to review before sending. 1 to ${String(TEXTO_MAXIMO)} characters, the same cap as sending.`,
+      `Suggested text for the person to review before sending. 1 to ${String(MAX_TEXT_LENGTH)} characters, the same cap as sending.`,
     ),
   origem: z
     .string()
@@ -482,7 +482,7 @@ const draftInputShape = {
     .number()
     .int()
     .min(1)
-    .max(JANELA_MAXIMA_HORAS)
+    .max(MAX_WINDOW_HOURS)
     .optional()
     .describe("The draft's validity window, in hours. Default 24."),
 };
@@ -510,7 +510,7 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof draftInputShap
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const draft = await criarRascunho(ctx.supabase, {
+    const draft = await createDraft(ctx.supabase, {
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
       texto: input.texto,

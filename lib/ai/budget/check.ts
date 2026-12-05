@@ -11,7 +11,7 @@ import { ORIGENS_DA_TRANSCRICAO_POR_SERVICO } from "@/lib/messaging/media/transc
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
 
 export interface BudgetStatus {
   organization_id: string;
@@ -78,7 +78,7 @@ export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
   const admin = createAdminClient();
   // O valor EFETIVO da chave (issue #1034): lê a linha da instalação ANTES de
   // montar o snapshot, para o card não oferecer uma proteção que a tela de …
-  const installation = await carregarComportamentoDaInstalacao();
+  const installation = await loadInstallationBehavior();
   const enforcementEnv = installation.orcamento_de_ia;
 
   const [rowResponse, spending, blockResponse, unpricedResponse] = await Promise.all([

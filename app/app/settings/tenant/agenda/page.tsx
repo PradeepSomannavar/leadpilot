@@ -3,7 +3,7 @@ import { calendarTitle } from "@/lib/agenda/apresentacao";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { clientePelaAgendaLigado, colegasPodemMexerNaAgendaLigado, meetAbertoLigado } from "@/lib/schemas/settings";
@@ -23,7 +23,7 @@ export default async function TiposDeAgendamentoPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
   // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   // `viewer` vê a lista (é informação de operação: quanto dura uma consulta);

@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { duracaoLegivel, agendaRetorno } from '@/lib/followup/retorno';
+import { readableDuration, agendaRetorno } from '@/lib/followup/retorno';
 import { criaRetornoDbPg } from '@/lib/followup/retorno-pg';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
@@ -115,7 +115,7 @@ export async function applyScheduleFollowup(
           error: {
             code: 'promised_at_out_of_window',
             message:
-              `time outside the acceptable follow-up window. NOW is ${nowIso}; the follow-up has to fall between ${earlyRemaining} and ${lateRemaining} (${duracaoLegivel(result.janela.minAheadMs)} to ${duracaoLegivel(result.janela.maxAheadMs)} from now).`,
+              `time outside the acceptable follow-up window. NOW is ${nowIso}; the follow-up has to fall between ${earlyRemaining} and ${lateRemaining} (${readableDuration(result.janela.minAheadMs)} to ${readableDuration(result.janela.maxAheadMs)} from now).`,
           },
         };
       }

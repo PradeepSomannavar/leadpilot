@@ -5,8 +5,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { iniciarAutorizacao, paginaDoDesfecho } from "@/lib/mcp/servidor-externo/do-agente/retorno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withRequestId } from "@/lib/api/wrappers";
@@ -32,13 +32,13 @@ function renderPage(status: number, outcome: Parameters<typeof paginaDoDesfecho>
 }
 
 export async function GET(req: NextRequest, context: { params: Promise<{ state: string }> }): Promise<NextResponse> {
-  const ip = ipDoCliente(req.headers) ?? "sem-ip";
+  const ip = clientIpFromHeaders(req.headers) ?? "sem-ip";
   const rateLimit = await checkRateLimit(`mcp-oauth-iniciar:${ip}`, LIMIT_PER_IP, WINDOW_SECONDS);
   if (!rateLimit.allowed) {
     return withRequestId(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "mcp_por_agente"))) return withRequestId(new NextResponse(null, { status: 404 }), req);
+  if (!(await isModuleEnabled(admin, "mcp_por_agente"))) return withRequestId(new NextResponse(null, { status: 404 }), req);
   const { state } = await context.params;
   const outcome = await iniciarAutorizacao(admin, state);
   if (!outcome.ok) {

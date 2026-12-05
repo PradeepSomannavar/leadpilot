@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/janela-de-followup";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { followupPublicadoSupabase } from "@/lib/followup/janela-de-disparo";
+import { publishedFollowupSupabase } from "@/lib/followup/janela-de-disparo";
 import { logger } from "@/lib/logger";
 
 import { DEFAULT_CHOICE, readSendChoice, type SendChoice } from "./escolha-no-envio";
@@ -14,7 +14,7 @@ export async function flowChoice(
   enrollmentId: string,
 ): Promise<SendChoice> {
   try {
-    const followup = await followupPublicadoSupabase(admin, organizationId, enrollmentId);
+    const followup = await publishedFollowupSupabase(admin, organizationId, enrollmentId);
     return readSendChoice(followup);
   } catch (err) {
     logger.warn("[agenda] escolha do follow-up não lida; vale o padrão (adiar)", {

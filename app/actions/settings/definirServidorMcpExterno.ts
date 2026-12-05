@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
-import { regraPlatformAdmin } from "@/lib/extensions/http";
+import { platformAdminRule } from "@/lib/extensions/http";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { BOLSO_MCP_EXTERNO, conferirEndpointSeguro, hostDoEndpoint, mesclarServidorMcpExterno } from "@/lib/mcp/servidor-externo/registro";
 import {
@@ -63,7 +63,7 @@ export async function definirServidorMcpExterno(
   // shows at the top.
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 
-  const rule = await regraPlatformAdmin(user);
+  const rule = await platformAdminRule(user);
   if (!rule.ok) {
     return { ok: false, error: rule.codigo === "forbidden" ? "forbidden_role" : rule.codigo };
   }

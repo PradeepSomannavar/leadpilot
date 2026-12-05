@@ -111,7 +111,7 @@
     { "id": "e50", "from": "interruptorcliente", "to": "leads", "label": "lerRegrasDeCliente decide se o funil de clientes vale (pela agenda)" },
     { "id": "e51", "from": "auditoria", "to": "telaauditoria", "label": "a linha vira texto legível (action + metadata)" },
     { "id": "e52", "from": "telaauditoria", "to": "interruptorcliente", "label": "LAÇO DE RETORNO: quem vê o que a regra fez desliga se estiver errado" },
-    { "id": "e53", "from": "interruptorvenda", "to": "leads", "label": "lerRegrasDeCliente + lerVendaAnterior decidem o funil de clientes e o pós-venda" },
+    { "id": "e53", "from": "interruptorvenda", "to": "leads", "label": "lerRegrasDeCliente + readPreviousSale decidem o funil de clientes e o pós-venda" },
     { "id": "e54", "from": "interruptorvenda", "to": "auditoria", "label": "crm.cliente_pela_venda_alterado com ligado e pos_venda_dias" },
     { "id": "e55", "from": "telaauditoria", "to": "interruptorvenda", "label": "LAÇO DE RETORNO: quem vê a recompra cair no funil errado desliga ou ajusta a janela" }
   ],

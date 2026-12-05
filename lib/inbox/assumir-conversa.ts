@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import type { Actor } from "@/lib/api/handlers/types";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import type { Conversation } from "@/lib/types/messaging";
 
-export async function assumirConversaComEfeitos(
+export async function takeOverConversationWithEffects(
   supabase: SupabaseClient,
   p: {
     organizationId: string;
@@ -61,7 +61,7 @@ export async function assumirConversaComEfeitos(
 
 
 
-  await registrarTrocaDeComando({
+  await recordControlChange({
     supabase,
     organizationId: conv.organization_id,
     conversationId: conv.id,

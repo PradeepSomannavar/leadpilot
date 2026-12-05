@@ -9,7 +9,7 @@ import { definirAiDecideDaEmpresa } from "@/app/actions/settings/definirAiDecide
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -20,7 +20,7 @@ const ERRO: Record<string, string> = {
 };
 
 export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idioma: Idioma }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligado);
   const [isPending, startTransition] = useTransition();

@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { lerTelaBloqueada } from "@/lib/notifications/tela-bloqueada";
 import { vapidPronto, vapidPublica } from "@/lib/notifications/vapid";
 import { ehServicoDePushConhecido } from "@/lib/notifications/servicos-de-push";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { NOTIFY_UI_CATEGORIES } from "@/lib/notifications/prefs";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "push_subscriptions" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   if (!vapidPronto()) {
     return fail("unavailable", t("Web Push isn't configured in this installation."), 503, { requestId });
   }
@@ -105,7 +105,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "push_subscriptions" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
 
   let raw: unknown;
   try {

@@ -5,7 +5,7 @@ const send = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
-  expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
+  customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/lib/agent-engine/guardrails/lgpd/legal-basis", () => ({
   deriveLgpdFromContact: vi.fn(() => ({})),
@@ -14,8 +14,8 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
-  carregarRosterDeAtendimento: vi.fn(async () => []),
-  podeAssumirAgora: vi.fn(() => false),
+  loadCustomerServiceRoster: vi.fn(async () => []),
+  canTakeOverNow: vi.fn(() => false),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },

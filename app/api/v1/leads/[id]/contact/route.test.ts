@@ -15,7 +15,7 @@ vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
     "@/lib/legal/perfil-do-pais",
   );
-  return { ...actual, perfilDaOrganizacao: vi.fn(async () => actual.perfilDoPais("BR")) };
+  return { ...actual, organizationProfile: vi.fn(async () => actual.countryProfile("BR")) };
 });
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: vi.fn() }));
 const id = "44444444-4444-4444-8444-444444444444";

@@ -16,17 +16,17 @@ import {
 } from "@/components/ui/select";
 import { conditionConfigSchema, nodeBranches } from "@/lib/followup/graph-schema";
 import {
-  CAMPOS_DA_CONDICAO,
+  CONDITION_FIELDS,
   COMBINADORES,
   comparador,
-  comparadoresDoCampo,
-  fraseDaCondicao,
-  opcoes,
-  regraValeSempre,
-  temFormaDeId,
-  type CampoDaCondicao,
+  fieldComparators,
+  conditionPhrase,
+  options,
+  ruleAlwaysApplies,
+  hasIdShape,
+  type ConditionField,
   type Combinador,
-  type OperadorDaCondicao,
+  type ConditionOperator,
 } from "@/lib/followup/vocabulario";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { etapasPorFunil, nomeDaEtapa } from "@/hooks/followup/useEtapasDeGatilho";
@@ -40,9 +40,9 @@ import type { ConfigOf } from "./shared";
  * Changing fields can orphan the operator: `gte` makes sense for "steps
  * taken" and is never true for a "tag".
  */
-function isValidOperatorFor(field: CampoDaCondicao, current: OperadorDaCondicao): OperadorDaCondicao {
+function isValidOperatorFor(field: ConditionField, current: ConditionOperator): ConditionOperator {
   if (comparador(field, current).oferecido) return current;
-  return comparadoresDoCampo(field)[0]!.op;
+  return fieldComparators(field)[0]!.op;
 }
 
 type ConditionConfig = ConfigOf<"condition">;
@@ -201,7 +201,7 @@ export function ConditionForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {opcoes(COMBINADORES).map(({ valor: value, rotulo: label }) => (
+              {options(COMBINADORES).map(({ valor: value, rotulo: label }) => (
                 <SelectItem key={value} value={value}>
                   {t(label)}
                 </SelectItem>
@@ -250,7 +250,7 @@ export function ConditionForm({
             <Select
               value={check.field}
               onValueChange={(v) => {
-                const field = v as CampoDaCondicao;
+                const field = v as ConditionField;
 // The value does NOT survive a field change: "3" steps became stage
 // "3", and a stage ID became a tag — a rule with …
                 const next = checks.map((c, i) => {
@@ -276,9 +276,9 @@ export function ConditionForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(CAMPOS_DA_CONDICAO) as CampoDaCondicao[]).map((f) => (
+                {(Object.keys(CONDITION_FIELDS) as ConditionField[]).map((f) => (
                   <SelectItem key={f} value={f}>
-                    {t(CAMPOS_DA_CONDICAO[f].rotulo)}
+                    {t(CONDITION_FIELDS[f].rotulo)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -286,7 +286,7 @@ export function ConditionForm({
             <Select
               value={check.op}
               onValueChange={(v) => {
-                const next = checks.map((c, i) => (i === idx ? { ...c, op: v as OperadorDaCondicao } : c));
+                const next = checks.map((c, i) => (i === idx ? { ...c, op: v as ConditionOperator } : c));
                 setChecks(next);
                 commit({ checks: next });
               }}
@@ -295,14 +295,14 @@ export function ConditionForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {comparadoresDoCampo(check.field).map(({ op, rotulo: label }) => (
+                {fieldComparators(check.field).map(({ op, rotulo: label }) => (
                   <SelectItem key={op} value={op}>
                     {t(label)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "etapa" ? (
+            {CONDITION_FIELDS[check.field].tipoDeValor === "etapa" ? (
 // The stage is SELECTED, never typed: the engine compares
 // `stage_id`, and a text field would ask the clinic owner to …
               <StageValue
@@ -312,7 +312,7 @@ export function ConditionForm({
                 falhou={stagesFailed}
                 onEscolher={(stageId) => changeValue(idx, stageId)}
               />
-            ) : CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "dias" ? (
+            ) : CONDITION_FIELDS[check.field].tipoDeValor === "dias" ? (
 // TWO inputs, because the date rule has two parts: WHICH
 // deal field stores the date, and HOW MANY days of lead time.
               <div className="grid gap-2">
@@ -349,7 +349,7 @@ export function ConditionForm({
                   )}
                 </p>
               </div>
-            ) : CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "numero" ? (
+            ) : CONDITION_FIELDS[check.field].tipoDeValor === "numero" ? (
               <Input
                 aria-label={t("Value")}
                 type="number"
@@ -375,11 +375,11 @@ export function ConditionForm({
             )}
             {/* The complete sentence for users unsure what the three fields
                 above mean together — plus a warning when the engine can never satisfy the pair. */}
-            <p className="text-xs text-text-muted">{fraseDaCondicao(check.field, check.op, check.value, names)}</p>
+            <p className="text-xs text-text-muted">{conditionPhrase(check.field, check.op, check.value, names)}</p>
             {comparador(check.field, check.op).aviso && (
               <p className="text-xs text-warning-fg">{t(comparador(check.field, check.op).aviso!)}</p>
             )}
-            {regraValeSempre(check.field, check.op, check.value) && (
+            {ruleAlwaysApplies(check.field, check.op, check.value) && (
               <p className="text-xs text-warning-fg" data-testid={`regra-vale-sempre-${idx}`}>
                 {t("This rule applies to every contact. Its output leads everyone, and the following outputs are never used.")}
               </p>
@@ -464,7 +464,7 @@ function StageValue({
       )}
       {standalone && (
         <p className="text-xs text-warning-fg" data-testid="regra-etapa-solta">
-          {temFormaDeId(value)
+          {hasIdShape(value)
             ? t("The chosen stage is no longer in the list of active stages — it was archived or deleted. Choose another one.")
             : `“${value}” ${t("was typed by hand and isn't a pipeline stage. Choose the stage from the list — as it stands, this rule never decides anything.")}`}
         </p>

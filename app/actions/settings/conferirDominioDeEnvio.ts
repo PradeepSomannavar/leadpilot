@@ -3,21 +3,21 @@
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { conferirDominioDeEnvio as conferirNoDns } from "@/lib/email/dominio-de-envio-dns";
+import { checkSendingDomain as conferirNoDns } from "@/lib/email/dominio-de-envio-dns";
 import {
-  carregarContaResend,
-  dominioOficialDaContaResend,
+  loadResendAccount,
+  officialResendAccountDomain,
 } from "@/lib/email/resend-da-organizacao";
-import type { DiagnosticoDoDominioDeEnvio } from "@/lib/email/dominio-de-envio";
+import type { SendingDomainDiagnosis } from "@/lib/email/dominio-de-envio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
 type ProviderFailure = Exclude<
-  Awaited<ReturnType<typeof dominioOficialDaContaResend>>,
+  Awaited<ReturnType<typeof officialResendAccountDomain>>,
   { ok: true }
 >["motivo"];
 export type ResultadoDaConferenciaDoDominio =
-  | { ok: true; diagnostico: DiagnosticoDoDominioDeEnvio }
+  | { ok: true; diagnostico: SendingDomainDiagnosis }
   | {
       ok: false;
       error:
@@ -43,13 +43,13 @@ export async function conferirDominioDeEnvio(): Promise<ResultadoDaConferenciaDo
 
   let account;
   try {
-    account = await carregarContaResend(createAdminClient(), org.orgId);
+    account = await loadResendAccount(createAdminClient(), org.orgId);
   } catch {
     return { ok: false, error: "conta_indisponivel" };
   }
   if (!account) return { ok: false, error: "conta_nao_conectada" };
   try {
-    const official = await dominioOficialDaContaResend(account);
+    const official = await officialResendAccountDomain(account);
     if (!official.ok) return { ok: false, error: official.motivo };
     const verification = await conferirNoDns(official.dominio);
     return verification.ok ? verification : { ok: false, error: verification.motivo };

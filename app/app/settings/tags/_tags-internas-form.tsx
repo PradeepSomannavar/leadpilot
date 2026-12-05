@@ -13,7 +13,7 @@ import { definirTagsDeContatoInterno } from "@/app/actions/settings/definirTagsD
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -57,7 +57,7 @@ export function TagsInternasForm({
   /** `interna` (padrão, #2353) ou `equipe` (#3534). */
   variante?: Variante;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [texto, setTexto] = useState(tags.join("\n"));
   const [isPending, startTransition] = useTransition();

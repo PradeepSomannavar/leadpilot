@@ -12,8 +12,8 @@ import { audit } from "@/lib/audit";
 import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { portaDaAplicacao } from "@/lib/db";
+import { translate } from "@/lib/i18n/dicionario";
+import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
 import { conferirDemanda } from "@/lib/tarefas/demanda";
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = listSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!parsed.success) {
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // `agent` and not `manager`: creating a task is the gesture of whoever SERVES, every day.
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = creationSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
     // another organization (or from someone who left the team) would save without error.
     const verdict = await conferirResponsavel(
-      portaDaAplicacao(),
+      applicationPort(),
       authz.org.orgId,
       parsed.data.assigned_to,
     );
@@ -206,7 +206,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // The foreign key does not go through RLS: without this check, a request from
     // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
     const verdict = await conferirDemanda(
-      portaDaAplicacao(),
+      applicationPort(),
       authz.org.orgId,
       parsed.data.demanda_id,
     );
@@ -237,7 +237,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     recurrence = regraParaGravar(rule);
     if (!dueDate) {
-      const [organization] = await portaDaAplicacao().query<{ timezone: string | null }>(
+      const [organization] = await applicationPort().query<{ timezone: string | null }>(
         "select timezone from organizations where id = $1 limit 1",
         [authz.org.orgId],
       );
@@ -282,7 +282,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   // The return loop: a task attached to a deal shows up on its timeline.
-  await registraAtividadeDaTarefa(portaDaAplicacao(), {
+  await registraAtividadeDaTarefa(applicationPort(), {
     organizationId: authz.org.orgId,
     tarefa: task,
     tipo: "task_created",

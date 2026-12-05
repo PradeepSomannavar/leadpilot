@@ -56,23 +56,23 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 import {
-  CONVERSA_MINIMA,
-  LIMITES_FICHA,
-  LIMITES_LISTA,
-  PASSO_TECLADO,
-  chaveDaFaixa,
-  faixaDaLargura,
-  gravarLarguras,
-  lerLarguras,
-  moverPorSeta,
+  MIN_CONVERSATION_WIDTH,
+  RECORD_LIMITS,
+  LIST_LIMITS,
+  KEYBOARD_STEP,
+  rangeKey,
+  widthRange,
+  saveWidths,
+  readWidths,
+  moveByArrowKey,
   resolverLarguras,
-  type StorageLeve,
+  type LightweightStorage,
 } from "@/lib/inbox/larguras-do-inbox";
 
 const KEY_XL = "inbox:divisorias:xl";
 
 
-function storageFalse(initial: Record<string, string> = {}): StorageLeve & {
+function storageFalse(initial: Record<string, string> = {}): LightweightStorage & {
   dados: Map<string, string>;
 } {
   const data = new Map(Object.entries(initial));
@@ -89,19 +89,19 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
 
     expect(
       resolverLarguras({ lista: 900, ficha: 300, larguraContainer: 2000, temFicha: true }).lista,
-    ).toBe(LIMITES_LISTA.max);
+    ).toBe(LIST_LIMITS.max);
     expect(
       resolverLarguras({ lista: 300, ficha: 9999, larguraContainer: 2000, temFicha: true }).ficha,
-    ).toBe(LIMITES_FICHA.max);
+    ).toBe(RECORD_LIMITS.max);
 
     expect(
       resolverLarguras({ lista: 12.7, ficha: 100, larguraContainer: 2000, temFicha: true }),
-    ).toEqual({ lista: LIMITES_LISTA.min, ficha: LIMITES_FICHA.min });
+    ).toEqual({ lista: LIST_LIMITS.min, ficha: RECORD_LIMITS.min });
 
     expect(
       resolverLarguras({ lista: Number.NaN, ficha: 300, larguraContainer: 2000, temFicha: true })
         .lista,
-    ).toBe(LIMITES_LISTA.min);
+    ).toBe(LIST_LIMITS.min);
   });
 
   it("the floor of conversation presses the ceiling of the columns and never their floor", () => {
@@ -114,7 +114,7 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
       temFicha: true,
     });
     expect(apertado).toEqual({ lista: 324, ficha: 296 });
-    expect(1040 - apertado.lista - apertado.ficha).toBe(CONVERSA_MINIMA);
+    expect(1040 - apertado.lista - apertado.ficha).toBe(MIN_CONVERSATION_WIDTH);
 
 
     const estreita = resolverLarguras({
@@ -123,8 +123,8 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
       larguraContainer: 700,
       temFicha: true,
     });
-    expect(estreita.lista).toBe(LIMITES_LISTA.min);
-    expect(estreita.ficha).toBe(LIMITES_FICHA.min);
+    expect(estreita.lista).toBe(LIST_LIMITS.min);
+    expect(estreita.ficha).toBe(RECORD_LIMITS.min);
 
 
 
@@ -134,13 +134,13 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
       larguraContainer: 480,
       temFicha: false,
     });
-    expect(miuda).toEqual({ lista: LIMITES_LISTA.min, ficha: 300 });
+    expect(miuda).toEqual({ lista: LIST_LIMITS.min, ficha: 300 });
   });
 
   it("without grid measurement (width 0), only the proper limits are valid", () => {
     expect(
       resolverLarguras({ lista: 900, ficha: 100, larguraContainer: 0, temFicha: true }),
-    ).toEqual({ lista: LIMITES_LISTA.max, ficha: LIMITES_FICHA.min });
+    ).toEqual({ lista: LIST_LIMITS.max, ficha: RECORD_LIMITS.min });
   });
 
   it("with the panel retracted the list reaches MORE; open, today's ceiling does not change (#3046)", () => {
@@ -151,50 +151,50 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
 
 
     expect(recolhido.lista).toBeGreaterThan(open.lista);
-    expect(recolhido.lista).toBe(LIMITES_LISTA.max);
+    expect(recolhido.lista).toBe(LIST_LIMITS.max);
 
 
 
-    expect(open).toEqual({ lista: 1040 - 296 - CONVERSA_MINIMA, ficha: 296 });
-    expect(1040 - open.lista - open.ficha).toBe(CONVERSA_MINIMA);
+    expect(open).toEqual({ lista: 1040 - 296 - MIN_CONVERSATION_WIDTH, ficha: 296 });
+    expect(1040 - open.lista - open.ficha).toBe(MIN_CONVERSATION_WIDTH);
   });
 
   it("writes and reads BY TRACK: notebook and large monitor do not fight for the same key", () => {
     const storage = storageFalse();
-    gravarLarguras(storage, "md", { lista: 500, ficha: 300 });
-    gravarLarguras(storage, "2xl", { lista: 340, ficha: 400 });
+    saveWidths(storage, "md", { lista: 500, ficha: 300 });
+    saveWidths(storage, "2xl", { lista: 340, ficha: 400 });
 
-    expect(chaveDaFaixa("md")).toBe("inbox:divisorias:md");
-    expect(lerLarguras(storage, "md")).toEqual({ lista: 500, ficha: 300 });
-    expect(lerLarguras(storage, "2xl")).toEqual({ lista: 340, ficha: 400 });
+    expect(rangeKey("md")).toBe("inbox:divisorias:md");
+    expect(readWidths(storage, "md")).toEqual({ lista: 500, ficha: 300 });
+    expect(readWidths(storage, "2xl")).toEqual({ lista: 340, ficha: 400 });
 
-    expect(lerLarguras(storage, "xl")).toBeNull();
+    expect(readWidths(storage, "xl")).toBeNull();
 
     expect(storage.dados.size).toBe(2);
   });
 
   it("corrupt key, wrong type or out of limits will not enter without treatment", () => {
-    expect(lerLarguras(storageFalse({ "inbox:divisorias:xl": "{quebrado" }), "xl")).toBeNull();
+    expect(readWidths(storageFalse({ "inbox:divisorias:xl": "{quebrado" }), "xl")).toBeNull();
     expect(
-      lerLarguras(storageFalse({ "inbox:divisorias:xl": '{"lista":"500","ficha":300}' }), "xl"),
+      readWidths(storageFalse({ "inbox:divisorias:xl": '{"lista":"500","ficha":300}' }), "xl"),
     ).toBeNull();
     expect(
-      lerLarguras(storageFalse({ "inbox:divisorias:xl": '{"lista":100,"ficha":50}' }), "xl"),
-    ).toEqual({ lista: LIMITES_LISTA.min, ficha: LIMITES_FICHA.min });
-    expect(lerLarguras(null, "xl")).toBeNull();
+      readWidths(storageFalse({ "inbox:divisorias:xl": '{"lista":100,"ficha":50}' }), "xl"),
+    ).toEqual({ lista: LIST_LIMITS.min, ficha: RECORD_LIMITS.min });
+    expect(readWidths(null, "xl")).toBeNull();
   });
 
   it("restore default erases track key", () => {
     const storage = storageFalse();
-    gravarLarguras(storage, "xl", { lista: 400, ficha: 300 });
-    expect(lerLarguras(storage, "xl")).not.toBeNull();
+    saveWidths(storage, "xl", { lista: 400, ficha: 300 });
+    expect(readWidths(storage, "xl")).not.toBeNull();
 
-    gravarLarguras(storage, "xl", null);
-    expect(lerLarguras(storage, "xl")).toBeNull();
+    saveWidths(storage, "xl", null);
+    expect(readWidths(storage, "xl")).toBeNull();
 
 
     expect(() =>
-      gravarLarguras(
+      saveWidths(
         {
           getItem: () => null,
           setItem: () => {
@@ -209,25 +209,25 @@ describe("the pure rule — limits, conversation floor and memory per track", ()
   });
 
   it("the arrow moves the divider in step and locks at the limits", () => {
-    expect(moverPorSeta("lista", 300, "ArrowRight")).toBe(300 + PASSO_TECLADO);
-    expect(moverPorSeta("lista", 300, "ArrowLeft")).toBe(300 - PASSO_TECLADO);
-    expect(moverPorSeta("ficha", 300, "ArrowRight")).toBe(300 - PASSO_TECLADO);
+    expect(moveByArrowKey("lista", 300, "ArrowRight")).toBe(300 + KEYBOARD_STEP);
+    expect(moveByArrowKey("lista", 300, "ArrowLeft")).toBe(300 - KEYBOARD_STEP);
+    expect(moveByArrowKey("ficha", 300, "ArrowRight")).toBe(300 - KEYBOARD_STEP);
 
-    expect(moverPorSeta("lista", LIMITES_LISTA.max, "ArrowRight")).toBe(LIMITES_LISTA.max);
-    expect(moverPorSeta("lista", LIMITES_LISTA.min, "ArrowLeft")).toBe(LIMITES_LISTA.min);
-    expect(moverPorSeta("ficha", LIMITES_FICHA.max, "ArrowLeft")).toBe(LIMITES_FICHA.max);
+    expect(moveByArrowKey("lista", LIST_LIMITS.max, "ArrowRight")).toBe(LIST_LIMITS.max);
+    expect(moveByArrowKey("lista", LIST_LIMITS.min, "ArrowLeft")).toBe(LIST_LIMITS.min);
+    expect(moveByArrowKey("ficha", RECORD_LIMITS.max, "ArrowLeft")).toBe(RECORD_LIMITS.max);
 
-    expect(moverPorSeta("lista", 300, "Enter")).toBeNull();
-    expect(moverPorSeta("lista", 300, "ArrowUp")).toBeNull();
+    expect(moveByArrowKey("lista", 300, "Enter")).toBeNull();
+    expect(moveByArrowKey("lista", 300, "ArrowUp")).toBeNull();
   });
 
   it("the track follows the Tailwind breakpoint and disappears below the md", () => {
-    expect(faixaDaLargura(1600)?.id).toBe("2xl");
-    expect(faixaDaLargura(1440)?.id).toBe("xl");
-    expect(faixaDaLargura(1024)?.id).toBe("md");
-    expect(faixaDaLargura(767)).toBeNull();
-    expect(faixaDaLargura(0)).toBeNull();
-    expect(faixaDaLargura(Number.NaN)).toBeNull();
+    expect(widthRange(1600)?.id).toBe("2xl");
+    expect(widthRange(1440)?.id).toBe("xl");
+    expect(widthRange(1024)?.id).toBe("md");
+    expect(widthRange(767)).toBeNull();
+    expect(widthRange(0)).toBeNull();
+    expect(widthRange(Number.NaN)).toBeNull();
   });
 });
 
@@ -325,15 +325,15 @@ describe("in layout — two draggable dividers (#2579)", () => {
     build();
     const list = await handle(0);
     fireEvent.keyDown(list, { key: "ArrowRight" });
-    expect(list).toHaveAttribute("aria-valuenow", String(272 + PASSO_TECLADO));
+    expect(list).toHaveAttribute("aria-valuenow", String(272 + KEYBOARD_STEP));
     fireEvent.keyDown(list, { key: "ArrowRight" });
-    expect(list).toHaveAttribute("aria-valuenow", String(272 + 2 * PASSO_TECLADO));
+    expect(list).toHaveAttribute("aria-valuenow", String(272 + 2 * KEYBOARD_STEP));
 
     fireEvent.keyDown(list, { key: "Enter" });
-    expect(list).toHaveAttribute("aria-valuenow", String(272 + 2 * PASSO_TECLADO));
+    expect(list).toHaveAttribute("aria-valuenow", String(272 + 2 * KEYBOARD_STEP));
 
     expect(JSON.parse(window.localStorage.getItem(KEY_XL) ?? "null")).toEqual({
-      lista: 272 + 2 * PASSO_TECLADO,
+      lista: 272 + 2 * KEYBOARD_STEP,
       ficha: 296,
     });
     expect(grid().style.gridTemplateColumns).toBe("304px minmax(0px, 1fr) 296px");
@@ -346,11 +346,11 @@ describe("in layout — two draggable dividers (#2579)", () => {
     fireEvent.pointerDown(list, { button: 0, pointerId: 1 });
 
     fireEvent.pointerMove(window, { clientX: 600 });
-    expect(list).toHaveAttribute("aria-valuenow", String(1040 - 296 - CONVERSA_MINIMA));
+    expect(list).toHaveAttribute("aria-valuenow", String(1040 - 296 - MIN_CONVERSATION_WIDTH));
 
 
     fireEvent.pointerMove(window, { clientX: 40 });
-    expect(list).toHaveAttribute("aria-valuenow", String(LIMITES_LISTA.min));
+    expect(list).toHaveAttribute("aria-valuenow", String(LIST_LIMITS.min));
 
 
     fireEvent.pointerMove(window, { clientX: 300 });
@@ -371,11 +371,11 @@ describe("in layout — two draggable dividers (#2579)", () => {
 
     fireEvent.pointerMove(window, { clientX: widthGrid - 600 });
     const now = Number(record.getAttribute("aria-valuenow"));
-    expect(now).toBeLessThanOrEqual(LIMITES_FICHA.max);
-    expect(now).toBeGreaterThanOrEqual(LIMITES_FICHA.min);
+    expect(now).toBeLessThanOrEqual(RECORD_LIMITS.max);
+    expect(now).toBeGreaterThanOrEqual(RECORD_LIMITS.min);
     expect(
       1040 - Number(handleNow(0).getAttribute("aria-valuenow")) - now,
-    ).toBe(CONVERSA_MINIMA);
+    ).toBe(MIN_CONVERSATION_WIDTH);
     fireEvent.pointerUp(window);
 
     expect(JSON.parse(window.localStorage.getItem(KEY_XL) ?? "null")).toEqual({
@@ -406,7 +406,7 @@ describe("in layout — two draggable dividers (#2579)", () => {
     const list = await handle(0);
     const record = await handle(1);
 
-    expect(list).toHaveAttribute("aria-valuenow", String(1040 - 296 - CONVERSA_MINIMA));
+    expect(list).toHaveAttribute("aria-valuenow", String(1040 - 296 - MIN_CONVERSATION_WIDTH));
     expect(record).toHaveAttribute("aria-valuenow", "296");
     expect(grid().style.gridTemplateColumns).toBe("324px minmax(0px, 1fr) 296px");
   });
@@ -435,9 +435,9 @@ describe("in layout — two draggable dividers (#2579)", () => {
 
 
     expect(maxRecolhido).toBeGreaterThan(maxOpen);
-    expect(maxRecolhido).toBe(LIMITES_LISTA.max);
+    expect(maxRecolhido).toBe(LIST_LIMITS.max);
 
-    expect(maxOpen).toBe(1040 - 296 - CONVERSA_MINIMA);
+    expect(maxOpen).toBe(1040 - 296 - MIN_CONVERSATION_WIDTH);
   });
 
   it("large saved width is limited by the panel's CURRENT state ceiling (#3046)", async () => {
@@ -447,12 +447,12 @@ describe("in layout — two draggable dividers (#2579)", () => {
     const openLocal = build();
 
 
-    expect(await handle(0)).toHaveAttribute("aria-valuenow", String(1040 - 296 - CONVERSA_MINIMA));
+    expect(await handle(0)).toHaveAttribute("aria-valuenow", String(1040 - 296 - MIN_CONVERSATION_WIDTH));
     openLocal.unmount();
 
     build({ painelRecolhidoInicial: true });
 
-    expect(await handle(0)).toHaveAttribute("aria-valuenow", String(LIMITES_LISTA.max));
+    expect(await handle(0)).toHaveAttribute("aria-valuenow", String(LIST_LIMITS.max));
   });
 
   it("the wrong lane doesn't steal the width of the other: xl save doesn't change the md", async () => {
@@ -470,8 +470,8 @@ describe("in layout — two draggable dividers (#2579)", () => {
     const record = await handle(1);
     expect(record.style.right).toBe("296px");
     fireEvent.keyDown(record, { key: "ArrowRight" });
-    expect(record).toHaveAttribute("aria-valuenow", String(296 - PASSO_TECLADO));
-    expect(record.style.right).toBe(`${296 - PASSO_TECLADO}px`);
+    expect(record).toHaveAttribute("aria-valuenow", String(296 - KEYBOARD_STEP));
+    expect(record.style.right).toBe(`${296 - KEYBOARD_STEP}px`);
     fireEvent.keyDown(record, { key: "ArrowLeft" });
     expect(record.style.right).toBe("296px");
   });
@@ -489,7 +489,7 @@ describe("in layout — two draggable dividers (#2579)", () => {
       expect(await screen.findByText("Select a conversation")).toBeInTheDocument();
       const list = await handle(0);
       fireEvent.keyDown(list, { key: "ArrowRight" });
-      expect(list).toHaveAttribute("aria-valuenow", String(272 + PASSO_TECLADO));
+      expect(list).toHaveAttribute("aria-valuenow", String(272 + KEYBOARD_STEP));
       fireEvent.doubleClick(list);
       expect(list).toHaveAttribute("aria-valuenow", "272");
     } finally {

@@ -3,7 +3,7 @@ import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state
 
 
 
-export interface EtapaDoMapa {
+export interface MappingStage {
   id: string;
   name: string;
   is_won: boolean;
@@ -12,12 +12,12 @@ export interface EtapaDoMapa {
 }
 
 
-export type EntradaDeMapeamento = Record<string, string | null | undefined>;
+export type MappingInput = Record<string, string | null | undefined>;
 
-export type ResultadoValidacao = { ok: true } | { ok: false; erros: string[] };
+export type ValidationResult = { ok: true } | { ok: false; erros: string[] };
 
 
-export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
+export const STEP_LABEL: Readonly<Record<LeadStage, string>> = {
   new: "New lead",
   contacted: "First contact",
   qualifying: "Qualifying",
@@ -28,7 +28,7 @@ export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
 };
 
 
-export const EXPLICACAO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
+export const STEP_EXPLANATION: Readonly<Record<LeadStage, string>> = {
   new: "just reached out and no one has responded yet",
   contacted: "already responded to",
   qualifying: "it's figuring out what the person needs",
@@ -43,17 +43,17 @@ function isStep(value: string): value is LeadStage {
 }
 
 
-export function explicacaoDoPasso(step: string): string | null {
-  return isStep(step) ? EXPLICACAO_DO_PASSO[step] : null;
+export function stepExplanation(step: string): string | null {
+  return isStep(step) ? STEP_EXPLANATION[step] : null;
 }
 
 
-export function rotuloDoPasso(step: string): string {
-  return isStep(step) ? ROTULO_DO_PASSO[step] : step;
+export function stepLabel(step: string): string {
+  return isStep(step) ? STEP_LABEL[step] : step;
 }
 
 
-function stepsMentioned(entry: EntradaDeMapeamento): Set<string> {
+function stepsMentioned(entry: MappingInput): Set<string> {
   return new Set(
     Object.entries(entry)
       .filter(([, stageId]) => stageId !== undefined)
@@ -62,10 +62,10 @@ function stepsMentioned(entry: EntradaDeMapeamento): Set<string> {
 }
 
 
-export function validarMapeamento(
-  entry: EntradaDeMapeamento,
-  stages: EtapaDoMapa[],
-): ResultadoValidacao {
+export function validateMapping(
+  entry: MappingInput,
+  stages: MappingStage[],
+): ValidationResult {
   const errors: string[] = [];
   const stageAlreadyUsedBy = new Map<string, LeadStage>();
   const mentioned = stepsMentioned(entry);
@@ -79,7 +79,7 @@ export function validarMapeamento(
       errors.push(`«${step}» isn't a step in the assistant's conversation.`);
       continue;
     }
-    const label = ROTULO_DO_PASSO[step];
+    const label = STEP_LABEL[step];
 
 
     if (stageId === null) continue;
@@ -96,7 +96,7 @@ export function validarMapeamento(
     const ownerPrevious = stageAlreadyUsedBy.get(stage.id);
     if (ownerPrevious) {
       errors.push(
-        `The stage «${stage.name}» already represents «${ROTULO_DO_PASSO[ownerPrevious]}» and can't represent «${label}» too. Each stage counts for one step only.`,
+        `The stage «${stage.name}» already represents «${STEP_LABEL[ownerPrevious]}» and can't represent «${label}» too. Each stage counts for one step only.`,
       );
       continue;
     }
@@ -113,11 +113,11 @@ export function validarMapeamento(
       );
     } else if (stage.is_won && step !== "won") {
       errors.push(
-        `The stage «${stage.name}» is this pipeline's won stage, so it can only represent «${ROTULO_DO_PASSO.won}».`,
+        `The stage «${stage.name}» is this pipeline's won stage, so it can only represent «${STEP_LABEL.won}».`,
       );
     } else if (stage.is_lost && step !== "lost") {
       errors.push(
-        `The stage «${stage.name}» is this pipeline's loss stage, so it can only represent «${ROTULO_DO_PASSO.lost}».`,
+        `The stage «${stage.name}» is this pipeline's loss stage, so it can only represent «${STEP_LABEL.lost}».`,
       );
     }
 
@@ -125,7 +125,7 @@ export function validarMapeamento(
     const hintCurrent = stage.agent_stage_hint;
     if (errors.length === errorsBefore && hintCurrent && hintCurrent !== step && !mentioned.has(hintCurrent)) {
       errors.push(
-        `The stage «${stage.name}» already represents «${rotuloDoPasso(hintCurrent)}». Free it up before using it for «${label}».`,
+        `The stage «${stage.name}» already represents «${stepLabel(hintCurrent)}». Free it up before using it for «${label}».`,
       );
     }
   }
@@ -133,20 +133,20 @@ export function validarMapeamento(
   return errors.length === 0 ? { ok: true } : { ok: false, erros: errors };
 }
 
-export interface UpdateDeEtapa {
+export interface StageUpdate {
   stageId: string;
   hint: LeadStage | null;
 }
 
 
-export function diffParaUpdates(
-  current: EtapaDoMapa[],
-  desired: EntradaDeMapeamento,
-): UpdateDeEtapa[] {
+export function diffToUpdates(
+  current: MappingStage[],
+  desired: MappingInput,
+): StageUpdate[] {
   const stepsInPlay = stepsMentioned(desired);
 
-  const clear: UpdateDeEtapa[] = [];
-  const occupy: UpdateDeEtapa[] = [];
+  const clear: StageUpdate[] = [];
+  const occupy: StageUpdate[] = [];
 
   for (const stage of current) {
     const targetOfStage = Object.entries(desired).find(
@@ -177,7 +177,7 @@ export function diffParaUpdates(
 
 
 
-export const PASSOS_QUE_PRECISAM_DE_ETAPA = [
+export const STEPS_REQUIRING_STAGE = [
   "new",
   "contacted",
   "qualifying",
@@ -185,7 +185,7 @@ export const PASSOS_QUE_PRECISAM_DE_ETAPA = [
   "negotiating",
 ] as const;
 
-export interface CoberturaDoFunil {
+export interface PipelineCoverage {
 
   traduzidos: number;
 
@@ -197,20 +197,20 @@ export interface CoberturaDoFunil {
 }
 
 
-export function coberturaDoFunil(stages: readonly EtapaDoMapa[]): CoberturaDoFunil {
+export function pipelineCoverage(stages: readonly MappingStage[]): PipelineCoverage {
   const referenced = new Set(
     stages
       .filter((e) => e.agent_stage_hint !== null && e.agent_stage_hint !== "")
       .map((e) => e.agent_stage_hint as string),
   );
-  const missing = PASSOS_QUE_PRECISAM_DE_ETAPA.filter((p) => !referenced.has(p));
-  const translated = PASSOS_QUE_PRECISAM_DE_ETAPA.length - missing.length;
+  const missing = STEPS_REQUIRING_STAGE.filter((p) => !referenced.has(p));
+  const translated = STEPS_REQUIRING_STAGE.length - missing.length;
   return {
     traduzidos: translated,
-    total: PASSOS_QUE_PRECISAM_DE_ETAPA.length,
+    total: STEPS_REQUIRING_STAGE.length,
 
 
     mudo: translated === 0,
-    faltando: missing.map((p) => rotuloDoPasso(p)),
+    faltando: missing.map((p) => stepLabel(p)),
   };
 }

@@ -49,8 +49,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { conversasVisiveisDosCasos } from "@/lib/escalacao/chamados";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visibleCaseConversations } from "@/lib/escalacao/chamados";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -139,13 +139,13 @@ async function isAiConfiguredForOrg(
 async function buildRouteContext(ctx: Ctx, requestId: string): Promise<{ response: Response } | RouteContext> {
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return { response: authz.response };
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: caseId } = await ctx.params;
 
   const db = await createClient();
   let visibleConversationIds: string[];
   try {
-    visibleConversationIds = await conversasVisiveisDosCasos(db, authz.org.orgId, { caseId });
+    visibleConversationIds = await visibleCaseConversations(db, authz.org.orgId, { caseId });
   } catch (error) {
     // A failure to read the visibility scope fails CLOSED: without knowing what
     // the person can see, the answer is not "show everything."

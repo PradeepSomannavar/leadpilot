@@ -1,7 +1,7 @@
 
 
 
-export function pascoaDoAno(year: number): { mes: number; dia: number } {
+export function easterForYear(year: number): { mes: number; dia: number } {
   const a = year % 19;
   const b = Math.floor(year / 100);
   const c = year % 100;
@@ -20,8 +20,8 @@ export function pascoaDoAno(year: number): { mes: number; dia: number } {
 }
 
 
-export function diaEmTornoDaPascoa(year: number, days: number): string {
-  const { mes: month, dia: day } = pascoaDoAno(year);
+export function dayRelativeToEaster(year: number, days: number): string {
+  const { mes: month, dia: day } = easterForYear(year);
   const target = new Date(Date.UTC(year, month - 1, day) + days * 86_400_000);
   const mm = String(target.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(target.getUTCDate()).padStart(2, "0");

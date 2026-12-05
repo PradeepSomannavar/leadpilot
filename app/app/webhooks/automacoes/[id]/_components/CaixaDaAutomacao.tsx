@@ -9,7 +9,7 @@ import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/gatilho
 import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
 import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/etiquetas-google-ads";
 import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/desenho-da-regra";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";
@@ -123,7 +123,7 @@ function DescricaoDaDataDoAtendimento({ config }: { config: Record<string, unkno
   const { data: funis } = usePipelines();
   const funil = funis?.data?.find((p) => p.id === config.pipeline_id);
   const campo = funil
-    ? camposDoFunil(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
+    ? pipelineFields(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
     : undefined;
   if (!funil) return <>{t("Choose the pipeline and the date field")}</>;
   if (!campo) return <>{t("Choose the date field")}</>;
@@ -211,7 +211,7 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<BoxData, { kind: "gatilh
     detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Source removed")) : t("Any source");
   } else if (evento === GATILHO_DE_DATA_DO_FUNIL) {
     const funil = funis?.data?.find((p) => p.id === dados.tela.data.pipeline_id);
-    const campo = funil ? camposDoFunil(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
+    const campo = funil ? pipelineFields(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
     detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Choose the pipeline and the date field");
   } else if (evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA) {
     detalhe = `N = ${dados.tela.tempo.dias}`;

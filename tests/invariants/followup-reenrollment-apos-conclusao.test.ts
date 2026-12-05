@@ -4,12 +4,12 @@ import pg from "pg";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
 import type { FollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { noDeGatilhoDoGrafo } from "@/lib/followup/agent-followup-gate";
+import { graphTriggerNode } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_DE_ETAPA,
-  aplicaGatilhoDeEtapa,
-  type GatilhoEtapaDb,
-  type PointerDeEtapa,
+  STAGE_EVENT,
+  applyStageTrigger,
+  type StageTriggerDb,
+  type StagePointer,
 } from "@/lib/followup/gatilho-etapa";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
@@ -70,7 +70,7 @@ beforeEach(async () => {
   await pool.query(`delete from followup_flow_pointers where name like 'Reenroll Etapa %'`);
 });
 
-function triggerDb(): GatilhoEtapaDb {
+function triggerDb(): StageTriggerDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -84,7 +84,7 @@ function triggerDb(): GatilhoEtapaDb {
           where organization_id = $1 and status = 'active' and active_version_id is not null`,
         [orgId],
       );
-      const pointers: PointerDeEtapa[] = [];
+      const pointers: StagePointer[] = [];
       for (const row of rows) {
         if (!row.active_version_id) continue;
         const parsed = triggerConfigSchema.safeParse(row.trigger_config);
@@ -111,7 +111,7 @@ function triggerDb(): GatilhoEtapaDb {
         [orgId, versionId],
       );
       if (rows.length === 0) return null;
-      return noDeGatilhoDoGrafo(rows[0]!.graph);
+      return graphTriggerNode(rows[0]!.graph);
     },
     async insereEnrollment(input) {
       try {
@@ -225,7 +225,7 @@ function eventOfStage(org: string, leadId: string, from: string, to: string): Ev
   return {
     id: `c0000000-0000-4000-8000-${String(eventSeq).padStart(12, "0")}`,
     organization_id: org,
-    event_type: EVENTO_DE_ETAPA,
+    event_type: STAGE_EVENT,
     entity_kind: "crm_lead",
     entity_id: leadId,
     payload: { from_stage_id: from, to_stage_id: to },
@@ -289,11 +289,11 @@ describe("re-entry into the queue after the follow-up has ended (frozen behavior
     );
 
 
-    const first = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const first = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(first.enrolled).toBe(1);
 
 
-    const during = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const during = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(during.enrolled).toBe(0);
     expect(during.skipped_existing).toBe(1);
 
@@ -305,7 +305,7 @@ describe("re-entry into the queue after the follow-up has ended (frozen behavior
       [org, contactId],
     );
 
-    const after = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const after = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(after.enrolled).toBe(1);
 
     const { rows: finals } = await pool.query<{ status: string }>(

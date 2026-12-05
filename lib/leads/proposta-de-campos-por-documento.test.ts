@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
-  confereCampoLido,
-  proporCamposDoNegocio,
-  propostaVencida,
-  valorDoTipoAceitavel,
-  vencePropostasDeCampo,
+  checkExtractedField,
+  proposeDealFields,
+  expiredProposal,
+  isValueTypeAcceptable,
+  expireFieldProposals,
 } from "./proposta-de-campos-por-documento";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
@@ -127,7 +127,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
   it("creates lead_field_proposals row with value, previous value and excerpt; does NOT write card", async () => {
     const { db, inseridas: insertedItems, toquesNoCard: cardTouches } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123 — confirmação da reserva" }],
@@ -157,7 +157,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
       settings: PIPELINELocal,
     });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -174,7 +174,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
       erroNoInsert: { code: "23505" },
     });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -197,7 +197,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
       },
     });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -223,7 +223,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
       },
     });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -236,7 +236,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
   it("same key twice in batch: first wins, second rejected", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [
@@ -253,7 +253,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
   it("deal absent from organization: rejection without proposal", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: null, settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -266,7 +266,7 @@ describe("proposal STARTS in queue and card stays untouched", () => {
   it("unreadable pipeline does not become outside-pipeline: honest reason is funil_sem_campos", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: null });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "Localizador: ABC123" }],
@@ -281,7 +281,7 @@ describe("proposal applies ONLY to pipeline fields (card)", () => {
   it("undeclared pipeline key rejected: no proposal outside pipeline.settings.fields", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "nome_do_hotel", valor: "Playa", trecho: "Hotel Playa del Mar" }],
@@ -295,7 +295,7 @@ describe("proposal applies ONLY to pipeline fields (card)", () => {
   it("CONTACT-scoped field has own reason: value belongs in contact record, not card", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "nome_passageiro", valor: "Maria Silva", trecho: "Passageiro: Maria Silva" }],
@@ -310,7 +310,7 @@ describe("without source excerpt no proposal is created", () => {
   it("rejects extracted value without excerpt: confirmation would be faith", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123" }],
@@ -322,7 +322,7 @@ describe("without source excerpt no proposal is created", () => {
 
   it("blank excerpt also invalid", async () => {
     const { db } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "ABC123", trecho: "   " }],
@@ -335,7 +335,7 @@ describe("type, list and padrao: accepted and rejected shapes", () => {
   it("select matches CANONICAL value/label ignoring case and accents", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
 
@@ -350,7 +350,7 @@ describe("type, list and padrao: accepted and rejected shapes", () => {
   it("unlisted select rejected: seventh spelling creates no proposal", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "destino", valor: "Recife", trecho: "Destino: Recife" }],
@@ -363,7 +363,7 @@ describe("type, list and padrao: accepted and rejected shapes", () => {
   it("padrao (#2730): malformed locator rejected with PATTERN reason", async () => {
     const { db } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [{ campo: "localizador", valor: "abc-1", trecho: "Localizador: abc-1" }],
@@ -374,25 +374,25 @@ describe("type, list and padrao: accepted and rejected shapes", () => {
 
   it("invalid pipeline padrao closes gate with padrao_invalido, never passes", () => {
     const def = { key: "localizador", label: "Localizador", type: "text", padrao: "^(" } as CustomFieldDef;
-    const v = confereCampoLido(def, "ABC123");
+    const v = checkExtractedField(def, "ABC123");
     expect(v).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
   it("date-shaped value without valid calendar date rejected: trigger could never reach it", () => {
     const def = { key: "ida", label: "Data de ida", type: "date" } as CustomFieldDef;
-    expect(confereCampoLido(def, "2026-02-30")).toEqual({ ok: false, motivo: "valor_invalido" });
-    expect(confereCampoLido(def, "2026-03-01")).toEqual({ ok: true, valor: "2026-03-01" });
+    expect(checkExtractedField(def, "2026-02-30")).toEqual({ ok: false, motivo: "valor_invalido" });
+    expect(checkExtractedField(def, "2026-03-01")).toEqual({ ok: true, valor: "2026-03-01" });
   });
 
   it("voucher value becomes NUMBER (1.234,56 → 1234.56); non-number rejected", () => {
     const def = { key: "valor_passagem", label: "Value", type: "number" } as CustomFieldDef;
-    expect(valorDoTipoAceitavel(def, "R$ 1.234,56")).toEqual({ ok: true, valor: 1234.56 });
-    expect(valorDoTipoAceitavel(def, "mil e duzentos")).toEqual({ ok: false, motivo: "valor_invalido" });
+    expect(isValueTypeAcceptable(def, "R$ 1.234,56")).toEqual({ ok: true, valor: 1234.56 });
+    expect(isValueTypeAcceptable(def, "mil e duzentos")).toEqual({ ok: false, motivo: "valor_invalido" });
   });
 
   it("file is not text value: file field rejected, document is attachment", () => {
     const def = { key: "voucher", label: "Voucher", type: "file" } as CustomFieldDef;
-    expect(valorDoTipoAceitavel(def, "/storage/voucher.pdf")).toEqual({ ok: false, motivo: "valor_invalido" });
+    expect(isValueTypeAcceptable(def, "/storage/voucher.pdf")).toEqual({ ok: false, motivo: "valor_invalido" });
   });
 });
 
@@ -400,7 +400,7 @@ describe("document batch: created and rejected proposals side by side", () => {
   it("rejections do not prevent valid proposals from SAME document", async () => {
     const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
-    const r = await proporCamposDoNegocio(db, {
+    const r = await proposeDealFields(db, {
       organizationId: ORG,
       leadId: LEAD,
       campos: [
@@ -464,13 +464,13 @@ describe("deadline rule: expired means `expires_at <= agora`", () => {
     const now = new Date("2026-10-26T12:00:00.000Z");
 
 
-    expect(propostaVencida({ expires_at: now.toISOString() }, now)).toBe(true);
-    expect(propostaVencida({ expires_at: "2026-10-26T12:00:00.001Z" }, now)).toBe(false);
+    expect(expiredProposal({ expires_at: now.toISOString() }, now)).toBe(true);
+    expect(expiredProposal({ expires_at: "2026-10-26T12:00:00.001Z" }, now)).toBe(false);
   });
 
   it("unreadable date does NOT expire: deleting pending work due to `NaN` would be worse", () => {
-    expect(propostaVencida({ expires_at: "ontem" }, new Date())).toBe(false);
-    expect(propostaVencida({ expires_at: null }, new Date())).toBe(false);
+    expect(expiredProposal({ expires_at: "ontem" }, new Date())).toBe(false);
+    expect(expiredProposal({ expires_at: null }, new Date())).toBe(false);
   });
 });
 
@@ -485,7 +485,7 @@ describe("SWEEP expires only overdue pending proposals", () => {
       { id: "de-outra-org", organization_id: "outra", status: "pending", expires_at: "2020-01-01T00:00:00.000Z" },
     ]);
 
-    const r = await vencePropostasDeCampo(customer, ORG, now);
+    const r = await expireFieldProposals(customer, ORG, now);
 
     expect(r.vencidas).toBe(1);
     expect(rows.map((l) => [l.id, l.status])).toEqual([
@@ -505,8 +505,8 @@ describe("SWEEP expires only overdue pending proposals", () => {
       { id: "v", organization_id: ORG, status: "pending", expires_at: "2026-10-20T00:00:00.000Z" },
     ]);
 
-    await vencePropostasDeCampo(customer, ORG, now);
-    const second = await vencePropostasDeCampo(customer, ORG, new Date("2026-10-27T12:00:00.000Z"));
+    await expireFieldProposals(customer, ORG, now);
+    const second = await expireFieldProposals(customer, ORG, new Date("2026-10-27T12:00:00.000Z"));
 
     expect(second.vencidas).toBe(0);
     expect(rows[0]!.status).toBe("expired");

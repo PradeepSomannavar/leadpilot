@@ -30,7 +30,7 @@
     { "id": "orgresendconfig", "lane": "escrita", "col": 2, "type": "api", "label": "conectarContaResendDaOrganizacao", "sublabel": "admin + org ativa + MFA · From canônico e domínio verificado · cifra antes de gravar · só forma no audit" },
     { "id": "orgresendconta", "lane": "banco", "col": 3, "type": "database", "label": "organization_resend_accounts", "sublabel": "migration 0795 · RLS deny-all · chave AES-GCM nunca sai para a sessão · tela lê só from_email/last4" },
     { "id": "orgemailauto", "lane": "saida", "col": 7, "type": "service", "label": "send-email → resend-da-organizacao", "sublabel": "conta da empresa nas automações · ausência usa plataforma · erro de leitura/cifra recusa sem trocar remetente" },
-    { "id": "orgemaildns", "lane": "escrita", "col": 4, "type": "api", "label": "conferirDominioDeEnvio", "sublabel": "From da conta, não Reply-To nem domínio do browser · registros oficiais e DNS · Return-Path/CNAME · diagnóstico não promete entrega" },
+    { "id": "orgemaildns", "lane": "escrita", "col": 4, "type": "api", "label": "checkSendingDomain", "sublabel": "From da conta, não Reply-To nem domínio do browser · registros oficiais e DNS · Return-Path/CNAME · diagnóstico não promete entrega" },
     {
       "id": "installsh",
       "lane": "config",

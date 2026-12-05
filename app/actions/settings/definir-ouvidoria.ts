@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { OUVIDORIA_CHAVE } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,7 +40,7 @@ export async function definirOuvidoriaDaEmpresa(
   if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  if (parsed.data.ativa && !(await moduloLigado(admin, "ouvidoria"))) {
+  if (parsed.data.ativa && !(await isModuleEnabled(admin, "ouvidoria"))) {
     return { ok: false, error: "modulo_nao_instalado" };
   }
 

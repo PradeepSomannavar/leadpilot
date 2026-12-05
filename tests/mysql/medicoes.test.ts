@@ -7,11 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   configMysql,
-  consultarMysql,
-  fecharTodosOsPoolsMysql,
-  obterPoolMysql,
+  queryMysql,
+  closeAllMysqlPools,
+  getMysqlPool,
 } from "@/lib/external-db/dialetos/mysql/conexao";
-import { listarTabelasMysql } from "@/lib/external-db/dialetos/mysql/introspeccao";
+import { listMysqlTables } from "@/lib/external-db/dialetos/mysql/introspeccao";
 import type { ModoTls } from "@/lib/external-db/types";
 
 import {
@@ -37,7 +37,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await fecharTodosOsPoolsMysql();
+  await closeAllMysqlPools();
   for (const u of users) await apagarUsuario(root, u);
   await apagarBanco(root, database);
   await root.end().catch(() => undefined);
@@ -47,12 +47,12 @@ describe("C1a — START TRANSACTION READ ONLY in a MyISAM table", () => {
   it("records whether the server refused or recorded", async () => {
     await root.query(`create table \`${database}\`.t_myisam (id int) engine=MyISAM`);
     await root.query(`create table \`${database}\`.t_innodb (id int) engine=InnoDB`);
-    const pool = obterPoolMysql(conexaoDe(database));
+    const pool = getMysqlPool(conexaoDe(database));
     const result: string[] = [];
     for (const table of ["t_innodb", "t_myisam"]) {
       let outcome: string;
       try {
-        await consultarMysql(pool, `insert into \`${database}\`.\`${table}\` values (1)`);
+        await queryMysql(pool, `insert into \`${database}\`.\`${table}\` values (1)`);
         outcome = "INSERT passou sem erro";
       } catch (err) {
         outcome = `INSERT recusado (${erroCurto(err)})`;
@@ -131,11 +131,11 @@ describe("C1d — waiting for metadata lock (ALTER TABLE hanging in the client d
     const alter = b.query(`alter table \`${database}\`.t_mdl add column x int`).catch((e) => e);
     await new Promise((r) => setTimeout(r, 800));
 
-    const pool = obterPoolMysql(conexaoDe(database));
+    const pool = getMysqlPool(conexaoDe(database));
     const start = Date.now();
     let outcome = "o SELECT terminou sem erro";
     try {
-      await consultarMysql(pool, `select * from \`${database}\`.t_mdl`);
+      await queryMysql(pool, `select * from \`${database}\`.t_mdl`);
     } catch (err) {
       outcome = `o SELECT falhou (${erroCurto(err)})`;
     }
@@ -157,9 +157,9 @@ describe("C1f — cost of the catalog in a 'WordPress-like' database (many table
       for (let i = 0; i < 300; i++) {
         await root.query(`create table \`${nameOfDatabase}\`.wp_t${i} (id bigint not null primary key, ${nameColumns})`);
       }
-      const pool = obterPoolMysql(conexaoDe(nameOfDatabase));
+      const pool = getMysqlPool(conexaoDe(nameOfDatabase));
       const start = Date.now();
-      const tables = await listarTabelasMysql(pool, nameOfDatabase);
+      const tables = await listMysqlTables(pool, nameOfDatabase);
       const duration = Date.now() - start;
       const columns = tables.reduce((s, t) => s + t.colunas.length, 0);
       registrar("C1f", `listarTabelas: ${tables.length} tabelas, ${columns} colunas, ${duration} ms`);
@@ -178,8 +178,8 @@ describe("C1g — Does the catalog respect user privileges?", () => {
     await root.query(`create view \`${database}\`.v_publica as select id, nome from \`${database}\`.publica`);
     const u = await criarUsuario(root, `select on \`${database}\`.v_publica`);
     users.push(u);
-    const pool = obterPoolMysql(conexaoDe(database, { usuario: u }));
-    const tables = await listarTabelasMysql(pool, database);
+    const pool = getMysqlPool(conexaoDe(database, { usuario: u }));
+    const tables = await listMysqlTables(pool, database);
     registrar("C1g", `o usuário só-SELECT da view v_publica enxerga no catálogo: [${tables.map((t) => t.nome).join(", ")}]`);
     expect(Array.isArray(tables)).toBe(true);
   });

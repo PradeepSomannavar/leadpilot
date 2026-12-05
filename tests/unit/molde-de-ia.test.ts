@@ -11,7 +11,7 @@ import {
   type TemplateBinding,
 } from "@/lib/ai/molde-de-ia";
 import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, DECISION_PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -99,7 +99,7 @@ describe("the list of mold providers", () => {
 
 
     const everythingFilled = new Proxy({}, { get: () => "preenchida" }) as Record<string, string>;
-    const withKey = Object.entries(lerAmbiente(everythingFilled).chavesDeProvedor)
+    const withKey = Object.entries(readEnvironment(everythingFilled).chavesDeProvedor)
       .filter(([, has]) => has)
       .map(([id]) => id)
       .sort();

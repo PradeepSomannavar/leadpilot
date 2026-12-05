@@ -40,8 +40,8 @@ import { Plus } from "@/lib/ui/icons";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import { applyFilters, filtersFromParams, filtersToParams } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
-import { hrefDaPaginaDoNegocio } from "@/lib/leads/pagina-do-negocio";
+import { reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
+import { dealPageHref } from "@/lib/leads/pagina-do-negocio";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +103,7 @@ export function PipelinePageClient({
   const pathname = usePathname();
   /** O ENDEREÇO DA PÁGINA INTEIRA DO NEGÓCIO (#4151). */
   const hrefDoNegocio = useCallback(
-    (leadId: string) => hrefDaPaginaDoNegocio(leadId, pathname, searchParams),
+    (leadId: string) => dealPageHref(leadId, pathname, searchParams),
     [pathname, searchParams],
   );
   /** ⚠️ O FILTRO PEDIDO VALE ANTES DE A URL CHEGAR NELE. */
@@ -162,7 +162,7 @@ export function PipelinePageClient({
    */
   const categoriaDo = useMemo(() => {
     const settings = data?.pipeline.settings;
-    return (motivo: string) => categoriaDoMotivo(motivo, settings);
+    return (motivo: string) => reasonCategory(motivo, settings);
   }, [data?.pipeline.settings]);
   const filteredLeads = data ? applyFilters(data.leads, filters, { categoriaDo }) : [];
   // NÃO é a conta do FilterBar: o seletor de filtro lista as três caixas

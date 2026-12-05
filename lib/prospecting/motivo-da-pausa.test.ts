@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { MOTIVO_DA_PAUSA_EM_TEXTO, mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
 

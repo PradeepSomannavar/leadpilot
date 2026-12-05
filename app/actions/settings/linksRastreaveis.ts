@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { normalizarUtm } from "@/lib/leads/origem-do-site";
+import { normalizeUtm } from "@/lib/leads/origem-do-site";
 import { linkSchema, type LinkInput } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,7 +24,7 @@ export async function salvarLinkRastreavel(
     return { ok: false, error: "Only admins can change links." };
   if (await isMfaOutstanding()) return { ok: false, error: "Confirm two-step verification." };
   const { id, ...fields } = parsed.data;
-  const row = { ...fields, utm: normalizarUtm(fields.utm), organization_id: org.orgId };
+  const row = { ...fields, utm: normalizeUtm(fields.utm), organization_id: org.orgId };
   const admin = createAdminClient();
   const query = id
     ? admin.from("ad_tracking_links").update(row).eq("organization_id", org.orgId).eq("id", id)

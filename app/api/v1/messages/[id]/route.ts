@@ -15,7 +15,7 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 import { createClient } from "@/lib/supabase/server";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
@@ -30,7 +30,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });

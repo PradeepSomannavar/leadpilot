@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { dadosDoPasso } from "@/app/actions/onboarding/montarQuadro";
 import { QuadroClient } from "./_client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +20,10 @@ export default async function FunilPage() {
     <div className="space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Where it organizes your clients", idioma)}
+          {translate("Where it organizes your clients", idioma)}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Each client becomes a card that moves through these columns. It moves the card itself as the conversation progresses — that's why each column also says when it should use it.",
             idioma,
           )}

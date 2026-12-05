@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 export default async function ForbiddenPage() {
   // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
@@ -13,7 +13,7 @@ export default async function ForbiddenPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const locale = normalizarIdioma(
+  const locale = normalizeLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
@@ -21,16 +21,16 @@ export default async function ForbiddenPage() {
     <IdiomaProvider locale={locale}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("403 — No permission", locale)}</h1>
+          <h1 className="text-2xl font-semibold">{translate("403 — No permission", locale)}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {traduzir("You don't have access to this area.", locale)}
+            {translate("You don't have access to this area.", locale)}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Button asChild variant="outline">
-              <Link href="/">{traduzir("Back", locale)}</Link>
+              <Link href="/">{translate("Back", locale)}</Link>
             </Button>
             <Button asChild>
-              <Link href="/app/inbox">{traduzir("Back to Inbox", locale)}</Link>
+              <Link href="/app/inbox">{translate("Back to Inbox", locale)}</Link>
             </Button>
           </div>
         </Card>

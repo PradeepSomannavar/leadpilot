@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { MOTIVO_DA_TRANSFERENCIA } from "@/lib/leads/motivo-da-perda";
+import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -236,7 +236,7 @@ describe("GET /api/v1/metrics/lost", () => {
       loss(1, { closed_at: "2026-08-15T12:00:00.000Z" }), // excluded: before from
       loss(2, { closed_at: "2026-10-15T12:00:00.000Z" }), // excluded: after to
       loss(3, { status: "open" }), // out: it isn't a loss
-      loss(4, { lost_reason: MOTIVO_DA_TRANSFERENCIA }), // remains live at the destination
+      loss(4, { lost_reason: TRANSFER_REASON }), // remains live at the destination
       loss(5), // the only match
     ];
     const { client } = fakeSupabase(dataset);

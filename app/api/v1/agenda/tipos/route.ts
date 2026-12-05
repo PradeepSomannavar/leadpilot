@@ -12,7 +12,7 @@ import { listServiceTypes } from "@/lib/agenda/consulta";
 import { MAX_EXTRA_REMINDERS } from "@/lib/agenda/lembretes";
 import { reminderFilledVariables } from "@/lib/agenda/lembrete-por-modelo";
 import { carriesMessages } from "@/lib/channels/capabilities";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
   const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;
@@ -333,7 +333,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
   const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;
@@ -412,7 +412,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
   const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;

@@ -18,12 +18,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/types/messaging";
-import type { ReacaoNoBalao } from "@/lib/inbox/reacoes-no-fio";
+import type { BubbleReaction } from "@/lib/inbox/reacoes-no-fio";
 import { lerMencoesDeGrupo, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
 import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
-import { primeiroNomeDeQuemEnviou } from "@/lib/inbox/nome-no-balao";
-import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "@/lib/inbox/pulo-da-agenda";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
+import { senderFirstName } from "@/lib/inbox/nome-no-balao";
+import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/pulo-da-agenda";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
@@ -34,7 +34,7 @@ import { lerBotoesDoModelo } from "@/lib/messaging/botoes-do-modelo";
 import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
 import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { lerAnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { marcadorDaApagada, textoDaApagadaApareceNaInbox } from "@/lib/messaging/apagada";
 import { TextoRetidoDaMensagem } from "@/components/inbox/TextoRetidoDaMensagem";
 import { AnuncioCard } from "@/components/inbox/AnuncioCard";
@@ -83,7 +83,7 @@ interface Props {
   citada?: Message | null;
   destacada?: boolean;
   onIrParaCitada?: (id: string) => void;
-  reacoes?: ReacaoNoBalao[];
+  reacoes?: BubbleReaction[];
   onReagir?: (emoji: string) => Promise<void>;
   viewerUserId?: string | null;
   onEditar?: (text: string) => Promise<void>;
@@ -243,8 +243,8 @@ export function MessageBubble({
   const resending = onResend
     ? reenvioDaMensagem(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
     : "nenhum";
-  const skip = puloDaAgendaDaMensagem(message);
-  const skipHref = skip ? hrefDoCompromisso(skip) : null;
+  const skip = calendarJumpFromMessage(message);
+  const skipHref = skip ? appointmentHref(skip) : null;
   const phraseOfSkip =
     skip?.motivo === "em_atendimento"
       ? t("The contact is on the calendar right now — the flow is set not to send when that happens.")
@@ -253,7 +253,7 @@ export function MessageBubble({
         : t("The contact has an appointment on the calendar — the flow is set not to send when that happens.");
   const stoppedWithoutConnectionLocal = message.status === "queued" && Boolean(message.metadata?.queued_reason)
     && !message.metadata?._optimistic;
-  const reasonOfFailure = motivoDaFalhaDaMensagem(message, t);
+  const reasonOfFailure = messageFailureReason(message, t);
   const aiGenerated = isAiGeneratedMessage(message.metadata);
   const citations = extractCitations(message.metadata);
   const showCitationButton =
@@ -282,7 +282,7 @@ export function MessageBubble({
       // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
       // é quem tem service role), o balão diz QUAL pessoa da equipe falou …
       const nameLocal3 = message.sent_by_user_id
-        ? primeiroNomeDeQuemEnviou(message.sent_by_user_name)
+        ? senderFirstName(message.sent_by_user_name)
         : null;
       return nameLocal3 ? `${t("Agent")} · ${nameLocal3}` : "Agent";
     }
@@ -291,7 +291,7 @@ export function MessageBubble({
   const sender = !isOutbound ? lerRemetenteDeGrupo(message.metadata) : null;
   const mentions = lerMencoesDeGrupo(message.metadata);
   const bodyLocal = textoComMencoesResolvidas(message.body, mentions) ?? "";
-  const ad = !isOutbound ? lerAnuncioDaMensagem(message.metadata?.anuncio) : null;
+  const ad = !isOutbound ? readMessageAd(message.metadata?.anuncio) : null;
   const idOfQuoted = quoted?.id ?? message.reply_to_message_id ?? null;
 
   async function resend(confirmedLocal: boolean) {

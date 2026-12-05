@@ -1,17 +1,17 @@
 
 import { z } from "zod";
 
-import type { ModoDeFontes, TabelaExterna } from "./types";
+import type { SourceMode, ExternalTable } from "./types";
 
 /** Espelha o CHECK de `external_db_connections.source_mode` e `ModoDeFontes`. */
-export const MODOS_DE_FONTES = ["all", "list"] as const satisfies readonly ModoDeFontes[];
+export const SOURCE_MODES = ["all", "list"] as const satisfies readonly SourceMode[];
 
-export const MAX_FONTES = 200;
-export const MAX_COLUNAS_POR_FONTE = 200;
+export const MAX_SOURCES = 200;
+export const MAX_COLUMNS_PER_SOURCE = 200;
 export const MAX_DESCRICAO = 300;
 
 
-export const MAX_BYTES_DAS_FONTES = 262144;
+export const MAX_SOURCE_BYTES = 262144;
 
 
 function textAsJsonb(value: unknown): string {
@@ -25,23 +25,23 @@ function textAsJsonb(value: unknown): string {
 }
 
 
-export function tamanhoComoJsonb(valueLocal: unknown): number {
+export function jsonbSize(valueLocal: unknown): number {
   return new TextEncoder().encode(textAsJsonb(valueLocal)).length;
 }
 
-export const fonteSchema = z
+export const sourceSchema = z
   .object({
     schema: z.string().trim().min(1).max(128),
     tabela: z.string().trim().min(1).max(128),
 
-    colunas: z.array(z.string().trim().min(1).max(128)).min(1).max(MAX_COLUNAS_POR_FONTE).nullable(),
+    colunas: z.array(z.string().trim().min(1).max(128)).min(1).max(MAX_COLUMNS_PER_SOURCE).nullable(),
     descricao: z.string().trim().max(MAX_DESCRICAO),
   })
   .strict();
 
-export const fontesSchema = z
-  .array(fonteSchema)
-  .max(MAX_FONTES)
+export const sourcesSchema = z
+  .array(sourceSchema)
+  .max(MAX_SOURCES)
   .superRefine((sources, ctx) => {
     const seen = new Set<string>();
     sources.forEach((source, index) => {
@@ -60,37 +60,37 @@ export const fontesSchema = z
   // este teto no Zod, um corpo válido por aqui estourava lá e o PUT devolvia
   // 500 em vez de 422. A medida é a do jsonb (`tamanhoComoJsonb`), não a do
   // `JSON.stringify` — ver o teste "mede como o jsonb" ao lado.
-  .refine((sourcesLocal) => tamanhoComoJsonb(sourcesLocal) <= MAX_BYTES_DAS_FONTES, {
+  .refine((sourcesLocal) => jsonbSize(sourcesLocal) <= MAX_SOURCE_BYTES, {
     message: "the source list is over 256 KiB; enable fewer tables or fewer columns",
   });
 
-export type Fonte = z.infer<typeof fonteSchema>;
+export type Source = z.infer<typeof sourceSchema>;
 
-export interface RegraDeFontes {
-  modo: ModoDeFontes;
-  fontes: readonly Fonte[];
+export interface SourceRule {
+  modo: SourceMode;
+  fontes: readonly Source[];
 }
 
 
-export function lerFontesDoBanco(raw: unknown): { ok: true; fontes: Fonte[] } | { ok: false } {
-  const read = fontesSchema.safeParse(raw);
+export function readSourcesFromDatabase(raw: unknown): { ok: true; fontes: Source[] } | { ok: false } {
+  const read = sourcesSchema.safeParse(raw);
   return read.success ? { ok: true, fontes: read.data } : { ok: false };
 }
 
-function sourceOf(rule: RegraDeFontes, schema: string, table: string): Fonte | undefined {
+function sourceOf(rule: SourceRule, schema: string, table: string): Source | undefined {
   return rule.fontes.find((f) => f.schema === schema && f.tabela === table);
 }
 
 
-export function tabelaLiberada(ruleLocal: RegraDeFontes, schema: string, tableLocal: string): boolean {
+export function isTableAllowed(ruleLocal: SourceRule, schema: string, tableLocal: string): boolean {
   return ruleLocal.modo === "all" || sourceOf(ruleLocal, schema, tableLocal) !== undefined;
 }
 
 
-export function aplicarAoCatalogo(ruleLocal2: RegraDeFontes, tables: TabelaExterna[]): TabelaExterna[] {
+export function applyToCatalog(ruleLocal2: SourceRule, tables: ExternalTable[]): ExternalTable[] {
   if (ruleLocal2.modo === "all") return tables;
 
-  const visible: TabelaExterna[] = [];
+  const visible: ExternalTable[] = [];
   for (const sourceLocal of ruleLocal2.fontes) {
     const real = tables.find((t) => t.schema === sourceLocal.schema && t.nome === sourceLocal.tabela);
     if (!real) continue;
@@ -109,7 +109,7 @@ export function aplicarAoCatalogo(ruleLocal2: RegraDeFontes, tables: TabelaExter
 }
 
 
-export function colunasLiberadas(ruleLocal3: RegraDeFontes, tableLocal2: TabelaExterna | null): Set<string> | null {
+export function allowedColumns(ruleLocal3: SourceRule, tableLocal2: ExternalTable | null): Set<string> | null {
   if (tableLocal2 === null) return null;
   const real = new Set(tableLocal2.colunas.map((c) => c.nome));
   if (ruleLocal3.modo === "all") return real;

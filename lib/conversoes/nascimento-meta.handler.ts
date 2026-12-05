@@ -1,6 +1,6 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { metaLeadActivation, leadCreatedAfterActivation } from "@/lib/conversoes/ativacao-lead-meta";
-import { lerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
+import { readMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
 import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
 import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,7 +59,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       .maybeSingle();
     if (leadError) return retry("leitura_do_lead");
     if (!lead) return result("skipped", "lead_inexistente");
-    const proof = lerProvaMetaLeadSubmitted(lead.source_metadata);
+    const proof = readMetaLeadSubmittedProof(lead.source_metadata);
     if (!proof) return result("skipped", "sem_prova_causal");
     if (!lead.contact_id) return result("skipped", "sem_contato");
 

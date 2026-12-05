@@ -29,7 +29,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { lerRespostaRapida } from "@/lib/inbox/resposta-rapida";
+import { readQuickReply } from "@/lib/inbox/resposta-rapida";
 import { useUploadTemplateMedia } from "@/hooks/templates/useUploadTemplateMedia";
 import {
   MAXIMO_DE_MIDIAS,
@@ -223,7 +223,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
      * A RÉGUA, ANTES DE QUALQUER ESCRITA (#3009). As três seções são opcionais,
      * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso …
      */
-    const leitura = lerRespostaRapida({
+    const leitura = readQuickReply({
       texto: body,
       imagens: mantidas.length + novas.length,
       audios: audiosFinais,

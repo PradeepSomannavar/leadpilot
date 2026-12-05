@@ -5,10 +5,10 @@ import { HOLIDAYS_BR_ISO } from "@/lib/lgpd/holidays-br";
 import { HOLIDAYS_PT_ISO } from "@/lib/lgpd/holidays-pt";
 
 
-export type CodigoDePais = string;
+export type CountryCode = string;
 
 
-export interface PadraoDePiiDoPais {
+export interface CountryPiiPattern {
 
   tipo: string;
 
@@ -19,7 +19,7 @@ export interface PadraoDePiiDoPais {
   naoCobre: string;
 }
 
-export interface DocumentoDoTitular {
+export interface DataSubjectDocument {
 
   rotulo: string;
 
@@ -39,14 +39,14 @@ export interface DocumentoDoTitular {
 }
 
 
-export interface EmpresaDoPais {
+export interface CountryCompany {
 
   rotuloNomeLegal: string;
 
   rotuloNumero: string;
 }
 
-export interface LeiCitada {
+export interface CitedLaw {
 
   nome: string;
 
@@ -62,7 +62,7 @@ export interface LeiCitada {
 }
 
 
-export interface PapeisDoPais {
+export interface CountryRoles {
 
   controlador: string;
 
@@ -70,28 +70,28 @@ export interface PapeisDoPais {
 }
 
 
-export interface AutoridadeDeSupervisao {
+export interface SupervisoryAuthority {
 
   nome: string;
 
   site: string;
 }
 
-export interface CalendarioDeDiasUteis {
+export interface BusinessDayCalendar {
 
   feriados: readonly string[];
 
   rotulo: string;
 }
 
-export interface PerfilDoPais {
+export interface CountryProfile {
 
-  codigo: CodigoDePais;
+  codigo: CountryCode;
 
   nome: string;
-  documento: DocumentoDoTitular;
+  documento: DataSubjectDocument;
 
-  empresa: EmpresaDoPais;
+  empresa: CountryCompany;
 
   telefoneExemplo: string;
 
@@ -99,18 +99,18 @@ export interface PerfilDoPais {
 
   fusoDoSugerido: string;
 
-  lei: LeiCitada | null;
+  lei: CitedLaw | null;
 
-  papel: PapeisDoPais;
+  papel: CountryRoles;
 
-  autoridadeDeSupervisao?: AutoridadeDeSupervisao;
-  calendario: CalendarioDeDiasUteis;
+  autoridadeDeSupervisao?: SupervisoryAuthority;
+  calendario: BusinessDayCalendar;
 
-  padroesDePii: readonly PadraoDePiiDoPais[];
+  padroesDePii: readonly CountryPiiPattern[];
 }
 
 
-export const PAIS_PADRAO: CodigoDePais = "BR";
+export const DEFAULT_COUNTRY: CountryCode = "BR";
 
 
 export function isValidCpf(raw: string): boolean {
@@ -139,7 +139,7 @@ export function isValidNif(raw: string): boolean {
   return digit === parseInt(s[8]!, 10);
 }
 
-const DOCUMENT_BR: DocumentoDoTitular = {
+const DOCUMENT_BR: DataSubjectDocument = {
   rotulo: "CPF",
   exemplo: "000.000.000-00",
   regra: "check digit (Receita Federal mod-11)",
@@ -150,7 +150,7 @@ const DOCUMENT_BR: DocumentoDoTitular = {
   normaliza: (value) => value.replace(/\D/g, ""),
 };
 
-const PROFILE_BR: PerfilDoPais = {
+const PROFILE_BR: CountryProfile = {
   codigo: "BR",
   nome: "Brasil",
   documento: DOCUMENT_BR,
@@ -198,7 +198,7 @@ const PROFILE_BR: PerfilDoPais = {
   ],
 };
 
-const DOCUMENT_PT: DocumentoDoTitular = {
+const DOCUMENT_PT: DataSubjectDocument = {
   rotulo: "NIF",
   exemplo: "123 456 789",
   regra: "check digit (Tax Authority mod-11)",
@@ -209,7 +209,7 @@ const DOCUMENT_PT: DocumentoDoTitular = {
   normaliza: (value) => value.replace(/\D/g, ""),
 };
 
-const PROFILE_PT: PerfilDoPais = {
+const PROFILE_PT: CountryProfile = {
   codigo: "PT",
   nome: "Portugal",
   documento: DOCUMENT_PT,
@@ -284,37 +284,37 @@ const PROFILE_PT: PerfilDoPais = {
 };
 
 
-export const PERFIS_DO_PAIS: Record<CodigoDePais, PerfilDoPais> = {
+export const COUNTRY_PROFILES: Record<CountryCode, CountryProfile> = {
   BR: PROFILE_BR,
   PT: PROFILE_PT,
 };
 
 
-export function perfilDoPais(code: CodigoDePais | null | undefined): PerfilDoPais {
+export function countryProfile(code: CountryCode | null | undefined): CountryProfile {
   const key = (code ?? "").trim().toUpperCase();
-  if (key === "") return PERFIS_DO_PAIS[PAIS_PADRAO]!;
-  return PERFIS_DO_PAIS[key] ?? PERFIS_DO_PAIS[PAIS_PADRAO]!;
+  if (key === "") return COUNTRY_PROFILES[DEFAULT_COUNTRY]!;
+  return COUNTRY_PROFILES[key] ?? COUNTRY_PROFILES[DEFAULT_COUNTRY]!;
 }
 
 
-export function paisesOferecidos(): PerfilDoPais[] {
-  return Object.values(PERFIS_DO_PAIS)
+export function offeredCountries(): CountryProfile[] {
+  return Object.values(COUNTRY_PROFILES)
     .filter((p) => p.lei?.revisada === true)
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
 
-export function citacaoDaLei(profile: PerfilDoPais): string | null {
+export function lawCitation(profile: CountryProfile): string | null {
   const law = profile.lei;
   if (!law || !law.revisada) return null;
   return `${law.nome} ${law.artigo} (${law.numero})`;
 }
 
 
-export async function perfilDaOrganizacao(
+export async function organizationProfile(
   supabase: SupabaseClient,
   orgId: string,
-): Promise<PerfilDoPais> {
+): Promise<CountryProfile> {
   const { data, error } = await supabase
     .from("organizations")
     .select("country")
@@ -322,10 +322,10 @@ export async function perfilDaOrganizacao(
     .maybeSingle();
 
   const declared = (data as { country?: string | null } | null)?.country ?? null;
-  const profile = perfilDoPais(declared);
+  const profile = countryProfile(declared);
 
   const key = (declared ?? "").trim().toUpperCase();
-  if (key !== "" && !PERFIS_DO_PAIS[key]) {
+  if (key !== "" && !COUNTRY_PROFILES[key]) {
     const reason = `country ${key} has no reviewed profile; ${profile.codigo} applies`;
     console.error("[perfil-do-pais] caiu no padrão", { orgId, motivo: reason });
     void import("@sentry/nextjs")

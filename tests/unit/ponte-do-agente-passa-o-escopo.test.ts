@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { podeOperarNoFunil } from "@/lib/leads/escopo-de-funil";
+import { canOperateInPipeline } from "@/lib/leads/escopo-de-funil";
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -16,15 +16,15 @@ describe("the consequence of omitting the scope", () => {
   it("without scope, funnel writing is REFUSED — not 'unrestricted'", () => {
 
 
-    expect(podeOperarNoFunil(undefined, "funil-1")).toMatchObject({
+    expect(canOperateInPipeline(undefined, "funil-1")).toMatchObject({
       permitido: false,
       motivo: "escopo_vazio",
     });
-    expect(podeOperarNoFunil([], "funil-1")).toMatchObject({ motivo: "escopo_vazio" });
+    expect(canOperateInPipeline([], "funil-1")).toMatchObject({ motivo: "escopo_vazio" });
   });
 
   it("with the funnel in scope, it is allowed (the above refusal is not too general)", () => {
-    expect(podeOperarNoFunil(["funil-1"], "funil-1")).toMatchObject({ permitido: true });
+    expect(canOperateInPipeline(["funil-1"], "funil-1")).toMatchObject({ permitido: true });
   });
 });
 

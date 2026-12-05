@@ -1,5 +1,5 @@
 
-import { PERIODICIDADE_PADRAO } from "@/lib/leads/valor-recorrente";
+import { DEFAULT_FREQUENCY } from "@/lib/leads/valor-recorrente";
 
 
 export interface NegocioComValor {
@@ -102,8 +102,8 @@ export function separarValoresDoPeriodo(entry: {
       bucket.negocios_com_recorrencia += 1;
       dealsWithRecurrence += 1;
 
-      const periodicity = deal.recurring_period?.trim() || PERIODICIDADE_PADRAO;
-      if (periodicity === PERIODICIDADE_PADRAO) {
+      const periodicity = deal.recurring_period?.trim() || DEFAULT_FREQUENCY;
+      if (periodicity === DEFAULT_FREQUENCY) {
         bucket.recorrente_mensal_centavos += cents(deal.recurring_value_cents);
       }
     }

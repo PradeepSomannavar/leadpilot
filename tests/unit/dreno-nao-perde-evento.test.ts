@@ -9,7 +9,7 @@ vi.mock("@/lib/event-log/dispatcher", () => ({
   dispatchEvent: (row: unknown) => dispatch(row),
 }));
 
-import { DETALHE_TECNICO, IA_QUE_NAO_RESPONDEU } from "@/lib/event-log/aviso-de-evento-morto";
+import { TECHNICAL_DETAIL, AI_DID_NOT_RESPOND } from "@/lib/event-log/aviso-de-evento-morto";
 import { drainEventLog } from "@/lib/event-log/drain";
 
 interface Call {
@@ -326,8 +326,8 @@ describe("drainEventLog — dead event opens warning in Central", () => {
 
 
     const body = String(notice!.payload?.body);
-    expect(body.indexOf(DETALHE_TECNICO), "o corpo sem o rótulo de detalhe técnico").toBeGreaterThan(0);
-    expect(body.slice(body.indexOf(DETALHE_TECNICO))).toContain(MORIBUNDO.event_type);
+    expect(body.indexOf(TECHNICAL_DETAIL), "o corpo sem o rótulo de detalhe técnico").toBeGreaterThan(0);
+    expect(body.slice(body.indexOf(TECHNICAL_DETAIL))).toContain(MORIBUNDO.event_type);
     expect(String(notice!.payload?.body)).not.toMatch(/reprocess/i);
     expect(String(notice!.payload?.body)).toContain("once the cause is fixed, mark it as resolved to be notified again.");
     expect(notice!.payload).not.toHaveProperty("ref_kind");
@@ -362,7 +362,7 @@ describe("drainEventLog — dead event opens warning in Central", () => {
         .reverse()
         .find((c) => c.tabela === "agent_inbox_items" && c.op === "select");
       const deletesIa = query?.filtros.some(
-        ([op, column, value]) => op === "neq" && column === "title" && value === IA_QUE_NAO_RESPONDEU.titulo,
+        ([op, column, value]) => op === "neq" && column === "title" && value === AI_DID_NOT_RESPOND.titulo,
       );
       return deletesIa ? null : { id: "aviso-da-ia" };
     };

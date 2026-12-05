@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { DescricaoDoAtendente } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
 import type { AssignableMember } from "@/hooks/inbox/useAssignableMembers";

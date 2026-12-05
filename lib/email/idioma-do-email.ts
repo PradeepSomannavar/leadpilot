@@ -1,7 +1,7 @@
 import { parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-export interface FontesDoIdioma {
+export interface LanguageSources {
   destinatario?: string | null;
   organizacao?: string | null;
   instalacao?: string | null;
@@ -14,7 +14,7 @@ function languageServed(raw: string | null | undefined): Idioma | null {
   return parseAcceptLanguage(value);
 }
 
-export function idiomaDoEmail(sources: FontesDoIdioma = {}): Idioma {
+export function idiomaDoEmail(sources: LanguageSources = {}): Idioma {
   return (
     languageServed(sources.destinatario) ??
     languageServed(sources.organizacao) ??
@@ -23,6 +23,6 @@ export function idiomaDoEmail(sources: FontesDoIdioma = {}): Idioma {
   );
 }
 
-export function idiomaDaInstalacao(): Idioma {
+export function installationLanguage(): Idioma {
   return languageServed(process.env.APP_LOCALE) ?? IDIOMA_PADRAO;
 }

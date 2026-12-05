@@ -4,7 +4,7 @@ const values = vi.hoisted(
   () => new Map<string, { valor: string | null; fonte: "banco" | "ambiente" | "ausente" }>(),
 );
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: async (key: string) => values.get(key) ?? { valor: null, fonte: "ausente" },
+  installationValue: async (key: string) => values.get(key) ?? { valor: null, fonte: "ausente" },
 }));
 
 import { providerKey, installationProvider, webhookSecret, gracePeriodDays } from "./configuracao";

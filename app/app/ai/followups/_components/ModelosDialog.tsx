@@ -26,10 +26,10 @@ import { useT } from "@/hooks/i18n/useT";
 import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import { useInstalarModelo } from "@/hooks/followup/useInstalarModelo";
 import {
-  MODELOS_DE_FOLLOWUP,
-  horizonteDoModeloMs,
-  toquesDoModelo,
-  type ModeloDeFollowup,
+  FOLLOWUP_TEMPLATES,
+  templateHorizonMs,
+  templateTouches,
+  type FollowupTemplate,
 } from "@/lib/followup/modelos";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
@@ -75,7 +75,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
     [],
   );
 
-  const onInstall = (template: ModeloDeFollowup) => {
+  const onInstall = (template: FollowupTemplate) => {
     setError(null);
     install.mutate(
       {
@@ -115,7 +115,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
         </DialogHeader>
 
         <ul className="flex flex-col gap-3">
-          {MODELOS_DE_FOLLOWUP.map((template) => {
+          {FOLLOWUP_TEMPLATES.map((template) => {
             const alreadyInstalled = existingNames.includes(template.nome);
             const selectedStage = stageByTemplate[template.id];
             const missingStage = template.pedeEtapa && !selectedStage;
@@ -143,14 +143,14 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
                     <PaperPlaneTilt size={13} aria-hidden />
                     <dt className="sr-only">{t("Messages")}</dt>
                     <dd>
-                      {toquesDoModelo(template.grafo)} {t("messages, if no one replies")}
+                      {templateTouches(template.grafo)} {t("messages, if no one replies")}
                     </dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock size={13} aria-hidden />
                     <dt className="sr-only">{t("Duration")}</dt>
                     <dd>
-                      {t("follows up for")} {readableHorizon(horizonteDoModeloMs(template.grafo), t)}
+                      {t("follows up for")} {readableHorizon(templateHorizonMs(template.grafo), t)}
                     </dd>
                   </div>
                 </dl>

@@ -8,15 +8,15 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { devolverAtendimentoAoAgente, type RetomadaResultado } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalacao/retomada";
 import { logger } from "@/lib/logger";
 import type { Actor } from "@/lib/api/handlers/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ApiError } from "@/lib/api/types";
-import { exigirControleDaConversa } from "@/lib/inbox/controle-da-conversa";
+import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
 import { requestSatisfactionOnClose } from "@/lib/atendimento/satisfacao";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   const { data: visible, error: readError } = await supabase.from("conversations")
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (readError) return fail("internal_error", readError.message, 500, { requestId });
   if (!visible) return fail("not_found", t("Conversation not found."), 404, { requestId });
   try {
-    await exigirControleDaConversa(supabase, {
+    await requireConversationControl(supabase, {
       organization_id: authz.org.orgId, actor: { type: "user", id: user.id }, requestId,
       idioma: user.idioma,
     }, visible);
@@ -152,7 +152,7 @@ async function returnBeforeClosing(deps: {
   requestId: string;
   expectedAssignee: string | null;
 }): Promise<DesfechoDaDevolucao> {
-  const result: RetomadaResultado = await devolverAtendimentoAoAgente(
+  const result: ResumeResult = await returnCustomerServiceToAgent(
     {
       supabase: deps.supabase,
       organizationId: deps.organizationId,

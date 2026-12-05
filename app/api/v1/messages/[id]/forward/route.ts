@@ -10,9 +10,9 @@ import { requestKey, withIdempotency, type IdempotentOutcome } from "@/lib/api/i
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { encaminharMensagem } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage as forwardInboxMessage } from "@/lib/inbox/encaminhar-mensagem";
 import { createClient } from "@/lib/supabase/server";
 import type { Message } from "@/lib/types/messaging";
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // send can forward; forwarding is sending).
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const supabase = await createClient();
   const forwardMessage = () =>
-    encaminharMensagem(
+    forwardInboxMessage(
       supabase,
       {
         organization_id: authz.org.orgId,

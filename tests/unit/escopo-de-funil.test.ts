@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import {
-  ALVO_DE_FUNIL,
-  podeChamarFerramenta,
-  podeOperarNoFunil,
-  recusaParaOModelo,
+  PIPELINE_TARGET,
+  canCallTool,
+  canOperateInPipeline,
+  rejectionForModel,
 } from "@/lib/leads/escopo-de-funil";
 
 const PIPELINE = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -17,7 +17,7 @@ const resolveFixed = (p: string | null) => async () => p;
 
 describe("the decision", () => {
   it("EMPTY scope refuses — and the reason is 'no one configured it', not 'it's not yours'", () => {
-    const v = podeOperarNoFunil([], PIPELINE);
+    const v = canOperateInPipeline([], PIPELINE);
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("escopo_vazio");
@@ -26,13 +26,13 @@ describe("the decision", () => {
   it("null and undefined are also empty — the clone without the column is born closed", () => {
 
 
-    expect(podeOperarNoFunil(null, PIPELINE).permitido).toBe(false);
-    expect(podeOperarNoFunil(undefined, PIPELINE).permitido).toBe(false);
+    expect(canOperateInPipeline(null, PIPELINE).permitido).toBe(false);
+    expect(canOperateInPipeline(undefined, PIPELINE).permitido).toBe(false);
   });
 
   it("marked funnel passes; outside funnel is refused WITH the id", () => {
-    expect(podeOperarNoFunil([PIPELINE], PIPELINE).permitido).toBe(true);
-    const v = podeOperarNoFunil([PIPELINE], PIPELINE_B);
+    expect(canOperateInPipeline([PIPELINE], PIPELINE).permitido).toBe(true);
+    const v = canOperateInPipeline([PIPELINE], PIPELINE_B);
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("funil_fora_do_escopo");
@@ -41,7 +41,7 @@ describe("the decision", () => {
   });
 
   it("tagging MULTIPLE funnels works — the org has more than one team", () => {
-    expect(podeOperarNoFunil([PIPELINE, PIPELINE_B], PIPELINE_B).permitido).toBe(true);
+    expect(canOperateInPipeline([PIPELINE, PIPELINE_B], PIPELINE_B).permitido).toBe(true);
   });
 });
 
@@ -49,7 +49,7 @@ describe("the tool call", () => {
   const base = { escopo: [PIPELINE], ehEscrita: true, resolvePipelineDoLead: resolveFixed(PIPELINE_B) };
 
   it("READING is not scoped — and the consequence is declared", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_list_leads",
       argumentos: {},
@@ -59,14 +59,14 @@ describe("the tool call", () => {
   });
 
   it("`crm_create_lead` uses the funnel that came IN THE ARGUMENT", async () => {
-    const inside = await podeChamarFerramenta({
+    const inside = await canCallTool({
       ...base,
       ferramenta: "crm_create_lead",
       argumentos: { pipeline_id: PIPELINE },
     });
     expect(inside.permitido).toBe(true);
 
-    const out = await podeChamarFerramenta({
+    const out = await canCallTool({
       ...base,
       ferramenta: "crm_create_lead",
       argumentos: { pipeline_id: PIPELINE_B },
@@ -75,7 +75,7 @@ describe("the tool call", () => {
   });
 
   it("`crm_move_lead_stage` solves the funnel BY LEAD", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_move_lead_stage",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000001" },
@@ -89,7 +89,7 @@ describe("the tool call", () => {
   it("`crm_close_demand` is scoped — terminating is the MOST damaging write", async () => {
 
 
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_close_demand",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000002" },
@@ -99,14 +99,14 @@ describe("the tool call", () => {
   });
 
   it("`crm_manage_tags` is only scoped when the target is a lead", async () => {
-    const conversation = await podeChamarFerramenta({
+    const conversation = await canCallTool({
       ...base,
       ferramenta: "crm_manage_tags",
       argumentos: { target_kind: "conversation", target_id: "x" },
     });
     expect(conversation.permitido, "taguear conversa não tem funil").toBe(true);
 
-    const lead = await podeChamarFerramenta({
+    const lead = await canCallTool({
       ...base,
       ferramenta: "crm_manage_tags",
       argumentos: { target_kind: "lead", target_id: "1eadaaaa-0000-4000-8000-000000000003" },
@@ -116,7 +116,7 @@ describe("the tool call", () => {
   });
 
   it("sending a message is NOT scoped by funnel — chatting is not touching a card", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_send_whatsapp_message",
       argumentos: {},
@@ -125,7 +125,7 @@ describe("the tool call", () => {
   });
 
   it("ERROR when resolving the funnel becomes `indisponivel`, NEVER 'out of scope'", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_move_lead_stage",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000004" },
@@ -139,7 +139,7 @@ describe("the tool call", () => {
   });
 
   it("lead that does not exist is also `indisponivel` — the person who responds 404 is the handler", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_move_lead_stage",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000005" },
@@ -153,7 +153,7 @@ describe("the tool call", () => {
   it("UNCLASSIFIED writing is refused — emptiness", async () => {
 
 
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_ferramenta_que_alguem_criou_ontem",
       argumentos: {},
@@ -164,7 +164,7 @@ describe("the tool call", () => {
   });
 
   it("`funil_vem_do_lead` WITHOUT `lead_id` PASSES — decision, not forgetfulness", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_schedule_followup",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000001" },
@@ -173,7 +173,7 @@ describe("the tool call", () => {
   });
 
   it("`funil_vem_do_contato` WITH an open business there is no real scope", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_book_appointment",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000001" },
@@ -186,7 +186,7 @@ describe("the tool call", () => {
   });
 
   it("contact WITHOUT an open business RELEASES — and it is a decision, not a fall-through", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_book_appointment",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000002" },
@@ -196,7 +196,7 @@ describe("the tool call", () => {
   });
 
   it("contact with SEVERAL open businesses refuses — and the reason says how many", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_book_appointment",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000003" },
@@ -210,7 +210,7 @@ describe("the tool call", () => {
   });
 
   it("⚠️ WITHOUT the resolver, REFUSE — missing dependency does not become release", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_book_appointment",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000004" },
@@ -223,7 +223,7 @@ describe("the tool call", () => {
   });
 
   it("...and WITH `lead_id` out of scope it refuses — the gate does not pass everything", async () => {
-    const v = await podeChamarFerramenta({
+    const v = await canCallTool({
       ...base,
       ferramenta: "crm_schedule_followup",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000003" },
@@ -237,8 +237,8 @@ describe("the tool call", () => {
 
 describe("what the model reads", () => {
   it("the two refusals say DIFFERENT things", () => {
-    const empty = recusaParaOModelo(podeOperarNoFunil([], PIPELINE));
-    const out = recusaParaOModelo(podeOperarNoFunil([PIPELINE], PIPELINE_B));
+    const empty = rejectionForModel(canOperateInPipeline([], PIPELINE));
+    const out = rejectionForModel(canOperateInPipeline([PIPELINE], PIPELINE_B));
     expect(empty).not.toBe(out);
 
     expect(empty).toMatch(/Don't try another way — whoever looks after the system needs to enable it in the settings\./i);
@@ -250,24 +250,24 @@ describe("what the model reads", () => {
 
 
     for (const v of [
-      podeOperarNoFunil([], PIPELINE),
-      podeOperarNoFunil([PIPELINE], PIPELINE_B),
+      canOperateInPipeline([], PIPELINE),
+      canOperateInPipeline([PIPELINE], PIPELINE_B),
       { permitido: false as const, motivo: "indisponivel" as const },
     ]) {
-      const txt = recusaParaOModelo(v) ?? "";
+      const txt = rejectionForModel(v) ?? "";
       expect(txt).not.toMatch(/pipeline_id|crm_leads|uuid|escopo_vazio|null/i);
     }
   });
 
   it("allowed does not generate any text", () => {
-    expect(recusaParaOModelo({ permitido: true })).toBeNull();
+    expect(rejectionForModel({ permitido: true })).toBeNull();
   });
 });
 
 describe("VACUITY — no writing escapes the table", () => {
   it("every writing tool in the catalog is classified", () => {
     const writes = TOOL_CATALOG.filter((t) => t.category === "write").map((t) => t.name);
-    const withoutClassification = writes.filter((n) => ALVO_DE_FUNIL[n] === undefined).sort();
+    const withoutClassification = writes.filter((n) => PIPELINE_TARGET[n] === undefined).sort();
 
     expect(
       withoutClassification,
@@ -284,7 +284,7 @@ describe("VACUITY — no writing escapes the table", () => {
 
 
     const names = new Set(allTools.map((t) => t.name));
-    const orfas = Object.keys(ALVO_DE_FUNIL).filter((n) => !names.has(n));
+    const orfas = Object.keys(PIPELINE_TARGET).filter((n) => !names.has(n));
     expect(orfas, `entradas de ALVO_DE_FUNIL sem ferramenta correspondente: ${orfas.join(", ")}`).toEqual(
       [],
     );

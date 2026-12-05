@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE, resolveNoticeDestinations } from "@/lib/ai/inbox-destino";
 import { attachPaymentLink } from "@/lib/cobranca/central";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole(INBOX_MINIMUM_ROLE, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   // A notice with a recipient (0689) only shows up for them — in the list AND in the bell.
   const visible = isNoticeVisibleTo(authz.user.id);

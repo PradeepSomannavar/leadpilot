@@ -7,9 +7,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { nomeDaCopia } from "@/lib/followup/nome-da-copia";
-import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { copyName as buildCopyName } from "@/lib/followup/nome-da-copia";
+import { flowDraft } from "@/lib/followup/rascunho";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -51,13 +51,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId);
   if (namesError) return fail("internal_error", namesError.message, 500, { requestId });
 
-  const draft_graph = await rascunhoDoFluxo(
+  const draft_graph = await flowDraft(
     supabase,
     source as { draft_graph: unknown; active_version_id: string | null },
     activeOrg.orgId,
   );
 
-  const copyName = nomeDaCopia(
+  const copyName = buildCopyName(
     String(source.name),
     (existingNames ?? []).map((r) => String((r as { name: string }).name)),
   );

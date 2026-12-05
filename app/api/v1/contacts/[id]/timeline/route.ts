@@ -4,12 +4,12 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import type { TimelineItem } from "@/lib/types/contacts";
 import {
   TIMELINE_COLS,
-  comNomeDoAtor,
+  withActorName,
   decodeCursor,
   encodeCursor,
   type Cursor,
@@ -33,7 +33,7 @@ export async function GET(
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -122,7 +122,7 @@ export async function GET(
 
   // Who acted, by NAME — resolved here at the edge, not in the UI. This is the same
   // decision as the agent owner on the board:
-  const page = await comNomeDoAtor(supabase, contactRow.organization_id, pageRows);
+  const page = await withActorName(supabase, contactRow.organization_id, pageRows);
   const last = page[page.length - 1];
   const nextCursor =
     hasMore && last

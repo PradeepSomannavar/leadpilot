@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { localeDeData } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
 import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
@@ -57,7 +57,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }
 
-  const t = (texto: string) => traduzir(texto, acesso.user.idioma);
+  const t = (texto: string) => translate(texto, acesso.user.idioma);
   const { id } = await params;
   const resultado = await lerManifestacaoDaOuvidoria(id);
 

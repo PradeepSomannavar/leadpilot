@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
+import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 
 
 const SCAN_CAP = 500;
@@ -78,12 +78,12 @@ function database() {
 
 describe("risk radar and archived funnel", () => {
   it("Archived funnel lead does not appear on radar", async () => {
-    const radar = await carregaRadarDeRisco(database(), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(), { organizationId: ORG, now: NOW });
     expect(radar.items.map((l) => l.id)).toEqual(["lead-ativo"]);
   });
 
   it("demand linked to archived funnel lead does not appear in 'no next step'", async () => {
-    const radar = await carregaRadarDeRisco(database(), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(), { organizationId: ORG, now: NOW });
     expect(radar.sem_proximo_passo.map((d) => d.id)).toEqual(["demanda-ativa"]);
   });
 
@@ -110,7 +110,7 @@ describe("risk radar and archived funnel", () => {
       ],
       demandas: [],
     });
-    const radar = await carregaRadarDeRisco(db, { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(db, { organizationId: ORG, now: NOW });
     expect(radar.items.map((l) => l.id)).toContain("lead-ativo");
   });
 
@@ -146,7 +146,7 @@ describe("risk radar and archived funnel", () => {
       },
       record,
     );
-    const radar = await carregaRadarDeRisco(db, { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(db, { organizationId: ORG, now: NOW });
 
 
     expect(radar.sem_proximo_passo.map((d) => d.id)).toEqual(["demanda-ativa"]);

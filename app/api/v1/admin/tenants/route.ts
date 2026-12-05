@@ -9,7 +9,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
 import { readPlan } from "@/lib/cobranca/dono";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { querySchema, listarTenants } from "./_lista";
 
 // GET /api/v1/admin/tenants
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   // Billing spec §2.1/§9 (D-2): when billing is enabled, the owner chooses a
   // billing plan (or none):
-  const billingEnabled = await moduloLigado(admin, "cobranca");
+  const billingEnabled = await isModuleEnabled(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
     const plano = billingEnabled ? await readPlan(admin, parsed.data.plano_id) : null;
     if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
   }
   // Doc 321: agency enablement is available only when the `agencias` module is on.
   // Reject it with a named error, like `plano_id` above (the SQL function also rejects it).
-  if (parsed.data.agencia !== undefined && !(await moduloLigado(admin, "agencias"))) {
+  if (parsed.data.agencia !== undefined && !(await isModuleEnabled(admin, "agencias"))) {
     return fail("validation_error", "Agency management is turned off on this installation.", 422, {
       requestId,
     });

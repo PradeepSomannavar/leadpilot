@@ -34,7 +34,7 @@ import {
   type InstallationRow,
 } from "@/lib/branding/resolve";
 import { marcaDaOrganizacaoSchema } from "@/lib/schemas/settings";
-import { dicaDoRelatorio, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
+import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -744,7 +744,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
               RGPD — o mesmo vocabulário que Configurações → Organização mostra
               desde o #2502. Ver `dicaDoRelatorio`.
             */}
-            {dicaDoRelatorio(t, vocabulario)}
+            {reportTip(t, vocabulario)}
           </li>
           <li>
             {t(

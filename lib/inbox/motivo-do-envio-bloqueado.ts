@@ -5,7 +5,7 @@ import { templateSource } from "@/lib/channels/templates-fonte";
 type Translate = (text: string) => string;
 
 
-export function motivoDaJanelaFechada(
+export function closedWindowReason(
   window: WindowState,
   provider: string | null | undefined,
   t: Translate,
@@ -25,7 +25,7 @@ export function motivoDaJanelaFechada(
 }
 
 
-export function motivoDoContato(
+export function contactReason(
   contact: { is_blocked?: boolean | null; is_anonymized?: boolean | null } | null | undefined,
   t: Translate,
 ): string | null {

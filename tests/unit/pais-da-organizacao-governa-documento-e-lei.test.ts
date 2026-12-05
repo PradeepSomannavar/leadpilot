@@ -4,22 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/nextjs";
 
 import { anonymize, detectResidualPii, piiPatterns } from "@/lib/ai/anonymize";
-import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
 import {
-  citacaoDaLei,
+  lawCitation,
   isValidCpf,
-  PAIS_PADRAO,
-  paisesOferecidos,
-  perfilDaOrganizacao,
-  perfilDoPais,
-  PERFIS_DO_PAIS,
+  DEFAULT_COUNTRY,
+  offeredCountries,
+  organizationProfile,
+  countryProfile,
+  COUNTRY_PROFILES,
 } from "@/lib/legal/perfil-do-pais";
 
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-const XISTAO: PerfilDoPais = {
+const XISTAO: CountryProfile = {
   codigo: "XI",
   nome: "Xistão",
 
@@ -51,7 +51,7 @@ const XISTAO: PerfilDoPais = {
   ],
 };
 
-const REVISADOLANDIA: PerfilDoPais = {
+const REVISADOLANDIA: CountryProfile = {
   codigo: "RV",
   nome: "Revisadolândia",
 
@@ -88,35 +88,35 @@ function databaseThatResponde(answer: { data?: unknown; error?: unknown }) {
 }
 
 beforeEach(() => {
-  PERFIS_DO_PAIS.XI = XISTAO;
-  PERFIS_DO_PAIS.RV = REVISADOLANDIA;
+  COUNTRY_PROFILES.XI = XISTAO;
+  COUNTRY_PROFILES.RV = REVISADOLANDIA;
 });
 
 afterEach(() => {
-  delete PERFIS_DO_PAIS.XI;
-  delete PERFIS_DO_PAIS.RV;
+  delete COUNTRY_PROFILES.XI;
+  delete COUNTRY_PROFILES.RV;
   vi.restoreAllMocks();
 });
 
 describe("the country of the organization, with Brazil as the default", () => {
   it("Null, empty or missing column is the Brazil of those who have already installed", () => {
-    expect(PAIS_PADRAO).toBe("BR");
-    expect(perfilDoPais(null).codigo).toBe("BR");
-    expect(perfilDoPais(undefined).codigo).toBe("BR");
-    expect(perfilDoPais("").codigo).toBe("BR");
+    expect(DEFAULT_COUNTRY).toBe("BR");
+    expect(countryProfile(null).codigo).toBe("BR");
+    expect(countryProfile(undefined).codigo).toBe("BR");
+    expect(countryProfile("").codigo).toBe("BR");
   });
 
   it("code in lowercase or with space around it is the same country", () => {
-    expect(perfilDoPais(" br ").codigo).toBe("BR");
-    expect(perfilDoPais("xi").nome).toBe("Xistão");
+    expect(countryProfile(" br ").codigo).toBe("BR");
+    expect(countryProfile("xi").nome).toBe("Xistão");
   });
 
   it("known country returns HIS profile, not the default", () => {
-    expect(perfilDoPais("XI").documento.rotulo).toBe("Bilhete");
+    expect(countryProfile("XI").documento.rotulo).toBe("Bilhete");
   });
 
   it("unknown country degrades to Brazil — never to an empty profile", () => {
-    const perfil = perfilDoPais("ZZ");
+    const perfil = countryProfile("ZZ");
     expect(perfil.codigo).toBe("BR");
     expect(perfil.documento.valida("529.982.247-25")).toBe(true);
   });
@@ -124,20 +124,20 @@ describe("the country of the organization, with Brazil as the default", () => {
 
 describe("the rule for a country to enter (issue #1033)", () => {
   it("country with NON-revised citation is not offered to the operator", () => {
-    expect(paisesOferecidos().some((p) => p.codigo === "XI")).toBe(false);
+    expect(offeredCountries().some((p) => p.codigo === "XI")).toBe(false);
   });
 
   it("country with the revised citation enters the list that the selector shows", () => {
-    expect(paisesOferecidos().map((p) => p.codigo)).toContain("RV");
+    expect(offeredCountries().map((p) => p.codigo)).toContain("RV");
   });
 
   it("profile without revised law does not cite any law — not even the Brazilian one", () => {
-    expect(citacaoDaLei(XISTAO)).toBeNull();
-    expect(citacaoDaLei({ ...XISTAO, lei: null })).toBeNull();
+    expect(lawCitation(XISTAO)).toBeNull();
+    expect(lawCitation({ ...XISTAO, lei: null })).toBeNull();
   });
 
   it("Brazil cites the LGPD with the article on the right of access", () => {
-    const citation = citacaoDaLei(perfilDoPais("BR"));
+    const citation = lawCitation(countryProfile("BR"));
     expect(citation).toContain("LGPD");
     expect(citation).toContain("13.709");
     expect(citation).toContain("18");
@@ -161,26 +161,26 @@ describe("the holder's document is that of the country", () => {
 
   it("the normalization is that of the country (the recorded value is not decided by the spreadsheet)", () => {
     expect(XISTAO.documento.normaliza("123.456.789-xi-000")).toBe("123456789XI000");
-    expect(perfilDoPais("BR").documento.normaliza("529.982.247-25")).toBe("52998224725");
+    expect(countryProfile("BR").documento.normaliza("529.982.247-25")).toBe("52998224725");
   });
 });
 
 describe("profileOfOrganization — reading and degradation with a trace", () => {
   it("reads the country declared in the organization line", async () => {
-    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: "XI" }, error: null }), ORG);
+    const perfil = await organizationProfile(databaseThatResponde({ data: { country: "XI" }, error: null }), ORG);
     expect(perfil.codigo).toBe("XI");
   });
 
   it("organization without a country is Brazil, without fanfare", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: null }, error: null }), ORG);
+    const perfil = await organizationProfile(databaseThatResponde({ data: { country: null }, error: null }), ORG);
     expect(perfil.codigo).toBe("BR");
     expect(error).not.toHaveBeenCalled();
   });
 
   it("reading that fails falls in Brazil and leaves a trace — never removes the registration", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const perfil = await perfilDaOrganizacao(
+    const perfil = await organizationProfile(
       databaseThatResponde({ data: null, error: { message: "RLS negou a leitura" } }),
       ORG,
     );
@@ -193,7 +193,7 @@ describe("profileOfOrganization — reading and degradation with a trace", () =>
 
   it("known country but without revised profile falls into Brazil and notifies Sentry", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: "ZZ" }, error: null }), ORG);
+    const perfil = await organizationProfile(databaseThatResponde({ data: { country: "ZZ" }, error: null }), ORG);
     expect(perfil.codigo).toBe("BR");
     await vi.waitFor(() => {
       expect(Sentry.captureMessage).toHaveBeenCalledWith(

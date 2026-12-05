@@ -13,7 +13,7 @@ import {
 import { etapasPorFunil, nomeDaEtapa } from "@/hooks/followup/useEtapasDeGatilho";
 import { useT } from "@/hooks/i18n/useT";
 import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
-import { motivosDoFunil, opcoesDeMotivoDePerda } from "@/lib/leads/motivos-de-perda-do-funil";
+import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 
 import { useEtapasDoFluxo } from "../EtapasDoFluxo";
@@ -35,7 +35,7 @@ export function MoveLeadForm({
   const selectedStage = stages.find((e) => e.stageId === value);
   const isLoss = selectedStage?.isPerda === true;
   const currentReason = (config.lost_reason ?? "").trim();
-  const options = opcoesDeMotivoDePerda(motivosDoFunil(selectedStage?.settingsDoFunil ?? null));
+  const options = lossReasonOptions(pipelineReasons(selectedStage?.settingsDoFunil ?? null));
   const reasonInList = currentReason !== "" && options.some((o) => o.valor === currentReason);
 
   return (
@@ -47,7 +47,7 @@ export function MoveLeadForm({
           const destino = stages.find((e) => e.stageId === stageId);
           const keptReason = (config.lost_reason ?? "").trim();
 // Keep the reason only if it exists in the DESTINATION pipeline's options:
-          const destinationOptions = opcoesDeMotivoDePerda(motivosDoFunil(destino?.settingsDoFunil ?? null));
+          const destinationOptions = lossReasonOptions(pipelineReasons(destino?.settingsDoFunil ?? null));
           const parsed =
             destino?.isPerda === true && keptReason && destinationOptions.some((o) => o.valor === keptReason)
               ? moveLeadConfigSchema.safeParse({ stage_id: stageId, lost_reason: keptReason })

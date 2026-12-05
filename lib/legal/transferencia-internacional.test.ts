@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import {
-  clausulaDeTransferenciaInternacional,
-  CONSULTA_DOS_PAISES_EM,
-  provedoresAtivosDaInstalacao,
+  internationalTransferClause,
+  COUNTRY_LOOKUP_URL,
+  activeInstallationProviders,
 } from "@/lib/legal/operador";
 
 function dbOfCredentials(
@@ -36,7 +36,7 @@ function dbOfCredentials(
 
 describe("clausulaDeTransferenciaInternacional — text from active providers", () => {
   it("two active providers: names BOTH countries with date, excludes inactive ones", () => {
-    const text = clausulaDeTransferenciaInternacional(["anthropic", "google"]);
+    const text = internationalTransferClause(["anthropic", "google"]);
 
 
 
@@ -52,7 +52,7 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
   });
 
   it("no active providers: clause states no AI transfer", () => {
-    const text = clausulaDeTransferenciaInternacional([]);
+    const text = internationalTransferClause([]);
 
     expect(text).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
     expect(text).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
@@ -63,27 +63,27 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
   });
 
   it("provider without declared country appears with instruction to check its policy", () => {
-    const text = clausulaDeTransferenciaInternacional(["requesty"]);
+    const text = internationalTransferClause(["requesty"]);
 
     expect(text).toContain("Requesty (doesn't declare the country; see the provider's policy)");
   });
 
   it("custom endpoint appears as operator's server, not foreign country", () => {
-    const text = clausulaDeTransferenciaInternacional(["custom"]);
+    const text = internationalTransferClause(["custom"]);
 
     expect(text).toContain("Custom provider (on the operator's server)");
     expect(text).not.toContain("United States");
   });
 
   it("FAILED read (null) does not become no transfer", () => {
-    const text = clausulaDeTransferenciaInternacional(null);
+    const text = internationalTransferClause(null);
 
     expect(text).toContain("It wasn't possible to confirm right now, from this installation's database, which AI providers are active; the current list is in AI Agent › Credentials. The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).");
     expect(text).not.toContain("With the AI turned off");
   });
 
   it("catalog order retained; duplicate id does not duplicate row", () => {
-    const text = clausulaDeTransferenciaInternacional(["deepseek", "google", "deepseek"]);
+    const text = internationalTransferClause(["deepseek", "google", "deepseek"]);
 
     expect(text.indexOf("Google (headquarters in the United States")).toBeLessThan(
       text.indexOf("DeepSeek (China"),
@@ -94,7 +94,7 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
   it("only Jev enabled: names TypeSafe AI company, never claims nothing leaves server", () => {
 
 
-    const text = clausulaDeTransferenciaInternacional(["typesafe"]);
+    const text = internationalTransferClause(["typesafe"]);
 
     expect(text).toContain("TypeSafe AI (headquarters in the United States");
     expect(text).not.toContain("Jev");
@@ -103,7 +103,7 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
   });
 
   it("voice service enabled: ElevenLabs appears without invented country", () => {
-    const text = clausulaDeTransferenciaInternacional(["anthropic", "elevenlabs"]);
+    const text = internationalTransferClause(["anthropic", "elevenlabs"]);
 
     expect(text).toContain("Anthropic (headquarters in the United States");
     expect(text).toContain("ElevenLabs (doesn't declare the country; see the provider's policy)");
@@ -119,13 +119,13 @@ describe("clausulaDeTransferenciaInternacional — text from active providers", 
   );
 
   it("catalog date is ISO and appears as HEADQUARTERS verification", () => {
-    expect(CONSULTA_DOS_PAISES_EM).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(clausulaDeTransferenciaInternacional(["anthropic"])).toContain(
-      `The headquarters were checked in the catalog on ${CONSULTA_DOS_PAISES_EM.split("-").reverse().join("/")}.`,
+    expect(COUNTRY_LOOKUP_URL).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(internationalTransferClause(["anthropic"])).toContain(
+      `The headquarters were checked in the catalog on ${COUNTRY_LOOKUP_URL.split("-").reverse().join("/")}.`,
     );
 
 
-    expect(clausulaDeTransferenciaInternacional(["anthropic"])).not.toContain("provider's declaration");
+    expect(internationalTransferClause(["anthropic"])).not.toContain("provider's declaration");
   });
 });
 
@@ -136,11 +136,11 @@ describe("provedoresAtivosDaInstalacao — record read by clause", () => {
       { provider: "anthropic", is_active: true, validated_at: "2026-11-02T10:00:00Z" },
     ]);
 
-    const activeItems = await provedoresAtivosDaInstalacao(db, { OPENAI_API_KEY: "sk-teste" });
+    const activeItems = await activeInstallationProviders(db, { OPENAI_API_KEY: "sk-teste" });
 
     expect(activeItems).toEqual(["anthropic", "openai", "deepseek"]);
 
-    const text = clausulaDeTransferenciaInternacional(activeItems);
+    const text = internationalTransferClause(activeItems);
     expect(text).toContain("Anthropic (headquarters in the United States");
     expect(text).toContain("OpenAI (headquarters in the United States");
     expect(text).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
@@ -152,7 +152,7 @@ describe("provedoresAtivosDaInstalacao — record read by clause", () => {
       { provider: "openrouter", is_active: true, validated_at: null },
     ]);
 
-    expect(await provedoresAtivosDaInstalacao(db, {})).toEqual([]);
+    expect(await activeInstallationProviders(db, {})).toEqual([]);
   });
 
   it("Jev and voice credentials enter after conversational providers", async () => {
@@ -162,20 +162,20 @@ describe("provedoresAtivosDaInstalacao — record read by clause", () => {
       { provider: "google", is_active: true, validated_at: "2026-11-01T10:00:00Z" },
     ]);
 
-    expect(await provedoresAtivosDaInstalacao(db, {})).toEqual(["google", "typesafe", "elevenlabs"]);
+    expect(await activeInstallationProviders(db, {})).toEqual(["google", "typesafe", "elevenlabs"]);
   });
 
   it("empty .env key is absent: installation template contract", async () => {
     const db = dbOfCredentials([]);
 
     expect(
-      await provedoresAtivosDaInstalacao(db, { ANTHROPIC_API_KEY: "   ", OPENAI_API_KEY: "" }),
+      await activeInstallationProviders(db, { ANTHROPIC_API_KEY: "   ", OPENAI_API_KEY: "" }),
     ).toEqual([]);
   });
 
   it("failed database read returns null, not empty list", async () => {
     const db = dbOfCredentials([], { message: "canceling statement due to statement timeout" });
 
-    expect(await provedoresAtivosDaInstalacao(db, {})).toBeNull();
+    expect(await activeInstallationProviders(db, {})).toBeNull();
   });
 });

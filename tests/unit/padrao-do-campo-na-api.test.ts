@@ -18,7 +18,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
 import { createContactHandler, patchContactHandler } from "@/app/api/v1/contacts/_handler";
@@ -26,8 +26,8 @@ import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handle
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import {
-  MENSAGEM_DE_FORA_DO_PADRAO,
-  MENSAGEM_DE_PADRAO_INVALIDO,
+  PATTERN_MISMATCH_MESSAGE,
+  INVALID_PATTERN_MESSAGE,
 } from "@/lib/leads/padrao-do-campo";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -270,7 +270,7 @@ describe("POST /api/v1/contacts — non-standard value is not created", () => {
 
     expect(error.status).toBe(422);
     expect(error.code).toBe("custom_field_pattern_invalid");
-    expect(error.message).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
+    expect(error.message).toBe(INVALID_PATTERN_MESSAGE);
     expect(inserts).toHaveLength(0);
   });
 

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import { AgentsList } from "./_components/AgentsList";
@@ -48,10 +48,10 @@ export default async function AgentsListPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            {traduzir("AI agents", idioma)}
+            {translate("AI agents", idioma)}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {traduzir("Configure the behavior of the agents that respond on WhatsApp.", idioma)}
+            {translate("Configure the behavior of the agents that respond on WhatsApp.", idioma)}
           </p>
         </div>
       </header>

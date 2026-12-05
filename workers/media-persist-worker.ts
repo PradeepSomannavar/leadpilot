@@ -20,7 +20,7 @@ import {
   MOTIVO_SEM_LEITOR,
 } from "@/lib/messaging/media/leitura-adiada";
 import { storagePathFor } from "@/lib/messaging/media/types";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -89,7 +89,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
       })
       .eq("id", msg.id)
       .eq("organization_id", msg.organization_id)
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA)
+      .filter("body", "isdistinct", REDACTED_MESSAGE)
       .select("id");
     if (updErr) throw new Error(`message update failed: ${updErr.message}`);
     return (gravadas?.length ?? 0) > 0;
@@ -131,7 +131,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
         .eq("id", msg.id)
         .eq("organization_id", msg.organization_id)
 
-        .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+        .filter("body", "isdistinct", REDACTED_MESSAGE);
       if (updChannel) throw new Error(`message update failed: ${updChannel.message}`);
       return { consumer_key, status: "skipped", detail: "canal_sem_midia_de_entrada" };
     }

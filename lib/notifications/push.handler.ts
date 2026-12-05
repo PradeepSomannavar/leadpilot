@@ -23,7 +23,7 @@ import {
   tituloComValor,
   valorDoNegocio,
 } from "./push-de-venda";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { PushPayload } from "./push_payload";
 import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
 
@@ -152,7 +152,7 @@ async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   const { idioma: language } = await organizacaoDoPush(createAdminClient(), row.organization_id);
 
   const payload: PushPayload = {
-    title: traduzir("New message in the group", language),
+    title: translate("New message in the group", language),
     body,
     corpoSemPrevia: bodyWithoutPreview,
     tag: `${NOTIFY_KINDS.message_inbound.tagPrefix}:${conversationId}`,
@@ -272,7 +272,7 @@ export const webPushInboundHandler: EventHandler = {
       if (!conversationId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
       }
-      const title = traduzir("You were mentioned", language);
+      const title = translate("You were mentioned", language);
       const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : title;
       // Mencionado que não pode ver a conversa não recebe aviso nenhum — nem sem
       // prévia: tag e link já apontam a conversa.
@@ -304,7 +304,7 @@ export const webPushInboundHandler: EventHandler = {
     if (row.event_type === "lead.assigned") {
       const toUserId = typeof row.payload.to_user_id === "string" ? row.payload.to_user_id : lead.ownerUserId;
       return sendToUser(row.organization_id, toUserId, {
-        title: traduzir("Lead assigned to you", language),
+        title: translate("Lead assigned to you", language),
         body: truncar(lead.title),
         corpoSemPrevia: truncar(lead.title),
         tag: `${NOTIFY_KINDS.lead_assigned.tagPrefix}:${leadId}`,
@@ -318,13 +318,13 @@ export const webPushInboundHandler: EventHandler = {
       const currency = lead.valor?.moeda ?? null;
       const admin = createAdminClient();
       const since = inicioDoDia(new Date(), timezone);
-      const title = truncar(tituloComValor(traduzir("Lead won", language), lead.valor));
+      const title = truncar(tituloComValor(translate("Lead won", language), lead.valor));
       const bodyLocal = (day: string | null) => truncar(day ? `${lead.title} · ${day}` : lead.title);
       const bodyWithoutPreview = truncar(lead.title);
       const tag = `${NOTIFY_KINDS.lead_won.tagPrefix}:${leadId}`;
 
       const dayOfManagement = linhaDoDia(
-        traduzir("Won today: {quantidade}", language),
+        translate("Won today: {quantidade}", language),
         await ganhosDeHoje(admin, row.organization_id, currency, since, null),
         currency,
       );
@@ -340,7 +340,7 @@ export const webPushInboundHandler: EventHandler = {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${ofManagement.sent}` };
       }
       const dayOfOwner = linhaDoDia(
-        traduzir("Won today: {quantidade}", language),
+        translate("Won today: {quantidade}", language),
         await ganhosDeHoje(
           admin,
           row.organization_id,
@@ -365,7 +365,7 @@ export const webPushInboundHandler: EventHandler = {
       };
     }
     return sendToUser(row.organization_id, lead.ownerUserId, {
-      title: traduzir("Lead lost", language),
+      title: translate("Lead lost", language),
       body: truncar(lead.title),
       corpoSemPrevia: truncar(lead.title),
       tag: `${NOTIFY_KINDS.lead_lost.tagPrefix}:${leadId}`,

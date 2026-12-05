@@ -2,7 +2,7 @@ import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/
 
 import type pg from "pg";
 
-import { situacaoDoRetorno, type RetornoAgendado, type RetornoDb } from "./retorno";
+import { callbackStatus, type RetornoAgendado, type RetornoDb } from "./retorno";
 
 const COLUMNS =
   "id, contact_id, next_run_at, enabled, payload, cancelled_at, cancel_reason, last_error";
@@ -36,7 +36,7 @@ function forReturn(row: CronRow, contactIdDefault: string): RetornoAgendado {
     contactId: row.contact_id ?? contactIdDefault,
     quando: iso(row.next_run_at) ?? "",
     prometidoPara: text(payload.promised_at) ?? text(row.promised_at),
-    situacao: situacaoDoRetorno({
+    situacao: callbackStatus({
       enabled: row.enabled ?? true,
       cancelled_at: iso(row.cancelled_at),
       last_error: row.last_error ?? null,

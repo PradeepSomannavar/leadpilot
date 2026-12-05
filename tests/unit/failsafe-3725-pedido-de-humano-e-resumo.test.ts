@@ -6,9 +6,9 @@ import {
   detectHumanHandoffPromise,
   detectHumanPromise,
 } from "@/lib/agent-engine/guardrails/human-promise";
-import { textoDoAviso, type MotivoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
-import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
-import { MENSAGENS_NO_RESUMO, montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
+import { noticeText, type NoticeReason } from "@/lib/escalacao/aviso-ao-lead";
+import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { MESSAGES_IN_SUMMARY, buildCaseSummary } from "@/lib/escalacao/resumo-do-caso";
 
 const CONVERSATION_NOT = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
@@ -35,7 +35,7 @@ describe("#3725 (a) — short yes/no answer is not a human request", () => {
   });
 
   it("the 'No' conversation does NOT open a fail-safe case (it does today)", () => {
-    expect(lerFraseDoAvisoConfigurada({})).toBeNull();
+    expect(readConfiguredNoticePhrase({})).toBeNull();
     expect(
       shouldOpenFailsafeCase({
         mensagens: CONVERSATION_NOT,
@@ -97,14 +97,14 @@ describe("#3725 (b) — case summary comes from conversation", () => {
   ];
 
   it("contains BOTH parts of the conversation", () => {
-    const summary = montarResumoDoCaso(conversation, "promessa de humano sem caso aberto");
+    const summary = buildCaseSummary(conversation, "promessa de humano sem caso aberto");
     expect(summary).toContain("Client: No");
     expect(summary).toContain("Support: Tem algum dia ou período melhor para o contato?");
     expect(summary).toContain("Nossa equipe te responde outro dia");
   });
 
   it("It's not the AI's last line repeated", () => {
-    const summary = montarResumoDoCaso(conversation, "promessa de humano sem caso aberto");
+    const summary = buildCaseSummary(conversation, "promessa de humano sem caso aberto");
     expect(summary).not.toBe(conversation[2]!.body);
     expect(summary.trim().startsWith("Sem problema!")).toBe(false);
   });
@@ -114,7 +114,7 @@ describe("#3725 (b) — case summary comes from conversation", () => {
       direction: i % 2 === 0 ? "inbound" : "outbound",
       body: `fala ${i}`,
     }));
-    const summary = montarResumoDoCaso(long, "a IA prometeu humano sem caso aberto");
+    const summary = buildCaseSummary(long, "a IA prometeu humano sem caso aberto");
 
 
     expect(summary.split("\n").slice(0, 2)).toEqual([
@@ -124,18 +124,18 @@ describe("#3725 (b) — case summary comes from conversation", () => {
     expect(summary).not.toContain("fala 0");
     const extrato = summary.split("\n\n")[1] ?? "";
     expect(extrato.split("\n").filter((l) => l.includes(": fala"))).toHaveLength(
-      MENSAGENS_NO_RESUMO,
+      MESSAGES_IN_SUMMARY,
     );
   });
 });
 
 describe("#3725 (c) — warning phrase: human default and overridden by configuration", () => {
-  const REASONS: readonly MotivoDoAviso[] = ["outro", "pediu_humano", "orcamento_de_ia"];
+  const REASONS: readonly NoticeReason[] = ["outro", "pediu_humano", "orcamento_de_ia"];
 
   it("the pattern no longer carries the robotic phrase, in any reason or lead", () => {
     const texts = REASONS.flatMap((reason) =>
       Array.from({ length: 40 }, (_, i) =>
-        textoDoAviso(reason, { disponiveis: 1, total: 1 } as never, `lead-${i}`),
+        noticeText(reason, { disponiveis: 1, total: 1 } as never, `lead-${i}`),
       ),
     );
     for (const t of texts) expect(t).not.toContain("Prefiro não arriscar");
@@ -143,9 +143,9 @@ describe("#3725 (c) — warning phrase: human default and overridden by configur
 
   it("agent configuration overwrites entire sentence", () => {
     const config = { aviso_de_handoff: "  Já chamei o time,  pode ficar tranquilo!  " };
-    const phrase = lerFraseDoAvisoConfigurada(config);
+    const phrase = readConfiguredNoticePhrase(config);
     expect(phrase).toBe("Já chamei o time, pode ficar tranquilo!");
-    expect(textoDoAviso("outro", { disponiveis: 1, total: 1 } as never, "lead-1", "pt-BR", phrase)).toBe(
+    expect(noticeText("outro", { disponiveis: 1, total: 1 } as never, "lead-1", "pt-BR", phrase)).toBe(
       "Já chamei o time, pode ficar tranquilo!",
     );
   });
@@ -160,8 +160,8 @@ describe("#3725 (c) — warning phrase: human default and overridden by configur
       { aviso_de_handoff: "x".repeat(400) },
       { aviso_de_handoff: 42 },
     ]) {
-      expect(lerFraseDoAvisoConfigurada(config), JSON.stringify(config)).toBeNull();
+      expect(readConfiguredNoticePhrase(config), JSON.stringify(config)).toBeNull();
     }
-    expect(textoDoAviso("outro", null, "lead-1", "pt-BR", null)).not.toBe("");
+    expect(noticeText("outro", null, "lead-1", "pt-BR", null)).not.toBe("");
   });
 });

@@ -6,7 +6,7 @@ import {
   chooseEconomyModel,
   type EconomyCatalogModel,
 } from "@/lib/ai/pontos/resolver";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { modelPrice, hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 

@@ -1,8 +1,8 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { liberarEcoLocal, marcarEcoLocal } from "@/lib/kanban/local-echo";
-import { fundeRespostaNoCard } from "@/lib/kanban/owner";
+import { releaseLocalEcho, markLocalEcho } from "@/lib/kanban/local-echo";
+import { mergeResponseIntoCard } from "@/lib/kanban/owner";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Lead } from "@/lib/types/leads";
@@ -39,7 +39,7 @@ export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
 
   return useMutation({
     mutationFn: async (args: MoveArgs) => {
-      marcarEcoLocal(args.leadId);
+      markLocalEcho(args.leadId);
       return apiClient.post<{ data: Lead }>(`/api/v1/leads/${args.leadId}/move`, {
         stage_id: args.stageId,
         ...(args.positionInStage !== undefined
@@ -78,7 +78,7 @@ export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
           ? {
               ...current,
               leads: current.leads.map((l) =>
-                l.id === args.leadId ? fundeRespostaNoCard(l, res.data) : l,
+                l.id === args.leadId ? mergeResponseIntoCard(l, res.data) : l,
               ),
             }
           : current,
@@ -106,7 +106,7 @@ export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
       showApiError(err);
     },
     onSettled: (_data, _err, args) => {
-      liberarEcoLocal(args.leadId);
+      releaseLocalEcho(args.leadId);
       qc.invalidateQueries({ queryKey });
     },
   });

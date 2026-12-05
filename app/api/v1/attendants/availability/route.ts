@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { isPresent } from "@/lib/atendimento/presenca";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { carregarRosterDeAtendimento } from "@/lib/escalacao/atendentes";
+import { loadCustomerServiceRoster } from "@/lib/escalacao/atendentes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -98,7 +98,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   let sectorsByUser: Map<string, string[]>;
   try {
     [roster, sectorsByUser] = await Promise.all([
-      carregarRosterDeAtendimento(admin, activeOrg.orgId, now),
+      loadCustomerServiceRoster(admin, activeOrg.orgId, now),
       sectorsByAttendant(admin, activeOrg.orgId),
     ]);
   } catch (err) {

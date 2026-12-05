@@ -5,9 +5,9 @@ import { useState } from "react";
 
 import { CampoEditavel, Origem } from "@/components/admin/CampoDaInstalacao";
 import { Card } from "@/components/ui/card";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { MotivoDeDiagnostico } from "@/lib/instalacao/catalogo";
+import type { DiagnosticReason } from "@/lib/instalacao/catalogo";
 
 import type { LinhaDaTela } from "./page";
 
@@ -20,7 +20,7 @@ interface Group {
   ponteiro?: { href: string; texto: string };
 }
 
-const SHORT_REASON: Record<MotivoDeDiagnostico, string> = {
+const SHORT_REASON: Record<DiagnosticReason, string> = {
   de_partida: "Required for the system to start",
   chave_mestra: "It's the key that protects the others",
   gravada_na_montagem: "Recorded when the program was built",
@@ -29,7 +29,7 @@ const SHORT_REASON: Record<MotivoDeDiagnostico, string> = {
 };
 
 function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+  const t = (s: string) => translate(s, idioma);
   const [open, setOpen] = useState(false);
   const { definicao: definition, estado: state } = row;
 
@@ -76,7 +76,7 @@ function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: I
 }
 
 export function PainelDeConfiguracao({ grupos: groups, idioma }: { grupos: Group[]; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+  const t = (s: string) => translate(s, idioma);
   return (
     <div className="space-y-6">
       {groups.map((g) => (

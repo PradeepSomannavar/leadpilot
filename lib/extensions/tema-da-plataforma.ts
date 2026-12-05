@@ -1,18 +1,18 @@
 
 import { logger } from "@/lib/logger";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
-  cssDaExtensaoDeTema,
-  ESCOPO_DA_INSTALACAO,
-  esquemaDaContribuicaoDeTema,
-  semAsChavesDaCorDeAcao,
-  type TemaDeExtensao,
+  extensionThemeCss,
+  INSTALLATION_SCOPE,
+  themeContributionSchema,
+  withoutActionColorKeys,
+  type ExtensionTheme,
 } from "./tema";
 
 
-export const CHAVE_TEMA_DA_PLATAFORMA = "APP_TEMA_DA_PLATAFORMA";
+export const PLATFORM_THEME_KEY = "APP_TEMA_DA_PLATAFORMA";
 
 const TTL_MEMO_MS = 30_000;
 
@@ -20,12 +20,12 @@ const TTL_MEMO_MS = 30_000;
 const LIMIT_OF_INSTALLATIONS = 128;
 
 
-export type TemaInstalado = {
+export type InstalledTheme = {
   readonly instalacaoId: string;
 
   readonly rotulo: string;
   readonly versao: string;
-  readonly tema: TemaDeExtensao;
+  readonly tema: ExtensionTheme;
 };
 
 
@@ -34,13 +34,13 @@ export type TemaInstalado = {
 const SELECT_FROM_INSTALLATION =
   "id,publisher,name,version,removed_at,extension_artifacts!extension_installations_artifact_id_fkey(manifest)" as const;
 
-function themeOfManifest(manifest: unknown): TemaDeExtensao | null {
+function themeOfManifest(manifest: unknown): ExtensionTheme | null {
   if (typeof manifest !== "object" || manifest === null) return null;
   const contributionsLocal = (manifest as Record<string, unknown>).contributions;
   if (typeof contributionsLocal !== "object" || contributionsLocal === null) return null;
   const raw = (contributionsLocal as Record<string, unknown>).theme;
   if (raw === undefined) return null;
-  const themeLocal = esquemaDaContribuicaoDeTema.safeParse(raw);
+  const themeLocal = themeContributionSchema.safeParse(raw);
   return themeLocal.success ? themeLocal.data : null;
 }
 
@@ -51,7 +51,7 @@ function ofArtifact(value: unknown): unknown {
 }
 
 
-export async function temasInstaladosDaPlataforma(): Promise<readonly TemaInstalado[]> {
+export async function installedPlatformThemes(): Promise<readonly InstalledTheme[]> {
   try {
     const { data, error } = await createAdminClient()
       .from("extension_installations")
@@ -65,7 +65,7 @@ export async function temasInstaladosDaPlataforma(): Promise<readonly TemaInstal
       });
       return [];
     }
-    const themes: TemaInstalado[] = [];
+    const themes: InstalledTheme[] = [];
     for (const row of data ?? []) {
       const themeLocal2 = themeOfManifest(ofArtifact(row.extension_artifacts));
       if (themeLocal2 === null) continue;
@@ -87,9 +87,9 @@ export async function temasInstaladosDaPlataforma(): Promise<readonly TemaInstal
 }
 
 
-export async function idDoTemaDaPlataforma(): Promise<string | null> {
+export async function platformThemeId(): Promise<string | null> {
   try {
-    const { valor: valueLocal } = await valorDaInstalacao(CHAVE_TEMA_DA_PLATAFORMA);
+    const { valor: valueLocal } = await installationValue(PLATFORM_THEME_KEY);
     const id = valueLocal?.trim();
     return id ? id : null;
   } catch (errorLocal2) {
@@ -101,12 +101,12 @@ export async function idDoTemaDaPlataforma(): Promise<string | null> {
   }
 }
 
-export type ConferenciaDoTema =
-  | { readonly ok: true; readonly tema: TemaDeExtensao }
+export type ThemeCheck =
+  | { readonly ok: true; readonly tema: ExtensionTheme }
   | { readonly ok: false; readonly motivo: "nao_instalada" | "sem_tema" | "banco_indisponivel" };
 
 
-export async function conferirTemaDaPlataforma(installationId: string): Promise<ConferenciaDoTema> {
+export async function checkPlatformTheme(installationId: string): Promise<ThemeCheck> {
   let data: unknown;
   try {
     const reply = await createAdminClient()
@@ -150,10 +150,10 @@ async function readOfDatabase(): Promise<{
   readonly css: string | null;
   readonly memoizavel: boolean;
 }> {
-  const id = await idDoTemaDaPlataforma();
+  const id = await platformThemeId();
   if (id === null) return { css: null, memoizavel: true };
 
-  const check = await conferirTemaDaPlataforma(id);
+  const check = await checkPlatformTheme(id);
   if (!check.ok) {
 
 
@@ -169,9 +169,9 @@ async function readOfDatabase(): Promise<{
 
 
 
-  const { css, motivos: reasons } = cssDaExtensaoDeTema(
-    semAsChavesDaCorDeAcao(check.tema),
-    ESCOPO_DA_INSTALACAO,
+  const { css, motivos: reasons } = extensionThemeCss(
+    withoutActionColorKeys(check.tema),
+    INSTALLATION_SCOPE,
   );
   if (reasons.length > 0) {
     logger.warn("tema da plataforma: o tema escolhido não foi aplicado como está", {
@@ -199,7 +199,7 @@ async function readMemoized(): Promise<string | null> {
 }
 
 
-export async function cssDoTemaDaPlataforma(disabled: boolean): Promise<string | null> {
+export async function platformThemeCss(disabled: boolean): Promise<string | null> {
   if (disabled) return null;
   try {
     return await readMemoized();
@@ -213,7 +213,7 @@ export async function cssDoTemaDaPlataforma(disabled: boolean): Promise<string |
 }
 
 
-export function invalidarTemaDaPlataforma(): void {
+export function invalidatePlatformTheme(): void {
   const global = globalThis as GlobalState;
   global.__geracaoTemaDaPlataformaDaInstalacao =
     (global.__geracaoTemaDaPlataformaDaInstalacao ?? 0) + 1;

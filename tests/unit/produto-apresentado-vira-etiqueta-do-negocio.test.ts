@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { tagProductAfterSend } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import {
-  etiquetaDoCodigo,
-  etiquetarNegocioComProdutoApresentado,
+  labelFromCode,
+  labelDealWithPresentedProduct,
 } from "@/lib/leads/etiqueta-do-produto-apresentado";
 
 const ORG = "org-1";
@@ -87,7 +87,7 @@ const ENTRY = { organizationId: ORG, contactId: CONTACT, codigo: CODE, agentId: 
 describe("the rule — the product presented becomes the business label", () => {
   it("only open business: code in lowercase, with event and timeline", async () => {
     const b = database([deal({ tags: ["cliente-novo"] })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
 
     expect(r).toEqual({ etiquetou: true, leadId: "negocio-1", etiqueta: "tenis-corrida-01", falhasDoRastro: [] });
     expect(b.negocios[0]!.tags).toEqual(["cliente-novo", "tenis-corrida-01"]);
@@ -107,7 +107,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("all reading and writing is filtered by the organization", async () => {
     const b = database([deal()]);
-    await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     const reading = b.consultas.find((c) => c.sql.includes("from crm_leads l"))!;
     expect(reading.sql).toMatch(/l\.organization_id = \$1 and l\.contact_id = \$2/);
     expect(reading.params).toEqual([ORG, CONTACT]);
@@ -118,7 +118,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("does not duplicate: the business that already has the tag is not touched or generates an event", async () => {
     const b = database([deal({ tags: ["tenis-corrida-01"] })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "ja_tinha" });
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(b.consultas.some((c) => c.sql.includes("update crm_leads"))).toBe(false);
@@ -127,8 +127,8 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("does not duplicate two consecutive shipments of the same product", async () => {
     const b = database([deal()]);
-    await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
-    const second = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    await labelDealWithPresentedProduct(b.pool as never, ENTRY);
+    const second = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(second).toMatchObject({ etiquetou: false, motivo: "ja_tinha" });
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(b.eventos).toHaveLength(1);
@@ -136,7 +136,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("no open deal (only earnings): no label", async () => {
     const b = database([deal({ status: "won" })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "sem_negocio_aberto" });
     expect(b.negocios[0]!.tags).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe("the rule — the product presented becomes the business label", () => 
       deal({ id: "negocio-1" }),
       deal({ id: "negocio-2", last_activity_at: "2026-09-29T13:00:00Z" }),
     ]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "mais_de_um_negocio_aberto" });
     expect(b.negocios.map((n) => n.tags)).toEqual([[], []]);
   });
@@ -154,14 +154,14 @@ describe("the rule — the product presented becomes the business label", () => 
   it("on the editor's ceiling of 20 labels: it's nothing more than him", async () => {
     const vinte = Array.from({ length: 20 }, (_, i) => `t${i}`);
     const b = database([deal({ tags: vinte })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "teto_de_etiquetas" });
     expect(b.negocios[0]!.tags).toHaveLength(20);
   });
 
   it("the thing changed between reading and writing: no event about what was not recorded", async () => {
     const b = database([deal()], { corridaNoUpdate: true });
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "mudou_no_meio" });
     expect(b.eventos).toHaveLength(0);
     expect(b.atividades).toHaveLength(0);
@@ -169,7 +169,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("the event fails: the label stays, the timeline leaves, and the failure is returned to the log", async () => {
     const b = database([deal()], { eventoFalha: true });
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r.etiquetou).toBe(true);
     if (r.etiquetou) expect(r.falhasDoRastro[0]).toMatch(/^evento: emit_event indisponível/);
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
@@ -177,9 +177,9 @@ describe("the rule — the product presented becomes the business label", () => 
   });
 
   it("code that does not fit on a label (40) does not become a cut label", () => {
-    expect(etiquetaDoCodigo("  TENIS-CORRIDA-01 ")).toBe("tenis-corrida-01");
-    expect(etiquetaDoCodigo("X".repeat(41))).toBeNull();
-    expect(etiquetaDoCodigo("   ")).toBeNull();
+    expect(labelFromCode("  TENIS-CORRIDA-01 ")).toBe("tenis-corrida-01");
+    expect(labelFromCode("X".repeat(41))).toBeNull();
+    expect(labelFromCode("   ")).toBeNull();
   });
 });
 

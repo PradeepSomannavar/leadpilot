@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { mensagemDeErro } from "@/components/contacts/TelefonesDaFicha";
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { mensagemDoTelefone } from "@/lib/schemas/contacts";
 
 const t = (text: string) => text;
@@ -31,10 +31,10 @@ describe("the screen shows the API phrase for invalid number", () => {
 describe("MessageDoTelefone speaks the language of the operator and the format of the country", () => {
 
   it("the {example} is that of the COUNTRY of the organization, and not a Brazilian literal", () => {
-    const pt = perfilDoPais("PT");
+    const pt = countryProfile("PT");
     expect(mensagemDoTelefone(pt, "en")).toContain(pt.telefoneExemplo);
 
-    const br = perfilDoPais("BR");
+    const br = countryProfile("BR");
 
 
     expect(mensagemDoTelefone(br, "en")).toContain(br.telefoneExemplo.replace(/^\+55/, ""));

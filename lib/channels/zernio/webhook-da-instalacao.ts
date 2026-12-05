@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { logger } from "@/lib/logger";
-import { gravarPelaTela, gravarSeAusente, valorDaInstalacao } from "@/lib/instalacao/config";
+import { saveFromScreen, saveIfAbsent, installationValue } from "@/lib/instalacao/config";
 
 import { CHANNEL_PROVIDER_ZERNIO } from "../capabilities";
 import { socialRequest as pedirAoProvedor } from "../social/client";
@@ -17,18 +17,18 @@ export const MAX_FILTER_PROFILES = 50;
 export const INSTALLATION_INBOUND_PATH = "/api/v1/webhooks/canal-da-instalacao";
 
 export async function installationWebhookSecret(): Promise<string | null> {
-  return (await valorDaInstalacao(SECRET_KEY)).valor;
+  return (await installationValue(SECRET_KEY)).valor;
 }
 
 export async function installationWebhookId(): Promise<string | null> {
-  return (await valorDaInstalacao(ID_KEY)).valor;
+  return (await installationValue(ID_KEY)).valor;
 }
 
 async function ensureSecret(): Promise<{ segredo: string; novo: boolean }> {
   const current = await installationWebhookSecret();
   if (current) return { segredo: current, novo: false };
   const generated = randomBytes(32).toString("hex");
-  const stayed = await gravarSeAusente(SECRET_KEY, generated, { ehSegredo: true });
+  const stayed = await saveIfAbsent(SECRET_KEY, generated, { ehSegredo: true });
   if (!stayed)
     throw new Error("the installation's webhook secret wasn't saved (encryption unavailable?)");
   return { segredo: stayed, novo: true };
@@ -129,7 +129,7 @@ async function apply(
     id = created.webhook._id;
   }
   if (id !== stored) {
-    const r = await gravarPelaTela(ID_KEY, id, { ehSegredo: false, ator: null });
+    const r = await saveFromScreen(ID_KEY, id, { ehSegredo: false, ator: null });
     if (!r.ok)
       logger.warn("[webhook-da-instalacao] id da assinatura não gravado", { motivo: r.motivo });
   }

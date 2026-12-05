@@ -27,7 +27,7 @@ vi.mock("@/lib/notifications/web_push", async (importOriginal) => ({
 }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
-  portaDaAplicacao: () => portWorld(dubles.adminAtual.valor as WorldFalse),
+  applicationPort: () => portWorld(dubles.adminAtual.valor as WorldFalse),
 }));
 
 import "@/lib/automation/actions/register-all";

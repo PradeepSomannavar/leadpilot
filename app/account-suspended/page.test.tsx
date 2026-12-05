@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: scenario.logWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => scenario.cobranca }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => scenario.cobranca }));
 vi.mock("@/lib/cobranca/hub", async (original) => ({
   ...await original<typeof Hub>(),
   readHubDashboard: async () => null,

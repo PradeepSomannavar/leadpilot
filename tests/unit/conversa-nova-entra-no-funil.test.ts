@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  abrirNegocioDaConversaNova,
-  ORIGEM_DA_ENTRADA_AUTOMATICA,
+  openDealForNewConversation,
+  AUTOMATIC_ENTRY_SOURCE,
 } from "@/lib/leads/entrada-automatica-no-funil";
 import { entradaAutomaticaNoFunilDeclarada } from "@/lib/schemas/settings";
 
@@ -188,7 +188,7 @@ describe("new conversation enters the funnel", () => {
   it("organization with linked entry: the business is born, linked to the contact", async () => {
     settingsOfOrg = configured;
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({
       criado: true,
@@ -201,7 +201,7 @@ describe("new conversation enters the funnel", () => {
       p_org: ORG,
       p_contact: CONTACT,
       p_pipeline: PIPELINE,
-      p_source: ORIGEM_DA_ENTRADA_AUTOMATICA.source,
+      p_source: AUTOMATIC_ENTRY_SOURCE.source,
     });
     expect(call?.args.p_source_metadata).toMatchObject({});
     expect(writes).toHaveLength(1);
@@ -220,7 +220,7 @@ describe("new conversation enters the funnel", () => {
   it("organization WITHOUT configuration: no business and NO writing (slice control)", async () => {
     settingsOfOrg = null;
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "nao_configurado" });
     expect(rpcs).toHaveLength(0);
@@ -233,7 +233,7 @@ describe("new conversation enters the funnel", () => {
       entrada_automatica_no_funil: { ativa: false, pipeline_id: PIPELINE, stage_id: STAGE_OF_VERSION_PREVIOUS },
     };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "nao_configurado" });
     expect(rpcs).toHaveLength(0);
@@ -243,7 +243,7 @@ describe("new conversation enters the funnel", () => {
   it("on WITHOUT chosen funnel creates the card at the input destination — option (a)", async () => {
     settingsOfOrg = { entrada_automatica_no_funil: { ativa: true, pipeline_id: null } };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({
       criado: true,
@@ -279,7 +279,7 @@ describe("new conversation enters the funnel", () => {
     } as never;
     rpcReturns = LEAD_NEW;
 
-    const r = await abrirNegocioDaConversaNova(adminWithLead, conversation);
+    const r = await openDealForNewConversation(adminWithLead, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "ja_existe" });
   });
@@ -288,7 +288,7 @@ describe("new conversation enters the funnel", () => {
     settingsOfOrg = configured;
     contact = { ...(contact as Record<string, unknown>), is_blocked: true };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_bloqueado" });
     expect(rpcs).toHaveLength(0);
@@ -298,7 +298,7 @@ describe("new conversation enters the funnel", () => {
     settingsOfOrg = configured;
     contact = { ...(contact as Record<string, unknown>), is_personal: true };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_pessoal" });
     expect(rpcs).toHaveLength(0);
@@ -314,7 +314,7 @@ describe("new conversation enters the funnel", () => {
       tags: ["equipe"],
     };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversation);
+    const r = await openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_interno" });
     expect(rpcs).toHaveLength(0);
@@ -331,17 +331,17 @@ describe("new conversation enters the funnel", () => {
       is_personal: false,
     };
 
-    await abrirNegocioDaConversaNova(admin, conversation);
+    await openDealForNewConversation(admin, conversation);
 
     expect(rpcDoBirth()?.args.p_title).toBe(
-      `New contact via ${ORIGEM_DA_ENTRADA_AUTOMATICA.rotulo}`,
+      `New contact via ${AUTOMATIC_ENTRY_SOURCE.rotulo}`,
     );
   });
 
   it("registration beats payload: message without a name does not rename who the CRM knows", async () => {
     settingsOfOrg = configured;
 
-    await abrirNegocioDaConversaNova(admin, { ...conversation, nomeDoContato: "~5511999990000" });
+    await openDealForNewConversation(admin, { ...conversation, nomeDoContato: "~5511999990000" });
 
     expect(rpcDoBirth()?.args.p_title).toBe("Ana Souza");
   });
@@ -360,7 +360,7 @@ describe("new conversation enters the funnel", () => {
       },
     } as never;
 
-    const r = await abrirNegocioDaConversaNova(adminWithFailure, conversation);
+    const r = await openDealForNewConversation(adminWithFailure, conversation);
 
     expect(r).toMatchObject({ criado: false, motivo: "erro" });
     expect(loggerWarn).toHaveBeenCalled();
@@ -377,12 +377,12 @@ describe("the reasons for the birth reach whoever calls", () => {
   ])("%o", async (doBirth) => {
     vi.resetModules();
     vi.doMock("@/lib/leads/nascimento-do-lead", () => ({
-      garantirLeadDaConversa: async () => doBirth,
+      ensureConversationLead: async () => doBirth,
     }));
     settingsOfOrg = configured;
 
     const mod = await import("@/lib/leads/entrada-automatica-no-funil");
-    const r = await mod.abrirNegocioDaConversaNova(admin, conversation);
+    const r = await mod.openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual(doBirth);
     vi.doUnmock("@/lib/leads/nascimento-do-lead");
@@ -434,7 +434,7 @@ describe("slice scope controls", () => {
       beginServiceAtOrigin: async () => ({ conversation_id: CONVERSATION }),
     }));
     vi.doMock("@/lib/leads/entrada-automatica-no-funil", () => ({
-      abrirNegocioDaConversaNova: async () => {
+      openDealForNewConversation: async () => {
         throw new Error("boom");
       },
     }));

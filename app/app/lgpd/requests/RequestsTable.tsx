@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { distanciaDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
+import { distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -258,7 +258,7 @@ export function RequestsTable({
               </TableRow>
             ) : (
               rows.map((r) => {
-                const due = distanciaDoPrazo(r.due_at, t);
+                const due = distanceToDeadline(r.due_at, t);
                 const subject = r.external_customer_id
                   ? r.external_customer_id.slice(0, 16)
                   : r.contact_id

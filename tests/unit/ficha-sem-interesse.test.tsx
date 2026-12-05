@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
-import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
 import type { Contact } from "@/lib/types/contacts";
 
 const role = vi.hoisted(() => ({ atual: "admin" }));
@@ -76,7 +76,7 @@ function openRecord(consent: Record<string, unknown>, extra: Partial<Contact> = 
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Oficina do Zé");
 }
 
-const REFUSAL = consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "conversa_de_prospeccao" })!;
+const REFUSAL = consentWithNotInterested({}, { agora: "2026-11-14T12:00:00.000Z", origem: "conversa_de_prospeccao" })!;
 
 beforeEach(() => {
   role.atual = "admin";
@@ -145,7 +145,7 @@ describe("plug · no interest", () => {
   it("refusal marked by the button (conversation card or panel): the card says it was the team", async () => {
 
 
-    openRecord(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
+    openRecord(consentWithNotInterested({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const card = await screen.findByTestId("recusa-de-ofertas");
     expect(card).toHaveTextContent("by the team");
@@ -153,7 +153,7 @@ describe("plug · no interest", () => {
   });
 
   it("with date, the card says when: \"Refusal registered on 11/14/2026, by staff.\"", async () => {
-    openRecord(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
+    openRecord(consentWithNotInterested({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const card = await screen.findByTestId("recusa-de-ofertas");
     expect(card).toHaveTextContent("Refusal recorded on 14/11/2026, by the team.");

@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { aplicarQuadro, pularQuadro, type QuadroAtual } from "@/app/actions/onboarding/montarQuadro";
-import { explicacaoDoPasso } from "@/lib/leads/agent-mapping";
+import { stepExplanation } from "@/lib/leads/agent-mapping";
 import { MAX_ETAPAS, MIN_ETAPAS, type PropostaDeFunil } from "@/lib/onboarding/proposta-de-funil";
 import { PACOTES } from "@/lib/onboarding/pacotes-de-funil";
 import type { Sugestao } from "@/lib/onboarding/sugerir-funil";
@@ -106,7 +106,7 @@ export function QuadroClient({
 
         <ol className="space-y-2">
           {quadro.etapas.map((etapa, i) => {
-            const explicacao = etapa.passo ? explicacaoDoPasso(etapa.passo) : null;
+            const explicacao = etapa.passo ? stepExplanation(etapa.passo) : null;
             return (
               <li key={i} className="flex items-start gap-2 rounded-md border p-3">
                 <span

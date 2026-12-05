@@ -10,8 +10,8 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useEscolherNegocioDoRoteiro } from "@/hooks/contacts/useEscolherNegocioDoRoteiro";
 import { useRoteirosDoContato } from "@/hooks/contacts/useRoteirosDoContato";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
-import type { NegocioNaTela } from "@/lib/followup/negocio-do-roteiro";
+import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
+import type { ScreenDeal } from "@/lib/followup/negocio-do-roteiro";
 import { ListChecks } from "@/lib/ui/icons";
 
 interface Props {
@@ -26,7 +26,7 @@ function ChoiceOfDeal({
 }: {
   contactId: string;
   enrollmentId: string;
-  negocio: NegocioNaTela;
+  negocio: ScreenDeal;
 }) {
   const t = useT();
   const [chosen, setChosen] = useState("");
@@ -108,7 +108,7 @@ export function RoteirosDoContato({ contactId, variante: variantLocal = "ficha" 
         <section key={script.enrollment_id} className="space-y-2" data-testid={`roteiro-${script.enrollment_id}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">{script.nome}</p>
-            <Badge variant={tomDoStatus(script.status)}>{rotuloDoStatus(script.status, t)}</Badge>
+            <Badge variant={statusTone(script.status)}>{statusLabel(script.status, t)}</Badge>
           </div>
           {script.negocio !== undefined && (
             <ChoiceOfDeal

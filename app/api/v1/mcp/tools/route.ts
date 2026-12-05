@@ -9,7 +9,7 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG, deCapacidadeDesligada, deModuloDesligado } from "@/lib/mcp/tools/catalog";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules as loadEnabledModules } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { juntarCatalogoComHandlers } from "@/lib/mcp/tools/catalogo-servido";
 
@@ -41,7 +41,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   // Optional module disabled in the installation: the capability does not exist
   // here, so the UI does not offer it as a choice (doc 37).
   const admin = createAdminClient();
-  const enabledModules = await modulosLigados(admin);
+  const enabledModules = await loadEnabledModules(admin);
   const capabilities = await capacidadesDaOrganizacao(admin, activeOrg.orgId);
   const schemaByName = new Map(allTools.map((t) => [t.name, t.inputSchema]));
   const tools = availableTools

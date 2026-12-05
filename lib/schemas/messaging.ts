@@ -1,11 +1,11 @@
 /** Schemas Zod do EPIC-03 Inbox + Messaging. */
 import { z } from "zod";
-import { COMANDOS_DO_BANCO, type ComandoDoBanco } from "@/lib/inbox/comando-da-conversa";
+import { DATABASE_CONTROLS, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
 import {
-  MAXIMO_DE_ETIQUETAS_NO_FILTRO,
-  MODOS_DE_ETIQUETA,
+  MAX_FILTER_LABELS,
+  LABEL_MODES,
 } from "@/lib/inbox/marcador-da-conversa";
-import { PISO_DA_BUSCA, buscaValeConsulta } from "@/lib/inbox/termo-de-busca";
+import { MIN_SEARCH_LENGTH, isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
 import { NOME_DE_ARQUIVO_MAX } from "@/lib/messaging/media/nome-de-arquivo";
 
 export const conversationStatusSchema = z.enum([
@@ -226,7 +226,7 @@ export const listConversationsQuerySchema = z.object({
       return validItems.length > 0 ? validItems : undefined;
     }),
   comando: z
-    .union([z.enum(COMANDOS_DO_BANCO), z.string()])
+    .union([z.enum(DATABASE_CONTROLS), z.string()])
     .optional()
     .transform((v, ctx) => {
       if (v === undefined) return undefined;
@@ -238,9 +238,9 @@ export const listConversationsQuerySchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "empty command" });
         return z.NEVER;
       }
-      const validItemsLocal: ComandoDoBanco[] = [];
+      const validItemsLocal: DatabaseControl[] = [];
       for (const item of itemsLocal) {
-        const r = z.enum(COMANDOS_DO_BANCO).safeParse(item);
+        const r = z.enum(DATABASE_CONTROLS).safeParse(item);
         if (!r.success) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -258,21 +258,21 @@ export const listConversationsQuerySchema = z.object({
   channel_session_id: z.string().uuid().optional(),
   sector_id: z.string().uuid().optional(),
   tag: z
-    .union([conversationTagSchema, z.array(conversationTagSchema).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO)])
+    .union([conversationTagSchema, z.array(conversationTagSchema).max(MAX_FILTER_LABELS)])
     .optional()
     .transform((v) => {
       if (v === undefined) return undefined;
       const list = Array.isArray(v) ? v : [v];
       return list.length > 0 ? list : undefined;
     }),
-  modo: z.enum(MODOS_DE_ETIQUETA).optional(),
+  modo: z.enum(LABEL_MODES).optional(),
   is_group: z.enum(["true", "false"]).optional(),
   unread: z.coerce.boolean().optional(),
   search: z
     .string()
     .trim()
-    .refine(buscaValeConsulta, {
-      message: `The search needs at least ${PISO_DA_BUSCA} characters.`,
+    .refine(isSearchWorthQuerying, {
+      message: `The search needs at least ${MIN_SEARCH_LENGTH} characters.`,
     })
     .optional(),
   contact_id: z.string().uuid().optional(),

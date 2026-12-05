@@ -12,13 +12,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
-import { camposDeDataDoNegocio, camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { dealDateFields, pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import {
   chaveDoDia,
-  diasDaSemana,
-  gradeDoMes,
-  negociosPorDia,
+  weekdays,
+  monthGrid,
+  dealsByDay,
 } from "@/lib/kanban/calendario-do-funil";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
@@ -48,7 +48,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: pipelineLocal, stages,
   );
 
   const fields = useMemo(
-    () => camposDeDataDoNegocio(pipelineLocal.settings),
+    () => dealDateFields(pipelineLocal.settings),
     [pipelineLocal.settings],
   );
 
@@ -71,15 +71,15 @@ export function CalendarioDoFunil({ pipelineId, pipeline: pipelineLocal, stages,
       : null;
 
   const byDay = useMemo(
-    () => (field ? negociosPorDia(leads, field, fieldFinal) : new Map<string, Lead[]>()),
+    () => (field ? dealsByDay(leads, field, fieldFinal) : new Map<string, Lead[]>()),
     [leads, field, fieldFinal],
   );
 
   const days: (Date | null)[] = useMemo(
     () =>
       view === "mes"
-        ? gradeDoMes(anchor.getFullYear(), anchor.getMonth())
-        : diasDaSemana(anchor),
+        ? monthGrid(anchor.getFullYear(), anchor.getMonth())
+        : weekdays(anchor),
     [view, anchor],
   );
 
@@ -310,10 +310,10 @@ export function CalendarioDoFunil({ pipelineId, pipeline: pipelineLocal, stages,
           }}
           lead={leadOfDossier}
           pipelineId={pipelineId}
-          fieldDefs={camposPorEscopo(camposDoFunil(pipelineLocal.settings), "negocio")}
+          fieldDefs={fieldsByScope(pipelineFields(pipelineLocal.settings), "negocio")}
           stageName={stages.find((s) => s.id === leadOfDossier.stage_id)?.name ?? "—"}
           ownerNames={ownerNames}
-          atalhos={atalhosDoFunil(pipelineLocal.settings)}
+          atalhos={pipelineShortcuts(pipelineLocal.settings)}
         />
       )}
     </div>

@@ -1,11 +1,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  avisoDeEventoMorto,
-  IA_QUE_NAO_RESPONDEU,
-  MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
-  MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
-  MENSAGEM_QUE_NAO_ENTROU,
+  deadEventNotice,
+  AI_DID_NOT_RESPOND,
+  OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
+  OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
+  MESSAGE_NOT_RECEIVED,
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { dispatchEvent, getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
@@ -35,7 +35,7 @@ function backoffAt(attempts: number): string {
 }
 
 
-export async function avisarEventoMorto(
+export async function notifyDeadEvent(
   admin: SupabaseClient,
   row: Pick<EventRow, "id" | "organization_id" | "event_type" | "attempts">,
   motivo: string,
@@ -47,17 +47,17 @@ export async function avisarEventoMorto(
       .eq("organization_id", row.organization_id)
       .eq("kind", "event_dead")
       .eq("status", "open")
-      .neq("title", IA_QUE_NAO_RESPONDEU.titulo)
-      .neq("title", MENSAGEM_QUE_NAO_ENTROU.titulo)
-      .neq("title", MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo)
-      .neq("title", MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO.titulo)
+      .neq("title", AI_DID_NOT_RESPOND.titulo)
+      .neq("title", MESSAGE_NOT_RECEIVED.titulo)
+      .neq("title", OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED.titulo)
+      .neq("title", OFFICIAL_NUMBER_MESSAGE_UNHANDLED.titulo)
       .limit(1)
       .maybeSingle();
     if (alreadyOpen) return;
 
 
 
-    const { title, body } = avisoDeEventoMorto({
+    const { title, body } = deadEventNotice({
       eventType: row.event_type,
       tentativas: row.attempts + 1,
       motivo,
@@ -162,7 +162,7 @@ export async function drainEventLog(
     claimedLocal += 1;
     if (dead) {
       summary.dead += 1;
-      await avisarEventoMorto(admin, stuckLocal, motivo);
+      await notifyDeadEvent(admin, stuckLocal, motivo);
     }
   }
   if (claimedLocal) {
@@ -345,7 +345,7 @@ export async function drainEventLog(
           updated_at: new Date().toISOString(),
         })
         .eq("id", row.id);
-      if (dead) await avisarEventoMorto(admin, row, motivo);
+      if (dead) await notifyDeadEvent(admin, row, motivo);
       summary[dead ? "dead" : "failed"] += 1;
     } else {
 

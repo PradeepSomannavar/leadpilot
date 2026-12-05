@@ -1,6 +1,6 @@
 
 import { isHolidayBR } from "@/lib/lgpd/holidays-br";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { dataIsoNoFuso, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
@@ -41,7 +41,7 @@ export function nationalHolidayInTurn(
 ): TurnHoliday | null {
 
 
-  if (perfilDoPais(countryLocal).codigo !== "BR") return null;
+  if (countryProfile(countryLocal).codigo !== "BR") return null;
 
   const timeZoneInEffect = fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
   const todayIn = dataIsoNoFuso(now, timeZoneInEffect);

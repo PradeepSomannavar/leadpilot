@@ -33,7 +33,7 @@ function scan(sources: { rel: string; texto: string }[]): { sitios: Sitio[]; cha
   for (const { rel, texto: text } of sources) {
     const source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const visit = (inValue: ts.Node): void => {
-      if (ts.isCallExpression(inValue) && ["t", "traduzir"].includes(nameOfCall(inValue))) {
+      if (ts.isCallExpression(inValue) && ["t", "translate", "translateText"].includes(nameOfCall(inValue))) {
         calls += 1;
         const arg = inValue.arguments[0];
         if (arg && !ts.isStringLiteral(arg) && !ts.isNoSubstitutionTemplateLiteral(arg)) {

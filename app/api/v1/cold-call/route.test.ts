@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createClient } from "@/lib/supabase/server";
 
 import { GET } from "./route";
@@ -10,7 +10,7 @@ import { GET } from "./route";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn() }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
@@ -101,26 +101,26 @@ async function readQueue() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(moduloLigado).mockResolvedValue(true);
+  vi.mocked(isModuleEnabled).mockResolvedValue(true);
   vi.mocked(requireRole).mockResolvedValue({ ok: true, org: { orgId: ORG }, user: { id: "u", idioma: "pt-BR" } } as never);
 });
 
 describe("the module is disabled", () => {
   it("returns 404 without reading the pipeline", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     const database = fakeDatabase(queue(3));
     vi.mocked(createClient).mockResolvedValue(database as never);
     const { status, corpo: body } = await readQueue();
     expect(status).toBe(404);
     expect(body.error?.code).toBe("not_found");
-    expect(vi.mocked(moduloLigado).mock.calls[0]![1]).toBe("cold_call");
+    expect(vi.mocked(isModuleEnabled).mock.calls[0]![1]).toBe("cold_call");
   });
 
   it("an unauthorized user receives the auth rejection before the module is checked", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: NextResponse.json({}, { status: 401 }) } as never);
     const { status } = await readQueue();
     expect(status).toBe(401);
-    expect(moduloLigado).not.toHaveBeenCalled();
+    expect(isModuleEnabled).not.toHaveBeenCalled();
   });
 });
 

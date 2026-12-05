@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { planResourceOrError } from "@/lib/cobranca/planos";
 import type { PlanResource } from "@/lib/cobranca/vocabulario";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 
@@ -34,7 +34,7 @@ const PHRASE_OF_LIMIT: Record<LimitedResource, { um: string; varios: string }> =
 
 export function limitMessage(feature: LimitedResource, limit: number, language: Idioma): string {
   const phrase = PHRASE_OF_LIMIT[feature];
-  return traduzir(limit === 1 ? phrase.um : phrase.varios, language).replace("{n}", String(limit));
+  return translate(limit === 1 ? phrase.um : phrase.varios, language).replace("{n}", String(limit));
 }
 
 export interface TranslatedPlanLimit {

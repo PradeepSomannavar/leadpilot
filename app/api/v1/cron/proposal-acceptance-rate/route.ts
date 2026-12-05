@@ -5,7 +5,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
 import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -25,7 +25,7 @@ export interface TaxaDeAceiteResult { organizacoes_avisadas: number }
 /** Only the organizations that turned Proposals on enter the feedback-loop run. */
 export function organizacoesComPropostas(
   orgs: { id: string; settings: unknown }[],
-  modules: readonly ModuloOpcional[],
+  modules: readonly OptionalModule[],
 ): string[] {
   return orgs.filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id);
 }
@@ -36,7 +36,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
   if (orgsError) throw new Error(`query_orgs_failed: ${orgsError.message}`);
 
   let notified = 0;
-  for (const orgId of organizacoesComPropostas(orgs ?? [], await modulosLigados(admin))) {
+  for (const orgId of organizacoesComPropostas(orgs ?? [], await enabledModules(admin))) {
     const org = { id: orgId };
     const { data: proposals, error: proposalsError } = await admin
       .from("crm_proposals")

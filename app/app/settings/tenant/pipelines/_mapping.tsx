@@ -19,7 +19,7 @@ import {
 } from "@/hooks/pipelines/useAgentMapping";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 import { ArrowRight, Warning } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -221,7 +221,7 @@ export function AgentMappingSection({
               data-testid={`passo-${passo}`}
             >
               <div className="min-w-0 sm:w-64">
-                <p className="text-sm font-medium">{t(ROTULO_DO_PASSO[passo])}</p>
+                <p className="text-sm font-medium">{t(STEP_LABEL[passo])}</p>
                 <p className="text-xs text-text-muted">{t(QUANDO_ACONTECE[passo])}</p>
               </div>
               <ArrowRight
@@ -258,7 +258,7 @@ export function AgentMappingSection({
                     onValueChange={(v) => escolher(passo, v)}
                   >
                     <SelectTrigger
-                      aria-label={`${t("Stage for")} «${t(ROTULO_DO_PASSO[passo])}»`}
+                      aria-label={`${t("Stage for")} «${t(STEP_LABEL[passo])}»`}
                       data-testid={`etapa-${passo}`}
                     >
                       <SelectValue />

@@ -10,7 +10,7 @@ import { assertMeetingDeliverySupabase } from "@/lib/agenda/meet-delivery";
 import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
 import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/agenda/efeito";
-import { CHAVE_DO_PULO, retratoDoPulo } from "@/lib/inbox/pulo-da-agenda";
+import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
 import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import {
@@ -26,7 +26,7 @@ import { ApiError } from "@/lib/api/types";
 import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { assertOrgOperante } from "@/lib/organizacao/operante";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
@@ -264,7 +264,7 @@ export async function listMessagesHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -296,7 +296,7 @@ export async function listMessagesHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     query = query.or(
@@ -428,7 +428,7 @@ export async function sendMessageHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -465,7 +465,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact blocked support.", ctx.idioma ?? "en"),
+      translate("Contact blocked support.", ctx.idioma ?? "en"),
     );
   }
 
@@ -477,7 +477,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+      translate("Contact marked as personal.", ctx.idioma ?? "en"),
     );
   }
 
@@ -498,7 +498,7 @@ export async function sendMessageHandler(
         "numero_do_atendente_indisponivel",
         undefined,
         ctx.requestId,
-        traduzir(
+        translate(
           "We couldn't check this conversation's number. Nothing was sent.",
           ctx.idioma ?? "en",
         ),
@@ -520,8 +520,8 @@ export async function sendMessageHandler(
       // Translate ONCE: when there's a continuation, the sentence comes from the already
       // translated model (`mensagemDaContinua`), with the name appended afterwards.
       const message = continuation
-        ? continuationMessage(continuation, (text) => traduzir(text, ctx.idioma ?? "en"))
-        : traduzir(NUMBER_MESSAGE[verdict.codigo], ctx.idioma ?? "en");
+        ? continuationMessage(continuation, (text) => translate(text, ctx.idioma ?? "en"))
+        : translate(NUMBER_MESSAGE[verdict.codigo], ctx.idioma ?? "en");
 
       throw new ApiError(
         409,
@@ -564,7 +564,7 @@ export async function sendMessageHandler(
           codigo_plataforma: "131047",
         },
         ctx.requestId,
-        traduzir(
+        translate(
           "24-hour window closed: free text is rejected by the platform (131047). Send an approved template or wait for the client to write.",
           ctx.idioma ?? "en",
         ),
@@ -669,7 +669,7 @@ export async function sendMessageHandler(
           "not_found",
           undefined,
           ctx.requestId,
-          traduzir("Contact not found.", ctx.idioma ?? "en"),
+          translate("Contact not found.", ctx.idioma ?? "en"),
         );
       }
       const row = shared as {
@@ -687,7 +687,7 @@ export async function sendMessageHandler(
           "contact_anonymized",
           undefined,
           ctx.requestId,
-          traduzir("An anonymized contact can't be shared.", ctx.idioma ?? "en"),
+          translate("An anonymized contact can't be shared.", ctx.idioma ?? "en"),
         );
       }
       // A personal contact card doesn't go out either (spec 21, step 11): sharing the
@@ -698,7 +698,7 @@ export async function sendMessageHandler(
           "forbidden",
           undefined,
           ctx.requestId,
-          traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+          translate("Contact marked as personal.", ctx.idioma ?? "en"),
         );
       }
       if (!row.phone_number) {
@@ -707,7 +707,7 @@ export async function sendMessageHandler(
           "missing_phone_number",
           undefined,
           ctx.requestId,
-          traduzir("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
+          translate("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
       const displayName = contactName(row) ?? row.phone_number;
@@ -730,7 +730,7 @@ export async function sendMessageHandler(
           "invalid_payload",
           undefined,
           ctx.requestId,
-          traduzir("Invalid phone number to send as a card.", ctx.idioma ?? "en"),
+          translate("Invalid phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
       const nameRaw = typeof o.name === "string" ? o.name.trim() : "";
@@ -746,7 +746,7 @@ export async function sendMessageHandler(
         "invalid_payload",
         undefined,
         ctx.requestId,
-        traduzir(
+        translate(
           "Provide metadata.shared_contact_id or metadata.shared_contact with a phone number.",
           ctx.idioma ?? "en",
         ),
@@ -773,7 +773,7 @@ export async function sendMessageHandler(
         "validation_error",
         undefined,
         ctx.requestId,
-        traduzir("The quoted message isn't from this conversation.", ctx.idioma ?? "en"),
+        translate("The quoted message isn't from this conversation.", ctx.idioma ?? "en"),
       );
     }
     quoted = target as { id: string; external_id: string | null };
@@ -787,7 +787,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir(
+      translate(
         "Sending on behalf of another user requires the messages:on_behalf scope.",
         ctx.idioma ?? "en",
       ),
@@ -1231,7 +1231,7 @@ export async function sendMessageHandler(
             error_message: "Not sent: the contact has an appointment booked and the flow is set not to send.",
             metadata: {
               ...((message.metadata ?? {}) as Record<string, unknown>),
-              [CHAVE_DO_PULO]: retratoDoPulo({
+              [JUMP_KEY]: jumpSnapshot({
                 appointment_id: protection.appointment_id,
                 motivo: protection.motivo,
                 titulo,

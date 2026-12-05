@@ -5,12 +5,12 @@ import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
 import { loadAuthUser } from "@/lib/auth/server";
 import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { empresasParaMolde, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
-import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS_POR_FLAG, modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
 import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   RECURSOS_OPCIONAIS,
   ROTULO_DO_ESTADO,
@@ -56,24 +56,24 @@ export default async function Page() {
   // actually in effect, not what the row would say if it existed.
   const admin = createAdminClient();
   const [behavior, enabledModules, servidor, subscription, aiTemplate] = await Promise.all([
-    carregarComportamentoDaInstalacao(),
-    modulosLigados(admin),
+    loadInstallationBehavior(),
+    loadEnabledModules(admin),
     detectarServidor(),
     readDeliverySignature(admin),
-    lerMoldeDeIa(admin),
+    readAiTemplate(admin),
   ]);
   // AI template for new companies (migration 9096). A failed read becomes
   // "none" on screen, with the list disabled:
   const currentTemplate = aiTemplate ?? null;
   const [templateCompanies, templateSummary] = await Promise.all([
-    aiTemplate === undefined ? Promise.resolve(null) : empresasParaMolde(admin, currentTemplate),
-    currentTemplate ? resumoDoMoldeNoBanco(admin, currentTemplate) : Promise.resolve(null),
+    aiTemplate === undefined ? Promise.resolve(null) : companiesForTemplate(admin, currentTemplate),
+    currentTemplate ? databaseTemplateSummary(admin, currentTemplate) : Promise.resolve(null),
   ]);
   // Billing spec §7(h): the notice of how many disabling it releases appears only when enabled.
   const suspendedForBilling = enabledModules.includes("cobranca") ? await countSuspendedForBilling(admin) : 0;
   // A module not yet enableable in this version appears only if already enabled
   // in the database: it can be disabled, and others do not see a toggle that rejects them.
-  const hiddenModules = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !enabledModules.includes(m));
+  const hiddenModules = MODULES_NOT_YET_ENABLEABLE.filter((m) => !enabledModules.includes(m));
   // `telefonia: null` because this screen is for the INSTALLATION: telephony is
   // configured per organization (the saved trunk), with no installation-wide value …
   const sources = { modulos: enabledModules, settings: null, servidor, telefonia: null };
@@ -84,7 +84,7 @@ export default async function Page() {
     (r) =>
       r.nivel === "instalacao" &&
       r.modulo &&
-      !(MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(r.modulo),
+      !(OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(r.modulo),
   );
   const otherKeys = RECURSOS_OPCIONAIS.filter(
     (r) => r.nivel === "instalacao" && !r.modulo && r.href !== "/admin/sistema",
@@ -94,9 +94,9 @@ export default async function Page() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Optional features", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Optional features", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Everything that turns on and off in this installation, in one place. It applies to every company hosted here.",
             idioma,
           )}
@@ -105,7 +105,7 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-modulos">
         <h2 id="bloco-modulos" className="text-lg font-semibold">
-          {traduzir("Modules", idioma)}
+          {translate("Modules", idioma)}
         </h2>
         <FormularioDeModulos ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
         {modulesOnOtherScreen.length > 0 && (
@@ -117,7 +117,7 @@ export default async function Page() {
                   key={r.id}
                   recurso={r}
                   estado={resourceState}
-                  rotuloDoEstado={traduzir(ROTULO_DO_ESTADO[resourceState], idioma)}
+                  rotuloDoEstado={translate(ROTULO_DO_ESTADO[resourceState], idioma)}
                   ajustar={r.href}
                   idioma={idioma}
                 />
@@ -129,7 +129,7 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-comportamento">
         <h2 id="bloco-comportamento" className="text-lg font-semibold">
-          {traduzir("Behavior", idioma)}
+          {translate("Behavior", idioma)}
         </h2>
         <FormularioDeComportamento
           inicial={behavior}
@@ -148,7 +148,7 @@ export default async function Page() {
               key={r.id}
               recurso={r}
               estado="nao_verificado"
-              rotuloDoEstado={traduzir("See it on its own screen", idioma)}
+              rotuloDoEstado={translate("See it on its own screen", idioma)}
               ajustar={r.href}
               idioma={idioma}
             />
@@ -159,10 +159,10 @@ export default async function Page() {
       <section className="space-y-3" aria-labelledby="bloco-servidor">
         <div className="space-y-1">
           <h2 id="bloco-servidor" className="text-lg font-semibold">
-            {traduzir("Depends on the server", idioma)}
+            {translate("Depends on the server", idioma)}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {traduzir(
+            {translate(
               "Read-only. These depend on a credential or the server's environment file. No secret value appears here.",
               idioma,
             )}
@@ -176,7 +176,7 @@ export default async function Page() {
                 key={r.id}
                 recurso={r}
                 estado={resourceState}
-                rotuloDoEstado={traduzir(SERVER_LABEL[resourceState], idioma)}
+                rotuloDoEstado={translate(SERVER_LABEL[resourceState], idioma)}
                 ajustar={r.href}
                 idioma={idioma}
               />

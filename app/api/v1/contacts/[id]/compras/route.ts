@@ -4,7 +4,7 @@ import { type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
-import { montarCompras, type LeadGanhoRow } from "@/lib/leads/compras-do-contato";
+import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
 import { camposDeCompraDaInterface } from "@/lib/navigation/interface";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +64,6 @@ export async function GET(
   // and "the customer bought nothing" is a claim about the business, not the read.
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const purchases = montarCompras((data ?? []) as unknown as LeadGanhoRow[], fieldKeys);
+  const purchases = buildPurchases((data ?? []) as unknown as WonLeadRow[], fieldKeys);
   return ok({ compras: purchases }, { requestId });
 }

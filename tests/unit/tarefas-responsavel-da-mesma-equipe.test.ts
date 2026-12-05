@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
-import { portaDaAplicacao, type Db } from "@/lib/db";
+import { applicationPort, type Db } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
-  portaDaAplicacao: vi.fn(),
+  applicationPort: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -109,7 +109,7 @@ function portFalse(answer: { linha?: unknown; erro?: Error } = {}) {
 function build(team: { linha?: unknown; erro?: Error }, tasks: Answer[]) {
   const e = portFalse(team);
   const t = double(tasks);
-  vi.mocked(portaDaAplicacao).mockReturnValue(e.porta);
+  vi.mocked(applicationPort).mockReturnValue(e.porta);
   vi.mocked(createClient).mockResolvedValue(t.client as never);
   return { equipe: e, tarefas: t };
 }

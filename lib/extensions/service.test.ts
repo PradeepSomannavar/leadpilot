@@ -94,7 +94,7 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
 import type * as HttpModule from "./http";
 
-import { MOTIVO_PACOTE_ILEGIVEL } from "./instalada";
+import { UNREADABLE_PACKAGE_REASON } from "./instalada";
 import {
   configureExtension,
   listExtensions,
@@ -229,7 +229,7 @@ describe("listExtensions", () => {
 
     expect(view.installations).toHaveLength(70);
     expect(view.installations.filter((item) => !item.compatible)).toEqual([]);
-    expect(view.installations.some((item) => item.compatibility_reason === MOTIVO_PACOTE_ILEGIVEL)).toBe(false);
+    expect(view.installations.some((item) => item.compatibility_reason === UNREADABLE_PACKAGE_REASON)).toBe(false);
 
     expect(admin.rpcCalls).toContainEqual({
       name: "fn_extensions_installation_counts",

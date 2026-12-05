@@ -19,7 +19,7 @@ import {
 } from "@/lib/cobranca/provedores/contrato";
 import { decideDunning, type DunningAction } from "@/lib/cobranca/regua";
 import type { DunningNotice, ReadError, SubscriptionState, Currency } from "@/lib/cobranca/vocabulario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
 
@@ -349,7 +349,7 @@ export async function applyDunning(
     }
   }
 
-  const language = normalizarIdioma(org.locale);
+  const language = normalizeLanguage(org.locale);
   const context = { idioma: language, fuso: org.timezone };
   const send = deps.enviarAviso ?? sendNoticeToAdmins;
   const actionLocal = decision.acao;

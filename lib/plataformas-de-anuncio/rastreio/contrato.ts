@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizarUtm } from "@/lib/leads/origem-do-site";
+import { normalizeUtm } from "@/lib/leads/origem-do-site";
 import { textoSemRef } from "../texto-do-ref";
 
 export const linkSchema = z.object({
@@ -27,7 +27,7 @@ export function utmsDoLink(
   link: Pick<LinkRastreavel, "utm" | "use_case" | "name">,
   search: URLSearchParams,
 ) {
-  const utm = normalizarUtm({ ...link.utm, ...Object.fromEntries(search.entries()) });
+  const utm = normalizeUtm({ ...link.utm, ...Object.fromEntries(search.entries()) });
   for (const [k, v] of Object.entries(utm)) if (/[{}<>]/.test(v)) delete utm[k];
   return {
     utm_source: link.use_case === "organico" ? "organico" : "site",

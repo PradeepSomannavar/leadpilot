@@ -11,20 +11,20 @@ vi.mock("@/lib/audit", () => ({
   audit: (record: Record<string, unknown>) => audit(record),
 }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: vi.fn(async () => ({ lead: {}, jaEstava: false })),
+  closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
+  ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
-  drenarEventosDoInbound: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
+  drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehContatoDoNumeroInterno: vi.fn(async () => false),
+  isInternalNumberContact: vi.fn(async () => false),
 }));
 
 const ASKED_IN = "2026-11-12T15:00:00.000Z";

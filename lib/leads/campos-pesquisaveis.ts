@@ -2,17 +2,17 @@
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export interface OpcaoPesquisavel {
+export interface SearchableOption {
   value: string;
   label: string;
   aliases?: string[];
 }
 
 
-export const TIPO_DA_LISTA_PESQUISAVEL = "searchable_select" as const;
+export const SEARCHABLE_LIST_TYPE = "searchable_select" as const;
 
 
-export function normalizarParaBusca(text: string): string {
+export function normalizeForSearch(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -22,15 +22,15 @@ export function normalizarParaBusca(text: string): string {
 }
 
 
-function termosOfOption(option: OpcaoPesquisavel): string[] {
+function termosOfOption(option: SearchableOption): string[] {
   const terms = [option.value, option.label, ...(option.aliases ?? [])]
-    .map(normalizarParaBusca)
+    .map(normalizeForSearch)
     .filter((t) => t.length > 0);
   return Array.from(new Set(terms));
 }
 
 
-export function opcoesDoCampo(field: Pick<CustomFieldDef, "options">): OpcaoPesquisavel[] {
+export function fieldOptions(field: Pick<CustomFieldDef, "options">): SearchableOption[] {
   return (field.options ?? []).map((o) => ({
     value: o.value,
     label: o.label,
@@ -39,15 +39,15 @@ export function opcoesDoCampo(field: Pick<CustomFieldDef, "options">): OpcaoPesq
 }
 
 
-export function buscarOpcoes(
-  options: OpcaoPesquisavel[],
+export function searchOptions(
+  options: SearchableOption[],
   term: string,
   limit = 20,
-): OpcaoPesquisavel[] {
-  const target = normalizarParaBusca(term);
+): SearchableOption[] {
+  const target = normalizeForSearch(term);
   if (target.length === 0) return options.slice(0, Math.max(0, limit));
-  const prefix: OpcaoPesquisavel[] = [];
-  const contains: OpcaoPesquisavel[] = [];
+  const prefix: SearchableOption[] = [];
+  const contains: SearchableOption[] = [];
   for (const option of options) {
     const terms = termosOfOption(option);
     if (terms.some((t) => t.startsWith(target))) prefix.push(option);
@@ -57,18 +57,18 @@ export function buscarOpcoes(
 }
 
 
-export function valorCanonico(
-  options: OpcaoPesquisavel[],
+export function canonicalValue(
+  options: SearchableOption[],
   entry: string,
 ): string | null {
-  const target = normalizarParaBusca(entry);
+  const target = normalizeForSearch(entry);
   if (target.length === 0) return null;
   const found = options.find((o) => termosOfOption(o).includes(target));
   return found ? found.value : null;
 }
 
 
-export type ResultadoDoValor =
+export type ValueResult =
   | { ok: true; valor: unknown }
   | { ok: false; motivo: "fora_da_lista" };
 
@@ -81,13 +81,13 @@ function empty(value: unknown): boolean {
 function valueOfOneItem(
   field: Pick<CustomFieldDef, "options" | "allow_new">,
   item: unknown,
-): ResultadoDoValor {
+): ValueResult {
   if (typeof item !== "string") {
 
 
     return field.allow_new === true ? { ok: true, valor: item } : { ok: false, motivo: "fora_da_lista" };
   }
-  const canonical = valorCanonico(opcoesDoCampo(field), item);
+  const canonical = canonicalValue(fieldOptions(field), item);
   if (canonical !== null) return { ok: true, valor: canonical };
   return field.allow_new === true
     ? { ok: true, valor: item.trim() }
@@ -95,11 +95,11 @@ function valueOfOneItem(
 }
 
 
-export function validarValorPesquisavel(
+export function validateSearchableValue(
   field: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple">,
   value: unknown,
-): ResultadoDoValor {
-  if (field.type !== TIPO_DA_LISTA_PESQUISAVEL) return { ok: true, valor: value };
+): ValueResult {
+  if (field.type !== SEARCHABLE_LIST_TYPE) return { ok: true, valor: value };
 
   if (field.multiple === true) {
 
@@ -122,12 +122,12 @@ export function validarValorPesquisavel(
 }
 
 
-export function importarOpcoesCsv(
-  optionsCurrentItems: OpcaoPesquisavel[],
+export function importCsvOptions(
+  optionsCurrentItems: SearchableOption[],
   text: string,
-): { opcoes: OpcaoPesquisavel[]; adicionadas: OpcaoPesquisavel[]; ignoradas: string[] } {
+): { opcoes: SearchableOption[]; adicionadas: SearchableOption[]; ignoradas: string[] } {
   const seenItems = new Set(optionsCurrentItems.flatMap((o) => termosOfOption(o)));
-  const added: OpcaoPesquisavel[] = [];
+  const added: SearchableOption[] = [];
   const ignored: string[] = [];
 
   for (const row of text.split(/\r?\n/)) {
@@ -138,7 +138,7 @@ export function importarOpcoesCsv(
     if (value.length === 0) continue;
 
 
-    if (normalizarParaBusca(value) === "value") continue;
+    if (normalizeForSearch(value) === "value") continue;
 
     const label = (columns[1] ?? "").length > 0 ? columns[1]! : value;
     const aliases = (columns[2] ?? "")
@@ -146,7 +146,7 @@ export function importarOpcoesCsv(
       .map((a) => a.trim())
       .filter((a) => a.length > 0);
 
-    const newLocal: OpcaoPesquisavel = { value, label, ...(aliases.length > 0 ? { aliases } : {}) };
+    const newLocal: SearchableOption = { value, label, ...(aliases.length > 0 ? { aliases } : {}) };
 
 
     if (termosOfOption(newLocal).some((t) => seenItems.has(t))) {
@@ -161,7 +161,7 @@ export function importarOpcoesCsv(
 }
 
 
-export function exportarOpcoesCsv(options: OpcaoPesquisavel[]): string {
+export function exportCsvOptions(options: SearchableOption[]): string {
   const rows = ["value,label,apelidos"];
   for (const option of options) {
     rows.push(`${option.value},${option.label},${(option.aliases ?? []).join(";")}`);
@@ -170,34 +170,34 @@ export function exportarOpcoesCsv(options: OpcaoPesquisavel[]): string {
 }
 
 
-const TYPES_WITH_OPTIONS = new Set<string>(["select", "multiselect", TIPO_DA_LISTA_PESQUISAVEL]);
+const TYPES_WITH_OPTIONS = new Set<string>(["select", "multiselect", SEARCHABLE_LIST_TYPE]);
 
 
-export type ResultadoCanonico =
+export type CanonicalResult =
   | { ok: true; valor: unknown }
   | { ok: false; motivo: "fora_da_lista"; item: string };
 
 
-export function canonizarValorDoCampo(
+export function canonicalizeFieldValue(
   def: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple">,
   raw: unknown,
-): ResultadoCanonico {
+): CanonicalResult {
   if (!TYPES_WITH_OPTIONS.has(def.type)) return { ok: true, valor: raw };
   if (!def.options || def.options.length === 0) return { ok: true, valor: raw };
 
 
   const list =
     def.type === "multiselect" ||
-    (def.type === TIPO_DA_LISTA_PESQUISAVEL && def.multiple === true);
+    (def.type === SEARCHABLE_LIST_TYPE && def.multiple === true);
 
 
   const field = {
     options: def.options,
-    allow_new: def.type === TIPO_DA_LISTA_PESQUISAVEL && def.allow_new === true,
+    allow_new: def.type === SEARCHABLE_LIST_TYPE && def.allow_new === true,
   };
-  const options = opcoesDoCampo(field);
+  const options = fieldOptions(field);
 
-  const ofItem = (item: unknown): ResultadoCanonico => {
+  const ofItem = (item: unknown): CanonicalResult => {
     const r = valueOfOneItem(field, item);
     return r.ok ? r : { ok: false, motivo: "fora_da_lista", item: String(item).trim() };
   };
@@ -214,7 +214,7 @@ export function canonizarValorDoCampo(
     if (raw.trim() === "") return { ok: true, valor: [] };
 
 
-    items = valorCanonico(options, raw) !== null ? [raw] : raw.split(",");
+    items = canonicalValue(options, raw) !== null ? [raw] : raw.split(",");
   } else items = [raw];
 
   const canonicalItems: unknown[] = [];
@@ -228,23 +228,23 @@ export function canonizarValorDoCampo(
 }
 
 
-export interface RecusaDeOpcao {
+export interface OptionRejection {
   campo: string;
   motivo: "fora_da_lista";
   valor: string;
 }
 
 
-export function canonizarCamposDoFunil(
+export function canonicalizePipelineFields(
   defs: ReadonlyArray<Pick<CustomFieldDef, "key" | "type" | "options" | "allow_new" | "multiple">>,
   fields: Record<string, unknown>,
-): { mudados: Record<string, unknown>; recusas: RecusaDeOpcao[] } {
+): { mudados: Record<string, unknown>; recusas: OptionRejection[] } {
   const changed: Record<string, unknown> = {};
-  const rejections: RecusaDeOpcao[] = [];
+  const rejections: OptionRejection[] = [];
   for (const def of defs) {
     if (!Object.prototype.hasOwnProperty.call(fields, def.key)) continue;
     const raw = fields[def.key];
-    const r = canonizarValorDoCampo(def, raw);
+    const r = canonicalizeFieldValue(def, raw);
     if (!r.ok) rejections.push({ campo: def.key, motivo: r.motivo, valor: r.item });
     else if (JSON.stringify(r.valor) !== JSON.stringify(raw)) changed[def.key] = r.valor;
   }

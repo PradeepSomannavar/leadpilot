@@ -15,8 +15,8 @@ vi.mock("@/lib/mcp/tools", () => {
 });
 
 vi.mock("@/lib/leads/escopo-de-funil", () => ({
-  podeChamarFerramenta: async () => ({ permitido: true }),
-  recusaParaOModelo: () => null,
+  canCallTool: async () => ({ permitido: true }),
+  rejectionForModel: () => null,
 }));
 import { pickToolsFromMcp } from "./tools";
 import { createWriteEffect } from "./efeito-das-escritas";

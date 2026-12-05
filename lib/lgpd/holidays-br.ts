@@ -1,12 +1,12 @@
 
 
-import { diaEmTornoDaPascoa } from "./pascoa";
+import { dayRelativeToEaster } from "./pascoa";
 
 
-export const PRIMEIRO_ANO_COBERTO = 2000;
+export const FIRST_COVERED_YEAR = 2000;
 
 
-export const ULTIMO_ANO_COBERTO = 2100;
+export const LAST_COVERED_YEAR = 2100;
 
 
 const FIXED_DATES = [
@@ -21,25 +21,25 @@ const FIXED_DATES = [
 ];
 
 
-export const PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA = 2024;
+export const FIRST_BLACK_AWARENESS_DAY_YEAR = 2024;
 
 
-export function feriadosDoBrasilDoAno(year: number): string[] {
+export function brazilHolidaysForYear(year: number): string[] {
   return [
     ...FIXED_DATES.map((md) => `${year}-${md}`),
 
-    ...(year >= PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA ? [`${year}-11-20`] : []),
-    diaEmTornoDaPascoa(year, -48),
-    diaEmTornoDaPascoa(year, -47),
-    diaEmTornoDaPascoa(year, -2),
-    diaEmTornoDaPascoa(year, 60),
+    ...(year >= FIRST_BLACK_AWARENESS_DAY_YEAR ? [`${year}-11-20`] : []),
+    dayRelativeToEaster(year, -48),
+    dayRelativeToEaster(year, -47),
+    dayRelativeToEaster(year, -2),
+    dayRelativeToEaster(year, 60),
   ];
 }
 
 export const HOLIDAYS_BR_ISO: string[] = (() => {
   const list: string[] = [];
-  for (let year = PRIMEIRO_ANO_COBERTO; year <= ULTIMO_ANO_COBERTO; year++) {
-    list.push(...feriadosDoBrasilDoAno(year));
+  for (let year = FIRST_COVERED_YEAR; year <= LAST_COVERED_YEAR; year++) {
+    list.push(...brazilHolidaysForYear(year));
   }
   return list;
 })();

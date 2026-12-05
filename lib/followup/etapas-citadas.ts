@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { FlowNode } from "./graph-schema";
-import type { NomesDeValor } from "./vocabulario";
+import type { ValueNames } from "./vocabulario";
 
 
-export interface EtapaCitada {
+export interface ReferencedStage {
 
   nome: string;
   arquivada: boolean;
@@ -17,7 +17,7 @@ export interface EtapaCitada {
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
-export function idsDeEtapaCitados(nodes: readonly FlowNode[]): string[] {
+export function referencedStageIds(nodes: readonly FlowNode[]): string[] {
   const ids = new Set<string>();
   for (const node of nodes) {
 
@@ -37,13 +37,13 @@ export function idsDeEtapaCitados(nodes: readonly FlowNode[]): string[] {
 
 type Row = { id: string; name: string; is_archived: boolean; is_lost: boolean | null; crm_pipelines: { name: string; settings: unknown } | { name: string; settings?: unknown }[] | null };
 
-export async function carregaEtapasCitadas(
+export async function loadReferencedStages(
   client: SupabaseClient,
   orgId: string,
   nodes: readonly FlowNode[],
-): Promise<{ ok: true; etapas: Map<string, EtapaCitada> } | { ok: false; mensagem: string }> {
-  const stages = new Map<string, EtapaCitada>();
-  const ids = idsDeEtapaCitados(nodes);
+): Promise<{ ok: true; etapas: Map<string, ReferencedStage> } | { ok: false; mensagem: string }> {
+  const stages = new Map<string, ReferencedStage>();
+  const ids = referencedStageIds(nodes);
   if (ids.length === 0) return { ok: true, etapas: stages };
 
   const { data, error } = await client
@@ -68,12 +68,12 @@ export async function carregaEtapasCitadas(
 }
 
 
-export function funilUnicoDasEtapas(pipelines: unknown): string | null {
+export function singlePipelineForStages(pipelines: unknown): string | null {
   if (!Array.isArray(pipelines)) return null;
   const distinct = new Set(pipelines.filter((f): f is string => typeof f === "string" && f !== ""));
   return distinct.size === 1 ? [...distinct][0]! : null;
 }
 
-export function nomesDasEtapas(stagesLocal: ReadonlyMap<string, EtapaCitada>): NomesDeValor {
+export function stageNames(stagesLocal: ReadonlyMap<string, ReferencedStage>): ValueNames {
   return { etapa: (id) => stagesLocal.get(id)?.nome ?? null };
 }

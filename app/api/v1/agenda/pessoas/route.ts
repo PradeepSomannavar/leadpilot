@@ -9,7 +9,7 @@ import { MIN_PEOPLE_LIST_ROLE } from "@/lib/agenda/lista-de-pessoas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const identidades = await calendarOwnerLabels(
     memberships.map((m) => m.user_id),
-    (sourceText) => traduzir(sourceText, authz.user.idioma),
+    (sourceText) => translate(sourceText, authz.user.idioma),
   );
   const calendarPeople: PessoaDaAgenda[] = memberships.map((m) => ({
     ...m,

@@ -16,9 +16,9 @@ import { useLoseLead } from "@/hooks/kanban/useUpdateLead";
 import { useMotivosDePerdaDoFunil } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 import {
-  OUTRO,
-  motivoDePerdaAceito,
-  opcoesDeMotivoDePerda,
+  OTHER,
+  isLossReasonAccepted,
+  lossReasonOptions,
 } from "@/lib/leads/motivos-de-perda-do-funil";
 
 interface LoseLeadDialogProps {
@@ -54,14 +54,14 @@ export function LoseLeadDialog({
 
   const ofBoard = useMotivosDePerdaDoFunil(pipelineId);
   const registered = reasons ?? ofBoard;
-  const options = useMemo(() => opcoesDeMotivoDePerda(registered), [registered]);
+  const options = useMemo(() => lossReasonOptions(registered), [registered]);
   const pipelineConfigured = registered.length > 0;
 
   const textOther = otherText.trim();
   const otherRejected =
-    reasonCode === OUTRO && textOther.length > 0 && !motivoDePerdaAceito(textOther, registered);
+    reasonCode === OTHER && textOther.length > 0 && !isLossReasonAccepted(textOther, registered);
 
-  const finalReason = reasonCode === OUTRO ? textOther || OUTRO : reasonCode;
+  const finalReason = reasonCode === OTHER ? textOther || OTHER : reasonCode;
   const disabled =
     !reasonCode ||
     finalReason.length === 0 ||
@@ -118,7 +118,7 @@ export function LoseLeadDialog({
               </label>
             ))}
           </div>
-          {reasonCode === OUTRO && (
+          {reasonCode === OTHER && (
             <div className="grid gap-1.5">
               <Label htmlFor="lost-reason-other">{t("Detail (optional)")}</Label>
               <Textarea

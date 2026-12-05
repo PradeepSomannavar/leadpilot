@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { funilDeEntrada } from "../../lib/leads/nascimento-do-lead";
+import { entryPipeline } from "../../lib/leads/nascimento-do-lead";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -149,7 +149,7 @@ test.describe("Inbox — who is in charge of this conversation", () => {
     if (errorConversation) throw new Error(`conversations: ${errorConversation.message}`);
     conversationId = (conversation as { id: string }).id;
 
-    const entrada = await funilDeEntrada(admin, creds.org_id);
+    const entrada = await entryPipeline(admin, creds.org_id);
     if ("erro" in entrada) {
       throw new Error(`a org de teste não tem funil de entrada com etapa aberta: ${entrada.erro}`);
     }

@@ -11,8 +11,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import {
-  TETO_DA_FRASE_DO_AVISO,
-  normalizarFraseDoAviso,
+  NOTICE_PHRASE_CAP,
+  normalizeNoticePhrase,
 } from "@/lib/escalacao/frase-do-aviso-configurada";
 
 interface Props {
@@ -36,7 +36,7 @@ export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props
     const cleanValue = frase.replace(/\s+/g, " ").trim();
 // An empty phrase restores the default; any other value must pass runtime
 // validation before becoming a PATCH.
-    if (cleanValue !== "" && normalizarFraseDoAviso(cleanValue) === null) {
+    if (cleanValue !== "" && normalizeNoticePhrase(cleanValue) === null) {
       toast.error(
         t("The sentence must be between 3 and 320 characters, with at least one letter or number."),
       );
@@ -85,9 +85,9 @@ export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props
             truncating pasted content), leaving the owner wondering why the sentence
             changed by itself. */}
         <p className="text-xs text-muted-foreground">
-          {frase.length > TETO_DA_FRASE_DO_AVISO
+          {frase.length > NOTICE_PHRASE_CAP
             ? t("The sentence exceeds the 320-character limit.")
-            : `${frase.length}/${TETO_DA_FRASE_DO_AVISO}`}
+            : `${frase.length}/${NOTICE_PHRASE_CAP}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">

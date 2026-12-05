@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 import { ALVO_DE_CONTATO, VINCULO_DE_CONTATO } from "../contatos-relacionados/route";
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   const limit = queryLimit(new URL(req.url).searchParams.get("limit"));
 

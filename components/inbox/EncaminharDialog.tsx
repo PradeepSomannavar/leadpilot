@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { filtrarDestinos } from "@/lib/inbox/filtrar-destinos";
+import { filterDestinations } from "@/lib/inbox/filtrar-destinos";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,7 +43,7 @@ export function EncaminharDialog({
         id: c.id,
         rotulo: contactLabel(c.contacts, t),
       }));
-    return filtrarDestinos(all, search);
+    return filterDestinations(all, search);
   }, [conversations, conversationIdCurrent, search, t]);
 
   return (

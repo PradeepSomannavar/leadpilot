@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { explicacaoParaQuemInstala } from "@/lib/instalacao/explicacao-da-falha";
+import { installerExplanation } from "@/lib/instalacao/explicacao-da-falha";
 
 /** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
 export interface EstadoDaChave {
@@ -195,7 +195,7 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
           <>
             {t("The key was accepted, but the test didn't pass:")}{" "}
             <span className="text-amber-700 dark:text-amber-500">
-              {t(explicacaoParaQuemInstala(prova.codigo))}
+              {t(installerExplanation(prova.codigo))}
             </span>
           </>
         )}

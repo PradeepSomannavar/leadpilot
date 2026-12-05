@@ -10,7 +10,7 @@ const transport = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transport),
+  createNoticeTransport: vi.fn(async () => transport),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
   createChannelPacing: vi.fn(async () => ({

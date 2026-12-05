@@ -4,10 +4,10 @@ import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-exter
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
-export const BUCKET_DA_MIDIA = "whatsapp-media";
+export const MEDIA_BUCKET = "whatsapp-media";
 
 
-export interface MidiaDaOrigem {
+export interface SourceMedia {
   organization_id: string;
   conversation_id: string;
   media_url: string | null;
@@ -16,7 +16,7 @@ export interface MidiaDaOrigem {
 }
 
 
-export type MidiaParaEncaminhar =
+export type ForwardableMedia =
 
   | { tipo: "copia"; media_storage_path: string; media_mime: string | null }
   /** URL externa que passa na guarda anti-SSRF do envio. */
@@ -30,13 +30,13 @@ export type MidiaParaEncaminhar =
   | { tipo: "sem_midia" };
 
 
-export type CopiarObjeto = (source: string, destination: string) => Promise<boolean>;
+export type CopyObject = (source: string, destination: string) => Promise<boolean>;
 
 
-export function copiarObjetoNoStorage(): CopiarObjeto {
+export function copyObjectInStorage(): CopyObject {
   return async (source, destination) => {
     const { error } = await createAdminClient()
-      .storage.from(BUCKET_DA_MIDIA)
+      .storage.from(MEDIA_BUCKET)
       .copy(source, destination);
     if (!error) return true;
 
@@ -52,11 +52,11 @@ export function copiarObjetoNoStorage(): CopiarObjeto {
 }
 
 
-export async function resolverMidiaDoEncaminhamento(
-  source: MidiaDaOrigem,
+export async function resolveForwardingMedia(
+  source: SourceMedia,
   conversationIdDestination: string,
-  copy: CopiarObjeto = copiarObjetoNoStorage(),
-): Promise<MidiaParaEncaminhar> {
+  copy: CopyObject = copyObjectInStorage(),
+): Promise<ForwardableMedia> {
   if (source.media_storage_path) {
 
 

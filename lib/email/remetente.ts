@@ -1,6 +1,6 @@
 const LIMIT_OF_NAME = 78;
 
-export function remetenteComNome(address: string, name?: string): string {
+export function senderWithName(address: string, name?: string): string {
   const clean = Array.from(
     (name ?? "")
       .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")

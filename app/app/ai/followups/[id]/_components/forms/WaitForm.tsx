@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { waitConfigSchema } from "@/lib/followup/graph-schema";
-import { MODOS_DE_ESPERA, opcoes } from "@/lib/followup/vocabulario";
-import type { HorarioDaEspera } from "@/lib/followup/espera-no-horario";
+import { WAIT_MODES, options } from "@/lib/followup/vocabulario";
+import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
 import { useT } from "@/hooks/i18n/useT";
 
 import { HorarioDaEsperaEditor } from "./HorarioDaEsperaEditor";
@@ -35,7 +35,7 @@ export function WaitForm({
   const [minMin, setMinMin] = useState(config.mode === "smart" ? msToMin(config.min_ms) : 5);
   const [maxMin, setMaxMin] = useState(config.mode === "smart" ? msToMin(config.max_ms) : 60);
   const [guidance, setGuidance] = useState(config.mode === "smart" ? (config.guidance ?? "") : "");
-  const [horario, setHorario] = useState<HorarioDaEspera | null>(
+  const [horario, setHorario] = useState<WaitSchedule | null>(
     config.mode === "fixed" ? (config.ate_o_horario ?? null) : null,
   );
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function WaitForm({
     minMin: number;
     maxMin: number;
     guidance: string;
-    horario: HorarioDaEspera | null;
+    horario: WaitSchedule | null;
   }) => {
     const candidate =
       next.mode === "fixed"
@@ -91,7 +91,7 @@ export function WaitForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DE_ESPERA).map(({ valor: value, rotulo: label }) => (
+            {options(WAIT_MODES).map(({ valor: value, rotulo: label }) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireAuth } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { Relatorios } from "./_components/Relatorios";
 
@@ -21,7 +21,7 @@ export default async function ActivitiesReportPage({
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component. The language is
   // already resolved by the person → organization → default chain in `lib/auth/server.ts`.
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   const { aba: currentTab } = await searchParams;
   const initialTab = TABS[currentTab ?? ""] ?? "atividades";
 

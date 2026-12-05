@@ -8,7 +8,7 @@ import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/act
 import { logger } from "@/lib/logger";
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 
-import { lerContinuidadeHumana, type ContinuidadeHumana } from "./continuidade";
+import { readHumanContinuity, type HumanContinuity } from "./continuidade";
 
 export interface RetomadaDeps {
   /** Admin client (service role) OU client do request — os dois filtram org aqui. */
@@ -19,7 +19,7 @@ export interface RetomadaDeps {
   apiTokenId?: string | null;
 }
 
-export type RetomadaFalha =
+export type ResumeFailure =
   | "conversation_not_found"
   /** Alguém assumiu a conversa entre a leitura e a escrita. */
   | "assignment_conflict"
@@ -43,15 +43,15 @@ export type RetomadaFalha =
 
 export type OrigemDaRetomada = { automatica: { minutos: number } };
 
-export type RetomadaResultado =
+export type ResumeResult =
   | {
       ok: true;
       conversationId: string;
       /** true = já estava com o agente; a operação é idempotente. */
       jaEstavaComOAgente: boolean;
-      continuidade: ContinuidadeHumana;
+      continuidade: HumanContinuity;
     }
-  | { ok: false; erro: RetomadaFalha; detalhe?: string };
+  | { ok: false; erro: ResumeFailure; detalhe?: string };
 
 
 const STATUS_REACTIVATABLE = new Set(["open", "pending", "claimed", "ai_handling"]);
@@ -65,7 +65,7 @@ interface ConversationRow {
   bot_silenced_until: string | null;
 }
 
-export async function devolverAtendimentoAoAgente(
+export async function returnCustomerServiceToAgent(
   deps: RetomadaDeps,
   input: {
     conversationId: string;
@@ -73,7 +73,7 @@ export async function devolverAtendimentoAoAgente(
 
     expectedAssignee?: string | null;
   },
-): Promise<RetomadaResultado> {
+): Promise<ResumeResult> {
   const { supabase, organizationId } = deps;
 
   const { data: convData, error: convErr } = await supabase
@@ -136,7 +136,7 @@ export async function devolverAtendimentoAoAgente(
 
 
 
-  const continuity = await lerContinuidadeHumana(
+  const continuity = await readHumanContinuity(
     supabase,
     organizationId,
     input.conversationId,
@@ -272,7 +272,7 @@ export async function devolverAtendimentoAoAgente(
 function rejectAlwaysHuman(
   input: { conversationId: string; origem?: OrigemDaRetomada },
   contactId: string,
-): RetomadaResultado {
+): ResumeResult {
   logger.info("[escalacao.retomada] devolução recusada: contato é sempre atendimento humano", {
     conversation_id: input.conversationId,
     contact_id: contactId,
@@ -306,7 +306,7 @@ async function recordCheckpointOfResumption(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
-  continuityLocal: ContinuidadeHumana,
+  continuityLocal: HumanContinuity,
 ): Promise<void> {
   const { data: previousData } = await supabase
     .from("lead_checkpoints")
@@ -350,7 +350,7 @@ async function emitActivityOfResumption(
   deps: RetomadaDeps,
   contactId: string,
   conversationId: string,
-  continuityLocal2: ContinuidadeHumana,
+  continuityLocal2: HumanContinuity,
   origin?: OrigemDaRetomada,
 ): Promise<void> {
   const { data: leadsData } = await deps.supabase

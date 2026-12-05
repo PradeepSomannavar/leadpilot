@@ -4,33 +4,33 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { entradaAutomaticaNoFunilDeclarada } from "@/lib/schemas/settings";
 
-import { garantirLeadDaConversa, type MotivoSemLead } from "./nascimento-do-lead";
+import { ensureConversationLead, type NoLeadReason } from "./nascimento-do-lead";
 
-export const ORIGEM_DA_ENTRADA_AUTOMATICA = {
+export const AUTOMATIC_ENTRY_SOURCE = {
   rotulo: "Inbox",
   source: "inbox_entrada_automatica",
   motivo: "a new conversation entered the pipeline automatically",
 } as const;
 
 
-export type MotivoSemNegocio = "nao_configurado" | MotivoSemLead;
+export type NoDealReason = "nao_configurado" | NoLeadReason;
 
-export type EntradaNoFunil =
+export type PipelineEntry =
   | { criado: true; leadId: string; pipelineId: string; stageId: string }
 
-  | { criado: false; motivo: MotivoSemNegocio; detalhe?: string; leadId?: string };
+  | { criado: false; motivo: NoDealReason; detalhe?: string; leadId?: string };
 
-export interface ConversaNova {
+export interface NewConversation {
   organizationId: string;
   contactId: string;
   conversationId: string;
   nomeDoContato?: string | null;
 }
 
-export async function abrirNegocioDaConversaNova(
+export async function openDealForNewConversation(
   db: SupabaseClient,
-  conversation: ConversaNova,
-): Promise<EntradaNoFunil> {
+  conversation: NewConversation,
+): Promise<PipelineEntry> {
   const { organizationId, contactId, conversationId } = conversation;
 
   const { data: org, error: errorOfOrg } = await db
@@ -53,12 +53,12 @@ export async function abrirNegocioDaConversaNova(
   if (!declared.ativa) return { criado: false, motivo: "nao_configurado" };
 
   try {
-    return await garantirLeadDaConversa(db, {
+    return await ensureConversationLead(db, {
       organizationId,
       contactId,
       conversationId,
       nomeDoContato: conversation.nomeDoContato ?? null,
-      origem: ORIGEM_DA_ENTRADA_AUTOMATICA,
+      origem: AUTOMATIC_ENTRY_SOURCE,
     });
   } catch (error) {
     logger.error("[entrada-automatica] a entrada no funil estourou", {

@@ -1,5 +1,5 @@
 
-import { sincronizaEstagioDoAgente } from '@/lib/leads/agent-stage-sync';
+import { syncAgentStage } from '@/lib/leads/agent-stage-sync';
 import { insertInboxItem, type InboxDedupe } from '../../db/repository';
 import type { Queryable } from '../../queue/queue';
 import type { CrmEdgeConfig } from './mcp-client';
@@ -160,7 +160,7 @@ export async function openMirrorRejectedNotice(
 
 
 interface Deps {
-  sync?: typeof sincronizaEstagioDoAgente;
+  sync?: typeof syncAgentStage;
 }
 
 export async function mirrorLeadStageToCrm(
@@ -176,7 +176,7 @@ export async function mirrorLeadStageToCrm(
   },
   deps: Deps = {},
 ): Promise<MirrorResult> {
-  const sync = deps.sync ?? sincronizaEstagioDoAgente;
+  const sync = deps.sync ?? syncAgentStage;
   try {
 
 

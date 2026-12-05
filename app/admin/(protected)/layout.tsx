@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { modulosLigados } from "@/lib/instalacao/modulos";
-import { instalacaoSemSmtp } from "@/lib/email/estado";
+import { enabledModules as loadEnabledModules } from "@/lib/instalacao/modulos";
+import { installationWithoutSmtp } from "@/lib/email/estado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {
@@ -13,8 +13,8 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   const locale = (user.user_metadata?.locale as string | undefined) ?? null;
   // Two parallel reads for the INSTALLATION in the layout:
   const [enabledModules, withoutSmtp] = await Promise.all([
-    modulosLigados(createAdminClient()),
-    instalacaoSemSmtp(),
+    loadEnabledModules(createAdminClient()),
+    installationWithoutSmtp(),
   ]);
   return (
     <IdiomaProvider locale={locale}>

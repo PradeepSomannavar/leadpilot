@@ -6,9 +6,9 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { ConexoesShell } from "@/components/connections/ConexoesShell";
 import { CHANNEL_LABEL as ROTULO_DO_ROBO } from "@/lib/channels/bot/connect";
 import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Connections" };
@@ -28,14 +28,14 @@ export default async function ConnectionsPage() {
   );
   const wacallsConfigured = Boolean(process.env.WACALLS_API_BASE_URL);
   // Doc 216 (A): the messaging bot is an optional module, enabled in /admin/sistema.
-  const botEnabled = await moduloLigado(createAdminClient(), "canal_bot");
+  const botEnabled = await isModuleEnabled(createAdminClient(), "canal_bot");
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Connections", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Connections", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Where your business talks to your clients. Connect numbers by QR code or Meta's official number, and track the health of each one.",
             language,
           )}

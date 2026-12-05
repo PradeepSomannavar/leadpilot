@@ -5,8 +5,8 @@ import { iconSuffix } from "@/lib/branding/icone";
 import { installationBranding } from "@/lib/branding/instalacao";
 import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import { outputBranding } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 
 // A imagem distribuída é construída sem a marca da instalação. Uma função
 // async, sozinha, ainda pode ser prerenderizada com o nome de fallback do build.
@@ -20,13 +20,13 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   // media query, então não há como declarar o tema escuro aqui.
   const cor = browserBarColors(PRODUCT_SCALE)[0]?.color;
   // A instalação não tem idioma próprio: o do aparelho que pede (Accept-Language).
-  const idioma = await idiomaDoVisitante(null);
+  const idioma = await visitorLanguage(null);
   return {
     // Igual ao start_url de sempre: quem já instalou mantém o mesmo app.
     id: "/app",
     name: marca.nome,
     short_name: marca.nome,
-    description: traduzir("Support and sales over WhatsApp, on your phone too.", idioma),
+    description: translate("Support and sales over WhatsApp, on your phone too.", idioma),
     display: "standalone",
     start_url: "/app",
     scope: "/",

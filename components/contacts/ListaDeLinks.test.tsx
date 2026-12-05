@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 
 import { ListaDeLinks } from "./ListaDeLinks";
 
@@ -36,7 +36,7 @@ describe("Link list", () => {
 
   it("⭐ javascript: stored in custom_fields never becomes href — reading discards it before rendering", () => {
     const { container } = render(
-      <ListaDeLinks links={linksParaExibir({ link_site: "javascript:alert(1)" })} />,
+      <ListaDeLinks links={linksToDisplay({ link_site: "javascript:alert(1)" })} />,
     );
 
     expect(container).toBeEmptyDOMElement();

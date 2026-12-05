@@ -6,15 +6,15 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  canalDaConversaSupabase,
-  decidirAgenteDoEnrollmentAutomatico,
-  noDeGatilhoDoGrafo,
+  conversationChannelSupabase,
+  decideAutomaticEnrollmentAgent,
+  graphTriggerNode,
   type FollowupGateDb,
-  type NoDeGatilho,
+  type TriggerNode,
 } from "./agent-followup-gate";
-import { gapQualificaRetorno, segmentoCasa } from "./gap-de-retorno";
+import { gapQualifiesForReturn, segmentMatches } from "./gap-de-retorno";
 
-export const EVENTO_DE_RETORNO = "message.received";
+export const RETURN_EVENT = "message.received";
 
 export interface PointerDeRetorno {
   id: string;
@@ -24,7 +24,7 @@ export interface PointerDeRetorno {
   segments: string[];
 }
 
-export interface EstadoDaConversaDeRetorno {
+export interface ReturnConversationStatus {
   is_group: boolean;
   is_blocked: boolean;
   force_human: boolean;
@@ -37,16 +37,16 @@ export interface EnrollmentVivoRef {
   pointer_id: string;
 }
 
-export interface GatilhoRetornoDb {
+export interface ReturnTriggerDb {
   carregaPointersDeRetorno(orgId: string): Promise<PointerDeRetorno[]>;
   carregaInboundAnterior(orgId: string, contactId: string, messageId: string): Promise<Date | null>;
   carregaEstadoDaConversa(
     orgId: string,
     conversationId: string,
     contactId: string,
-  ): Promise<EstadoDaConversaDeRetorno | null>;
+  ): Promise<ReturnConversationStatus | null>;
   carregaEnrollmentVivo(orgId: string, contactId: string): Promise<EnrollmentVivoRef | null>;
-  carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
+  carregaNoDeGatilho(orgId: string, versionId: string): Promise<TriggerNode | null>;
 
   carregaCanalDaConversa?(orgId: string, conversationId: string): Promise<string | null>;
   insereEnrollment(input: {
@@ -75,7 +75,7 @@ export interface GatilhoRetornoDb {
   }): Promise<void>;
 }
 
-export interface GatilhoRetornoSummary {
+export interface ReturnTriggerSummary {
   matched: boolean;
   pointers_armados: number;
   pointers_barrados_pelo_gate: number;
@@ -90,8 +90,8 @@ export interface GatilhoRetornoSummary {
   contact_id: string | null;
 }
 
-export interface GatilhoRetornoDeps {
-  db: GatilhoRetornoDb;
+export interface ReturnTriggerDeps {
+  db: ReturnTriggerDb;
   gateDb: FollowupGateDb;
   clock: () => Date;
 }
@@ -100,7 +100,7 @@ function textOrNullValue(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-function empty(): GatilhoRetornoSummary {
+function empty(): ReturnTriggerSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -115,7 +115,7 @@ function empty(): GatilhoRetornoSummary {
   };
 }
 
-export function humanoNoComando(state: EstadoDaConversaDeRetorno, now: Date): boolean {
+export function humanInControl(state: ReturnConversationStatus, now: Date): boolean {
   if (state.force_human) return true;
   if (state.assignee_kind === "user") return true;
   const until = state.bot_silenced_until;
@@ -126,12 +126,12 @@ export function humanoNoComando(state: EstadoDaConversaDeRetorno, now: Date): bo
 }
 
 
-export async function aplicaGatilhoDeRetorno(
-  deps: GatilhoRetornoDeps,
+export async function applyReturnTrigger(
+  deps: ReturnTriggerDeps,
   row: EventRow,
-): Promise<GatilhoRetornoSummary> {
+): Promise<ReturnTriggerSummary> {
   const summary = empty();
-  if (row.event_type !== EVENTO_DE_RETORNO) return summary;
+  if (row.event_type !== RETURN_EVENT) return summary;
 
   const contactIdLocal = textOrNullValue(row.payload.contact_id);
   const conversationIdLocal = textOrNullValue(row.payload.conversation_id);
@@ -154,7 +154,7 @@ export async function aplicaGatilhoDeRetorno(
     summary.skipped_bloqueado = armed.length;
     return summary;
   }
-  if (humanoNoComando(stateLocal, deps.clock())) {
+  if (humanInControl(stateLocal, deps.clock())) {
     summary.skipped_humano = armed.length;
     return summary;
   }
@@ -169,11 +169,11 @@ export async function aplicaGatilhoDeRetorno(
   const live = await deps.db.carregaEnrollmentVivo(row.organization_id, contactIdLocal);
 
   for (const pointer of armed) {
-    if (!gapQualificaRetorno(previous, nowLocal, pointer.threshold_minutes)) {
+    if (!gapQualifiesForReturn(previous, nowLocal, pointer.threshold_minutes)) {
       summary.skipped_gap++;
       continue;
     }
-    if (!segmentoCasa(pointer.segments, stateLocal.tags)) continue;
+    if (!segmentMatches(pointer.segments, stateLocal.tags)) continue;
 
     if (live && live.pointer_id !== pointer.id) {
 
@@ -184,7 +184,7 @@ export async function aplicaGatilhoDeRetorno(
 
     const inOfTrigger = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
     if (!inOfTrigger) continue;
-    const { agentId, barrado: blocked } = await decidirAgenteDoEnrollmentAutomatico(
+    const { agentId, barrado: blocked } = await decideAutomaticEnrollmentAgent(
       deps.gateDb,
       row.organization_id,
       pointer.id,
@@ -235,7 +235,7 @@ export async function aplicaGatilhoDeRetorno(
   return summary;
 }
 
-export function createSupabaseGatilhoRetornoDb(admin: SupabaseClient): GatilhoRetornoDb {
+export function createSupabaseReturnTriggerDb(admin: SupabaseClient): ReturnTriggerDb {
   return {
     async carregaPointersDeRetorno(orgId) {
       const { data, error } = await admin
@@ -339,12 +339,12 @@ export function createSupabaseGatilhoRetornoDb(admin: SupabaseClient): GatilhoRe
       if (error) throw new Error(error.message);
       if (!data) return null;
       const graph = flowGraphSchema.parse(data.graph);
-      return noDeGatilhoDoGrafo(graph);
+      return graphTriggerNode(graph);
     },
 
     carregaCanalDaConversa(orgId, conversationId) {
 
-      return canalDaConversaSupabase(admin, orgId, conversationId);
+      return conversationChannelSupabase(admin, orgId, conversationId);
     },
 
     async insereEnrollment(input) {

@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import type { AvisoDaTela, ConexaoParaAviso, MembroDoAvisoNaTela } from "@/lib/escalacao/estado-do-aviso";
+import type { ScreenNotice, NoticeConnection, ScreenNoticeMember } from "@/lib/escalacao/estado-do-aviso";
 import type { MotivoDoTeste } from "@/lib/escalacao/aviso-de-teste";
-import type { EntregaNaTela } from "@/lib/escalacao/tela-do-aviso";
-import type { LacoDoAviso } from "@/lib/escalacao/laco-do-aviso";
+import type { ScreenDelivery } from "@/lib/escalacao/tela-do-aviso";
+import type { NoticeLoop } from "@/lib/escalacao/laco-do-aviso";
 
 export const CHAVE_DO_AVISO = ["ai-aviso-de-caso"] as const;
 
@@ -23,13 +23,13 @@ export interface ConfigDoAvisoNaTela {
 
 export interface EstadoDoAviso {
   config: ConfigDoAvisoNaTela | null;
-  equipe: MembroDoAvisoNaTela[];
+  equipe: ScreenNoticeMember[];
   equipe_indisponivel?: boolean;
-  conexoes: ConexaoParaAviso[];
-  avisos: AvisoDaTela[];
+  conexoes: NoticeConnection[];
+  avisos: ScreenNotice[];
   pode_ligar: boolean;
-  entregas: EntregaNaTela[];
-  laco: LacoDoAviso;
+  entregas: ScreenDelivery[];
+  laco: NoticeLoop;
 }
 
 export interface ResultadoDoTeste {

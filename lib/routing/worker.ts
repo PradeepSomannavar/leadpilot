@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { filtrarCandidatosExcluidos } from "@/lib/escalacao/devolucao-ao-rodizio";
+import { filterOutExcludedCandidates } from "@/lib/escalacao/devolucao-ao-rodizio";
 import { logger } from "@/lib/logger";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import {
   decideRouting,
   resolverRoteamentoPorNumero,
@@ -214,7 +214,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
 
   const alreadyAssigned = Boolean(conv.assigned_to_user_id);
   const sectorIdRaw = strOrNull(conv.sector_id);
-  const sectorId = sectorIdRaw && (await moduloLigado(admin, "setores")) ? sectorIdRaw : null;
+  const sectorId = sectorIdRaw && (await isModuleEnabled(admin, "setores")) ? sectorIdRaw : null;
   const viaDestinationDefault = !alreadyAssigned && Boolean(effective.defaultAssigneeUserId)
     && (!sectorId || await ehMembroDaFila(admin, orgId, sectorId, effective.defaultAssigneeUserId as string));
 
@@ -277,7 +277,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     }
   }
 
-  const eligibleItems = filtrarCandidatosExcluidos(eligibles, conv.metadata, now.getTime());
+  const eligibleItems = filterOutExcludedCandidates(eligibles, conv.metadata, now.getTime());
 
   const action = decideRouting({
     mode: effective.mode,

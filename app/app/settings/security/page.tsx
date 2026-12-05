@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/politica-mfa";
 import { listTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
 import { SecurityClient } from "./_client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -56,9 +56,9 @@ export default async function SecurityPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Security", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={translate("Security", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Your account's two-step verification, recovery codes, and open sessions.",
             idioma,
           )}

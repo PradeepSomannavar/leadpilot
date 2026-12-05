@@ -10,7 +10,7 @@ vi.mock("@/lib/event-log/register-handlers", () => ({
   ensureHandlersRegistered: vi.fn(),
 }));
 
-import { drenarEventosDoInbound, kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
+import { drainInboundEvents, kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
 
@@ -39,7 +39,7 @@ describe("kickLocalPipeline", () => {
   it("Wakes the existing wait before applying text, not afterward", () => {
     const src = readFileSync(join(process.cwd(), "lib/dev/kick-local-pipeline.ts"), "utf8");
     const wake = src.indexOf("await acordarFollowupPorInbound(admin, inbound)");
-    const apply = src.indexOf("await aplicarTextoNosFollowups(admin, inbound)");
+    const apply = src.indexOf("await applyTextToFollowups(admin, inbound)");
     expect(wake).toBeGreaterThan(0);
     expect(apply).toBeGreaterThan(wake);
   });
@@ -63,7 +63,7 @@ describe("drenarEventosDoInbound — webhook does not drain everyone's queue whe
 
   it("With a draining worker, request draining covers only the organization and contact-enrollment triggers", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "true";
-    await drenarEventosDoInbound(adminThatFailure, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
     expect(drainEventLog).toHaveBeenCalledTimes(1);
     const [, opts] = vi.mocked(drainEventLog).mock.calls[0]!;
@@ -76,7 +76,7 @@ describe("drenarEventosDoInbound — webhook does not drain everyone's queue whe
 
   it("Without a worker, an empty variable preserves previous global draining", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "";
-    await drenarEventosDoInbound(adminThatFailure, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
     expect(drainEventLog).toHaveBeenCalledTimes(1);
     expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
@@ -84,14 +84,14 @@ describe("drenarEventosDoInbound — webhook does not drain everyone's queue whe
 
   it("Explicit `false` in .env also restores global draining", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "false";
-    await drenarEventosDoInbound(adminThatFailure, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
     expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
   });
 
   it("Without a message during capture, there is no organization scope and draining remains global", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "true";
-    await drenarEventosDoInbound(adminThatFailure);
+    await drainInboundEvents(adminThatFailure);
 
     expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
   });

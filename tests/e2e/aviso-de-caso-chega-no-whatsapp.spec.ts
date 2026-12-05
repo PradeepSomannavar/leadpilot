@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { urlPublicaUsavel } from "../../lib/escalacao/url-publica";
+import { usablePublicUrl } from "../../lib/escalacao/url-publica";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -153,7 +153,7 @@ test.describe("the case notice arrives on the team's WhatsApp", () => {
     });
 
     expect(
-      urlPublicaUsavel(env.NEXT_PUBLIC_APP_URL),
+      usablePublicUrl(env.NEXT_PUBLIC_APP_URL),
       "Esta spec precisa de NEXT_PUBLIC_APP_URL público — o produto recusa mandar " +
         "um aviso com link que não abre. A receita está no cabeçalho do arquivo. " +
         `Valor atual: ${env.NEXT_PUBLIC_APP_URL ?? "(ausente)"}`,

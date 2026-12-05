@@ -6,29 +6,29 @@ import { env } from "@/lib/env";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  EVENTO_CASO_ABERTO,
-  EVENTO_CASO_ATUALIZADO,
-  EVENTO_CASO_FECHADO,
-  type TransporteDoAviso,
-  aplicaAvisoDeCaso,
-  createSupabaseAvisoDb,
+  CASE_OPENED_EVENT,
+  CASE_UPDATED_EVENT,
+  CASE_CLOSED_EVENT,
+  type NoticeTransport,
+  applyCaseNotice,
+  createSupabaseNoticeDb,
 } from "@/lib/escalacao/aviso-ao-suporte";
 
-export const AVISO_DE_CASO_HANDLER_KEY = "escalacao-aviso-ao-suporte.v1";
+export const CASE_NOTICE_HANDLER_KEY = "escalacao-aviso-ao-suporte.v1";
 
-export const avisoDeCasoAoSuporteHandler: EventHandler = {
-  key: AVISO_DE_CASO_HANDLER_KEY,
+export const supportCaseNoticeHandler: EventHandler = {
+  key: CASE_NOTICE_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_CASO_ABERTO, EVENTO_CASO_ATUALIZADO, EVENTO_CASO_FECHADO],
+  events: [CASE_OPENED_EVENT, CASE_UPDATED_EVENT, CASE_CLOSED_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const outcome = await aplicaAvisoDeCaso(
+      const outcome = await applyCaseNotice(
         {
-          db: createSupabaseAvisoDb(admin),
+          db: createSupabaseNoticeDb(admin),
 
 
-          transporte: await criarTransporteDoAviso(admin),
+          transporte: await createNoticeTransport(admin),
           pacing: await createChannelPacing(admin),
           clock: () => new Date(),
           urlPublica: env.NEXT_PUBLIC_APP_URL,
@@ -49,22 +49,22 @@ export const avisoDeCasoAoSuporteHandler: EventHandler = {
         row,
       );
       return {
-        consumer_key: AVISO_DE_CASO_HANDLER_KEY,
+        consumer_key: CASE_NOTICE_HANDLER_KEY,
         status: outcome.status,
         ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
         detail: outcome.detail,
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: AVISO_DE_CASO_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: CASE_NOTICE_HANDLER_KEY, status: "error", detail };
     }
   },
 };
 
 
-export async function criarTransporteDoAviso(
+export async function createNoticeTransport(
   admin: ReturnType<typeof createAdminClient>,
-): Promise<TransporteDoAviso> {
+): Promise<NoticeTransport> {
   const { getAdapter, resolveSessionRef, CHANNEL_SESSION_REF_COLUMNS } = await import(
     "@/lib/channels"
   );
@@ -119,7 +119,7 @@ export async function criarTransporteDoAviso(
 
       const model = options?.modelo;
       if (model) {
-        const [{ sendTemplateDirectly: sendModelDirect }, { umaLinhaParaOModelo: oneRowForOModel }] = await Promise.all([
+        const [{ sendTemplateDirectly: sendModelDirect }, { singleLineForTemplate: oneRowForOModel }] = await Promise.all([
           import("@/lib/channels/modelo-direto"),
           import("@/lib/escalacao/modelo-do-aviso"),
         ]);

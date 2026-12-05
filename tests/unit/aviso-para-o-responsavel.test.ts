@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolverDestinoDoAviso } from "@/lib/escalacao/destino-do-aviso";
+import { resolveNoticeDestination } from "@/lib/escalacao/destino-do-aviso";
 
 const CONVERSATION = "11111111-1111-4111-8111-111111111111";
 const VENDEDOR_OF_DEAL = "22222222-2222-4222-8222-222222222222";
@@ -20,7 +20,7 @@ const CONTACT_WITH_PORTFOLIO = { carteira_user_id: OWNER_OF_PORTFOLIO };
 
 describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   it("talk to the person responsible: he is the one who receives it, via WhatsApp on his profile", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: CONVERSATION_ASSIGNED,
       negocio: DEAL_OF_VENDEDOR,
@@ -40,7 +40,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("no assigned conversation: falls to the person responsible for the open business", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: { assigned_to_user_id: null, assignee_kind: "human" },
       negocio: DEAL_OF_VENDEDOR,
@@ -57,7 +57,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("no deal: falls to the owner of the contact's wallet", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
@@ -70,7 +70,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("without anyone: the notice goes to the company number", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
@@ -90,7 +90,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("link with a person but WITHOUT a phone number in the profile falls to the next one, and the reason for discarding is `sem_telefone`", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: CONVERSATION_ASSIGNED,
       negocio: DEAL_OF_VENDEDOR,
@@ -110,7 +110,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("the last link without a phone also falls under the company number — and it says why", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
@@ -123,7 +123,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
   });
 
   it("the conversation with the AI (`assignee_kind = 'agent'`) is not people: you do not receive a warning", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: { assigned_to_user_id: CONVERSATION, assignee_kind: "agent" },
       negocio: DEAL_OF_VENDEDOR,
@@ -140,7 +140,7 @@ describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
 
 describe("resolveDestinoDoAviso — the number is NEVER empty (#3803)", () => {
   it("everything null: there is still a phone, and it is the company's", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
@@ -153,7 +153,7 @@ describe("resolveDestinoDoAviso — the number is NEVER empty (#3803)", () => {
   });
 
   it("everything undefined, the way a payload from another version arrives", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: CONFIG_RESPONSIBLE,
       conversa: undefined,
       negocio: undefined,
@@ -165,7 +165,7 @@ describe("resolveDestinoDoAviso — the number is NEVER empty (#3803)", () => {
   });
 
   it("configuration without any number: returns `null` and `sem_destino`, never empty string", () => {
-    const r = resolverDestinoDoAviso({
+    const r = resolveNoticeDestination({
       config: { destino_modo: "responsavel", telefone_destino: "   " },
       conversa: null,
       negocio: null,

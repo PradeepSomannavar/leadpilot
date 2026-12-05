@@ -3,21 +3,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 
-import { percentualDoItem } from "./comissao-do-item";
+import { itemPercentage } from "./comissao-do-item";
 
 
-export const ALVO_DE_VINCULO_DA_COMANDA = "order" as const;
+export const ORDER_TICKET_LINK_TARGET = "order" as const;
 
 
-export const VINCULO_DE_COMANDA_NO_GANHO = "comanda_no_ganho" as const;
+export const WON_DEAL_ORDER_TICKET_LINK = "comanda_no_ganho" as const;
 
 
-export const ORIGEM_DA_COMANDA_DO_GANHO = "ganho_no_kanban" as const;
+export const WON_DEAL_ORDER_TICKET_ORIGIN = "ganho_no_kanban" as const;
 
 
-export const MOTIVO_DO_CANCELAMENTO_NA_CORRIDA = "corrida_do_ganho" as const;
+export const RACE_CANCELLATION_REASON = "corrida_do_ganho" as const;
 
-export interface EntradaDaComandaDoGanho {
+export interface WonDealOrderTicketInput {
   organizationId: string;
   leadId: string;
 
@@ -30,7 +30,7 @@ export interface EntradaDaComandaDoGanho {
   userId: string | null;
 }
 
-export type DesfechoDaComandaDoGanho =
+export type WonDealOrderTicketOutcome =
   | { estado: "ignorado"; motivo: "sem_valor_valido" }
   | { estado: "ja_existia"; comandaId: string }
   | { estado: "criado"; comandaId: string; numero: number; valorCents: number }
@@ -52,10 +52,10 @@ function valuePostable(raw: unknown): number | null {
  * Abre a comanda do negócio ganho e liga as duas pontas. Idempotente pelo
  * vínculo; nunca lança exceção para quem chamou.
  */
-export async function comandaDoGanho(
+export async function wonDealOrderTicket(
   supabase: SupabaseClient,
-  input: EntradaDaComandaDoGanho,
-): Promise<DesfechoDaComandaDoGanho> {
+  input: WonDealOrderTicketInput,
+): Promise<WonDealOrderTicketOutcome> {
   const value = valuePostable(input.valorCents);
   if (value === null) return { estado: "ignorado", motivo: "sem_valor_valido" };
 
@@ -65,8 +65,8 @@ export async function comandaDoGanho(
     .select("id, target_id")
     .eq("organization_id", input.organizationId)
     .eq("lead_id", input.leadId)
-    .eq("target_kind", ALVO_DE_VINCULO_DA_COMANDA)
-    .eq("link_kind", VINCULO_DE_COMANDA_NO_GANHO)
+    .eq("target_kind", ORDER_TICKET_LINK_TARGET)
+    .eq("link_kind", WON_DEAL_ORDER_TICKET_LINK)
     .limit(1)
     .maybeSingle();
   if (errorRead) return { estado: "falhou", erro: `vínculo: ${errorRead.message}` };
@@ -117,7 +117,7 @@ export async function comandaDoGanho(
         unit_price_cents: value,
         total_cents: value,
         attendant_user_id: input.userId,
-        commission_percent: await percentualDoItem(supabase, input.organizationId, {
+        commission_percent: await itemPercentage(supabase, input.organizationId, {
           attendantUserId: input.userId,
           eventTypeId: null,
         }),
@@ -172,12 +172,12 @@ export async function comandaDoGanho(
     .insert({
       organization_id: input.organizationId,
       lead_id: input.leadId,
-      target_kind: ALVO_DE_VINCULO_DA_COMANDA,
+      target_kind: ORDER_TICKET_LINK_TARGET,
       target_id: orderId,
-      link_kind: VINCULO_DE_COMANDA_NO_GANHO,
+      link_kind: WON_DEAL_ORDER_TICKET_LINK,
       created_by_user_id: input.userId,
       metadata: {
-        origem: ORIGEM_DA_COMANDA_DO_GANHO,
+        origem: WON_DEAL_ORDER_TICKET_ORIGIN,
         value_cents: value,
         currency: currencyLocal,
         number: numberFromOrder,
@@ -197,7 +197,7 @@ export async function comandaDoGanho(
         .update({
           status: "cancelled",
           cancelled_at: new Date().toISOString(),
-          cancel_reason: MOTIVO_DO_CANCELAMENTO_NA_CORRIDA,
+          cancel_reason: RACE_CANCELLATION_REASON,
         })
         .eq("organization_id", input.organizationId)
         .eq("id", orderId)
@@ -215,8 +215,8 @@ export async function comandaDoGanho(
         .select("target_id")
         .eq("organization_id", input.organizationId)
         .eq("lead_id", input.leadId)
-        .eq("target_kind", ALVO_DE_VINCULO_DA_COMANDA)
-        .eq("link_kind", VINCULO_DE_COMANDA_NO_GANHO)
+        .eq("target_kind", ORDER_TICKET_LINK_TARGET)
+        .eq("link_kind", WON_DEAL_ORDER_TICKET_LINK)
         .limit(1)
         .maybeSingle();
       if (winner) {
@@ -238,7 +238,7 @@ export async function comandaDoGanho(
       unit_price_cents: value,
       total_cents: value,
       attendant_user_id: input.userId,
-      commission_percent: await percentualDoItem(supabase, input.organizationId, {
+      commission_percent: await itemPercentage(supabase, input.organizationId, {
         attendantUserId: input.userId,
         eventTypeId: null,
       }),

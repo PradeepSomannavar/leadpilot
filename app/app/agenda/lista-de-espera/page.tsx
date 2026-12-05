@@ -2,8 +2,8 @@ import { notFound, redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { ListaDeEspera } from "./_client";
@@ -18,9 +18,9 @@ export default async function Page() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
-  if (!(await moduloLigado(createAdminClient(), "lista_de_espera"))) notFound();
+  if (!(await isModuleEnabled(createAdminClient(), "lista_de_espera"))) notFound();
 
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

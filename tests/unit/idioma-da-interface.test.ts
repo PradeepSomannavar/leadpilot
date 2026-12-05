@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { IDIOMAS, IDIOMA_PADRAO, normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { IDIOMAS, IDIOMA_PADRAO, normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
 describe("traduzir", () => {
 
   it("in Portuguese returns the key itself — it IS the text", () => {
-    expect(traduzir("Take over", "en")).toBe("Take over");
+    expect(translate("Take over", "en")).toBe("Take over");
   });
 
 
@@ -17,7 +17,7 @@ describe("traduzir", () => {
 
     for (const text of ["Take over", "qualquer coisa", "…"]) {
       for (const idioma of IDIOMAS) {
-        expect(traduzir(text, idioma).length).toBeGreaterThan(0);
+        expect(translate(text, idioma).length).toBeGreaterThan(0);
       }
     }
   });
@@ -25,17 +25,17 @@ describe("traduzir", () => {
 
 describe("normalize the language that came from the profile", () => {
   it("accept those we know how to serve", () => {
-    expect(normalizarIdioma("en")).toBe("en");
-    expect(normalizarIdioma("pt-BR")).toBe("en");
+    expect(normalizeLanguage("en")).toBe("en");
+    expect(normalizeLanguage("pt-BR")).toBe("en");
   });
 
   it("closes in the default for those who don't know", () => {
 
 
-    expect(normalizarIdioma("en-US")).toBe(IDIOMA_PADRAO);
-    expect(normalizarIdioma("klingon")).toBe(IDIOMA_PADRAO);
-    expect(normalizarIdioma(null)).toBe(IDIOMA_PADRAO);
-    expect(normalizarIdioma(undefined)).toBe(IDIOMA_PADRAO);
+    expect(normalizeLanguage("en-US")).toBe(IDIOMA_PADRAO);
+    expect(normalizeLanguage("klingon")).toBe(IDIOMA_PADRAO);
+    expect(normalizeLanguage(null)).toBe(IDIOMA_PADRAO);
+    expect(normalizeLanguage(undefined)).toBe(IDIOMA_PADRAO);
   });
 });
 
@@ -100,7 +100,7 @@ describe("the links that disappear without noise", () => {
       expect(source, `${file} voltou a listar idioma à mão`).not.toMatch(
         /<SelectItem\s+value="(pt-BR|es|en-US|zh-CN)"/,
       );
-      expect(source, `${file} deixou de ler a lista do registro`).toMatch(/IDIOMAS_VISIVEIS\.map/);
+      expect(source, `${file} deixou de ler a lista do registro`).toMatch(/VISIBLE_LANGUAGES\.map/);
     }
   });
 

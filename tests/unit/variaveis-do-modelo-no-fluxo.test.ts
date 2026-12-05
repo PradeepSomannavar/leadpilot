@@ -5,7 +5,7 @@ import {
   resolveTemplateVariables,
   type VariableData,
 } from "@/lib/channels/meta/variaveis-do-fluxo";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "@/lib/followup/engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "@/lib/followup/engine";
 import { actionConfigSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 
@@ -199,7 +199,7 @@ describe("3. The engine takes the map from the node to the shipping order", () =
     const enqueueJob = vi.fn(async (req: unknown) => {});
     const deps = { db, clock: () => NOW, enqueueJob } as unknown as TickDeps;
 
-    await avancarEnrollmentAtivo(deps, enrollment);
+    await advanceActiveEnrollment(deps, enrollment);
 
     expect(enqueueJob).toHaveBeenCalledTimes(1);
     const order = enqueueJob.mock.calls[0]![0] as { payload: Record<string, unknown> };

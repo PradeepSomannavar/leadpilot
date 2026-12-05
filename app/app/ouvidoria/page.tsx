@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-manifestacoes";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
 import { statusPedido } from "@/lib/ouvidoria/tela";
 import { ouvidoriaLigada } from "@/lib/schemas/settings";
@@ -27,7 +27,7 @@ export default async function OuvidoriaPage({
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }
 
-  const t = (texto: string) => traduzir(texto, acesso.user.idioma);
+  const t = (texto: string) => translate(texto, acesso.user.idioma);
   const parametros = await searchParams;
   const status = statusPedido(parametros.status);
 

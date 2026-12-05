@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
-import type { Recurso } from "@/lib/inbox/recursos";
+import type { Feature } from "@/lib/inbox/recursos";
 import type { GrupoDeRespostas } from "@/lib/templates/grupos";
 
 const GROUPS: GrupoDeRespostas[] = [
@@ -19,7 +19,7 @@ const RESOURCES = [
   { id: "r3", title: "Pós-venda", body: "Qualquer coisa, estamos aqui.", grupo_id: "g-fechamento" },
 
   { id: "r4", title: "Resposta avulsa", body: "Só um instante.", grupo_id: null },
-] as unknown as Recurso[];
+] as unknown as Feature[];
 
 function bar(groups: GrupoDeRespostas[] | null = GROUPS) {
   const choose = vi.fn();
@@ -95,7 +95,7 @@ describe("#3875 — group is a popup trigger, not a button dump", () => {
     const panel = await screen.findByRole("dialog");
     await user.click(within(panel).getByRole("button", { name: "Hours" }));
     expect(choose).toHaveBeenCalledTimes(1);
-    expect((choose.mock.calls[0]![0] as Recurso).id).toBe("r2");
+    expect((choose.mock.calls[0]![0] as Feature).id).toBe("r2");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -128,7 +128,7 @@ describe("#3875 — what couldn't get worse", () => {
     const { escolher: choose } = bar();
     await user.click(within(elementOfBar()).getByRole("button", { name: "Resposta avulsa" }));
     expect(choose).toHaveBeenCalledTimes(1);
-    expect((choose.mock.calls[0]![0] as Recurso).id).toBe("r4");
+    expect((choose.mock.calls[0]![0] as Feature).id).toBe("r4");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

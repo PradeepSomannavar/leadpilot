@@ -2,13 +2,13 @@ import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  CATALOGO_DA_INSTALACAO,
-  type ChaveDaInstalacao,
-  type GrupoDaInstalacao,
+  INSTALLATION_CATALOG,
+  type InstallationKey,
+  type InstallationGroup,
 } from "@/lib/instalacao/catalogo";
-import { estadoParaTela, type EstadoParaTela } from "@/lib/instalacao/config";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { screenState, type ScreenState } from "@/lib/instalacao/config";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { PainelDeConfiguracao } from "./_form";
 
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 /** Group order reflects how urgently the installation needs attention, not alphabetical order. */
 const GROUP_ORDER: readonly {
-  grupo: GrupoDaInstalacao;
+  grupo: InstallationGroup;
   titulo: string;
   resumo: string;
   ponteiro?: { href: string; texto: string };
@@ -57,24 +57,24 @@ const GROUP_ORDER: readonly {
 ];
 
 export interface LinhaDaTela {
-  readonly definicao: ChaveDaInstalacao;
-  readonly estado: EstadoParaTela;
+  readonly definicao: InstallationKey;
+  readonly estado: ScreenState;
 }
 
 export default async function Page() {
   const user = await loadAuthUser();
   // Local gate intentionally duplicates the `(protected)` layout:
   if (!user?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(user.locale);
+  const idioma = normalizeLanguage(user.locale);
 
   // One database read per key, in parallel. Intentionally uncached — see the
   // header of `lib/instalacao/config.ts`:
-  const forThisScreen = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
+  const forThisScreen = INSTALLATION_CATALOG.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
   const rows: LinhaDaTela[] = await Promise.all(
     forThisScreen.map(async (definition) => ({
       definicao: definition,
-      estado: await estadoParaTela(definition.chave, definition.natureza === "segredo"),
+      estado: await screenState(definition.chave, definition.natureza === "segredo"),
     })),
   );
 
@@ -87,10 +87,10 @@ export default async function Page() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Installation configuration", idioma)}
+          {translate("Installation configuration", idioma)}
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
-          {traduzir(
+          {translate(
             "What this server needs to know to work. What can be changed here, you change and it takes effect right away — without touching the server.",
             idioma,
           )}

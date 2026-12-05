@@ -2,14 +2,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { CustomFieldDef } from "@/lib/schemas/settings";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { opcoesDoCampo, validarValorPesquisavel, valorCanonico } from "@/lib/leads/campos-pesquisaveis";
-import { validaPadraoDoCampo } from "@/lib/leads/padrao-do-campo";
-import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { fieldOptions, validateSearchableValue, canonicalValue } from "@/lib/leads/campos-pesquisaveis";
+import { validateFieldPattern } from "@/lib/leads/padrao-do-campo";
+import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { pipelineSettings } from "@/lib/leads/campos-exigidos";
 
 
-export interface CampoLidoNoDocumento {
+export interface FieldExtractedFromDocument {
 
   campo: string;
 
@@ -18,7 +18,7 @@ export interface CampoLidoNoDocumento {
   trecho?: string | null;
 }
 
-export type MotivoSemPropostaDeCampo =
+export type NoFieldProposalReason =
 
   | "negocio_nao_encontrado"
 
@@ -42,14 +42,14 @@ export type MotivoSemPropostaDeCampo =
 
   | "ja_existe_proposta";
 
-export interface RecusaDeCampoLido {
+export interface ExtractedFieldRejection {
   campo: string;
-  motivo: MotivoSemPropostaDeCampo;
+  motivo: NoFieldProposalReason;
 }
 
-export type ResultadoDaPropostaDeCampo =
+export type FieldProposalResult =
   | { criada: true; id: string; campo: string; valorProposto: unknown; valorAnterior: unknown }
-  | { criada: false; motivo: MotivoSemPropostaDeCampo };
+  | { criada: false; motivo: NoFieldProposalReason };
 
 
 const DEADLINE_DEFAULT_DAYS = 7;
@@ -60,10 +60,10 @@ const MAX_VALUE = 2000;
 
 
 
-export function valorDoTipoAceitavel(
+export function isValueTypeAcceptable(
   field: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple" | "padrao">,
   valueRaw: string,
-): { ok: true; valor: unknown } | { ok: false; motivo: MotivoSemPropostaDeCampo } {
+): { ok: true; valor: unknown } | { ok: false; motivo: NoFieldProposalReason } {
   const text = valueRaw.trim();
   if (text === "" || text.length > MAX_VALUE) return { ok: false, motivo: "valor_invalido" };
 
@@ -77,7 +77,7 @@ export function valorDoTipoAceitavel(
     if (type === "searchable_select") {
 
 
-      const r = validarValorPesquisavel(field, field.multiple === true ? items : items[0]);
+      const r = validateSearchableValue(field, field.multiple === true ? items : items[0]);
       return r.ok ? { ok: true, valor: r.valor } : { ok: false, motivo: "fora_da_lista" };
     }
     if (!field.options || field.options.length === 0) {
@@ -85,10 +85,10 @@ export function valorDoTipoAceitavel(
 
       return { ok: false, motivo: "fora_da_lista" };
     }
-    const options = opcoesDoCampo(field);
+    const options = fieldOptions(field);
     const canonicalItems: string[] = [];
     for (const item of items) {
-      const canonical = valorCanonico(options, item);
+      const canonical = canonicalValue(options, item);
       if (canonical === null) return { ok: false, motivo: "fora_da_lista" };
       if (!canonicalItems.includes(canonical)) canonicalItems.push(canonical);
     }
@@ -167,21 +167,21 @@ function splitItems(text: string, type: CustomFieldDef["type"]): string[] {
 }
 
 
-export function confereCampoLido(
+export function checkExtractedField(
   field: CustomFieldDef,
   valueRaw: string | number,
-  check = testaComPrazo,
-): { ok: true; valor: unknown } | { ok: false; motivo: MotivoSemPropostaDeCampo } {
+  check = testWithTimeout,
+): { ok: true; valor: unknown } | { ok: false; motivo: NoFieldProposalReason } {
 
 
-  const shape: ReturnType<typeof valorDoTipoAceitavel> =
+  const shape: ReturnType<typeof isValueTypeAcceptable> =
     typeof valueRaw === "number" && (field.type === "number" || field.type === "currency")
       ? Number.isFinite(valueRaw)
         ? { ok: true, valor: valueRaw }
         : { ok: false, motivo: "valor_invalido" }
-      : valorDoTipoAceitavel(field, String(valueRaw));
+      : isValueTypeAcceptable(field, String(valueRaw));
   if (!shape.ok) return shape;
-  const verdict = validaPadraoDoCampo(field, shape.valor, check);
+  const verdict = validateFieldPattern(field, shape.valor, check);
   if (!verdict.ok) return { ok: false, motivo: verdict.motivo };
   return shape;
 }
@@ -201,11 +201,11 @@ function sameValue(current: unknown, proposed: unknown): boolean {
 
 
 
-export interface DadosDaPropostaDeCampos {
+export interface FieldProposalData {
   organizationId: string;
   leadId: string;
 
-  campos: readonly CampoLidoNoDocumento[];
+  campos: readonly FieldExtractedFromDocument[];
 
   attachmentId?: string | null;
 
@@ -216,11 +216,11 @@ export interface DadosDaPropostaDeCampos {
   diasDePrazo?: number;
 }
 
-export interface ResultadoDoLoteDeCampos {
+export interface FieldBatchResult {
 
   criadas: Array<{ id: string; campo: string; valorProposto: unknown; valorAnterior: unknown }>;
 
-  recusadas: RecusaDeCampoLido[];
+  recusadas: ExtractedFieldRejection[];
 }
 
 interface PipelineDefinitions {
@@ -231,11 +231,11 @@ interface PipelineDefinitions {
 }
 
 
-export async function proporCamposDoNegocio(
+export async function proposeDealFields(
   db: SupabaseClient,
-  data: DadosDaPropostaDeCampos,
-): Promise<ResultadoDoLoteDeCampos> {
-  const r: ResultadoDoLoteDeCampos = { criadas: [], recusadas: [] };
+  data: FieldProposalData,
+): Promise<FieldBatchResult> {
+  const r: FieldBatchResult = { criadas: [], recusadas: [] };
   if (data.campos.length === 0) return r;
 
   const { data: lead, error: errorLead } = await db
@@ -254,7 +254,7 @@ export async function proporCamposDoNegocio(
     return r;
   }
 
-  const settings = await settingsDoFunil(db, (lead as { pipeline_id?: string | null }).pipeline_id);
+  const settings = await pipelineSettings(db, (lead as { pipeline_id?: string | null }).pipeline_id);
   if (settings === null) {
 
 
@@ -290,7 +290,7 @@ export async function proporCamposDoNegocio(
       continue;
     }
 
-    const verdict = confereCampoLido(def, read.valor);
+    const verdict = checkExtractedField(def, read.valor);
     if (!verdict.ok) {
       r.recusadas.push({ campo: key, motivo: verdict.motivo });
       continue;
@@ -333,7 +333,7 @@ export async function proporCamposDoNegocio(
 
 
     if (error && (error as { code?: string }).code === "23505") {
-      const released = await encerraVencidaDoCampo(db, data, key, new Date());
+      const released = await closeExpiredFieldProposal(db, data, key, new Date());
       if (released) ({ data: created, error } = await createProposal());
     }
 
@@ -363,18 +363,18 @@ export async function proporCamposDoNegocio(
 
 
 function definitionsOfPipeline(settings: unknown): PipelineDefinitions {
-  const all = camposDoFunil(
+  const all = pipelineFields(
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : null,
   );
-  return { todos: all, doNegocio: camposPorEscopo(all, "negocio") };
+  return { todos: all, doNegocio: fieldsByScope(all, "negocio") };
 }
 
 
 
 
-export function propostaVencida(
+export function expiredProposal(
   proposal: { expires_at?: string | null },
   now: Date = new Date(),
 ): boolean {
@@ -387,9 +387,9 @@ export function propostaVencida(
 }
 
 
-export async function encerraVencidaDoCampo(
+export async function closeExpiredFieldProposal(
   db: SupabaseClient,
-  data: Pick<DadosDaPropostaDeCampos, "organizationId" | "leadId">,
+  data: Pick<FieldProposalData, "organizationId" | "leadId">,
   field: string,
   now: Date,
 ): Promise<boolean> {
@@ -404,7 +404,7 @@ export async function encerraVencidaDoCampo(
 
   if (error || !live) return false;
   const row = live as { id: string; expires_at?: string | null; status?: string };
-  if (row.status !== "pending" || !propostaVencida(row, now)) return false;
+  if (row.status !== "pending" || !expiredProposal(row, now)) return false;
 
   const { data: closed } = await db
     .from("lead_field_proposals")
@@ -417,16 +417,16 @@ export async function encerraVencidaDoCampo(
   return Boolean(closed);
 }
 
-export interface ResultadoDoVencimentoDeCampos {
+export interface FieldExpirationResult {
   vencidas: number;
 }
 
 
-export async function vencePropostasDeCampo(
+export async function expireFieldProposals(
   db: SupabaseClient,
   organizationId: string,
   now: Date,
-): Promise<ResultadoDoVencimentoDeCampos> {
+): Promise<FieldExpirationResult> {
   const { data, error } = await db
     .from("lead_field_proposals")
     .select("id")

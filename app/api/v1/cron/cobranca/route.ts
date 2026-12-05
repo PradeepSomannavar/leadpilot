@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { billingRound } from "@/lib/cobranca/rodada";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -17,7 +17,7 @@ async function handle(req: NextRequest) {
   const requestId = randomUUID();
   if (!authorizeCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return ok({ pulado: "modulo_desligado" }, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return ok({ pulado: "modulo_desligado" }, { requestId });
 
   const summary = await billingRound(admin);
   const effect = summary.relidas + summary.avisos + summary.suspensas + summary.reativadas + summary.canceladas + summary.avisosDeIa;

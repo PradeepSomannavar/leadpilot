@@ -1,18 +1,18 @@
 import type { ExtensionConfiguration } from "./manifest";
-import type { PaletaDeTema } from "./tema";
+import type { ThemePalette } from "./tema";
 
 
-export type EdicaoDoCartao = {
+export type CardEdit = {
   density: ExtensionConfiguration["density"];
   show_description: boolean;
 
-  theme?: { escolha: PaletaDeTema | null };
+  theme?: { escolha: ThemePalette | null };
 };
 
-export function configuracaoAoSalvar(
+export function settingsOnSave(
   configurationRecorded: ExtensionConfiguration,
-  edit: EdicaoDoCartao,
-  paletteOffered: PaletaDeTema | null,
+  edit: CardEdit,
+  paletteOffered: ThemePalette | null,
 ): ExtensionConfiguration {
 
   const configuration: ExtensionConfiguration = {

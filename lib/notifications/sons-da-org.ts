@@ -1,5 +1,5 @@
 /** Os SONS dos avisos da Central, escolhidos pela organização. */
-import { ehAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
+import { isStageNotice } from "@/lib/leads/aviso-de-etapa";
 
 import type { SoundId } from "./sounds";
 
@@ -42,7 +42,7 @@ export function somDoAviso(notice: { kind: string; ref_kind: string | null; titl
 
 
   if (notice.kind === "proposta_pronta_para_revisao") return "pessoa";
-  if (ehAvisoDeEtapa(notice)) return "venda";
+  if (isStageNotice(notice)) return "venda";
 
 
   if (notice.kind === "other" && notice.ref_kind === "ai_provider_credential") return "pessoa";

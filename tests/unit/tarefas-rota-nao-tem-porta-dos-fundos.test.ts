@@ -5,14 +5,14 @@ import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
-import { portaDaAplicacao, type Db } from "@/lib/db";
+import { applicationPort, type Db } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
-  portaDaAplicacao: vi.fn(),
+  applicationPort: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
@@ -89,7 +89,7 @@ function doSupabase(responses: Answer[]) {
       return null;
     },
   };
-  vi.mocked(portaDaAplicacao).mockReturnValue(port);
+  vi.mocked(applicationPort).mockReturnValue(port);
 
   const activities = () =>
     queries.filter((c) => c.sql.includes("insert into crm_lead_activities"));

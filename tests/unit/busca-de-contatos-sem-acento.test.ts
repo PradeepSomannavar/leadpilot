@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -97,7 +97,7 @@ function conditions(filter: string): Array<{ coluna: string; operador: Operador;
 }
 
 function home(condition: { coluna: string; padrao: string }, value: string): boolean {
-  const ofDatabase = condition.coluna.startsWith("busca_sem_acento") ? termoSemAcento(value) : value;
+  const ofDatabase = condition.coluna.startsWith("busca_sem_acento") ? termWithoutAccents(value) : value;
   return padraoHome(condition.padrao, ofDatabase);
 }
 

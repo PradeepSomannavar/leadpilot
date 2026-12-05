@@ -9,7 +9,7 @@ import { AnuncioDoContato, type AnuncioDeOrigem, type AnuncioMaisRecente } from 
 import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
 import type { PersonalizacaoProspeccao } from "@/lib/prospecting/personalizar";
-import type { SituacaoDaRecusaDeOfertas } from "@/lib/lgpd/sem-interesse";
+import type { OfferRejectionStatus } from "@/lib/lgpd/sem-interesse";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
@@ -31,9 +31,9 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { activityLabel, actorLabel, actorShape } from "@/lib/leads/activity-vocabulary";
-import { soChavesAlteradas } from "@/lib/leads/custom-fields-so-diff";
-import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
-import { lerCampoDeMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
+import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
+import { readCurrencyField, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import { MOEDA_PADRAO, formatValorDoNegocio, simboloDaMoeda } from "@/lib/money";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { ContactTagsEditor } from "./ContactTagsEditor";
@@ -42,9 +42,9 @@ import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
 import { FollowupDoContato } from "./FollowupDoContato";
 import { DialogoDosModulos } from "./DialogoDosModulos";
 import {
-  modulosPadrao,
-  type IdModuloDaLateral,
-  type ModuloDaLateral,
+  defaultModules,
+  type SidebarModuleId,
+  type SidebarModule,
 } from "@/lib/inbox/modulos-da-lateral";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
@@ -59,13 +59,13 @@ import { NEW_MESSAGE_NEXT_STEP } from "@/lib/atendimento/proximo-passo-padrao";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { AtalhosDoNegocio } from "@/components/kanban/AtalhosDoCard";
-import type { AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
+import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
 
 interface Props {
   conversation: ConversationWithContact | null;
   recolhido?: boolean;
   onAlternarRecolhido?: () => void;
-  modulosIniciais?: ModuloDaLateral[];
+  modulosIniciais?: SidebarModule[];
 }
 
 interface LeadRow {
@@ -87,7 +87,7 @@ interface LeadRow {
   stage_id?: string;
   etapas_do_funil?: Array<{ id: string; name: string; is_won: boolean; is_lost: boolean }>;
   motivos_de_perda?: string[];
-  atalhos?: AtalhoDoCard[];
+  atalhos?: CardShortcut[];
 }
 
 interface OrderRow {
@@ -331,7 +331,7 @@ function InboxLeadEditor({
   const active = leads.find((l) => l.id === selectedId) ?? leads[0]!;
   const status = (l: LeadRow) => t(STATUS_OF_LEAD[l.status] ?? l.status);
   const recurringOfDeal = (l: LeadRow) =>
-    rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
+    recurrenceLabel(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       sufixo: t("/month"),
     });
 
@@ -434,17 +434,17 @@ function ValueOfDeal({
   const t = useT();
   const edit = useEditLead(lead.pipeline_id);
   const [textLocal, setTextLocal] = useState(() =>
-    lead.value_cents == null ? "" : valorDoCampoDeMoeda(lead.value_cents / 100, currencyLocal),
+    lead.value_cents == null ? "" : currencyFieldValue(lead.value_cents / 100, currencyLocal),
   );
   const [errorLocal2, setError] = useState<string | null>(null);
-  const understood = textLocal.trim() === "" ? null : lerCampoDeMoeda(textLocal, currencyLocal);
+  const understood = textLocal.trim() === "" ? null : readCurrencyField(textLocal, currencyLocal);
 
   async function saveLocal() {
     if (textLocal.trim() === "") {
       setError(t("Enter the value."));
       return;
     }
-    const cents = lerCampoDeMoeda(textLocal, currencyLocal);
+    const cents = readCurrencyField(textLocal, currencyLocal);
     if (cents === null) {
       setError(t("Invalid value"));
       return;
@@ -452,7 +452,7 @@ function ValueOfDeal({
     setError(null);
     try {
       await edit.mutateAsync({ leadId: lead.id, patch: { value_cents: cents } });
-      setTextLocal(valorDoCampoDeMoeda(cents / 100, currencyLocal));
+      setTextLocal(currencyFieldValue(cents / 100, currencyLocal));
       toast.success(t("Value updated."));
       onSavedLocal();
     } catch {
@@ -629,7 +629,7 @@ function FieldsOfPipeline({
   }
 
   async function saveLocal2() {
-    const payload = soChavesAlteradas(fieldsLoaded, customFields);
+    const payload = onlyChangedKeys(fieldsLoaded, customFields);
     try {
       await edit.mutateAsync({ leadId, patch: { custom_fields: payload } });
       setFieldsLoaded({ ...customFields });
@@ -729,14 +729,14 @@ export function CRMSidePanel({
   const [facts, setFacts] = useState<Array<{ id: string; headline: string; body: string }>>([]);
   const [history, setHistory] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
   const [ads, setAds] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
-  const [rejectionOfOffers, setRejectionOfOffers] = useState<SituacaoDaRecusaDeOfertas | undefined>(undefined);
+  const [rejectionOfOffers, setRejectionOfOffers] = useState<OfferRejectionStatus | undefined>(undefined);
   const [summaryContactId, setSummaryContactId] = useState<string | null>(null);
   const [errorLocal3, setErrorLocal] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const idsOfDealSeenItems = useRef<Set<string>>(new Set());
   const searchNewDeal = useRef(false);
 
-  const [modules, setModules] = useState<ModuloDaLateral[]>(() => modulesInitials ?? modulosPadrao());
+  const [modules, setModules] = useState<SidebarModule[]>(() => modulesInitials ?? defaultModules());
 
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [leadDialogOpen, setLeadDialogOpen] = useState(false);
@@ -783,7 +783,7 @@ export function CRMSidePanel({
             historico?: Array<{ id: string; desfecho: string; fechada_em: string }>;
             anuncio_de_origem?: AnuncioDeOrigem | null;
             anuncio_mais_recente?: AnuncioMaisRecente | null;
-            recusa_de_ofertas?: SituacaoDaRecusaDeOfertas;
+            recusa_de_ofertas?: OfferRejectionStatus;
           };
         }>(`/api/v1/contacts/${contactId}/crm-summary`);
         if (cancelled) return;
@@ -868,7 +868,7 @@ export function CRMSidePanel({
     );
   }
 
-  const content: Record<IdModuloDaLateral, ReactNode> = {
+  const content: Record<SidebarModuleId, ReactNode> = {
     contato: (
       <section data-testid="inbox-contato">
         <h3 className="text-xs font-semibold text-text">

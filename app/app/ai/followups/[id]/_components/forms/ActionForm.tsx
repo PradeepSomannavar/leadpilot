@@ -17,10 +17,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
 import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
-import { actionConfigSchema, MAX_VARIACOES_DO_PASSO } from "@/lib/followup/graph-schema";
-import type { VariavelDoModelo } from "@/lib/followup/modelos-aprovados";
-import { MODOS_DA_ACAO, opcoes, type ModoDaAcao } from "@/lib/followup/vocabulario";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
+import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
+import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulario";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { eCuringa, variavelDoCatalogo, variaveisDe } from "@/lib/variaveis/catalogo";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
@@ -163,7 +163,7 @@ function VariableMap({
   valor: value,
   onChange,
 }: {
-  variaveis: VariavelDoModelo[];
+  variaveis: TemplateVariable[];
   valor: TemplateVariables;
   onChange: (next: TemplateVariables) => void;
 }) {
@@ -172,7 +172,7 @@ function VariableMap({
 // Deal fields only: sending reads `crm_leads.custom_fields`, while contact
 // fields live in `contacts.custom_fields` — selecting one would skip the …
   const fields = (pipelines.data?.data ?? []).flatMap((p) =>
-    camposPorEscopo(camposDoFunil(p.settings), "negocio"),
+    fieldsByScope(pipelineFields(p.settings), "negocio"),
   );
   const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
   const missing = variables.filter((v) => !value[v.chave]);
@@ -305,7 +305,7 @@ export function ActionForm({
   const [error, setError] = useState<string | null>(null);
 
   const commit = (next: {
-    mode: ModoDaAcao;
+    mode: ActionMode;
     body: string;
     variacoes: string[];
     mediaUrl: string;
@@ -362,7 +362,7 @@ export function ActionForm({
         <Select
           value={mode}
           onValueChange={(v) => {
-            const next = v as ModoDaAcao;
+            const next = v as ActionMode;
             setMode(next);
             commit({ mode: next, ...fields });
           }}
@@ -371,7 +371,7 @@ export function ActionForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DA_ACAO).map(({ valor: value, rotulo: label }) => (
+            {options(ACTION_MODES).map(({ valor: value, rotulo: label }) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>
@@ -457,7 +457,7 @@ export function ActionForm({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={variacoes.length >= MAX_VARIACOES_DO_PASSO}
+              disabled={variacoes.length >= MAX_STEP_VARIATIONS}
               onClick={() => setVariacoes([...variacoes, ""])}
             >
               <Plus size={14} aria-hidden className="mr-1" /> {t("Wording")}

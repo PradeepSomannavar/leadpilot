@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const inputSchema = z.object({
@@ -98,7 +98,7 @@ export async function decideRegistrationRequest(
     resourceId: request.id,
     actingAsPlatformAdmin: true,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

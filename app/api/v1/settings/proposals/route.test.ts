@@ -5,14 +5,14 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -115,13 +115,13 @@ describe("PATCH /api/v1/settings/proposals", () => {
 
 describe("Proposals module disabled for the INSTALLATION (doc 79)", () => {
   it("⭐ GET and PATCH: 404 — no company sees or enables it, and nothing is saved", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     const testWorld = setUpTestWorld({ enabled: false, default_valid_days: 15, default_conditions: null });
     expect((await testWorld.GET()).status).toBe(404);
     const res = await testWorld.PATCH({ enabled: true, default_valid_days: 15, default_conditions: null });
     expect(res.status).toBe(404);
     expect(testWorld.gravado).toBeNull();
-    expect(moduloLigado).toHaveBeenCalledWith(expect.anything(), "propostas");
-    vi.mocked(moduloLigado).mockResolvedValue(true);
+    expect(isModuleEnabled).toHaveBeenCalledWith(expect.anything(), "propostas");
+    vi.mocked(isModuleEnabled).mockResolvedValue(true);
   });
 });

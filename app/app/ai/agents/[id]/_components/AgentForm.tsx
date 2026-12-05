@@ -77,7 +77,7 @@ import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow, Provider } from "@/hooks/ai/useCredentials";
 import { credentialStatus } from "@/hooks/ai/useCredentials";
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
-import { callbacksHabilitados } from "@/lib/followup/callback-policy";
+import { callbacksEnabled } from "@/lib/followup/callback-policy";
 import {
   EscolhaQuandoHaCompromisso,
   readSendChoice,
@@ -296,7 +296,7 @@ export function buildState(args: {
       ? {
           ...DEFAULT_FOLLOWUP,
           ...version.followup,
-          callback_enabled: callbacksHabilitados(version.followup),
+          callback_enabled: callbacksEnabled(version.followup),
         }
       : DEFAULT_FOLLOWUP,
     voz_enabled: version?.voz_enabled ?? false,

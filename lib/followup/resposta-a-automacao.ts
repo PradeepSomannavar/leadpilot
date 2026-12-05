@@ -2,10 +2,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export const JANELA_DA_RESPOSTA_A_AUTOMACAO_MS = 48 * 3_600_000;
+export const AUTOMATION_REPLY_WINDOW_MS = 48 * 3_600_000;
 
 
-export interface CandidatoDoSilencio {
+export interface SilenceCandidate {
   contactId: string;
   conversationId: string;
 
@@ -39,10 +39,10 @@ function inboundHasContent(row: { type: string | null; body: string | null }): b
 }
 
 
-export async function contatosQueSoResponderamAAutomacao(
+export async function contactsWhoOnlyRepliedToAutomation(
   admin: SupabaseClient,
   orgId: string,
-  candidates: CandidatoDoSilencio[],
+  candidates: SilenceCandidate[],
 ): Promise<Set<string>> {
   const byConversation = new Map<string, ConversationFact>();
   for (const candidate of candidates) {
@@ -67,7 +67,7 @@ export async function contatosQueSoResponderamAAutomacao(
 
   const excluded = new Set<string>();
   for (const [bucketLocal, conversations] of buckets) {
-    const sinceIso = new Date(bucketLocal * DAY_MS - JANELA_DA_RESPOSTA_A_AUTOMACAO_MS).toISOString();
+    const sinceIso = new Date(bucketLocal * DAY_MS - AUTOMATION_REPLY_WINDOW_MS).toISOString();
     const untilIso = new Date(bucketLocal * DAY_MS + DAY_MS).toISOString();
     for (let i = 0; i < conversations.length; i += BATCH_OF_CONVERSATIONS) {
       const batch = conversations.slice(i, i + BATCH_OF_CONVERSATIONS);
@@ -112,7 +112,7 @@ export async function contatosQueSoResponderamAAutomacao(
   for (const [conversationId, factLocal2] of byConversation) {
     if (factLocal2.ultimoOutboundMs === undefined) continue;
     if (factLocal2.ultimoOutboundVia !== "automation") continue;
-    if (factLocal2.inboundMs - factLocal2.ultimoOutboundMs > JANELA_DA_RESPOSTA_A_AUTOMACAO_MS) continue;
+    if (factLocal2.inboundMs - factLocal2.ultimoOutboundMs > AUTOMATION_REPLY_WINDOW_MS) continue;
     candidatesToCut.set(conversationId, factLocal2);
   }
 
@@ -128,7 +128,7 @@ export async function contatosQueSoResponderamAAutomacao(
     }
 
     for (const [bucketLocal3, conversationsLocal] of bucketsOfContent) {
-      const sinceIsoLocal = new Date(bucketLocal3 * DAY_MS - JANELA_DA_RESPOSTA_A_AUTOMACAO_MS).toISOString();
+      const sinceIsoLocal = new Date(bucketLocal3 * DAY_MS - AUTOMATION_REPLY_WINDOW_MS).toISOString();
       const untilIsoLocal = new Date(bucketLocal3 * DAY_MS + DAY_MS).toISOString();
       for (let i = 0; i < conversationsLocal.length; i += BATCH_OF_CONVERSATIONS) {
         const batchLocal = conversationsLocal.slice(i, i + BATCH_OF_CONVERSATIONS);

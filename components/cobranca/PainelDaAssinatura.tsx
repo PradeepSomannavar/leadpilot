@@ -2,12 +2,12 @@ import { Card } from "@/components/ui/card";
 import type { DashboardData } from "@/lib/cobranca/painel";
 import { dateFormatter } from "@/lib/cobranca/fuso";
 import { STATE_LABEL } from "@/lib/cobranca/rotulos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { formatCents } from "@/lib/money";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export function PainelDaAssinatura({ dados: dataLocal, idioma: language }: { dados: DashboardData; idioma: Idioma }) {
-  const t = (text: string) => traduzir(text, language);
+  const t = (text: string) => translate(text, language);
   const data = dateFormatter(language, dataLocal.fuso, { dateStyle: "short" });
   const usd = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
   const ofLimit = (usedItems: string, limit: string | null) =>

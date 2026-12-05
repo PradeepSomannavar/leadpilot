@@ -8,10 +8,10 @@ import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
-import { ehRecusaSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { isNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 import {
@@ -25,8 +25,8 @@ import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 import type { Contact } from "@/lib/types/contacts";
 import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversa-ao-criar";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { listaLegivel } from "@/lib/leads/activity-vocabulary";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { readableList } from "@/lib/leads/activity-vocabulary";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { assignSignupConversationToCreator } from "@/lib/contacts/conversa-do-criador";
 import type {
   ContactCreate,
@@ -35,20 +35,20 @@ import type {
   ContactListQueryParams,
 } from "@/lib/schemas";
 import { contactListQuerySchema } from "@/lib/schemas";
-import { arrayDeUmValorParaOr } from "@/lib/inbox/marcador-da-conversa";
+import { singleValueArrayForOr } from "@/lib/inbox/marcador-da-conversa";
 import {
-  buscaValeConsulta,
-  normalizarTermoDeBusca,
-  termoSeguroParaOr,
-  termoSemAcento,
+  isSearchWorthQuerying,
+  normalizeSearchTerm,
+  termSafeForOr,
+  termWithoutAccents,
 } from "@/lib/inbox/termo-de-busca";
 import {
-  camposQueMudaram,
+  fieldsThatChanged,
   defsDoPadraoDaOrg,
-  erroDePadrao,
-  recusasDePadrao,
+  patternError,
+  patternRejections,
 } from "@/lib/leads/padrao-do-campo";
-import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
 
 type SB = SupabaseClient;
 
@@ -150,7 +150,7 @@ export async function listContactsHandler(
   // `?search=a` built `name.ilike.%a%` and returned the ENTIRE LIST.
   // Returning the full list for a search is noise that LOOKS like an answer.
   const searchText = q.search ? q.search.replace(/[()]/g, " ") : undefined;
-  if (searchText !== undefined && !buscaValeConsulta(searchText)) {
+  if (searchText !== undefined && !isSearchWorthQuerying(searchText)) {
     return { contacts: [], cursor: null, has_more: false };
   }
 
@@ -192,7 +192,7 @@ export async function listContactsHandler(
   if (q.search && searchText !== undefined) {
     // This used to use `name.imatch.*…*`, `display_name.imatch.*…*`, and
     // `address_book_name.imatch.*…*`.
-    const s = termoSemAcento(termoSeguroParaOr(normalizarTermoDeBusca(searchText)));
+    const s = termWithoutAccents(termSafeForOr(normalizeSearchTerm(searchText)));
 
     // The NAME column depends on `onlyContact`: `busca_sem_acento` also includes
     // the phone's address book name (#2439), which is TEAM-ONLY.
@@ -246,7 +246,7 @@ export async function listContactsHandler(
   // operator, following the Inbox rules (`lib/inbox/marcador-da-conversa.ts`), with …
   if (q.tag && q.tag.length > 1 && q.modo === "ou") {
     query = query.or(
-      q.tag.map((marcador) => `tags.ov.${arrayDeUmValorParaOr(marcador)}`).join(","),
+      q.tag.map((marcador) => `tags.ov.${singleValueArrayForOr(marcador)}`).join(","),
     );
   } else if (q.tag) {
     query = query.contains("tags", q.tag);
@@ -269,7 +269,7 @@ export async function listContactsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     const op = asc ? "gt" : "lt";
@@ -391,7 +391,7 @@ export async function getContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   const contact = mapContactResponse(data as ContactRow);
@@ -483,7 +483,7 @@ async function uniqueConflictError(
           "contact_exists",
           { contact_id: existingContact.id },
           ctx.requestId,
-          traduzir("A contact with this CPF already exists.", language),
+          translate("A contact with this CPF already exists.", language),
         );
       }
     }
@@ -498,7 +498,7 @@ async function uniqueConflictError(
           "contact_exists",
           { contact_id: existingContact.id },
           ctx.requestId,
-          traduzir("A contact with this email already exists.", language),
+          translate("A contact with this email already exists.", language),
         );
       }
     }
@@ -516,7 +516,7 @@ async function uniqueConflictError(
         "contact_exists",
         { contact_id: existingContact.id },
         ctx.requestId,
-        traduzir("A contact with this phone number already exists.", language),
+        translate("A contact with this phone number already exists.", language),
       );
     }
   }
@@ -551,8 +551,8 @@ export async function createContactHandler(
     // Scope `contato` (#2852): the contact record only receives CONTACT fields
     // and can write only those.
     const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
-    const rejections = recusasDePadrao(defs, input.custom_fields, testaComPrazo);
-    if (rejections.length > 0) throw erroDePadrao(rejections, ctx.requestId, ctx.idioma);
+    const rejections = patternRejections(defs, input.custom_fields, testWithTimeout);
+    if (rejections.length > 0) throw patternError(rejections, ctx.requestId, ctx.idioma);
   }
 
   const a = actorAuditPayload(ctx.actor);
@@ -603,7 +603,7 @@ export async function createContactHandler(
         "conflict",
         undefined,
         ctx.requestId,
-        traduzir("This deal already has a linked contact. Refresh the profile.", ctx.idioma ?? "en"),
+        translate("This deal already has a linked contact. Refresh the profile.", ctx.idioma ?? "en"),
       );
     if (insErr.code === "42501") throw new ApiError(403, "forbidden", undefined, ctx.requestId);
     // 409 when the value already belongs to an active contact in this organization (#3084).
@@ -674,11 +674,11 @@ export async function createContactHandler(
       sourceModule: "crm",
       sourceId: linkedLeadId,
       actor: ctx.actor,
-      reason: `Alterou ${listaLegivel(["contact_id"])}`,
+      reason: `Alterou ${readableList(["contact_id"])}`,
       payload: { fields: ["contact_id"] },
     });
     if (!activity.ok) {
-      await registraFalhaDeAtividade(supabase, {
+      await recordActivityFailure(supabase, {
         organizationId: ctx.organization_id,
         leadId: linkedLeadId,
         tipo: "lead_edited",
@@ -735,7 +735,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   if (existing.is_anonymized) {
@@ -744,21 +744,21 @@ export async function patchContactHandler(
       "lgpd_anonymization_irreversible",
       undefined,
       ctx.requestId,
-      traduzir("Anonymized contact — editing blocked (LGPD).", ctx.idioma ?? "en"),
+      translate("Anonymized contact — editing blocked (LGPD).", ctx.idioma ?? "en"),
     );
   }
 
   // Same rules and reads as creation (all pipelines, scope `contato`, since a
   // contact has no pipeline of its own), but now CHECK THE DIFF.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    const changedFields = camposQueMudaram(
+    const changedFields = fieldsThatChanged(
       input.custom_fields,
       (existing as { custom_fields?: unknown }).custom_fields,
     );
     if (Object.keys(changedFields).length > 0) {
       const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
-      const rejections = recusasDePadrao(defs, changedFields, testaComPrazo);
-      if (rejections.length > 0) throw erroDePadrao(rejections, ctx.requestId, ctx.idioma);
+      const rejections = patternRejections(defs, changedFields, testWithTimeout);
+      if (rejections.length > 0) throw patternError(rejections, ctx.requestId, ctx.idioma);
     }
   }
 
@@ -802,7 +802,7 @@ export async function patchContactHandler(
     // The "not interested" opt-out (decision D3) can only be undone through its own route:
     if (
       "marketing" in input.consent &&
-      ehRecusaSemInteresse(previous) &&
+      isNotInterestedRejection(previous) &&
       JSON.stringify(input.consent.marketing) !== JSON.stringify(previous.marketing)
     ) {
       throw new ApiError(
@@ -810,7 +810,7 @@ export async function patchContactHandler(
         "state_conflict",
         { campo: "consent.marketing" },
         ctx.requestId,
-        traduzir(
+        translate(
           "This contact said they are not interested. Only an administrator can undo this refusal, in the LGPD tab of the contact record.",
           ctx.idioma ?? "en",
         ),
@@ -830,7 +830,7 @@ export async function patchContactHandler(
       "invalid_request",
       undefined,
       ctx.requestId,
-      traduzir("No field to update.", ctx.idioma ?? "en"),
+      translate("No field to update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -852,7 +852,7 @@ export async function patchContactHandler(
         "primary_phone_has_extras",
         undefined,
         ctx.requestId,
-        traduzir("Make another number primary before removing this one.", ctx.idioma ?? "en"),
+        translate("Make another number primary before removing this one.", ctx.idioma ?? "en"),
       );
     }
   }
@@ -883,7 +883,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found after update.", ctx.idioma ?? "en"),
+      translate("Contact not found after update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -982,7 +982,7 @@ function throwOnDbError(
       "state_conflict",
       undefined,
       requestId,
-      traduzir("Couldn't delete: the contact still has linked records.", language),
+      translate("Couldn't delete: the contact still has linked records.", language),
     );
   }
   throw new ApiError(500, "internal_error", undefined, requestId, err.message);
@@ -1017,7 +1017,7 @@ async function requireExistingContact(supabase: SB, ctx: HandlerCtx, contactId: 
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 }
@@ -1095,7 +1095,7 @@ export async function deleteContactHandler(
       "state_conflict",
       { vinculos: links, por_tabela: countsByTable },
       ctx.requestId,
-      traduzir(
+      translate(
         "Couldn't delete: the contact still has linked records.",
         ctx.idioma ?? "en",
       ),
@@ -1142,7 +1142,7 @@ export async function deleteContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 

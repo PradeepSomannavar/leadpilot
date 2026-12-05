@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { readSpreadsheet } from "@/lib/catalogo/planilha";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 function read(quantity: string, idioma: "en" = "en") {
   const r = readSpreadsheet(`codigo;nome;preco;estoque\nP1;Produto;10;${quantity}\n`, (text) =>
-    traduzir(text, idioma),
+    translate(text, idioma),
   );
   if ("erro" in r) throw new Error(r.erro);
   return r;

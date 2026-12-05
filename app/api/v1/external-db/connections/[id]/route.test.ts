@@ -16,12 +16,12 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
-vi.mock("@/lib/external-db/guardas", () => ({ validarHostDeBanco: deps.host }));
-vi.mock("@/lib/external-db/conexao", () => ({ fecharPool: deps.pool }));
+vi.mock("@/lib/external-db/guardas", () => ({ validateDatabaseHost: deps.host }));
+vi.mock("@/lib/external-db/conexao", () => ({ closePool: deps.pool }));
 vi.mock("@/lib/external-db/credenciais", () => ({
-  cifrarSenha: () => ({ password_encrypted: "\\x01", password_iv: "\\x02", password_tag: "\\x03" }),
+  encryptPassword: () => ({ password_encrypted: "\\x01", password_iv: "\\x02", password_tag: "\\x03" }),
 }));
 
 import { PATCH } from "./route";

@@ -14,10 +14,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { aiClassifyConfigSchema } from "@/lib/followup/graph-schema";
 import {
-  ALVOS_DA_CLASSIFICACAO,
-  ESPERA_PELA_RESPOSTA,
-  opcoes,
-  type AlvoDaClassificacao,
+  CLASSIFICATION_TARGETS,
+  WAIT_FOR_RESPONSE,
+  options,
+  type ClassificationTarget,
 } from "@/lib/followup/vocabulario";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -38,7 +38,7 @@ export function ClassifyForm({
   const [hint, setHint] = useState(config.hint ?? "");
   const [error, setError] = useState<string | null>(null);
 
-  const commit = (next: { classesText: string; graceMin: number; target: AlvoDaClassificacao; hint: string }) => {
+  const commit = (next: { classesText: string; graceMin: number; target: ClassificationTarget; hint: string }) => {
     const classes = next.classesText
       .split(",")
       .map((c) => c.trim())
@@ -73,11 +73,11 @@ export function ClassifyForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="classify-grace">{t(ESPERA_PELA_RESPOSTA.rotulo)}</Label>
+        <Label htmlFor="classify-grace">{t(WAIT_FOR_RESPONSE.rotulo)}</Label>
         <Input
           id="classify-grace"
           type="number"
-          min={ESPERA_PELA_RESPOSTA.minimoMinutos}
+          min={WAIT_FOR_RESPONSE.minimoMinutos}
           value={graceMin}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -85,14 +85,14 @@ export function ClassifyForm({
             commit({ classesText, graceMin: v, target, hint });
           }}
         />
-        <p className="text-xs text-text-muted">{ESPERA_PELA_RESPOSTA.ajuda(t)}</p>
+        <p className="text-xs text-text-muted">{WAIT_FOR_RESPONSE.ajuda(t)}</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="classify-target">{t("What the AI will read")}</Label>
         <Select
           value={target}
           onValueChange={(v) => {
-            const next = v as AlvoDaClassificacao;
+            const next = v as ClassificationTarget;
             setTarget(next);
             commit({ classesText, graceMin, target: next, hint });
           }}
@@ -101,7 +101,7 @@ export function ClassifyForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(ALVOS_DA_CLASSIFICACAO).map(({ valor: value, rotulo: label }) => (
+            {options(CLASSIFICATION_TARGETS).map(({ valor: value, rotulo: label }) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>

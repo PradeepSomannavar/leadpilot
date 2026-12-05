@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
-import { assumirConversaComEfeitos } from "./assumir-conversa";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { takeOverConversationWithEffects } from "./assumir-conversa";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => undefined),
+  recordControlChange: vi.fn(async () => undefined),
 }));
 const entry = {
   organizationId: "org-a",
@@ -37,8 +37,8 @@ describe("claiming shares the canonical effects", () => {
       { data: [conversation], error: null },
       { data: [], error: null },
     ]);
-    expect((await assumirConversaComEfeitos(customer, entry)).conversation).toEqual(conversation);
-    expect((await assumirConversaComEfeitos(customer, entry)).conversation).toBeNull();
+    expect((await takeOverConversationWithEffects(customer, entry)).conversation).toEqual(conversation);
+    expect((await takeOverConversationWithEffects(customer, entry)).conversation).toBeNull();
 
 
     expect(rpc).toHaveBeenCalledWith("fn_conversation_assign", {
@@ -56,7 +56,7 @@ describe("claiming shares the canonical effects", () => {
         resourceId: "conversa-a",
       }),
     );
-    expect(registrarTrocaDeComando).toHaveBeenCalledExactlyOnceWith(
+    expect(recordControlChange).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         supabase: customer,
         organizationId: "org-a",
@@ -77,18 +77,18 @@ describe("claiming shares the canonical effects", () => {
     { data: null, error: { message: "recusado" } },
   ])("rejection/zero rows produces no effects ($error)", async (result) => {
     const { cliente: customer, rpc } = database([result]);
-    expect(await assumirConversaComEfeitos(customer, entry)).toEqual({
+    expect(await takeOverConversationWithEffects(customer, entry)).toEqual({
       conversation: null,
       error: result.error,
     });
     expect(audit).not.toHaveBeenCalled();
-    expect(registrarTrocaDeComando).not.toHaveBeenCalled();
+    expect(recordControlChange).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledOnce();
   });
 
   it("deliberate takeover preserves expected and the canonical route CAS", async () => {
     const { cliente: customer, rpc } = database([{ data: [conversation], error: null }]);
-    await assumirConversaComEfeitos(customer, { ...entry, expectedAssignee: "dono-anterior" });
+    await takeOverConversationWithEffects(customer, { ...entry, expectedAssignee: "dono-anterior" });
     expect(rpc).toHaveBeenCalledWith(
       "fn_conversation_assign",
       expect.objectContaining({

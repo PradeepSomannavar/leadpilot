@@ -3,17 +3,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import {
-  escolheEtapaDeDestino,
-  type EtapaDoFunil,
-  type OrigemParaClonar,
+  chooseDestinationStage,
+  type PipelineStage,
+  type CloneSource,
 } from "@/lib/leads/clonar-para-funil";
 
 
-export async function abreCardAdicionalNoFunil(
+export async function openAdditionalPipelineCard(
   admin: SupabaseClient,
   organizationId: string,
   handlerCtx: HandlerCtx,
-  source: OrigemParaClonar,
+  source: CloneSource,
   pipelineId: string,
   stageId: string | null,
 ): Promise<{ ok: true; card: Record<string, unknown> } | { ok: false; error: string }> {
@@ -26,7 +26,7 @@ export async function abreCardAdicionalNoFunil(
     .order("position", { ascending: true });
   if (stagesErr) return { ok: false, error: stagesErr.message };
 
-  const destination = escolheEtapaDeDestino((stages ?? []) as EtapaDoFunil[], stageId);
+  const destination = chooseDestinationStage((stages ?? []) as PipelineStage[], stageId);
   if (!destination.ok) return { ok: false, error: destination.code };
 
   const card = await createLeadHandler(admin, handlerCtx, {

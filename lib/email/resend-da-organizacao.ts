@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
-import { classificarErroResend, fromAddress } from "@/lib/email/resend";
+import { classifyResendError, fromAddress } from "@/lib/email/resend";
 
-export interface ContaResendDaOrganizacao {
+export interface OrganizationResendAccount {
   readonly apiKey: string;
   readonly fromEmail: string;
 }
@@ -20,19 +20,19 @@ interface SendArgsOfAccount {
   tags?: { name: string; value: string }[];
 }
 
-export interface ResultadoDaContaDaOrganizacao {
+export interface OrganizationAccountResult {
   ok: boolean;
   id?: string;
   error?: "not_configured" | "send_failed" | "rate_limited" | "dominio_nao_verificado";
   details?: string;
 }
 
-export interface EstadoDaContaResend {
+export interface ResendAccountStatus {
   readonly from_email: string;
   readonly api_key_last4: string;
 }
 
-export type VerificacaoDeDominio =
+export type DomainVerification =
   | { ok: true }
   | { ok: false; motivo: "sem_endereco" }
   | { ok: false; motivo: "chave_recusada" }
@@ -76,7 +76,7 @@ async function locateDomainInResend(
   apiKey: string,
   fromEmail: string,
 ): Promise<
-  Exclude<VerificacaoDeDominio, { ok: true }> | { ok: true; client: Resend; dominio: Domain }
+  Exclude<DomainVerification, { ok: true }> | { ok: true; client: Resend; dominio: Domain }
 > {
   const addressLocal = (fromEmail ?? "").trim();
   const domain = domainOf(addressLocal);
@@ -99,10 +99,10 @@ async function locateDomainInResend(
   return { ok: true, client, dominio: found };
 }
 
-export async function verificarDominioNaResend(
+export async function verifyDomainInResend(
   apiKey: string,
   fromEmail: string,
-): Promise<VerificacaoDeDominio> {
+): Promise<DomainVerification> {
   const query = await locateDomainInResend(apiKey, fromEmail);
   if (!query.ok) return query;
   if (query.dominio.status !== "verified") {
@@ -118,15 +118,15 @@ export async function verificarDominioNaResend(
   return { ok: true };
 }
 
-export type DominioOficialDaContaResend = Pick<
+export type OfficialResendAccountDomain = Pick<
   GetDomainResponseSuccess,
   "name" | "status" | "capabilities" | "records"
 >;
 
-export async function dominioOficialDaContaResend(
-  account: ContaResendDaOrganizacao,
+export async function officialResendAccountDomain(
+  account: OrganizationResendAccount,
 ): Promise<
-  Exclude<VerificacaoDeDominio, { ok: true }> | { ok: true; dominio: DominioOficialDaContaResend }
+  Exclude<DomainVerification, { ok: true }> | { ok: true; dominio: OfficialResendAccountDomain }
 > {
   const queryLocal = await locateDomainInResend(account.apiKey, account.fromEmail);
   if (!queryLocal.ok) return queryLocal;
@@ -156,7 +156,7 @@ export async function dominioOficialDaContaResend(
   }
 }
 
-export function contaResendDaLinha(row: unknown): ContaResendDaOrganizacao | null {
+export function resendAccountFromRow(row: unknown): OrganizationResendAccount | null {
   if (typeof row !== "object" || row === null) return null;
   const r = row as Record<string, unknown>;
   if (typeof r.from_email !== "string") return null;
@@ -182,10 +182,10 @@ export function contaResendDaLinha(row: unknown): ContaResendDaOrganizacao | nul
   }
 }
 
-export async function carregarContaResend(
+export async function loadResendAccount(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<ContaResendDaOrganizacao | null> {
+): Promise<OrganizationResendAccount | null> {
   const { data, error } = await admin
     .from("organization_resend_accounts")
     .select("api_key_ciphertext, api_key_iv, api_key_tag, from_email")
@@ -198,15 +198,15 @@ export async function carregarContaResend(
     throw new Error("conta_resend_indisponivel");
   }
   if (data === null) return null;
-  const accountLocal = contaResendDaLinha(data);
+  const accountLocal = resendAccountFromRow(data);
   if (!accountLocal) throw new Error("conta_resend_indisponivel");
   return accountLocal;
 }
 
-export async function estadoDaContaResend(
+export async function resendAccountStatus(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<EstadoDaContaResend | null> {
+): Promise<ResendAccountStatus | null> {
   const { data, error } = await admin
     .from("organization_resend_accounts")
     .select("from_email, api_key_last4")
@@ -219,10 +219,10 @@ export async function estadoDaContaResend(
   return { from_email: data.from_email, api_key_last4: data.api_key_last4 };
 }
 
-export async function enviarPelaContaDaOrganizacao(
-  accountLocal2: ContaResendDaOrganizacao,
+export async function sendThroughOrganizationAccount(
+  accountLocal2: OrganizationResendAccount,
   args: SendArgsOfAccount,
-): Promise<ResultadoDaContaDaOrganizacao> {
+): Promise<OrganizationAccountResult> {
   const from = fromAddress(accountLocal2.fromEmail, args.fromName);
   if (!from) return { ok: false, error: "not_configured" };
   const client = new Resend(accountLocal2.apiKey);
@@ -239,7 +239,7 @@ export async function enviarPelaContaDaOrganizacao(
     if (error) {
       return {
         ok: false,
-        error: classificarErroResend(String(error.name || ""), error.message ?? ""),
+        error: classifyResendError(String(error.name || ""), error.message ?? ""),
         details: error.message,
       };
     }

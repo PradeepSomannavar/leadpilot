@@ -10,7 +10,7 @@ import {
   readDeliverySignature,
   evaluateDeliverySignatures,
 } from "@/lib/channels/assinatura-das-entregas";
-import type { ComportamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import type { InstallationBehavior } from "@/lib/instalacao/comportamento";
 
 const T_1 = "2026-10-05T10:00:00.000Z";
 const T_2 = "2026-10-05T11:00:00.000Z";
@@ -108,7 +108,7 @@ describe("reading deliveries", () => {
   });
 });
 
-const DISABLED: ComportamentoDaInstalacao = {
+const DISABLED: InstallationBehavior = {
   orcamento_de_ia: "on",
   exigir_assinatura_no_webhook: false,
   divulgacao_de_pagamento: "inject",

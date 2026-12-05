@@ -6,11 +6,11 @@ import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-serve
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
-import { etiquetasDoLead } from "./etiquetas-do-lead";
+import { leadLabels } from "./etiquetas-do-lead";
 import { flowGraphSchema } from "./graph-schema";
-import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
-import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } from "./timing-plan";
-import { persistirRespostaFollowupPg } from "./persistir-resposta";
+import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
+import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
+import { persistFollowupResponsePg } from "./persistir-resposta";
 import { contactContext } from "@/lib/automation/texto-do-followup";
 
 
@@ -37,7 +37,7 @@ export type TurnResult =
    */
   | { kind: "deferred"; until: Date; reason: string }
   /** Plano de tempo do fluxo inteiro, proposto no acionamento — cru, antes do clamp. */
-  | { kind: "planned"; propostas: PropostaDeEspera[]; modelo: string };
+  | { kind: "planned"; propostas: WaitProposal[]; modelo: string };
 
 /**
  * Traduz o resultado de um turno concluído em progressão do enrollment —
@@ -117,7 +117,7 @@ export async function completeTurnForEnrollment(
     };
     const eventLocal = {
       node_id: node.id,
-      event_type: EVENTO_ACAO_ADIADA,
+      event_type: ACTION_DEFERRED_EVENT,
       payload: { until: result.until.toISOString(), next_eval_at: returnIn.toISOString(), reason: result.reason },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:adiado:${jobId ?? "inline"}:${result.reason}:${result.until.toISOString()}`,
     };
@@ -149,7 +149,7 @@ export async function completeTurnForEnrollment(
       organization_id: orgId,
       enrollment_id: enrollmentId,
       node_id: node.id,
-      event_type: EVENTO_CLASSIFICACAO_ESPERANDO,
+      event_type: CLASSIFICATION_WAITING_EVENT,
       payload: { until: enrollment.next_eval_at },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:espera:${jobId ?? now.toISOString()}`,
     });
@@ -194,8 +194,8 @@ export async function completeTurnForEnrollment(
   }
   // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
   // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
-  const plan = montarTimingPlan({
-    esperas: coletarEsperasAdaptativas(graph.nodes),
+  const plan = buildTimingPlan({
+    esperas: collectAdaptiveWaits(graph.nodes),
     propostas: result.propostas,
     modelo: result.modelo,
     agora: now,
@@ -311,7 +311,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
         lead_stage: lead?.stage_id ?? null,
 
 
-        tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
+        tags: leadLabels(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
       };
@@ -403,7 +403,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       );
     },
     async persistirRespostaFollowup(input) {
-      await persistirRespostaFollowupPg((sql, params) => pool.query(sql, params), input);
+      await persistFollowupResponsePg((sql, params) => pool.query(sql, params), input);
     },
   };
 }

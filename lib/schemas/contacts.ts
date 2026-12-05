@@ -2,13 +2,13 @@
 import { z } from "zod";
 
 import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  MAXIMO_DE_ETIQUETAS_NO_FILTRO,
-  MODOS_DE_ETIQUETA,
+  MAX_FILTER_LABELS,
+  LABEL_MODES,
 } from "@/lib/inbox/marcador-da-conversa";
-import { isValidCpf, PAIS_PADRAO, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { isValidCpf, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 export const PHONE_REGEX = /^\+\d{8,15}$/;
 
@@ -88,7 +88,7 @@ export const telefoneExtraPatchSchema = z
   });
 export type TelefoneExtraPatch = z.infer<typeof telefoneExtraPatchSchema>;
 
-export function contactCreateSchemaDoPais(profile: PerfilDoPais) {
+export function contactCreateSchemaDoPais(profile: CountryProfile) {
   return contactCreateSchema.extend({
     cpf: z
       .string()
@@ -111,8 +111,8 @@ function phoneNationalE164(valueLocal2: string): string | null {
   return `+55${national}`;
 }
 
-function phoneOfCountry(profileLocal: PerfilDoPais) {
-  const brazilian = profileLocal.codigo === PAIS_PADRAO;
+function phoneOfCountry(profileLocal: CountryProfile) {
+  const brazilian = profileLocal.codigo === DEFAULT_COUNTRY;
   return z
     .string()
     .transform((valueLocal3) => (brazilian ? normalizePhoneBR(valueLocal3) : valueLocal3))
@@ -126,15 +126,15 @@ function normalizePhoneBR(valueLocal5: string): string {
   return phoneNationalE164(valueLocal5) ?? valueLocal5;
 }
 
-export function mensagemDoTelefone(profileLocal2: PerfilDoPais, language: Idioma = "en"): string {
-  if (profileLocal2.codigo !== PAIS_PADRAO) {
-    return traduzir("Phone must be in E.164 format ({exemplo})", language).replace(
+export function mensagemDoTelefone(profileLocal2: CountryProfile, language: Idioma = "en"): string {
+  if (profileLocal2.codigo !== DEFAULT_COUNTRY) {
+    return translate("Phone must be in E.164 format ({exemplo})", language).replace(
       "{exemplo}",
       profileLocal2.telefoneExemplo,
     );
   }
   const exampleNational = profileLocal2.telefoneExemplo.replace(/^\+55/, "");
-  return traduzir(
+  return translate(
     "Phone must have area code + number (e.g.: {exemplo}) or the E.164 format ({exemploE164})",
     language,
   )
@@ -142,7 +142,7 @@ export function mensagemDoTelefone(profileLocal2: PerfilDoPais, language: Idioma
     .replace("{exemploE164}", profileLocal2.telefoneExemplo);
 }
 
-export function contactPatchSchemaDoPais(profileLocal3: PerfilDoPais) {
+export function contactPatchSchemaDoPais(profileLocal3: CountryProfile) {
   return contactPatchSchema.extend({
     cpf: z
       .string()
@@ -165,7 +165,7 @@ export const contactListQuerySchema = z.object({
   tag: z
     .union([
       z.string().transform(normalizeTag),
-      z.array(z.string().transform(normalizeTag)).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO),
+      z.array(z.string().transform(normalizeTag)).max(MAX_FILTER_LABELS),
     ])
     .optional()
     .transform((v) => {
@@ -173,7 +173,7 @@ export const contactListQuerySchema = z.object({
       const list = Array.isArray(v) ? v : [v];
       return list.length > 0 ? list : undefined;
     }),
-  modo: z.enum(MODOS_DE_ETIQUETA).optional(),
+  modo: z.enum(LABEL_MODES).optional(),
   source: z.string().optional(),
   pessoais: z
     .union([z.boolean(), z.enum(["true", "false"])])

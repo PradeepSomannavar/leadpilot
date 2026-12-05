@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { algumCanalExigeModeloForaDaJanela, CONTA_NO_TETO, custoNoMotorDoFluxo, validateFlowForPublish } from './validate-publish';
-import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
-import { idsDeEtapaCitados } from './etapas-citadas';
+import { anyChannelRequiresTemplateOutsideWindow, COUNTS_TOWARD_CAP, flowEngineCost, validateFlowForPublish } from './validate-publish';
+import { ENGINE_COST, ENGINE_STEP_CAP } from './custo-no-motor';
+import { referencedStageIds } from './etapas-citadas';
 import { flowGraphSchema, NODE_TYPES, type FlowGraph, type FlowNode, type FlowEdge } from './graph-schema';
 import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS, NON_MESSAGING_PROVIDERS } from '../channels/capabilities';
 
@@ -221,11 +221,11 @@ describe('validateFlowForPublish', () => {
 
 
     expect(closesWithoutCatalog.length).toBeGreaterThan(0);
-    expect(algumCanalExigeModeloForaDaJanela([])).toBe(false);
-    expect(algumCanalExigeModeloForaDaJanela(withoutWindow)).toBe(false);
-    expect(algumCanalExigeModeloForaDaJanela(closesWithoutCatalog)).toBe(false);
-    for (const p of requiresModel) expect(algumCanalExigeModeloForaDaJanela([...withoutWindow, p])).toBe(true);
-    expect(algumCanalExigeModeloForaDaJanela([...NON_MESSAGING_PROVIDERS, 'provider_do_futuro', null])).toBe(false);
+    expect(anyChannelRequiresTemplateOutsideWindow([])).toBe(false);
+    expect(anyChannelRequiresTemplateOutsideWindow(withoutWindow)).toBe(false);
+    expect(anyChannelRequiresTemplateOutsideWindow(closesWithoutCatalog)).toBe(false);
+    for (const p of requiresModel) expect(anyChannelRequiresTemplateOutsideWindow([...withoutWindow, p])).toBe(true);
+    expect(anyChannelRequiresTemplateOutsideWindow([...NON_MESSAGING_PROVIDERS, 'provider_do_futuro', null])).toBe(false);
   });
 
   it('flags cycle_without_wait for a cycle containing no sufficient wait node', () => {
@@ -421,8 +421,8 @@ describe('validateFlowForPublish', () => {
     });
 
     it('classifies every node\'s perceived cost, including waits and skills', () => {
-      expect(Object.keys(CONTA_NO_TETO).sort()).toEqual([...NODE_TYPES].sort());
-      expect(NODE_TYPES.filter((typeLocal) => CONTA_NO_TETO[typeLocal])).toEqual([
+      expect(Object.keys(COUNTS_TOWARD_CAP).sort()).toEqual([...NODE_TYPES].sort());
+      expect(NODE_TYPES.filter((typeLocal) => COUNTS_TOWARD_CAP[typeLocal])).toEqual([
         'wait',
         'ai_classify',
         'match_reply',
@@ -469,24 +469,24 @@ describe('validateFlowForPublish', () => {
     }
 
     it('every node type has explicit tick cost', () => {
-      expect(Object.keys(CUSTO_NO_MOTOR).sort()).toEqual([...NODE_TYPES].sort());
+      expect(Object.keys(ENGINE_COST).sort()).toEqual([...NODE_TYPES].sort());
 
-      expect(CUSTO_NO_MOTOR.trigger).toBe(1);
-      expect(CUSTO_NO_MOTOR.wait).toBe(2);
-      expect(CUSTO_NO_MOTOR.end).toBe(1);
+      expect(ENGINE_COST.trigger).toBe(1);
+      expect(ENGINE_COST.wait).toBe(2);
+      expect(ENGINE_COST.end).toBe(1);
 
-      expect(CUSTO_NO_MOTOR.action).toBe(2);
+      expect(ENGINE_COST.action).toBe(2);
 
-      expect(CUSTO_NO_MOTOR.condition).toBe(1);
-      expect(CUSTO_NO_MOTOR.edit_lead_tag).toBe(1);
-      expect(CUSTO_NO_MOTOR.move_lead).toBe(1);
+      expect(ENGINE_COST.condition).toBe(1);
+      expect(ENGINE_COST.edit_lead_tag).toBe(1);
+      expect(ENGINE_COST.move_lead).toBe(1);
     });
 
     it('rejects 14-touch resumption: 86 engine ticks despite 28 perceived steps', () => {
       const g = touches(14);
 
-      expect(custoNoMotorDoFluxo(g).total).toBe(86);
-      expect(custoNoMotorDoFluxo(g).total).toBeGreaterThan(TETO_DE_PASSOS_DO_MOTOR);
+      expect(flowEngineCost(g).total).toBe(86);
+      expect(flowEngineCost(g).total).toBeGreaterThan(ENGINE_STEP_CAP);
 
 
 
@@ -496,8 +496,8 @@ describe('validateFlowForPublish', () => {
     it('publishes 13 touches within 80-tick engine budget', () => {
       const g = touches(13);
 
-      expect(custoNoMotorDoFluxo(g).total).toBe(80);
-      expect(custoNoMotorDoFluxo(g).total).toBeLessThanOrEqual(TETO_DE_PASSOS_DO_MOTOR);
+      expect(flowEngineCost(g).total).toBe(80);
+      expect(flowEngineCost(g).total).toBeLessThanOrEqual(ENGINE_STEP_CAP);
       expect(validateFlowForPublish(g)).toEqual({ ok: true });
     });
 
@@ -567,7 +567,7 @@ describe('validateFlowForPublish', () => {
 
 
 
-        const cost = custoNoMotorDoFluxo(g);
+        const cost = flowEngineCost(g);
         expect(cost.total).toBe(103);
         expect(cost.cicloDeRepeat).toEqual({ node_id: 'r1', voltas: 20, peso: 5 });
         expect(codesLocal(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
@@ -638,7 +638,7 @@ describe('validateFlowForPublish', () => {
         edges.push(edge(previousLocal5, 'fim', always()));
         const g = graph(nodes, edges);
 
-        const costLocal = custoNoMotorDoFluxo(g);
+        const costLocal = flowEngineCost(g);
         expect(costLocal.total).toBe(81);
         expect(costLocal.cicloDeRepeat).toBeNull();
         const r = validateFlowForPublish(g);
@@ -652,13 +652,13 @@ describe('validateFlowForPublish', () => {
 
       it('identical graph with 15 iterations publishes at 78 ticks', () => {
 
-        expect(custoNoMotorDoFluxo(repeatWithReturns(15)).total).toBe(78);
+        expect(flowEngineCost(repeatWithReturns(15)).total).toBe(78);
         expect(validateFlowForPublish(repeatWithReturns(15))).toEqual({ ok: true });
       });
 
       it('first overbudget iteration rejects: 16 iterations cost 83 ticks', () => {
 
-        expect(custoNoMotorDoFluxo(repeatWithReturns(16)).total).toBe(83);
+        expect(flowEngineCost(repeatWithReturns(16)).total).toBe(83);
         expect(codesLocal(validateFlowForPublish(repeatWithReturns(16)))).toEqual(['max_engine_steps_exceeded']);
       });
 
@@ -666,7 +666,7 @@ describe('validateFlowForPublish', () => {
         const g = repeatWithTail(13);
         expect(g.nodes.length).toBeLessThanOrEqual(60);
 
-        expect(custoNoMotorDoFluxo(g).total).toBe(86);
+        expect(flowEngineCost(g).total).toBe(86);
         expect(codesLocal(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
       });
 
@@ -1232,7 +1232,7 @@ describe('validateFlowForPublish — action nodes (#2065)', () => {
 
 
   function publish(g: FlowGraph) {
-    const stagesLocal2 = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (database.has(id) ? [[id, database.get(id)!] as const] : [])));
+    const stagesLocal2 = new Map(referencedStageIds(g.nodes).flatMap((id) => (database.has(id) ? [[id, database.get(id)!] as const] : [])));
     return validateFlowForPublish(g, { etapas: stagesLocal2 });
   }
 

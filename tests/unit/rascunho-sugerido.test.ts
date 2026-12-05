@@ -2,13 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
-  consumirRascunho,
-  criarRascunho,
+  consumeDraft,
+  createDraft,
   ehUuid,
-  JANELA_PADRAO_HORAS,
-  lerRascunho,
-  TEXTO_MAXIMO,
-  urlDoRascunho,
+  DEFAULT_WINDOW_HOURS,
+  readDraft,
+  MAX_TEXT_LENGTH,
+  draftUrl,
 } from "@/lib/inbox/rascunho-sugerido";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -115,7 +115,7 @@ describe("createDraft — the door to integration", () => {
     const drafts: Row[] = [];
     const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const r = await criarRascunho(customer, {
+    const r = await createDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       texto: "  Sua cobrança venceu hoje.  ",
@@ -123,8 +123,8 @@ describe("createDraft — the door to integration", () => {
       apiTokenId: "token-1",
     });
 
-    expect(r).toEqual({ ok: true, draftId: "00000000-0000-4000-8000-000000000010", url: urlDoRascunho(CONV, "00000000-0000-4000-8000-000000000010") });
-    expect(urlDoRascunho(CONV, DRAFT)).toBe(`/app/inbox?id=${CONV}&rascunho=${DRAFT}`);
+    expect(r).toEqual({ ok: true, draftId: "00000000-0000-4000-8000-000000000010", url: draftUrl(CONV, "00000000-0000-4000-8000-000000000010") });
+    expect(draftUrl(CONV, DRAFT)).toBe(`/app/inbox?id=${CONV}&rascunho=${DRAFT}`);
 
     expect(drafts[0]).toMatchObject({
       organization_id: ORG,
@@ -142,7 +142,7 @@ describe("createDraft — the door to integration", () => {
     const { cliente: customer } = databaseFake(drafts, [conversation]);
     const before = Date.now();
 
-    await criarRascunho(customer, {
+    await createDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       texto: "oi",
@@ -150,7 +150,7 @@ describe("createDraft — the door to integration", () => {
     });
 
     const expires = new Date(String(drafts[0]!.expires_at)).getTime();
-    expect(JANELA_PADRAO_HORAS).toBe(24);
+    expect(DEFAULT_WINDOW_HOURS).toBe(24);
     expect(expires).toBeGreaterThanOrEqual(before + 24 * 3_600_000 - 5_000);
     expect(expires).toBeLessThanOrEqual(before + 24 * 3_600_000 + 5_000);
   });
@@ -161,7 +161,7 @@ describe("createDraft — the door to integration", () => {
 
     const { cliente: customer } = databaseFake(drafts, [conversationB]);
 
-    const r = await criarRascunho(customer, {
+    const r = await createDraft(customer, {
       organizationId: ORG,
       conversationId: CONV_B,
       texto: "texto da integração",
@@ -177,16 +177,16 @@ describe("createDraft — the door to integration", () => {
     const { cliente: customer, consultas: queries } = databaseFake(drafts, [conversation]);
     const base = { organizationId: ORG, conversationId: CONV, origem: "erp" };
 
-    expect(await criarRascunho(customer, { ...base, texto: "   " })).toEqual({
+    expect(await createDraft(customer, { ...base, texto: "   " })).toEqual({
       ok: false,
       motivo: "texto_invalido",
     });
-    expect(await criarRascunho(customer, { ...base, texto: "x".repeat(TEXTO_MAXIMO + 1) })).toEqual({
+    expect(await createDraft(customer, { ...base, texto: "x".repeat(MAX_TEXT_LENGTH + 1) })).toEqual({
       ok: false,
       motivo: "texto_invalido",
     });
     expect(
-      await criarRascunho(customer, {
+      await createDraft(customer, {
         organizationId: ORG,
         conversationId: CONV,
         texto: "oi",
@@ -196,13 +196,13 @@ describe("createDraft — the door to integration", () => {
 
     expect(queries).toHaveLength(0);
     expect(drafts).toHaveLength(0);
-    expect(TEXTO_MAXIMO).toBe(4096);
+    expect(MAX_TEXT_LENGTH).toBe(4096);
   });
 });
 
 describe("readDraft — what the inbox shows", () => {
   const read = (drafts: Row[], conversationId = CONV, draftId = DRAFT) =>
-    lerRascunho(databaseFake(drafts, [conversation]).cliente, {
+    readDraft(databaseFake(drafts, [conversation]).cliente, {
       organizationId: ORG,
       conversationId,
       draftId,
@@ -247,7 +247,7 @@ describe("readDraft — what the inbox shows", () => {
 
     const ofOtherOrg = [draft({ organization_id: ORG_B })];
     const { cliente: customer } = databaseFake(ofOtherOrg, [conversation]);
-    const reading = await lerRascunho(customer, {
+    const reading = await readDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       draftId: DRAFT,
@@ -257,7 +257,7 @@ describe("readDraft — what the inbox shows", () => {
 
   it("Malformed UUID doesn't even reach the bank", async () => {
     const { cliente: customer, consultas: queries } = databaseFake([draft()], [conversation]);
-    const reading = await lerRascunho(customer, {
+    const reading = await readDraft(customer, {
       organizationId: ORG,
       conversationId: "conv-nao-uuid",
       draftId: "'; drop table conversation_drafts; --",
@@ -274,7 +274,7 @@ describe("consumeRascunho — the click of those who serve", () => {
     const drafts = [draft()];
     const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumed = await consumirRascunho(customer, {
+    const consumed = await consumeDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       draftId: DRAFT,
@@ -291,7 +291,7 @@ describe("consumeRascunho — the click of those who serve", () => {
     const before = drafts[0]!.consumed_at;
     const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumed = await consumirRascunho(customer, {
+    const consumed = await consumeDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       draftId: DRAFT,
@@ -306,7 +306,7 @@ describe("consumeRascunho — the click of those who serve", () => {
     const drafts = [draft({ expires_at: new Date(Date.now() - 1_000).toISOString() })];
     const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumed = await consumirRascunho(customer, {
+    const consumed = await consumeDraft(customer, {
       organizationId: ORG,
       conversationId: CONV,
       draftId: DRAFT,
@@ -322,7 +322,7 @@ describe("consumeRascunho — the click of those who serve", () => {
     const { cliente: customer } = databaseFake(drafts, [conversation]);
 
     expect(
-      await consumirRascunho(customer, {
+      await consumeDraft(customer, {
         organizationId: ORG,
         conversationId: CONV_B,
         draftId: DRAFT,
@@ -330,7 +330,7 @@ describe("consumeRascunho — the click of those who serve", () => {
       }),
     ).toBe(false);
     expect(
-      await consumirRascunho(customer, {
+      await consumeDraft(customer, {
         organizationId: ORG_B,
         conversationId: CONV,
         draftId: DRAFT,

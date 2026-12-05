@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import type { ExtensionOperationView } from "@/lib/extensions/view";
-import { ehTrocaParaVersaoMenor } from "@/lib/extensions/versao";
+import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/versao";
 import { ArrowsClockwise, X } from "@/lib/ui/icons";
 
 import { organizacoesComElaAtiva, organizacoesDesativadas } from "./frases-de-versao";
@@ -28,7 +28,7 @@ function operationTitle(operation: ExtensionOperationView, t: (text: string) => 
     case "install":
       return t("Installation");
     case "update":
-      return ehTrocaParaVersaoMenor(operation) ? t("Version switch") : t("Update");
+      return operationIsDowngrade(operation) ? t("Version switch") : t("Update");
     case "revert":
       return t("Switch undone");
     case "removal":
@@ -88,7 +88,7 @@ export function ExtensionOperations({
         {operations.map((operation) => {
           const status = OPERATION_STATUS[operation.status];
           const isUpdate = operation.kind === "update";
-          const isDowngrade = isUpdate && ehTrocaParaVersaoMenor(operation);
+          const isDowngrade = isUpdate && operationIsDowngrade(operation);
           return (
             <Card
               key={operation.id}

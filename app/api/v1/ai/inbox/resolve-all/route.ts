@@ -6,7 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function POST(): Promise<Response> {
   // batch is wider, but it isn't more destructive:
   const authz = await requireRole(INBOX_MINIMUM_ROLE, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   // Service role bypasses RLS: the filter by organization is EXPLICIT and comes from the

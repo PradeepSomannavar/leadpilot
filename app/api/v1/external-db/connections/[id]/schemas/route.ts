@@ -5,9 +5,9 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { abrirAcesso } from "@/lib/external-db/acesso";
+import { openAccess } from "@/lib/external-db/acesso";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { respostaDeAcesso, seModuloDesligado } from "../../../_falha";
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:read:${activeOrg.orgId}`, 120, 60);
@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     });
   }
 
-  const access = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
+  const access = await openAccess(createAdminClient(), activeOrg.orgId, id);
   if (!access.ok) return respostaDeAcesso(access.motivo, { requestId, idioma: authUser.idioma });
 
   try {

@@ -1,12 +1,12 @@
 import type { Lead } from "@/lib/types/leads";
 import { midpoint } from "./fractional-indexing";
-import { compararNaEtapa } from "./entrada-na-etapa";
+import { compareInStage } from "./entrada-na-etapa";
 
 
 type CardInStage = Pick<Lead, "id" | "position_in_stage">;
 
 
-export function proximoNaEtapaInteira<C extends CardInStage>(
+export function nextInEntireStage<C extends CardInStage>(
   above: C | null,
   belowVisible: C | null,
   stageWhole: readonly C[] | null,
@@ -15,7 +15,7 @@ export function proximoNaEtapaInteira<C extends CardInStage>(
   if (!stageWhole) return belowVisible;
   const all = stageWhole
     .filter((l) => l.id !== draggedId)
-    .sort(compararNaEtapa);
+    .sort(compareInStage);
   if (!above) return all[0] ?? null;
   const i = all.findIndex((l) => l.id === above.id);
   if (i < 0) return belowVisible;
@@ -24,7 +24,7 @@ export function proximoNaEtapaInteira<C extends CardInStage>(
 }
 
 
-export function posicaoNoFimDaEtapa(stage: readonly CardInStage[], leadId: string): number {
+export function stageEndPosition(stage: readonly CardInStage[], leadId: string): number {
   const last = stage.reduce<number | null>(
     (max, l) => (l.id === leadId || (max !== null && max >= l.position_in_stage) ? max : l.position_in_stage),
     null,

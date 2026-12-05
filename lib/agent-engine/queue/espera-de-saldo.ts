@@ -1,8 +1,8 @@
 
 import type pg from 'pg';
 
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma } from '@/lib/i18n/idiomas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage } from '@/lib/i18n/idiomas';
 
 import { insertInboxItem } from '../db/repository';
 import { rescheduleJob, type JobRow, type Queryable } from './queue';
@@ -107,7 +107,7 @@ async function organizationLanguage(db: Queryable, orgId: string) {
     'select locale from organizations where id = $1',
     [orgId],
   );
-  return normalizarIdioma(rows[0]?.locale ?? null);
+  return normalizeLanguage(rows[0]?.locale ?? null);
 }
 
 
@@ -132,8 +132,8 @@ export async function notifyOutOfCredit(
     {
       kind: 'other',
       severity: 'critical',
-      title: traduzir(NOTICE_TITLE, language),
-      body: `${traduzir(WARNING_BODY, language)}${provider ? `\n${traduzir('Provider', language)}: ${provider}` : ''}`,
+      title: translate(NOTICE_TITLE, language),
+      body: `${translate(WARNING_BODY, language)}${provider ? `\n${translate('Provider', language)}: ${provider}` : ''}`,
       ...(credential ? { refKind: 'ai_provider_credential', refId: credential } : {}),
     },
     'kind_e_titulo',
@@ -147,7 +147,7 @@ export async function closeOutOfCreditNotice(db: Queryable, orgId: string): Prom
     `update agent_inbox_items
         set status = 'resolved', resolved_at = now()
       where organization_id = $1 and kind = 'other' and status = 'open' and title = $2`,
-    [orgId, traduzir(NOTICE_TITLE, language)],
+    [orgId, translate(NOTICE_TITLE, language)],
   );
   return rowCount ?? 0;
 }

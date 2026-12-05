@@ -6,14 +6,14 @@ import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 
-export interface AdiamentoPorJanela {
+export interface WindowDeferral {
 
   until: Date;
 
   reason: string;
 }
 
-export interface EntradaDaJanela {
+export interface WindowInput {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -23,7 +23,7 @@ export interface EntradaDaJanela {
 }
 
 
-export async function canalDaConversa(
+export async function conversationChannel(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
@@ -42,7 +42,7 @@ export async function canalDaConversa(
 }
 
 
-export async function followupPublicadoSupabase(
+export async function publishedFollowupSupabase(
   admin: SupabaseClient,
   organizationId: string,
   enrollmentId: string,
@@ -81,13 +81,13 @@ export async function followupPublicadoSupabase(
 const MAX_RETURNS = 8;
 
 
-export async function decidirAdiamentoPorJanela(
+export async function decideWindowDeferral(
   admin: SupabaseClient,
-  input: EntradaDaJanela,
-): Promise<AdiamentoPorJanela | null> {
+  input: WindowInput,
+): Promise<WindowDeferral | null> {
   const now = input.agora ?? new Date();
 
-  const sessionId = await canalDaConversa(
+  const sessionId = await conversationChannel(
     admin,
     input.organizationId,
     input.conversationId,
@@ -95,7 +95,7 @@ export async function decidirAdiamentoPorJanela(
   );
   const knobs = sessionId === null ? null : await channelKnobs(admin, input.organizationId, sessionId);
 
-  const followup = await followupPublicadoSupabase(admin, input.organizationId, input.enrollmentId);
+  const followup = await publishedFollowupSupabase(admin, input.organizationId, input.enrollmentId);
   let timeZone: string | null = null;
   if (followup !== null) {
     const { data: org, error: failureOrg } = await admin

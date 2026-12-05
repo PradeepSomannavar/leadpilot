@@ -11,7 +11,7 @@ import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledErro
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { gerarMudancas, type EstadoDaProposta } from "@/lib/propostas/assistente";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));

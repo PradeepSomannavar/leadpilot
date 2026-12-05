@@ -13,8 +13,8 @@ import {
   runAfterWithInterval,
   lastAiReply,
 } from './intervalo-entre-respostas';
-import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU } from '@/lib/event-log/aviso-de-evento-morto';
-import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
+import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
+import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 import { channelDisabled } from '@/lib/channels/desativado';
 import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
 import {
@@ -25,8 +25,8 @@ import {
 import { pendingDerivableMedia } from './midia-derivavel';
 import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
 import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
-import { deveCederTurnoAoRetorno } from '@/lib/followup/ceder-turno-ao-retorno';
-import { grupoLiberaIa } from '@/lib/grupos/ia-no-grupo';
+import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
+import { groupAllowsAi } from '@/lib/grupos/ia-no-grupo';
 import { ehOperante } from '@/lib/organizacao/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';
@@ -143,12 +143,12 @@ async function notifyDeadDispatch(
   reason: string,
   log: Logger,
 ): Promise<void> {
-  const { title, body } = avisoDeEventoMorto({
+  const { title, body } = deadEventNotice({
     eventType: 'ai_agent.dispatch_requested',
 
     tentativas: event.attempts,
     motivo: reason,
-    efeito: IA_QUE_NAO_RESPONDEU,
+    efeito: AI_DID_NOT_RESPOND,
   });
   try {
     await insertInboxItem(
@@ -249,7 +249,7 @@ async function processEvent(
     [event.organization_id, p.conversation_id],
   );
   if (convRows[0]?.is_group !== false) {
-    if (!grupoLiberaIa(convRows[0]?.ia_responde)) {
+    if (!groupAllowsAi(convRows[0]?.ia_responde)) {
       log.info('drain: conversa de grupo sem a chave da IA liberada — evento pulado', { event_id: event.id });
       return 'processado';
     }
@@ -290,7 +290,7 @@ async function processEvent(
 
 
   if (
-    await deveCederTurnoAoRetorno(pool, {
+    await shouldYieldTurnToCallback(pool, {
       organizationId: event.organization_id,
       contactId: p.contact_id,
       conversationId: p.conversation_id,
@@ -371,7 +371,7 @@ async function processEvent(
       });
 
 
-      acordarLacoDeEventLog();
+      wakeEventLogLoop();
       return 'adiar';
     }
     log.warn('drain: derivação não concluiu no teto — seguindo sem o texto', {

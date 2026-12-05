@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
+  isModuleEnabled: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

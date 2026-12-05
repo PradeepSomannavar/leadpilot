@@ -7,7 +7,7 @@ import pg from "pg";
 
 import { openCase } from "../lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "../lib/agent-engine/agent/human-handoff";
-import { montarBriefingDaPassagem } from "../lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "../lib/escalacao/briefing-da-passagem";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
@@ -379,7 +379,7 @@ async function seedHandoffWithContext(
   await pool.query(`update contacts set force_human = false where id = $1`, [contactIdLocal]);
 
 
-  const briefing = montarBriefingDaPassagem({
+  const briefing = buildHandoffBriefing({
     declaradoPeloModelo: {
       cliente_quer: "falar com uma pessoa sobre a troca do produto",
       tentativas: [{ o_que: ATTEMPT, desfecho: "o cliente disse que já tinha tentado" }],

@@ -12,8 +12,8 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, type TickSummary } from "@/lib/followup/engine";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
-import { encerrarRoteirosVencidos } from "@/lib/followup/atendimento";
+import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
+import { closeExpiredScripts } from "@/lib/followup/atendimento";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 
@@ -122,7 +122,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // Overdue service workflow (0397). Audit only when there was an
     // effect — a run that closed nothing isn't a mutation.
   try {
-    const expirados = await encerrarRoteirosVencidos(admin);
+    const expirados = await closeExpiredScripts(admin);
     if (expirados > 0) {
       void audit({
         action: "followup.roteiros_expirados",
@@ -141,7 +141,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // no one to consume the queue.
   if (queueEnabled) {
     try {
-      await enviarTextoFixoPendente(admin);
+      await sendPendingFixedText(admin);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       logger.error("[followup-flow-worker.cron] enviarTextoFixoPendente threw", { error: detail, requestId });

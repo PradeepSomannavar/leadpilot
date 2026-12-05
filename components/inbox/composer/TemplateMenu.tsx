@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
 import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { grupoDaResposta } from "@/lib/templates/grupos";
 
 export function resolveSlash(text: string): { open: boolean; query: string } {
@@ -16,13 +16,13 @@ export function filtrarRespostas(
   query: string,
   groups: readonly GrupoDeRespostas[] = [],
 ): MessageTemplate[] {
-  const q = termoSemAcento(query.trim());
+  const q = termWithoutAccents(query.trim());
   if (!q) return [...templates];
   return templates.filter((template) => {
-    if (termoSemAcento(template.title).includes(q)) return true;
-    if (termoSemAcento(template.shortcut ?? "").includes(q)) return true;
+    if (termWithoutAccents(template.title).includes(q)) return true;
+    if (termWithoutAccents(template.shortcut ?? "").includes(q)) return true;
     const group = grupoDaResposta(template, groups);
-    return group ? termoSemAcento(group.name).includes(q) : false;
+    return group ? termWithoutAccents(group.name).includes(q) : false;
   });
 }
 

@@ -8,7 +8,7 @@ import {
   isValidCpf,
   lgpdAnonymizeSchema,
 } from "./contacts";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { campoVisivel, camposVisiveis, mostrarQuandoSchema } from "./mostrar-quando";
 import { customFieldSchema } from "./settings";
 
@@ -97,8 +97,8 @@ describe("contactCreateSchema", () => {
 });
 
 describe("National phones for Brazilian organizations (#3301)", () => {
-  const BR = perfilDoPais("BR");
-  const PT = perfilDoPais("PT");
+  const BR = countryProfile("BR");
+  const PT = countryProfile("PT");
   const create = contactCreateSchemaDoPais(BR);
 
   it("Accepts area code and masked/unmasked numbers, storing E.164 with +55", () => {

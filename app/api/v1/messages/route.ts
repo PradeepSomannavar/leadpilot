@@ -11,8 +11,8 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
+import { translate } from "@/lib/i18n/dicionario";
+import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
 import { JANELA_SEGUNDOS, TETO_DE_ESCRITA, TETO_POR_ORGANIZACAO } from "@/lib/mcp/rate-limit";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import {
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const t = (text: string) => traduzir(text, idioma ?? "en");
+  const t = (text: string) => translate(text, idioma ?? "en");
 
   /**
    * Choosing "`conversation_id` wins" would be a choice, and a choice here is
@@ -299,7 +299,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
     // A human inbox reply assumes a free conversation — ONLY when the
     // company enabled "the conversation stays with whoever answered" (settings.routing …
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId,
       actor,

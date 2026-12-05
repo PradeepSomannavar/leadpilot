@@ -1,16 +1,16 @@
 
-import { escaparLikeMysql, quotarIdentificadorMysql } from "./sql-mysql";
+import { escaparLikeMysql, quoteMysqlIdentifier } from "./sql-mysql";
 
 
-export type NivelDaTaxonomia = "qualquer" | "filho" | "raiz";
+export type TaxonomyLevel = "qualquer" | "filho" | "raiz";
 
 
-export function tabelasDaTaxonomia(prefix: string): string[] {
+export function taxonomyTables(prefix: string): string[] {
   return [`${prefix}terms`, `${prefix}term_taxonomy`, `${prefix}term_relationships`];
 }
 
 
-export function colunasDaTaxonomia(prefixLocal1: string): Record<string, string[]> {
+export function taxonomyColumns(prefixLocal1: string): Record<string, string[]> {
   return {
     [`${prefixLocal1}terms`]: ["term_id", "name", "slug"],
     [`${prefixLocal1}term_taxonomy`]: ["term_taxonomy_id", "term_id", "taxonomy", "parent"],
@@ -19,7 +19,7 @@ export function colunasDaTaxonomia(prefixLocal1: string): Record<string, string[
 }
 
 
-export interface ContextoDeTaxonomia {
+export interface TaxonomyContext {
 
   prefixo: string;
 
@@ -29,26 +29,26 @@ export interface ContextoDeTaxonomia {
 }
 
 
-function levelClause(level: NivelDaTaxonomia | undefined): string {
+function levelClause(level: TaxonomyLevel | undefined): string {
   if (level === "filho") return " and tt.parent <> 0";
   if (level === "raiz") return " and tt.parent = 0";
   return "";
 }
 
 
-function chaining(ctx: ContextoDeTaxonomia): { tr: string; tt: string; t: string } {
+function chaining(ctx: TaxonomyContext): { tr: string; tt: string; t: string } {
   return {
-    tr: quotarIdentificadorMysql(`${ctx.prefixo}term_relationships`),
-    tt: quotarIdentificadorMysql(`${ctx.prefixo}term_taxonomy`),
-    t: quotarIdentificadorMysql(`${ctx.prefixo}terms`),
+    tr: quoteMysqlIdentifier(`${ctx.prefixo}term_relationships`),
+    tt: quoteMysqlIdentifier(`${ctx.prefixo}term_taxonomy`),
+    t: quoteMysqlIdentifier(`${ctx.prefixo}terms`),
   };
 }
 
 
 export function subqueryDeTermos(
-  ctx: ContextoDeTaxonomia,
+  ctx: TaxonomyContext,
   taxonomy: string,
-  levelLocal: NivelDaTaxonomia | undefined,
+  levelLocal: TaxonomyLevel | undefined,
 ): string {
   const { tr, tt, t } = chaining(ctx);
   return (
@@ -60,15 +60,15 @@ export function subqueryDeTermos(
 }
 
 
-export type ModoDeTermo = "contem" | "igualdade";
+export type TermMode = "contem" | "igualdade";
 
 
-export function clausulaDeTermo(
-  ctx: ContextoDeTaxonomia,
+export function termClause(
+  ctx: TaxonomyContext,
   taxonomyLocal: string,
-  levelLocal2: NivelDaTaxonomia | undefined,
+  levelLocal2: TaxonomyLevel | undefined,
   valueLocal: string,
-  mode: ModoDeTermo,
+  mode: TermMode,
 ): string {
   const { tr, tt, t } = chaining(ctx);
 
@@ -85,7 +85,7 @@ export function clausulaDeTermo(
       `and (lower(t.name) = ${markName} or lower(t.slug) = ${markSlug}))`
     );
   }
-  const markNameLocal = ctx.marcador(alvoDeLike(valueLocal));
+  const markNameLocal = ctx.marcador(likeTarget(valueLocal));
   return (
     `exists (select 1 from ${tr} tr join ${tt} tt on tt.term_taxonomy_id = tr.term_taxonomy_id ` +
     `join ${t} t on t.term_id = tt.term_id ` +
@@ -95,6 +95,6 @@ export function clausulaDeTermo(
 }
 
 
-export function alvoDeLike(valueLocal2: string): string {
+export function likeTarget(valueLocal2: string): string {
   return `%${escaparLikeMysql(valueLocal2.toLowerCase())}%`;
 }

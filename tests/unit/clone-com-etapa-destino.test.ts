@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -21,12 +21,12 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
 
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
-vi.mock("@/lib/leads/encerramento", () => ({ encerraDemanda: vi.fn() }));
+vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: vi.fn() }));
 
 import { POST } from "@/app/api/v1/leads/[id]/clone/route";
 
@@ -199,7 +199,7 @@ beforeEach(() => {
     pipeline_id: payload.pipeline_id,
     stage_id: payload.stage_id,
   })) as never);
-  vi.mocked(encerraDemanda).mockResolvedValue({ lead: { id: LEAD, status: "lost" } } as never);
+  vi.mocked(closeRequest).mockResolvedValue({ lead: { id: LEAD, status: "lost" } } as never);
 });
 
 describe("POST /clone with target step (#3643)", () => {

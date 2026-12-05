@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { existeConexaoDeLeitura } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -30,7 +30,7 @@ export default async function MetaAdsSettingsPage() {
   const conexao = await existeConexaoDeLeitura(admin, activeOrg.orgId, "meta_ads");
 
   const idioma = user.idioma;
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">

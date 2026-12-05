@@ -10,14 +10,14 @@ vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
   }),
 }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
-  expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
+  customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendByCrm(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
-  carregarRosterDeAtendimento: vi.fn(async () => []),
-  podeAssumirAgora: vi.fn(() => false),
+  loadCustomerServiceRoster: vi.fn(async () => []),
+  canTakeOverNow: vi.fn(() => false),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -25,7 +25,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
-import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
+import { noticeReason, noticeText } from "@/lib/escalacao/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
@@ -109,19 +109,19 @@ describe("conversation engine (`notifyLeadOfEscalation`)", () => {
   it("organization in Spanish: the customer receives the phrase in Spanish", async () => {
     const outcome = await warnsByEngine(poolWithIdioma("es"));
     expect(outcome).toEqual({ avisado: true });
-    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD, "es"));
-    expect(bodyOfEngine.valor).not.toBe(textoDoAviso("pediu_humano", null, LEAD));
+    expect(bodyOfEngine.valor).toBe(noticeText("pediu_humano", null, LEAD, "es"));
+    expect(bodyOfEngine.valor).not.toBe(noticeText("pediu_humano", null, LEAD));
   });
 
   it("organization in Portuguese: the usual phrase", async () => {
     await warnsByEngine(poolWithIdioma("pt-BR"));
-    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
+    expect(bodyOfEngine.valor).toBe(noticeText("pediu_humano", null, LEAD));
   });
 
   it("reading the language that fails does not cancel the warning: it comes out in Portuguese", async () => {
     const outcome = await warnsByEngine(poolWithIdioma(new Error("conexão caiu")));
     expect(outcome).toEqual({ avisado: true });
-    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
+    expect(bodyOfEngine.valor).toBe(noticeText("pediu_humano", null, LEAD));
   });
 });
 
@@ -134,7 +134,7 @@ describe("CRM side (`avisarLeadDoCrm`)", () => {
     const outcome = await warnsByCrm(adminWithIdioma("es"));
     expect(outcome).toEqual({ avisado: true });
     expect(bodySentByCrm()).toBe(
-      textoDoAviso(motivoDoAviso("requested_human"), WITHOUT_TEAM, LEAD, "es"),
+      noticeText(noticeReason("requested_human"), WITHOUT_TEAM, LEAD, "es"),
     );
   });
 
@@ -142,6 +142,6 @@ describe("CRM side (`avisarLeadDoCrm`)", () => {
     const outcome = await warnsByCrm(adminWithIdioma(new Error("PostgREST fora")));
     expect(outcome).toEqual({ avisado: true });
     expect(sendByCrm).toHaveBeenCalledTimes(1);
-    expect(bodySentByCrm()).toBe(textoDoAviso(motivoDoAviso("requested_human"), WITHOUT_TEAM, LEAD));
+    expect(bodySentByCrm()).toBe(noticeText(noticeReason("requested_human"), WITHOUT_TEAM, LEAD));
   });
 });

@@ -1,7 +1,7 @@
 /** AS CAPACIDADES DA ORGANIZAÇÃO — o que ESTA empresa ligou para si. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
 
@@ -19,7 +19,7 @@ export const CAPACIDADES_DA_ORGANIZACAO = [
 export type CapacidadeDaOrganizacao = (typeof CAPACIDADES_DA_ORGANIZACAO)[number];
 
 
-const MODULE_OF_CAPACITY: Record<CapacidadeDaOrganizacao, ModuloOpcional | null> = {
+const MODULE_OF_CAPACITY: Record<CapacidadeDaOrganizacao, OptionalModule | null> = {
   propostas: "propostas",
   telefonia: null,
   cadencias: "cadencias",
@@ -37,7 +37,7 @@ function object(v: unknown): Record<string, unknown> | null {
  */
 export function capacidadesLigadas(
   settings: unknown,
-  modules: readonly ModuloOpcional[],
+  modules: readonly OptionalModule[],
   telephonyAtUsageOfOrganization = false,
 ): CapacidadeDaOrganizacao[] {
   const ofCompany: CapacidadeDaOrganizacao[] = [];
@@ -67,7 +67,7 @@ export async function capacidadesDaOrganizacao(
   try {
     const [{ data, error }, modules, telephony] = await Promise.all([
       db.from("organizations").select("settings").eq("id", organizationId).maybeSingle(),
-      modulosLigados(db),
+      enabledModules(db),
       telefoniaEmUso(db, organizationId),
     ]);
     if (error) {

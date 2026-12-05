@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
@@ -131,7 +131,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => {}),
+  recordControlChange: vi.fn(async () => {}),
 }));
 
 let state: State;
@@ -195,6 +195,6 @@ describe("POST /api/v1/conversations/[id]/claim — the database handles the ope
       .map((r) => r.params.p_event_type);
     expect(events).toEqual(["conversation.claimed"]);
     expect(events).not.toContain("conversation.assigned");
-    expect(registrarTrocaDeComando).toHaveBeenCalledTimes(1);
+    expect(recordControlChange).toHaveBeenCalledTimes(1);
   });
 });

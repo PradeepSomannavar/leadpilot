@@ -3,21 +3,21 @@ import { createHash } from "node:crypto";
 
 import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import {
-  ADIAMENTO_DO_CANAL_MS,
-  ADIAMENTO_DO_DRENO_EM_REQUEST_MS,
-  IDADE_MAXIMA_DO_EVENTO_MS,
-  JANELA_DE_REIVINDICACAO_MS,
-  TETO_ABSOLUTO_DE_TENTATIVAS,
-  TETO_DE_TENTATIVAS_DE_ENVIO,
-  TETO_DE_TENTATIVAS_DO_CANAL,
-  VALIDADE_DA_ENTREGA_MS,
-  mascara,
-  type AvisoDb,
-  type CanalDoAviso,
-  type PacingDoAviso,
-  type TransporteDoAviso,
+  CHANNEL_DEFERRAL_MS,
+  REQUEST_DRAIN_DEFERRAL_MS,
+  MAX_EVENT_AGE_MS,
+  CLAIM_WINDOW_MS,
+  ABSOLUTE_ATTEMPT_CAP,
+  SEND_ATTEMPT_CAP,
+  CHANNEL_ATTEMPT_CAP,
+  DELIVERY_TTL_MS,
+  mask,
+  type NoticeDb,
+  type NoticeChannel,
+  type NoticePacing,
+  type NoticeTransport,
 } from "@/lib/escalacao/aviso-ao-suporte";
-import type { ErroDaEntregaDeAviso } from "@/lib/escalacao/vocabulario-do-aviso";
+import type { NoticeDeliveryError } from "@/lib/escalacao/vocabulario-do-aviso";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
 
@@ -93,7 +93,7 @@ export interface AppointmentDelivery {
 export interface AppointmentDeliveryPatch {
   status?: AppointmentDeliveryStatus;
   tentativas?: number;
-  erro_codigo?: ErroDaEntregaDeAviso | null;
+  erro_codigo?: NoticeDeliveryError | null;
   external_id?: string | null;
   corpo_hash?: string | null;
   enviado_em?: string | null;
@@ -101,7 +101,7 @@ export interface AppointmentDeliveryPatch {
 
 export interface AppointmentNoticeDb
   extends Pick<
-    AvisoDb,
+    NoticeDb,
     "carregaCanal" | "destinoEhDaPropriaOrganizacao" | "contatoAnonimizado" | "nomeDoContato" | "marcaDaOrganizacao"
   > {
   carregaConfig(orgId: string): Promise<AppointmentNoticeConfig | null>;
@@ -139,8 +139,8 @@ export interface AppointmentNoticeDb
 
 export interface AppointmentNoticeDeps {
   db: AppointmentNoticeDb;
-  transporte: TransporteDoAviso;
-  pacing: PacingDoAviso;
+  transporte: NoticeTransport;
+  pacing: NoticePacing;
   clock: () => Date;
   origemDoDreno: () => "worker" | "request";
   audita: (entry: {
@@ -191,7 +191,7 @@ async function byDestination(
       outcomes.push({ alvo: d.alvo, desfecho: await notify(d) });
     } catch (err) {
       logger.warn("[aviso-de-agendamento] envio ao grupo falhou", { causa: err instanceof Error ? err.name : "erro" });
-      outcomes.push({ alvo: d.alvo, desfecho: retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "group failed") });
+      outcomes.push({ alvo: d.alvo, desfecho: retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), "group failed") });
     }
   }
   return combineOutcomes(outcomes);
@@ -206,7 +206,7 @@ function exceededLimit(row: EventRow, now: Date): boolean {
   if (!row.created_at) return false;
   const issued = Date.parse(row.created_at);
   if (Number.isNaN(issued)) return false;
-  return now.getTime() - issued > IDADE_MAXIMA_DO_EVENTO_MS;
+  return now.getTime() - issued > MAX_EVENT_AGE_MS;
 }
 
 export async function applyAppointmentNotice(
@@ -226,7 +226,7 @@ export async function applyAppointmentNotice(
   }
 
   if (deps.origemDoDreno() === "request") {
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro do webhook");
+    return retry(new Date(now.getTime() + REQUEST_DRAIN_DEFERRAL_MS), "adiado: dreno dentro do webhook");
   }
 
   const cfg = await deps.db.carregaConfig(orgId);
@@ -288,17 +288,17 @@ async function notifyOneDestination(
 
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
-    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
+    if (delivery.tentativas >= ABSOLUTE_ATTEMPT_CAP) {
       return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     }
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
-    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) {
-      return retry(new Date(now.getTime() + JANELA_DE_REIVINDICACAO_MS), "another round is sending this notification");
+    if (sinceTouch >= 0 && sinceTouch < CLAIM_WINDOW_MS) {
+      return retry(new Date(now.getTime() + CLAIM_WINDOW_MS), "another round is sending this notification");
     }
   }
 
   const deliveryAge = now.getTime() - Date.parse(delivery.created_at);
-  if (Number.isFinite(deliveryAge) && deliveryAge > VALIDADE_DA_ENTREGA_MS) {
+  if (Number.isFinite(deliveryAge) && deliveryAge > DELIVERY_TTL_MS) {
     return await recordPermanentDeliveryFailure(deps, orgId, delivery, "expirou", now, "cancelado");
   }
 
@@ -369,11 +369,11 @@ async function summaryForOneDestination(
   if (!delivery) return skipped("reivindicacao_sem_linha");
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
-    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
+    if (delivery.tentativas >= ABSOLUTE_ATTEMPT_CAP) {
       return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     }
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
-    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending the summary");
+    if (sinceTouch >= 0 && sinceTouch < CLAIM_WINDOW_MS) return skipped("another round is sending the summary");
   }
 
   const startOfDay = instantFor({ ano: wallTime.ano, mes: wallTime.mes, dia: wallTime.dia }, timezone);
@@ -460,20 +460,20 @@ export async function deliverAppointmentNotice(
   const { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body } = ctx;
   const attempts = delivery.tentativas + 1;
 
-  const channel: CanalDoAviso | null = await deps.db.carregaCanal(orgId, channelSessionId);
+  const channel: NoticeChannel | null = await deps.db.carregaCanal(orgId, channelSessionId);
   if (!channel || channel.archived_at) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_arquivado", now);
   if (channel.desativado) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_desativado", now);
   if (!channel.aceitaMensagemLivre) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_nao_aceita_aviso_livre", now);
   if (channel.status !== "WORKING") {
-    if (attempts >= TETO_DE_TENTATIVAS_DO_CANAL) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_desconectado", now);
+    if (attempts >= CHANNEL_ATTEMPT_CAP) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_desconectado", now);
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "canal_desconectado" });
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channel.status}`);
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), `canal ${channel.status}`);
   }
 
   if (!(await deps.transporte.configurado(orgId, channel))) {
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "transporte_ausente", now);
+    if (attempts >= SEND_ATTEMPT_CAP) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "transporte_ausente", now);
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "transporte_ausente" });
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), "transport down");
   }
 
   const pacing = await deps.pacing.decide(orgId, channelSessionId, now);
@@ -495,13 +495,13 @@ export async function deliverAppointmentNotice(
   try {
     externalId = (await deps.transporte.envia(orgId, channel, to, body)).externalId;
   } catch (err) {
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "falha_no_envio", now);
+    if (attempts >= SEND_ATTEMPT_CAP) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "falha_no_envio", now);
     logger.warn("[aviso-de-agendamento] envio recusado", {
       organizationId: orgId,
       causa: err instanceof Error ? err.name : "erro",
     });
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "falha_no_envio" });
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), "sending refused");
   }
 
   await deps.db.atualizaEntrega(orgId, delivery.id, {
@@ -534,7 +534,7 @@ export async function recordPermanentDeliveryFailure(
   deps: Pick<AppointmentNoticeDeps, "db" | "audita">,
   orgId: string,
   delivery: AppointmentDelivery,
-  code: ErroDaEntregaDeAviso,
+  code: NoticeDeliveryError,
   now: Date,
   status: "falhou" | "cancelado" = "falhou",
 ): Promise<AppointmentNoticeOutcome> {
@@ -552,7 +552,7 @@ export async function recordPermanentDeliveryFailure(
       evento: delivery.evento,
       alvo: delivery.alvo,
       erro_codigo: code,
-      destino_mascarado: mascara(delivery.destino),
+      destino_mascarado: mask(delivery.destino),
       quando: now.toISOString(),
     },
   });
@@ -568,7 +568,7 @@ const APPOINTMENT_COLUMNS =
 export function createSupabaseAppointmentNoticeDb(
   admin: SupabaseClient,
   ofCase: Pick<
-    AvisoDb,
+    NoticeDb,
     "carregaCanal" | "destinoEhDaPropriaOrganizacao" | "contatoAnonimizado" | "nomeDoContato" | "marcaDaOrganizacao"
   >,
 ): AppointmentNoticeDb {

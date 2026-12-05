@@ -9,8 +9,8 @@ import { audit } from "@/lib/audit";
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { withRequestId, fail } from "@/lib/api/wrappers";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { querySchema, listarTenants } from "../_lista";
@@ -36,10 +36,10 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Exporter's language: preference saved in the profile, with `Accept-Language`
   // as a hint — the same resolution as `idiomaDoVisitante`, without `next/headers` …
   const preferredLocale = adminCtx.user.user_metadata?.locale;
-  const idioma = normalizarIdioma(
+  const idioma = normalizeLanguage(
     typeof preferredLocale === "string" ? preferredLocale : parseAcceptLanguage(req.headers.get("accept-language")),
   );
-  const t = (searchText: string) => traduzir(searchText, idioma);
+  const t = (searchText: string) => translate(searchText, idioma);
 
   // Return 422 for an unknown format, as the contacts export does. Silently
   // accepting an invalid request is a poor way for integrators to discover a URL change.

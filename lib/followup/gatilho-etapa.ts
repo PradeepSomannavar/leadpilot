@@ -7,17 +7,17 @@ import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  decidirAgenteDoEnrollmentAutomatico,
-  noDeGatilhoDoGrafo,
+  decideAutomaticEnrollmentAgent,
+  graphTriggerNode,
   type FollowupGateDb,
-  type NoDeGatilho,
+  type TriggerNode,
 } from "./agent-followup-gate";
 
 
-export const EVENTO_DE_ETAPA = "lead.stage_changed";
+export const STAGE_EVENT = "lead.stage_changed";
 
 
-export interface PointerDeEtapa {
+export interface StagePointer {
   id: string;
   organization_id: string;
   active_version_id: string;
@@ -25,14 +25,14 @@ export interface PointerDeEtapa {
 }
 
 
-export interface LinhaDePointer {
+export interface PointerRow {
   active_version_id: string | null;
   trigger_config: unknown;
   surface?: string | null;
 }
 
 
-export function etapaQueOPointerArma(row: LinhaDePointer): string | null {
+export function stageArmedByPointer(row: PointerRow): string | null {
 
 
   if (!row.active_version_id || row.surface === "atendimento") return null;
@@ -44,13 +44,13 @@ export function etapaQueOPointerArma(row: LinhaDePointer): string | null {
 }
 
 /** Interface estreita de DB — mesma doutrina de `SilenceSweepDb`/`ReactivityAdminClient`: */
-export interface GatilhoEtapaDb {
+export interface StageTriggerDb {
 
-  carregaPointersDeEtapa(orgId: string): Promise<PointerDeEtapa[]>;
+  carregaPointersDeEtapa(orgId: string): Promise<StagePointer[]>;
 
   carregaContatoDoNegocio(orgId: string, leadId: string): Promise<string | null>;
 
-  carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
+  carregaNoDeGatilho(orgId: string, versionId: string): Promise<TriggerNode | null>;
 
   insereEnrollment(input: {
     service_origin?: unknown;
@@ -75,7 +75,7 @@ export interface GatilhoEtapaDb {
   }): Promise<void>;
 }
 
-export interface GatilhoEtapaSummary {
+export interface StageTriggerSummary {
 
   matched: boolean;
   pointers_armados: number;
@@ -89,8 +89,8 @@ export interface GatilhoEtapaSummary {
   sem_contato: number;
 }
 
-export interface GatilhoEtapaDeps {
-  db: GatilhoEtapaDb;
+export interface StageTriggerDeps {
+  db: StageTriggerDb;
   gateDb: FollowupGateDb;
   clock: () => Date;
 }
@@ -99,7 +99,7 @@ function textOrNullValue(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-function empty(): GatilhoEtapaSummary {
+function empty(): StageTriggerSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -111,12 +111,12 @@ function empty(): GatilhoEtapaSummary {
 }
 
 
-export async function aplicaGatilhoDeEtapa(
-  deps: GatilhoEtapaDeps,
+export async function applyStageTrigger(
+  deps: StageTriggerDeps,
   row: EventRow,
-): Promise<GatilhoEtapaSummary> {
+): Promise<StageTriggerSummary> {
   const summary = empty();
-  if (row.event_type !== EVENTO_DE_ETAPA) return summary;
+  if (row.event_type !== STAGE_EVENT) return summary;
 
   const stageDestination = textOrNullValue(row.payload.to_stage_id);
   const dealId = textOrNullValue(row.entity_id);
@@ -151,7 +151,7 @@ export async function aplicaGatilhoDeEtapa(
     if (!inOfTrigger) continue;
 
 
-    const { agentId, barrado: blocked } = await decidirAgenteDoEnrollmentAutomatico(
+    const { agentId, barrado: blocked } = await decideAutomaticEnrollmentAgent(
       deps.gateDb,
       row.organization_id,
       pointer.id,
@@ -205,7 +205,7 @@ export async function aplicaGatilhoDeEtapa(
 
 // Adapter de produção — `GatilhoEtapaDb` sobre o client service-role real.
 
-export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtapaDb {
+export function createSupabaseStageTriggerDb(admin: SupabaseClient): StageTriggerDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { data, error } = await admin
@@ -216,7 +216,7 @@ export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtap
         .not("active_version_id", "is", null);
       if (error) throw new Error(error.message);
 
-      const pointers: PointerDeEtapa[] = [];
+      const pointers: StagePointer[] = [];
       for (const row of (data ?? []) as Array<{
         id: string;
         organization_id: string;
@@ -224,7 +224,7 @@ export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtap
         trigger_config: unknown;
         surface?: string | null;
       }>) {
-        const stageId = etapaQueOPointerArma(row);
+        const stageId = stageArmedByPointer(row);
         if (!stageId || !row.active_version_id) continue;
         pointers.push({
           id: row.id,
@@ -257,7 +257,7 @@ export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtap
       if (error) throw new Error(error.message);
       if (!data) return null;
       const graph = flowGraphSchema.parse(data.graph);
-      return noDeGatilhoDoGrafo(graph);
+      return graphTriggerNode(graph);
     },
 
     async insereEnrollment(input) {

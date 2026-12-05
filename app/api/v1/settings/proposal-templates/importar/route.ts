@@ -14,7 +14,7 @@ import { getSkillsPool } from "@/lib/ai/skills/db";
 import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
 import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { gerarModeloDoTexto } from "@/lib/propostas/modelos/importar";
 import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   // Allow an extra 64 KB for the multipart envelope; the file size is checked below.
   const body = await readSizeLimitedBody(req, MAX_SIZE + 64 * 1024, {

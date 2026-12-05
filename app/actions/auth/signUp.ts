@@ -2,10 +2,10 @@
 
 import { headers } from "next/headers";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/cobranca/cadastro";
 import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 import {
@@ -86,7 +86,7 @@ export async function signUp(
   const hdrs = await headers();
   const origin = hdrs.get("origin") ?? env.NEXT_PUBLIC_APP_URL;
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Account creation is rare per person: a low per-IP limit discourages mass
@@ -125,7 +125,7 @@ export async function signUp(
   let planoDaContratacao: string | null = null;
   if (!invitation) {
     const admin = createAdminClient();
-    if (await moduloLigado(admin, "cobranca")) {
+    if (await isModuleEnabled(admin, "cobranca")) {
       // Reject BEFORE creating the GoTrue account what the trigger from 0679 would
       // reject later — otherwise the user would be left without an organization.
       const plans = await readSignupPlans(admin);

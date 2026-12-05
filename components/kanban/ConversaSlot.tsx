@@ -4,7 +4,7 @@ import type { MouseEvent } from "react";
 
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { dataEHoraCompletas, horaCurta } from "@/lib/i18n/hora-curta";
+import { fullDateAndTime, shortTime } from "@/lib/i18n/hora-curta";
 import { ChatCircle } from "@/lib/ui/icons";
 import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";
@@ -30,8 +30,8 @@ export function ConversaSlot({
 
   const preview = conversation.preview?.trim();
   const hasNotReadItems = conversation.unread > 0;
-  const timeLocal = horaCurta(conversation.last_message_at, locale);
-  const timeComplete = dataEHoraCompletas(conversation.last_message_at, locale);
+  const timeLocal = shortTime(conversation.last_message_at, locale);
+  const timeComplete = fullDateAndTime(conversation.last_message_at, locale);
 
   return (
     <Link

@@ -3,7 +3,7 @@
 import { embedText } from "@/lib/ai/embed";
 import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
 import { anonymize, detectResidualPii, ingestionPatterns } from "@/lib/ai/anonymize";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import {
   activateVersion,
@@ -197,7 +197,7 @@ export async function ingestConversationsBatch(
 
 
 
-  const defaults = ingestionPatterns(await perfilDaOrganizacao(admin, organizationId));
+  const defaults = ingestionPatterns(await organizationProfile(admin, organizationId));
 
   for (const conv of conversations) {
     // Defense in depth: re-check org id.

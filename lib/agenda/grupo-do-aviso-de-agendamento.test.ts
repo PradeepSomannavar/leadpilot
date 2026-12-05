@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
-import type { DepsDeGrupos } from "@/lib/grupos/servico";
+import type { GroupDeps } from "@/lib/grupos/servico";
 
 import { verifyConnectionGroup } from "./grupo-do-aviso-de-agendamento";
 
@@ -12,7 +12,7 @@ const FROM_CONNECTION = "120363000000000001@g.us";
 const FROM_ANOTHER_NUMBER = "120363000000000002@g.us";
 const NUMBER_LEFT = "120363000000000003@g.us";
 
-function deps(opts: { canalFora?: boolean } = {}): DepsDeGrupos {
+function deps(opts: { canalFora?: boolean } = {}): GroupDeps {
   return {
     db: {
       lerSessao: vi.fn(async () => ({ provider: DEFAULT_CHANNEL_PROVIDER, sessionRef: "s1", groupsCapability: "full" as const })),

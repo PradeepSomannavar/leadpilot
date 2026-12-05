@@ -8,9 +8,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { percentualDoItem } from "@/lib/financeiro/comissao-do-item";
+import { itemPercentage } from "@/lib/financeiro/comissao-do-item";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
   // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       unit_price_cents: price,
       total_cents: price,
       attendant_user_id: ag.owner_user_id,
-      commission_percent: await percentualDoItem(supabase, org, {
+      commission_percent: await itemPercentage(supabase, org, {
         attendantUserId: ag.owner_user_id,
         eventTypeId: ag.event_type_id,
       }),

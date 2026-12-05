@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
-import { dadosDoCardParaContato } from "@/lib/leads/dados-do-card-para-contato";
+import { cardDataForContact } from "@/lib/leads/dados-do-card-para-contato";
 import type { Lead } from "@/lib/types/leads";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,14 +30,14 @@ import {
 } from "@/hooks/leads/useParticipantesDoNegocio";
 import type { ContatoRelacionado } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 import {
-  aplicarLinks,
+  applyLinks,
   EXEMPLO_DE_LINK,
-  lerLinks,
-  normalizarLink,
+  readLinks,
+  normalizeLink,
   TIPOS_DE_LINK,
-  tiposInvalidos,
-  type LinksDoContato,
-  type TipoDeLink,
+  invalidTypes,
+  type ContactLinks,
+  type LinkType,
 } from "@/lib/leads/links-de-contato";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
@@ -90,7 +90,7 @@ export function ContatoDoNegocio({
               onOpenChange={setCreating}
               leadId={lead.id}
               nomeInicial={lead.title}
-              dadosIniciais={dadosDoCardParaContato(lead)}
+              dadosIniciais={cardDataForContact(lead)}
               referenciaDoCard={lead.description}
               permitirIniciarConversa={false}
               onCriado={(c) => {
@@ -649,11 +649,11 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
   const t = useT();
   const qc = useQueryClient();
   const update = useUpdateContact(contactLocal5.id);
-  const [values, setValues] = useState<LinksDoContato>(() => lerLinks(contactLocal5.custom_fields));
+  const [values, setValues] = useState<ContactLinks>(() => readLinks(contactLocal5.custom_fields));
   const [attemptedSave, setAttemptedSave] = useState(false);
-  const invalidItems = new Set<TipoDeLink>(tiposInvalidos(values));
+  const invalidItems = new Set<LinkType>(invalidTypes(values));
 
-  function set(typeLocal: TipoDeLink, valueLocal: string) {
+  function set(typeLocal: LinkType, valueLocal: string) {
     setValues((current) => ({ ...current, [typeLocal]: valueLocal }));
   }
 
@@ -666,7 +666,7 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
     }
     try {
       await update.mutateAsync({
-        custom_fields: aplicarLinks(contactLocal5.custom_fields, values),
+        custom_fields: applyLinks(contactLocal5.custom_fields, values),
       });
       await qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
       toast.success(t("Links saved."));
@@ -680,7 +680,7 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
     <form onSubmit={saveLocal} className="space-y-3" data-testid="formulario-de-links">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {TIPOS_DE_LINK.map(({ id, rotulo: label }) => {
-          const href = normalizarLink(values[id]);
+          const href = normalizeLink(values[id]);
           const errorLocal3 = attemptedSave && invalidItems.has(id);
           return (
             <div key={id} className="space-y-1">

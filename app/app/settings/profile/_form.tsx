@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { updateProfile } from "@/app/actions/settings/updateProfile";
 import { useT } from "@/hooks/i18n/useT";
-import { IDIOMAS_VISIVEIS } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import {
   profileSchema,
   SEM_PREFERENCIA_DE_IDIOMA,
@@ -87,7 +87,7 @@ export function ProfileForm({
           />
         </div>
         <div className="grid grid-cols-2 gap-4">
-          {IDIOMAS_VISIVEIS.length > 1 && (
+          {VISIBLE_LANGUAGES.length > 1 && (
             <div className="space-y-2">
               <Label htmlFor="locale">{t("Language")}</Label>
               <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
@@ -102,7 +102,7 @@ export function ProfileForm({
                       aparecer. Oferecer um idioma que não muda a tela é prometer
                       o que ela não cumpre — `en-US` saiu por isso, e um idioma
                       em construção fica fora pela mesma razão. */}
-                  {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
+                  {VISIBLE_LANGUAGES.map(({ codigo, nomeNativo }) => (
                     <SelectItem key={codigo} value={codigo}>
                       {nomeNativo}
                     </SelectItem>

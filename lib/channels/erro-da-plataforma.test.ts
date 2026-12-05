@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 import {
   platformCode,
   isRateLimit,
@@ -106,9 +106,9 @@ describe("recusaDoEnvioDeModelo: the prefix recorded by template sending", () =>
 
   it("Conversation screen: datafy_<n> with and without our wording", () => {
     const t = (s: string) => s;
-    expect(motivoDaFalhaDaMensagem({ error_code: "datafy_error", error_message: "datafy_132000: Parameter mismatch" }, t))
+    expect(messageFailureReason({ error_code: "datafy_error", error_message: "datafy_132000: Parameter mismatch" }, t))
       .toBe("The values sent don't match the template's variables.");
-    expect(motivoDaFalhaDaMensagem({ error_code: "datafy_error", error_message: "datafy_100: Parameter name is missing or empty" }, t))
+    expect(messageFailureReason({ error_code: "datafy_error", error_message: "datafy_100: Parameter name is missing or empty" }, t))
       .toBe("(#100) Parameter name is missing or empty");
   });
 });
@@ -119,16 +119,16 @@ describe("Conversation screen: partner outcome with a code lacking our wording",
     "131000 — Something went wrong — Message failed to send due to an unknown error.",
     "131053 — Media upload error — Unable to download the media.",
   ])("%s: stored text, not a connection-check message", (textLocal2) => {
-    expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: textLocal2 }, t)).toBe(textLocal2);
+    expect(messageFailureReason({ error_code: "zernio_error", error_message: textLocal2 }, t)).toBe(textLocal2);
   });
 
   it("A code with our wording shows that wording (control)", () => {
-    expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: "131026 — Message undeliverable — x" }, t))
+    expect(messageFailureReason({ error_code: "zernio_error", error_message: "131026 — Message undeliverable — x" }, t))
       .toMatch(/^Couldn't deliver:/);
   });
 
   it("Without the outcome format, channel wording remains for service 500", () => {
-    expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: "500 Internal Server Error" }, t))
+    expect(messageFailureReason({ error_code: "zernio_error", error_message: "500 Internal Server Error" }, t))
       .toBe("The channel refused to send it. Check the connection in Connections.");
   });
 });

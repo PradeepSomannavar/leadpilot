@@ -2,11 +2,11 @@
 
 import { createHash } from "node:crypto";
 
-import { normalizarFraseDoAviso } from "./frase-do-aviso-configurada";
-import type { QuemPodeAssumir } from "./disponibilidade";
+import { normalizeNoticePhrase } from "./frase-do-aviso-configurada";
+import type { EligibleAgent } from "./disponibilidade";
 
 
-export type MotivoDoAviso =
+export type NoticeReason =
 
   | "pediu_humano"
   /** Suspeita de que o cliente pediu para parar de receber mensagens. */
@@ -17,7 +17,7 @@ export type MotivoDoAviso =
   | "outro";
 
 
-export function motivoDoAviso(reason: string): MotivoDoAviso {
+export function noticeReason(reason: string): NoticeReason {
   if (reason === "requested_human") return "pediu_humano";
   if (reason === "suspected_optout") return "suspeita_de_opt_out";
   if (reason === "orcamento_de_ia") return "orcamento_de_ia";
@@ -27,7 +27,7 @@ export function motivoDoAviso(reason: string): MotivoDoAviso {
 
 
 
-const OPENINGS: Record<MotivoDoAviso, readonly string[]> = {
+const OPENINGS: Record<NoticeReason, readonly string[]> = {
 
 
   suspeita_de_opt_out: [
@@ -75,7 +75,7 @@ const CLOSURES = {
 } as const;
 
 
-const OPENINGS_ES: Record<MotivoDoAviso, readonly string[]> = {
+const OPENINGS_ES: Record<NoticeReason, readonly string[]> = {
   suspeita_de_opt_out: [
     "Understood. I'll stop sending you automatic messages here.",
     "Done, noted: no more automatic messages will be sent to this number.",
@@ -117,7 +117,7 @@ const CLOSURES_ES = {
 } as const;
 
 
-const OPENINGS_TR: Record<MotivoDoAviso, readonly string[]> = {
+const OPENINGS_TR: Record<NoticeReason, readonly string[]> = {
   suspeita_de_opt_out: [
     "Anladım. Buradan size otomatik mesaj göndermeyi bırakıyorum.",
     "Tamam, not ettim: bu numaraya artık otomatik mesaj gönderilmeyecek.",
@@ -159,7 +159,7 @@ const CLOSURES_TR = {
 } as const;
 
 interface NoticeTexts {
-  aberturas: Record<MotivoDoAviso, readonly string[]>;
+  aberturas: Record<NoticeReason, readonly string[]>;
   fechos: { sem_equipe: readonly string[]; fora_de_expediente: readonly string[]; com_equipe: readonly string[] };
   fechoDoOptOut: string;
 }
@@ -197,14 +197,14 @@ function variant<T>(leadId: string, options: readonly T[]): T {
 }
 
 
-export function textoDoAviso(
-  reasonLocal: MotivoDoAviso,
-  who: QuemPodeAssumir | null,
+export function noticeText(
+  reasonLocal: NoticeReason,
+  who: EligibleAgent | null,
   leadId: string,
   languageLocal: string | null = null,
   phraseConfigured: string | null = null,
 ): string {
-  const configured = phraseConfigured === null ? null : normalizarFraseDoAviso(phraseConfigured);
+  const configured = phraseConfigured === null ? null : normalizeNoticePhrase(phraseConfigured);
   // A frase do tenant fala de passagem ("já chamei o time"); quem pediu para
   // PARAR precisa ler a confirmação de saída, então o opt-out nunca a usa.
   if (configured !== null && reasonLocal !== "suspeita_de_opt_out") return configured;

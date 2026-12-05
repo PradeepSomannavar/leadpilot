@@ -6,11 +6,11 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { carregarConexao } from "@/lib/external-db/credenciais";
-import { testarConexao } from "@/lib/external-db/drivers";
-import { validarHostDeBanco } from "@/lib/external-db/guardas";
+import { loadConnection } from "@/lib/external-db/credenciais";
+import { testConnection } from "@/lib/external-db/drivers";
+import { validateDatabaseHost } from "@/lib/external-db/guardas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { respostaDeAcesso, seModuloDesligado } from "../../../_falha";
@@ -28,7 +28,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:test:${activeOrg.orgId}`, 10, 60);
@@ -39,13 +39,13 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const admin = createAdminClient();
-  const leitura = await carregarConexao(admin, activeOrg.orgId, id);
+  const leitura = await loadConnection(admin, activeOrg.orgId, id);
   if (!leitura.ok) return respostaDeAcesso(leitura.motivo, { requestId, idioma: authUser.idioma });
 
-  const target = await validarHostDeBanco(leitura.conexao.host);
+  const target = await validateDatabaseHost(leitura.conexao.host);
   if (!target.ok) return respostaDeAcesso("host_bloqueado", { requestId, idioma: authUser.idioma });
 
-  const result = await testarConexao(leitura.conexao);
+  const result = await testConnection(leitura.conexao);
   const now = new Date().toISOString();
 
   await admin

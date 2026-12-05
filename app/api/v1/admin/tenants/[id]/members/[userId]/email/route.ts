@@ -16,8 +16,8 @@ import {
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { outputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
-import { buildAvisoDeTrocaDeEmail } from "@/lib/email/templates/aviso-de-troca-de-email";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { buildEmailChangeNotice } from "@/lib/email/templates/aviso-de-troca-de-email";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -208,11 +208,11 @@ export async function PATCH(
   let oldAddressNotice: OldAddressNotice = "sem_endereco_anterior";
   if (previous) {
     try {
-      const idioma = normalizarIdioma(
+      const idioma = normalizeLanguage(
         typeof current.user.user_metadata?.locale === "string" ? current.user.user_metadata.locale : null,
       );
       const branding = await outputBranding(id, { semMemo: true });
-      const requestBody = buildAvisoDeTrocaDeEmail({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
+      const requestBody = buildEmailChangeNotice({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
       const delivery = await sendEmail({ to: previous, fromName: branding.nome, ...requestBody });
       oldAddressNotice = delivery.ok ? "enviado" : delivery.error === "not_configured" ? "sem_envio_configurado" : "falhou";
       if (!delivery.ok) {

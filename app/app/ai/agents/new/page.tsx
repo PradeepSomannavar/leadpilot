@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
@@ -24,7 +24,7 @@ const CREDENTIAL_COLUMNS =
  * Credentials screen.
  */
 function installationProviders(): string[] {
-  const a = lerAmbiente();
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
     .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);

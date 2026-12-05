@@ -22,7 +22,7 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 import { createLeadSchema } from "@/lib/schemas/leads";
-import { validaCamposExigidos } from "@/lib/leads/campos-exigidos";
+import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
 import type { Stage } from "@/lib/kanban/types";
 
 const STAGE_PROSPECTING = "11111111-1111-4111-8111-111111111111";
@@ -184,7 +184,7 @@ describe("New deal in a stage requiring a custom field (#3038)", () => {
     const settings = settingsWith([fieldText()]);
     const destinationOfWriting = { stageId: STAGE_PROSPECTING, desfecho: null };
 
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: settings,
       destino: destinationOfWriting,
@@ -192,7 +192,7 @@ describe("New deal in a stage requiring a custom field (#3038)", () => {
     }).faltando;
     expect(missing.map((fieldLocal) => fieldLocal.chave)).toEqual(["tipo_de_cliente"]);
 
-    const withValue = validaCamposExigidos({
+    const withValue = validateRequiredFields({
       lead: { custom_fields: { tipo_de_cliente: "Varejo" } },
       settingsDoFunil: settings,
       destino: destinationOfWriting,

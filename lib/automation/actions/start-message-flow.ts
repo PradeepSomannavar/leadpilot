@@ -3,9 +3,9 @@ import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 import { registerAction } from "@/lib/automation/actions";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { iniciarFluxoDeAtendimento } from "@/lib/followup/atendimento";
+import { startCustomerServiceFlow } from "@/lib/followup/atendimento";
 import { enrollFollowupFlow } from "@/lib/followup/enroll";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 const TYPE = "start_message_flow";
 
@@ -192,7 +192,7 @@ async function armScriptOfCustomerService(
 ): Promise<ActionResultDetail> {
 
 
-  if (!(await moduloLigado(ctx.admin, "fluxos_atendimento"))) {
+  if (!(await isModuleEnabled(ctx.admin, "fluxos_atendimento"))) {
     return { type: TYPE, status: "skipped", detail: { reason: "modulo_desligado" } };
   }
 
@@ -212,7 +212,7 @@ async function armScriptOfCustomerService(
 
   const boundary = await serviceForAutomation(ctx, contactId);
 
-  const enrollmentId = await iniciarFluxoDeAtendimento(pool, {
+  const enrollmentId = await startCustomerServiceFlow(pool, {
     organizationId: ctx.organizationId,
     contactId,
     flowPointerId: pointerId,

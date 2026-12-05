@@ -26,7 +26,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: ORG, role: "admin" }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.cliente }));
 vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));

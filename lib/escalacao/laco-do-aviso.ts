@@ -1,7 +1,7 @@
 
 
 
-export interface CasoParaOLaco {
+export interface LoopCase {
   caseId: string;
 
   abertoEm: string;
@@ -11,7 +11,7 @@ export interface CasoParaOLaco {
   primeiraAcaoHumanaEm: string | null;
 }
 
-export interface GrupoDoLaco {
+export interface LoopGroup {
 
   casos: number;
 
@@ -20,9 +20,9 @@ export interface GrupoDoLaco {
   medianaMinutos: number | null;
 }
 
-export interface LacoDoAviso {
-  comAviso: GrupoDoLaco;
-  semAviso: GrupoDoLaco;
+export interface NoticeLoop {
+  comAviso: LoopGroup;
+  semAviso: LoopGroup;
 
   medianaAteOAvisoMinutos: number | null;
 }
@@ -46,7 +46,7 @@ function interval(of: string | null, until: string | null): number | null {
   return b - a;
 }
 
-export function medirLacoDoAviso(cases: CasoParaOLaco[]): LacoDoAviso {
+export function measureNoticeLoop(cases: LoopCase[]): NoticeLoop {
   const waitWithNotice: number[] = [];
   const waitWithoutNotice: number[] = [];
   const untilONotice: number[] = [];

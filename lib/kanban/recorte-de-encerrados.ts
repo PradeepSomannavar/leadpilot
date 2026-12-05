@@ -3,28 +3,28 @@ import type { Lead } from "@/lib/types/leads";
 
 
 
-export const DIAS_MINIMO_DO_RECORTE = 1;
+export const MIN_CUTOFF_DAYS = 1;
 
 
-export const DIAS_MAXIMO_DO_RECORTE = 3650;
+export const MAX_CUTOFF_DAYS = 3650;
 
 
-export const DIAS_PADRAO_DO_RECORTE = 30;
+export const DEFAULT_CUTOFF_DAYS = 30;
 
 const MILLISECONDS_BY_DAY = 24 * 60 * 60 * 1000;
 
 
-export function diasDeRecorte(
+export function cutoffDays(
   settings: Record<string, unknown> | null | undefined,
 ): number | null {
   const raw = settings?.ocultar_encerrados_dias;
   if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
-  if (raw < DIAS_MINIMO_DO_RECORTE || raw > DIAS_MAXIMO_DO_RECORTE) return null;
+  if (raw < MIN_CUTOFF_DAYS || raw > MAX_CUTOFF_DAYS) return null;
   return raw;
 }
 
 
-export function recortaEncerradosAntigos<
+export function filterOutOldClosedDeals<
   T extends Pick<Lead, "id" | "status" | "closed_at">,
 >(
   leads: readonly T[],
@@ -50,7 +50,7 @@ function isDaysValidItems(days: number | null | undefined): days is number {
   return (
     typeof days === "number" &&
     Number.isInteger(days) &&
-    days >= DIAS_MINIMO_DO_RECORTE &&
-    days <= DIAS_MAXIMO_DO_RECORTE
+    days >= MIN_CUTOFF_DAYS &&
+    days <= MAX_CUTOFF_DAYS
   );
 }

@@ -28,9 +28,9 @@ import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import {
-  comercialExigeHumanoViaSupabase,
-  restricaoComercialBarra,
-  trechoComercialNaSaida,
+  commercialRequiresHumanViaSupabase,
+  blocksDueToCommercialRestriction,
+  commercialExcerptInOutput,
 } from "@/lib/escalacao/assunto-comercial";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
@@ -196,9 +196,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
     const bar = (body: string) =>
-      restricaoComercialBarra(
+      blocksDueToCommercialRestriction(
         body,
-        () => comercialExigeHumanoViaSupabase(ctx.admin, ctx.organizationId),
+        () => commercialRequiresHumanViaSupabase(ctx.admin, ctx.organizationId),
         (messageLocal, context) =>
           logger.warn(`[automation.send_ai_message] ${messageLocal}`, {
             organizationId: ctx.organizationId,
@@ -241,7 +241,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
               },
         };
       }
-      const first = { texto: text, trecho: trechoComercialNaSaida(text) };
+      const first = { texto: text, trecho: commercialExcerptInOutput(text) };
       logger.info("[automation.send_ai_message] texto barrado pela restrição comercial — escrevendo de novo", {
         organizationId: ctx.organizationId,
         ruleId: ctx.ruleId,
@@ -275,7 +275,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
             reason: "commercial_requires_human_duas_tentativas",
             conversation_id: conversationId,
             textos_barrados: [first.texto, gerado.texto],
-            trecho: trechoComercialNaSaida(gerado.texto),
+            trecho: commercialExcerptInOutput(gerado.texto),
           },
         };
       }

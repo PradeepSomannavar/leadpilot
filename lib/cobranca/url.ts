@@ -1,6 +1,6 @@
 import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { env } from "@/lib/env";
-import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
+import { usablePublicUrl } from "@/lib/escalacao/url-publica";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -8,7 +8,7 @@ export function billingWebhookUrl(base: string, provider: BillingProvider, accep
   const clean = base.trim().replace(/\/+$/, "");
   if (!URL.canParse(clean)) return null;
   const url = new URL(clean);
-  const publishes = url.protocol === "https:" && urlPublicaUsavel(clean);
+  const publishes = url.protocol === "https:" && usablePublicUrl(clean);
   const ofBench = acceptsLoopback && LOOPBACK.has(url.hostname);
   return publishes || ofBench ? `${clean}/api/v1/webhooks/cobranca/${provider}` : null;
 }

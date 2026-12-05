@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { defaultConfig } from "./exemplos";
 import { verifyCadenceLink } from "./token";
@@ -7,7 +7,7 @@ import { processCadences } from "./worker";
 import type { Step } from "./tipos";
 
 const mocks = vi.hoisted(() => ({ modulo: vi.fn(), empresa: vi.fn(), enviar: vi.fn(), atividade: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: mocks.modulo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mocks.modulo }));
 vi.mock("./modulo", () => ({ cadencesOn: mocks.empresa }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/tarefas/atividade", () => ({ registraAtividadeDaTarefa: mocks.atividade }));
@@ -151,7 +151,7 @@ describe("cadence worker effects", () => {
     const b = workbench({ passos: [{ id: "tarefa-1", tipo: "tarefa", titulo: "Ligar para {{primeiro_nome}}", prazoDias: 1 }, email] });
     await processCadences(b.admin, now, "request-sintetico");
     expect(b.tarefas).toHaveLength(1); expect(b.tarefas[0]!.created_by).toBeNull(); expect(b.tarefas[0]!.title).toBe("Ligar para Pessoa");
-    expect(mocks.atividade).toHaveBeenCalledWith(portaDaAplicacao(), expect.objectContaining({ actor: { type: "webhook_source", id: "cadencias" } }));
+    expect(mocks.atividade).toHaveBeenCalledWith(applicationPort(), expect.objectContaining({ actor: { type: "webhook_source", id: "cadencias" } }));
     expect(b.inscricao.passo_atual_id).toBe("email-1");
   });
   it("uncertain local result after confirmed sending does not resend next tick", async () => {

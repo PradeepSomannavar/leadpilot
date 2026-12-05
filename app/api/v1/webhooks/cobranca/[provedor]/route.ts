@@ -10,11 +10,11 @@ import type { NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { webhookSecret } from "@/lib/cobranca/configuracao";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { adapter } from "@/lib/cobranca/provedores";
 import type { WebhookSignal } from "@/lib/cobranca/provedores/contrato";
 import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabulario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Route) {
   const provider = BILLING_PROVIDERS.find((p) => p === bruto);
   if (!provider) return notFound();
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return notFound();
+  if (!(await isModuleEnabled(admin, "cobranca"))) return notFound();
   const secret = await webhookSecret(provider);
   if (!secret) return notFound();
   // Only Stripe SIGNS (the header is a signature, not a credential). Asaas sends the
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Route) {
   if (!signal) {
     // Only REFUSALS count toward the limit: a valid notification never gets a 429, because it is what
     // reactivates whoever paid. The bucket is the IP (forging only changes buckets);
-    const bucket = ipDoCliente(req.headers) ?? "sem-proxy";
+    const bucket = clientIpFromHeaders(req.headers) ?? "sem-proxy";
     const rate = await checkRateLimit(`cobranca-webhook-recusado:${bucket}`, REFUSALS_PER_MINUTE, 60);
     if (!rate.allowed) {
       return fail("rate_limited", "Too many refused notifications in a row.", 429, { requestId, headers: { "Retry-After": "60" } });

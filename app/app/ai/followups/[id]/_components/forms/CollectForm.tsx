@@ -16,9 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   collectConfigSchema,
   type ContactFlowFieldType,
-  type DestinoDaResposta,
+  type ResponseDestination,
 } from "@/lib/followup/graph-schema";
-import { TIPOS_DE_CAMPO, opcoes } from "@/lib/followup/vocabulario";
+import { FIELD_TYPES, options as fieldTypeOptions } from "@/lib/followup/vocabulario";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
@@ -43,7 +43,7 @@ export function CollectForm({
   const [question, setQuestion] = useState(config.question ?? "");
   const [options, setOptions] = useState((config.options ?? []).join(", "));
 // Missing key = `contato`, the default for every existing graph.
-  const [destino, setDestino] = useState<DestinoDaResposta>(config.destino ?? "contato");
+  const [destino, setDestino] = useState<ResponseDestination>(config.destino ?? "contato");
   const [error, setError] = useState<string | null>(null);
 
   const commit = (next: {
@@ -54,7 +54,7 @@ export function CollectForm({
     permiteCorrecao: boolean;
     question: string;
     options: string;
-    destino: DestinoDaResposta;
+    destino: ResponseDestination;
   }) => {
     const optionList = next.options
       .split(",")
@@ -128,7 +128,7 @@ export function CollectForm({
         <Select
           value={destino}
           onValueChange={(v) => {
-            const next = v as DestinoDaResposta;
+            const next = v as ResponseDestination;
             setDestino(next);
             commit({ ...state, destino: next });
           }}
@@ -164,7 +164,7 @@ export function CollectForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(TIPOS_DE_CAMPO).map(({ valor: value, rotulo: label }) => (
+            {fieldTypeOptions(FIELD_TYPES).map(({ valor: value, rotulo: label }) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>

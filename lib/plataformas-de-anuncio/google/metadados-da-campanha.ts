@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
-  CHAVES_DE_METADADOS_DA_CAMPANHA,
-  type AtribuicaoDeAnuncio,
+  CAMPAIGN_METADATA_KEYS,
+  type AdAttribution,
 } from "@/lib/leads/atribuicao-de-anuncio";
 
-export type MetadadosDaCampanhaGoogle = NonNullable<AtribuicaoDeAnuncio["metadadosDaCampanha"]>;
+export type MetadadosDaCampanhaGoogle = NonNullable<AdAttribution["metadadosDaCampanha"]>;
 
-export const CHAVES_DE_METADADOS_GOOGLE = CHAVES_DE_METADADOS_DA_CAMPANHA;
+export const CHAVES_DE_METADADOS_GOOGLE = CAMPAIGN_METADATA_KEYS;
 
 
 // sendo rótulo; gclid/gbraid/wbraid identificam o clique, nunca a conta.

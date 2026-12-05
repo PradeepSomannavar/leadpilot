@@ -6,9 +6,9 @@ import type { RouterMember } from "@/lib/agent-engine/agent/router-config";
 // Do módulo PURO, nunca de `lib/agent-engine/agent/**`: a cerca do Jev proíbe
 // que o caminho dele alcance quem envia mensagem (ver o cabeçalho daqui).
 import {
-  CABECALHO_DOS_FATOS_NO_PROMPT,
-  formatarFatosDoCrm,
-  type FatosDoCrm,
+  PROMPT_FACTS_HEADER,
+  formatCrmFacts,
+  type CrmFacts,
 } from "@/lib/leads/fatos-do-crm-no-prompt";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
@@ -34,7 +34,7 @@ const INSTRUCTION =
 export function routerQuestion(
   members: readonly RouterMember[],
 
-  facts?: FatosDoCrm | null,
+  facts?: CrmFacts | null,
 ): Question | null {
   if (!canAskAboutRouter(members.length)) return null;
   const criteria: Record<string, string> = {};
@@ -45,13 +45,13 @@ export function routerQuestion(
   criteria[NONE] = "None of the intents above applies.";
 
 
-  const factsText = scrubMessage(formatarFatosDoCrm(facts));
+  const factsText = scrubMessage(formatCrmFacts(facts));
 
 
   const instruction =
     factsText === ""
       ? INSTRUCTION
-      : `${INSTRUCTION}\n\n${CABECALHO_DOS_FATOS_NO_PROMPT}\n${factsText}`;
+      : `${INSTRUCTION}\n\n${PROMPT_FACTS_HEADER}\n${factsText}`;
   return { tipo: "choice", instrucao: instruction, criterios: criteria };
 }
 
@@ -94,7 +94,7 @@ export interface RouterInput {
   contactId: string | null;
   jobId: string | null;
 
-  fatosDoCrmDoTurno?: () => Promise<FatosDoCrm | null>;
+  fatosDoCrmDoTurno?: () => Promise<CrmFacts | null>;
 }
 
 

@@ -36,13 +36,13 @@ import {
 } from "@/hooks/contacts/useAlwaysHumanContact";
 import { useDesfazerSemInteresse } from "@/hooks/contacts/useSemInteresse";
 import { BotaoMarcarSemInteresse } from "@/components/contacts/BotaoMarcarSemInteresse";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
-import { lerRecusaSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { readNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import { useHierarquiaDoAnuncio } from "@/hooks/contacts/useHierarquiaDoAnuncio";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
@@ -56,14 +56,14 @@ import { RoteirosDoContato } from "@/components/contacts/RoteirosDoContato";
 import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
 import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
 import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
-import { ORIGEM_AGENDA_DO_CELULAR, origemDoContato } from "@/lib/leads/origem-do-contato";
+import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/origem-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { TelefonesDaFicha } from "@/components/contacts/TelefonesDaFicha";
 import { DialButton } from "@/components/voice/DialButton";
 import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
 import { AcessosMcpDoContato } from "@/components/contacts/AcessosMcpDoContato";
 import { PessoaDoContato } from "@/components/crm-b2b/PessoaDoContato";
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import { DiagnosticoDoContato } from "@/components/contacts/DiagnosticoDoContato";
 import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
 
@@ -143,7 +143,7 @@ export function ContactDetailClient({
   }
 
   const contact = q.data.data;
-  const contactLinks = linksParaExibir(contact.custom_fields);
+  const contactLinks = linksToDisplay(contact.custom_fields);
   const isAdmin =
     (user.is_platform_admin && !user.support) || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
   // Managers and owners mark/unmark personal (spec 21, decision 1, D3) — this
@@ -158,16 +158,16 @@ export function ContactDetailClient({
 
   // Offer refusal, read from `consent` using the SAME rule as the sending guards
   // (`recusaRegistrada`). The button disappears for an existing refusal from any source:
-  const offerRefusal = lerRecusaSemInteresse(contact.consent);
+  const offerRefusal = readNotInterestedRejection(contact.consent);
   const notInterested = offerRefusal !== null;
-  const hasDeclinedOffers = recusaRegistrada(contact.consent, "marketing");
+  const hasDeclinedOffers = recordedRejection(contact.consent, "marketing");
   const canMarkNotInterested =
     (user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
   // The four levels traffic operators read. The jsonb already received them from both
   // inbound paths — website and click-to-WhatsApp — but no screen exposed them.
-  const source = origemDoContato(
+  const source = contactSource(
     !isGoogleSource && hierarchy.data
       ? { ...(contact.source_metadata ?? {}), ...hierarchy.data }
       : contact.source_metadata,
@@ -482,7 +482,7 @@ export function ContactDetailClient({
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
                 <dd className="mt-1">
-                  {source.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Phone contacts") : source.origem}
+                  {source.origem === PHONE_ADDRESS_BOOK_SOURCE ? t("Phone contacts") : source.origem}
                 </dd>
                 {source.inferidaPorHorario && (
                   <dd className="mt-1 text-sm text-muted-foreground">
@@ -699,8 +699,8 @@ export function ContactDetailClient({
         contact={contact}
         open={editOpen}
         onOpenChange={setEditOpen}
-        customFieldDefs={camposPorEscopo(
-          camposDoFunil(pipelineQuery.data?.pipeline.settings ?? null),
+        customFieldDefs={fieldsByScope(
+          pipelineFields(pipelineQuery.data?.pipeline.settings ?? null),
           "contato",
         )}
         vocabulario={tagVocabulary.data}

@@ -18,16 +18,16 @@ import { useT } from "@/hooks/i18n/useT";
 import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
 import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type {
-  ChaveDeOrcamentoDaInstalacao,
-  ComportamentoDaInstalacao,
+  InstallationBudgetKey,
+  InstallationBehavior,
 } from "@/lib/instalacao/comportamento";
-import type { ModuloOpcional, MODULOS_OPCIONAIS_POR_FLAG } from "@/lib/instalacao/modulos";
+import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/instalacao/modulos";
 
 /**
  * Only modules this screen toggles — never "honorarios" (a table module,
  * ADR-0002):
  */
-type ModuleByFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
+type ModuleByFlag = (typeof OPTIONAL_MODULES_BY_FLAG)[number];
 
 /** Marker used in subscription messages; outside JSX because it is not prose. */
 const MOMENTO = "{momento}";
@@ -50,17 +50,17 @@ export function FormularioDeComportamento({
   inicial: initial,
   assinatura: subscription = null,
 }: {
-  inicial: ComportamentoDaInstalacao;
+  inicial: InstallationBehavior;
   assinatura?: AssinaturaNaTela | null;
 }) {
   const t = useT();
-  const [values, setValues] = useState<ComportamentoDaInstalacao>(initial);
+  const [values, setValues] = useState<InstallationBehavior>(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function change<K extends keyof ComportamentoDaInstalacao>(
+  function change<K extends keyof InstallationBehavior>(
     fieldKey: K,
-    value: ComportamentoDaInstalacao[K],
+    value: InstallationBehavior[K],
   ) {
     const previous = values;
     setError(null);
@@ -100,7 +100,7 @@ export function FormularioDeComportamento({
           </div>
           <Select
             value={values.orcamento_de_ia}
-            onValueChange={(v) => change("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
+            onValueChange={(v) => change("orcamento_de_ia", v as InstallationBudgetKey)}
             disabled={pending}
           >
             <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("AI spend protection")}>
@@ -183,7 +183,7 @@ export function FormularioDeComportamento({
           <Select
             value={values.divulgacao_de_pagamento}
             onValueChange={(v) =>
-              change("divulgacao_de_pagamento", v as ComportamentoDaInstalacao["divulgacao_de_pagamento"])
+              change("divulgacao_de_pagamento", v as InstallationBehavior["divulgacao_de_pagamento"])
             }
             disabled={pending}
           >
@@ -482,14 +482,14 @@ export function FormularioDeModulos({
   escondidos: hidden,
   suspensasPorCobranca: suspendedForBilling,
 }: {
-  ligados: readonly ModuloOpcional[];
+  ligados: readonly OptionalModule[];
   /** Modules not yet enableable in this version and currently off: no toggle is shown. */
-  escondidos: readonly ModuloOpcional[];
+  escondidos: readonly OptionalModule[];
   /** Billing spec §7(h): how many disabling it releases. `null` = the count failed. */
   suspensasPorCobranca: number | null;
 }) {
   const t = useT();
-  const [state, setState] = useState<ReadonlySet<ModuloOpcional>>(new Set(enabled));
+  const [state, setState] = useState<ReadonlySet<OptionalModule>>(new Set(enabled));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 

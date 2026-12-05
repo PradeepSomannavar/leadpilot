@@ -2,12 +2,12 @@ import Link from "next/link";
 
 import { RecoveryForm } from "@/components/auth/RecoveryForm";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Recover access"));
+export const generateMetadata = () => publicPageTitle((t) => t("Recover access"));
 
 export default async function RecoveryPage({
   searchParams,
@@ -19,10 +19,10 @@ export default async function RecoveryPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const locale = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
 
   return (
     <div className="space-y-6">

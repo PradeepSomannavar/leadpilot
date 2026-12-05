@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { copyToClipboard } from "@/lib/clipboard";
 import { randomId } from "@/lib/random-id";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
   mensagemComRef,
@@ -41,7 +41,7 @@ export function LinksRastreaveis({
   metricas: MetricasLink[] | null;
   idioma: Idioma;
 }) {
-  const t = (v: string) => traduzir(v, idioma);
+  const t = (v: string) => translate(v, idioma);
   const telefoneExemplo = useTelefoneExemplo();
   const router = useRouter();
   const [form, setForm] = useState<LinkInput>(initial);

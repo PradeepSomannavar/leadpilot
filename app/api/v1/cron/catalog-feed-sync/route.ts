@@ -20,7 +20,7 @@ import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
 import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { idleResource } from "@/lib/cron/piso-ocioso";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -68,7 +68,7 @@ export async function sincronizarFontes(
   admin: ReturnType<typeof createAdminClient>,
 ): Promise<ResultadoDaFonte[] | null> {
   // The MODULE GATE, before reading any source. `null` = off.
-  if (!(await moduloLigado(admin, "catalogo_por_feed"))) return null;
+  if (!(await isModuleEnabled(admin, "catalogo_por_feed"))) return null;
 
   const { data: sources, error } = await admin
     .from("catalog_feed_sources")

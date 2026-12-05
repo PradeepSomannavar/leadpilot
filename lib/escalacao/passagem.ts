@@ -1,14 +1,14 @@
 
 import { z } from "zod";
 
-import { sanitizarTextoDoLead } from "./sanitizar-texto-do-lead";
+import { sanitizeLeadText } from "./sanitizar-texto-do-lead";
 
 
-export const MOTORES_DA_PASSAGEM = ["engine", "crm"] as const;
-export type MotorDaPassagem = (typeof MOTORES_DA_PASSAGEM)[number];
+export const HANDOFF_ENGINES = ["engine", "crm"] as const;
+export type HandoffEngine = (typeof HANDOFF_ENGINES)[number];
 
 
-export const ORIGENS_DA_PASSAGEM = [
+export const HANDOFF_SOURCES = [
   "pedido_explicito",
   "opt_out_provavel",
   "ferramenta_do_modelo",
@@ -23,10 +23,10 @@ export const ORIGENS_DA_PASSAGEM = [
   "mcp_externo",
   "runtime_nativo",
 ] as const;
-export type OrigemDaPassagem = (typeof ORIGENS_DA_PASSAGEM)[number];
+export type HandoffSource = (typeof HANDOFF_SOURCES)[number];
 
 
-export const MOTIVOS_DA_PASSAGEM = [
+export const HANDOFF_REASONS = [
   "requested_human",
   "suspected_optout",
   "orcamento_de_ia",
@@ -43,10 +43,10 @@ export const MOTIVOS_DA_PASSAGEM = [
 
   "restricao_comercial",
 ] as const;
-export type MotivoDaPassagem = (typeof MOTIVOS_DA_PASSAGEM)[number];
+export type RecordedHandoffReason = (typeof HANDOFF_REASONS)[number];
 
 
-export const MOTIVOS_DO_AVISO = [
+export const NOTICE_REASONS = [
   "na_fila_canal_fora",
   "falhou_no_envio",
   "sem_telefone",
@@ -54,7 +54,7 @@ export const MOTIVOS_DO_AVISO = [
   "canal_arquivado",
   "fora_da_janela",
 ] as const;
-export type MotivoDoAviso = (typeof MOTIVOS_DO_AVISO)[number];
+export type NoticeReason = (typeof NOTICE_REASONS)[number];
 
 
 export const FRASE_DO_MOTIVO = {
@@ -69,98 +69,98 @@ export const FRASE_DO_MOTIVO = {
   caso_escalado: "Someone on the team escalated a conversation",
   verificacao_manual: "An automated flow collected data and handed the conversation over for human review",
   restricao_comercial: "The pricing and negotiation lock blocked the reply",
-} satisfies Record<MotivoDaPassagem, string>;
+} satisfies Record<RecordedHandoffReason, string>;
 
 
-export const MARCA_DO_JEV = "(detected by Jev)";
+export const JEV_MARKER = "(detected by Jev)";
 
 
-export const MOTIVO_PERCEBIDO_PELO_JEV = `${FRASE_DO_MOTIVO.low_sentiment} ${MARCA_DO_JEV}`;
+export const JEV_PERCEIVED_REASON = `${FRASE_DO_MOTIVO.low_sentiment} ${JEV_MARKER}`;
 
 
-export const FRASE_DO_MOTIVO_DO_AVISO = {
+export const NOTICE_REASON_PHRASE = {
   na_fila_canal_fora: "The message stayed queued because the channel is down",
   falhou_no_envio: "The channel rejected the alert message",
   sem_telefone: "The contact has no phone number on file",
   pre_go_live: "The number is still warming up and isn't sending messages",
   canal_arquivado: "This conversation's channel was archived",
   fora_da_janela: "We're outside the hours when this channel sends messages",
-} satisfies Record<MotivoDoAviso, string>;
+} satisfies Record<NoticeReason, string>;
 
 
-export const PISO_DO_BRIEFING =
+export const MIN_BRIEFING_LENGTH =
   "No running summary yet (recent conversation) — open the conversation in the CRM for the full context.";
 
 
-export const tentativaDaPassagemSchema = z.object({
+export const handoffAttemptSchema = z.object({
   o_que: z.string().trim().min(1).max(280),
   desfecho: z.string().trim().min(1).max(280).optional(),
 });
-export type TentativaDaPassagem = z.infer<typeof tentativaDaPassagemSchema>;
+export type HandoffAttempt = z.infer<typeof handoffAttemptSchema>;
 
 
-export const tentativasDaPassagemSchema = z.array(tentativaDaPassagemSchema).max(10);
+export const handoffAttemptsSchema = z.array(handoffAttemptSchema).max(10);
 
 
 
 
-export interface DesfechoDoAvisoDaPassagem {
+export interface HandoffNoticeOutcome {
   avisado: boolean;
 
-  motivoCodigo?: MotivoDoAviso | null;
+  motivoCodigo?: NoticeReason | null;
 }
 
 
-export type DesfechoDoAvisoAoCliente =
+export type CustomerNoticeOutcome =
   | { avisado: true }
-  | { avisado: false; porque: string; motivoCodigo?: MotivoDoAviso };
+  | { avisado: false; porque: string; motivoCodigo?: NoticeReason };
 
 
-export interface PassagemNova {
+export interface NewHandoff {
   organizationId: string;
   contactId: string;
   conversationId: string;
 
   casoId?: string | null;
-  motor: MotorDaPassagem;
-  origem: OrigemDaPassagem;
-  motivoCodigo: MotivoDaPassagem;
+  motor: HandoffEngine;
+  origem: HandoffSource;
+  motivoCodigo: RecordedHandoffReason;
 
   briefing: {
     body: string;
     title: string | null;
     notes: string | null;
     content: string | null;
-    tentativas: readonly TentativaDaPassagem[];
+    tentativas: readonly HandoffAttempt[];
   };
 
-  aviso?: DesfechoDoAvisoDaPassagem | null;
+  aviso?: HandoffNoticeOutcome | null;
 }
 
 
 const CAPS_FROM_HANDOFF = { title: 300, notes: 2000, content: 1200, body: 8000 } as const;
 
 
-export interface LinhaDaPassagem {
+export interface HandoffRow {
   organization_id: string;
   contact_id: string;
   conversation_id: string;
   caso_id: string | null;
-  motor: MotorDaPassagem;
-  origem: OrigemDaPassagem;
-  motivo_codigo: MotivoDaPassagem;
+  motor: HandoffEngine;
+  origem: HandoffSource;
+  motivo_codigo: RecordedHandoffReason;
   title: string | null;
   body: string;
   notes: string | null;
   content: string | null;
-  tentativas: TentativaDaPassagem[];
+  tentativas: HandoffAttempt[];
   cliente_avisado: boolean | null;
-  aviso_motivo_codigo: MotivoDoAviso | null;
+  aviso_motivo_codigo: NoticeReason | null;
 }
 
 
-export function prepararLinhaDaPassagem(p: PassagemNova): LinhaDaPassagem {
-  const attempts = tentativasDaPassagemSchema.parse(p.briefing.tentativas ?? []);
+export function prepareHandoffRow(p: NewHandoff): HandoffRow {
+  const attempts = handoffAttemptsSchema.parse(p.briefing.tentativas ?? []);
   const bodyLocal = p.briefing.body.trim();
   return {
     organization_id: p.organizationId,
@@ -170,11 +170,11 @@ export function prepararLinhaDaPassagem(p: PassagemNova): LinhaDaPassagem {
     motor: p.motor,
     origem: p.origem,
     motivo_codigo: p.motivoCodigo,
-    title: sanitizarTextoDoLead(p.briefing.title, CAPS_FROM_HANDOFF.title),
+    title: sanitizeLeadText(p.briefing.title, CAPS_FROM_HANDOFF.title),
 
-    body: (bodyLocal === "" ? PISO_DO_BRIEFING : bodyLocal).slice(0, CAPS_FROM_HANDOFF.body),
-    notes: sanitizarTextoDoLead(p.briefing.notes, CAPS_FROM_HANDOFF.notes),
-    content: sanitizarTextoDoLead(p.briefing.content, CAPS_FROM_HANDOFF.content),
+    body: (bodyLocal === "" ? MIN_BRIEFING_LENGTH : bodyLocal).slice(0, CAPS_FROM_HANDOFF.body),
+    notes: sanitizeLeadText(p.briefing.notes, CAPS_FROM_HANDOFF.notes),
+    content: sanitizeLeadText(p.briefing.content, CAPS_FROM_HANDOFF.content),
     tentativas: attempts,
     cliente_avisado: p.aviso == null ? null : p.aviso.avisado,
     aviso_motivo_codigo:
@@ -212,16 +212,16 @@ interface CrmClient {
   };
 }
 
-export type ResultadoDaPassagem = { gravada: true } | { gravada: false; erro: string };
+export type HandoffResult = { gravada: true } | { gravada: false; erro: string };
 
 
-export async function registrarPassagem(
+export async function recordHandoff(
   db: EnginePool | CrmClient,
-  p: PassagemNova,
-): Promise<ResultadoDaPassagem> {
-  let linha: LinhaDaPassagem;
+  p: NewHandoff,
+): Promise<HandoffResult> {
+  let linha: HandoffRow;
   try {
-    linha = prepararLinhaDaPassagem(p);
+    linha = prepareHandoffRow(p);
   } catch (err) {
 
 
@@ -251,25 +251,25 @@ export async function registrarPassagem(
 }
 
 
-export function corpoCurtoDoAviso(
+export function shortNoticeBody(
   input: {
-    motivoCodigo: MotivoDaPassagem;
-    aviso?: DesfechoDoAvisoDaPassagem | null;
+    motivoCodigo: RecordedHandoffReason;
+    aviso?: HandoffNoticeOutcome | null;
     percebidoPeloJev?: boolean;
   },
   translateText: (texto: string) => string,
 ): string {
   const motivo = translateText(FRASE_DO_MOTIVO[input.motivoCodigo]);
-  const parts = [input.percebidoPeloJev === true ? `${motivo} ${translateText(MARCA_DO_JEV)}` : motivo];
-  const linha = linhaDoAvisoAoCliente(input.aviso, translateText);
+  const parts = [input.percebidoPeloJev === true ? `${motivo} ${translateText(JEV_MARKER)}` : motivo];
+  const linha = customerNoticeLine(input.aviso, translateText);
   if (linha !== null) parts.push(linha);
   parts.push(translateText("Open the conversation to see the context."));
   return parts.join(" · ");
 }
 
 
-export function linhaDoAvisoAoCliente(
-  aviso: DesfechoDoAvisoDaPassagem | null | undefined,
+export function customerNoticeLine(
+  aviso: HandoffNoticeOutcome | null | undefined,
   translateTextLocal: (texto: string) => string,
 ): string | null {
   if (aviso == null) return null;
@@ -280,14 +280,14 @@ export function linhaDoAvisoAoCliente(
   const because =
     aviso.motivoCodigo == null
       ? translateTextLocal("unknown reason")
-      : translateTextLocal(FRASE_DO_MOTIVO_DO_AVISO[aviso.motivoCodigo]);
+      : translateTextLocal(NOTICE_REASON_PHRASE[aviso.motivoCodigo]);
   return `⚠️ ${translateTextLocal("The client was NOT notified")} (${because}) — ${translateTextLocal("they're waiting without knowing.")}`;
 }
 
 
-export function motivoCodigoDoTexto(texto: string | null | undefined): MotivoDaPassagem {
+export function reasonCodeFromText(texto: string | null | undefined): RecordedHandoffReason {
   const raw = (texto ?? "").trim();
-  return (MOTIVOS_DA_PASSAGEM as readonly string[]).includes(raw)
-    ? (raw as MotivoDaPassagem)
+  return (HANDOFF_REASONS as readonly string[]).includes(raw)
+    ? (raw as RecordedHandoffReason)
     : "low_confidence";
 }

@@ -1,28 +1,28 @@
 
-import type { AvisoDb, CanalDoAviso, PacingDoAviso, TransporteDoAviso } from "./aviso-ao-suporte";
-import { mascara } from "./aviso-ao-suporte";
-import type { ModeloDoAviso } from "./modelo-do-aviso";
-import { montarAvisoDeTeste } from "./texto-do-aviso";
-import { urlPublicaUsavel } from "./url-publica";
-import type { ErroDaEntregaDeAviso } from "./vocabulario-do-aviso";
+import type { NoticeDb, NoticeChannel, NoticePacing, NoticeTransport } from "./aviso-ao-suporte";
+import { mask } from "./aviso-ao-suporte";
+import type { NoticeTemplate } from "./modelo-do-aviso";
+import { buildTestNotice } from "./texto-do-aviso";
+import { usablePublicUrl } from "./url-publica";
+import type { NoticeDeliveryError } from "./vocabulario-do-aviso";
 
 
-export interface DepsDoAvisoDeTeste {
+export interface TestNoticeDeps {
   db: Pick<
-    AvisoDb,
+    NoticeDb,
     "carregaCanal" | "marcaDaOrganizacao" | "destinoEhDaPropriaOrganizacao" | "carregaModeloDoAviso"
   >;
-  transporte: TransporteDoAviso;
-  pacing: PacingDoAviso;
+  transporte: NoticeTransport;
+  pacing: NoticePacing;
   clock: () => Date;
 
   urlPublica: string;
 }
 
 
-export type MotivoDoTeste = ErroDaEntregaDeAviso | "espacamento";
+export type MotivoDoTeste = NoticeDeliveryError | "espacamento";
 
-export type ResultadoDoAvisoDeTeste =
+export type TestNoticeResult =
   | { enviado: true; destinoMascarado: string; externalId: string | null }
   | {
       enviado: false;
@@ -36,12 +36,12 @@ export type ResultadoDoAvisoDeTeste =
 function rejection(
   code: MotivoDoTeste,
   extra: { liberaEm?: string; detalhe?: string } = {},
-): ResultadoDoAvisoDeTeste {
+): TestNoticeResult {
   return { enviado: false, codigo: code, ...extra };
 }
 
-export async function enviarAvisoDeTeste(
-  deps: DepsDoAvisoDeTeste,
+export async function sendTestNotice(
+  deps: TestNoticeDeps,
   input: {
     organizationId: string;
     channelSessionId: string;
@@ -51,14 +51,14 @@ export async function enviarAvisoDeTeste(
 
     modeloId?: string | null;
 
-    corpo?: (mark: Awaited<ReturnType<AvisoDb["marcaDaOrganizacao"]>>) => string;
+    corpo?: (mark: Awaited<ReturnType<NoticeDb["marcaDaOrganizacao"]>>) => string;
   },
-): Promise<ResultadoDoAvisoDeTeste> {
+): Promise<TestNoticeResult> {
   const now = deps.clock();
   const { organizationId: orgId, channelSessionId, telefone: phone } = input;
 
 
-  let channel: CanalDoAviso | null;
+  let channel: NoticeChannel | null;
   try {
     channel = await deps.db.carregaCanal(orgId, channelSessionId);
   } catch {
@@ -70,10 +70,10 @@ export async function enviarAvisoDeTeste(
   if (channel.desativado) return rejection("canal_desativado");
 
 
-  let model: ModeloDoAviso | null = null;
+  let model: NoticeTemplate | null = null;
   if (!channel.aceitaMensagemLivre) {
     if (input.modeloId && deps.db.carregaModeloDoAviso) {
-      let evaluation: Awaited<ReturnType<NonNullable<AvisoDb["carregaModeloDoAviso"]>>>;
+      let evaluation: Awaited<ReturnType<NonNullable<NoticeDb["carregaModeloDoAviso"]>>>;
       try {
         evaluation = await deps.db.carregaModeloDoAviso(orgId, channelSessionId, input.modeloId);
       } catch {
@@ -88,7 +88,7 @@ export async function enviarAvisoDeTeste(
   if (channel.status !== "WORKING") return rejection("canal_desconectado");
 
 
-  if (!input.corpo && !urlPublicaUsavel(deps.urlPublica)) return rejection("sem_endereco_publico");
+  if (!input.corpo && !usablePublicUrl(deps.urlPublica)) return rejection("sem_endereco_publico");
 
 
   if (!(await deps.transporte.configurado(orgId, channel))) return rejection("transporte_ausente");
@@ -117,7 +117,7 @@ export async function enviarAvisoDeTeste(
 
 
   const markLocal = await deps.db.marcaDaOrganizacao(orgId);
-  const body = input.corpo ? input.corpo(markLocal) : montarAvisoDeTeste({
+  const body = input.corpo ? input.corpo(markLocal) : buildTestNotice({
     marca: markLocal.nome,
     idioma: markLocal.idioma,
     link: `${deps.urlPublica.replace(/\/+$/, "")}/app/ai/cases`,
@@ -142,5 +142,5 @@ export async function enviarAvisoDeTeste(
 
 
 
-  return { enviado: true, destinoMascarado: mascara(phone), externalId };
+  return { enviado: true, destinoMascarado: mask(phone), externalId };
 }

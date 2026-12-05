@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { semSmtpNaInstalacao } from "@/lib/email/estado";
+import { withoutSmtpInInstallation } from "@/lib/email/estado";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -116,7 +116,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   // #2755 (item 3) — whoever administers the installation must SEE that it does not
   // send email.
-  const smtpConfigured = !(await semSmtpNaInstalacao());
+  const smtpConfigured = !(await withoutSmtpInInstallation());
 
   return ok({
     current_version: running,

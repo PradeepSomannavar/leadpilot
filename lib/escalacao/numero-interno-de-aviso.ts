@@ -5,7 +5,7 @@ import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 
 
-export interface ChatIdentidade {
+export interface NoticeChatIdentity {
 
   kind: string;
 
@@ -15,7 +15,7 @@ export interface ChatIdentidade {
 }
 
 
-export interface NumeroInternoDeAviso {
+export interface InternalNoticeNumber {
 
   destino: string | null;
 
@@ -32,10 +32,10 @@ export interface NumeroInternoDeAviso {
 
 export const TTL_DO_CACHE_MS = 30_000;
 
-const _cache = new Map<string, { at: number; valor: NumeroInternoDeAviso }>();
+const _cache = new Map<string, { at: number; valor: InternalNoticeNumber }>();
 
 
-export function limparCacheDoNumeroInterno(): void {
+export function clearInternalNumberCache(): void {
   _cache.clear();
   _cacheFromCalendar.clear();
 }
@@ -43,7 +43,7 @@ export function limparCacheDoNumeroInterno(): void {
 const _cacheFromCalendar = new Map<string, { at: number; valor: string | null }>();
 
 
-export async function lerNumeroDoAvisoDeAgendamento(
+export async function readSchedulingNoticeNumber(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<string | null> {
@@ -72,14 +72,14 @@ export async function lerNumeroDoAvisoDeAgendamento(
 }
 
 
-export function ehOChatDoAvisoDeAgendamento(parsed: ChatIdentidade, destination: string | null): boolean {
+export function isSchedulingNoticeChat(parsed: NoticeChatIdentity, destination: string | null): boolean {
   if (!destination) return false;
   return (parsed.kind === "phone" || parsed.kind === "lid") && !!parsed.phone &&
     phoneLookupVariants(destination).includes(parsed.phone);
 }
 
 
-export function ehOChatDoAviso(parsed: ChatIdentidade, cfg: NumeroInternoDeAviso): boolean {
+export function isNoticeChat(parsed: NoticeChatIdentity, cfg: InternalNoticeNumber): boolean {
   if (!cfg.destino && !cfg.jid) return false;
 
 
@@ -99,7 +99,7 @@ export function ehOChatDoAviso(parsed: ChatIdentidade, cfg: NumeroInternoDeAviso
 }
 
 
-export function destinoDoAvisoEhDeMembroDaEquipe(cfg: NumeroInternoDeAviso): boolean {
+export function isNoticeDestinationTeamMember(cfg: InternalNoticeNumber): boolean {
   if (cfg.destinoModo !== "responsavel" || !cfg.destino) return false;
   const ofDestination = phoneLookupVariants(cfg.destino);
   for (const number of cfg.whatsappsDaEquipe ?? []) {
@@ -136,10 +136,10 @@ async function readWhatsappsFromTeamFromOrg(
 }
 
 
-export async function lerNumeroInternoDeAviso(
+export async function readInternalNoticeNumber(
   db: SupabaseClient,
   organizationId: string,
-): Promise<NumeroInternoDeAviso> {
+): Promise<InternalNoticeNumber> {
   const nowLocal2 = Date.now();
   const inCacheLocal = _cache.get(organizationId);
   if (inCacheLocal && nowLocal2 - inCacheLocal.at < TTL_DO_CACHE_MS) return inCacheLocal.valor;
@@ -171,7 +171,7 @@ export async function lerNumeroInternoDeAviso(
     destino_modo?: string | null;
   } | null;
   const mode = rowLocal?.destino_modo ?? null;
-  const valueLocal: NumeroInternoDeAviso = {
+  const valueLocal: InternalNoticeNumber = {
     destino: rowLocal?.telefone_destino ?? null,
     jid: rowLocal?.destino_jid ?? null,
     respostaWhatsappHabilitada: rowLocal?.resposta_whatsapp_habilitada === true,
@@ -186,13 +186,13 @@ export async function lerNumeroInternoDeAviso(
 }
 
 /** O CINTO DE SEGURANÇA, pela FICHA do contato — nunca a defesa principal. */
-export async function ehContatoDoNumeroInterno(
+export async function isInternalNumberContact(
   db: SupabaseClient,
   organizationId: string,
   contactId: string,
 ): Promise<boolean> {
-  const cfg = await lerNumeroInternoDeAviso(db, organizationId);
-  const fromCalendar = await lerNumeroDoAvisoDeAgendamento(db, organizationId);
+  const cfg = await readInternalNoticeNumber(db, organizationId);
+  const fromCalendar = await readSchedulingNoticeNumber(db, organizationId);
   if (!cfg.destino && !cfg.jid && !fromCalendar) return false;
 
 
@@ -217,32 +217,32 @@ export async function ehContatoDoNumeroInterno(
   if (!data) return false;
 
   const rowLocal2 = data as { phone_number?: string | null; wa_lid?: string | null };
-  const chat: ChatIdentidade = {
+  const chat: NoticeChatIdentity = {
     kind: rowLocal2.phone_number ? "phone" : "lid",
     phone: rowLocal2.phone_number ?? null,
     lid: rowLocal2.wa_lid ?? null,
   };
 
 
-  const ofNoticeOfCase = !destinoDoAvisoEhDeMembroDaEquipe(cfg) && ehOChatDoAviso(chat, cfg);
-  return ofNoticeOfCase || ehOChatDoAvisoDeAgendamento(chat, fromCalendar);
+  const ofNoticeOfCase = !isNoticeDestinationTeamMember(cfg) && isNoticeChat(chat, cfg);
+  return ofNoticeOfCase || isSchedulingNoticeChat(chat, fromCalendar);
 }
 
 
-export async function ehNumeroInternoDeAviso(
+export async function isInternalNoticeNumber(
   db: SupabaseClient,
   organizationId: string,
-  parsed: ChatIdentidade,
+  parsed: NoticeChatIdentity,
 ): Promise<boolean> {
 
 
   if (parsed.kind !== "phone" && parsed.kind !== "lid") return false;
-  if (ehOChatDoAviso(parsed, await lerNumeroInternoDeAviso(db, organizationId))) return true;
-  return ehOChatDoAvisoDeAgendamento(parsed, await lerNumeroDoAvisoDeAgendamento(db, organizationId));
+  if (isNoticeChat(parsed, await readInternalNoticeNumber(db, organizationId))) return true;
+  return isSchedulingNoticeChat(parsed, await readSchedulingNoticeNumber(db, organizationId));
 }
 
 
-export async function registrarMensagemIgnorada(
+export async function recordIgnoredMessage(
   db: SupabaseClient,
   organizationId: string,
   context: { direction: "inbound" | "outbound"; sessionId: string | null },

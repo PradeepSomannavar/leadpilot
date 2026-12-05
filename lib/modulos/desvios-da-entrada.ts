@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moduloLigadoComMemo, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { isModuleEnabledWithMemo, type OptionalModule } from "@/lib/instalacao/modulos";
 import { atenderOuvidoriaNoWhatsApp, portasDaOuvidoria } from "@/lib/ouvidoria/whatsapp";
 
 export interface MensagemDeEntrada {
@@ -13,7 +13,7 @@ export interface MensagemDeEntrada {
 }
 
 export interface DesvioDaEntrada {
-  modulo: ModuloOpcional;
+  modulo: OptionalModule;
   atender(admin: SupabaseClient, message: MensagemDeEntrada): Promise<{ tratado: boolean; motivo: string }>;
 }
 
@@ -31,9 +31,9 @@ export async function moduloQueAssumeAEntrada(
   admin: SupabaseClient,
   message: MensagemDeEntrada,
   deviations: readonly DesvioDaEntrada[] = DESVIOS_DA_ENTRADA,
-): Promise<{ modulo: ModuloOpcional; motivo: string } | null> {
+): Promise<{ modulo: OptionalModule; motivo: string } | null> {
   for (const deviation of deviations) {
-    if (!(await moduloLigadoComMemo(admin, deviation.modulo))) continue;
+    if (!(await isModuleEnabledWithMemo(admin, deviation.modulo))) continue;
     const { tratado: handled, motivo: reason } = await deviation.atender(admin, message);
     if (handled) return { modulo: deviation.modulo, motivo: reason };
   }

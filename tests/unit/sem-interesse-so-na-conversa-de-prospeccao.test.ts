@@ -11,10 +11,10 @@ const ensureLeadOfConversation = vi.fn(async () => ({ criado: false, motivo: "ja
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...a) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => closesRequest(...a),
+  closeRequest: (...a: unknown[]) => closesRequest(...a),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: () => ensureLeadOfConversation(),
+  ensureConversationLead: () => ensureLeadOfConversation(),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -26,7 +26,7 @@ vi.mock("@/lib/tarefas/criar-tarefa", () => ({
 const queriesOfPort: Array<{ sql: string; parametros: readonly unknown[] }> = [];
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  portaDaAplicacao: () => ({
+  applicationPort: () => ({
     query: async () => [],
     queryOne: async (sql: string, parameters: readonly unknown[] = []) => {
       queriesOfPort.push({ sql, parametros: parameters });
@@ -39,8 +39,8 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 

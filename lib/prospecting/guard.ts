@@ -5,7 +5,7 @@ import {
 } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 import { isInternalContact } from "@/lib/contacts/tags-internas";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 import { ProspectingError } from "./provider";
 
@@ -45,7 +45,7 @@ export function motivoDoVetoDoContato(
     return "Internal contact (marked by tag).";
   if (isTeamContact(contact.tags, tagsLocal.daEquipe))
     return "Team contact (marked by tag).";
-  if (recusaRegistrada(contact.consent)) return "The contact opted out of marketing messages.";
+  if (recordedRejection(contact.consent)) return "The contact opted out of marketing messages.";
   if (!isLegalBasisValid(deriveLgpdFromContact(contact, true).legalBasis))
     return "No legal basis (LGPD) recorded for reaching out to this contact.";
   return null;

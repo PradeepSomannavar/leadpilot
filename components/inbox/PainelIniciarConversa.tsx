@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { normalizePhoneBR, phoneForDisplay, samePhone } from "@/lib/channels/phone-variants";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
-import { assumirConversaAoAbrir } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
 import { ChatCircle, UserCircle, Users } from "@/lib/ui/icons";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useContactList } from "@/hooks/contacts/useContactList";
@@ -243,7 +243,7 @@ export function IniciarConversaDialog({
 
   const { iniciarConversa: startConversation, abrindo: openingLocal, seletor: selector } = useConversaNovaComEscolhaDeCanal({
     aoAbrir: async (conversationId) => {
-      const claimed = await assumirConversaAoAbrir(conversationId, { userId: user.id, t });
+      const claimed = await takeOverConversationOnOpen(conversationId, { userId: user.id, t });
 
       const text = firstMessage.current.trim();
       if (text && claimed) {

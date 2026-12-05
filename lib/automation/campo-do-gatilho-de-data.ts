@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { dateTriggerConfig, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { campoEhDoContato, camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { isContactField, pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 
 export const CONTACT_DATE_FIELD_MESSAGE =
   "This date field belongs to the contact, and the date trigger only reads deal fields. Choose a deal date field.";
@@ -31,7 +31,7 @@ export async function isDateTriggerFieldOnContact(
   if (error) return { erro: error.message };
 
   const settings = (data?.settings ?? null) as Record<string, unknown> | null;
-  return { doContato: campoEhDoContato(settings, config.campo) };
+  return { doContato: isContactField(settings, config.campo) };
 }
 
 
@@ -42,8 +42,8 @@ export async function dateRulesLosingField(
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
 ): Promise<{ erro: string } | { nomes: string[] }> {
-  const becameContact = camposDoFunil(after)
-    .filter((field) => escopoDoCampo(field) === "contato" && !campoEhDoContato(before, field.key))
+  const becameContact = pipelineFields(after)
+    .filter((field) => fieldScope(field) === "contato" && !isContactField(before, field.key))
     .map((field) => field.key);
   if (becameContact.length === 0) return { nomes: [] };
 
@@ -66,7 +66,7 @@ export async function dateRulesLosingField(
 
 
 export function rulesLosingFieldMessage(names: string[], language: Idioma): string {
-  const t = (text: string) => traduzir(text, language);
+  const t = (text: string) => translate(text, language);
   const quoted = names.slice(0, 3).map((name) => `"${name}"`).join(", ");
   const rest = names.length - 3;
   const rules = rest > 0 ? `${quoted} ${t("and {n} more").replace("{n}", String(rest))}` : quoted;

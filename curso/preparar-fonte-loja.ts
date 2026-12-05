@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import path from "node:path";
 import pg from "pg";
-import { cifrarSenha } from "../lib/external-db/credenciais";
-import { validarHostDeBanco } from "../lib/external-db/guardas";
+import { encryptPassword } from "../lib/external-db/credenciais";
+import { validateDatabaseHost } from "../lib/external-db/guardas";
 import { exigirBancoLocal } from "./seguranca";
 import { contextoDaBancada } from "./semear-jornadas";
 import { semErro } from "./semear-demonstracao";
@@ -29,11 +29,11 @@ async function main() {
   const host = exigirLanDaFonte(process.env.CURSO_FONTE_HOST);
   const port = Number(process.env.CURSO_FONTE_PORT ?? "5432");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("porta da fonte inválida");
-  const allowed = await validarHostDeBanco(host);
+  const allowed = await validateDatabaseHost(host);
   if (!allowed.ok) throw new Error("host da fonte recusado pela política do aplicativo");
   const url = new URL(exigirBancoLocal(process.env.SUPABASE_DB_URL));
   const password = randomBytes(24).toString("hex");
-  const encrypted = cifrarSenha(password);
+  const encrypted = encryptPassword(password);
   const admin = new pg.Client({ connectionString: url.href });
   await admin.connect();
   try {

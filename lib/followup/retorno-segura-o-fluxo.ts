@@ -2,15 +2,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export const PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS = 4 * 3_600_000;
+export const MIN_GRACE_AFTER_CALLBACK_MS = 4 * 3_600_000;
 
 
-export function folgaDepoisDoRetorno(triggerMinutes: number): number {
-  return Math.max(triggerMinutes * 60_000, PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS);
+export function graceAfterCallback(triggerMinutes: number): number {
+  return Math.max(triggerMinutes * 60_000, MIN_GRACE_AFTER_CALLBACK_MS);
 }
 
-export function reavaliarDepoisDoRetorno(whenOfReturn: string, triggerMinutesLocal: number): string {
-  return new Date(Date.parse(whenOfReturn) + folgaDepoisDoRetorno(triggerMinutesLocal)).toISOString();
+export function reassessAfterCallback(whenOfReturn: string, triggerMinutesLocal: number): string {
+  return new Date(Date.parse(whenOfReturn) + graceAfterCallback(triggerMinutesLocal)).toISOString();
 }
 
 function returnsLive(admin: SupabaseClient, orgId: string) {
@@ -26,7 +26,7 @@ function returnsLive(admin: SupabaseClient, orgId: string) {
 }
 
 
-export async function contatosComRetornoVivo(admin: SupabaseClient, orgId: string): Promise<Set<string>> {
+export async function contactsWithLiveCallback(admin: SupabaseClient, orgId: string): Promise<Set<string>> {
   const { data, error } = await returnsLive(admin, orgId);
   if (error) throw new Error(`retorno_vivo_query_failed: ${error.message}`);
   const ids = new Set<string>();
@@ -53,13 +53,13 @@ function returnsAlreadyTriggered(admin: SupabaseClient, orgId: string, slackMs: 
 }
 
 
-export async function contatosQueORetornoSegura(
+export async function contactsHeldByCallback(
   admin: SupabaseClient,
   orgId: string,
   slackMsLocal: number,
   nowLocal: Date = new Date(),
 ): Promise<Set<string>> {
-  const holds = await contatosComRetornoVivo(admin, orgId);
+  const holds = await contactsWithLiveCallback(admin, orgId);
   const { data, error } = await returnsAlreadyTriggered(admin, orgId, slackMsLocal, nowLocal);
   if (error) throw new Error(`retorno_disparado_query_failed: ${error.message}`);
   const end = nowLocal.getTime();
@@ -77,7 +77,7 @@ export async function contatosQueORetornoSegura(
 }
 
 
-export async function quandoDoRetornoVivo(
+export async function liveCallbackTime(
   admin: SupabaseClient,
   orgId: string,
   contactId: string,

@@ -28,7 +28,7 @@ import { mergeSavedValues } from "@/lib/channels/meta/valores-salvos";
 import { managementPermissionError } from "@/lib/channels/templates-graph";
 import { templateIssues, issueText } from "@/lib/channels/limites-do-modelo";
 import { readContent } from "@/lib/channels/template-conteudo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const r = await orgOrFail(requestId, "admin");
   if (!r.autorizado) return r.resposta;
-  const t = (text: string) => traduzir(text, r.idioma);
+  const t = (text: string) => translate(text, r.idioma);
 
   const session = await metaSessionForOrg(r.orgId);
   if (!session?.wabaId) {

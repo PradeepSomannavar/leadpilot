@@ -57,7 +57,7 @@ import {
   type ConditionOp,
   type Conditions,
 } from "@/lib/automation/conditions";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import {
   useCreateAutomationRule,
   useUpdateAutomationRule,
@@ -382,7 +382,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     triggerEvent === GATILHO_SILENCIO || triggerEvent === GATILHO_ETAPA_PARADA;
   const ehGatilhoDeNovoContato = triggerEvent === "lead.created";
   const ehGatilhoDoAniversario = triggerEvent === "contact.birthday";
-  const camposDeData = camposDeDataDoNegocio(
+  const camposDeData = dealDateFields(
     (pipelinesRes?.data ?? []).find((p) => p.id === configDaData.pipeline_id)?.settings ?? null,
   );
 

@@ -4,7 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
@@ -91,9 +91,9 @@ export default async function OrgMemoryPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Memory", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI Memory", locale)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Rules and learnings that ALL AI agents in this organization follow in any conversation — this isn't a setting for one specific agent.",
             locale,
           )}

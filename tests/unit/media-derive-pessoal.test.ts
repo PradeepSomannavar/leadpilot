@@ -103,7 +103,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 
 
 vi.mock("@/lib/escalacao/handoff-tecnico", () => ({
-  reagirAConclusaoDeDerivacao: vi.fn(async () => {}),
+  reactToReferralCompletion: vi.fn(async () => {}),
 }));
 vi.mock("@/workers/media-derive-worker.pedidos", () => ({
   avaliarPedidosFalados: vi.fn(async () => {}),
@@ -115,7 +115,7 @@ vi.mock("@/lib/logger", () => ({
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
 import { deriveMediaText } from "@/lib/messaging/media/derive";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
-import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
+import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
 
 const TYPES = ["audio", "image", "video", "document"] as const;
 const MIME: Record<(typeof TYPES)[number], string> = {
@@ -168,7 +168,7 @@ beforeEach(() => {
   contact = { is_personal: false };
   vi.mocked(deriveMediaText).mockClear();
   vi.mocked(resolveOrgLlmConfig).mockClear();
-  vi.mocked(reagirAConclusaoDeDerivacao).mockClear();
+  vi.mocked(reactToReferralCompletion).mockClear();
 });
 
 describe("#3592 — personal contact media is not transcribed, described, or sent to the provider", () => {
@@ -204,7 +204,7 @@ describe("#3592 — personal contact media is not transcribed, described, or sen
       ]);
 
       expect(inboxInsertMock).not.toHaveBeenCalled();
-      expect(reagirAConclusaoDeDerivacao).not.toHaveBeenCalled();
+      expect(reactToReferralCompletion).not.toHaveBeenCalled();
     },
   );
 

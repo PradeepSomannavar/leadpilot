@@ -4,7 +4,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { CHAVE_DO_PULO } from "@/lib/inbox/pulo-da-agenda";
+import { JUMP_KEY } from "@/lib/inbox/pulo-da-agenda";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -96,7 +96,7 @@ describe("jump for commitment in the cut recheck", () => {
       { id: "ap-1", organization_id: ORG, contact_id: CONTACT, title: "Avaliação inicial" },
     ]);
     expect(row.metadata).toMatchObject({
-      [CHAVE_DO_PULO]: {
+      [JUMP_KEY]: {
         appointment_id: "ap-1",
         motivo: "agendado",
         titulo: "Avaliação inicial",

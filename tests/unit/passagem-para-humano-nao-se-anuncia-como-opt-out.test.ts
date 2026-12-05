@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { deliveryBlockReason } from "@/lib/agent-engine/agent/meet-delivery";
 import { runBeforeSend, type RunBeforeSendArgs } from "@/lib/agent-engine/guardrails/before-send";
-import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
-import { motivoCodigoDoTexto } from "@/lib/escalacao/passagem";
+import { noticeReason, noticeText } from "@/lib/escalacao/aviso-ao-lead";
+import { reasonCodeFromText } from "@/lib/escalacao/passagem";
 import { retentionCopy, type RetentionContext } from "@/lib/inbox/retention-copy";
 
 const ROOT = process.cwd();
@@ -152,27 +152,27 @@ describe("#3310 · 1+2 — the gate separates the pass to the team from the actu
 
 describe("#3310 · 3 — the human request only exists when the customer requested", () => {
   it("`requested_human` keeps turning `pediu_humano`", () => {
-    expect(motivoDoAviso("requested_human")).toBe("pediu_humano");
+    expect(noticeReason("requested_human")).toBe("pediu_humano");
   });
 
   it("agent casting falls in `outro`, in the title and opening", () => {
-    expect(motivoDoAviso("low_confidence")).toBe("outro");
-    expect(motivoDoAviso("critical_stage")).toBe("outro");
+    expect(noticeReason("low_confidence")).toBe("outro");
+    expect(noticeReason("critical_stage")).toBe("outro");
 
 
-    const doOther = textoDoAviso("outro", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
-    const doOrder = textoDoAviso("pediu_humano", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
+    const doOther = noticeText("outro", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
+    const doOrder = noticeText("pediu_humano", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
     expect(doOther).not.toBe(doOrder);
     expect(doOther).not.toMatch(/Sem problema\. Acabei de acionar uma pessoa do time/);
   });
 
   it("free text (reason that it is not code) does NOT become a customer request", () => {
-    expect(motivoCodigoDoTexto("não consegui achar a reserva do cliente")).toBe("low_confidence");
-    expect(motivoCodigoDoTexto(null)).toBe("low_confidence");
-    expect(motivoCodigoDoTexto("  ")).toBe("low_confidence");
-    expect(motivoCodigoDoTexto("low_confidence")).toBe("low_confidence");
+    expect(reasonCodeFromText("não consegui achar a reserva do cliente")).toBe("low_confidence");
+    expect(reasonCodeFromText(null)).toBe("low_confidence");
+    expect(reasonCodeFromText("  ")).toBe("low_confidence");
+    expect(reasonCodeFromText("low_confidence")).toBe("low_confidence");
 
-    expect(motivoCodigoDoTexto("requested_human")).toBe("requested_human");
+    expect(reasonCodeFromText("requested_human")).toBe("requested_human");
   });
 
   it("the default of MCP's `reason` and native tool's `motivo_codigo` doesn't lie", () => {

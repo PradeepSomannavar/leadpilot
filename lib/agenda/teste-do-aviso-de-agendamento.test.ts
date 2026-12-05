@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
-import type { DepsDoAvisoDeTeste } from "@/lib/escalacao/aviso-de-teste";
+import type { NoticeChannel } from "@/lib/escalacao/aviso-ao-suporte";
+import type { TestNoticeDeps } from "@/lib/escalacao/aviso-de-teste";
 import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 
 import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./teste-do-aviso-de-agendamento";
@@ -12,15 +12,15 @@ const PHONE = "+5531998966398";
 const GROUP = "120363000000000001@g.us";
 const NOW = new Date("2026-10-25T12:00:00.000Z");
 
-const channel: CanalDoAviso = { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
+const channel: NoticeChannel = { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
 
-type Decision = Awaited<ReturnType<DepsDoAvisoDeTeste["pacing"]["decide"]>>;
+type Decision = Awaited<ReturnType<TestNoticeDeps["pacing"]["decide"]>>;
 
 function scenario(options: { decisoes?: Decision[]; enviaGrupo?: () => Promise<{ externalId: string | null }> } = {}) {
   const sent: string[] = [];
   let clock = NOW.getTime();
   const decisions = [...(options.decisoes ?? [])];
-  const deps: DepsDoAvisoDeTeste = {
+  const deps: TestNoticeDeps = {
     db: {
       carregaCanal: vi.fn(async () => channel),
       marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 import {
   emitLeadActivity,
-  actorParaAtividade,
+  actorForActivity,
   stageChangeReason,
 } from "./activity-emitter";
 import type { Actor } from "@/lib/api/handlers/types";
@@ -32,7 +32,7 @@ const base = {
 
 describe("actorParaAtividade", () => {
   it("user becomes 'user' with performed_by_user_id", () => {
-    expect(actorParaAtividade({ type: "user", id: "u-1" })).toEqual({
+    expect(actorForActivity({ type: "user", id: "u-1" })).toEqual({
       kind: "user",
       userId: "u-1",
       agentId: null,
@@ -40,7 +40,7 @@ describe("actorParaAtividade", () => {
   });
 
   it("agent becomes 'ai' with actor_agent_id", () => {
-    expect(actorParaAtividade({ type: "ai_agent", id: "ag-1", agent_id: "ag-1", role: "agent" })).toEqual({
+    expect(actorForActivity({ type: "ai_agent", id: "ag-1", agent_id: "ag-1", role: "agent" })).toEqual({
       kind: "ai",
       userId: null,
       agentId: "ag-1",
@@ -49,12 +49,12 @@ describe("actorParaAtividade", () => {
 
   it("RUN id in `id` does NOT become actor_agent_id: loses attribution, not row", () => {
     expect(
-      actorParaAtividade({ type: "ai_agent", id: "run-abc", role: "agent" }),
+      actorForActivity({ type: "ai_agent", id: "run-abc", role: "agent" }),
     ).toEqual({ kind: "ai", userId: null, agentId: null });
   });
 
   it("webhook becomes 'system': product acted, not a person", () => {
-    expect(actorParaAtividade({ type: "webhook_source", id: "wh-1" })).toEqual({
+    expect(actorForActivity({ type: "webhook_source", id: "wh-1" })).toEqual({
       kind: "system",
       userId: null,
       agentId: null,
@@ -188,7 +188,7 @@ describe("accepted actor types", () => {
       { type: "webhook_source", id: "w" },
     ];
     for (const a of actors) {
-      expect(["user", "ai", "system", "rule", "contact"]).toContain(actorParaAtividade(a).kind);
+      expect(["user", "ai", "system", "rule", "contact"]).toContain(actorForActivity(a).kind);
     }
   });
 });

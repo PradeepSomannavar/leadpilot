@@ -1,7 +1,7 @@
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { SEM_PREFERENCIA_DE_IDIOMA } from "@/lib/schemas/settings";
 import { ProfileForm } from "./_form";
 
@@ -20,16 +20,16 @@ export default async function ProfilePage() {
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Profile", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={translate("Profile", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Personal information. You'll be able to change your email soon.", idioma)}
+          {translate("Personal information. You'll be able to change your email soon.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       <ProfileForm
         email={user.email}
         initialFullName={meta.full_name}
         initialAvatarUrl={meta.avatar_url}
-        initialLocale={user.locale ? normalizarIdioma(user.locale) : SEM_PREFERENCIA_DE_IDIOMA}
+        initialLocale={user.locale ? normalizeLanguage(user.locale) : SEM_PREFERENCIA_DE_IDIOMA}
         initialTimezone={meta.timezone ?? "America/Sao_Paulo"}
       />
     </div>

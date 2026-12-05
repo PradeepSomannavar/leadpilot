@@ -11,9 +11,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { urlDoAviso } from "@/lib/pagamentos/assinatura";
 import { registrarRecebimento } from "@/lib/pagamentos/registrar";
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
 
   const authz = await requireRole("agent", { requestId, resource: "pagamento_recebimentos" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // Validate the ID after authorization so users without permission receive
   // the role denial, not the ID validation result.
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "link_de_pagamento"))) {
+  if (!(await isModuleEnabled(admin, "link_de_pagamento"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 

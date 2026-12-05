@@ -1,5 +1,5 @@
 
-export function etiquetasDoLead(
+export function leadLabels(
   tagsOfDeal: readonly string[] | null | undefined,
   tagsOfContact: readonly string[] | null | undefined,
 ): string[] {

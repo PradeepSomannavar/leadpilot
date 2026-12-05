@@ -14,7 +14,7 @@ import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { readChannelMode } from "@/lib/campanhas/conteudo-do-canal";
 import { allowedSources, variableLabel, variableType } from "@/lib/campanhas/modelo";
 import { contractFor, listConnectionTemplates } from "@/lib/campanhas/modelo-da-conexao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams.entries()));
   if (!parsed.success) {

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { ID_DO_AVISO_ORG_DIVERGENTE } from "@/lib/auth/org-da-aba";
 import { reloadTab } from "@/lib/auth/recarregar-aba";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export interface OrganizationMismatchNotice {
@@ -22,10 +22,10 @@ export function showOrganizationMismatchNotice(info: OrganizationMismatchNotice 
 
   const warning = info.traduzir
     ? info.traduzir("This tab is on a different organization than the session. Reload?")
-    : traduzir("This tab is on a different organization than the session. Reload?", language);
+    : translate("This tab is on a different organization than the session. Reload?", language);
   const label = info.traduzir
     ? info.traduzir("Reload")
-    : traduzir("Reload", language);
+    : translate("Reload", language);
 
 
   const names = info.daAba && info.daSessao ? ` (${info.daAba} → ${info.daSessao})` : "";

@@ -1,9 +1,9 @@
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import {
-  avisoDaMensagemDoNumeroOficial,
-  type EfeitoDoEvento,
-  MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
-  MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
+  officialNumberMessageNotice,
+  type EventEffect,
+  OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
+  OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
@@ -93,7 +93,7 @@ async function notifyMessageLost(
   rowLocal3: RowAccepts,
   attemptsLocal: number,
   reason: string,
-  effect: EfeitoDoEvento = MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
+  effect: EventEffect = OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
 ): Promise<void> {
   try {
     const { data: alreadyOpen } = await admin
@@ -106,7 +106,7 @@ async function notifyMessageLost(
       .limit(1)
       .maybeSingle();
     if (alreadyOpen) return;
-    const { title, body } = avisoDaMensagemDoNumeroOficial({ eventType: eventOf(rowLocal3), tentativas: attemptsLocal, motivo: reason }, effect);
+    const { title, body } = officialNumberMessageNotice({ eventType: eventOf(rowLocal3), tentativas: attemptsLocal, motivo: reason }, effect);
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: rowLocal3.organization_id,
       kind: "event_dead",
@@ -197,7 +197,7 @@ async function runEffectsWithoutAi(
     rowLocal6,
     rowLocal6.attempts,
     "past the reprocessing window with the message saved and without the dispatch request",
-    MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
+    OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
   );
   return true;
 }

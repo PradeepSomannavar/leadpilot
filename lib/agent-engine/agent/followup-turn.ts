@@ -69,8 +69,8 @@ import { isLeadInHandoff } from './human-handoff';
 import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/agenda/escolha-no-envio';
 import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
 import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
-import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
-import { liberaEnvioComODono } from '@/lib/followup/envio-com-o-dono';
+import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
+import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
 import { organizationTimeZone } from './fuso-da-org';
 import {
   enrollmentPublishedFollowUp,
@@ -86,7 +86,7 @@ import {
 } from './followup-flow-classify';
 import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
 import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
-import { redacaoQuePassaNaJanela } from "@/lib/followup/variacoes-do-passo";
+import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
 import { loadDealBlock } from './negocio-do-followup';
 
@@ -427,7 +427,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
       if (payload.purpose === 'send_message') {
         const agora = (deps.clock ?? ((): Date => new Date()))();
-        const person = await aplicarPessoaNoComandoAoTurno(
+        const person = await applyPersonInControlToTurn(
           pool,
           {
             organizationId: tenantId,
@@ -1311,7 +1311,7 @@ async function sendFixedOutbound(
     // contato bloqueado e as janelas continuam valendo (os três primeiros pelo
     // próprio `isLeadInHandoff` + `liberaEnvioComODono`, os demais na cadeia).
     // O veto da IA não é tocado aqui — este caminho só envia texto de operador.
-    const released = await liberaEnvioComODono(pool, {
+    const released = await allowSendWithOwner(pool, {
       organizationId: tenantId,
       contactId: leadId,
       enrollmentId:
@@ -1372,7 +1372,7 @@ async function sendFixedOutbound(
   if (variationsLocal !== undefined) {
     const knobsOfNumber = await loadSpinningKnobs(pool, tenantId, channelSessionId, runLog);
     const janela = await loadRecentCopies(pool, tenantId, channelSessionId, knobsOfNumber.windowSize);
-    const selected = redacaoQuePassaNaJanela(variationsLocal, janela, knobsOfNumber);
+    const selected = wordingAllowedInWindow(variationsLocal, janela, knobsOfNumber);
     if (selected === null) {
       return deferByRepetition(pool, job, target, runLog, clock, 'mass_identical');
     }

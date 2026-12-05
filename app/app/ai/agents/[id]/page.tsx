@@ -16,10 +16,10 @@ import type { MaterialDoAcervo } from "./_components/BasesDoAgente";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
-import { coberturaDoFunil, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
+import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
 import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
@@ -40,7 +40,7 @@ const CREDENTIAL_COLUMNS =
  * Credentials screen.
  */
 function installationProviders(): string[] {
-  const a = lerAmbiente();
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
     .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
@@ -128,13 +128,13 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false);
-  const stagesByPipeline = new Map<string, EtapaDoMapa[]>();
-  for (const e of (stageResult ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
+  const stagesByPipeline = new Map<string, MappingStage[]>();
+  for (const e of (stageResult ?? []) as Array<MappingStage & { pipeline_id: string }>) {
     stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
   const coverage: CoberturaPorFunil = {};
   for (const f of pipelines) {
-    const c = coberturaDoFunil(stagesByPipeline.get(f.id) ?? []);
+    const c = pipelineCoverage(stagesByPipeline.get(f.id) ?? []);
     coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
@@ -211,7 +211,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         routerMembership={routerMembership}
         readOnly={readOnly}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
-        mcpPorAgente={await moduloLigado(createAdminClient(), "mcp_por_agente")}
+        mcpPorAgente={await isModuleEnabled(createAdminClient(), "mcp_por_agente")}
       />
     </div>
   );

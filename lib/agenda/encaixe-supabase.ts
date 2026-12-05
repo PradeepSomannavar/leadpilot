@@ -12,7 +12,7 @@ import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { spaceOutSend } from "@/lib/automation/throttle";
 import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
-import { moduloLigado, moduloLigadoComMemo } from "@/lib/instalacao/modulos";
+import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { ehOperante } from "@/lib/organizacao/operante";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
@@ -453,7 +453,7 @@ export async function afterSlotReleased(entry: {
 }): Promise<OfferResult | { ofertada: false; motivo: "erro" }> {
   try {
     const admin = createAdminClient();
-    if (!(await moduloLigadoComMemo(admin, MODULE))) return { ofertada: false, motivo: "desligada" };
+    if (!(await isModuleEnabledWithMemo(admin, MODULE))) return { ofertada: false, motivo: "desligada" };
     return await isOutsideBoundary(async () => {
       const port = supabasePort(admin);
       const { data, error } = await admin
@@ -492,7 +492,7 @@ export async function closeConfirmedWaitlistOffer(entry: {
 }): Promise<void> {
   try {
     const admin = createAdminClient();
-    if (!(await moduloLigadoComMemo(admin, MODULE))) return;
+    if (!(await isModuleEnabledWithMemo(admin, MODULE))) return;
     const { error } = await admin
       .from("calendar_waitlist")
       .update({ status: "booked", updated_at: new Date().toISOString() })
@@ -515,7 +515,7 @@ export async function sweepExpiredOffers(
 ): Promise<{ organizacoes: number; vencidas: number; reoferecidas: number }> {
   const zero = { organizacoes: 0, vencidas: 0, reoferecidas: 0 };
   try {
-    if (!(await moduloLigado(admin, MODULE))) return zero;
+    if (!(await isModuleEnabled(admin, MODULE))) return zero;
     const { data, error } = await admin
       .from("calendar_waitlist")
       .select("organization_id")

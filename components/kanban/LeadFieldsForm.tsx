@@ -14,10 +14,10 @@ import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
-import { soChavesAlteradas } from "@/lib/leads/custom-fields-so-diff";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { EcoDoValor } from "./EcoDoValor";
 import type { CampoConfirmadoDoDocumento } from "./RevisaoDoDocumento";
 
@@ -110,7 +110,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
 
     const deletedAMonthlyFee =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       deletedAMonthlyFee ? "" : values.recorrenciaMeses,
       currencyOfValue,
@@ -134,7 +134,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       ...read.trio,
       expected_close_date: values.expected_close_date || null,
       ...(fieldDefs.length > 0
-        ? { custom_fields: soChavesAlteradas(fieldsLoaded, customFields) }
+        ? { custom_fields: onlyChangedKeys(fieldsLoaded, customFields) }
         : {}),
     };
 

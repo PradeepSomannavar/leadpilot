@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { chaveDeNome } from "@/lib/leads/stage-editing";
+import { nameKey } from "@/lib/leads/stage-editing";
 import {
   FORMATO_DO_BLUEPRINT,
   TETO_DE_ITENS_DO_BLUEPRINT,
@@ -174,9 +174,9 @@ export function lerBlueprintDeFunis(raw: unknown): LeituraDoBlueprintDeFunis {
 const SUFFIX_OF_COPY = " (importado)";
 
 export function nomeDeCopia(nameLocal: string, namesExisting: readonly string[]): string {
-  const occupiedItems = new Set(namesExisting.map((existing) => chaveDeNome(existing)));
+  const occupiedItems = new Set(namesExisting.map((existing) => nameKey(existing)));
   for (const candidate of namesOfChain(nameLocal)) {
-    if (!occupiedItems.has(chaveDeNome(candidate))) return candidate;
+    if (!occupiedItems.has(nameKey(candidate))) return candidate;
   }
   throw new Error("unreachable: the chain of names is infinite");
 }
@@ -199,7 +199,7 @@ export interface FunilDoDestino {
 function subscriptionOfStages(stagesLocal: readonly EtapaDoBlueprintDeFunil[]): string {
   return JSON.stringify(
     stagesLocal.map((stageLocal4) => [
-      chaveDeNome(stageLocal4.nome),
+      nameKey(stageLocal4.nome),
       stageLocal4.cor?.toLowerCase() ?? null,
       stageLocal4.is_won,
       stageLocal4.is_lost,
@@ -213,8 +213,8 @@ export function funilJaAplicado(
 ): boolean {
   const subscription = subscriptionOfStages(item.etapas);
   for (const candidateLocal of namesOfChain(item.nome)) {
-    const key = chaveDeNome(candidateLocal);
-    const occupants = existingLocal.filter((pipelineLocal2) => chaveDeNome(pipelineLocal2.name) === key);
+    const key = nameKey(candidateLocal);
+    const occupants = existingLocal.filter((pipelineLocal2) => nameKey(pipelineLocal2.name) === key);
     if (occupants.length === 0) return false;
     if (
       occupants.some(

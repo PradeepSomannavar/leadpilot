@@ -15,12 +15,12 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import {
-  decidirPelaVenda,
-  diasDesde,
+  decideBasedOnSale,
+  daysSince,
   motivoDaVolta,
-  type VendaAnterior,
+  type PreviousSale,
 } from "@/lib/leads/cliente-pela-venda";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { formatValorDoNegocio } from "@/lib/money";
 import { regrasDeCliente } from "@/lib/schemas/settings";
 
@@ -197,7 +197,7 @@ function activityLead() {
 beforeEach(() => vi.clearAllMocks());
 
 describe("#3644 · the pure rule", () => {
-  const sale: VendaAnterior = {
+  const sale: PreviousSale = {
     leadId: "venda-1",
     pipelineId: "funil-vendas",
     pipelineNome: "Sales",
@@ -207,12 +207,12 @@ describe("#3644 · the pure rule", () => {
   };
 
   it("key OFF: sale won doesn't change anything (the old behavior)", () => {
-    const d = decidirPelaVenda({ pelaVenda: false, posVendaDias: 30, venda: sale });
+    const d = decideBasedOnSale({ pelaVenda: false, posVendaDias: 30, venda: sale });
     expect(d).toMatchObject({ cliente: false, posVenda: false, motivo: null });
   });
 
   it("sale won with the key turned on becomes a customer, with the sale text", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 0,
       venda: sale,
@@ -223,14 +223,14 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("only lost (no wins) DOES NOT become a customer", () => {
-    expect(decidirPelaVenda({ pelaVenda: true, posVendaDias: 0, venda: null })).toMatchObject({
+    expect(decideBasedOnSale({ pelaVenda: true, posVendaDias: 0, venda: null })).toMatchObject({
       cliente: false,
       posVenda: false,
     });
   });
 
   it("within the after-sales window: no deals are opened", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 30,
       venda: sale,
@@ -240,7 +240,7 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("outside the window: born as a customer", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 30,
       venda: sale,
@@ -250,7 +250,7 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("the edge counts as IN (the last day of the window does not open card)", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 30,
       venda: sale,
@@ -260,7 +260,7 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("window set to 0 (the default) turns off aftermarket: the card is always spawned", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 0,
       venda: sale,
@@ -270,7 +270,7 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("illegible date does not hold the conversation: becomes a customer, without 'N days ago'", () => {
-    const d = decidirPelaVenda({
+    const d = decideBasedOnSale({
       pelaVenda: true,
       posVendaDias: 30,
       venda: { ...sale, fechadaEm: null },
@@ -288,9 +288,9 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("daysSince is never negative (crooked clock does not turn 'for -3 days')", () => {
-    expect(diasDesde("2026-10-10T12:00:00.000Z", new Date("2026-10-01T12:00:00.000Z"))).toBe(0);
-    expect(diasDesde(null)).toBeNull();
-    expect(diasDesde("não é data")).toBeNull();
+    expect(daysSince("2026-10-10T12:00:00.000Z", new Date("2026-10-01T12:00:00.000Z"))).toBe(0);
+    expect(daysSince(null)).toBeNull();
+    expect(daysSince("não é data")).toBeNull();
   });
 
   it("crooked configuration becomes default: string key and window outside 0–365", () => {
@@ -307,7 +307,7 @@ describe("#3644 · the pure rule", () => {
 describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
   it("sale won + customer funnel marked → born in the CUSTOMER funnel, with the sale on the timeline", async () => {
     const c = newScene({ venda: saleAgo(12) });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({
       criado: true,
@@ -327,7 +327,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
 
 
     const c = newScene({ venda: saleAgo(12), funilDeClientes: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
     expect(activityLead()?.payload).toMatchObject({
@@ -341,7 +341,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
       venda: saleAgo(12),
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
     expect(activityLead()?.payload).toMatchObject({ cliente: false });
@@ -350,7 +350,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
 
   it("CONTROL · cold lead, without sales and without scheduling, continues to be captured", async () => {
     const c = newScene({ venda: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
     expect(activityLead()?.payload).toMatchObject({ cliente: false });
@@ -360,7 +360,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
 
 
     const c = newScene({ venda: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
   });
@@ -370,7 +370,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
       firstServiceAt: "2026-09-01T10:00:00.000Z",
       settings: { crm: { cliente_pela_agenda: true, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_CUSTOMERS });
     expect(activityLead()?.reason).toBe("a known customer wrote again");
@@ -381,14 +381,14 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
       firstServiceAt: "2026-09-01T10:00:00.000Z",
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
   });
 
   it("OPEN business decides before: 'already_exists', without reading sale or funnel", async () => {
     const c = newScene({ leadAberto: true, venda: saleAgo(12) });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "ja_existe" });
     expect(c.nascimentos).toBe(0);
@@ -401,7 +401,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
       venda: saleAgo(3),
       settings: { crm: { cliente_pela_venda: true, pos_venda_dias: 30 } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "pos_venda" });
     expect(c.nascimentos).toBe(0);
@@ -412,7 +412,7 @@ describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
       venda: saleAgo(40),
       settings: { crm: { cliente_pela_venda: true, pos_venda_dias: 30 } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_CUSTOMERS });
   });
@@ -424,7 +424,7 @@ describe("#3644 · the cost per message received", () => {
 
 
 
-    for (let i = 0; i < 3; i++) await garantirLeadDaConversa(adminFake(c), DATA);
+    for (let i = 0; i < 3; i++) await ensureConversationLead(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts", "crm_leads",
@@ -437,7 +437,7 @@ describe("#3644 · the cost per message received", () => {
     const c = newScene({
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    await garantirLeadDaConversa(adminFake(c), DATA);
+    await ensureConversationLead(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts",
@@ -452,7 +452,7 @@ describe("#3644 · the cost per message received", () => {
 
   it("card creation with the key ON reads a sale and a name — fixed number, not by message", async () => {
     const c = newScene({ venda: saleAgo(12) });
-    await garantirLeadDaConversa(adminFake(c), DATA);
+    await ensureConversationLead(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts",

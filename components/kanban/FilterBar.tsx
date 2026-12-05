@@ -19,15 +19,15 @@ import { useUser } from "@/hooks/auth/AuthProvider";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
 import type { Lead, OwnerKind } from "@/lib/types/leads";
-import { marcadoresDoCard } from "@/lib/kanban/marcadores-do-card";
+import { cardMarkers } from "@/lib/kanban/marcadores-do-card";
 import { OwnerBadge } from "./OwnerBadge";
 import {
   agentOwnerFilter,
-  marcadoresDoFiltro,
+  filterMarkers,
   parseAgentOwnerFilter,
   type LeadFilters,
 } from "@/lib/kanban/filters";
-import { SEM_CATEGORIA, categoriaDoMotivo, categoriasDoFunil } from "@/lib/leads/motivos-de-perda-do-funil";
+import { UNCATEGORIZED, reasonCategory, pipelineCategories } from "@/lib/leads/motivos-de-perda-do-funil";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 import { cn } from "@/lib/utils";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
@@ -66,7 +66,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const l of leads) for (const t of marcadoresDoCard(l)) set.add(t);
+    for (const l of leads) for (const t of cardMarkers(l)) set.add(t);
     return Array.from(set).sort();
   }, [leads]);
 
@@ -116,7 +116,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
     STATUS_OPTIONS.find((o) => o.value === (filters.status ?? "all"))?.label ?? "All",
   );
 
-  const markersSelectedItems = marcadoresDoFiltro(filters.tag);
+  const markersSelectedItems = filterMarkers(filters.tag);
   const tagLabel =
     markersSelectedItems.length === 0
       ? t("Tag: all")
@@ -141,14 +141,14 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [leads]);
   const categoriesLost = useMemo(() => {
-    const set = new Set<string>(categoriasDoFunil(settings));
+    const set = new Set<string>(pipelineCategories(settings));
     let hasWithoutCategory = false;
     for (const reason of reasonsLostItems) {
-      const category = categoriaDoMotivo(reason, settings);
+      const category = reasonCategory(reason, settings);
       if (category) set.add(category);
       else hasWithoutCategory = true;
     }
-    if (hasWithoutCategory) set.add(SEM_CATEGORIA);
+    if (hasWithoutCategory) set.add(UNCATEGORIZED);
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [reasonsLostItems, settings]);
   const showsLoss = (filters.status ?? "all") === "lost" && reasonsLostItems.length > 0;
@@ -158,7 +158,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   };
   const reasonLabel = filters.lostReason ? labelOfReason(filters.lostReason) : t("All");
   const categoryLabel =
-    filters.lostCategory === SEM_CATEGORIA
+    filters.lostCategory === UNCATEGORIZED
       ? t("No category")
       : (filters.lostCategory ?? t("All"));
 
@@ -268,7 +268,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
                     key={categoryLocal}
                     onClick={() => onChange({ ...filters, lostCategory: categoryLocal })}
                   >
-                    {categoryLocal === SEM_CATEGORIA ? t("No category") : categoryLocal}
+                    {categoryLocal === UNCATEGORIZED ? t("No category") : categoryLocal}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

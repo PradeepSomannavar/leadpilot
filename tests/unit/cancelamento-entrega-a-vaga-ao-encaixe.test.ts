@@ -66,11 +66,11 @@ describe("cron releases the expired offer", () => {
   it("the disconnected module does not touch the table: the key comes before the query", () => {
     const source = read("lib/agenda/encaixe-supabase.ts");
     const scan = bodyOfFunction(source, "export async function varrerOfertasVencidas");
-    expect(scan.indexOf("moduloLigado(")).toBeGreaterThan(-1);
-    expect(scan.indexOf("moduloLigado(")).toBeLessThan(scan.indexOf('from("calendar_waitlist")'));
+    expect(scan.indexOf("isModuleEnabled(")).toBeGreaterThan(-1);
+    expect(scan.indexOf("isModuleEnabled(")).toBeLessThan(scan.indexOf('from("calendar_waitlist")'));
     const gancho = bodyOfFunction(source, "export async function aposVagaLiberada");
-    expect(gancho.indexOf("moduloLigadoComMemo(")).toBeGreaterThan(-1);
-    expect(gancho.indexOf("moduloLigadoComMemo(")).toBeLessThan(gancho.indexOf('from("calendar_waitlist")'));
+    expect(gancho.indexOf("isModuleEnabledWithMemo(")).toBeGreaterThan(-1);
+    expect(gancho.indexOf("isModuleEnabledWithMemo(")).toBeLessThan(gancho.indexOf('from("calendar_waitlist")'));
   });
 });
 

@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { posicaoDeEntradaNaEtapa } from "@/lib/kanban/entrada-na-etapa";
+import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
 import { logger } from "@/lib/logger";
 
 
-export async function lerPosicaoDeEntrada(
+export async function readEntryPosition(
   admin: SupabaseClient,
   organizationId: string,
   stageId: string,
@@ -26,5 +26,5 @@ export async function lerPosicaoDeEntrada(
     return null;
   }
   const first = (data as { position_in_stage?: number | string | null } | null)?.position_in_stage;
-  return posicaoDeEntradaNaEtapa(first == null ? null : Number(first));
+  return stageEntryPosition(first == null ? null : Number(first));
 }

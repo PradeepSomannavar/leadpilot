@@ -10,7 +10,7 @@ import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/cap
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { validateMetaCredentials } from "@/lib/channels/meta/validate-credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient } from "@/lib/waha/client";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/grupos/sincronizar-filtro", () => ({ sincronizarRecebimentoDeGrupos: vi.fn(async () => "sincronizado") }));
+vi.mock("@/lib/grupos/sincronizar-filtro", () => ({ syncGroupReception: vi.fn(async () => "sincronizado") }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/webhooks/secrets", () => ({ encryptWebhookSecret: vi.fn() }));
 vi.mock("@/lib/channels/meta/validate-credentials", () => ({ validateMetaCredentials: vi.fn() }));
@@ -485,18 +485,18 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — deleted channel does 
     authOk();
     makeDb({ sessions: [channelQr({ status: "FAILED" })] });
     const waha = transportOk();
-    vi.mocked(sincronizarRecebimentoDeGrupos).mockClear();
+    vi.mocked(syncGroupReception).mockClear();
     const { POST } = await import("@/app/api/v1/channel-sessions/[id]/reconnect/route");
     const res = await POST(req(), ctx());
 
     expect(res.status).toBe(200);
-    expect(sincronizarRecebimentoDeGrupos).toHaveBeenCalledWith(
+    expect(syncGroupReception).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(Function),
       expect.objectContaining({ organizationId: ORG, sessionRef: NAME_SESSION }),
     );
     expect(waha.startSession.mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(sincronizarRecebimentoDeGrupos).mock.invocationCallOrder[0]!);
+      .toBeLessThan(vi.mocked(syncGroupReception).mock.invocationCallOrder[0]!);
   });
 
   it("clone without migration 0106: reconnecting continues to work", async () => {

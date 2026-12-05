@@ -17,8 +17,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
 import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
-import { motivosDoFunil } from "@/lib/leads/motivos-de-perda-do-funil";
-import { MOTIVO_DA_TRANSFERENCIA } from "@/lib/leads/motivo-da-perda";
+import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
+import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
 import type { BoardData } from "@/lib/kanban/types";
 
 const { apiPost } = vi.hoisted(() => ({
@@ -36,8 +36,8 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/kanban/local-echo", () => ({
-  marcarEcoLocal: vi.fn(),
-  liberarEcoLocal: vi.fn(),
+  markLocalEcho: vi.fn(),
+  releaseLocalEcho: vi.fn(),
   ehEcoLocal: () => false,
 }));
 
@@ -164,7 +164,7 @@ describe("loss reasons configured in the funnel", () => {
   it("without a funnel configured, the product default and the empty 'other' remain valid", async () => {
     open(withPipeline({}));
     expect(valuesOfReasons()).toEqual(
-      CANONICAL_LOST_REASONS.filter((reason) => reason !== MOTIVO_DA_TRANSFERENCIA),
+      CANONICAL_LOST_REASONS.filter((reason) => reason !== TRANSFER_REASON),
     );
 
     fireEvent.click(radio("other"));
@@ -178,20 +178,20 @@ describe("loss reasons configured in the funnel", () => {
   it("funnel with EMPTY list falls into default — never in a window for no reason", () => {
     open(withPipeline({ lost_reasons: [] }));
     expect(valuesOfReasons()).toEqual(
-      CANONICAL_LOST_REASONS.filter((reason) => reason !== MOTIVO_DA_TRANSFERENCIA),
+      CANONICAL_LOST_REASONS.filter((reason) => reason !== TRANSFER_REASON),
     );
   });
 
   it("⭐ SYSTEM reason is not offered — neither without a configured funnel, nor with it registered", () => {
     open(withPipeline({}));
-    expect(valuesOfReasons()).not.toContain(MOTIVO_DA_TRANSFERENCIA);
+    expect(valuesOfReasons()).not.toContain(TRANSFER_REASON);
 
     expect(screen.queryByText("Moved to another pipeline")).toBeNull();
 
     cleanup();
 
 
-    open(withPipeline({ lost_reasons: [MOTIVO_DA_TRANSFERENCIA, "No budget"] }));
+    open(withPipeline({ lost_reasons: [TRANSFER_REASON, "No budget"] }));
     expect(valuesOfReasons()).toEqual(["No budget", "other"]);
   });
 });
@@ -199,7 +199,7 @@ describe("loss reasons configured in the funnel", () => {
 describe("motivesDoFunil (the reading ruler)", () => {
   it("keeps the text as it is in the database and deduplicates it, ignoring spaces", () => {
     expect(
-      motivosDoFunil({
+      pipelineReasons({
         lost_reasons: ["No budget", "No budget", "", "Fora do perfil"],
       }),
     ).toEqual(["No budget", "Fora do perfil"]);
@@ -218,9 +218,9 @@ describe("motivesDoFunil (the reading ruler)", () => {
   });
 
   it("garbage in settings becomes an empty list, not a reason on the screen", () => {
-    expect(motivosDoFunil(null)).toEqual([]);
-    expect(motivosDoFunil({})).toEqual([]);
-    expect(motivosDoFunil({ lost_reasons: "No budget" })).toEqual([]);
+    expect(pipelineReasons(null)).toEqual([]);
+    expect(pipelineReasons({})).toEqual([]);
+    expect(pipelineReasons({ lost_reasons: "No budget" })).toEqual([]);
   });
 });
 

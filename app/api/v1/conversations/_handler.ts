@@ -6,21 +6,21 @@ import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { disabledChannelIds } from "@/lib/channels/desativado";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import type {
   ListConversationsQuery,
   PatchConversationInput,
 } from "@/lib/schemas";
 import type { Conversation } from "@/lib/types/messaging";
-import { normalizarTermoDeBusca, termoSemAcento, termoSeguroParaOr } from "@/lib/inbox/termo-de-busca";
-import { ORDEM_DA_ESPERA, ehAFila, comPreFiltroDoComando } from "@/lib/inbox/comando-da-conversa";
-import { aplicarMarcadores } from "@/lib/inbox/marcador-da-conversa";
-import { exigirControleDaConversa } from "@/lib/inbox/controle-da-conversa";
+import { normalizeSearchTerm, termWithoutAccents, termSafeForOr } from "@/lib/inbox/termo-de-busca";
+import { WAIT_ORDER, isQueue as matchesQueue, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
+import { applyMarkers } from "@/lib/inbox/marcador-da-conversa";
+import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
 
 // The `or=` grammar escape lives in the single rule (`lib/inbox/termo-de-busca`);
 // it stays exported from here because that is where the tests read it since #3918.
-export { termoSeguroParaOr };
+export { termSafeForOr };
 
 type SB = SupabaseClient;
 
@@ -128,11 +128,11 @@ export async function listConversationsHandler(
   q: ListConversationsQuery,
 ): Promise<ListConversationsResult> {
   // Queue: sorts by WAITING TIME — whoever has waited longest comes first.
-  const isQueue = ehAFila(q);
+  const isQueue = matchesQueue(q);
   // The Queue rule is not written here: it comes from `ORDEM_DA_ESPERA`, the same one
   // that numbers the row position on screen and the number the customer hears.
-  const sortCol = isQueue ? ORDEM_DA_ESPERA.coluna : "last_message_at";
-  const order = isQueue ? ORDEM_DA_ESPERA.opcoes : ({ ascending: false, nullsFirst: false } as const);
+  const sortCol = isQueue ? WAIT_ORDER.coluna : "last_message_at";
+  const order = isQueue ? WAIT_ORDER.opcoes : ({ ascending: false, nullsFirst: false } as const);
   const ascending = isQueue;
 
   let query = supabase
@@ -158,7 +158,7 @@ export async function listConversationsHandler(
   if (q.comando && q.comando.length > 0) {
     // The PRE-FILTER (#4325): when the requested command is a subset of
     // {aguardando, automatico}, the two conditions the function already requires …
-    query = comPreFiltroDoComando(query.in("comando_da_conversa", q.comando), q.comando);
+    query = withControlPrefilter(query.in("comando_da_conversa", q.comando), q.comando);
   }
   // After `status` on purpose: asking for a terminal status AND `exclude_finished`
   // is a contradiction, and the right answer to a contradiction is an empty list — not …
@@ -183,7 +183,7 @@ export async function listConversationsHandler(
   // shows everything, as today — an explicit check against `undefined`, not …
   if (q.is_group !== undefined) query = query.eq("is_group", q.is_group === "true");
   // ⚠️ THE FILTERED MARKER IS THE CONVERSATION'S **OR** THE CONTACT'S.
-  if (q.tag) query = aplicarMarcadores(query, q.tag, q.modo);
+  if (q.tag) query = applyMarkers(query, q.tag, q.modo);
 
   // In the DATABASE, not in memory: filtering after paginating would return short pages —
   // and, when the whole page was read, an empty list that the screen showed as …
@@ -231,7 +231,7 @@ export async function listConversationsHandler(
   if (q.search) {
     // Two different escapes, for two different parsers, and they do NOT
     // replace each other:
-    const term = termoSeguroParaOr(normalizarTermoDeBusca(q.search));
+    const term = termSafeForOr(normalizeSearchTerm(q.search));
 
     // Here there used to be only the `ilike` on `last_message_preview`. For an agent,
     // finding the conversation by the customer's NAME is the most common case — far more than …
@@ -243,7 +243,7 @@ export async function listConversationsHandler(
     const contactFields = [
       // Here there used to be `display_name.ilike.*s*`, `name.ilike.*s*` and
       // `address_book_name.ilike.*s*`, and all three had the same
-      `busca_sem_acento.like.*${termoSemAcento(term)}*`,
+      `busca_sem_acento.like.*${termWithoutAccents(term)}*`,
       // The phone has ANOTHER path: digits have no accent, and the number is
       // compared by digits only (the `somenteDigitos` drops the rest).
       ...(looksLikePhone ? [`phone_number.ilike.*${digitsOnly}*`] : []),
@@ -321,7 +321,7 @@ export async function listConversationsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     const op = ascending ? "gt" : "lt";
@@ -376,7 +376,7 @@ export async function getConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   // Personal vanishes even through a direct link (spec 21, D10 — criterion 1):
@@ -388,7 +388,7 @@ export async function getConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   return data as unknown as Conversation;
@@ -406,7 +406,7 @@ export async function patchConversationHandler(
   const observed = input.status !== undefined
     ? await getConversationHandler(supabase, ctx, conversationId)
     : null;
-  if (observed) await exigirControleDaConversa(supabase, ctx, observed);
+  if (observed) await requireConversationControl(supabase, ctx, observed);
 
   /** The `status='claimed'` SHORTCUT GOES THROUGH THE RPC, and does not write the owner here. */
   const claimViaRpc =
@@ -437,7 +437,7 @@ export async function patchConversationHandler(
     const conflict = statusError?.code === "PT409" || statusError?.code === "40001";
     if (statusError) throw new ApiError(conflict ? 409 : statusError.code === "P0002" ? 404 : 500,
       conflict ? "conflict" : statusError.code === "P0002" ? "not_found" : "internal_error", undefined, ctx.requestId,
-      conflict ? traduzir("The conversation changed. Refresh and try again.", ctx.idioma ?? "en") : statusError.message);
+      conflict ? translate("The conversation changed. Refresh and try again.", ctx.idioma ?? "en") : statusError.message);
   }
   if (input.tags !== undefined) {
     update.tags = input.tags;
@@ -460,7 +460,7 @@ export async function patchConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -526,7 +526,7 @@ export async function markConversationReadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   return data as unknown as Conversation;

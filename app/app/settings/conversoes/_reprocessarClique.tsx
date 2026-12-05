@@ -3,13 +3,13 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export function ReprocessarClique({ clickId, idioma }: { clickId: string; idioma: Idioma }) {
   const [pendente, iniciar] = useTransition();
   const router = useRouter();
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return (
     <Button
       variant="outline"

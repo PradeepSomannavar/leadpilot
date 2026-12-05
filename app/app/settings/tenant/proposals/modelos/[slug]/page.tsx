@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import type { CampoDoFunilParaRotulo } from "@/lib/propostas/documento/rotulos-das-variaveis";
 import { createClient } from "@/lib/supabase/server";
 import { EditorDeModelo } from "./_client";
@@ -26,7 +26,7 @@ async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<Cam
     const vistos = new Set<string>();
     const saida: CampoDoFunilParaRotulo[] = [];
     for (const linha of (data ?? []) as Array<{ settings?: Record<string, unknown> | null }>) {
-      for (const campo of camposDoFunil(linha.settings ?? null)) {
+      for (const campo of pipelineFields(linha.settings ?? null)) {
         if (vistos.has(campo.key)) continue;
         vistos.add(campo.key);
         saida.push({ key: campo.key, label: campo.label, type: campo.type, escopo: campo.escopo });

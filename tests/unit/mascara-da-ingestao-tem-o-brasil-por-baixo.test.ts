@@ -5,17 +5,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { anonymize, ingestionPatterns, piiPatterns } from "@/lib/ai/anonymize";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
 describe("intake mask for RAG", () => {
   it("Brazil: exactly the mask from before", () => {
-    expect(ingestionPatterns(perfilDoPais("BR"))).toEqual(piiPatterns([perfilDoPais("BR")]));
+    expect(ingestionPatterns(countryProfile("BR"))).toEqual(piiPatterns([countryProfile("BR")]));
   });
 
   it("Portugal: masks the document itself AND continues to mask CPF and CEP", () => {
     const { anonymized } = anonymize(
       "CPF 123.456.789-09, CEP 01310-100, NIF 123456789, morada 1000-001 Lisboa",
-      ingestionPatterns(perfilDoPais("PT")),
+      ingestionPatterns(countryProfile("PT")),
     );
     expect(anonymized).toBe("CPF [CPF], CEP [CEP], NIF [NIF], morada [CODIGO_POSTAL] Lisboa");
   });

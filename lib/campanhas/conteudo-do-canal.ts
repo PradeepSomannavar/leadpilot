@@ -7,8 +7,8 @@ import {
   channelSupportsBroadcast,
   channelCampaignMode,
 } from "@/lib/channels/capabilities";
-import { estadoDaContaResend } from "@/lib/email/resend-da-organizacao";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { resendAccountStatus } from "@/lib/email/resend-da-organizacao";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 import { verifyEmailContent } from "./conteudo-de-email";
 import type { CampaignVariables } from "./modelo";
@@ -91,7 +91,7 @@ export async function decideContent(
   }
 
 
-  if (mode === "email" && !(await moduloLigado(db, "campanha_por_email"))) {
+  if (mode === "email" && !(await isModuleEnabled(db, "campanha_por_email"))) {
     return {
       ok: false,
       codigo: "campanha_email_desligada",
@@ -140,9 +140,9 @@ export async function decideContent(
     }
 
 
-    let account: Awaited<ReturnType<typeof estadoDaContaResend>>;
+    let account: Awaited<ReturnType<typeof resendAccountStatus>>;
     try {
-      account = await estadoDaContaResend(db, entry.organizationId);
+      account = await resendAccountStatus(db, entry.organizationId);
     } catch {
       return {
         ok: false,

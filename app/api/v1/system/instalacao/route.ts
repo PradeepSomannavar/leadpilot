@@ -6,8 +6,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
-import { provarSaldo } from "@/lib/instalacao/prova-de-credito";
+import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
+import { verifyCredit } from "@/lib/instalacao/prova-de-credito";
 import { loadCredential, CredentialUnavailableError } from "@/lib/ai/credentials";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const { org } = authz;
 
   const supabase = await createClient();
-  const snapshot = await lerRetratoDaInstalacao({
+  const snapshot = await readInstallationSnapshot({
     supabase,
     orgId: org.orgId,
     contarCanais: () => contarCanaisDaOrg(org.orgId),
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const r = await provarSaldo(provider, apiKey, curatedModel);
+  const r = await verifyCredit(provider, apiKey, curatedModel);
   return ok({ ...snapshot, prova: { feita: true, ...r } });
 }
 

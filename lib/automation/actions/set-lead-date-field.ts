@@ -3,8 +3,8 @@ import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
 import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
-import { negocioAbertoDoContato } from "@/lib/leads/negocio-aberto-do-contato";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { contactOpenDeal } from "@/lib/leads/negocio-aberto-do-contato";
 import { logger } from "@/lib/logger";
 
 const TYPE = "set_lead_date_field";
@@ -82,7 +82,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     if (!contactOfEvent) {
       return { type: TYPE, status: "skipped", detail: { reason: "sem_contato" } };
     }
-    const open = await negocioAbertoDoContato(
+    const open = await contactOpenDeal(
       ctx.admin,
       ctx.organizationId,
       contactOfEvent,
@@ -105,7 +105,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: TYPE, status: "failed", error: errorPipeline.message };
   }
   const settings = (pipeline as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-  if (!camposDeDataDoNegocio(settings).some((definition) => definition.key === field)) {
+  if (!dealDateFields(settings).some((definition) => definition.key === field)) {
     return { type: TYPE, status: "skipped", detail: { reason: "campo_nao_e_data" } };
   }
 

@@ -7,10 +7,10 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { validateRequest } from "@/lib/schemas";
-import { consumirRascunho } from "@/lib/inbox/rascunho-sugerido";
+import { consumeDraft } from "@/lib/inbox/rascunho-sugerido";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // write limit is the only one counting its calls (without this limit, there is no …
   const writeLimit = await tokenWriteLimit(authz, "drafts.consume", requestId);
   if (writeLimit) return writeLimit;
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   }
 
   const userId = authz.actor.type === "user" ? authz.actor.id : null;
-  const consumed = await consumirRascunho(authz.supabase, {
+  const consumed = await consumeDraft(authz.supabase, {
     organizationId: authz.organizationId,
     conversationId: id,
     draftId: input.draft_id,

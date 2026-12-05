@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
+import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
 
 type EnrollmentRow = {
   id: string;
@@ -148,7 +148,7 @@ export function FollowupDoContato({
             <span className="truncate font-medium">
               {nameOfFlow(displayed.pointer_id) ?? t("Follow-up flow")}
             </span>
-            <Badge variant={tomDoStatus(displayed.status)}>{rotuloDoStatus(displayed.status, t)}</Badge>
+            <Badge variant={statusTone(displayed.status)}>{statusLabel(displayed.status, t)}</Badge>
           </div>
           {displayed && canStop && (
             <Button

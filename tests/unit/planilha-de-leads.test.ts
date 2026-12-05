@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { lerPlanilhaDeLeads } from "@/lib/leads/planilha";
+import { readLeadSpreadsheet } from "@/lib/leads/planilha";
 
 function ok(content: string) {
-  const r = lerPlanilhaDeLeads(content);
+  const r = readLeadSpreadsheet(content);
   if ("erro" in r) throw new Error(`esperava leitura, veio erro: ${r.erro}`);
   return r;
 }
@@ -11,11 +11,11 @@ function ok(content: string) {
 describe("reading the lead sheet", () => {
   it("empty worksheet is rejected with reason, does not return empty list", () => {
 
-    expect(lerPlanilhaDeLeads("")).toEqual({ erro: expect.stringContaining("empty") });
+    expect(readLeadSpreadsheet("")).toEqual({ erro: expect.stringContaining("empty") });
   });
 
   it("without a column that NAME the business, refuses BEFORE processing the lines", () => {
-    const r = lerPlanilhaDeLeads("valor,origem\n100,site\n200,indicacao");
+    const r = readLeadSpreadsheet("valor,origem\n100,site\n200,indicacao");
     expect(r).toHaveProperty("erro");
 
 

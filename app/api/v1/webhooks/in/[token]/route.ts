@@ -12,8 +12,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createLeadHandler, moveLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
-import { classificarLeadInicial, type ResultadoClassificacaoInicial } from "@/lib/leads/classificacao-inicial";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/leads/classificacao-inicial";
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extrairAtribuicaoDoInbound, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
@@ -38,7 +38,7 @@ import {
   registrarCaptacao,
   type MotivoDaRecusa,
 } from "@/lib/webhooks/captacao";
-import { ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
+import { clientIpForInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { openCardReusedByLeadCapture } from "@/lib/automation/captacao-reusa-card-aberto";
 import { ApiError } from "@/lib/api/types";
@@ -173,7 +173,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   // THE ORIGIN, read once and used in every outcome below — including the
   // ones that refuse.
   const captureOrigin = {
-    remoteIp: ipDoClienteParaInet(req.headers),
+    remoteIp: clientIpForInet(req.headers),
     userAgent: req.headers.get("user-agent"),
     origin: origemDaPagina(req.headers),
     requestId,
@@ -717,7 +717,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   if (contactId) {
     const attribution = extrairAtribuicaoDoInbound(mapped.source_metadata);
     if (attribution) {
-      await estamparAtribuicaoDoContato(admin, source.organization_id, contactId, attribution);
+      await stampContactAttribution(admin, source.organization_id, contactId, attribution);
     }
   }
 
@@ -740,9 +740,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   // Initial classification (Respondi only for now — the disqualification/review
   // reasons and the budget field are specific to the form …
-  let initialClassification: ResultadoClassificacaoInicial | null = null;
+  let initialClassification: InitialClassificationResult | null = null;
   if (respondiMapped) {
-    initialClassification = classificarLeadInicial({
+    initialClassification = classifyLeadInitially({
       customFields: respondiMapped.custom_fields,
       phoneNormalizado: mapped.phone,
       consentGranted: respondiMapped.consent.granted,

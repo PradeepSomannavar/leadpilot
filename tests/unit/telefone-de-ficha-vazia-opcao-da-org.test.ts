@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ACTIVITY_LABELS } from "@/lib/leads/activity-vocabulary";
 import { clientePelaAgendaLigado, telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
 

@@ -5,7 +5,7 @@ import { latestRepeatIndex, type EnrollmentEventRef } from "./node-handlers";
 
 const MAX_CHARS = 2_000;
 
-export function recorteDaResposta(body: string): string {
+export function responseExcerpt(body: string): string {
   const t = body.trim();
   return t.length <= MAX_CHARS ? t : t.slice(0, MAX_CHARS);
 }
@@ -20,18 +20,18 @@ export function interpolarDestino(saveTo: ReplySaveTo, events: EnrollmentEventRe
   };
 }
 
-export type PersistirRespostaInput = {
+export type PersistResponseInput = {
   organization_id: string;
   contact_id: string;
   save_to: ReplySaveTo;
   value: string;
 };
 
-export async function persistirRespostaFollowupSupabase(
+export async function persistFollowupResponseSupabase(
   admin: SupabaseClient,
-  input: PersistirRespostaInput,
+  input: PersistResponseInput,
 ): Promise<void> {
-  const value = recorteDaResposta(input.value);
+  const value = responseExcerpt(input.value);
   if (value.length === 0) return;
 
   if (input.save_to.kind === "contact_name") {
@@ -70,11 +70,11 @@ export async function persistirRespostaFollowupSupabase(
   if (error) throw new Error(error.message);
 }
 
-export async function persistirRespostaFollowupPg(
+export async function persistFollowupResponsePg(
   query: (sql: string, params: unknown[]) => Promise<unknown>,
-  input: PersistirRespostaInput,
+  input: PersistResponseInput,
 ): Promise<void> {
-  const value = recorteDaResposta(input.value);
+  const value = responseExcerpt(input.value);
   if (value.length === 0) return;
 
   if (input.save_to.kind === "contact_name") {

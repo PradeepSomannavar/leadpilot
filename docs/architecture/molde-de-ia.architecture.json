@@ -71,7 +71,7 @@
       "id": "servidor",
       "lane": "escrita",
       "label": "lib/instalacao/molde-de-ia-servidor.ts",
-      "sublabel": "lerMoldeDeIa · empresasParaMolde · resumoDoMoldeNoBanco · gravarMoldeDeIa (nunca lança)",
+      "sublabel": "readAiTemplate · companiesForTemplate · databaseTemplateSummary · saveAiTemplate (nunca lança)",
       "type": "lib",
       "dot": "violet"
     },
@@ -156,7 +156,7 @@
     { "id": "e5", "from": "acao", "to": "audit", "label": "platform.molde_de_ia_updated" },
     { "id": "e6", "from": "acao", "to": "telaSistema", "label": "devolve o resumo" },
     { "id": "e7", "from": "telaConfig", "to": "telaSistema", "label": "ponteiro" },
-    { "id": "e8", "from": "telaNova", "to": "servidor", "label": "lerMoldeDeIa (aviso)" },
+    { "id": "e8", "from": "telaNova", "to": "servidor", "label": "readAiTemplate (aviso)" },
     { "id": "e9", "from": "telaNova", "to": "caminhos", "label": "Criar organização" },
     { "id": "e10", "from": "caminhos", "to": "organizations", "label": "INSERT" },
     { "id": "e11", "from": "organizations", "to": "seed", "label": "BEFORE INSERT" },

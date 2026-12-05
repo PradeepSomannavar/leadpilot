@@ -4,10 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 
-import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_RESPOSTA_BYTES } from "./limites";
-import { lerFontesDoBanco, type Fonte } from "./fontes";
-import type { TipoDeIdentificador } from "./schemas";
-import type { ConexaoExterna, ModoDeFontes, ModoTls, TipoBanco } from "./types";
+import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "./limites";
+import { readSourcesFromDatabase, type Source } from "./fontes";
+import type { IdentifierType } from "./schemas";
+import type { ExternalConnection, SourceMode, ModoTls, DatabaseType } from "./types";
 
 
 function limitOrDefault(value: number | null, defaultValue: number): number {
@@ -18,7 +18,7 @@ function limitOrDefault(value: number | null, defaultValue: number): number {
  * Cifra a senha para gravação. As três colunas seguem `ai_provider_credentials`
  * (AES-256-GCM).
  */
-export function cifrarSenha(senha: string): {
+export function encryptPassword(senha: string): {
   password_encrypted: string;
   password_iv: string;
   password_tag: string;
@@ -31,20 +31,20 @@ export function cifrarSenha(senha: string): {
   };
 }
 
-export type MotivoSemConexao =
+export type NoConnectionReason =
   | "nao_encontrada"
   | "desativada"
   | "cifra_indisponivel"
   | "banco";
 
-export type LeituraConexao =
-  | { ok: true; conexao: ConexaoExterna }
-  | { ok: false; motivo: MotivoSemConexao };
+export type ConnectionRead =
+  | { ok: true; conexao: ExternalConnection }
+  | { ok: false; motivo: NoConnectionReason };
 
 interface ConnectionRow {
   id: string;
   organization_id: string;
-  db_type: TipoBanco;
+  db_type: DatabaseType;
   label: string;
   host: string;
   port: number;
@@ -59,17 +59,17 @@ interface ConnectionRow {
   max_filters: number | null;
   max_response_bytes: number | null;
   customer_key_column: string | null;
-  customer_key_kind: TipoDeIdentificador | null;
+  customer_key_kind: IdentifierType | null;
   source_mode: string;
   sources: unknown;
   updated_at: string;
 }
 
 
-function ruleOfSourcesFromRow(row: ConnectionRow): { sourceMode: ModoDeFontes; fontes: Fonte[] } {
+function ruleOfSourcesFromRow(row: ConnectionRow): { sourceMode: SourceMode; fontes: Source[] } {
   if (row.source_mode === "all") return { sourceMode: "all", fontes: [] };
 
-  const read = lerFontesDoBanco(row.sources);
+  const read = readSourcesFromDatabase(row.sources);
   if (!read.ok) {
     logger.warn("[external-db.fontes] lista de fontes inválida no banco — tratando como vazia", {
       organizationId: row.organization_id,
@@ -80,11 +80,11 @@ function ruleOfSourcesFromRow(row: ConnectionRow): { sourceMode: ModoDeFontes; f
   return { sourceMode: "list", fontes: read.fontes };
 }
 
-export async function carregarConexao(
+export async function loadConnection(
   admin: SupabaseClient,
   organizationId: string,
   connectionId: string,
-): Promise<LeituraConexao> {
+): Promise<ConnectionRead> {
   const { data, error } = await admin
     .from("external_db_connections")
     .select(
@@ -130,9 +130,9 @@ export async function carregarConexao(
       username: data.username,
       password,
       sslMode: data.ssl_mode,
-      maxRows: limitOrDefault(data.max_rows, LIMITE_LINHAS.padrao),
-      maxFilters: limitOrDefault(data.max_filters, LIMITE_FILTROS.padrao),
-      maxResponseBytes: limitOrDefault(data.max_response_bytes, LIMITE_RESPOSTA_BYTES.padrao),
+      maxRows: limitOrDefault(data.max_rows, ROW_LIMIT.padrao),
+      maxFilters: limitOrDefault(data.max_filters, FILTER_LIMIT.padrao),
+      maxResponseBytes: limitOrDefault(data.max_response_bytes, RESPONSE_BYTE_LIMIT.padrao),
       chaveDoCliente:
         data.customer_key_column && data.customer_key_kind
           ? { coluna: data.customer_key_column, tipo: data.customer_key_kind }

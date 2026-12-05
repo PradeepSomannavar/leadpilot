@@ -6,17 +6,17 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useLeadsPaginados } from "@/hooks/kanban/useLeadsPaginados";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import {
-  type FiltroForaDaLista,
-  filtrosDaLista,
-  filtrosForaDaLista,
-  paramsDosFiltrosDaLista,
+  type OffListFilter,
+  listFilters,
+  offListFilters,
+  listFilterParams,
 } from "@/lib/kanban/filtros-da-lista";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { formatValorDoNegocio } from "@/lib/money";
-import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
+import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 
@@ -40,9 +40,9 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
     [members],
   );
 
-  const ofList = useMemo(() => filtrosDaLista(filters), [filters]);
-  const keyOfFilter = paramsDosFiltrosDaLista(ofList);
-  const outside = filtrosForaDaLista(filters);
+  const ofList = useMemo(() => listFilters(filters), [filters]);
+  const keyOfFilter = listFilterParams(ofList);
+  const outside = offListFilters(filters);
 
   const [page, setPage] = useState(1);
   const [filterOfPage, setFilterOfPage] = useState(keyOfFilter);
@@ -53,7 +53,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
   const [dossierId, setDossierId] = useState<string | null>(null);
   const { data, isLoading, error } = useLeadsPaginados(pipelineId, page, ofList);
 
-  const nameOfFilter = (f: FiltroForaDaLista): string =>
+  const nameOfFilter = (f: OffListFilter): string =>
     ({
       busca: t("Search"),
       etiqueta: t("Tag"),
@@ -66,7 +66,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
   const leadOfDossier = leads.find((l) => l.id === dossierId) ?? null;
 
   const fieldDefsLocal = useMemo(
-    () => camposPorEscopo(camposDoFunil(pipelineLocal.settings), "negocio"),
+    () => fieldsByScope(pipelineFields(pipelineLocal.settings), "negocio"),
     [pipelineLocal.settings],
   );
 
@@ -83,7 +83,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
       : formatValorDoNegocio(l.value_cents, l.currency ?? "BRL", { semCentavos: true });
 
   const recurring = (l: Lead): string | null =>
-    rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
+    recurrenceLabel(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       semCentavos: true,
       sufixo: t("/month"),
     });
@@ -206,7 +206,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
           fieldDefs={fieldDefsLocal}
           stageName={nameOfStage(leadOfDossier.stage_id)}
           ownerNames={ownerNames}
-          atalhos={atalhosDoFunil(pipelineLocal.settings)}
+          atalhos={pipelineShortcuts(pipelineLocal.settings)}
         />
       )}
     </div>

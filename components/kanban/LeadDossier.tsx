@@ -15,7 +15,7 @@ import type { Stage } from "@/lib/kanban/types";
 import { ArrowLeft, ArrowsOutSimple } from "@/lib/ui/icons";
 import { ContatoDoNegocio } from "./ContatoDoNegocio";
 import { NiveisDaOrigem } from "@/components/contacts/NiveisDaOrigem";
-import { origemDoContato } from "@/lib/leads/origem-do-contato";
+import { contactSource } from "@/lib/leads/origem-do-contato";
 import { AtalhosDoNegocio } from "./AtalhosDoCard";
 import { ConversaNoDossie } from "./ConversaNoDossie";
 import { ConversasDosNumeros } from "./ConversasDosNumeros";
@@ -29,7 +29,7 @@ import { OwnerBadge } from "./OwnerBadge";
 import { EtapaNoDossie } from "./EtapaNoDossie";
 import { SecaoDoDossie, useSecoesRecolhidas } from "./SecaoDoDossie";
 import { resolveLeadOwner } from "@/lib/kanban/owner";
-import type { AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
+import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
 import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
 import type { CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 
@@ -46,7 +46,7 @@ interface Props {
   ownerNames?: Map<string, string | null>;
   etapas?: Pick<Stage, "id" | "name">[];
   onMudarEtapa?: (stageId: string) => void;
-  atalhos?: AtalhoDoCard[];
+  atalhos?: CardShortcut[];
 }
 
 function formatValue(cents: number | null, currency: string | null): string {
@@ -74,7 +74,7 @@ export function LeadDossier({
 }: Props) {
   const tagOfLanguage = useTagDeIdioma();
   const t = useT();
-  const sourceLocal = origemDoContato(lead.source_metadata, lead.source);
+  const sourceLocal = contactSource(lead.source_metadata, lead.source);
   const shortcutsOfCard = shortcuts ?? [];
   const fields = useRef<HTMLDivElement | null>(null);
   const form = useRef<ControleDosCamposDoNegocio | null>(null);

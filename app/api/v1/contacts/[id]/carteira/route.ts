@@ -14,8 +14,8 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { qualifiedOwner } from "@/lib/carteira/dono";
 import { verifyOwnership, OUTSIDE_OWNERSHIP_MESSAGE, ownershipResponse } from "@/lib/carteira/posse";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -187,7 +187,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   // Both `.eq` checks (id + session organization_id) are required:
@@ -269,7 +269,7 @@ async function recordChangedNumbers(p: {
     if (!previousById.has(conversation.id)) continue;
     const previousNumber = previousById.get(conversation.id) ?? null;
     if (previousNumber === conversation.channel_session_id) continue;
-    await registrarTrocaDeComando({
+    await recordControlChange({
       supabase: p.supabase,
       organizationId: p.organizationId,
       conversationId: conversation.id,

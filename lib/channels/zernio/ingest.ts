@@ -11,12 +11,12 @@ import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
 import { emitPhoneAcquired } from "@/lib/contacts/telefone-ganho";
 
 import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
-  type MotivoDaPausaNaoGravada,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
+  type UnsavedPauseReason,
 } from "@/lib/escalacao/atendimento-manual";
 import {
   broadcastEcho,
@@ -24,7 +24,7 @@ import {
   echoMetadata,
   type BroadcastEcho,
 } from "@/lib/campanhas/transmissao";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
 import { applyPostInboundEffects } from "../pos-entrada";
 
@@ -36,10 +36,10 @@ export interface ZernioIngestResult {
   conversationId?: string;
   messageId?: string;
   reason?: string;
-  pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
+  pausaDaIANaoGravada?: UnsavedPauseReason;
 }
 
-function notifyPauseNotStored(failure: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failure: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failure.organizationId,
@@ -94,7 +94,7 @@ export async function ingestZernioInbound(
   }
 
   if (
-    await consumirRespostaDoSuporteNoWhatsApp(admin, {
+    await consumeSupportReplyOnWhatsApp(admin, {
       organizationId: input.organizationId,
       channelSessionId: input.channelSessionId,
       identidade: {
@@ -117,7 +117,7 @@ export async function ingestZernioInbound(
     input.channelSessionId,
   );
   if (existingLocal) {
-    let pauseOfAiNotStored: MotivoDaPausaNaoGravada | undefined;
+    let pauseOfAiNotStored: UnsavedPauseReason | undefined;
     if (input.socialMessage) {
       if (!isConversationChannel(input.socialMessage.platform)) {
         logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
@@ -189,7 +189,7 @@ export async function ingestZernioInbound(
         });
       }
       if (input.socialMessage && msg.direction === "outbound" && !isOfBroadcast(msg)) {
-        await pausarIaPorAtendimentoManual(admin, {
+        await pauseAiForManualCustomerService(admin, {
           organizationId: input.organizationId,
           conversationId: existingLocal.id,
           canal: "zernio",
@@ -271,9 +271,9 @@ export async function ingestZernioInbound(
     await linkEchoToRecipient(admin, echo, { id: inserted, conversationId, enviadaEm: msg.sentAt });
   }
 
-  let pauseOfAiNotStoredLocal: MotivoDaPausaNaoGravada | undefined;
+  let pauseOfAiNotStoredLocal: UnsavedPauseReason | undefined;
   if (msg.direction === "outbound" && !isOfBroadcast(msg)) {
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: input.organizationId,
       conversationId,
       canal: "zernio",
@@ -399,7 +399,7 @@ async function efeitosDaEntrada(
   if (msg.direction !== "inbound") return;
 
   const assignment = extractMetaAttribution(msg.referral);
-  if (assignment) await estamparAtribuicaoDoContato(admin, input.organizationId, contactId, assignment);
+  if (assignment) await stampContactAttribution(admin, input.organizationId, contactId, assignment);
 
   await applyPostInboundEffects(admin, {
     organizationId: input.organizationId,
@@ -567,7 +567,7 @@ async function insertMessage(
   const temAnexo = msg.attachments.length > 0;
   const primeiro = msg.attachments[0];
   const ad =
-    msg.direction === "inbound" ? metadataDoAnuncio(extractMetaAttribution(msg.referral)) : {};
+    msg.direction === "inbound" ? adMetadata(extractMetaAttribution(msg.referral)) : {};
 
   const { data, error } = await admin
     .from("messages")
@@ -594,7 +594,7 @@ async function insertMessage(
             : {}),
         ...ad,
         ...(echoLocal ? echoMetadata(echoLocal) : {}),
-        ...(msg.direction === "inbound" ? ancoraCtwaDaMensagem(extractMetaAttribution(msg.referral)) : {}),
+        ...(msg.direction === "inbound" ? messageCtwaAnchor(extractMetaAttribution(msg.referral)) : {}),
       },
       ...(msg.sentAt ? { sent_at: msg.sentAt } : {}),
     })

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import { internalDestinationsState } from "@/lib/automation/destinos-internos-autorizados";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { FormularioDeDestinosInternos } from "./_form";
 
@@ -23,10 +23,10 @@ export default async function Page() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Internal destinations", user.idioma)}
+          {translate("Internal destinations", user.idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Addresses on this server's network that the installation can reach.",
             user.idioma,
           )}

@@ -16,7 +16,7 @@ import { providerLabel } from "@/lib/ai/pontos/provedores";
 import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
 import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/pontos/resolver";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +74,7 @@ const queryFilters = z.object({
 export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_runs" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   // Zod on the query string, as the sibling usage route already does. `Math.min(Number(…))`

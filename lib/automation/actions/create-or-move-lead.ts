@@ -9,17 +9,17 @@ import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createLeadHandler, moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import {
-  escolheEtapaDeDestino,
-  type EtapaDoFunil,
-  type OrigemParaClonar,
+  chooseDestinationStage,
+  type PipelineStage,
+  type CloneSource,
 } from "@/lib/leads/clonar-para-funil";
-import { criarCloneNoFunil } from "@/lib/leads/clone-com-anexos";
+import { createPipelineClone } from "@/lib/leads/clone-com-anexos";
 
 
-import { COLUNAS_DA_ORIGEM, transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { SOURCE_COLUMNS, transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
 
-import { negocioAbertoDoContato } from "@/lib/leads/negocio-aberto-do-contato";
+import { contactOpenDeal } from "@/lib/leads/negocio-aberto-do-contato";
 
 
 const REASON_OF_AUTOMATION = "Moved to another pipeline by the automation";
@@ -43,7 +43,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   };
 
 
-  const lead = ctx.context.lead as OrigemParaClonar | undefined;
+  const lead = ctx.context.lead as CloneSource | undefined;
   const contact = ctx.context.contact as
     | { id: string; name?: string | null; display_name?: string | null; phone_number?: string | null }
     | undefined;
@@ -70,7 +70,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
               error: "lead_already_transferred_in_event",
             };
           }
-          const transfer = await transfereParaOFunil(ctx.admin, ctx.organizationId, handlerCtx, lead, pipelineId, stageId, REASON_OF_AUTOMATION);
+          const transfer = await transferToPipeline(ctx.admin, ctx.organizationId, handlerCtx, lead, pipelineId, stageId, REASON_OF_AUTOMATION);
           if (!transfer.ok) {
             return { type: "create_or_move_lead", status: "failed", error: transfer.error };
           }
@@ -113,7 +113,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
             return { type: "create_or_move_lead", status: "failed", error: stagesErr.message };
           }
 
-          const destination = escolheEtapaDeDestino((stages ?? []) as EtapaDoFunil[], stageId);
+          const destination = chooseDestinationStage((stages ?? []) as PipelineStage[], stageId);
           if (!destination.ok) {
             return { type: "create_or_move_lead", status: "failed", error: destination.texto };
           }
@@ -144,7 +144,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
 
-          const { clone: createdLocal, anexos: attachments } = await criarCloneNoFunil(ctx.admin, handlerCtx, lead, destination.etapa, {
+          const { clone: createdLocal, anexos: attachments } = await createPipelineClone(ctx.admin, handlerCtx, lead, destination.etapa, {
             ajustes: { retomado_de_lead_id: null },
           });
 
@@ -182,7 +182,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     if (contact) {
 
 
-      const existing = await negocioAbertoDoContato(ctx.admin, ctx.organizationId, contact.id, pipelineId);
+      const existing = await contactOpenDeal(ctx.admin, ctx.organizationId, contact.id, pipelineId);
       if (existing) {
         const moved = await moveLeadHandler(ctx.admin, handlerCtx, existing.id, {
           to_stage_id: stageId,
@@ -196,7 +196,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
       const atOtherPipeline = await openDealInAnotherPipeline(ctx, contact.id, pipelineId);
       if (atOtherPipeline) {
-        const transfer = await transfereParaOFunil(ctx.admin, ctx.organizationId, handlerCtx, atOtherPipeline, pipelineId, stageId, REASON_OF_AUTOMATION);
+        const transfer = await transferToPipeline(ctx.admin, ctx.organizationId, handlerCtx, atOtherPipeline, pipelineId, stageId, REASON_OF_AUTOMATION);
         if (!transfer.ok) {
           return { type: "create_or_move_lead", status: "failed", error: transfer.error };
         }
@@ -241,10 +241,10 @@ async function openDealInAnotherPipeline(
   ctx: ActionCtx,
   contactId: string,
   pipelineId: string,
-): Promise<OrigemParaClonar | null> {
+): Promise<CloneSource | null> {
   const { data } = await ctx.admin
     .from("crm_leads")
-    .select(COLUNAS_DA_ORIGEM)
+    .select(SOURCE_COLUMNS)
     .eq("organization_id", ctx.organizationId)
     .eq("contact_id", contactId)
     .eq("status", "open")
@@ -252,7 +252,7 @@ async function openDealInAnotherPipeline(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (data as OrigemParaClonar | null) ?? null;
+  return (data as CloneSource | null) ?? null;
 }
 
 

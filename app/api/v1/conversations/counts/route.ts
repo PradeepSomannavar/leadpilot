@@ -7,11 +7,11 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { disabledChannelIds } from "@/lib/channels/desativado";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
-import { comandosDaFila, comPreFiltroDoComando } from "@/lib/inbox/comando-da-conversa";
-import { aplicarMarcadores, modoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
+import { queueControls, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
+import { applyMarkers, labelMode } from "@/lib/inbox/marcador-da-conversa";
 import { createClient } from "@/lib/supabase/server";
 import { idsDeContatosPessoais } from "../_handler";
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!activeOrg) {
     return fail(
       "no_active_org",
-      traduzir("No active organization.", authUser?.idioma ?? "en"),
+      translate("No active organization.", authUser?.idioma ?? "en"),
       403,
       { requestId },
     );
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // ⚠️ The badge counts the SAME thing the list shows, so the marker is read
   // with `getAll` and `modo` travels along (#1274).
   const markers = sp.getAll("tag");
-  const mode = modoDeEtiqueta(sp.get("modo")) ?? "e";
+  const mode = labelMode(sp.get("modo")) ?? "e";
 
   // ⚠️ EVERY count is born here, and leaves here already with `organization_id`
   // AND the auxiliary filters. Inheriting removes the option to forget:
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (disabledIds.length > 0) q = q.not("channel_session_id", "in", `(${disabledIds.join(",")})`);
     for (const [column, value] of tabFilters) q = q.eq(column, value);
     // The marker enters through the LIST rule — the same function, not a second one.
-    q = aplicarMarcadores(q, markers, mode);
+    q = applyMarkers(q, markers, mode);
     if (personalIds.length > 0) q = q.not("contact_id", "in", `(${personalIds.join(",")})`);
     if (soNaoLidas) q = q.gt("unread_count_for_assignee", 0);
     return q;
@@ -105,7 +105,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const automaticoDaOrg = await orgHasAutomation(supabase, org);
   // The set of commands the Queue tab requests leaves here ONCE and serves both
   // ends:
-  const queueCommands = comandosDaFila(automaticoDaOrg);
+  const queueCommands = queueControls(automaticoDaOrg);
 
   // The "Mine" badge must count the SAME thing the tab lists (#2848):
   let participatedIds: string[] = [];
@@ -123,13 +123,13 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const [queue, autoTab, mine, all, closed, archived] = await Promise.all([
     // THE QUEUE IS NO LONGER "no owner + waiting status".
-    comPreFiltroDoComando(
+    withControlPrefilter(
       countExact().in("comando_da_conversa", queueCommands),
       queueCommands,
     ),
     // The "Automatic" tab. It used to request `status='ai_handling'`, written by ONE
     // path only in production — which is why it stayed nearly empty.
-    comPreFiltroDoComando(countExact().eq("comando_da_conversa", "automatico"), "automatico"),
+    withControlPrefilter(countExact().eq("comando_da_conversa", "automatico"), "automatico"),
     // Mine IGNORES the assignee chosen by the manager: the tab list requests
     // `assigned_to=me`, which wins over the choice.
     (participatedIds.length > 0
@@ -162,7 +162,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     queueIds.map(async (idDaFila) => {
       const r = await countExact([...semOFiltroDaTela, ["sector_id", idDaFila] as const]).in(
         "comando_da_conversa",
-        comandosDaFila(automaticoDaOrg),
+        queueControls(automaticoDaOrg),
       );
       // ONE queue failing does not take the screen down: its count comes out zero,
       // which is less bad than the whole inbox without numbers.

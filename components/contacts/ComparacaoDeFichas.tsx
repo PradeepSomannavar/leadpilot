@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { normalizarLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
+import { normalizeLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
 import { useCompararFichas, type FichaParaComparar } from "@/hooks/contacts/useCompararFichas";
 
 interface Props {
@@ -38,7 +38,7 @@ function labelOfSource(source: string, t: (text: string) => string): string {
       return "Nuvemshop";
     case "import_csv":
       return t("Imported (CSV)");
-    case ORIGEM_AGENDA_DO_CELULAR:
+    case PHONE_ADDRESS_BOOK_SOURCE:
       return t("Phone contacts");
     case "meta_ads":
       return t("Meta ad");
@@ -72,7 +72,7 @@ function uniqueItems(values: (string | null | undefined)[]): string[] {
 }
 
 function withLink(valuesLocal: string[]): Item[] {
-  return valuesLocal.map((textLocal2) => ({ texto: textLocal2, href: normalizarLink(textLocal2) }));
+  return valuesLocal.map((textLocal2) => ({ texto: textLocal2, href: normalizeLink(textLocal2) }));
 }
 
 function rowsOfComparison(
@@ -95,7 +95,7 @@ function rowsOfComparison(
       endereco: uniqueItems(f.prospeccao.enderecos).map((textLocal7) => ({ texto: textLocal7 })),
       site: withLink(uniqueItems(f.prospeccao.sites)),
       redes: withLink(uniqueItems(f.prospeccao.redes)),
-      maps: maps.map((textLocal8) => ({ texto: textLocal8, href: normalizarLink(textLocal8) })),
+      maps: maps.map((textLocal8) => ({ texto: textLocal8, href: normalizeLink(textLocal8) })),
       origem: f.source ? [{ texto: labelOfSource(f.source, t) }] : [],
       criada: [{ texto: format(new Date(f.created_at), "dd/MM/yyyy", { locale: localeOfData }) }],
       conversas: [{ texto: String(f.conversas) }],

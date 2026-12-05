@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FlowGraph } from "@/lib/followup/graph-schema";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "@/lib/followup/engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "@/lib/followup/engine";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 
 const NOW = new Date("2026-11-11T13:00:00.000Z");
@@ -86,7 +86,7 @@ async function textDoStep(
       payloads.push(job.payload as unknown as Record<string, unknown>);
     },
   };
-  await avancarEnrollmentAtivo(deps, enrollment(contactId));
+  await advanceActiveEnrollment(deps, enrollment(contactId));
   expect(payloads).toHaveLength(1);
   const body = payloads[0]!.fixed_body;
   expect(typeof body).toBe("string");

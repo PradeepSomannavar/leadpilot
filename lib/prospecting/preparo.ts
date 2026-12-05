@@ -2,7 +2,7 @@ import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { configPadraoDaOrganizacao, type ConfigPadrao } from "./config-padrao";
 import { personalizacaoDaOrganizacao } from "./personalizar";
@@ -45,7 +45,7 @@ export interface DependenciasDoPreparo {
   dormir?: (ms: number) => Promise<void>;
 }
 const DEPENDENCIES_DEFAULT: DependenciasDoPreparo = {
-  conferirWhatsapp: (admin) => moduloLigado(admin, "conferir_whatsapp"),
+  conferirWhatsapp: (admin) => isModuleEnabled(admin, "conferir_whatsapp"),
   consultaWhatsapp: consultaPelaConexao,
 };
 

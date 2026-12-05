@@ -1,12 +1,12 @@
 
 
 
-export const ORIGEM_AGENDA_DO_CELULAR = "whatsapp_agenda";
+export const PHONE_ADDRESS_BOOK_SOURCE = "whatsapp_agenda";
 
 
 const KEYS_OF_SOURCE = ["utm_source", "ad_platform"] as const;
 
-export interface OrigemDoContato {
+export interface ContactSource {
 
   origem: string;
 
@@ -44,10 +44,10 @@ function labelWithId(label: string | null, id: string | null): string | null {
   return label ?? id;
 }
 
-export function origemDoContato(
+export function contactSource(
   metadata: Record<string, unknown> | null | undefined,
   source: string,
-): OrigemDoContato {
+): ContactSource {
   const meta = metadata && typeof metadata === "object" ? metadata : {};
   const positioning = first(meta, ["utm_placement"]);
 

@@ -4,8 +4,8 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { toast } from "sonner";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
+import { translate } from "@/lib/i18n/dicionario";
+import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 export function mensagemDeBloqueioPorVinculo(
   details: Record<string, unknown> | undefined,
@@ -23,7 +23,7 @@ export function mensagemDeBloqueioPorVinculo(
 }
 
 function linkedBlockToast(err: ApiError): boolean {
-  const t = (s: string) => traduzir(s, idiomaAtual());
+  const t = (s: string) => translate(s, currentLanguage());
   const message = mensagemDeBloqueioPorVinculo(err.details, t);
   if (!message) return false;
   toast.error(message, {

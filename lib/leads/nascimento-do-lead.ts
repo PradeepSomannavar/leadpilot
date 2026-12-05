@@ -9,18 +9,18 @@ import { WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
 import { readCustomerRules } from "@/lib/contacts/regras-de-cliente";
 import { isInternalContact, readInternalTags } from "@/lib/contacts/tags-internas";
 import { isTeamContact, readTeamTags } from "@/lib/contacts/tags-da-equipe";
-import { campanhaDeProspeccaoDaConversa, recusaSemInteresseRecente } from "@/lib/lgpd/sem-interesse";
+import { conversationProspectingCampaign, recentNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import {
   isTechnicalIdentifier,
   contactLabel,
   NO_NAME,
 } from "@/lib/contacts/rotulo-do-contato";
 
-import { decidirPelaVenda, lerVendaAnterior } from "./cliente-pela-venda";
-import { reabrirPerdidoRecente } from "./reabrir-perdido";
+import { decideBasedOnSale, readPreviousSale } from "./cliente-pela-venda";
+import { reopenRecentlyLostDeal } from "./reabrir-perdido";
 import { emitLeadActivity } from "./activity-emitter";
-import { removerProvaMetaLeadSubmitted } from "./prova-meta-lead-submitted";
-import { metadadosDaAtribuicao, type AtribuicaoDeAnuncio } from "./atribuicao-de-anuncio";
+import { removeMetaLeadSubmittedProof } from "./prova-meta-lead-submitted";
+import { attributionMetadata, type AdAttribution } from "./atribuicao-de-anuncio";
 
 
 const LABEL_OF_AD: Record<string, string> = {
@@ -32,7 +32,7 @@ const LABEL_OF_AD: Record<string, string> = {
 };
 
 
-export interface OrigemDoNascimento {
+export interface CreationSource {
 
   rotulo: string;
 
@@ -43,10 +43,10 @@ export interface OrigemDoNascimento {
 
 
 
-const ORIGEM_PADRAO: OrigemDoNascimento = WHATSAPP_SOURCE;
+const ORIGEM_PADRAO: CreationSource = WHATSAPP_SOURCE;
 
 
-export type MotivoSemLead =
+export type NoLeadReason =
   | "ja_existe"
   | "contato_bloqueado" // pediu para sair; criar oportunidade seria desrespeito registrado
   | "contato_pessoal"
@@ -61,12 +61,12 @@ export type MotivoSemLead =
   | "reaberto"
   | "erro";
 
-export type NascimentoDoLead =
+export type LeadCreation =
   | { criado: true; leadId: string; pipelineId: string; stageId: string }
 
-  | { criado: false; motivo: MotivoSemLead; detalhe?: string; leadId?: string };
+  | { criado: false; motivo: NoLeadReason; detalhe?: string; leadId?: string };
 
-export interface DadosDoNascimento {
+export interface CreationData {
   organizationId: string;
   contactId: string;
 
@@ -76,9 +76,9 @@ export interface DadosDoNascimento {
 
   nomeDoContato: string | null;
 
-  origem?: OrigemDoNascimento;
+  origem?: CreationSource;
 
-  atribuicaoDaMensagem?: AtribuicaoDeAnuncio;
+  atribuicaoDaMensagem?: AdAttribution;
 }
 
 
@@ -103,7 +103,7 @@ async function firstStage(
 }
 
 
-export function stageDeEntradaDeclarado(settings: unknown): string | null {
+export function declaredEntryStage(settings: unknown): string | null {
   const read = entradaDoInboxDeclarada(settings);
 
   return read.ativa ? read.stage_id : null;
@@ -116,7 +116,7 @@ async function stageOfEntry(
   pipelineId: string,
   settings: unknown,
 ): Promise<string | null> {
-  const declared = stageDeEntradaDeclarado(settings);
+  const declared = declaredEntryStage(settings);
   if (declared) {
     const { data: stage } = await db
       .from("crm_stages")
@@ -141,12 +141,12 @@ async function stageOfEntry(
 }
 
 
-export async function funilDeEntrada(
+export async function entryPipeline(
   db: SupabaseClient,
   organizationId: string,
 
   isCustomer = false,
-): Promise<{ pipelineId: string; stageId: string } | { erro: MotivoSemLead }> {
+): Promise<{ pipelineId: string; stageId: string } | { erro: NoLeadReason }> {
   if (isCustomer) {
     const { data: pipelineOfCustomers } = await db
       .from("crm_pipelines")
@@ -193,7 +193,7 @@ async function destinationOfCampaign(
   organizationId: string,
   pipelineId: string,
   stageId: string | null,
-): Promise<{ pipelineId: string; stageId: string } | { erro: MotivoSemLead }> {
+): Promise<{ pipelineId: string; stageId: string } | { erro: NoLeadReason }> {
   if (stageId) return { pipelineId, stageId };
   const { data: stage } = await db
     .from("crm_stages")
@@ -211,10 +211,10 @@ async function destinationOfCampaign(
 }
 
 
-export async function garantirLeadDaConversa(
+export async function ensureConversationLead(
   db: SupabaseClient,
-  data: DadosDoNascimento,
-): Promise<NascimentoDoLead> {
+  data: CreationData,
+): Promise<LeadCreation> {
   const { organizationId, contactId, conversationId } = data;
   const source = data.origem ?? ORIGEM_PADRAO;
 
@@ -252,14 +252,14 @@ export async function garantirLeadDaConversa(
 
 
 
-  if (recusaSemInteresseRecente((contact as { consent?: unknown } | null)?.consent, Date.now())) {
+  if (recentNotInterestedRejection((contact as { consent?: unknown } | null)?.consent, Date.now())) {
     const { data: conversation } = await db
       .from("conversations")
       .select("metadata")
       .eq("organization_id", organizationId)
       .eq("id", conversationId)
       .maybeSingle();
-    if (campanhaDeProspeccaoDaConversa((conversation as { metadata?: unknown } | null)?.metadata))
+    if (conversationProspectingCampaign((conversation as { metadata?: unknown } | null)?.metadata))
       return { criado: false, motivo: "sem_interesse_na_prospeccao" };
   }
 
@@ -277,8 +277,8 @@ export async function garantirLeadDaConversa(
 
 
   const rules = await readCustomerRules(db, organizationId);
-  const sale = rules.pelaVenda ? await lerVendaAnterior(db, organizationId, contactId) : null;
-  const bySale = decidirPelaVenda({
+  const sale = rules.pelaVenda ? await readPreviousSale(db, organizationId, contactId) : null;
+  const bySale = decideBasedOnSale({
     pelaVenda: rules.pelaVenda,
     posVendaDias: rules.posVendaDias,
     venda: sale,
@@ -308,11 +308,11 @@ export async function garantirLeadDaConversa(
         sourceOfCampaign.pipelineId,
         sourceOfCampaign.stageId,
       )
-    : await funilDeEntrada(db, organizationId, isCustomer);
+    : await entryPipeline(db, organizationId, isCustomer);
   if ("erro" in destination) return { criado: false, motivo: destination.erro };
 
 
-  const reopened = await reabrirPerdidoRecente(db, {
+  const reopened = await reopenRecentlyLostDeal(db, {
     organizationId,
     contactId,
     conversationId,
@@ -353,7 +353,7 @@ export async function garantirLeadDaConversa(
 
   const sourceOfSource = data.atribuicaoDaMensagem?.plataforma ?? contact?.source;
   const metadataOfSource = data.atribuicaoDaMensagem
-    ? metadadosDaAtribuicao(data.atribuicaoDaMensagem)
+    ? attributionMetadata(data.atribuicaoDaMensagem)
     : (contact?.source_metadata ?? {});
   const labelOfAd = sourceOfSource ? LABEL_OF_AD[sourceOfSource] : undefined;
 
@@ -372,7 +372,7 @@ export async function garantirLeadDaConversa(
       p_title: title,
 
       p_source: brand ? brand.source : labelOfAd ? sourceOfSource : source.source,
-      p_source_metadata: removerProvaMetaLeadSubmitted(
+      p_source_metadata: removeMetaLeadSubmittedProof(
         brand ? brand.source_metadata : labelOfAd ? metadataOfSource : {},
       ),
 

@@ -1,5 +1,5 @@
 
-import { LeituraInvalidaError } from "../montagem";
+import { InvalidReadError } from "../montagem";
 
 const FORBIDDEN_TEXT = ["--", "/*", "#"];
 
@@ -24,23 +24,23 @@ function tablesOfSql(sql: string): string[] {
   return found;
 }
 
-export function validarConsultaDeReceita(sql: string, tablesAllowed: readonly string[]): void {
+export function validateRecipeQuery(sql: string, tablesAllowed: readonly string[]): void {
   const trim = sql.trim();
 
 
   if (trim.includes(";")) {
-    throw new LeituraInvalidaError("consulta_nao_pode_ter_mais_de_um_comando");
+    throw new InvalidReadError("consulta_nao_pode_ter_mais_de_um_comando");
   }
 
 
   if (!/^select\b/i.test(trim)) {
-    throw new LeituraInvalidaError("consulta_deve_comecar_com_select");
+    throw new InvalidReadError("consulta_deve_comecar_com_select");
   }
 
 
   for (const forbidden of FORBIDDEN_TEXT) {
     if (trim.includes(forbidden)) {
-      throw new LeituraInvalidaError(`comentario_proibido:${forbidden}`);
+      throw new InvalidReadError(`comentario_proibido:${forbidden}`);
     }
   }
 
@@ -48,7 +48,7 @@ export function validarConsultaDeReceita(sql: string, tablesAllowed: readonly st
   const withoutIdentifiers = trim.replace(/`(?:[^`]|``)*`/g, "``");
   for (const { nome, regex } of FORBIDDEN_WORD) {
     if (regex.test(withoutIdentifiers)) {
-      throw new LeituraInvalidaError(`palavra_proibida:${nome}`);
+      throw new InvalidReadError(`palavra_proibida:${nome}`);
     }
   }
 
@@ -56,7 +56,7 @@ export function validarConsultaDeReceita(sql: string, tablesAllowed: readonly st
   const allowed = new Set(tablesAllowed.map((t) => t.toLowerCase()));
   for (const table of tablesOfSql(sql)) {
     if (!allowed.has(table.toLowerCase())) {
-      throw new LeituraInvalidaError(`tabela_nao_liberada:${table}`);
+      throw new InvalidReadError(`tabela_nao_liberada:${table}`);
     }
   }
 }

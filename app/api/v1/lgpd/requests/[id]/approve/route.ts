@@ -8,10 +8,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
-import { exclusaoForaDoBrasil } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { deletionOutsideBrazil } from "@/lib/lgpd/atestado-de-anonimizacao";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   // Idempotency-Key is required
@@ -161,8 +161,8 @@ export async function POST(
 
   // The certificate must state WHO ran the action, from WHICH IP, and WHEN;
   // this route is the only place that sees all three:
-  const perfil = await perfilDaOrganizacao(admin, orgId);
-  const shouldGenerateCertificate = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
+  const perfil = await organizationProfile(admin, orgId);
+  const shouldGenerateCertificate = deletionOutsideBrazil(request.request_type, perfil.codigo);
   // Source contract: tests/unit/atestado-no-worker.test.ts.
   const evidenciaDaExecucao = {
     origem: "aprovacao_manual" as const,
@@ -177,7 +177,7 @@ export async function POST(
           ? String((activeOrg as { role?: unknown }).role)
           : "administrador",
     },
-    ip: ipDoCliente(req.headers),
+    ip: clientIpFromHeaders(req.headers),
     em: new Date().toISOString(),
   };
 

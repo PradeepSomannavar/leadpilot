@@ -1,6 +1,6 @@
 /** Lê o corpo de um upload sem nunca guardar mais que `teto` bytes na memória. */
 import { fail } from "@/lib/api/wrappers";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
 interface Options {
@@ -21,7 +21,7 @@ export async function readSizeLimitedBody(
   options: Options,
 ): Promise<SizeLimitedBody> {
   const { requestId, headers } = options;
-  const t = (text: string) => traduzir(text, options.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, options.idioma ?? IDIOMA_PADRAO);
   const refusal = (response: Response): SizeLimitedBody => ({ ok: false, response });
   const large = () =>
     refusal(

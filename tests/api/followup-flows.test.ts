@@ -17,7 +17,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 vi.mock("@/lib/instalacao/modulos", async (original) => ({
   ...(await original<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: vi.fn(async () => true),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";

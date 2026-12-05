@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import type { ProviderCountry, SupportedProvider } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { CONSULTA_DOS_PAISES_EM } from "@/lib/legal/operador";
+import { COUNTRY_LOOKUP_URL } from "@/lib/legal/operador";
 
 
 const VOCABULARY: readonly ProviderCountry[] = ["US", "CN", "UE", "operador", "desconhecido"];
@@ -73,11 +73,11 @@ describe("the catalog declares where the text is processed", () => {
   });
 
   it("the catalog conference is a real date — it dates the HEADQUARTERS, not a declaration", () => {
-    expect(CONSULTA_DOS_PAISES_EM).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(COUNTRY_LOOKUP_URL).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const today = new Date().toISOString().slice(0, 10);
     expect(
-      CONSULTA_DOS_PAISES_EM <= today,
-      `data de conferência no futuro é fonte inventada (${CONSULTA_DOS_PAISES_EM} > ${today})`,
+      COUNTRY_LOOKUP_URL <= today,
+      `data de conferência no futuro é fonte inventada (${COUNTRY_LOOKUP_URL} > ${today})`,
     ).toBe(true);
 
     const withCountry = ALL.filter((p) => p.pais !== "desconhecido" && p.pais !== "operador");

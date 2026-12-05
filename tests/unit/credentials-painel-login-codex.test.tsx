@@ -83,7 +83,7 @@ describe("where the panel and switch live (#1672, items 1 and 6)", () => {
 
   it("the ENTER panel under Credentials, behind the installation module", () => {
     expect(creds).toContain("PainelDeLoginCodex");
-    expect(creds).toContain('moduloLigado(createAdminClient(), "login_codex")');
+    expect(creds).toContain('isModuleEnabled(createAdminClient(), "login_codex")');
 
     expect(creds).toContain("SUBSCRIPTION_PROVIDER");
   });

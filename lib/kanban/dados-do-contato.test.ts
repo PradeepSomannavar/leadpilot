@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Lead } from "@/lib/types/leads";
 
-import { anexarDadosDoContato, type LinhaDoContatoNoQuadro } from "./dados-do-contato";
+import { attachContactData, type BoardContactRow } from "./dados-do-contato";
 
 const lead = (id: string, contact_id: string | null): Lead => ({ id, contact_id }) as Lead;
 
 const contact = (
   id: string,
-  rest: Partial<LinhaDoContatoNoQuadro> = {},
-): LinhaDoContatoNoQuadro => ({
+  rest: Partial<BoardContactRow> = {},
+): BoardContactRow => ({
   id,
   phone_number: null,
   email: null,
@@ -20,7 +20,7 @@ const contact = (
 
 describe("anexarDadosDoContato — contact data received by pipeline cards", () => {
   it("⭐ attaches phone, email and only valid links", () => {
-    const leads = anexarDadosDoContato(
+    const leads = attachContactData(
       [lead("l1", "c1")],
       [
         contact("c1", {
@@ -52,7 +52,7 @@ describe("anexarDadosDoContato — contact data received by pipeline cards", () 
   });
 
   it("⭐ anonymized contact (LGPD) returns nothing even with populated row", () => {
-    const leads = anexarDadosDoContato(
+    const leads = attachContactData(
       [lead("l1", "c1")],
       [contact("c1", { phone_number: "+5511999998888", email: "ana@exemplo.com", is_anonymized: true })],
     );
@@ -63,7 +63,7 @@ describe("anexarDadosDoContato — contact data received by pipeline cards", () 
   });
 
   it("empty values do not become fields: board payload stays lean", () => {
-    const leads = anexarDadosDoContato([lead("l1", "c1")], [contact("c1", { email: "ana@exemplo.com" })]);
+    const leads = attachContactData([lead("l1", "c1")], [contact("c1", { email: "ana@exemplo.com" })]);
 
     expect(Object.keys(leads[0]!).sort()).toEqual(["contact_email", "contact_id", "id"]);
   });
@@ -72,7 +72,7 @@ describe("anexarDadosDoContato — contact data received by pipeline cards", () 
     const withoutContact = lead("l1", null);
     const withContact = lead("l2", "c1");
 
-    const leads = anexarDadosDoContato(
+    const leads = attachContactData(
       [withoutContact, withContact],
       [contact("c1", { email: "ana@exemplo.com" })],
     );
@@ -84,11 +84,11 @@ describe("anexarDadosDoContato — contact data received by pipeline cards", () 
   it("contact without displayable data does not change the list", () => {
     const original = [lead("l1", "c1")];
 
-    expect(anexarDadosDoContato(original, [contact("c1")])).toBe(original);
+    expect(attachContactData(original, [contact("c1")])).toBe(original);
   });
 
   it("each deal gets ITS contact data; two deals with same contact get the same data", () => {
-    const leads = anexarDadosDoContato(
+    const leads = attachContactData(
       [lead("l1", "c1"), lead("l2", "c2"), lead("l3", "c1")],
       [
         contact("c1", { email: "um@exemplo.com" }),

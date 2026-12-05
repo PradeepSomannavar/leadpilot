@@ -1,6 +1,6 @@
 
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 
 export type { Idioma };
 
@@ -15,11 +15,11 @@ export const ITEM_1_PT_PHRASES: readonly string[] = [
 
 
 export function engineLanguage(raw: string | null | undefined): Idioma {
-  return normalizarIdioma(raw);
+  return normalizeLanguage(raw);
 }
 
 
-export const engineLine = (text: string, idioma: Idioma): string => traduzir(text, idioma);
+export const engineLine = (text: string, idioma: Idioma): string => translate(text, idioma);
 
 
 export function localizedTools<T extends object>(

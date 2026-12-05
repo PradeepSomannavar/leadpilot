@@ -19,7 +19,7 @@ function nameResolved(contact: TemplateContact): string {
 }
 
 
-export function faltouNomeDeContato(body: string, contact: TemplateContact): boolean {
+export function isContactNameMissing(body: string, contact: TemplateContact): boolean {
   if (nameResolved(contact) !== "") return false;
   const { vazias: empty } = resolverVariaveis(
     body,
@@ -33,19 +33,19 @@ export function faltouNomeDeContato(body: string, contact: TemplateContact): boo
 }
 
 
-export const MOTIVO_CURINGA_LITERAL =
+export const LITERAL_PLACEHOLDER_REASON =
   "Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending.";
 
 
-export function motivoDoCuringaLiteral(
+export function literalPlaceholderReason(
   body: string,
   contact: TemplateContact,
 ): string | null {
-  return faltouNomeDeContato(body, contact) ? MOTIVO_CURINGA_LITERAL : null;
+  return isContactNameMissing(body, contact) ? LITERAL_PLACEHOLDER_REASON : null;
 }
 
 
-export interface RespostaRapida {
+export interface QuickReply {
 
   id?: string;
   body: string;
@@ -54,8 +54,8 @@ export interface RespostaRapida {
 }
 
 
-export function payloadDeUso(
-  template: RespostaRapida,
+export function usagePayload(
+  template: QuickReply,
   contact: TemplateContact,
   now?: InstanteDoEnvio,
 ): { texto: string; midias: MidiaDeTemplate[] } {

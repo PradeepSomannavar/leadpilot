@@ -1,17 +1,17 @@
 
-import { codigoCurto, codigoDeAutenticidade, type AlgoritmoDoCodigo, type DadosDoAtestado } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { renderAtestadoPdf } from "@/lib/lgpd/atestado-renderer";
+import { shortCode, authenticityCode, type AlgoritmoDoCodigo, type CertificateData } from "@/lib/lgpd/atestado-de-anonimizacao";
+import { renderCertificatePdf } from "@/lib/lgpd/atestado-renderer";
 import { signPdfPades } from "@/lib/lgpd/pades-signer";
 
 
-export const BUCKET_DO_ATESTADO = "lgpd-exports";
+export const CERTIFICATE_BUCKET = "lgpd-exports";
 
 
 function signingKey(): string | null {
   return process.env.LGPD_SIGNING_KEY ?? null;
 }
 
-export interface AtestadoEmitido {
+export interface IssuedCertificate {
 
   path: string;
 
@@ -40,18 +40,18 @@ type ClientWithStorage = {
 };
 
 
-export async function emitirAtestadoDeAnonimizacao(
+export async function issueAnonymizationCertificate(
   admin: ClientWithStorage,
-  data: DadosDoAtestado,
-): Promise<AtestadoEmitido> {
-  const { codigo: code, algoritmo: algorithm } = codigoDeAutenticidade(data, signingKey());
-  const pdf = await renderAtestadoPdf({ dados: data, codigo: codigoCurto(code), algoritmo: algorithm });
+  data: CertificateData,
+): Promise<IssuedCertificate> {
+  const { codigo: code, algoritmo: algorithm } = authenticityCode(data, signingKey());
+  const pdf = await renderCertificatePdf({ dados: data, codigo: shortCode(code), algoritmo: algorithm });
   const signed = await signPdfPades(pdf);
 
 
 
   const path = `${data.organization_id}/${data.request_id}/atestado.pdf`;
-  const { error } = await admin.storage.from(BUCKET_DO_ATESTADO).upload(path, signed.signed, {
+  const { error } = await admin.storage.from(CERTIFICATE_BUCKET).upload(path, signed.signed, {
     contentType: "application/pdf",
 
 
@@ -62,7 +62,7 @@ export async function emitirAtestadoDeAnonimizacao(
   return {
     path,
     codigo: code,
-    codigo_curto: codigoCurto(code),
+    codigo_curto: shortCode(code),
     algoritmo: algorithm,
     sha256: signed.sha256,
     pades: signed.signed_pades,

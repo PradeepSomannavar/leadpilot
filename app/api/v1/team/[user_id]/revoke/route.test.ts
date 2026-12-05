@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -18,7 +18,7 @@ vi.mock("@/lib/audit", async (orig) => ({
   audit: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => undefined),
+  recordControlChange: vi.fn(async () => undefined),
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -148,15 +148,15 @@ describe("revoking a member", () => {
     expect(res.status).toBe(200);
 
     // Timeline emitted for each released conversation
-    expect(registrarTrocaDeComando).toHaveBeenCalledTimes(2);
-    expect(registrarTrocaDeComando).toHaveBeenCalledWith(
+    expect(recordControlChange).toHaveBeenCalledTimes(2);
+    expect(recordControlChange).toHaveBeenCalledWith(
       expect.objectContaining({
         conversationId: "c1",
         contactId: "ct1",
         tipo: "conversation_released",
       }),
     );
-    expect(registrarTrocaDeComando).toHaveBeenCalledWith(
+    expect(recordControlChange).toHaveBeenCalledWith(
       expect.objectContaining({
         conversationId: "c2",
         contactId: "ct2",
@@ -224,7 +224,7 @@ describe("revoking a member", () => {
     expect(res.status).toBe(200);
     expect(body.data.already_revoked).toBe(true);
     expect(lastUpdate).toBeNull();
-    expect(registrarTrocaDeComando).not.toHaveBeenCalled();
+    expect(recordControlChange).not.toHaveBeenCalled();
     expect(pushApagado).toBeNull();
   });
 

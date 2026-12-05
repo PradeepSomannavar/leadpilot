@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLgpdRequest } from "@/hooks/useLgpdRequest";
-import { prazoEmBr } from "@/lib/lgpd/sla";
+import { deadlineInBrazil } from "@/lib/lgpd/sla";
 import { SlaTimeline } from "./SlaTimeline";
 import { PreviewPanel } from "./PreviewPanel";
 import { ApproveButton } from "./ApproveButton";
@@ -112,7 +112,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
           {request.due_at && (
             <>
               {" · "}
-              {t("Due on")} {prazoEmBr(request.due_at)}
+              {t("Due on")} {deadlineInBrazil(request.due_at)}
             </>
           )}
         </p>

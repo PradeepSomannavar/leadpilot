@@ -4,7 +4,7 @@ import { isValidCpf } from "@/lib/legal/perfil-do-pais";
 import type { ContactFlowFieldType } from "./graph-schema";
 
 
-export interface CampoPendenteParaCaptura {
+export interface PendingCaptureField {
   key: string;
   label: string;
   type: ContactFlowFieldType;
@@ -12,7 +12,7 @@ export interface CampoPendenteParaCaptura {
   question?: string | undefined;
 }
 
-export interface CapturaDeCampo {
+export interface FieldCapture {
   key: string;
 
   valor: string;
@@ -20,8 +20,8 @@ export interface CapturaDeCampo {
   bruto: string;
 }
 
-export type ResultadoDaLeitura =
-  | { resultado: "respondeu"; captura: CapturaDeCampo }
+export type ReadResult =
+  | { resultado: "respondeu"; captura: FieldCapture }
   | { resultado: "desviou" }
   | { resultado: "ignorou" }
   | { resultado: "nao_identificado" };
@@ -55,21 +55,21 @@ function tokens(textLocal: string): string[] {
 }
 
 
-function contextOfField(field: CampoPendenteParaCaptura): string {
+function contextOfField(field: PendingCaptureField): string {
   return normalizeLocal(`${field.label} ${field.question ?? ""}`);
 }
 
-function containsContext(fieldLocal: CampoPendenteParaCaptura, normalizedText: string): boolean {
+function containsContext(fieldLocal: PendingCaptureField, normalizedText: string): boolean {
   const ctx = tokens(contextOfField(fieldLocal));
   return ctx.length > 0 && ctx.some((t) => t.length >= 3 && normalizedText.includes(t));
 }
 
 
-export function normalizarValorDoCampo(
-  fieldLocal2: CampoPendenteParaCaptura,
+export function normalizeFieldValue(
+  fieldLocal2: PendingCaptureField,
   textLocal2: string,
   opts: { exigirContexto: boolean },
-): CapturaDeCampo | null {
+): FieldCapture | null {
   const t = textLocal2.trim();
   if (t === "") return null;
   const n = normalizeLocal(t);
@@ -94,11 +94,11 @@ export function normalizarValorDoCampo(
 }
 
 function captureData(
-  fieldLocal3: CampoPendenteParaCaptura,
+  fieldLocal3: PendingCaptureField,
   raw: string,
   n: string,
   anchored: boolean,
-): CapturaDeCampo | null {
+): FieldCapture | null {
   const iso = RE_DATA_ISO.exec(n);
   if (iso) {
     const [, a, m, d] = iso;
@@ -134,7 +134,7 @@ function validData(yearLocal: number, monthLocal: number, dayLocal: number): boo
 }
 
 
-function captureCpf(fieldLocal4: CampoPendenteParaCaptura, rawLocal: string): CapturaDeCampo | null {
+function captureCpf(fieldLocal4: PendingCaptureField, rawLocal: string): FieldCapture | null {
   for (const m of rawLocal.matchAll(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g)) {
     const digits = m[0].replace(/\D/g, "");
     if (isValidCpf(digits)) return { key: fieldLocal4.key, valor: digits, bruto: rawLocal };
@@ -143,11 +143,11 @@ function captureCpf(fieldLocal4: CampoPendenteParaCaptura, rawLocal: string): Ca
 }
 
 function captureNumber(
-  fieldLocal5: CampoPendenteParaCaptura,
+  fieldLocal5: PendingCaptureField,
   rawLocal2: string,
   n: string,
   anchoredLocal: boolean,
-): CapturaDeCampo | null {
+): FieldCapture | null {
   const m = /(\d[\d.,]*)\s*(mil|k)?\b/i.exec(n);
   if (!m) return null;
   if (!anchoredLocal && tokens(rawLocal2).length > 4) return null;
@@ -174,11 +174,11 @@ function captureNumber(
 }
 
 function captureBoolean(
-  fieldLocal6: CampoPendenteParaCaptura,
+  fieldLocal6: PendingCaptureField,
   rawLocal3: string,
   n: string,
   hasContextLocal: boolean,
-): CapturaDeCampo | null {
+): FieldCapture | null {
 
 
   if (!hasContextLocal && tokens(rawLocal3).length > 3) return null;
@@ -197,21 +197,21 @@ function captureBoolean(
 }
 
 function captureSelect(
-  fieldLocal7: CampoPendenteParaCaptura,
+  fieldLocal7: PendingCaptureField,
   rawLocal4: string,
   n: string,
-): CapturaDeCampo | null {
+): FieldCapture | null {
   const optionsLocal = fieldLocal7.options ?? [];
   if (optionsLocal.length === 0) return null;
 
   for (const option of [...optionsLocal].sort((a, b) => b.length - a.length)) {
-    if (textoCitaAOpcao(n, option)) return { key: fieldLocal7.key, valor: option, bruto: rawLocal4 };
+    if (textMentionsOption(n, option)) return { key: fieldLocal7.key, valor: option, bruto: rawLocal4 };
   }
   return null;
 }
 
 
-export function textoCitaAOpcao(textLocal3: string, optionLocal: string): boolean {
+export function textMentionsOption(textLocal3: string, optionLocal: string): boolean {
   const target = onlyWords(normalizeLocal(optionLocal));
   if (target === "") return false;
   const words = onlyWords(normalizeLocal(textLocal3));
@@ -221,7 +221,7 @@ export function textoCitaAOpcao(textLocal3: string, optionLocal: string): boolea
 }
 
 
-export function detectarDesvio(textLocal4: string): boolean {
+export function detectDeviation(textLocal4: string): boolean {
   const n = normalizeLocal(textLocal4);
   if (n === "") return false;
   if (n.includes("?")) return true;
@@ -231,30 +231,30 @@ export function detectarDesvio(textLocal4: string): boolean {
 }
 
 
-export function ehAcenoOuSilencio(textLocal5: string): boolean {
+export function isAcknowledgmentOrSilence(textLocal5: string): boolean {
   const wordsLocal = onlyWords(textLocal5);
   if (wordsLocal === "") return true;
   return RE_WAVE.test(normalizeLocal(wordsLocal));
 }
 
 
-export function classificarInbound(
-  fieldLocal8: CampoPendenteParaCaptura,
+export function classifyInbound(
+  fieldLocal8: PendingCaptureField,
   textLocal6: string | null | undefined,
-): ResultadoDaLeitura {
+): ReadResult {
   const t = textLocal6 ?? "";
   if (t.trim() === "") return { resultado: "ignorou" };
 
-  const capture = normalizarValorDoCampo(fieldLocal8, t, { exigirContexto: false });
+  const capture = normalizeFieldValue(fieldLocal8, t, { exigirContexto: false });
   if (capture !== null) return { resultado: "respondeu", captura: capture };
 
-  if (detectarDesvio(t)) return { resultado: "desviou" };
-  if (ehAcenoOuSilencio(t)) return { resultado: "ignorou" };
+  if (detectDeviation(t)) return { resultado: "desviou" };
+  if (isAcknowledgmentOrSilence(t)) return { resultado: "ignorou" };
   return { resultado: "nao_identificado" };
 }
 
 
-export function textoDaPergunta(fieldLocal9: CampoPendenteParaCaptura): string {
+export function questionText(fieldLocal9: PendingCaptureField): string {
   const q = fieldLocal9.question?.trim();
   if (q !== undefined && q !== "") return q;
   const label = fieldLocal9.label.trim();
@@ -263,7 +263,7 @@ export function textoDaPergunta(fieldLocal9: CampoPendenteParaCaptura): string {
 }
 
 
-export function valorBateComTipo(fieldLocal10: CampoPendenteParaCaptura, valueLocal: unknown): boolean {
+export function valueMatchesType(fieldLocal10: PendingCaptureField, valueLocal: unknown): boolean {
   const v = typeof valueLocal === "string" ? valueLocal.trim() : valueLocal;
   if (v === null || v === undefined || v === "") return false;
   const s = String(v).trim();
@@ -300,7 +300,7 @@ function tokensOfContent(textLocal7: string): Set<string> {
 }
 
 
-export function perguntaSaiuNosTextos(
+export function wasQuestionSentInTexts(
   questionLocal: string,
   texts: readonly string[],
   threshold = 0.6,
@@ -351,7 +351,7 @@ function isoOf(yearLocal2: number, monthLocal2: number, dayLocal2: number): stri
 }
 
 
-export function datasDoTexto(textLocal10: string): string[] {
+export function datesFromText(textLocal10: string): string[] {
   const n = normalizeLocal(textLocal10);
   const outputLocal: string[] = [];
   for (const m of n.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) {
@@ -371,12 +371,12 @@ export function datasDoTexto(textLocal10: string): string[] {
   return outputLocal;
 }
 
-function isFieldOfYear(fieldLocal11: CampoPendenteParaCaptura): boolean {
+function isFieldOfYear(fieldLocal11: PendingCaptureField): boolean {
   return /\bano\b/.test(contextOfField(fieldLocal11));
 }
 
-export function respostaTemLastro(
-  fieldLocal12: CampoPendenteParaCaptura,
+export function hasResponseEvidence(
+  fieldLocal12: PendingCaptureField,
   valueLocal3: string,
   textLocal11: string,
   opts: { perguntaAtual: boolean },
@@ -387,7 +387,7 @@ export function respostaTemLastro(
   const nt = normalizeLocal(t);
   switch (fieldLocal12.type) {
     case "select":
-      return textoCitaAOpcao(t, v);
+      return textMentionsOption(t, v);
     case "number": {
       const targetLocal2 = Number(v.replace(/\s/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
       if (!Number.isFinite(targetLocal2)) return false;
@@ -402,8 +402,8 @@ export function respostaTemLastro(
     case "date": {
 
 
-      const targetLocal3 = datasDoTexto(v)[0];
-      return targetLocal3 !== undefined && datasDoTexto(t).includes(targetLocal3);
+      const targetLocal3 = datesFromText(v)[0];
+      return targetLocal3 !== undefined && datesFromText(t).includes(targetLocal3);
     }
     case "text":
       return opts.perguntaAtual || nt.includes(normalizeLocal(v));

@@ -1,24 +1,24 @@
 import { resolveCname, resolveMx, resolveTxt } from "node:dns/promises";
-import type { DominioOficialDaContaResend } from "./resend-da-organizacao";
+import type { OfficialResendAccountDomain } from "./resend-da-organizacao";
 import {
-  diagnosticarDominioDeEnvio,
-  dominioDeEndereco,
-  nomeDoDmarc,
-  registrosOficiaisDeEnvio,
-  textosDosRegistros,
-  type ConsultaDns,
-  type DiagnosticoDoDominioDeEnvio,
-  type RespostasDns,
+  diagnoseSendingDomain,
+  domainFromAddress,
+  dmarcName,
+  officialSendingRecords,
+  recordTexts,
+  type DnsQuery,
+  type SendingDomainDiagnosis,
+  type DnsResponses,
 } from "./dominio-de-envio";
 
-export interface ResolvedorDns {
+export interface DnsResolver {
   readonly txt: (nameLocal: string) => Promise<readonly (readonly string[])[]>;
   readonly mx: (
     nameLocal2: string,
   ) => Promise<readonly { readonly exchange: string; readonly priority: number }[]>;
   readonly cname: (nameLocal3: string) => Promise<readonly string[]>;
 }
-export const RESOLVEDOR_DO_SISTEMA: ResolvedorDns = {
+export const SYSTEM_RESOLVER: DnsResolver = {
   txt: (nameLocal4) => resolveTxt(nameLocal4),
   mx: (nameLocal5) => resolveMx(nameLocal5),
   cname: (nameLocal6) => resolveCname(nameLocal6),
@@ -36,18 +36,18 @@ async function query<T>(
   }
 }
 
-export async function respostasDnsDoDominio(
-  account: DominioOficialDaContaResend,
-  resolver: ResolvedorDns = RESOLVEDOR_DO_SISTEMA,
-): Promise<RespostasDns | null> {
-  const domain = dominioDeEndereco(account.name);
+export async function domainDnsResponses(
+  account: OfficialResendAccountDomain,
+  resolver: DnsResolver = SYSTEM_RESOLVER,
+): Promise<DnsResponses | null> {
+  const domain = domainFromAddress(account.name);
   if (!domain) return null;
   const queries = await Promise.all(
-    registrosOficiaisDeEnvio(account).map(async (record): Promise<ConsultaDns> => {
+    officialSendingRecords(account).map(async (record): Promise<DnsQuery> => {
       if (!record.consultavel) return { registro: record, valores: [], indisponivel: true };
       const response = await query(async () => {
         if (record.tipoDns === "TXT")
-          return textosDosRegistros(await resolver.txt(record.nome));
+          return recordTexts(await resolver.txt(record.nome));
         if (record.tipoDns === "CNAME") return [...(await resolver.cname(record.nome))];
         return (await resolver.mx(record.nome)).map(
           (r) =>
@@ -58,28 +58,28 @@ export async function respostasDnsDoDominio(
     }),
   );
   const dmarc = await query(
-    () => resolver.txt(nomeDoDmarc(domain)),
+    () => resolver.txt(dmarcName(domain)),
     [] as readonly (readonly string[])[],
   );
   return { consultas: queries, dmarcTxt: dmarc.dados, dmarcIndisponivel: dmarc.indisponivel };
 }
 
-export type ConferenciaDoDominioDeEnvio =
-  | { readonly ok: true; readonly diagnostico: DiagnosticoDoDominioDeEnvio }
+export type SendingDomainCheck =
+  | { readonly ok: true; readonly diagnostico: SendingDomainDiagnosis }
   | {
       readonly ok: false;
       readonly motivo: "dominio_invalido";
       readonly bloqueios: readonly string[];
     };
 
-export async function conferirDominioDeEnvio(
-  accountLocal: DominioOficialDaContaResend,
-  options: { readonly resolvedor?: ResolvedorDns; readonly agora?: () => Date } = {},
-): Promise<ConferenciaDoDominioDeEnvio> {
-  const responses = await respostasDnsDoDominio(accountLocal, options.resolvedor ?? RESOLVEDOR_DO_SISTEMA);
+export async function checkSendingDomain(
+  accountLocal: OfficialResendAccountDomain,
+  options: { readonly resolvedor?: DnsResolver; readonly agora?: () => Date } = {},
+): Promise<SendingDomainCheck> {
+  const responses = await domainDnsResponses(accountLocal, options.resolvedor ?? SYSTEM_RESOLVER);
   const diagnosis =
     responses &&
-    diagnosticarDominioDeEnvio(
+    diagnoseSendingDomain(
       accountLocal,
       responses,
       (options.agora ?? (() => new Date()))().toISOString(),

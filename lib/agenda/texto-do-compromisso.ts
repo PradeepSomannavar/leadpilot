@@ -1,5 +1,5 @@
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type DeliveryReason = "primeiro_envio" | "remarcado";
@@ -26,11 +26,11 @@ export function appointmentText({
   const opening =
     reason === "remarcado"
       ? url
-        ? traduzir("Your meeting time has changed. It's now", language)
-        : traduzir("Your appointment time has changed. It's now", language)
+        ? translate("Your meeting time has changed. It's now", language)
+        : translate("Your appointment time has changed. It's now", language)
       : url
-        ? traduzir("Your meeting is scheduled for", language)
-        : traduzir("Your appointment is scheduled for", language);
-  const link = url ? ` ${traduzir("Google Meet link:", language)} ${url}` : "";
+        ? translate("Your meeting is scheduled for", language)
+        : translate("Your appointment is scheduled for", language);
+  const link = url ? ` ${translate("Google Meet link:", language)} ${url}` : "";
   return `${opening} ${when} (${timeZone}).${link}`;
 }

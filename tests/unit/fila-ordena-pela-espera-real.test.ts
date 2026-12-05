@@ -2,7 +2,7 @@ import { ptBR } from "date-fns/locale";
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { esperaDaConversa, rotuloDaEspera } from "@/lib/inbox/comando-da-conversa";
+import { conversationWait, waitLabel } from "@/lib/inbox/comando-da-conversa";
 import { getQueuePositions } from "@/lib/routing/queue";
 
 const T = (hhmm: string): string => `2026-09-16T${hhmm}:00.000Z`;
@@ -117,13 +117,13 @@ describe("the three ends of the wait agree (issue #990)", () => {
     expect(a.awaiting_since).toBe(T("10:00"));
     expect(a.last_inbound_at).toBe(T("10:10"));
 
-    expect(rotuloDaEspera(esperaDaConversa(a), NOW, (text) => text, ptBR)).toBe(
+    expect(waitLabel(conversationWait(a), NOW, (text) => text, ptBR)).toBe(
       "Waiting há 20 minutos",
     );
 
     const b = r.conversations[1];
     if (b === undefined) throw new Error("a Fila veio com uma conversa só");
-    expect(rotuloDaEspera(esperaDaConversa(b), NOW, (text) => text, ptBR)).toBe(
+    expect(waitLabel(conversationWait(b), NOW, (text) => text, ptBR)).toBe(
       "Waiting há 15 minutos",
     );
 
@@ -152,7 +152,7 @@ describe("the three ends of the wait agree (issue #990)", () => {
 
     const withoutMessage = r.conversations[1];
     if (withoutMessage === undefined) throw new Error("a conversa sem mensagem sumiu");
-    expect(esperaDaConversa({ awaiting_since: null, last_inbound_at: null, created_at: null })).toBeNull();
-    expect(rotuloDaEspera(null, NOW, (text) => text, ptBR)).toBe("Waiting");
+    expect(conversationWait({ awaiting_since: null, last_inbound_at: null, created_at: null })).toBeNull();
+    expect(waitLabel(null, NOW, (text) => text, ptBR)).toBe("Waiting");
   });
 });

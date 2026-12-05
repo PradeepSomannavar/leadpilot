@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
-import { desfazerSemInteresse, registrarSemInteresse } from "@/lib/lgpd/registrar-sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
 
 import { DELETE, POST } from "./route";
 
@@ -12,8 +12,8 @@ vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/lgpd/registrar-sem-interesse", () => ({
-  registrarSemInteresse: vi.fn(),
-  desfazerSemInteresse: vi.fn(),
+  recordNotInterested: vi.fn(),
+  undoNotInterested: vi.fn(),
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -35,8 +35,8 @@ beforeEach(() => {
     user: { id: USER, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
-  vi.mocked(registrarSemInteresse).mockResolvedValue({ gravado: true, negociosFechados: 1, followupsEncerrados: 0 });
-  vi.mocked(desfazerSemInteresse).mockResolvedValue({ desfeito: true });
+  vi.mocked(recordNotInterested).mockResolvedValue({ gravado: true, negociosFechados: 1, followupsEncerrados: 0 });
+  vi.mocked(undoNotInterested).mockResolvedValue({ desfeito: true });
 });
 
 describe("POST — mark as not interested", () => {
@@ -44,7 +44,7 @@ describe("POST — mark as not interested", () => {
     const r = await POST(req("POST", { organization_id: "99999999-9999-4999-8999-999999999999" }), context());
     expect(r.status).toBe(200);
     expect(requireRole).toHaveBeenCalledWith("agent", expect.objectContaining({ resource: "contacts" }));
-    expect(registrarSemInteresse).toHaveBeenCalledWith(
+    expect(recordNotInterested).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         organizationId: ORG,
@@ -59,7 +59,7 @@ describe("POST — mark as not interested", () => {
   it("returns 403 without writing when the required role is missing", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     expect((await POST(req("POST"), context())).status).toBe(403);
-    expect(registrarSemInteresse).not.toHaveBeenCalled();
+    expect(recordNotInterested).not.toHaveBeenCalled();
   });
 
   it("rejects read-only support before any side effect", async () => {
@@ -70,13 +70,13 @@ describe("POST — mark as not interested", () => {
     } as Awaited<ReturnType<typeof loadAuthUser>>);
     expect((await POST(req("POST"), context())).status).toBe(403);
     expect((await DELETE(req("DELETE"), context())).status).toBe(403);
-    expect(registrarSemInteresse).not.toHaveBeenCalled();
-    expect(desfazerSemInteresse).not.toHaveBeenCalled();
+    expect(recordNotInterested).not.toHaveBeenCalled();
+    expect(undoNotInterested).not.toHaveBeenCalled();
   });
 
   it("returns 422 for a malformed ID", async () => {
     expect((await POST(req("POST"), context("nao-e-uuid"))).status).toBe(422);
-    expect(registrarSemInteresse).not.toHaveBeenCalled();
+    expect(recordNotInterested).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -84,12 +84,12 @@ describe("POST — mark as not interested", () => {
     ["anonimizado", 403],
     ["erro", 500],
   ] as const)("desfecho %s → %i", async (motivo, status) => {
-    vi.mocked(registrarSemInteresse).mockResolvedValue({ gravado: false, motivo });
+    vi.mocked(recordNotInterested).mockResolvedValue({ gravado: false, motivo });
     expect((await POST(req("POST"), context())).status).toBe(status);
   });
 
   it("returns 200 without recording another opt-out if one already exists (idempotent)", async () => {
-    vi.mocked(registrarSemInteresse).mockResolvedValue({ gravado: false, motivo: "ja_recusado", negociosFechados: 0, followupsEncerrados: 0 });
+    vi.mocked(recordNotInterested).mockResolvedValue({ gravado: false, motivo: "ja_recusado", negociosFechados: 0, followupsEncerrados: 0 });
     const r = await POST(req("POST"), context());
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { gravado: false } });
@@ -101,16 +101,16 @@ describe("DELETE — undo the opt-out (LGPD tab)", () => {
     const r = await DELETE(req("DELETE"), context());
     expect(r.status).toBe(200);
     expect(requireRole).toHaveBeenCalledWith("admin", expect.objectContaining({ resource: "contacts" }));
-    expect(desfazerSemInteresse).toHaveBeenCalledWith(
+    expect(undoNotInterested).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ organizationId: ORG, contactId: CONTACT }),
     );
   });
 
   it("returns 200 with no effect when there is no opt-out, and 404 for an outside contact", async () => {
-    vi.mocked(desfazerSemInteresse).mockResolvedValue({ desfeito: false, motivo: "sem_recusa" });
+    vi.mocked(undoNotInterested).mockResolvedValue({ desfeito: false, motivo: "sem_recusa" });
     expect((await DELETE(req("DELETE"), context())).status).toBe(200);
-    vi.mocked(desfazerSemInteresse).mockResolvedValue({ desfeito: false, motivo: "nao_encontrado" });
+    vi.mocked(undoNotInterested).mockResolvedValue({ desfeito: false, motivo: "nao_encontrado" });
     expect((await DELETE(req("DELETE"), context())).status).toBe(404);
   });
 });

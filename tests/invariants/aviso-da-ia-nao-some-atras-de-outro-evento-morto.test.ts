@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU, TITULO_GENERICO } from "@/lib/event-log/aviso-de-evento-morto";
+import { deadEventNotice, AI_DID_NOT_RESPOND, GENERIC_TITLE } from "@/lib/event-log/aviso-de-evento-morto";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -75,7 +75,7 @@ async function buildOrganization(): Promise<Scenario> {
 }
 
 async function noticeOfAverageOpen(): Promise<void> {
-  const { title, body } = avisoDeEventoMorto({
+  const { title, body } = deadEventNotice({
     eventType: "media.derive_requested",
     tentativas: 5,
     motivo: "The model `claude-sonnet-5` does not exist or you do not have access to it",
@@ -122,7 +122,7 @@ const mortos = () =>
     [ORG],
   );
 
-const TITULO_AVERAGE = TITULO_GENERICO;
+const TITULO_AVERAGE = GENERIC_TITLE;
 const KNOBS = { batchSize: THOUSAND, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 300_000 };
 
 let scenario: Scenario;
@@ -145,7 +145,7 @@ describe("dispatch of the AI that dies with another event_dead already open in t
 
     expect(await mortos(), "o controle: os três despachos precisam ter morrido de fato").toBe(3);
     expect(
-      await abertosWithTitulo(IA_QUE_NAO_RESPONDEU.titulo),
+      await abertosWithTitulo(AI_DID_NOT_RESPOND.titulo),
       "o aviso da IA sumiu atrás do de mídia (0) ou repetiu por despacho (3)",
     ).toBe(1);
     expect(await abertosWithTitulo(TITULO_AVERAGE), "o aviso de mídia não pode ser tocado").toBe(1);
@@ -156,7 +156,7 @@ describe("dispatch of the AI that dies with another event_dead already open in t
     await drainTick(pool, KNOBS, log);
 
     expect(await mortos(), "o controle: os mil despachos precisam ter morrido de fato").toBe(THOUSAND + 3);
-    expect(await abertosWithTitulo(IA_QUE_NAO_RESPONDEU.titulo), "a Central foi inundada").toBe(1);
+    expect(await abertosWithTitulo(AI_DID_NOT_RESPOND.titulo), "a Central foi inundada").toBe(1);
     expect(await eventDeadTotals(), "nasceu aviso além do de mídia e do da IA").toBe(2);
   }, 300_000);
 });

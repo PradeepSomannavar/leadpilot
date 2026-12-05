@@ -15,7 +15,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { installationProvider } from "@/lib/cobranca/configuracao";
 import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
   const body = novoPlanoSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {

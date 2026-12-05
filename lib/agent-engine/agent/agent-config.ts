@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { lerFraseDoAvisoConfigurada } from '@/lib/escalacao/frase-do-aviso-configurada';
+import { readConfiguredNoticePhrase } from '@/lib/escalacao/frase-do-aviso-configurada';
 
 import {
   readClosedOnNationalHoliday,
@@ -280,7 +280,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     avisoForaDoHorario: readAfterHoursNoticeText(r.trigger_config),
 
 
-    fraseDoAviso: lerFraseDoAvisoConfigurada(r.config),
+    fraseDoAviso: readConfiguredNoticePhrase(r.config),
     avisoDeFeriadoForaDoHorario: readHolidayAfterHoursNoticeText(r.trigger_config),
 
     naoAtenderEmFeriadoNacional: readClosedOnNationalHoliday(r.trigger_config),

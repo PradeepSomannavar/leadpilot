@@ -1,10 +1,10 @@
 import { roleLabel } from "@/lib/auth/types";
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-import { estruturaDeEmail } from "./estrutura";
-import { preencher } from "./texto";
+import { emailStructure } from "./estrutura";
+import { fill } from "./texto";
 
 export interface InviteEmailOptions {
   inviterName: string;
@@ -23,7 +23,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
 } {
   const language = opts.idioma ?? IDIOMA_PADRAO;
   const t = (textLocal: string, values: Readonly<Record<string, string>> = {}) =>
-    preencher(traduzir(textLocal, language), values);
+    fill(translate(textLocal, language), values);
 
   const expiresStr = opts.expiresAt.toLocaleString(language, {
     timeZone: "America/Sao_Paulo",
@@ -35,9 +35,9 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     marca: brand,
   });
 
-  const roleLocal = traduzir(roleLabel(opts.role), language);
+  const roleLocal = translate(roleLabel(opts.role), language);
 
-  const html = estruturaDeEmail(
+  const html = emailStructure(
     opts.marca,
     `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">
       ${escapeHtml(t("You've been invited to {organizacao}", { organizacao: opts.orgName }))}

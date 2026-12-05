@@ -12,9 +12,9 @@ import { serviceConfigSchema, blockServiceSchema } from "@/lib/agenda/servicos/r
 import { updateServiceSources, queryService, readService } from "@/lib/agenda/servicos/consulta";
 import { serviceRpc } from "@/lib/agenda/servicos/escrita";
 import { googleRpc } from "@/lib/agenda/google/sync-store";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 export const dynamic = "force-dynamic";
 const querySchema = z.object({ event_type_id: z.uuid().optional(), de: z.iso.datetime({ offset: true }).optional(), ate: z.iso.datetime({ offset: true }).optional() })
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!auth.ok) return auth.response;
-  const t = (s: string) => traduzir(s, auth.user.idioma);
+  const t = (s: string) => translate(s, auth.user.idioma);
   const query = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!query.success) return fail("validation_failed", t("Invalid query."), 422, { requestId });
   const db = await createClient();
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await resolveAuthDual(req, { requestId, resource: "agenda", role: "manager", scope: "mcp:write" });
   if (!auth.ok) return auth.response;
-  const t = (s: string) => traduzir(s, auth.idioma ?? "en");
+  const t = (s: string) => translate(s, auth.idioma ?? "en");
   const ceiling = await tokenWriteLimit(auth, "agenda_tipos", requestId);
   if (ceiling) return ceiling;
   const command = commandSchema.safeParse(await req.json().catch(() => null));
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const db = createAdminClient();
   // Doc 283 (A): a place (table, booth, court) belongs to the `reservas_de_lugar`
   // module, which is disabled by default.
-  if (command.data.action === "resource" && command.data.input.kind === "space" && !(await moduloLigado(db, "reservas_de_lugar")))
+  if (command.data.action === "resource" && command.data.input.kind === "space" && !(await isModuleEnabled(db, "reservas_de_lugar")))
     return fail("not_found", "Not found.", 404, { requestId });
   const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };
   try {

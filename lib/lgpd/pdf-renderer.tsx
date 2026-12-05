@@ -4,11 +4,11 @@ import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-p
 import React from "react";
 
 import { env } from "@/lib/env";
-import { mascaraCpf } from "@/lib/lgpd/mask";
+import { maskCpf } from "@/lib/lgpd/mask";
 import {
-  COPIA_DO_NUMERO_3,
-  DIREITOS_DA_ALINEA_E,
-  naoInformadoPelo,
+  PARAGRAPH_3_COPY,
+  SUBPARAGRAPH_E_RIGHTS,
+  notProvidedBy,
 } from "@/lib/legal/art15";
 
 import type { ExportPayload } from "./export-collector";
@@ -26,7 +26,7 @@ function roleDpo(_data: ExportPayload): string {
 
 
 function notProvided(data: ExportPayload): string {
-  return naoInformadoPelo(roleController(data));
+  return notProvidedBy(roleController(data));
 }
 
 const styles = StyleSheet.create({
@@ -131,11 +131,11 @@ function cpfMasked(contact: ExportPayload["contact"]): string {
     Object.entries(fields)
       .filter(([key]) => key.toLowerCase().includes("cpf"))
       .map(([, value]) => (typeof value === "number" ? String(value) : value))
-      .filter((value): value is string => typeof value === "string" && mascaraCpf(value) !== null)
+      .filter((value): value is string => typeof value === "string" && maskCpf(value) !== null)
       .map((value) => value.replace(/\D/g, "")),
   );
   const [unique] = candidates;
-  return (candidates.size === 1 ? mascaraCpf(unique) : null) ?? "value not available in this report";
+  return (candidates.size === 1 ? maskCpf(unique) : null) ?? "value not available in this report";
 }
 
 export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElement {
@@ -212,7 +212,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             </View>
             <View style={styles.itemBlock}>
               <Text style={styles.small}>e) Rights</Text>
-              <Text>{DIREITOS_DA_ALINEA_E}</Text>
+              <Text>{SUBPARAGRAPH_E_RIGHTS}</Text>
             </View>
             <View style={styles.itemBlock}>
               <Text style={styles.small}>f) Complaint to a supervisory authority</Text>
@@ -224,7 +224,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.small}>h) Automated decisions</Text>
               <Text>{data.art15.decisoes_automatizadas}</Text>
             </View>
-            <Text style={styles.small}>{COPIA_DO_NUMERO_3}</Text>
+            <Text style={styles.small}>{PARAGRAPH_3_COPY}</Text>
           </View>
         ) : null}
 

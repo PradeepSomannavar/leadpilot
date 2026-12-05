@@ -3,7 +3,7 @@
  * integração com o Google Ads em cinco cartões, cada um com o próximo passo.
  */
 import type { DiagnosticItem, Health } from "@/lib/conversoes/historico";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ESTILO: Record<Health, string> = {
@@ -21,7 +21,7 @@ export function DiagnosticoGoogle({
   itens: DiagnosticItem[];
   idioma: Idioma;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return (
     <section className="flex flex-col gap-3" data-testid="diagnostico-google">
       <h2 className="text-lg font-semibold">{t("Google Ads integration health")}</h2>

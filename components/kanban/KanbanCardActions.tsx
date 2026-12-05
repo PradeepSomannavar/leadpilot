@@ -36,7 +36,7 @@ import { EditLeadDialog } from "./EditLeadDialog";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
-import { etapasParaMover } from "@/lib/kanban/ordem-das-etapas";
+import { stagesToMove } from "@/lib/kanban/ordem-das-etapas";
 
 interface KanbanCardActionsProps {
   lead: Lead;
@@ -58,7 +58,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas: stages, onMoverPar
   const canAssign = usePermission("pipeline.move_card");
   const { data: members } = useAssignableMembers(canAssign);
   const { data: agents } = useAssignableAgents(canAssign);
-  const destinations = etapasParaMover(stages ?? [], lead.stage_id);
+  const destinations = stagesToMove(stages ?? [], lead.stage_id);
 
   const reassignToUser = (ownerUserId: string | null) => {
     if (ownerUserId === lead.owner_user_id) return;

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { TipoDeIdentificador } from "@/lib/external-db/schemas";
+import type { IdentifierType } from "@/lib/external-db/schemas";
 
 export interface ConexaoExternaRow {
   id: string;
@@ -20,7 +20,7 @@ export interface ConexaoExternaRow {
   max_filters: number;
   max_response_bytes: number;
   customer_key_column: string | null;
-  customer_key_kind: TipoDeIdentificador | null;
+  customer_key_kind: IdentifierType | null;
   last_tested_at: string | null;
   last_test_ok: boolean | null;
   last_test_error: string | null;
@@ -72,7 +72,7 @@ export interface EntradaDeConexao {
   max_filters: number;
   max_response_bytes: number;
   customer_key_column: string | null;
-  customer_key_kind: TipoDeIdentificador | null;
+  customer_key_kind: IdentifierType | null;
   db_type?: "postgres" | "mysql";
 }
 

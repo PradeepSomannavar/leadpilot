@@ -224,7 +224,7 @@
       "id": "instanciaReceita",
       "lane": "nucleo",
       "label": "receitas/*.ts",
-      "sublabel": "DefinicaoDeReceita, registro, validador, instancias (Zod central) · tabelas e colunas saem dos FIXOS (a receita só pede as tabelas de categoria quando há categoria mapeada)",
+      "sublabel": "RecipeDefinition, registro, validador, instancias (Zod central) · tabelas e colunas saem dos FIXOS (a receita só pede as tabelas de categoria quando há categoria mapeada)",
       "type": "lib",
       "dot": "blue"
     },
@@ -256,7 +256,7 @@
       "id": "errosReceita",
       "lane": "nucleo",
       "label": "erros.ts",
-      "sublabel": "ErroDeFiltroDesconhecido · filtro que a instância não tem é ERRO legível, nunca silêncio (devolver a lista inteira mentiria sobre o filtro)",
+      "sublabel": "UnknownFilterError · filtro que a instância não tem é ERRO legível, nunca silêncio (devolver a lista inteira mentiria sobre o filtro)",
       "type": "lib",
       "dot": "red"
     },

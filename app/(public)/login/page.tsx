@@ -5,12 +5,12 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Log in"));
+export const generateMetadata = () => publicPageTitle((t) => t("Log in"));
 
 export default async function LoginPage({
   searchParams,
@@ -26,10 +26,10 @@ export default async function LoginPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const locale = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
   const brand = await outputBranding(null);
 
   return (

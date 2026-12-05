@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { paineisDaEntidade } from "@/lib/modulos/dados/paineis";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -33,10 +33,10 @@ export default async function ContactDetailPage({
   const modulePanels = await paineisDaEntidade("contato", activeOrg.orgId);
   // Optional `mcp_por_agente` module (doc 252): when disabled, the contact's access
   // list for external MCP servers is absent from the LGPD tab.
-  const mcpAccessEnabled = await moduloLigado(createAdminClient(), "mcp_por_agente");
+  const mcpAccessEnabled = await isModuleEnabled(createAdminClient(), "mcp_por_agente");
   // Optional `crm_b2b` module (doc 68, issue #3198): when disabled, the record gets
   // no "Pessoa" card and calls no company/people route.
-  const b2b = await moduloLigado(createAdminClient(), "crm_b2b");
+  const b2b = await isModuleEnabled(createAdminClient(), "crm_b2b");
   return (
     <ContactDetailClient
       contactId={id}

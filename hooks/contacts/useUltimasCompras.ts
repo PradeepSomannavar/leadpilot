@@ -2,15 +2,15 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { CompraDoContato } from "@/lib/leads/compras-do-contato";
+import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
 
 export function useUltimasCompras(contactId: string | null) {
   return useQuery({
     queryKey: ["ultimas-compras", contactId],
     enabled: Boolean(contactId),
     staleTime: 30_000,
-    queryFn: async (): Promise<CompraDoContato[]> => {
-      const res = await apiClient.get<{ data: { compras: CompraDoContato[] } }>(
+    queryFn: async (): Promise<ContactPurchase[]> => {
+      const res = await apiClient.get<{ data: { compras: ContactPurchase[] } }>(
         `/api/v1/contacts/${contactId}/compras`,
       );
       return res.data.compras ?? [];

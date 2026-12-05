@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { intervaloDaColuna } from "@/lib/kanban/selecao";
+import { columnRange } from "@/lib/kanban/selecao";
 import { formatSomaPorMoeda, formatValorDoNegocio, MOEDA_PADRAO, somaPorMoeda } from "@/lib/money";
 import { KanbanCard, type GestoDeSelecao } from "./KanbanCard";
 
@@ -75,7 +75,7 @@ export function StageColumn({
 
   const onSelectLocal = (leadId: string, gesture: GestoDeSelecao) => {
     if (gesture === "intervalo") {
-      const banner = intervaloDaColuna(idsVisibleItems, anchor.current, leadId);
+      const banner = columnRange(idsVisibleItems, anchor.current, leadId);
       anchor.current = leadId;
       onSelectMany?.(banner, true);
       return;

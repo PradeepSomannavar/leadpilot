@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const rename = vi.hoisted(() => vi.fn());
 const close = vi.fn();
@@ -66,6 +66,6 @@ describe("rename to a name that already exists in the organization", () => {
 
 it("the Save Draft add-on exists in es (dictionary) and en (catalog)", () => {
   const phrase = "The draft was saved; the agent's name did not change.";
-  expect(traduzir(phrase)).toBe(phrase);
-  expect(traduzir("O rascunho foi salvo; o nome do agente não mudou.")).toBe(phrase);
+  expect(translate(phrase)).toBe(phrase);
+  expect(translate("O rascunho foi salvo; o nome do agente não mudou.")).toBe(phrase);
 });

@@ -63,8 +63,8 @@ describe("wiring — manual response via WhatsApp temporarily silences the bot",
     expect(j).toBeGreaterThan(i);
     const body = SOURCE_INGEST.slice(i, j);
     expect(body).toContain('sent_via: "external_device"');
-    expect(body).toContain("pausarIaPorAtendimentoManual(admin, {");
-    expect(body).toMatch(/pausarIaPorAtendimentoManual\(admin, \{[\s\S]{0,200}organizationId: session\.organization_id/);
+    expect(body).toContain("pauseAiForManualCustomerService(admin, {");
+    expect(body).toMatch(/pauseAiForManualCustomerService\(admin, \{[\s\S]{0,200}organizationId: session\.organization_id/);
   });
 
   it("the action on the automatic happens INSIDE the echo guard, never next to it", () => {
@@ -74,11 +74,11 @@ describe("wiring — manual response via WhatsApp temporarily silences the bot",
     expect(body).toMatch(
       /const ehEco = await ehEcoDeEnvioNosso\([^)]*\);[\s\S]{0,80}?if \(!ehEco\) \{/,
     );
-    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,700}?pausarIaDuravelmente\(/);
-    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,900}?devolverAtendimentoAoAgente\(/);
+    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,700}?pauseAiDurably\(/);
+    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,900}?returnCustomerServiceToAgent\(/);
 
 
-    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,2000}?pausarIaPorAtendimentoManual\(/);
-    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,400}?agenteAceitaComandoDeCelular\(/);
+    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,2000}?pauseAiForManualCustomerService\(/);
+    expect(body).toMatch(/if \(!ehEco\) \{[\s\S]{0,400}?agentAcceptsMobileCommand\(/);
   });
 });

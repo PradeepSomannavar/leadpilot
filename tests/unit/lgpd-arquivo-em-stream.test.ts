@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { logger } from "@/lib/logger";
-import { copiaDoTitular, partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy, dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
 const ROOT = join(__dirname, "..", "..");
@@ -35,7 +35,7 @@ const inUse = () => {
 
 function junta(data: ExportPayload, country: string): string {
   let text = "";
-  for (const piece of partesDoArquivoDoTitular(data, country)) text += piece;
+  for (const piece of dataSubjectFileParts(data, country)) text += piece;
   return text;
 }
 
@@ -44,7 +44,7 @@ function writes(data: ExportPayload, country: string) {
   let bytes = 0;
   let pico = 0;
   let pieces = 0;
-  for (const piece of partesDoArquivoDoTitular(data, country)) {
+  for (const piece of dataSubjectFileParts(data, country)) {
     const n = Buffer.byteLength(piece, "utf-8");
     bytes += n;
     if (n > pico) pico = n;
@@ -319,14 +319,14 @@ const COUNTRIES = ["BR", "PT"] as const;
 describe("the file in parts is the same file as always", () => {
   it.each(COUNTRIES)("%s: byte-for-byte equal to the copy's JSON.stringify", (country) => {
     const data = payloadRico();
-    const before = JSON.stringify(copiaDoTitular(data, country), null, 2);
+    const before = JSON.stringify(dataSubjectCopy(data, country), null, 2);
     expect(junta(data, country)).toBe(before);
   });
 
   it("weird cases (undefined, NaN, array with hole, data) also come out the same", () => {
     const data = payloadEsquisito();
     for (const country of COUNTRIES) {
-      const before = JSON.stringify(copiaDoTitular(data, country), null, 2);
+      const before = JSON.stringify(dataSubjectCopy(data, country), null, 2);
       expect(junta(data, country), country).toBe(before);
     }
 
@@ -334,7 +334,7 @@ describe("the file in parts is the same file as always", () => {
     expect(junta(data, "BR")).toContain('"messages_count_total_floaty": null');
 
     expect(JSON.parse(junta(data, "BR"))).toEqual(
-      JSON.parse(JSON.stringify(copiaDoTitular(data, "BR"))),
+      JSON.parse(JSON.stringify(dataSubjectCopy(data, "BR"))),
     );
     expect(JSON.parse(junta(data, "BR")).appointments[0].slots).toEqual([null, 1, null]);
   });
@@ -374,7 +374,7 @@ describe("constant memory in large file", () => {
       let alive = base;
       let rssPico = rssBase;
       let piece = 0;
-      for (const part of partesDoArquivoDoTitular(data, "BR")) {
+      for (const part of dataSubjectFileParts(data, "BR")) {
         const n = Buffer.byteLength(part, "utf-8");
         bytes += n;
         if (n > pico) pico = n;
@@ -420,7 +420,7 @@ describe("the cause described in the issue is reproduced in the measurement", ()
       const base = inUse();
       const rssBase = process.memoryUsage().rss;
       const copyProfunda = JSON.parse(JSON.stringify(data)) as ExportPayload;
-      const copy = copiaDoTitular(copyProfunda, "BR");
+      const copy = dataSubjectCopy(copyProfunda, "BR");
       const text = JSON.stringify(copy, null, 2);
       const buffer = Buffer.from(text, "utf-8");
       gc?.();
@@ -443,14 +443,14 @@ describe("the cause described in the issue is reproduced in the measurement", ()
 describe("no deep copy left in the file path", () => {
   it("the copy collector and worker write the file in parts", () => {
     const copy = readsSource("lib/lgpd/copia-do-titular.ts");
-    expect(copy).toContain("partesDoArquivoDoTitular");
+    expect(copy).toContain("dataSubjectFileParts");
     expect(copy).not.toContain("JSON.parse(JSON.stringify(");
 
     const worker = readsSource("workers/lgpd-export-worker.ts");
-    expect(worker).toContain("partesDoArquivoDoTitular(data, perfil.codigo)");
+    expect(worker).toContain("dataSubjectFileParts(data, perfil.codigo)");
     expect(worker).toContain("Readable.from(");
 
-    expect(worker).not.toContain("JSON.stringify(copiaDoTitular(");
+    expect(worker).not.toContain("JSON.stringify(dataSubjectCopy(");
     expect(worker).not.toContain("Buffer.from(JSON.stringify(");
   });
 });

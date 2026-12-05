@@ -5,7 +5,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { conferirContratoWaha, lerRoteamentoWahaPorToken } from "@/lib/waha/envelope";
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   // The gate reads the signature requirement from the process MEMORY,
   // synchronously.
-  await carregarComportamentoDaInstalacao();
+  await loadInstallationBehavior();
   const auth = authenticateWahaWebhook({ rawBody, signatureHeader: sigHeader, sessionSecret });
   if (!auth.ok) {
     // The secret may have been rotated: the next event rereads it from the database.

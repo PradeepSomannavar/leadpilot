@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agrupaTimeline, ehBlocoColapsavel } from "@/lib/leads/timeline-grouping";
+import { groupTimeline, isCollapsibleBlock } from "@/lib/leads/timeline-grouping";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
 let n = 0;
@@ -28,18 +28,18 @@ function item(over: Partial<TimelineItemView> = {}): TimelineItemView {
 
 describe("timeline grouping", () => {
   it("consecutive actions by the same agent, in the same minute, become a block", () => {
-    const blocks = agrupaTimeline([
+    const blocks = groupTimeline([
       item({ performed_at: "2026-07-25T10:00:30Z" }),
       item({ performed_at: "2026-07-25T10:00:20Z" }),
       item({ performed_at: "2026-07-25T10:00:10Z" }),
     ]);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.tipo).toBe("grupo");
-    expect(ehBlocoColapsavel(blocks[0]!)).toBe(true);
+    expect(isCollapsibleBlock(blocks[0]!)).toBe(true);
   });
 
   it("different actors DO NOT come together, even side by side", () => {
-    const blocks = agrupaTimeline([
+    const blocks = groupTimeline([
       item({ actor_kind: "ai" }),
       item({ actor_kind: "user", actor_agent_id: null, performed_by_user_id: "u1" }),
     ]);
@@ -47,7 +47,7 @@ describe("timeline grouping", () => {
   });
 
   it("HUMAN DECISION never collapses, nor surrounded by actions of the same actor", () => {
-    const blocks = agrupaTimeline([
+    const blocks = groupTimeline([
       item({ actor_kind: "user", performed_by_user_id: "u1", type: "lead_edited" }),
       item({ actor_kind: "user", performed_by_user_id: "u1", type: "next_action_dismissed" }),
       item({ actor_kind: "user", performed_by_user_id: "u1", type: "lead_edited" }),
@@ -63,16 +63,16 @@ describe("timeline grouping", () => {
     const b = item({ performed_at: "2026-07-25T10:00:20Z" });
     const newValue = item({ performed_at: "2026-07-25T10:00:25Z" });
 
-    const withoutToAlive = agrupaTimeline([a, newValue, b]);
+    const withoutToAlive = groupTimeline([a, newValue, b]);
     expect(withoutToAlive).toHaveLength(1);
 
-    const withToAlive = agrupaTimeline([a, newValue, b], new Set([newValue.id]));
+    const withToAlive = groupTimeline([a, newValue, b], new Set([newValue.id]));
     expect(withToAlive).toHaveLength(3);
     expect(withToAlive[1]).toMatchObject({ tipo: "item", aoVivo: true });
   });
 
   it("distance greater than the window breaks the block — pause is information", () => {
-    const blocks = agrupaTimeline([
+    const blocks = groupTimeline([
       item({ performed_at: "2026-07-25T12:00:00Z" }),
       item({ performed_at: "2026-07-25T10:00:00Z" }),
     ]);
@@ -80,9 +80,9 @@ describe("timeline grouping", () => {
   });
 
   it("an item alone is not presented as a block", () => {
-    const blocks = agrupaTimeline([item()]);
+    const blocks = groupTimeline([item()]);
     expect(blocks).toHaveLength(1);
-    expect(ehBlocoColapsavel(blocks[0]!)).toBe(false);
+    expect(isCollapsibleBlock(blocks[0]!)).toBe(false);
   });
 
   it("no items are lost in the grouping", () => {
@@ -95,7 +95,7 @@ describe("timeline grouping", () => {
       item({ actor_kind: "user", type: "lead_edited" }),
       item({ actor_kind: "ai", performed_at: "2026-07-25T08:00:00Z" }),
     ];
-    const blocks = agrupaTimeline(items, new Set([items[3]!.id]));
+    const blocks = groupTimeline(items, new Set([items[3]!.id]));
     const total = blocks.reduce(
       (sum, b) => sum + (b.tipo === "item" ? 1 : b.itens.length),
       0,
@@ -104,7 +104,7 @@ describe("timeline grouping", () => {
   });
 
   it("empty list does not break", () => {
-    expect(agrupaTimeline([])).toEqual([]);
+    expect(groupTimeline([])).toEqual([]);
   });
 });
 
@@ -123,7 +123,7 @@ describe("groupTimeline · long list", () => {
   it("the case that decides: 26 items that did NOT collapse became blocks per day", () => {
 
     const items = Array.from({ length: 26 }, (_, i) => item(i, 20 + (i % 3), `u${i}`));
-    const blocks = agrupaTimeline(items);
+    const blocks = groupTimeline(items);
     expect(blocks.length).toBeLessThan(26);
     expect(blocks.every((b) => b.tipo === "dia")).toBe(true);
 
@@ -133,7 +133,7 @@ describe("groupTimeline · long list", () => {
 
   it("short list does NOT change behavior — size is the trigger", () => {
     const items = Array.from({ length: 5 }, (_, i) => item(i, 20, `u${i}`));
-    const blocks = agrupaTimeline(items);
+    const blocks = groupTimeline(items);
     expect(blocks.some((b) => b.tipo === "dia")).toBe(false);
   });
 
@@ -144,7 +144,7 @@ describe("groupTimeline · long list", () => {
       item(99, 20, "u99", "next_action_approved"),
       ...Array.from({ length: 10 }, (_, i) => item(30 + i, 21, `v${i}`)),
     ];
-    const blocks = agrupaTimeline(items);
+    const blocks = groupTimeline(items);
     const decision = blocks.find((b) => b.tipo === "item" && b.item.type === "next_action_approved");
     expect(decision).toBeDefined();
 
@@ -156,7 +156,7 @@ describe("groupTimeline · long list", () => {
 
   it("what arrived LIVE remains outside the day block", () => {
     const items = Array.from({ length: 20 }, (_, i) => item(i, 20, `u${i}`));
-    const blocks = agrupaTimeline(items, new Set(["i7"]));
+    const blocks = groupTimeline(items, new Set(["i7"]));
     const loose = blocks.find((b) => b.tipo === "item" && b.item.id === "i7");
     expect(loose).toBeDefined();
     expect(loose && loose.tipo === "item" && loose.aoVivo).toBe(true);
@@ -164,7 +164,7 @@ describe("groupTimeline · long list", () => {
 
   it("the label of the day is legible to anyone who reads it, not a key", () => {
     const items = Array.from({ length: 20 }, (_, i) => item(i, 20, `u${i}`));
-    const day = agrupaTimeline(items).find((b) => b.tipo === "dia");
+    const day = groupTimeline(items).find((b) => b.tipo === "dia");
     expect(day && day.tipo === "dia" && day.rotulo).toMatch(/jul/i);
   });
 });

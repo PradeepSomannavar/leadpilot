@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { delayedReading, type OverviewData, type ChecklistStep } from "@/lib/cobranca/visao-geral";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 /** At the top of /admin/cobranca on ALL tabs while the key is in test mode: */
@@ -11,7 +11,7 @@ export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idio
   if (modo !== "teste") return null;
   return (
     <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg">
-      {traduzir(
+      {translate(
         "Test mode: your real companies can't pay yet. When the test purchase works, switch to the production key in Connection.",
         idioma,
       )}
@@ -34,7 +34,7 @@ export function VisaoGeral({
   idioma: Idioma;
   agora: Date;
 }) {
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const dateFormatter = new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeStyle: "short" });
   const nextStep = checklist.find((p) => !p.feito);
   const isStale = delayedReading(data.ultimaLeituraEm, now, 7);

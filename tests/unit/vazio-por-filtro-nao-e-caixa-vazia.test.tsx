@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
+import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -48,15 +48,15 @@ afterEach(() => cleanup());
 
 describe("what filters does the screen name", () => {
   it("the TAB doesn't come in — it's where the operator is, not something to clean", () => {
-    expect(filtrosAuxiliaresAtivos({ comando: ["aguardando"] } as ConversationsFilters)).toEqual([]);
-    expect(filtrosAuxiliaresAtivos({ exclude_finished: true } as ConversationsFilters)).toEqual([]);
+    expect(activeAuxiliaryFilters({ comando: ["aguardando"] } as ConversationsFilters)).toEqual([]);
+    expect(activeAuxiliaryFilters({ exclude_finished: true } as ConversationsFilters)).toEqual([]);
   });
 
   it("the four auxiliaries enter, and only when connected", () => {
-    expect(filtrosAuxiliaresAtivos({} as ConversationsFilters)).toEqual([]);
-    expect(filtrosAuxiliaresAtivos({ unread: true } as ConversationsFilters)).toEqual(["Unread"]);
+    expect(activeAuxiliaryFilters({} as ConversationsFilters)).toEqual([]);
+    expect(activeAuxiliaryFilters({ unread: true } as ConversationsFilters)).toEqual(["Unread"]);
     expect(
-      filtrosAuxiliaresAtivos({ unread: true, tag: "urgente" } as ConversationsFilters),
+      activeAuxiliaryFilters({ unread: true, tag: "urgente" } as ConversationsFilters),
     ).toEqual(["Unread", "Tag"]);
   });
 });

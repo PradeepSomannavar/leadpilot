@@ -36,7 +36,7 @@ import { montarPrevia, motivosDe, resumoVazio } from "./importacao-previa";
 import { audit } from "@/lib/audit";
 import { vereditoPuro } from "./site-classify";
 import { linksDoCandidato } from "./links-do-candidato";
-import { aplicarLinks } from "@/lib/leads/links-de-contato";
+import { applyLinks } from "@/lib/leads/links-de-contato";
 import { newContactSegment } from "@/lib/contacts/diagnostico-do-contato";
 import { defsDoPadraoDaOrg } from "@/lib/leads/padrao-do-campo";
 import { pedidoDaProspeccao } from "./pedido-da-prospeccao";
@@ -680,7 +680,7 @@ async function fieldsOfContactNew(
       ? (await defsDoPadraoDaOrg(admin, org, "contato")).map((def) => def.key)
       : [];
     const fieldsLocal = {
-      ...aplicarLinks({}, linksDoCandidato(p.data)),
+      ...applyLinks({}, linksDoCandidato(p.data)),
       ...newContactSegment(p.data.category, keysOfOrganization),
     };
     return Object.keys(fieldsLocal).length > 0 ? fieldsLocal : undefined;

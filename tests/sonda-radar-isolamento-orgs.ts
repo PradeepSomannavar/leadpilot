@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
+import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 
 const URL = "http://127.0.0.1:54321";
 const SERVICE =
@@ -61,8 +61,8 @@ async function main(): Promise<void> {
   seed();
   const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
 
-  const a = await carregaRadarDeRisco(admin, { organizationId: ORG });
-  const b = await carregaRadarDeRisco(admin, { organizationId: ORG_B });
+  const a = await loadRiskRadar(admin, { organizationId: ORG });
+  const b = await loadRiskRadar(admin, { organizationId: ORG_B });
 
   const idsOf = new Set(a.sem_proximo_passo.map((d) => d.contact_id));
   const idsOfB = new Set(b.sem_proximo_passo.map((d) => d.contact_id));

@@ -18,14 +18,14 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as BancoFalso,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
 vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 // The double records the requestId like the real logger does (lib/logger.ts): without it,
 // fail() does not know the route already logged and writes a 2nd line that does not exist in production.
 vi.mock("@/lib/logger", async () => {
-  const { registrarRequestIdLogado: recordLoggedRequestId } = await vi.importActual<typeof RequestIdLogado>("@/lib/log/request-id-logado");
+  const { recordLoggedRequestId: recordLoggedRequestId } = await vi.importActual<typeof RequestIdLogado>("@/lib/log/request-id-logado");
   return {
     logger: {
       error: (...args: [string, Record<string, unknown>?]) => { recordLoggedRequestId(args[1]); h.logError(...args); },

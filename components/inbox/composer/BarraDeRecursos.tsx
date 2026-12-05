@@ -1,35 +1,35 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { recursosDaBarra, type Recurso } from "@/lib/inbox/recursos";
+import { barFeatures, type Feature } from "@/lib/inbox/recursos";
 import { secoesDeRespostas, type GrupoDeRespostas } from "@/lib/templates/grupos";
 import {
-  lerRespostaRapidaGravada,
-  type ConteudoDeRespostaRapida,
-  type LeituraDeRespostaRapida,
+  readSavedQuickReply,
+  type QuickReplyContent,
+  type QuickReplyRead,
 } from "@/lib/inbox/resposta-rapida";
 import {
-  RECURSOS_VISIVEIS_RECOLHIDA,
-  armazenamentoDoNavegador,
-  chaveDaBarra,
-  gravarBarraAberta,
-  lerBarraAberta,
-  recursosVisiveis,
-  type StorageLeve,
+  COLLAPSED_VISIBLE_FEATURES,
+  browserStorage,
+  barKey,
+  saveBarOpen,
+  readBarOpen,
+  visibleFeatures,
+  type LightweightStorage,
 } from "@/lib/inbox/barra-de-respostas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface Props {
-  recursos: Recurso[];
-  onEscolher: (feature: Recurso) => void;
+  recursos: Feature[];
+  onEscolher: (feature: Feature) => void;
   disabled?: boolean;
   dica?: string;
   usuarioId?: string | null;
-  storage?: StorageLeve | null;
+  storage?: LightweightStorage | null;
   grupos?: GrupoDeRespostas[] | null;
 }
 
-const ICON_OF_CONTENT: Record<Exclude<ConteudoDeRespostaRapida, "texto">, string> = {
+const ICON_OF_CONTENT: Record<Exclude<QuickReplyContent, "texto">, string> = {
   imagem: "🖼",
   audio: "🎧",
 };
@@ -37,10 +37,10 @@ const ICON_OF_CONTENT: Record<Exclude<ConteudoDeRespostaRapida, "texto">, string
 const CLASS_OF_BAR =
   "flex w-full flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden mb-1.5";
 
-function labelOfButton(read: LeituraDeRespostaRapida, titleLocal: string): string {
+function labelOfButton(read: QuickReplyRead, titleLocal: string): string {
   if (!read.ok) return titleLocal;
   const icons = read.conteudos
-    .filter((content): content is Exclude<ConteudoDeRespostaRapida, "texto"> => content !== "texto")
+    .filter((content): content is Exclude<QuickReplyContent, "texto"> => content !== "texto")
     .map((contentLocal) => ICON_OF_CONTENT[contentLocal]);
   return icons.length ? `${icons.join("")} ${titleLocal}` : titleLocal;
 }
@@ -55,24 +55,24 @@ export function BarraDeRecursos({
   grupos: groups = null,
 }: Props) {
   const t = useT();
-  const guard = storage === undefined ? armazenamentoDoNavegador() : storage;
-  const keyLocal = chaveDaBarra(userId);
+  const guard = storage === undefined ? browserStorage() : storage;
+  const keyLocal = barKey(userId);
   const [openLocal, setOpen] = useState(false);
 
   useEffect(() => {
-    setOpen(lerBarraAberta(guard, keyLocal));
+    setOpen(readBarOpen(guard, keyLocal));
   }, [guard, keyLocal]);
 
-  const ofBar = recursosDaBarra(features);
+  const ofBar = barFeatures(features);
   if (ofBar.length === 0) return null;
 
-  const { visiveis: visibleItems, restantes: remainingItems } = recursosVisiveis(ofBar, openLocal);
-  const canCollapse = ofBar.length > RECURSOS_VISIVEIS_RECOLHIDA;
+  const { visiveis: visibleItems, restantes: remainingItems } = visibleFeatures(ofBar, openLocal);
+  const canCollapse = ofBar.length > COLLAPSED_VISIBLE_FEATURES;
 
   function toggle() {
     const next = !openLocal;
     setOpen(next);
-    gravarBarraAberta(guard, keyLocal, next);
+    saveBarOpen(guard, keyLocal, next);
   }
 
   const sections = secoesDeRespostas(visibleItems, groups);
@@ -167,10 +167,10 @@ function GroupInPopup({
   onEscolher: onChooseLocal,
 }: {
   grupo: GrupoDeRespostas;
-  respostas: Recurso[];
+  respostas: Feature[];
   disabled: boolean;
   dica?: string;
-  onEscolher: (featureLocal3: Recurso) => void;
+  onEscolher: (featureLocal3: Feature) => void;
 }) {
   const t = useT();
   const [openLocal2, setOpenLocal] = useState(false);
@@ -231,14 +231,14 @@ function ButtonOfFeature({
   bloco: block = false,
   onEscolher: onChooseLocal2,
 }: {
-  recurso: Recurso;
+  recurso: Feature;
   disabled: boolean;
   dica?: string;
   bloco?: boolean;
-  onEscolher: (featureLocal6: Recurso) => void;
+  onEscolher: (featureLocal6: Feature) => void;
 }) {
   const t = useT();
-  const readLocal = lerRespostaRapidaGravada(featureLocal5);
+  const readLocal = readSavedQuickReply(featureLocal5);
   const reasons = [hintLocal2, readLocal.ok ? undefined : t(readLocal.motivo)].filter(
     (reason): reason is string => reason !== undefined,
   );

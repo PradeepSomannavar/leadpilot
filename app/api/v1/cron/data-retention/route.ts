@@ -40,9 +40,9 @@ import {
   interpretarRetencao,
 } from "@/lib/retencao/politica";
 import {
-  varrerRedacoesIncompletas,
-  type ClienteDaCascata,
-  type ResultadoDaVarredura,
+  sweepIncompleteRedactions,
+  type CascadeClient,
+  type RedactionSweepResult,
 } from "@/lib/lgpd/cascata";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -700,7 +700,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Lives HERE rather than in its own cron route for a packaging reason:
-  let scan: ResultadoDaVarredura = {
+  let scan: RedactionSweepResult = {
     examinados: 0,
     comResiduo: 0,
     completados: [],
@@ -708,7 +708,7 @@ async function handle(req: NextRequest): Promise<Response> {
     falhas: [],
   };
   try {
-    scan = await varrerRedacoesIncompletas(admin as unknown as ClienteDaCascata);
+    scan = await sweepIncompleteRedactions(admin as unknown as CascadeClient);
   } catch (err) {
     scan.falhas.push(err instanceof Error ? err.message : String(err));
   }

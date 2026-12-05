@@ -10,10 +10,10 @@ import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivav
 import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
 import { isPresent } from "@/lib/atendimento/presenca";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
-import { serializarValor } from "@/lib/external-db/montagem";
-import { diaDoValor } from "@/lib/followup/condicao-por-data";
-import { camposAlterados } from "@/lib/leads/campos-alterados";
-import { diaDoPrazo } from "@/lib/lgpd/sla";
+import { serializeValue } from "@/lib/external-db/montagem";
+import { dayOfValue } from "@/lib/followup/condicao-por-data";
+import { changedFields } from "@/lib/leads/campos-alterados";
+import { deadlineDay } from "@/lib/lgpd/sla";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
 export const CHEGADA = "2026-11-04T09:10:00.123Z";
@@ -97,11 +97,11 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       },
     },
     {
-      nome: "diaDoValor",
+      nome: "dayOfValue",
       onde: "lib/followup/condicao-por-data.ts:62",
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const day = diaDoValor(valueRaw);
+        const day = dayOfValue(valueRaw);
         return day !== null && day.ano === 2026 && day.mes === 11 && day.dia === 4;
       },
     },
@@ -129,25 +129,25 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
         ) === "aguardando",
     },
     {
-      nome: "serializarValor",
+      nome: "serializeValue",
       onde: "lib/external-db/montagem.ts:189",
       entrada: "valor",
-      exercitar: (valueRaw) => sameInstante(serializarValor(valueRaw, "0x") as string | null),
+      exercitar: (valueRaw) => sameInstante(serializeValue(valueRaw, "0x") as string | null),
     },
     {
-      nome: "diaDoPrazo",
+      nome: "deadlineDay",
       onde: "lib/lgpd/sla.ts:117",
 
 
       entrada: "valor",
-      exercitar: (valueRaw) => diaDoPrazo(valueRaw as string | Date | null | undefined) === "2026-11-04",
+      exercitar: (valueRaw) => deadlineDay(valueRaw as string | Date | null | undefined) === "2026-11-04",
     },
     {
-      nome: "camposAlterados",
+      nome: "changedFields",
       onde: "lib/leads/campos-alterados.ts:56",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        camposAlterados({ due_date: valueRaw }, { due_date: new Date(CHEGADA_MS) }).length === 0,
+        changedFields({ due_date: valueRaw }, { due_date: new Date(CHEGADA_MS) }).length === 0,
     },
     {
       nome: "needsRefresh",

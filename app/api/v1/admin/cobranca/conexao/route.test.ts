@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof RequirePlatformAdmin>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/cobranca/url", () => ({ billingWebhookUrl: () => h.url }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/cobranca/configuracao", () => ({
@@ -44,9 +44,9 @@ vi.mock("@/lib/cobranca/provedores", () => ({
   providerMode: async () => h.modoAnterior,
 }));
 vi.mock("@/lib/instalacao/config", () => ({
-  gravarPelaTela: h.gravar,
-  voltarAoAmbiente: h.voltar,
-  estadoParaTela: async () => ({ last4: "9999" }),
+  saveFromScreen: h.gravar,
+  revertToEnvironment: h.voltar,
+  screenState: async () => ({ last4: "9999" }),
 }));
 vi.mock("@/lib/crypto/aes_gcm", () => ({
   encryptKey: () => {

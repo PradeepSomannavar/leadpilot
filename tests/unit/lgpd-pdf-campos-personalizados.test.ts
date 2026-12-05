@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
-import { camposLegiveis, perguntasDosGrafos } from "@/lib/lgpd/campos-personalizados";
+import { readableFields, graphQuestions } from "@/lib/lgpd/campos-personalizados";
 
 function payload(): ExportPayload {
   return {
@@ -112,9 +112,9 @@ async function rendered(data: ExportPayload) {
 it("the PDF lists the answers by the question label, and the CPF only in the document line", async () => {
   const data = payload();
   const custom_fields = { cpf: "52998224725", modelo_interesse: "XRE 300", cidade_natal: "Uberaba" };
-  const { campos: fields, cpfInformado: cpfInformed } = camposLegiveis(
+  const { campos: fields, cpfInformado: cpfInformed } = readableFields(
     custom_fields,
-    perguntasDosGrafos([
+    graphQuestions([
       {
         nodes: [
           { type: "collect", config: { key: "cpf", label: "Seu CPF", type: "cpf" } },

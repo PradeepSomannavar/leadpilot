@@ -1,23 +1,23 @@
 
 import type {
-  CampoMapeadoTabelaDireta,
-  EsconderQuandoTabelaDireta,
-  FiltroDeCampoTabelaDireta,
-  SoMostrarQuandoTabelaDireta,
-  TipoDeCampoTabelaDireta,
+  DirectTableMappedField,
+  DirectTableHideWhen,
+  DirectTableFieldFilter,
+  DirectTableShowOnlyWhen,
+  DirectTableFieldType,
 } from "./tabela-direta";
 
 
-export interface CampoModeladoTabelaDireta {
+export interface DirectTableTemplateField {
   chave: string;
   rotulo: string;
   coluna: string;
-  tipo: TipoDeCampoTabelaDireta;
-  filtro: FiltroDeCampoTabelaDireta;
+  tipo: DirectTableFieldType;
+  filtro: DirectTableFieldFilter;
 }
 
 
-export interface ModeloDeReceitaTabelaDireta {
+export interface DirectTableRecipeTemplate {
 
   id: string;
 
@@ -31,15 +31,15 @@ export interface ModeloDeReceitaTabelaDireta {
 
   coluna_titulo: string;
 
-  campos: CampoModeladoTabelaDireta[];
+  campos: DirectTableTemplateField[];
 
-  so_mostrar_quando?: SoMostrarQuandoTabelaDireta;
+  so_mostrar_quando?: DirectTableShowOnlyWhen;
 
-  esconder_quando?: EsconderQuandoTabelaDireta;
+  esconder_quando?: DirectTableHideWhen;
 }
 
 
-export const MODELO_JETENGINE_CCT: ModeloDeReceitaTabelaDireta = {
+export const JETENGINE_CCT_TEMPLATE: DirectTableRecipeTemplate = {
   id: "jetengine-cct",
   rotulo: "JetEngine — custom content type (CCT)",
   descricao:
@@ -65,7 +65,7 @@ export const MODELO_JETENGINE_CCT: ModeloDeReceitaTabelaDireta = {
 };
 
 
-export const MODELO_EM_BRANCO: ModeloDeReceitaTabelaDireta = {
+export const BLANK_TEMPLATE: DirectTableRecipeTemplate = {
   id: "em-branco",
   rotulo: "Blank",
   descricao: "Start from scratch: write the table, the columns and map the data the site stores.",
@@ -76,18 +76,18 @@ export const MODELO_EM_BRANCO: ModeloDeReceitaTabelaDireta = {
 };
 
 
-export const MODELOS_TABELA_DIRETA: readonly ModeloDeReceitaTabelaDireta[] = [
-  MODELO_JETENGINE_CCT,
-  MODELO_EM_BRANCO,
+export const DIRECT_TABLE_TEMPLATES: readonly DirectTableRecipeTemplate[] = [
+  JETENGINE_CCT_TEMPLATE,
+  BLANK_TEMPLATE,
 ];
 
 
-export function modeloTabelaDiretaDe(id: string): ModeloDeReceitaTabelaDireta | undefined {
-  return MODELOS_TABELA_DIRETA.find((m) => m.id === id);
+export function directTableTemplateFor(id: string): DirectTableRecipeTemplate | undefined {
+  return DIRECT_TABLE_TEMPLATES.find((m) => m.id === id);
 }
 
 
-export function camposDoModelo(model: ModeloDeReceitaTabelaDireta): CampoMapeadoTabelaDireta[] {
+export function templateFields(model: DirectTableRecipeTemplate): DirectTableMappedField[] {
   return model.campos.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo,

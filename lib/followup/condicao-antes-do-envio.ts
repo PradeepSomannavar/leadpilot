@@ -9,18 +9,18 @@ const MAX_UPLOAD = 8;
 
 const FIELDS_REEVALUATED: ReadonlySet<string> = new Set(["lead_stage", "tag"]);
 
-export interface CondicaoQueGoverna {
+export interface GoverningCondition {
   condicao: Extract<FlowNode, { type: "condition" }>;
 
   esperado: boolean;
 }
 
 
-export function condicaoQueGoverna(
+export function governingCondition(
   nodes: readonly FlowNode[],
   edges: readonly FlowEdge[],
   idOfSend: string,
-): CondicaoQueGoverna | null {
+): GoverningCondition | null {
   let current = idOfSend;
   const visited = new Set<string>([current]);
 
@@ -59,14 +59,14 @@ export function condicaoQueGoverna(
 }
 
 
-export function desvioAntesDoEnvio(
+export function preSendDeviation(
   nodes: readonly FlowNode[],
   edges: readonly FlowEdge[],
   idOfSendLocal: string,
   lead: LeadFacts,
   instant: Date,
 ): { proximo: string; esperado: boolean; agora: boolean } | null {
-  const governs = condicaoQueGoverna(nodes, edges, idOfSendLocal);
+  const governs = governingCondition(nodes, edges, idOfSendLocal);
   if (!governs) return null;
 
   const now = evaluateCondition(governs.condicao.config, lead, instant);

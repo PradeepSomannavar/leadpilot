@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import { endConfigSchema } from "@/lib/followup/graph-schema";
-import { RESULTADOS_DO_FIM, opcoes, type ResultadoDoFim } from "@/lib/followup/vocabulario";
+import { END_RESULTS, options, type EndResult } from "@/lib/followup/vocabulario";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
@@ -69,7 +69,7 @@ export function EndForm({
   const fluxos = useFollowupFlows({ surface: "atendimento", enabled: fromServiceFlow });
 
   const commit = (next: {
-    outcome: ResultadoDoFim;
+    outcome: EndResult;
     note: string;
     finishTipo: FinishType;
     finishPrompt: string;
@@ -108,7 +108,7 @@ export function EndForm({
           <Select
             value={outcome}
             onValueChange={(v) => {
-              const next = v as ResultadoDoFim;
+              const next = v as EndResult;
               setOutcome(next);
               commit({ ...state, outcome: next });
             }}
@@ -117,7 +117,7 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {opcoes(RESULTADOS_DO_FIM).map(({ valor: value, rotulo: label }) => (
+              {options(END_RESULTS).map(({ valor: value, rotulo: label }) => (
                 <SelectItem key={value} value={value}>
                   {t(label)}
                 </SelectItem>

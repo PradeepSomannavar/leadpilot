@@ -8,14 +8,14 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { validateRequest } from "@/lib/schemas";
 import {
-  criarRascunho,
-  JANELA_MAXIMA_HORAS,
-  JANELA_PADRAO_HORAS,
-  TEXTO_MAXIMO,
+  createDraft,
+  MAX_WINDOW_HOURS,
+  DEFAULT_WINDOW_HOURS,
+  MAX_TEXT_LENGTH,
 } from "@/lib/inbox/rascunho-sugerido";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   });
   if (!authz.ok) return authz.response;
   // The token branch has no language, so use the product default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
 
   const writeLimit = await tokenWriteLimit(authz, "drafts", requestId);
   if (writeLimit) return writeLimit;
@@ -59,14 +59,14 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   try {
     input = await validateRequest(
       z.object({
-        texto: z.string().min(1).max(TEXTO_MAXIMO),
+        texto: z.string().min(1).max(MAX_TEXT_LENGTH),
         origem: z.string().trim().min(1).max(64).default("integracao"),
         expira_em_horas: z
           .number()
           .int()
           .min(1)
-          .max(JANELA_MAXIMA_HORAS)
-          .default(JANELA_PADRAO_HORAS),
+          .max(MAX_WINDOW_HOURS)
+          .default(DEFAULT_WINDOW_HOURS),
       }),
       req,
     );
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
    * would be worse than no idempotency, since retries would replay the failure …
    */
   async function create(): Promise<DraftResponse> {
-    const result = await criarRascunho(supabase, {
+    const result = await createDraft(supabase, {
       organizationId,
       conversationId: id,
       texto: data.texto,

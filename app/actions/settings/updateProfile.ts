@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/erros/para-operador";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import {
@@ -31,7 +31,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const { error } = await supabase.auth.updateUser({
@@ -49,7 +49,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
   if (error) {
     // #3747: `auth.updateUser` returns an error WITHOUT `code` — the mapper detects an
     // expired session from the text and uses a generic message otherwise. The raw error goes to the log.
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[perfil] failed to save the user's details",
       idioma: authUser.idioma,
     });

@@ -27,8 +27,8 @@ import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logInvocation, type LogInvocationInput } from "@/lib/ai/log-invocation";
 import { DEFAULT_SENTIMENT_THRESHOLD, SENTIMENT_SYSTEM_PROMPT } from "@/lib/ai/prompts/sentiment";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -240,7 +240,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           agentId: agent?.id ?? null,
           config: configJev,
           mensagem: body,
-          idioma: normalizarIdioma(ofOrg?.locale ?? null),
+          idioma: normalizeLanguage(ofOrg?.locale ?? null),
         })
       : Promise.resolve(null);
 
@@ -294,7 +294,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         if (!jevFailedInNetwork?.exigeAcao) return;
         await postNoticeToInbox(admin, {
           organizationId: event.organization_id,
-          idioma: normalizarIdioma(ofOrg?.locale ?? null),
+          idioma: normalizeLanguage(ofOrg?.locale ?? null),
           motivo: jevFailedInNetwork.motivo,
           temReserva: reserveMeasured,
         });
@@ -332,7 +332,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           ) {
             await postNoticeToInbox(admin, {
               organizationId: event.organization_id,
-              idioma: normalizarIdioma(ofOrg?.locale ?? null),
+              idioma: normalizeLanguage(ofOrg?.locale ?? null),
               motivo: jevFailedInNetwork.motivo,
               temReserva: false,
               quedaSustentada: true,
@@ -434,7 +434,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-        .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+        .filter("body", "isdistinct", REDACTED_MESSAGE);
 
       if (updateErr) {
         console.warn("[ai-sentiment-worker] metadata update failed", {

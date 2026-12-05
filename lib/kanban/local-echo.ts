@@ -17,7 +17,7 @@ const MARGIN_MS = 1_000;
 const FALLBACK_MS = 4_000;
 
 
-export function marcarEcoLocal(leadId: string, now = Date.now()): void {
+export function markLocalEcho(leadId: string, now = Date.now()): void {
   const brand = ECHOES.get(leadId);
   if (brand) {
 
@@ -31,7 +31,7 @@ export function marcarEcoLocal(leadId: string, now = Date.now()): void {
 }
 
 
-export function liberarEcoLocal(leadId: string, now = Date.now()): void {
+export function releaseLocalEcho(leadId: string, now = Date.now()): void {
   const brand = ECHOES.get(leadId);
   if (!brand) return;
   brand.emVoo -= 1;
@@ -58,6 +58,6 @@ export function ehEcoLocal(leadId: string, now = Date.now()): boolean {
 }
 
 
-export function limparEcosLocais(): void {
+export function clearLocalEchoes(): void {
   ECHOES.clear();
 }

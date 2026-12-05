@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
 
@@ -25,7 +25,7 @@ export function ScriptDoSite({
   meta: EstadoDaCaptura | null;
   idioma: Idioma;
 }) {
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const origin = useSyncExternalStore(subscribe, clientOrigin, serverOrigin);
   const configs = [
     ["google", google],

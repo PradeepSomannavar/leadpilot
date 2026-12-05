@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { avisoDeTransferenciaLigado } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,10 +33,10 @@ export default async function AvisoDeCasoPage() {
     <div className="flex h-full flex-col gap-6 p-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("WhatsApp alert", idioma)}
+          {translate("WhatsApp alert", idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Choose a team number to receive a message every time the assistant gets stuck and needs a person.",
             idioma,
           )}

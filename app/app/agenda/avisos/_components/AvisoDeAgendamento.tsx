@@ -35,8 +35,8 @@ import {
   type AppointmentDeliveryStatus,
 } from "@/lib/agenda/vocabulario-do-aviso-de-agendamento";
 import { ApiError } from "@/lib/api/types";
-import { normalizarTelefoneDeAviso, telefoneDeAvisoValido } from "@/lib/escalacao/estado-do-aviso";
-import { FRASE_DO_ERRO_DO_AVISO } from "@/lib/escalacao/vocabulario-do-aviso";
+import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalacao/estado-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 const SEND_INTERVAL_MESSAGE =
@@ -128,7 +128,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
   const eligibleConnections = state.conexoes.filter((c) => c.aceitaMensagemLivre);
   const hasCaseAlert = state.aviso_de_caso !== null;
   const usesCaseAlert = draft.usaNumeroDoCaso && hasCaseAlert;
-  const phoneValid = telefoneDeAvisoValido(draft.telefone);
+  const phoneValid = validNoticePhone(draft.telefone);
   const missingRequirement = missingNoticeActivationRequirements({
     usaNumeroDoCaso: usesCaseAlert,
     conexaoOferecida: eligibleConnections.some((c) => c.id === draft.canal),
@@ -168,8 +168,8 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
   const reasonMessage = (code: string | undefined) =>
     code === "espacamento"
       ? t(SEND_INTERVAL_MESSAGE)
-      : code && code in FRASE_DO_ERRO_DO_AVISO
-        ? t(FRASE_DO_ERRO_DO_AVISO[code as keyof typeof FRASE_DO_ERRO_DO_AVISO])
+      : code && code in NOTICE_ERROR_PHRASE
+        ? t(NOTICE_ERROR_PHRASE[code as keyof typeof NOTICE_ERROR_PHRASE])
         : t("The test alert didn't go out.");
 
   async function sendTestAlert() {
@@ -252,7 +252,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
               className="w-full sm:w-72"
               placeholder={examplePhone}
               value={draft.telefone}
-              onChange={(e) => setDraft((r) => ({ ...r, telefone: normalizarTelefoneDeAviso(e.target.value) }))}
+              onChange={(e) => setDraft((r) => ({ ...r, telefone: normalizeNoticePhone(e.target.value) }))}
               aria-invalid={draft.telefone !== "" && !phoneValid}
             />
             <p className="text-xs text-muted-foreground">
@@ -435,8 +435,8 @@ function AlertDeliveries({ estado: state }: { estado: AppointmentNoticeScreenSta
               t(deliveryTitle(e.tipo, e.evento));
             const status = t(APPOINTMENT_STATUS_PHRASE[e.status as AppointmentDeliveryStatus] ?? "Alert");
             const error =
-              e.erro_codigo && e.erro_codigo in FRASE_DO_ERRO_DO_AVISO
-                ? t(FRASE_DO_ERRO_DO_AVISO[e.erro_codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO])
+              e.erro_codigo && e.erro_codigo in NOTICE_ERROR_PHRASE
+                ? t(NOTICE_ERROR_PHRASE[e.erro_codigo as keyof typeof NOTICE_ERROR_PHRASE])
                 : null;
             return (
               <li key={e.id} className="flex flex-col gap-0.5 py-2 text-sm">

@@ -4,7 +4,7 @@ import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { askDeletedBatchDataSubjects, type BatchResponse } from "@/lib/channels/meta/titular-apagado";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { writableName } from "@/lib/contacts/nome-da-agenda";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -292,7 +292,7 @@ export function createAddressBookDependencies(
           p_event_type: "contact.created",
           p_entity_kind: "contact",
           p_entity_id: contactId,
-          p_payload: { source: ORIGEM_AGENDA_DO_CELULAR, has_phone: true, synced_from_phone: true },
+          p_payload: { source: PHONE_ADDRESS_BOOK_SOURCE, has_phone: true, synced_from_phone: true },
           p_metadata: { request_id: requestId, actor_type: "user" },
           p_organization_id: organizationId,
         })
@@ -303,7 +303,7 @@ export function createAddressBookDependencies(
     marcarOrigem: async (organizationId, contactIds) => {
       const { error } = await admin
         .from("contacts")
-        .update({ source: ORIGEM_AGENDA_DO_CELULAR })
+        .update({ source: PHONE_ADDRESS_BOOK_SOURCE })
         .eq("organization_id", organizationId)
         .eq("source", "whatsapp")
         .in("id", contactIds);

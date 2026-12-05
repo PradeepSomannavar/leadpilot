@@ -1,12 +1,12 @@
 
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
-import { respostasDoFieldData, type RespostaDoFormulario } from "./payload";
+import { answersFromFieldData, type FormAnswer } from "./payload";
 
 
-export const TEMPO_LIMITE_DA_BUSCA_MS = 5_000;
+export const FETCH_TIMEOUT_MS = 5_000;
 
 
-export type MotivoDaFalhaNaBusca =
+export type FetchFailureReason =
 
   | "busca_desligada"
 
@@ -22,32 +22,32 @@ export type MotivoDaFalhaNaBusca =
 
   | "sem_respostas";
 
-export type ResultadoDaBusca =
-  | { ok: true; respostas: RespostaDoFormulario[] }
+export type SearchResult =
+  | { ok: true; respostas: FormAnswer[] }
   /**
    * `detalhe` é diagnóstico CURTO e sem PII: o status HTTP, o código de erro do
    * corpo, o nome da exceção de rede. Nunca o corpo da resposta (ele carrega as
    * respostas de alguém) e nunca o token.
    */
-  | { ok: false; motivo: MotivoDaFalhaNaBusca; detalhe?: string };
+  | { ok: false; motivo: FetchFailureReason; detalhe?: string };
 
-export interface PedidoDaBusca {
+export interface FetchRequest {
   leadgenId: string;
 
   token: string;
 }
 
 
-export async function buscarRespostasDoLead(
-  request: PedidoDaBusca,
+export async function fetchLeadAnswers(
+  request: FetchRequest,
   options: { fetchImpl?: typeof fetch; tempoLimiteMs?: number } = {},
-): Promise<ResultadoDaBusca> {
+): Promise<SearchResult> {
   const token = request.token.trim();
   if (token === "") return { ok: false, motivo: "sem_token_da_pagina" };
   if (request.leadgenId.trim() === "") return { ok: false, motivo: "resposta_ilegivel", detalhe: "leadgen_id vazio" };
 
   const search = options.fetchImpl ?? fetch;
-  const limit = options.tempoLimiteMs ?? TEMPO_LIMITE_DA_BUSCA_MS;
+  const limit = options.tempoLimiteMs ?? FETCH_TIMEOUT_MS;
 
 
   const url = `${graphBaseUrl()}/${encodeURIComponent(request.leadgenId)}?fields=field_data`;
@@ -96,7 +96,7 @@ export async function buscarRespostasDoLead(
     return { ok: false, motivo: "resposta_ilegivel", detalhe: "sem_field_data" };
   }
 
-  const responses = respostasDoFieldData(fieldData);
+  const responses = answersFromFieldData(fieldData);
   if (responses.length === 0) {
     return { ok: false, motivo: "sem_respostas", detalhe: `field_data_itens=${fieldData.length}` };
   }
@@ -104,17 +104,17 @@ export async function buscarRespostasDoLead(
 }
 
 
-export type ResultadoDaPagina =
+export type PageResult =
   | { ok: true; pageId: string }
   | { ok: false; motivo: "tempo_esgotado" | "recusada_pela_meta" | "resposta_ilegivel"; detalhe?: string };
 
 
-export async function paginaDoToken(
+export async function pageForToken(
   token: string,
   options: { fetchImpl?: typeof fetch; tempoLimiteMs?: number } = {},
-): Promise<ResultadoDaPagina> {
+): Promise<PageResult> {
   const search = options.fetchImpl ?? fetch;
-  const limit = options.tempoLimiteMs ?? TEMPO_LIMITE_DA_BUSCA_MS;
+  const limit = options.tempoLimiteMs ?? FETCH_TIMEOUT_MS;
   let response: Response;
   try {
     response = await search(`${graphBaseUrl()}/me?fields=id`, {

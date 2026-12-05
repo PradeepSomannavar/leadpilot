@@ -11,7 +11,7 @@ import {
   CHANNEL_LABEL,
 } from "@/lib/channels/bot/connect";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!authz.ok) return authz.response;
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "canal_bot"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "canal_bot"))) return fail("not_found", "Not found", 404, { requestId });
   const session = await findBotSession(admin, authz.org.orgId);
   const active = session && !session.archivedAt ? session : null;
 
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!authz.ok) return authz.response;
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "canal_bot"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "canal_bot"))) return fail("not_found", "Not found", 404, { requestId });
 
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

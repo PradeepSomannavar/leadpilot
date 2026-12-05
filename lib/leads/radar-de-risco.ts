@@ -47,7 +47,7 @@ export interface AtRiskLead {
 }
 
 
-export interface DemandaSemProximoPasso {
+export interface RequestWithoutNextStep {
   id: string;
   contact_id: string;
   contact_name: string | null;
@@ -59,7 +59,7 @@ export interface DemandaSemProximoPasso {
 }
 
 
-export interface PropostaVencidaSemRetomada {
+export interface ExpiredProposalWithoutFollowup {
   lead_id: string;
   proposal_id: string;
   numero: number | null;
@@ -68,7 +68,7 @@ export interface PropostaVencidaSemRetomada {
 }
 
 
-export interface PropostaEsperandoRevisao {
+export interface ProposalAwaitingReview {
   proposal_id: string;
   lead_id: string;
   titulo: string | null;
@@ -82,14 +82,14 @@ export interface RadarDeRisco {
 
   total: number;
 
-  sem_proximo_passo: DemandaSemProximoPasso[];
+  sem_proximo_passo: RequestWithoutNextStep[];
   total_sem_proximo_passo: number;
-  propostas_vencidas_sem_retomada: PropostaVencidaSemRetomada[];
+  propostas_vencidas_sem_retomada: ExpiredProposalWithoutFollowup[];
 
-  propostas_esperando_revisao: PropostaEsperandoRevisao[];
+  propostas_esperando_revisao: ProposalAwaitingReview[];
 }
 
-export interface OpcoesDoRadar {
+export interface RadarOptions {
   organizationId: string;
   limit?: number;
   minHours?: number;
@@ -100,9 +100,9 @@ export interface OpcoesDoRadar {
   contactId?: string;
 }
 
-export async function carregaRadarDeRisco(
+export async function loadRiskRadar(
   admin: SupabaseClient,
-  opts: OpcoesDoRadar,
+  opts: RadarOptions,
 ): Promise<RadarDeRisco> {
   const organizationId = opts.organizationId;
   const limit = opts.limit ?? 50;
@@ -358,7 +358,7 @@ export async function carregaRadarDeRisco(
     }
   }
 
-  const withoutNextStep: DemandaSemProximoPasso[] = requestsVisibleItems.map((d) => {
+  const withoutNextStep: RequestWithoutNextStep[] = requestsVisibleItems.map((d) => {
 
     const rel = d.contacts as unknown as NameableContact[] | NameableContact | null;
     const contact = Array.isArray(rel) ? (rel[0] ?? null) : rel;
@@ -404,7 +404,7 @@ export async function carregaRadarDeRisco(
 
     if (!moreRecentByLead.has(p.lead_id as string)) moreRecentByLead.set(p.lead_id as string, p);
   }
-  const proposalsExpiredItemsWithoutResumption: PropostaVencidaSemRetomada[] = [...moreRecentByLead.values()]
+  const proposalsExpiredItemsWithoutResumption: ExpiredProposalWithoutFollowup[] = [...moreRecentByLead.values()]
     .filter((p) => p.status === "vencida")
     .map((p) => ({ lead_id: p.lead_id as string, proposal_id: p.id as string, numero: p.numero as number | null, ano: p.ano as number | null, valid_until: p.valid_until as string | null }));
 
@@ -462,7 +462,7 @@ export async function carregaRadarDeRisco(
       nameByContactLocal.set(c.id, contactName(c));
     }
   }
-  const proposalsWaitingRevision: PropostaEsperandoRevisao[] = draftsWaiting.map((p) => ({
+  const proposalsWaitingRevision: ProposalAwaitingReview[] = draftsWaiting.map((p) => ({
     proposal_id: p.id as string,
     lead_id: p.lead_id as string,
     titulo: (p.titulo as string | null) ?? null,

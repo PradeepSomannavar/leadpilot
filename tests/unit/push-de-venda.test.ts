@@ -14,8 +14,8 @@ vi.mock("@/lib/notifications/web_push", () => ({
 }));
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
+import { translate } from "@/lib/i18n/dicionario";
+import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
 import { formatValorDoNegocio } from "@/lib/money";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import {
@@ -195,7 +195,7 @@ describe("the push that reaches the cell phone", () => {
         {
           agent_inbox_items: {
             id: "i3", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+            title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
           },
           organizations: { locale: "pt-BR", settings },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-outro" },
@@ -219,7 +219,7 @@ describe("the push that reaches the cell phone", () => {
 
       expect(plan(texts.ampla.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
       expect(plan(texts.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
-      expect(texts.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
+      expect(texts.ampla.corpoSemPrevia).toBe(stageNoticeBody("en"));
       expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     },
   );
@@ -230,7 +230,7 @@ describe("the push that reaches the cell phone", () => {
         {
           agent_inbox_items: {
             id: "i5", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+            title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
           },
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -242,8 +242,8 @@ describe("the push that reaches the cell phone", () => {
     const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(texts.semValor).toMatchObject({
       title: "Deal entered «Pago»",
-      body: corpoDoAvisoDeEtapa("en"),
-      corpoSemPrevia: corpoDoAvisoDeEtapa("en"),
+      body: stageNoticeBody("en"),
+      corpoSemPrevia: stageNoticeBody("en"),
     });
     expect(plan(JSON.stringify(texts.semValor))).not.toContain("R$");
   });
@@ -254,7 +254,7 @@ describe("the push that reaches the cell phone", () => {
         {
           agent_inbox_items: {
             id: "i6", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+            title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
           },
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -268,7 +268,7 @@ describe("the push that reaches the cell phone", () => {
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i6" }, "agent_inbox_item"));
     const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(plan(texts.daCarteira.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
-    expect(texts.daCarteira.body).toBe(corpoDoAvisoDeEtapa("en"));
+    expect(texts.daCarteira.body).toBe(stageNoticeBody("en"));
     expect(plan(JSON.stringify(texts.daCarteira))).not.toContain("Hoje nesta etapa");
   });
 
@@ -277,7 +277,7 @@ describe("the push that reaches the cell phone", () => {
       database({
         agent_inbox_items: {
           id: "i7", kind: "other", ref_kind: "lead", ref_id: "l1",
-          title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+          title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
         },
         organizations: { locale: "pt-BR", settings: {} },
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL", owner_user_id: "u-dono" },
@@ -286,7 +286,7 @@ describe("the push that reaches the cell phone", () => {
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i7" }, "agent_inbox_item"));
     const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(texts.ampla.title).toBe("Deal entered «Pago»");
-    expect(texts.ampla.body).toBe(corpoDoAvisoDeEtapa("en"));
+    expect(texts.ampla.body).toBe(stageNoticeBody("en"));
     expect(texts.daCarteira).toEqual(texts.semValor);
     expect(plan(JSON.stringify(texts))).not.toContain("R$ 0");
   });
@@ -297,7 +297,7 @@ describe("the push that reaches the cell phone", () => {
         {
           agent_inbox_items: {
             id: "i8", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+            title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
           },
           organizations: { locale: "pt-BR", settings: ALL_SEE },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -319,7 +319,7 @@ describe("the push that reaches the cell phone", () => {
       database({
         agent_inbox_items: {
           id: "i2", kind: "other", ref_kind: "lead", ref_id: "l1",
-          title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
+          title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"),
         },
         organizations: { locale: "pt-BR" },
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL" },
@@ -328,7 +328,7 @@ describe("the push that reaches the cell phone", () => {
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i2" }, "agent_inbox_item"));
     expect(vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2].ampla).toMatchObject({
       title: "Deal entered «Pago»",
-      body: corpoDoAvisoDeEtapa("en"),
+      body: stageNoticeBody("en"),
     });
   });
 

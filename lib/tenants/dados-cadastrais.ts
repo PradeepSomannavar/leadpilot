@@ -1,5 +1,5 @@
 import { invalidateOrganization } from "@/lib/auth/cache-curto";
-import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries } from "@/lib/legal/perfil-do-pais";
 import type { TenantInput } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -11,7 +11,7 @@ export async function gravarDadosCadastrais(
   data: TenantInput,
 ): Promise<ResultadoDaGravacao> {
   const countryLocal = data.country ?? null;
-  if (countryLocal !== null && !paisesOferecidos().some((p) => p.codigo === countryLocal)) {
+  if (countryLocal !== null && !offeredCountries().some((p) => p.codigo === countryLocal)) {
     return { ok: false, erro: `Country without a reviewed profile: ${countryLocal}` };
   }
 

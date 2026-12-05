@@ -28,14 +28,14 @@ import { useCreateLead } from "@/hooks/kanban/useCreateLead";
 import type { RespostaCriacaoDeLead } from "@/hooks/kanban/useCreateLead";
 import type { Stage } from "@/lib/kanban/types";
 import {
-  AVISO_NEGOCIO_ABERTO_EXISTENTE,
-  negocioAbertoNoQuadro,
-  type NegocioAbertoExistente,
+  EXISTING_OPEN_DEAL_NOTICE,
+  openDealOnBoard,
+  type ExistingOpenDeal,
 } from "@/lib/leads/negocio-aberto-duplicado";
 import type { Lead } from "@/lib/types/leads";
 import { createLeadSchema, type CreateLeadInput } from "@/lib/schemas/leads";
-import { camposExigidosNoDestino, validaCamposExigidos } from "@/lib/leads/campos-exigidos";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
+import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
@@ -91,7 +91,7 @@ export function NewLeadDialog({
   const [contact, setContact] = useState<Contact | null>(null);
   const [fieldsOfDeal, setFieldsOfDeal] = useState<Record<string, unknown>>({});
   const [notice, setNotice] = useState<{
-    existente: NegocioAbertoExistente;
+    existente: ExistingOpenDeal;
     valores: FormShape;
     abrir: boolean;
   } | null>(null);
@@ -129,13 +129,13 @@ export function NewLeadDialog({
   const stageId = form.watch("stage_id");
 
   const fieldsRequired = useMemo(
-    () => camposExigidosNoDestino(settings, { stageId, desfecho: null }),
+    () => fieldsRequiredAtDestination(settings, { stageId, desfecho: null }),
     [settings, stageId],
   );
 
   const missingInStage = useMemo(
     () =>
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: fieldsOfDeal },
         settingsDoFunil: settings,
         destino: { stageId, desfecho: null },
@@ -155,7 +155,7 @@ export function NewLeadDialog({
 
   async function askBeforeOfSave(values: FormShape, openLocal: boolean) {
     const idOfContact = contactId ?? contact?.id ?? null;
-    const existing = negocioAbertoNoQuadro(leads ?? [], {
+    const existing = openDealOnBoard(leads ?? [], {
       pipelineId,
       contactId: idOfContact,
     });
@@ -191,7 +191,7 @@ export function NewLeadDialog({
       }
     }
 
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       values.recorrenciaMeses,
       currencyOfValue,
@@ -240,7 +240,7 @@ export function NewLeadDialog({
       const response = await create.mutateAsync(parsed.data as CreateLeadInput);
       const meta = (response as RespostaCriacaoDeLead | null | undefined)?.meta;
       const notices = meta?.avisos ?? [];
-      if (!noticeAlreadyShown && notices.includes(AVISO_NEGOCIO_ABERTO_EXISTENTE)) {
+      if (!noticeAlreadyShown && notices.includes(EXISTING_OPEN_DEAL_NOTICE)) {
         const existingLocal = meta?.negocio_aberto_existente;
         toast.warning(t("This contact already has an open deal in this pipeline."), {
           description: existingLocal ? (

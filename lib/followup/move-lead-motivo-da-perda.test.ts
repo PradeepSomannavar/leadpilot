@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { moveLeadConfigSchema, type FlowGraph, type FlowEdge, type FlowNode } from "./graph-schema";
-import { idsDeEtapaCitados, carregaEtapasCitadas } from "./etapas-citadas";
+import { referencedStageIds, loadReferencedStages } from "./etapas-citadas";
 import { validateFlowForPublish } from "./validate-publish";
-import { decideMotivoDaPerda } from "../leads/motivo-da-perda";
+import { decideLossReason } from "../leads/motivo-da-perda";
 
 const pos = { x: 0, y: 0 };
 const LOSS = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -37,7 +37,7 @@ function database() {
   ]);
 }
 function publish(g: FlowGraph) {
-  const stages = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (database().has(id) ? [[id, database().get(id)!] as const] : [])));
+  const stages = new Map(referencedStageIds(g.nodes).flatMap((id) => (database().has(id) ? [[id, database().get(id)!] as const] : [])));
   return validateFlowForPublish(g, { etapas: stages });
 }
 const codes = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
@@ -96,7 +96,7 @@ describe("publishing loss stages requires reasons", () => {
 
 describe("publishing mirrors the canonical rule", () => {
   it("loss without new/stored reason yields lost_reason_required", () => {
-    const v = decideMotivoDaPerda({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: null, motivoAtual: null });
+    const v = decideLossReason({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: null, motivoAtual: null });
     expect(v.ok).toBe(false);
     if (v.ok) return;
     expect(v.codigo).toBe("lost_reason_required");
@@ -104,7 +104,7 @@ describe("publishing mirrors the canonical rule", () => {
 
   it("loss with reason passes and persists reason in patch", () => {
     expect(
-      decideMotivoDaPerda({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: "no_response", motivoAtual: null }),
+      decideLossReason({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: "no_response", motivoAtual: null }),
     ).toEqual({ ok: true, patch: { lost_reason: "no_response" } });
   });
 });
@@ -124,7 +124,7 @@ describe("carregaEtapasCitadas reads is_lost and pipeline reasons", () => {
         }),
     };
     const customer = { from: (t: string) => ((request.tabela = t), query) } as never;
-    const r = await carregaEtapasCitadas(customer, "org-1", [move(LOSS, "no_response")]);
+    const r = await loadReferencedStages(customer, "org-1", [move(LOSS, "no_response")]);
     expect(request.tabela).toBe("crm_stages");
     expect(request.filtros).toContainEqual(["organization_id", "org-1"]);
     expect(r).toEqual({

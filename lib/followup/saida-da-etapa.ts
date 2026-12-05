@@ -1,4 +1,4 @@
-import { EVENTO_DE_ETAPA } from "./gatilho-etapa";
+import { STAGE_EVENT } from "./gatilho-etapa";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -8,17 +8,17 @@ import type { EnrollmentPatch } from "./engine";
 import type { EnrollmentStatus } from "./node-handlers";
 
 
-export const EVENTO_DE_SAIDA = "cancelled_by_stage_change";
+export const EXIT_EVENT = "cancelled_by_stage_change";
 
 
 export const MOTIVO_DA_SAIDA = "Lead left the follow-up's stage";
 
 
-export const PREFIXO_DO_ATOR_DO_FLUXO = "followup:";
+export const FLOW_ACTOR_PREFIX = "followup:";
 
 
-export function atorDoProprioFluxo(enrollmentId: string): string {
-  return `${PREFIXO_DO_ATOR_DO_FLUXO}${enrollmentId}`;
+export function actorFromSameFlow(enrollmentId: string): string {
+  return `${FLOW_ACTOR_PREFIX}${enrollmentId}`;
 }
 
 
@@ -31,14 +31,14 @@ export interface PointerDaSaida {
 }
 
 
-export interface InscricaoAlcancavel {
+export interface ReachableEnrollment {
   id: string;
   pointer_id: string;
   status: EnrollmentStatus;
   current_node_id: string;
 }
 
-export interface SaidaDaEtapaDb {
+export interface StageExitDb {
 
   carregaPointersDaEtapa(orgId: string, stageId: string): Promise<PointerDaSaida[]>;
 
@@ -48,7 +48,7 @@ export interface SaidaDaEtapaDb {
     orgId: string,
     contactId: string,
     pointerIds: readonly string[],
-  ): Promise<InscricaoAlcancavel[]>;
+  ): Promise<ReachableEnrollment[]>;
   /** `inserted:false` = a chave idempotente já existia (re-drain): não reaplicar. */
   insereEventoDoEnrollment(event: {
     organization_id: string;
@@ -62,7 +62,7 @@ export interface SaidaDaEtapaDb {
   cancelaInscricao(id: string, orgId: string, patch: EnrollmentPatch): Promise<boolean>;
 }
 
-export interface SaidaDaEtapaSummary {
+export interface StageExitSummary {
 
   matched: boolean;
   pointers_armados: number;
@@ -75,8 +75,8 @@ export interface SaidaDaEtapaSummary {
   proprio_ator: number;
 }
 
-export interface SaidaDaEtapaDeps {
-  db: SaidaDaEtapaDb;
+export interface StageExitDeps {
+  db: StageExitDb;
   clock: () => Date;
 }
 
@@ -84,7 +84,7 @@ function textOrNullValue(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-function empty(): SaidaDaEtapaSummary {
+function empty(): StageExitSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -108,12 +108,12 @@ function patchOfCancellation(clock: () => Date): EnrollmentPatch {
 }
 
 
-export async function aplicaSaidaDaEtapa(
-  deps: SaidaDaEtapaDeps,
+export async function applyStageExit(
+  deps: StageExitDeps,
   row: EventRow,
-): Promise<SaidaDaEtapaSummary> {
+): Promise<StageExitSummary> {
   const summary = empty();
-  if (row.event_type !== EVENTO_DE_ETAPA) return summary;
+  if (row.event_type !== STAGE_EVENT) return summary;
 
   const stageOfOrigin = textOrNullValue(row.payload.from_stage_id);
   const stageOfDestination = textOrNullValue(row.payload.to_stage_id);
@@ -154,7 +154,7 @@ export async function aplicaSaidaDaEtapa(
   for (const enrollment of enrollments) {
 
 
-    if (authorOfEvent !== null && authorOfEvent === atorDoProprioFluxo(enrollment.id)) {
+    if (authorOfEvent !== null && authorOfEvent === actorFromSameFlow(enrollment.id)) {
       summary.proprio_ator += 1;
       continue;
     }
@@ -167,7 +167,7 @@ export async function aplicaSaidaDaEtapa(
       organization_id: row.organization_id,
       enrollment_id: enrollment.id,
       node_id: enrollment.current_node_id,
-      event_type: EVENTO_DE_SAIDA,
+      event_type: EXIT_EVENT,
       payload: {
         lead_id: dealId,
         from_stage_id: stageOfOrigin,
@@ -190,7 +190,7 @@ export async function aplicaSaidaDaEtapa(
 
 // Adapter de produção — `SaidaDaEtapaDb` sobre o client service-role real.
 
-export function createSupabaseSaidaDaEtapaDb(admin: SupabaseClient): SaidaDaEtapaDb {
+export function createSupabaseStageExitDb(admin: SupabaseClient): StageExitDb {
   return {
     async carregaPointersDaEtapa(orgId, stageId) {
       const { data, error } = await admin

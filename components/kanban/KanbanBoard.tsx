@@ -14,17 +14,17 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 import { useReactivations } from "@/hooks/leads/useReactivations";
 import { midpoint } from "@/lib/kanban/fractional-indexing";
-import { ordenarEtapasDoFunil } from "@/lib/kanban/ordem-das-etapas";
-import { posicaoNoFimDaEtapa, proximoNaEtapaInteira } from "@/lib/kanban/vizinho-na-etapa";
-import { compararNaEtapa, posicaoNoTopoDaEtapa } from "@/lib/kanban/entrada-na-etapa";
-import { decideMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
+import { sortPipelineStages } from "@/lib/kanban/ordem-das-etapas";
+import { stageEndPosition, nextInEntireStage } from "@/lib/kanban/vizinho-na-etapa";
+import { compareInStage, stageTopPosition } from "@/lib/kanban/entrada-na-etapa";
+import { decideLossReason } from "@/lib/leads/motivo-da-perda";
 import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import { StageColumn } from "./StageColumn";
 import { LeadDossier } from "./LeadDossier";
 import { RetomarComoNovoNegocioDialog } from "./RetomarComoNovoNegocioDialog";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
-import { camposPorEscopo, camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { fieldsByScope, pipelineFields } from "@/lib/leads/campos-do-funil";
 
 interface KanbanBoardProps {
   pipelineId: string;
@@ -50,7 +50,7 @@ function groupLeadsByStage(stages: Stage[], leads: Lead[]): Map<string, Lead[]> 
     if (bucket) bucket.push(lead);
   }
   for (const list of map.values()) {
-    list.sort(compararNaEtapa);
+    list.sort(compareInStage);
   }
   return map;
 }
@@ -142,7 +142,7 @@ export function KanbanBoard({
     : queryResult.data;
 
   const stagesOfBoard = useMemo(
-    () => ordenarEtapasDoFunil(data?.stages ?? []).filter((e) => !e.is_archived),
+    () => sortPipelineStages(data?.stages ?? []).filter((e) => !e.is_archived),
     [data?.stages],
   );
   const isLoading = useExternal ? false : queryResult.isLoading;
@@ -184,7 +184,7 @@ export function KanbanBoard({
       const lead = data?.leads.find((l) => l.id === args.leadId);
       const reasonCurrent =
         lead && (lead.status === "lost" || lead.stage_id === args.stageId) ? lead.lost_reason : null;
-      if (!decideMotivoDaPerda({ etapaDeDestino: stageLocal, motivoAtual: reasonCurrent }).ok) {
+      if (!decideLossReason({ etapaDeDestino: stageLocal, motivoAtual: reasonCurrent }).ok) {
         setLossPending(args);
         return;
       }
@@ -201,7 +201,7 @@ export function KanbanBoard({
         leadId: lead.id,
         stageId,
         positionInStage:
-          stageId === lead.stage_id ? posicaoNoFimDaEtapa(stageLocal2, lead.id) : posicaoNoTopoDaEtapa(stageLocal2, lead.id),
+          stageId === lead.stage_id ? stageEndPosition(stageLocal2, lead.id) : stageTopPosition(stageLocal2, lead.id),
         expectedUpdatedAt: lead.updated_at,
       });
     },
@@ -234,7 +234,7 @@ export function KanbanBoard({
         qc
           .getQueryData<BoardData>(chaveDoQuadro(pipelineId))
           ?.leads.filter((l) => l.stage_id === destStageId) ?? null;
-      const after = proximoNaEtapaInteira(
+      const after = nextInEntireStage(
         before ?? null,
         destList[destination.index] ?? null,
         stageWhole,
@@ -327,14 +327,14 @@ export function KanbanBoard({
           lead={leadOfDossier}
           pipelineId={pipelineId}
           expandirHref={hrefOfDeal?.(leadOfDossier.id)}
-          fieldDefs={camposPorEscopo(camposDoFunil(data.pipeline.settings ?? null), "negocio")}
+          fieldDefs={fieldsByScope(pipelineFields(data.pipeline.settings ?? null), "negocio")}
           stageName={
             stagesOfBoard.find((s) => s.id === leadOfDossier.stage_id)?.name ?? "—"
           }
           ownerNames={ownerNames}
           etapas={stagesOfBoard}
           onMudarEtapa={(stageId) => onMoveByList(leadOfDossier, stageId)}
-          atalhos={atalhosDoFunil(data.pipeline.settings ?? null)}
+          atalhos={pipelineShortcuts(data.pipeline.settings ?? null)}
         />
       )}
 

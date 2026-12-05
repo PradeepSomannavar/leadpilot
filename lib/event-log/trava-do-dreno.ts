@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 
 const KEY_FROM_PASS = "event-log:drain";
 
-export interface TravaDaPassada {
+export interface DrainPassLock {
 
   pega: boolean;
 
@@ -18,7 +18,7 @@ export interface TravaDaPassada {
 }
 
 
-export interface ResumoPulado {
+export interface SkippedSummary {
   ok: true;
   pulado: "outro_dreno";
 }
@@ -33,7 +33,7 @@ export function poolDoDreno(): pg.Pool | null {
 }
 
 
-export async function pegarTravaDoDreno(pool: pg.Pool | null): Promise<TravaDaPassada> {
+export async function acquireDrainLock(pool: pg.Pool | null): Promise<DrainPassLock> {
   if (!pool) return { pega: false, motivo: "sem_conexao", liberar: async () => {} };
 
   let customer: pg.PoolClient;
@@ -85,16 +85,16 @@ export async function pegarTravaDoDreno(pool: pg.Pool | null): Promise<TravaDaPa
 }
 
 
-export async function drenarSozinho(
+export async function drainExclusively(
   admin: Parameters<typeof drainEventLog>[0],
   opts: {
     limit?: number;
     varrerPresos?: boolean;
     pool?: pg.Pool | null;
   } = {},
-): Promise<DrainSummary | ResumoPulado> {
+): Promise<DrainSummary | SkippedSummary> {
   const pool = opts.pool === undefined ? poolDoDreno() : opts.pool;
-  const lock = await pegarTravaDoDreno(pool);
+  const lock = await acquireDrainLock(pool);
 
   if (!lock.pega && lock.motivo === "outro_dreno") {
     logger.info("[event-log.drain] outra passada está drenando — esta não toca a fila");

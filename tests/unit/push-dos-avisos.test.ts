@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarPushDaEtapaAQuemVeONegocio, enviarPushDaOrg } from "@/lib/notifications/web_push";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { dispatchEvent, registerHandler, type EventRow } from "@/lib/event-log/dispatcher";
-import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
+import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -275,7 +275,7 @@ describe("Central notice → cell phone", () => {
     vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i11", kind: "other", ref_kind: "lead", ref_id: "l1",
-        title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"), para_user_id: "u-dono",
+        title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"), para_user_id: "u-dono",
       },
       organizations: { locale: "pt-BR" },
       crm_leads: { pipeline_id: "p1", value_cents: 125000, currency: "BRL" },
@@ -284,7 +284,7 @@ describe("Central notice → cell phone", () => {
     expect(enviarPushDaEtapaAQuemVeONegocio).not.toHaveBeenCalled();
     const [, payload, to] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
     expect(to).toEqual({ papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: "u-dono" });
-    expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "en"));
+    expect(payload.title).toBe(stageNoticeTitle("Pago", "en"));
     expect(JSON.stringify(payload)).not.toContain("R$");
   });
 

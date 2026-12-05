@@ -18,7 +18,7 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent, type IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
 import { verdictDestination, trustedRouterVerdict } from "@/lib/agent-engine/agent/resolve-turn-agent";
 import { consultJevInRouter, recordJevRouter } from "@/lib/ai/decisao/roteador";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
   const cap = await tokenWriteLimit(authz, "ai_routers_test", requestId);

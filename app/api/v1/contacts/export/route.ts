@@ -16,7 +16,7 @@ import {
   type ContactForExport,
   type ExportFormat,
 } from "@/lib/contacts/exportar";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { contactListQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import type { Contact } from "@/lib/types/contacts";
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     resource: "contacts",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const url = new URL(req.url);
   // Return 422 for an unknown format, as in conversation export: refusing a

@@ -15,7 +15,7 @@ import {
 } from "@/lib/auth/requirePlatformAdmin";
 import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/cobranca/dono";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const bodySchema = z.strictObject({ ate: z.string().datetime({ offset: true }) });
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 

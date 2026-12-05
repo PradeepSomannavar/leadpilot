@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({ modulo: true }));
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => state.modulo),
+  isModuleEnabled: vi.fn(async () => state.modulo),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));

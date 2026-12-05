@@ -12,7 +12,7 @@ import { fail, ok, noContent } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { snapshotDeMidiasSchema, updateTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { grupoDaOrganizacao } from "@/lib/templates/grupo-da-resposta";
 import { apagarMidiasDoTemplate } from "@/lib/templates/midias-no-bucket";
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -151,7 +151,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 

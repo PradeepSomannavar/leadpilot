@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildModel, platformKey } from "@/lib/ai/runtime/agent";
 import { loadCredential } from "@/lib/ai/credentials";
-import { slugDeNome } from "@/lib/leads/stage-editing";
+import { slugFromName } from "@/lib/leads/stage-editing";
 import {
   etapasParaGravar,
   normalizarProposta,
@@ -195,7 +195,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     .select("slug")
     .eq("organization_id", ctx.orgId)
     .neq("id", current.pipelineId);
-  const slug = slugDeNome(
+  const slug = slugFromName(
     proposal.nome,
     (others ?? []).map((p) => String(p.slug ?? "")),
     "funil",
@@ -206,7 +206,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     p_pipeline_id: current.pipelineId,
     p_nome: proposal.nome,
     p_slug: slug,
-    p_etapas: etapasParaGravar(proposal, slugDeNome).map((e) => ({
+    p_etapas: etapasParaGravar(proposal, slugFromName).map((e) => ({
       nome: e.nome,
       slug: e.slug,
       position: e.position,

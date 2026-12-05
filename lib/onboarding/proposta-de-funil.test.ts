@@ -8,8 +8,8 @@ import {
   type PropostaDeFunil,
 } from "@/lib/onboarding/proposta-de-funil";
 import { PACOTES, PACOTE_PADRAO } from "@/lib/onboarding/pacotes-de-funil";
-import { PASSOS_QUE_PRECISAM_DE_ETAPA, coberturaDoFunil } from "@/lib/leads/agent-mapping";
-import { slugDeNome } from "@/lib/leads/stage-editing";
+import { STEPS_REQUIRING_STAGE, pipelineCoverage } from "@/lib/leads/agent-mapping";
+import { slugFromName } from "@/lib/leads/stage-editing";
 
 const OK: PropostaDeFunil = {
   nome: "Appointments",
@@ -35,7 +35,7 @@ describe("the quadros prontos", () => {
 
 
     for (const p of PACOTES) {
-      const coverage = coberturaDoFunil(
+      const coverage = pipelineCoverage(
         p.proposta.etapas.map((e, i) => ({
           id: String(i),
           name: e.nome,
@@ -45,7 +45,7 @@ describe("the quadros prontos", () => {
         })),
       );
       expect(coverage.faltando, p.id).toEqual([]);
-      expect(coverage.traduzidos, p.id).toBe(PASSOS_QUE_PRECISAM_DE_ETAPA.length);
+      expect(coverage.traduzidos, p.id).toBe(STEPS_REQUIRING_STAGE.length);
     }
   });
 
@@ -184,7 +184,7 @@ describe("validar", () => {
 });
 
 describe("virar rows of the database", () => {
-  const rows = etapasParaGravar(OK, slugDeNome);
+  const rows = etapasParaGravar(OK, slugFromName);
 
   it("ganho and perda saem of the passo, NEVER of the field próprio", () => {
 
@@ -212,7 +212,7 @@ describe("virar rows of the database", () => {
           { nome: "Proposta?", passo: "contacted" },
         ],
       },
-      slugDeNome,
+      slugFromName,
     );
     expect(new Set(l.map((x) => x.slug)).size).toBe(2);
   });

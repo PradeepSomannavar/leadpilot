@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ const querySchema = z.object({ agent_id: z.string().uuid().optional() });
 export async function GET(req: Request): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_operator_metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(

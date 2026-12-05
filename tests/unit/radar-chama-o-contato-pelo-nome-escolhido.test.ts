@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
+import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 
 vi.mock("@/lib/agenda/protecao-followup", () => ({
   calendarProtectionSupabase: async () => new Map(),
@@ -66,20 +66,20 @@ const KAIO = { id: "c1", name: "Kaio Gomes", display_name: "🌸 Kaio" };
 
 describe("the risk radar calls the contact by the chosen name", () => {
   it("in the cold lead pool, the name on the listing beats the name on the WhatsApp profile", async () => {
-    const radar = await carregaRadarDeRisco(database(KAIO), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(KAIO), { organizationId: ORG, now: NOW });
     expect(radar.items.map((l) => l.contact_name)).toEqual(["Kaio Gomes"]);
   });
 
   it("in 'no next step', the name of the record beats that of the WhatsApp profile", async () => {
 
 
-    const radar = await carregaRadarDeRisco(database(KAIO), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(KAIO), { organizationId: ORG, now: NOW });
     expect(radar.sem_proximo_passo.map((d) => d.contact_name)).toEqual(["Kaio Gomes"]);
   });
 
   it("technical identifier does not become a person's name in either of the two readings", async () => {
     const residuo = { id: "c2", name: null, display_name: "Contato 543134@lid" };
-    const radar = await carregaRadarDeRisco(database(residuo), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(residuo), { organizationId: ORG, now: NOW });
     expect(radar.items.map((l) => l.contact_name)).toEqual([null]);
     expect(radar.sem_proximo_passo.map((d) => d.contact_name)).toEqual([null]);
   });
@@ -88,7 +88,7 @@ describe("the risk radar calls the contact by the chosen name", () => {
 
 
     const onlyPerfil = { id: "c3", name: null, display_name: "Kaio" };
-    const radar = await carregaRadarDeRisco(database(onlyPerfil), { organizationId: ORG, now: NOW });
+    const radar = await loadRiskRadar(database(onlyPerfil), { organizationId: ORG, now: NOW });
     expect(radar.items.map((l) => l.contact_name)).toEqual(["Kaio"]);
     expect(radar.sem_proximo_passo.map((d) => d.contact_name)).toEqual(["Kaio"]);
   });

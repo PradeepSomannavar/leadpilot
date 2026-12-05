@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { camposAlterados } from "@/lib/leads/campos-alterados";
+import { changedFields } from "@/lib/leads/campos-alterados";
 
 const BEFORE = {
   id: "abc",
@@ -24,7 +24,7 @@ describe("camposAlterados", () => {
       expected_close_date: BEFORE.expected_close_date,
       tags: ["recompra", "vip"],
     };
-    expect(camposAlterados(patch, BEFORE)).toEqual(["description"]);
+    expect(changedFields(patch, BEFORE)).toEqual(["description"]);
   });
 
   it("saving without changing anything is not an event — empty list", () => {
@@ -34,38 +34,38 @@ describe("camposAlterados", () => {
       description: BEFORE.description,
       tags: [...BEFORE.tags],
     };
-    expect(camposAlterados(patch, BEFORE)).toEqual([]);
+    expect(changedFields(patch, BEFORE)).toEqual([]);
   });
 
   it("derived field is never 'what the person changed'", () => {
 
 
     const patch = { updated_at: "novo", assigned_at: "novo", owner_kind: "user" };
-    expect(camposAlterados(patch, BEFORE)).toEqual([]);
+    expect(changedFields(patch, BEFORE)).toEqual([]);
   });
 
   it("empty and null are the same state — they do not mark change", () => {
 
 
-    expect(camposAlterados({ owner_user_id: "" }, BEFORE)).toEqual([]);
-    expect(camposAlterados({ description: null }, { description: undefined })).toEqual([]);
+    expect(changedFields({ owner_user_id: "" }, BEFORE)).toEqual([]);
+    expect(changedFields({ description: null }, { description: undefined })).toEqual([]);
   });
 
   it("tags: adding is a change, reordering is not", () => {
-    expect(camposAlterados({ tags: ["vip", "recompra", "novo"] }, BEFORE)).toEqual(["tags"]);
-    expect(camposAlterados({ tags: ["recompra", "vip"] }, BEFORE)).toEqual([]);
+    expect(changedFields({ tags: ["vip", "recompra", "novo"] }, BEFORE)).toEqual(["tags"]);
+    expect(changedFields({ tags: ["recompra", "vip"] }, BEFORE)).toEqual([]);
   });
 
   it("NEW field in the patch, absent in the previous one, counts as a change", () => {
 
 
-    expect(camposAlterados({ custom_fields: { plano: "premium" } }, BEFORE)).toEqual([
+    expect(changedFields({ custom_fields: { plano: "premium" } }, BEFORE)).toEqual([
       "custom_fields",
     ]);
   });
 
   it("number does not become a string by accident", () => {
-    expect(camposAlterados({ value_cents: 45000 }, BEFORE)).toEqual([]);
-    expect(camposAlterados({ value_cents: 45001 }, BEFORE)).toEqual(["value_cents"]);
+    expect(changedFields({ value_cents: 45000 }, BEFORE)).toEqual([]);
+    expect(changedFields({ value_cents: 45001 }, BEFORE)).toEqual(["value_cents"]);
   });
 });

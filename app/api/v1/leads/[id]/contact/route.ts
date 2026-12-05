@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { contactCreateSchemaDoPais, validateRequest, type ContactCreate } from "@/lib/schemas";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -31,7 +31,7 @@ export async function POST(
   const activeOrg = authz.org;
     // The data subject's document is validated using the organization's COUNTRY rule (issue
   // #1033):
-  const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  const perfil = await organizationProfile(supabase, activeOrg.orgId);
 
   let input;
   try {

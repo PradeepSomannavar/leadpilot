@@ -11,10 +11,10 @@ import { readAppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
-import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
-import { criarDepsDeGrupos } from "@/lib/grupos/servico";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { mask } from "@/lib/escalacao/aviso-ao-suporte";
+import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
+import { createGroupDeps } from "@/lib/grupos/servico";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -126,7 +126,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -154,7 +154,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     const connection = requestData.usa_numero_do_aviso_de_caso
       ? (before.aviso_de_caso?.channel_session_id ?? null)
       : (requestData.channel_session_id ?? null);
-    const verification = await verifyConnectionGroup(criarDepsDeGrupos(createAdminClient()), {
+    const verification = await verifyConnectionGroup(createGroupDeps(createAdminClient()), {
       organizationId: authz.org.orgId,
       channelSessionId: connection,
       grupo: requestData.grupo,
@@ -199,7 +199,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
   }
 
-  limparCacheDoNumeroInterno();
+  clearInternalNumberCache();
   const result = (data ?? {}) as { trocou_numero?: boolean; antes_ligado?: boolean };
 
   // The pre-appointment reminder is a second setting (9326), applied after the
@@ -230,7 +230,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceId: authz.org.orgId,
     metadata: {
       usa_numero_do_aviso_de_caso: requestData.usa_numero_do_aviso_de_caso,
-      destino_mascarado: requestData.usa_numero_do_aviso_de_caso || !requestData.telefone ? null : mascara(requestData.telefone),
+      destino_mascarado: requestData.usa_numero_do_aviso_de_caso || !requestData.telefone ? null : mask(requestData.telefone),
       canal: requestData.usa_numero_do_aviso_de_caso ? null : (requestData.channel_session_id ?? null),
       trocou_numero: Boolean(result.trocou_numero),
       antes_ligado: Boolean(result.antes_ligado),

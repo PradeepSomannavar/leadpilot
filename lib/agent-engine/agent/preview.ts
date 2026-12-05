@@ -1,4 +1,4 @@
-import { comercialExigeHumano } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
 /** Preview is an execution policy of the real turn, never a simulated queue job. */
 import type pg from 'pg';
 import { hasOpenCaseForContact, openHumanCaseInputSchema } from './human-cases';
@@ -206,7 +206,7 @@ export async function previewGateContext(
     internalVocabularyEnforced: true,
 
     clinicalClaimEnforced: isLayerEnabled((await readOrganizationLayers(db, org)).afirmacao_clinica, false),
-    commercialRestrictionEnforced: await comercialExigeHumano(db, org),
+    commercialRestrictionEnforced: await commercialRequiresHuman(db, org),
   };
 }
 export const SCENARIO_READS = new Set([

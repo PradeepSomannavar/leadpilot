@@ -5,7 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { normalizarUtm } from "@/lib/leads/origem-do-site";
+import { normalizeUtm } from "@/lib/leads/origem-do-site";
 import { criarClickRef } from "@/lib/plataformas-de-anuncio/captura-de-clique";
 import { lerConfigDaLanding } from "@/lib/plataformas-de-anuncio/landing-config";
 import {
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   const parameters = new URL(req.url).searchParams;
   // SAME normalization as `[dk1:]`: fixed list of keys and a cap per value.
-  const utm = normalizarUtm(Object.fromEntries(parameters.entries()));
+  const utm = normalizeUtm(Object.fromEntries(parameters.entries()));
 
   const admin = createAdminClient();
 

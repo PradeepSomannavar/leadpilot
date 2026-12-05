@@ -1,33 +1,33 @@
 import { audit } from "@/lib/audit";
 import { disabledChannelIds } from "@/lib/channels/desativado";
-import { encerraDemanda } from "@/lib/leads/encerramento";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import type { AtribuicaoDeAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
+import { closeRequest } from "@/lib/leads/encerramento";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import type { AdAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import type { CanonicalLostReason } from "@/lib/schemas/leads";
 import {
-  ehAPrimeiraMensagemDoContato,
-  estamparOrigemDaPagina,
-  extrairOrigemDaPagina,
+  isFirstContactMessage,
+  stampPageSource,
+  extractPageSource,
 } from "@/lib/leads/origem-do-site";
 import { logger } from "@/lib/logger";
 import { PADRAO_DO_REF } from "@/lib/plataformas-de-anuncio/captura-de-clique";
 import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
-import { casarOrigemPorHorario } from "@/lib/leads/origem-por-horario";
+import { matchSourceByTime } from "@/lib/leads/origem-por-horario";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 import { classificarSemInteresse } from "@/lib/opt-out/sem-interesse";
-import { registrarSemInteresse } from "@/lib/lgpd/registrar-sem-interesse";
-import { campanhaDeProspeccaoDaConversa } from "@/lib/lgpd/sem-interesse";
+import { recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
+import { conversationProspectingCampaign } from "@/lib/lgpd/sem-interesse";
 import {
   criarTarefaDeRetomada,
   dentroDaJanelaDaProspeccao,
   lerJanelaDaProspeccao,
 } from "@/lib/prospecting/resposta-da-prospeccao";
-import { portaDaAplicacao } from "@/lib/db";
-import { encerrarFollowupsDaProspeccao } from "@/lib/followup/encerrar-pela-recusa";
-import { ehContatoDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
-import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
+import { applicationPort } from "@/lib/db";
+import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
+import { isInternalNumberContact } from "@/lib/escalacao/numero-interno-de-aviso";
+import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { matchCampaign, readCampaigns } from "@/lib/ai/elegibilidade/campanha";
@@ -60,7 +60,7 @@ export async function applyPostInboundEffects(
   admin: Admin,
   entry: MessageInbound,
 ): Promise<void> {
-  if (await ehContatoDoNumeroInterno(admin, entry.organizationId, entry.contactId)) {
+  if (await isInternalNumberContact(admin, entry.organizationId, entry.contactId)) {
     logger.info("[pos-entrada] efeitos pulados: mensagem do número interno de avisos", {
       organizationId: entry.organizationId,
       origem: entry.origem,
@@ -123,7 +123,7 @@ export async function applyPostInboundEffects(
   };
   await acelerarFollowupDoInbound(admin, signal);
   await requestDispatchOfAgent(admin, entry);
-  await drenarEventosDoInbound(admin, signal);
+  await drainInboundEvents(admin, signal);
 }
 
 async function releaseOnClosureAfterOfNote(
@@ -266,7 +266,7 @@ export async function applyRecoveryEffects(
   entryLocal4: RecoveryInbound,
 ): Promise<void> {
   try {
-    if (await ehContatoDoNumeroInterno(admin as unknown as SupabaseClient, entryLocal4.organizationId, entryLocal4.contactId)) {
+    if (await isInternalNumberContact(admin as unknown as SupabaseClient, entryLocal4.organizationId, entryLocal4.contactId)) {
       return;
     }
     const deactivatedItems = await disabledChannelIds(admin as unknown as SupabaseClient, entryLocal4.organizationId);
@@ -477,7 +477,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
       return;
     }
     const conversationLocal = data as { metadata?: unknown; assigned_to_user_id?: string | null } | null;
-    const campaignId = campanhaDeProspeccaoDaConversa(conversationLocal?.metadata);
+    const campaignId = conversationProspectingCampaign(conversationLocal?.metadata);
     if (!campaignId) return;
 
     const window = await lerJanelaDaProspeccao(
@@ -502,7 +502,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
     }
 
     if (response === "adiamento") {
-      const task = await criarTarefaDeRetomada(portaDaAplicacao(), {
+      const task = await criarTarefaDeRetomada(applicationPort(), {
         organizationId: entryLocal8.organizationId,
         contactId: entryLocal8.contactId,
         texto: entryLocal8.texto ?? "",
@@ -510,7 +510,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
         atendenteDaConversa: conversationLocal?.assigned_to_user_id ?? null,
         requestId: entryLocal8.requestId ?? `adiamento:${entryLocal8.conversationId}`,
       });
-      const closedFollowups = await encerrarFollowupsDaProspeccao(admin as unknown as SupabaseClient, {
+      const closedFollowups = await closeProspectingFollowups(admin as unknown as SupabaseClient, {
         organizationId: entryLocal8.organizationId,
         contactId: entryLocal8.contactId,
         conversationId: entryLocal8.conversationId,
@@ -527,7 +527,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
       return;
     }
 
-    const r = await registrarSemInteresse(admin as unknown as SupabaseClient, {
+    const r = await recordNotInterested(admin as unknown as SupabaseClient, {
       organizationId: entryLocal8.organizationId,
       contactId: entryLocal8.contactId,
       origem: "conversa_de_prospeccao",
@@ -561,7 +561,7 @@ type RequestOfOutput = Pick<MessageInbound, "organizationId" | "contactId" | "te
 
 export async function applyPendingOptOut(admin: Admin, requestLocal: RequestOfOutput): Promise<void> {
   if (!ehPedidoDeOptOut(requestLocal.texto)) return;
-  if (await ehContatoDoNumeroInterno(admin, requestLocal.organizationId, requestLocal.contactId)) return;
+  if (await isInternalNumberContact(admin, requestLocal.organizationId, requestLocal.contactId)) return;
   const { data, error } = await admin
     .from("contacts")
     .select("is_blocked")
@@ -643,7 +643,7 @@ async function closeDealsOpenItemsOfWhoRequestedStop(
     }
     for (const lead of (data ?? []) as Array<{ id: string }>) {
       try {
-        await encerraDemanda(
+        await closeRequest(
           admin,
           {
             organization_id: entryLocal10.organizationId,
@@ -747,12 +747,12 @@ async function closeRequestsOpenOfWhoRequestedStop(
 async function abrirDemanda(
   admin: Admin,
   entryLocal12: MessageInbound,
-  assignmentOfMessageLocal?: AtribuicaoDeAnuncio | void,
+  assignmentOfMessageLocal?: AdAttribution | void,
 ): Promise<void> {
   // Sem ID retornado pelo INSERT, ainda tentamos abrir a demanda pelo caminho
   // legado. A prova CTWA exige um ID persistido e não nasce desta alternativa.
   try {
-    const birth = await garantirLeadDaConversa(admin, {
+    const birth = await ensureConversationLead(admin, {
       organizationId: entryLocal12.organizationId,
       contactId: entryLocal12.contactId,
       conversationId: entryLocal12.conversationId,
@@ -826,7 +826,7 @@ async function requestDispatchOfAgent(admin: Admin, entryLocal13: MessageInbound
 async function storeSourceOfPage(
   admin: Admin,
   entryLocal14: MessageInbound,
-): Promise<AtribuicaoDeAnuncio | void> {
+): Promise<AdAttribution | void> {
   if ((!entryLocal14.canal || entryLocal14.canal === "whatsapp") && PADRAO_DO_REF.test(entryLocal14.texto ?? "")) {
     try {
       const assignment = await extrairEEstamparAtribuicaoGoogle(
@@ -840,16 +840,16 @@ async function storeSourceOfPage(
       });
     }
   }
-  const found = extrairOrigemDaPagina(entryLocal14.texto);
+  const found = extractPageSource(entryLocal14.texto);
   const ref = found ? null : (PADRAO_DO_REF.exec(entryLocal14.texto ?? "")?.[1] ?? null);
   if (!found && !ref) {
-    await casarOrigemPorHorario(admin, entryLocal14);
+    await matchSourceByTime(admin, entryLocal14);
     return;
   }
 
   try {
     if (
-      !(await ehAPrimeiraMensagemDoContato(
+      !(await isFirstContactMessage(
         admin,
         entryLocal14.organizationId,
         entryLocal14.contactId,
@@ -877,7 +877,7 @@ async function storeSourceOfPage(
 
     const sourceLocal = { utm, capturadaEm: new Date().toISOString() };
 
-    const saved = await estamparOrigemDaPagina(admin, entryLocal14.organizationId, entryLocal14.contactId, sourceLocal);
+    const saved = await stampPageSource(admin, entryLocal14.organizationId, entryLocal14.contactId, sourceLocal);
     if (!saved) {
       logger.warn("pos-entrada: origem da página NÃO gravada (a mensagem entra assim mesmo)", {
         contactId: entryLocal14.contactId,

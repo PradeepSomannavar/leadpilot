@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FlowGraph } from "./graph-schema";
 
 
-export async function rascunhoDoFluxo(
+export async function flowDraft(
   supabase: SupabaseClient,
   pointer: {
     organization_id?: string;

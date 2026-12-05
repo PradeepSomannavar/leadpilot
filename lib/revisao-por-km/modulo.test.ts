@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { esquecerMemoDosModulos } from "@/lib/instalacao/modulos";
+import { clearModulesMemo } from "@/lib/instalacao/modulos";
 import { revisaoPorKmLigada, revisaoPorKmLigadaComMemo } from "@/lib/revisao-por-km/modulo";
 
 type Response = { data: unknown; error: { code: string; message: string } | null };
@@ -41,10 +41,10 @@ function customerWith(platformConfig: Response | (() => never)) {
 }
 
 beforeEach(() => {
-  esquecerMemoDosModulos();
+  clearModulesMemo();
   vi.mocked(createAdminClient).mockReset();
 });
-afterEach(() => esquecerMemoDosModulos());
+afterEach(() => clearModulesMemo());
 
 describe("Mileage review — only ligado enables", () => {
   it("Missing platform_config row means factory-default disabled", async () => {

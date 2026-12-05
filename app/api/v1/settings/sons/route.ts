@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import {
   BUCKET_DOS_SONS,
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "settings_sons" });
   if (!authz.ok) return authz.response;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   // The `arquivo.size` check below remains authoritative. The allowance covers
@@ -166,7 +166,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "settings_sons" });
   if (!authz.ok) return authz.response;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const soundType = new URL(req.url).searchParams.get("tipo");

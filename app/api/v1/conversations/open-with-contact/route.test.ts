@@ -6,7 +6,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 
 import { POST } from "./route";
 
@@ -81,7 +81,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({ registrarTrocaDeComando: vi.fn(async () => undefined) }));
+vi.mock("@/lib/inbox/atividade-de-comando", () => ({ recordControlChange: vi.fn(async () => undefined) }));
 vi.mock("@/lib/messaging/open-shared-contact-conversation", () => ({
   openSharedContactConversation: vi.fn(),
 }));
@@ -108,7 +108,7 @@ describe("#3479 — opening the conversation claims the conversation with NO own
     expect(rpcs[0]?.params).not.toHaveProperty("p_expected_assignee");
     expect(rpcs[1]?.nome).toBe("emit_event");
     expect(audit).toHaveBeenCalledOnce();
-    expect(registrarTrocaDeComando).toHaveBeenCalledOnce();
+    expect(recordControlChange).toHaveBeenCalledOnce();
     // #4019 + #3216: "Start conversation" only fills a card with NO owner. Whoever
     // decides is the database, through the `claim` reason — the request carries no 8th argument.
     expect(rpcs[0]?.params).not.toHaveProperty("p_negocio_so_sem_dono");

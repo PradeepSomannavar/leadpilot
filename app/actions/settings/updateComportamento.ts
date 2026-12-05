@@ -7,10 +7,10 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import {
-  carregarComportamentoDaInstalacao,
-  gravarComportamentoDaInstalacao,
+  loadInstallationBehavior,
+  saveInstallationBehavior,
 } from "@/lib/instalacao/comportamento-servidor";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateComportamentoResult = { ok: true } | { ok: false; error: string };
 
@@ -37,9 +37,9 @@ export async function updateComportamento(
 
   // Include the PREVIOUS value in the audit trail. Without it, the entry answers
   // "who changed it" but not "what changed", and identical consecutive saves become …
-  const previous = await carregarComportamentoDaInstalacao();
+  const previous = await loadInstallationBehavior();
 
-  if (!(await gravarComportamentoDaInstalacao(parsed.data, user.id))) {
+  if (!(await saveInstallationBehavior(parsed.data, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 
@@ -50,7 +50,7 @@ export async function updateComportamento(
     resourceType: "platform_settings",
     metadata: { de: previous, para: parsed.data },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

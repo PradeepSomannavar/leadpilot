@@ -1,8 +1,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
-import type { AtribuicaoDeAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import type { AdAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { PADRAO_DO_REF } from "../captura-de-clique";
 import { casarClickRef } from "./captura-de-clique";
 
@@ -15,7 +15,7 @@ export async function extrairEEstamparAtribuicaoGoogle(
   organizationId: string,
   contactId: string,
   text: string | null,
-): Promise<AtribuicaoDeAnuncio | null> {
+): Promise<AdAttribution | null> {
   if (!text) return null;
   const found = DEFAULT_OF_TOKEN.exec(text);
   if (!found) return null;
@@ -28,7 +28,7 @@ export async function extrairEEstamparAtribuicaoGoogle(
   if (!matched) return null;
 
   const { queryRaw, ...identifiers } = matched;
-  const assignment: AtribuicaoDeAnuncio = {
+  const assignment: AdAttribution = {
     plataforma: "google_ads",
     sourceId: matched.gclid ?? matched.gbraid ?? matched.wbraid ?? null,
 
@@ -40,7 +40,7 @@ export async function extrairEEstamparAtribuicaoGoogle(
     metadadosDaCampanha: queryRaw ?? {},
     bruto: { token, click_identifiers: identifiers },
   };
-  await estamparAtribuicaoDoContato(admin, organizationId, contactId, assignment);
+  await stampContactAttribution(admin, organizationId, contactId, assignment);
 
 
   return assignment;

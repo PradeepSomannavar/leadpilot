@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { percentualDaComissao, totalDoItem, type RegraDeComissao } from "./comanda";
+import { commissionPercentage, totalDoItem, type CommissionRule } from "./comanda";
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BIA = "22222222-2222-4222-8222-222222222222";
 const MANICURE = "33333333-3333-4333-8333-333333333333";
 const PEDICURE = "44444444-4444-4444-8444-444444444444";
 
-const rule = (over: Partial<RegraDeComissao>): RegraDeComissao => ({
+const rule = (over: Partial<CommissionRule>): CommissionRule => ({
   attendant_user_id: null,
   event_type_id: null,
   percent: 0,
@@ -16,19 +16,19 @@ const rule = (over: Partial<RegraDeComissao>): RegraDeComissao => ({
 
 describe("percentualDaComissao", () => {
   it("no commission rule legitimately means zero", () => {
-    expect(percentualDaComissao([], { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(0);
+    expect(commissionPercentage([], { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(0);
   });
 
   it("SERVICE rules apply to whoever serves", () => {
     const rules = [rule({ event_type_id: MANICURE, percent: 30 })];
-    expect(percentualDaComissao(rules, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
-    expect(percentualDaComissao(rules, { attendantUserId: BIA, eventTypeId: MANICURE })).toBe(30);
+    expect(commissionPercentage(rules, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
+    expect(commissionPercentage(rules, { attendantUserId: BIA, eventTypeId: MANICURE })).toBe(30);
   });
 
   it("PERSON rules apply to whatever they do", () => {
     const rulesLocal = [rule({ attendant_user_id: ANA, percent: 40 })];
-    expect(percentualDaComissao(rulesLocal, { attendantUserId: ANA, eventTypeId: PEDICURE })).toBe(40);
-    expect(percentualDaComissao(rulesLocal, { attendantUserId: BIA, eventTypeId: PEDICURE })).toBe(0);
+    expect(commissionPercentage(rulesLocal, { attendantUserId: ANA, eventTypeId: PEDICURE })).toBe(40);
+    expect(commissionPercentage(rulesLocal, { attendantUserId: BIA, eventTypeId: PEDICURE })).toBe(0);
   });
 
   it("PERSON overrides SERVICE as the more specific rule", () => {
@@ -36,7 +36,7 @@ describe("percentualDaComissao", () => {
       rule({ event_type_id: MANICURE, percent: 30 }),
       rule({ attendant_user_id: ANA, percent: 40 }),
     ];
-    expect(percentualDaComissao(rulesLocal2, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(40);
+    expect(commissionPercentage(rulesLocal2, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(40);
   });
 
   it("PERSON + SERVICE overrides both, even with LOWER percentage", () => {
@@ -45,7 +45,7 @@ describe("percentualDaComissao", () => {
       rule({ attendant_user_id: ANA, percent: 40 }),
       rule({ attendant_user_id: ANA, event_type_id: MANICURE, percent: 10 }),
     ];
-    expect(percentualDaComissao(rulesLocal3, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(10);
+    expect(commissionPercentage(rulesLocal3, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(10);
   });
 
   it("exact rules for OTHER pairs do not affect this pair", () => {
@@ -53,7 +53,7 @@ describe("percentualDaComissao", () => {
       rule({ attendant_user_id: BIA, event_type_id: MANICURE, percent: 90 }),
       rule({ event_type_id: MANICURE, percent: 30 }),
     ];
-    expect(percentualDaComissao(rulesLocal4, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
+    expect(commissionPercentage(rulesLocal4, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
   });
 
   it("items without professionals use service rules, never person rules", () => {
@@ -61,12 +61,12 @@ describe("percentualDaComissao", () => {
       rule({ attendant_user_id: ANA, percent: 40 }),
       rule({ event_type_id: MANICURE, percent: 30 }),
     ];
-    expect(percentualDaComissao(rulesLocal5, { attendantUserId: null, eventTypeId: MANICURE })).toBe(30);
+    expect(commissionPercentage(rulesLocal5, { attendantUserId: null, eventTypeId: MANICURE })).toBe(30);
   });
 
   it("items without services use person rules", () => {
     const rulesLocal6 = [rule({ attendant_user_id: ANA, percent: 40 })];
-    expect(percentualDaComissao(rulesLocal6, { attendantUserId: ANA, eventTypeId: null })).toBe(40);
+    expect(commissionPercentage(rulesLocal6, { attendantUserId: ANA, eventTypeId: null })).toBe(40);
   });
 
   it("equal-specificity ties choose the higher percentage", () => {
@@ -74,7 +74,7 @@ describe("percentualDaComissao", () => {
       rule({ attendant_user_id: ANA, percent: 20 }),
       rule({ attendant_user_id: ANA, percent: 35 }),
     ];
-    expect(percentualDaComissao(rulesLocal7, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(35);
+    expect(commissionPercentage(rulesLocal7, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(35);
   });
 });
 

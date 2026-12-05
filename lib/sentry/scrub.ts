@@ -1,5 +1,5 @@
 
-import { PERFIS_DO_PAIS, type PadraoDePiiDoPais } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, type CountryPiiPattern } from "@/lib/legal/perfil-do-pais";
 
 type EventLike = {
   request?: {
@@ -27,8 +27,8 @@ export function isSensitiveHeader(name: string): boolean {
 
 const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
-function defaultsOfProfile(): readonly PadraoDePiiDoPais[] {
-  return Object.values(PERFIS_DO_PAIS).flatMap((profile) => profile.padroesDePii);
+function defaultsOfProfile(): readonly CountryPiiPattern[] {
+  return Object.values(COUNTRY_PROFILES).flatMap((profile) => profile.padroesDePii);
 }
 
 const PROFILE_COMES_BEFORE = new Set(["iban"]);

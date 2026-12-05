@@ -12,17 +12,17 @@ import {
 import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
 import { MODULOS_NA_TELA } from "@/app/admin/(protected)/sistema/_form";
 import { combinarInterfaces, destinosDaInterface, permitidos } from "@/lib/navigation/interface";
-import { MODULOS_OPCIONAIS, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/instalacao/modulos";
 import { entradaDoCatalogo } from "@/lib/i18n/catalogos";
 
 const CATALOG = NAV_CATALOG as readonly NavMetadata[];
 
 
-function portLocal(mod: ModuloOpcional): string | null {
+function portLocal(mod: OptionalModule): string | null {
   return CATALOG.find((d) => d.modulo === mod)?.href ?? null;
 }
 
-const WITH_PORT = MODULOS_OPCIONAIS.filter((m) => portLocal(m) !== null);
+const WITH_PORT = OPTIONAL_MODULES.filter((m) => portLocal(m) !== null);
 
 describe("connected module lights up the door even in the simplified preset", () => {
   it("control: there is a module with a port to measure (otherwise the rest is vacuum)", () => {
@@ -90,7 +90,7 @@ describe("where the module appears: the screen can tell you what turning on will
 
   it("the group comes from the menu CATALOG, not from a second handwritten list", () => {
     const inMenu = NAV_GROUPS.flatMap((g) => [g.label, g.hub?.label]).filter(Boolean);
-    for (const mod of MODULOS_OPCIONAIS) {
+    for (const mod of OPTIONAL_MODULES) {
       for (const port of ondeOModuloAparece(mod)) {
         expect(inMenu).toContain(port.grupo);
       }
@@ -143,8 +143,8 @@ describe("the group is what is ON THE SCREEN, not the data model label", () => {
   it("every module port is a hub port today — if one goes up to the menu, this case will notify you", () => {
 
 
-    const withHub = MODULOS_OPCIONAIS.flatMap((m) => ondeOModuloAparece(m)).filter((p) => p.hub);
-    const withoutHub = MODULOS_OPCIONAIS.flatMap((m) => ondeOModuloAparece(m)).filter((p) => !p.hub);
+    const withHub = OPTIONAL_MODULES.flatMap((m) => ondeOModuloAparece(m)).filter((p) => p.hub);
+    const withoutHub = OPTIONAL_MODULES.flatMap((m) => ondeOModuloAparece(m)).filter((p) => !p.hub);
 
     expect(withHub.length).toBeGreaterThan(0);
     expect(withoutHub.every((p) => p.grupo === "Settings")).toBe(true);
@@ -163,7 +163,7 @@ describe("the group is what is ON THE SCREEN, not the data model label", () => {
 });
 
 describe("module port exception survives production path", () => {
-  const seen = (ofCompany: unknown, doBond: unknown, mod: ModuloOpcional) =>
+  const seen = (ofCompany: unknown, doBond: unknown, mod: OptionalModule) =>
     destinosDaInterface(combinarInterfaces(ofCompany, doBond), false, "admin", [mod]).map(
       (d) => d.href,
     );
@@ -254,7 +254,7 @@ describe("no menu paths are handwritten", () => {
   });
 
   it("⭐ every group with TEM hub module port — this is what validates reducing the filter to `sidebar`", () => {
-    const withoutHub = MODULOS_OPCIONAIS.flatMap((m) =>
+    const withoutHub = OPTIONAL_MODULES.flatMap((m) =>
       NAV_CATALOG.filter((d) => (d as { modulo?: string }).modulo === m),
     ).filter((d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub);
     expect(withoutHub.map((d) => d.href)).toEqual([]);

@@ -9,7 +9,7 @@ import {
 } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
-import { folgaDepoisDoRetorno, reavaliarDepoisDoRetorno } from "@/lib/followup/retorno-segura-o-fluxo";
+import { graceAfterCallback, reassessAfterCallback } from "@/lib/followup/retorno-segura-o-fluxo";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "@/lib/followup/silence-sweep";
 
 const NOW = new Date("2026-09-25T15:00:00.000Z");
@@ -89,7 +89,7 @@ describe("silence sweep", () => {
       [],
       [{ contact_id: "contato-com-retorno", next_run_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }],
     ]);
-    const withReturn = await createSupabaseSilenceSweepDb(admin).loadContatosComRetornoVivo("org", folgaDepoisDoRetorno(60));
+    const withReturn = await createSupabaseSilenceSweepDb(admin).loadContatosComRetornoVivo("org", graceAfterCallback(60));
     expect(withReturn.has("contato-com-retorno")).toBe(true);
 
     const { db, insert } = sweepDb(withReturn);
@@ -162,7 +162,7 @@ describe("registration that was already underway", () => {
   }
 
   it("⭐ is insured until the date of the rule: nothing goes into the queue and the dossier says why", async () => {
-    const until = reavaliarDepoisDoRetorno(RETURN, 60);
+    const until = reassessAfterCallback(RETURN, 60);
     const l = store(until);
     await l.tick();
 
@@ -182,7 +182,7 @@ describe("registration that was already underway", () => {
   it("the rule returns the flow trigger after return, never less than 4 h", () => {
     const HOUR = 3_600_000;
     const wait = (triggerMinutes: number) =>
-      Date.parse(reavaliarDepoisDoRetorno(RETURN, triggerMinutes)) - Date.parse(RETURN);
+      Date.parse(reassessAfterCallback(RETURN, triggerMinutes)) - Date.parse(RETURN);
     expect(wait(40)).toBe(4 * HOUR);
     expect(wait(60)).toBe(4 * HOUR);
     expect(wait(3 * 24 * 60)).toBe(72 * HOUR);

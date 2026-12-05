@@ -7,7 +7,7 @@ import { hasCanonicalPointer } from "@/lib/ai/skills/ponteiro-canonico";
 import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
 import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
 import type { SkillsState } from "@/hooks/ai/useSkills";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { agentsWithOwnLists } from "@/lib/ai/skills/skills-do-agente";
 import { SkillsClient } from "./_client";
 
@@ -94,9 +94,9 @@ export default async function SkillsPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Skills", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI Skills", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Specialized skills your agents load only when the conversation calls for them — install ready-made ones from the catalog or upload your own.",
             language,
           )}

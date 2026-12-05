@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { EventoDeEnrollment, NoDoDossie } from "@/lib/followup/eventos-legiveis";
+import type { EnrollmentEvent, DossierNode } from "@/lib/followup/eventos-legiveis";
 import type { TimingPlan } from "@/lib/followup/plano-de-tempo";
 
 export interface SaidaDoPasso {
@@ -38,10 +38,10 @@ export interface FollowupEnrollmentDossie {
     version_id: string;
   };
   agent_name: string | null;
-  no_atual: NoDoDossie | null;
-  nos: NoDoDossie[];
+  no_atual: DossierNode | null;
+  nos: DossierNode[];
   saidas: SaidaDoPasso[];
-  eventos: EventoDeEnrollment[];
+  eventos: EnrollmentEvent[];
   eventos_truncados: boolean;
   plano_de_tempo: TimingPlan | null;
   autores: Record<string, string>;

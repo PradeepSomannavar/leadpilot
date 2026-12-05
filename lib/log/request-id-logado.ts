@@ -6,7 +6,7 @@ const LIMIT = 500;
 const seenItems = new Set<string>();
 
 
-export function registrarRequestIdLogado(ctx?: Record<string, unknown>): void {
+export function recordLoggedRequestId(ctx?: Record<string, unknown>): void {
   const id = ctx?.requestId;
   if (typeof id !== "string" || id.length === 0) return;
 
@@ -18,6 +18,6 @@ export function registrarRequestIdLogado(ctx?: Record<string, unknown>): void {
 }
 
 
-export function requestIdJaLogado(id: string): boolean {
+export function requestIdAlreadyLogged(id: string): boolean {
   return seenItems.has(id);
 }

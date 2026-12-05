@@ -1,7 +1,7 @@
 
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type AgentInboxSeverity = "info" | "warn" | "critical";
@@ -124,8 +124,8 @@ export function unownedPromiseCopy(
 ): { title: string; body: string } {
   const title =
     howMany === 1
-      ? traduzir("The assistant promised something to the client and no one was left in charge", language)
-      : `${howMany} ${traduzir("promises to the client with no one in charge", language)}`;
+      ? translate("The assistant promised something to the client and no one was left in charge", language)
+      : `${howMany} ${translate("promises to the client with no one in charge", language)}`;
 
   const BODY: Record<UnownedPromise, string> = {
     operador_sem_ferramentas:
@@ -136,7 +136,7 @@ export function unownedPromiseCopy(
       "In this conversation the assistant agreed on something with the client, and the part that organizes the system didn't run in this conversation. Nothing was scheduled. Open the conversation to see what was agreed and decide who'll do it.",
   };
 
-  return { title, body: traduzir(BODY[because], language) };
+  return { title, body: translate(BODY[because], language) };
 }
 
 

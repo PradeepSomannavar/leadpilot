@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   CONEXAO_COMPARTILHADA,
   escritasLiberadasDaConexao,
@@ -38,9 +38,9 @@ export default async function ServidorMcpExternoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("External MCP server", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={translate("External MCP server", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "The address and key of the outside system this company's AI can query. Only the installation owner sees this screen.",
             idioma,
           )}

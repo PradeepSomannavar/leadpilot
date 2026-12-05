@@ -19,7 +19,7 @@ import { testAgentVersion } from "@/lib/agent-engine/agent/sandbox";
 import { readCode } from "@/lib/agent-engine/agent/recibo-do-traco";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { LlmContentBlockedError } from "@/lib/agent-engine/edge/llm/conteudo-bloqueado";
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const writeLimit = await tokenWriteLimit(authz, "ai_agents_test", requestId);

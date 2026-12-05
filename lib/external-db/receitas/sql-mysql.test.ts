@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { quotarIdentificadorMysql, escaparLikeMysql } from "./sql-mysql";
+import { quoteMysqlIdentifier, escaparLikeMysql } from "./sql-mysql";
 
 describe("quotarIdentificadorMysql", () => {
   it("coloca o nome entre crases", () => {
-    expect(quotarIdentificadorMysql("wp_posts")).toBe("`wp_posts`");
+    expect(quoteMysqlIdentifier("wp_posts")).toBe("`wp_posts`");
   });
 
   it("dobra a crase interna (identificador com crase vira `` a``b ``)", () => {
-    expect(quotarIdentificadorMysql("a`b")).toBe("`a``b`");
+    expect(quoteMysqlIdentifier("a`b")).toBe("`a``b`");
   });
 
   it("não muda nomes comuns de tabela", () => {
-    expect(quotarIdentificadorMysql("wp_postmeta")).toBe("`wp_postmeta`");
-    expect(quotarIdentificadorMysql("mp")).toBe("`mp`");
+    expect(quoteMysqlIdentifier("wp_postmeta")).toBe("`wp_postmeta`");
+    expect(quoteMysqlIdentifier("mp")).toBe("`mp`");
   });
 });
 

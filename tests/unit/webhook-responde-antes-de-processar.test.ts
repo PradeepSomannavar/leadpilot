@@ -183,10 +183,10 @@ import {
 } from "@/lib/channels/reprocessar-entradas-aceitas";
 import { MAX_ATTEMPTS } from "@/lib/channels/reprocessar-arquivo-de-webhook";
 import {
-  MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
-  MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
+  OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
+  OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/aviso-de-evento-morto";
-import { avisarEventoMorto } from "@/lib/event-log/drain";
+import { notifyDeadEvent } from "@/lib/event-log/drain";
 import { forgetSnapshot, CRON_RESOURCES, seedSnapshot, type CronResource } from "@/lib/cron/piso-ocioso";
 
 const SECRET = "segredo-da-sessao-longo-o-bastante";
@@ -489,7 +489,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     expect(ingestao.chamadas, "responderia uma mensagem velha").toBe(0);
     expect(file()[0]).toMatchObject({ status: "dead", attempts: 2 });
     expect(notices()).toHaveLength(1);
-    expect(notices()[0]).toMatchObject({ title: MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo });
+    expect(notices()[0]).toMatchObject({ title: OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED.titulo });
     expect(String(notices()[0]!.body)).toContain("past the reprocessing window without finishing");
   });
 
@@ -532,7 +532,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     expect(conversation()).toMatchObject({ unread_count_for_assignee: 1, last_message_at: SENT_IN });
     expect(file()[0]).toMatchObject({ status: "processed", error_message: "vencida_efeitos_sem_ia" });
     expect(notices()).toHaveLength(1);
-    expect(notices()[0]).toMatchObject({ title: MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO.titulo });
+    expect(notices()[0]).toMatchObject({ title: OFFICIAL_NUMBER_MESSAGE_UNHANDLED.titulo });
     expect(String(notices()[0]!.body)).toMatch(/A customer wrote to the official number and the message is in the Inbox, but its processing stopped halfway and the deadline to resume it passed\./);
   });
 
@@ -629,7 +629,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(contact()).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
     expect(blocks()).toHaveLength(1);
-    expect(notices()[0]).toMatchObject({ title: MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo });
+    expect(notices()[0]).toMatchObject({ title: OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED.titulo });
     expect(despachos()).toHaveLength(0);
   });
 
@@ -701,11 +701,11 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
         organization_id: "org-1",
         kind: "event_dead",
         status: "open",
-        title: MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO.titulo,
+        title: OFFICIAL_NUMBER_MESSAGE_UNHANDLED.titulo,
       },
     ];
 
-    await avisarEventoMorto(
+    await notifyDeadEvent(
       admin as never,
       { id: "e1", organization_id: "org-1", event_type: "qualquer", attempts: 5 },
       "falhou",
@@ -803,7 +803,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     expect(notices()[0]).toMatchObject({
       kind: "event_dead",
       severity: "critical",
-      title: MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo,
+      title: OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED.titulo,
     });
     expect(String(notices()[0]!.body)).toMatch(/^A customer wrote to the official number, but the message couldn't be saved, even after several attempts\./);
 

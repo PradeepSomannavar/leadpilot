@@ -2,7 +2,7 @@
 import { type MidiaDeTemplate } from "@/lib/templates/midias";
 
 
-export interface Recurso {
+export interface Feature {
   id: string;
   title: string;
   body: string;
@@ -14,6 +14,6 @@ export interface Recurso {
 }
 
 
-export function recursosDaBarra(features: readonly Recurso[]): Recurso[] {
+export function barFeatures(features: readonly Feature[]): Feature[] {
   return features.filter((feature) => feature.mostrar_na_barra !== false);
 }

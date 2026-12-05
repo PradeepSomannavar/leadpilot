@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PAIS_PADRAO, perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,7 @@ import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
 import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
 import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
 import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
@@ -69,10 +69,10 @@ export function NewContactDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const profile = perfilDoPais(org?.country);
+  const profile = countryProfile(org?.country);
   const create = useCreateContact(leadId);
   const pipeline = useDefaultPipeline(open && Boolean(org));
-  const fieldsLocal = camposPorEscopo(camposDoFunil(pipeline.data?.pipeline?.settings), "contato");
+  const fieldsLocal = fieldsByScope(pipelineFields(pipeline.data?.pipeline?.settings), "contato");
   const [conversationOnSave, setConversationOnSave] = useState<AlvoDeConversa | null>(null);
   const vocabulary = useContactTagVocabulary(org?.orgId ?? null);
   const [searchOfTag, setSearchOfTag] = useState("");
@@ -194,7 +194,7 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone_number">
-              {profile.codigo === PAIS_PADRAO ? t("Phone (area code + number)") : t("Phone (E.164)")}
+              {profile.codigo === DEFAULT_COUNTRY ? t("Phone (area code + number)") : t("Phone (E.164)")}
             </Label>
             <Input
               id="phone_number"
@@ -233,7 +233,7 @@ export function NewContactDialog({
               onCampo={(fieldLocal, valueLocal3) =>
                 setAddress((current) => ({ ...current, [fieldLocal]: valueLocal3 }))
               }
-              consultarCep={profile.codigo === PAIS_PADRAO}
+              consultarCep={profile.codigo === DEFAULT_COUNTRY}
               disabled={create.isPending}
             />
           </div>

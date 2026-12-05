@@ -34,7 +34,7 @@ import { JEV_NOTICE, JEV_NEXT_STEPS } from "@/lib/ai/decisao/textos";
 import { LEGACY_JEV_NOTICE_TITLES } from "@/lib/ai/decisao/textos";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
 

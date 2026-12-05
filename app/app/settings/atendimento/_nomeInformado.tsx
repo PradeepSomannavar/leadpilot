@@ -6,14 +6,14 @@ import { definirNomeInformado } from '@/app/actions/settings/definirNomeInformad
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { traduzir } from '@/lib/i18n/dicionario';
+import { translate } from '@/lib/i18n/dicionario';
 import type { Idioma } from '@/lib/i18n/idiomas';
 
 export function NomeInformado({ ligada, podeMudar, idioma }: { ligada: boolean; podeMudar: boolean; idioma: Idioma }) {
   const [valor, setValor] = useState(ligada);
   const [pendente, startTransition] = useTransition();
   const router = useRouter();
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return <Card className="p-6">
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">

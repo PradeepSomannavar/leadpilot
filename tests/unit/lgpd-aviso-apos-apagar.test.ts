@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OutputBranding } from "@/lib/branding/saida";
-import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 const sent = vi.hoisted(
   () => [] as Array<{ to: string; subject: string; html: string; text: string; tags?: unknown }>,
@@ -23,12 +23,12 @@ vi.mock("@/lib/branding/saida", async (orig) => ({
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
   const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();
-  return { ...real, perfilDaOrganizacao: vi.fn(async (): Promise<PerfilDoPais> => real.perfilDoPais("PT")) };
+  return { ...real, organizationProfile: vi.fn(async (): Promise<CountryProfile> => real.countryProfile("PT")) };
 });
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { logger } from "@/lib/logger";
-import { avisarTitularAposApagamento } from "@/lib/lgpd/aviso-apos-apagar";
+import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/aviso-apos-apagar";
 
 const ORG = "0657aaaa-0000-4000-8000-000000000001";
 const ORDER = "0657bbbb-0000-4000-8000-000000000001";
@@ -37,7 +37,7 @@ const RECEIVED = new Date("2026-09-10T12:00:00Z");
 
 const admin = {} as never;
 
-function order(emailTitular: string | null): Parameters<typeof avisarTitularAposApagamento>[1] {
+function order(emailTitular: string | null): Parameters<typeof notifyDataSubjectAfterErasure>[1] {
   return { organizationId: ORG, requestId: ORDER, emailTitular, recebidoEm: RECEIVED };
 }
 
@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe("the erasure notice (art. 12(3) GDPR)", () => {
   it("with email, send the DELETION notice by transport from the house", async () => {
-    const r = await avisarTitularAposApagamento(admin, order("titular@exemplo.test"));
+    const r = await notifyDataSubjectAfterErasure(admin, order("titular@exemplo.test"));
 
     expect(r).toEqual({ enviado: true, motivo: null, mensagemId: "m1" });
     expect(sent).toHaveLength(1);
@@ -63,7 +63,7 @@ describe("the erasure notice (art. 12(3) GDPR)", () => {
   });
 
   it("without email DOES NOT send anything — and says why, without exception", async () => {
-    const r = await avisarTitularAposApagamento(admin, order(null));
+    const r = await notifyDataSubjectAfterErasure(admin, order(null));
     expect(r).toEqual({ enviado: false, motivo: "titular_sem_email", mensagemId: null });
     expect(sent).toHaveLength(0);
     expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe("the erasure notice (art. 12(3) GDPR)", () => {
   it("offline shipping DOES NOT drop the order, and does not throw the address in the log", async () => {
     router.resposta = { ok: false, error: "http_500" };
 
-    const r = await avisarTitularAposApagamento(admin, order("titular@exemplo.test"));
+    const r = await notifyDataSubjectAfterErasure(admin, order("titular@exemplo.test"));
 
 
 
@@ -87,7 +87,7 @@ describe("the erasure notice (art. 12(3) GDPR)", () => {
   it("installation without transport says `email_nao_configurado` — the owner resolves this, not the network", async () => {
     router.resposta = { ok: false, error: "not_configured" };
 
-    const r = await avisarTitularAposApagamento(admin, order("titular@exemplo.test"));
+    const r = await notifyDataSubjectAfterErasure(admin, order("titular@exemplo.test"));
 
 
 
@@ -95,7 +95,7 @@ describe("the erasure notice (art. 12(3) GDPR)", () => {
   });
 
   it("the deadline stated in the notice is the RECEIPT of the request", async () => {
-    await avisarTitularAposApagamento(admin, order("titular@exemplo.test"));
+    await notifyDataSubjectAfterErasure(admin, order("titular@exemplo.test"));
     expect(sent[0]!.text).toContain("10/10/2026");
   });
 });
@@ -107,7 +107,7 @@ describe("the order in the worker: read the address BEFORE deleting, warn AFTER"
   );
   const reading = source.indexOf('from("contacts")');
   const cascata = source.indexOf("cascadeRedactContact({");
-  const notice = source.indexOf("avisarTitularAposApagamento(admin,");
+    const notice = source.indexOf("notifyDataSubjectAfterErasure(admin,");
 
   it("the worker reads the contact's email before calling the cascade", () => {
     expect(reading, "o worker não lê mais o e-mail do contato").toBeGreaterThan(-1);
@@ -126,6 +126,6 @@ describe("the order in the worker: read the address BEFORE deleting, warn AFTER"
   });
 
   it("the worker asks the COUNTRY before deciding to send — and this is where the guard lives", () => {
-    expect(source).toContain("const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);");
+    expect(source).toContain("const avisaTitular = deletionOutsideBrazil(req.request_type, perfil.codigo);");
   });
 });

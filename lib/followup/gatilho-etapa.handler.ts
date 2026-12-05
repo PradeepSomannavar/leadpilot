@@ -4,23 +4,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyPausedSequence } from "@/lib/automation/parada-no-assistido";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_DE_ETAPA,
-  aplicaGatilhoDeEtapa,
-  createSupabaseGatilhoEtapaDb,
+  STAGE_EVENT,
+  applyStageTrigger,
+  createSupabaseStageTriggerDb,
 } from "@/lib/followup/gatilho-etapa";
 
-export const FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY = "followup-gatilho-etapa.v1";
+export const FOLLOWUP_STAGE_TRIGGER_HANDLER_KEY = "followup-gatilho-etapa.v1";
 
-export const followupGatilhoEtapaHandler: EventHandler = {
-  key: FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY,
+export const followupStageTriggerHandler: EventHandler = {
+  key: FOLLOWUP_STAGE_TRIGGER_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_DE_ETAPA],
+  events: [STAGE_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const summary = await aplicaGatilhoDeEtapa(
+      const summary = await applyStageTrigger(
         {
-          db: createSupabaseGatilhoEtapaDb(admin),
+          db: createSupabaseStageTriggerDb(admin),
           gateDb: createSupabaseFollowupGateDb(admin),
           clock: () => new Date(),
         },
@@ -34,7 +34,7 @@ export const followupGatilhoEtapaHandler: EventHandler = {
         });
       }
       return {
-        consumer_key: FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY,
+        consumer_key: FOLLOWUP_STAGE_TRIGGER_HANDLER_KEY,
 
 
         status: summary.matched && summary.enrolled > 0 ? "ok" : "skipped",
@@ -47,7 +47,7 @@ export const followupGatilhoEtapaHandler: EventHandler = {
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: FOLLOWUP_STAGE_TRIGGER_HANDLER_KEY, status: "error", detail };
     }
   },
 };

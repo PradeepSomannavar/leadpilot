@@ -345,7 +345,7 @@ describe("the wiring — whoever uses the rule calls it", () => {
       /\.select\(\s*"id, tags, phone_number, email, custom_fields, is_anonymized"\s*\)/,
     );
     expect(stage, "anexarDadosDoContato não é chamada na etapa").toMatch(
-      /anexarDadosDoContato\(\s*(?:leadsDoQuadro|boardDeals),\s*(?:linhas|rows)\s*\)/,
+      /attachContactData\(\s*(?:leadsDoQuadro|boardDeals),\s*(?:linhas|rows)\s*\)/,
     );
 
 

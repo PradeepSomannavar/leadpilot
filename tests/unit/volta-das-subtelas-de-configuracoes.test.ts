@@ -70,7 +70,7 @@ describe("back to the Settings subscreens", () => {
   it("the header points to the index and the label leaves the dictionary", () => {
     const source = fs.readFileSync(COMPONENT, "utf8");
     expect(source).toContain('href="/app/settings"');
-    expect(source).toContain('traduzir("Back to Settings", idioma)');
+    expect(source).toContain('translate("Back to Settings", idioma)');
 
     expect(source).not.toMatch(/>\s*Back to Settings\s*</);
   });

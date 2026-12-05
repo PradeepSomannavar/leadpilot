@@ -1,17 +1,17 @@
 
-import { MODELOS_DE_CLINICA } from "./clinica";
-import type { ModeloDeFollowup, NichoDeModelo } from "./tipos";
+import { CLINIC_TEMPLATES } from "./clinica";
+import type { FollowupTemplate, TemplateNiche } from "./tipos";
 
-export type { ModeloDeFollowup, NichoDeModelo, EntradaDoModelo } from "./tipos";
-export { toquesDoModelo, horizonteDoModeloMs, NICHOS_DE_MODELO } from "./tipos";
+export type { FollowupTemplate, TemplateNiche, TemplateInput } from "./tipos";
+export { templateTouches, templateHorizonMs, TEMPLATE_NICHES } from "./tipos";
 
-export const MODELOS_DE_FOLLOWUP: readonly ModeloDeFollowup[] = [...MODELOS_DE_CLINICA];
+export const FOLLOWUP_TEMPLATES: readonly FollowupTemplate[] = [...CLINIC_TEMPLATES];
 
 /** `undefined` — e não um erro — para a rota devolver 404 com a sua própria mensagem. */
-export function modeloPorId(id: string): ModeloDeFollowup | undefined {
-  return MODELOS_DE_FOLLOWUP.find((m) => m.id === id);
+export function templateById(id: string): FollowupTemplate | undefined {
+  return FOLLOWUP_TEMPLATES.find((m) => m.id === id);
 }
 
-export function modelosDoNicho(niche: NichoDeModelo): ModeloDeFollowup[] {
-  return MODELOS_DE_FOLLOWUP.filter((m) => m.nicho === niche);
+export function nicheTemplates(niche: TemplateNiche): FollowupTemplate[] {
+  return FOLLOWUP_TEMPLATES.filter((m) => m.nicho === niche);
 }

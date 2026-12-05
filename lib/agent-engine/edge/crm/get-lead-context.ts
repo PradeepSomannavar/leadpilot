@@ -8,7 +8,7 @@ import { contactName } from '@/lib/contacts/rotulo-do-contato';
 import { lerRemetenteDeGrupo } from '@/lib/messaging/remetente-de-grupo';
 
 
-import { primeiroNomeDeQuemEnviou } from '@/lib/inbox/nome-no-balao';
+import { senderFirstName } from '@/lib/inbox/nome-no-balao';
 import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './moldura-de-midia';
 
 
@@ -182,7 +182,7 @@ export function outboundSender(
 
   const onBehalfOf = m.sent_on_behalf_of_user_id ? m.metadata?.sent_on_behalf : undefined;
   if (onBehalfOf !== null && typeof onBehalfOf === 'object') {
-    const name = primeiroNomeDeQuemEnviou((onBehalfOf as Record<string, unknown>).user_name);
+    const name = senderFirstName((onBehalfOf as Record<string, unknown>).user_name);
     return { name: name !== null ? `Atendente · ${name}` : 'Agent', phone: null };
   }
 
@@ -193,7 +193,7 @@ export function outboundSender(
 
   if (PERSON_SENT_VIA.has(sentVia)) {
     const name = m.sent_by_user_id
-      ? primeiroNomeDeQuemEnviou(teamNames.get(m.sent_by_user_id) ?? null)
+      ? senderFirstName(teamNames.get(m.sent_by_user_id) ?? null)
       : null;
     return { name: name !== null ? `Atendente · ${name}` : 'Agent', phone: null };
   }

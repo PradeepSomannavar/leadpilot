@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { ORDEM_DA_ESPERA } from "@/lib/inbox/comando-da-conversa";
+import { WAIT_ORDER } from "@/lib/inbox/comando-da-conversa";
 
 import { GOV_ORG, GOV_SESSION, columnExists, seedGov, sql } from "./gov-helpers";
 
@@ -42,14 +42,14 @@ beforeAll(() => {
 
 describe("Queue — the order comes from the living ruler, not a copy", () => {
   it("the WAITING_ORDEM column exists in the database that the kit installs", () => {
-    expect(columnExists("conversations", ORDEM_DA_ESPERA.coluna)).toBe(true);
+    expect(columnExists("conversations", WAIT_ORDER.coluna)).toBe(true);
   });
 
   it("sorting by WAITING_ORDER puts the person who has been waiting the longest first — even if they have just insisted", () => {
-    const direction = `${ORDEM_DA_ESPERA.opcoes.ascending ? "asc" : "desc"} ${
-      ORDEM_DA_ESPERA.opcoes.nullsFirst ? "nulls first" : "nulls last"
+    const direction = `${WAIT_ORDER.opcoes.ascending ? "asc" : "desc"} ${
+      WAIT_ORDER.opcoes.nullsFirst ? "nulls first" : "nulls last"
     }`;
-    expect(sortsBy(`${ORDEM_DA_ESPERA.coluna} ${direction}`)).toBe(EXPECTED);
+    expect(sortsBy(`${WAIT_ORDER.coluna} ${direction}`)).toBe(EXPECTED);
   });
 
   it("the fixture DISCRIMINATES: the old ruler (last_inbound_at) produces another order", () => {

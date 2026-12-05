@@ -1,5 +1,5 @@
 "use client";
-import { ehAFila } from "@/lib/inbox/comando-da-conversa";
+import { isQueue as matchesQueue } from "@/lib/inbox/comando-da-conversa";
 import { useEffect, useMemo, useCallback } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -16,8 +16,8 @@ import { useMarcarComoExemplo } from "@/hooks/inbox/useMarcarComoExemplo";
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
 import { EmptyPorFiltro } from "./EmptyPorFiltro";
-import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
-import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
+import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
+import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type {
   ConversationsFilters,
   ConversationWithContact,
@@ -66,7 +66,7 @@ export function ConversationList({
   const channels = useChannelSessions().data ?? [];
   const moreOfOneChannel = channels.length > 1;
 
-  const isQueue = ehAFila(filters);
+  const isQueue = matchesQueue(filters);
   const automaticOfOrg = useAutomaticoAtivo();
 
   const { alternar: toggleExample } = useMarcarComoExemplo();
@@ -109,7 +109,7 @@ export function ConversationList({
   if (q.isError && q.data === undefined) {
     return (
       <div className="space-y-2 p-4 text-center text-sm text-muted-foreground" role="alert">
-        <p className="text-foreground">{textoDaFalhaDaLista(q.error, t)}</p>
+        <p className="text-foreground">{listFailureText(q.error, t)}</p>
         <p>{t("The conversations are still saved. Nothing was lost.")}</p>
         <Button
           size="sm"
@@ -123,7 +123,7 @@ export function ConversationList({
     );
   }
 
-  const filtersActiveItems = filtrosAuxiliaresAtivos(filters);
+  const filtersActiveItems = activeAuxiliaryFilters(filters);
   if (items.length === 0 && filtersActiveItems.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-6">

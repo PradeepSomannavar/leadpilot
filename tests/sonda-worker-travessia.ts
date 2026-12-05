@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { observaTravessias } from "@/lib/leads/risk-worker";
+import { observeCrossings } from "@/lib/leads/risk-worker";
 import { apagaExatamenteUm } from "./qa-helpers";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     );
   };
 
-  const r1 = await observaTravessias(admin, ORG);
+  const r1 = await observeCrossings(admin, ORG);
   console.info(`1. negócio novo · estado=${await state()} · linhas=${(await rows()).length}`);
   console.info(`   worker: ${r1.travessias} travessias, ${r1.esfriaram} esfriaram`);
 
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     .eq("id", leadId);
 
   const hashBefore = await hashOfLeads();
-  const r2 = await observaTravessias(admin, ORG);
+  const r2 = await observeCrossings(admin, ORG);
   const hashAfter = await hashOfLeads();
 
   console.info(`2. depois de 100h de silêncio · estado=${await state()}`);
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
   console.info(`   o worker tocou algum lead? ${hashBefore === hashAfter ? "NÃO (hash idêntico)" : "SIM ← defeito"}`);
 
 
-  const r3 = await observaTravessias(admin, ORG);
+  const r3 = await observeCrossings(admin, ORG);
   console.info(`3. segunda passada · ${r3.travessias} travessias (tem que ser 0) · linhas=${(await rows()).length}`);
 
   await admin.from("crm_lead_activities").insert({
@@ -97,7 +97,7 @@ async function main(): Promise<void> {
     actor_kind: "system",
     reason: "alguém trabalhou no negócio",
   });
-  const r4 = await observaTravessias(admin, ORG);
+  const r4 = await observeCrossings(admin, ORG);
   console.info(`4. após interação real · estado=${await state()} · ${r4.reativaram} reativações`);
   console.info(`   timeline: ${JSON.stringify(await rows())}`);
 

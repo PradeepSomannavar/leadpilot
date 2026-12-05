@@ -1,6 +1,6 @@
 import type { DebtSource } from "@/lib/cobranca/regua";
 import type { DunningNotice } from "@/lib/cobranca/vocabulario";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type NoticeSubject = DunningNotice | "liberada";
@@ -30,7 +30,7 @@ export function noticeText(
   subject: NoticeSubject,
   o: { data: Date | null; origem: DebtSource; idioma: Idioma; fuso: string | null },
 ): NoticeText {
-  const t = (text: string) => traduzir(text, o.idioma);
+  const t = (text: string) => translate(text, o.idioma);
   const withData = (textLocal: string) => t(textLocal).replace("{data}", o.data === null ? "" : dayAndMonth(o.data, o.idioma, o.fuso));
   switch (subject) {
     case "trial_acabando":

@@ -6,8 +6,8 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { hashCpf } from "@/lib/contacts/cpf";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { PERFIS_DO_PAIS } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES } from "@/lib/legal/perfil-do-pais";
 import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
 
@@ -284,7 +284,7 @@ describe("POST /api/v1/contacts/import — identifiers after merging", () => {
 });
 
 describe("POST /api/v1/contacts/import — the spreadsheet follows the organization's COUNTRY (issue #1033)", () => {
-  const XISTAO_PROFILE: PerfilDoPais = {
+  const XISTAO_PROFILE: CountryProfile = {
     codigo: "XI",
     nome: "Xistão",
     // The synthetic country declares its OWN organization labels (#1946, item 4).
@@ -310,11 +310,11 @@ describe("POST /api/v1/contacts/import — the spreadsheet follows the organizat
   };
 
   beforeEach(() => {
-    PERFIS_DO_PAIS.XI = XISTAO_PROFILE;
+    COUNTRY_PROFILES.XI = XISTAO_PROFILE;
   });
 
   afterEach(() => {
-    delete PERFIS_DO_PAIS.XI;
+    delete COUNTRY_PROFILES.XI;
   });
 
   async function importWithHeader(header: string, rows: string[]) {

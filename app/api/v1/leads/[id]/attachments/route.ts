@@ -7,13 +7,13 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineSettings } from "@/lib/leads/campos-exigidos";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import { customFieldSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { isLeadAttachmentPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // document — including `viewer`.
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 
@@ -191,11 +191,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
     // Attach only to a `file` field of the DEAL declared by this lead's pipeline.
-  const settings = await settingsDoFunil(supabase, lead.pipeline_id);
-  const field = camposDoFunil(settings as Record<string, unknown> | null).find(
+  const settings = await pipelineSettings(supabase, lead.pipeline_id);
+  const field = pipelineFields(settings as Record<string, unknown> | null).find(
     (c) => c.key === fieldKey,
   );
-  if (!field || field.type !== "file" || escopoDoCampo(field) !== "negocio") {
+  if (!field || field.type !== "file" || fieldScope(field) !== "negocio") {
     return fail("validation_failed", t("This pipeline doesn't have a file field with that key."), 422, {
       requestId,
     });
@@ -293,7 +293,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 

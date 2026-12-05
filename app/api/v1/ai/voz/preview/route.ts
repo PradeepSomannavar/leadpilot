@@ -20,10 +20,10 @@ import {
   llmEdgeConfigFromEnv,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import { installationBudgetKey } from "@/lib/instalacao/comportamento";
 import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
 import { VoiceProviderError } from "@/lib/ai/voz/erro-do-provedor";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       organizationId: org.orgId,
       orcamentoDaConfig: elevenlabs.orcamento,
       orcamentoIndisponivelPorque: elevenlabs.orcamentoIndisponivelPorque,
-      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? "on"),
+      chave: installationBudgetKey(cfg.budgetEnforcement ?? "on"),
       origemDaChave: elevenlabs.origemDaChave,
       purpose: "sintese_de_voz",
       provider: "elevenlabs",

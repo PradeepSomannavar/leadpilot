@@ -195,7 +195,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/rodizio-devolucao/route";
-import { CHAVE_DA_DEVOLUCAO_AO_RODIZIO } from "@/lib/escalacao/devolucao-ao-rodizio";
+import { ROUND_ROBIN_RETURN_KEY } from "@/lib/escalacao/devolucao-ao-rodizio";
 import { runRoutingWorker } from "@/lib/routing/worker";
 
 function call(secret = SECRET): Promise<Response> {
@@ -281,8 +281,8 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
 
 
     const brand = database.conversations?.[0]?.metadata as Record<string, unknown> | undefined;
-    expect(brand?.[CHAVE_DA_DEVOLUCAO_AO_RODIZIO]).toMatchObject({ devolucoes: 1 });
-    const exclusions = (brand?.[CHAVE_DA_DEVOLUCAO_AO_RODIZIO] as { exclusoes: unknown[] }).exclusoes;
+    expect(brand?.[ROUND_ROBIN_RETURN_KEY]).toMatchObject({ devolucoes: 1 });
+    const exclusions = (brand?.[ROUND_ROBIN_RETURN_KEY] as { exclusoes: unknown[] }).exclusoes;
     expect(exclusions).toEqual([{ user_id: PERSON, ate: expect.any(String) }]);
 
 
@@ -345,7 +345,7 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
       "update:conversations",
     ]);
     expect(trail[0]?.valores?.metadata).toMatchObject({
-      [CHAVE_DA_DEVOLUCAO_AO_RODIZIO]: { devolucoes: 1 },
+      [ROUND_ROBIN_RETURN_KEY]: { devolucoes: 1 },
     });
     expect(trail[2]?.valores?.metadata).toEqual({});
 
@@ -432,7 +432,7 @@ describe("the worker respects the 24-hour exclusion when deciding the rotation",
   });
 
   const excludedUntil24H = (userId: string) => ({
-    [CHAVE_DA_DEVOLUCAO_AO_RODIZIO]: {
+    [ROUND_ROBIN_RETURN_KEY]: {
       devolucoes: 1,
       exclusoes: [{ user_id: userId, ate: new Date(NOW + 60 * 60_000).toISOString() }],
       ultima_devolucao_em: min(5),
@@ -485,7 +485,7 @@ describe("the worker respects the 24-hour exclusion when deciding the rotation",
         contact_id: CONTACT,
         channel_session_id: CHANNEL,
         metadata: {
-          [CHAVE_DA_DEVOLUCAO_AO_RODIZIO]: {
+          [ROUND_ROBIN_RETURN_KEY]: {
             devolucoes: 1,
             exclusoes: [{ user_id: PERSON, ate: new Date(NOW - 60_000).toISOString() }],
           },

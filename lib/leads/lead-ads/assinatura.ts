@@ -2,19 +2,19 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 
-export const CABECALHO_DA_ASSINATURA_DA_META = "x-hub-signature-256";
+export const META_SIGNATURE_HEADER = "x-hub-signature-256";
 
 
-export const ATRASO_QUE_CONTA_SEGUNDOS = 300;
+export const COUNTED_DELAY_SECONDS = 300;
 
-export type RecusaDaAssinatura = "segredo_ausente" | "assinatura_ausente" | "assinatura_invalida";
+export type SignatureRejection = "segredo_ausente" | "assinatura_ausente" | "assinatura_invalida";
 
 
-export function assinaturaDaMetaConfere(
+export function isMetaSignatureValid(
   body: string,
   header: string | null,
   secret: string | null,
-): RecusaDaAssinatura | null {
+): SignatureRejection | null {
   if (secret === null || secret.trim() === "") return "segredo_ausente";
   if (header === null || header.trim() === "") return "assinatura_ausente";
 
@@ -35,7 +35,7 @@ export function assinaturaDaMetaConfere(
   return timingSafeEqual(a, b) ? null : "assinatura_invalida";
 }
 
-export interface IdadeDoSinal {
+export interface SignalAge {
 
   segundos: number | null;
 
@@ -43,11 +43,11 @@ export interface IdadeDoSinal {
 }
 
 
-export function idadeDoSinal(
+export function signalAge(
   instantOfSignal: number | null,
   now: Date,
-  thresholdSeconds: number = ATRASO_QUE_CONTA_SEGUNDOS,
-): IdadeDoSinal {
+  thresholdSeconds: number = COUNTED_DELAY_SECONDS,
+): SignalAge {
   if (instantOfSignal === null || !Number.isFinite(instantOfSignal) || instantOfSignal <= 0) {
     return { segundos: null, atrasada: false };
   }

@@ -19,7 +19,7 @@ import {
   organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import { installationBudgetKey } from "@/lib/instalacao/comportamento";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -41,11 +41,11 @@ import {
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
 import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
-import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
+import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
-import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
 import { avaliarPedidosFalados } from "@/workers/media-derive-worker.pedidos";
 
@@ -187,7 +187,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
 
 
 
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+      .filter("body", "isdistinct", REDACTED_MESSAGE);
   };
 
   try {
@@ -348,7 +348,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       .update({ media_derived_text: text, media_derived_status: "ready" })
       .eq("id", msg.id)
       .eq("organization_id", msg.organization_id)
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA)
+      .filter("body", "isdistinct", REDACTED_MESSAGE)
       .select("id");
     if (errorOfRecording) return { consumer_key, status: "error", detail: errorOfRecording.message };
     if (!recorded || recorded.length === 0) {
@@ -356,7 +356,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     }
 
 
-    await reagirAConclusaoDeDerivacao(admin, {
+    await reactToReferralCompletion(admin, {
       organizationId: msg.organization_id,
       conversationId: msg.conversation_id,
       messageId: msg.id,
@@ -493,7 +493,7 @@ function buildDeriveDeps(
         orcamentoDaConfig: llm.orcamento,
         orcamentoIndisponivelPorque: llm.orcamentoIndisponivelPorque,
 
-        chave: chaveDeOrcamentoDaInstalacao(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)),
+        chave: installationBudgetKey(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)),
 
         origemDaChave: llm.origemDaChave,
         purpose: d.purpose,
@@ -941,7 +941,7 @@ export function textoDoAvisoDeMidiaNaoLida(notice: {
       `Motivo: ${notice.motivo}. ${notice.consequencia} ` +
       (notice.paraResolver ??
         `To fix it, adjust that point's model in AI Agent → Providers, or add the needed key in Credentials.`) +
-      (notice.detalheTecnico ? ` ${DETALHE_TECNICO} ${notice.detalheTecnico}` : ""),
+      (notice.detalheTecnico ? ` ${TECHNICAL_DETAIL} ${notice.detalheTecnico}` : ""),
   };
 }
 

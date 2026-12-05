@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { BASE, CARD_ATTR, login } from "./qa-helpers";
-import { sincronizaEstagioDoAgente } from "@/lib/leads/agent-stage-sync";
+import { syncAgentStage } from "@/lib/leads/agent-stage-sync";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
 const env = carregarEnvLocal();
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   await page.screenshot({ path: "evidence/wave8-agente-move-antes.png" });
 
 
-  const r = await sincronizaEstagioDoAgente(admin, {
+  const r = await syncAgentStage(admin, {
     organizationId: ORG, contactId, passo: "negotiating",
   });
   console.info(`\nAGENTE · moveu=${r.moveu} · motivo=${r.motivo} · destino=${r.stageName ?? "-"}`);

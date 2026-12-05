@@ -1,7 +1,7 @@
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export interface EmailDaCobranca {
+export interface BillingEmail {
   titulo: string;
   corpo: string;
   marca: OutputBranding;
@@ -13,7 +13,7 @@ export interface EmailDaCobranca {
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 
-export function buildEmailDaCobranca(o: EmailDaCobranca): { subject: string; html: string; text: string } {
+export function buildBillingEmail(o: BillingEmail): { subject: string; html: string; text: string } {
   const logo = o.marca.logoUrl
     ? `<p style="margin:0 0 24px"><img src="${escape(o.marca.logoUrl)}" alt="${escape(o.marca.nome)}" height="40" style="height:40px;width:auto;max-width:200px;border:0;display:block"></p>`
     : "";

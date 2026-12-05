@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  comandoDaConversa,
-  comPreFiltroDoComando,
-  preFiltroDoComando,
-  type FatosDoComando,
+  conversationControl,
+  withControlPrefilter,
+  controlPrefilter,
+  type ControlFacts,
 } from "@/lib/inbox/comando-da-conversa";
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { listConversationsQuerySchema } from "@/lib/schemas";
@@ -49,24 +49,24 @@ const ELLIPSIS = [
     arquivo: "app/api/v1/conversations/_handler.ts",
 
 
-    pedido: /comPreFiltroDoComando\(\s*query\.in\("comando_da_conversa", q\.comando\),\s*q\.comando,?\s*\)/,
+    pedido: /withControlPrefilter\(\s*query\.in\("comando_da_conversa", q\.comando\),\s*q\.comando,?\s*\)/,
   },
   {
     arquivo: "app/api/v1/conversations/counts/route.ts",
 
 
-    pedido: /comPreFiltroDoComando\(\s*countExact\(\)\.in\("comando_da_conversa", comandosFila\),\s*comandosFila,?\s*\)/,
+    pedido: /withControlPrefilter\(\s*countExact\(\)\.in\("comando_da_conversa", comandosFila\),\s*comandosFila,?\s*\)/,
   },
   {
     arquivo: "app/api/v1/conversations/counts/route.ts",
 
-    pedido: /comPreFiltroDoComando\(\s*countExact\(\)\.eq\("comando_da_conversa", "automatico"\),\s*"automatico",?\s*\)/,
+    pedido: /withControlPrefilter\(\s*countExact\(\)\.eq\("comando_da_conversa", "automatico"\),\s*"automatico",?\s*\)/,
   },
 ] as const;
 
 describe("command prefilter", () => {
   it("status list MATCHES fn_comando_da_conversa, including `resolved`", () => {
-    expect(preFiltroDoComando(["aguardando"])?.statusEncerrados).toEqual([
+    expect(controlPrefilter(["aguardando"])?.statusEncerrados).toEqual([
       "closed",
       "archived",
       "resolved",
@@ -83,7 +83,7 @@ describe("command prefilter", () => {
     "(a/b) command %j requests null owner and all three closed statuses",
     (command) => {
       const query = new QueryFake();
-      const returned = comPreFiltroDoComando(query, command);
+      const returned = withControlPrefilter(query, command);
 
       expect(returned).toBe(query);
       expect(query.pedidos).toEqual([WITHOUT_OWNER, NOT_CLOSED]);
@@ -97,7 +97,7 @@ describe("command prefilter", () => {
 
 
     const occurrences = source("app/api/v1/conversations/counts/route.ts").match(
-      /comPreFiltroDoComando\(/g,
+        /withControlPrefilter\(/g,
     );
     expect(occurrences).toHaveLength(2);
   });
@@ -110,17 +110,17 @@ describe("command prefilter", () => {
     ["mistura: um dentro, um fora", ["aguardando", "humano"]],
   ])("(c) command %s receives NO filter", (_name, command) => {
     const query = new QueryFake();
-    const returned = comPreFiltroDoComando(query, command);
+    const returned = withControlPrefilter(query, command);
 
     expect(returned).toBe(query);
     expect(query.pedidos).toEqual([]);
-    expect(preFiltroDoComando(command)).toBeNull();
+    expect(controlPrefilter(command)).toBeNull();
   });
 
   it("(a) prefilter does not replace the function: it remains in WHERE", () => {
 
 
-    const query = comPreFiltroDoComando(
+    const query = withControlPrefilter(
       new QueryFake().in("comando_da_conversa", ["aguardando"]),
       ["aguardando"],
     );
@@ -189,7 +189,7 @@ describe("(a/b) list requests prefilter only for the correct command", () => {
   });
 });
 
-type ConversationRow = FatosDoComando & { id: string };
+type ConversationRow = ControlFacts & { id: string };
 
 const NOW = new Date("2026-11-06T12:00:00.000Z");
 
@@ -214,14 +214,14 @@ const BASE: ConversationRow[] = [
 
 
 function passesInPreFilter(row: ConversationRow, command: readonly string[]): boolean {
-  const pre = preFiltroDoComando(command);
+  const pre = controlPrefilter(command);
   if (!pre) return true;
   if (row.assigned_to_user_id !== null) return false;
   return !pre.statusEncerrados.includes(row.status);
 }
 
 function controller(row: ConversationRow): string {
-  return comandoDaConversa(row, NOW).comando.quem;
+  return conversationControl(row, NOW).comando.quem;
 }
 
 

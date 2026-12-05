@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  recusaDeCamposObrigatorios,
-  recusaDeMotivoDoGanho,
-  settingsDoFunil,
-  validaCamposExigidos,
+  requiredFieldsRejection,
+  winReasonRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "./campos-exigidos";
 
 const STAGE_PROPOSAL = "55555555-5555-4555-8555-555555555555";
@@ -34,7 +34,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
       { stageId: STAGE_PROPOSAL, desfecho: "won" as const },
       { stageId: STAGE_PROPOSAL, desfecho: "lost" as const },
     ]) {
-      expect(validaCamposExigidos({ lead, settingsDoFunil: settings, destino: destination }).faltando).toEqual(
+      expect(validateRequiredFields({ lead, settingsDoFunil: settings, destino: destination }).faltando).toEqual(
         [],
       );
     }
@@ -43,7 +43,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
   it("requires field at declared stage and returns key, label and type for screen", () => {
     const settings = settingsOfField({ obrigatorio_em: { etapas: [STAGE_PROPOSAL] } });
 
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: settings,
       destino: { stageId: STAGE_PROPOSAL },
@@ -53,7 +53,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     ]);
 
 
-    const other = validaCamposExigidos({
+    const other = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: settings,
       destino: { stageId: STAGE_OTHER },
@@ -66,7 +66,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     const destination = { stageId: STAGE_PROPOSAL };
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: { concorrente: "ACME" } },
         settingsDoFunil: settings,
         destino: destination,
@@ -74,7 +74,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     ).toEqual([]);
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: destination,
@@ -89,13 +89,13 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({ lead, settingsDoFunil: settings, destino: { stageId: STAGE_OTHER } })
+      validateRequiredFields({ lead, settingsDoFunil: settings, destino: { stageId: STAGE_OTHER } })
         .faltando,
     ).toEqual([]);
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead,
         settingsDoFunil: settings,
         destino: { stageId: STAGE_OTHER, desfecho: "lost" },
@@ -104,7 +104,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead,
         settingsDoFunil: settings,
         destino: { stageId: STAGE_OTHER, desfecho: "won" },
@@ -116,7 +116,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     const settings = settingsOfField({ obrigatorio_em: { ao_ganhar: true } });
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_OTHER, desfecho: "won" },
@@ -124,7 +124,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     ).toHaveLength(1);
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: { concorrente: "ACME" } },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_OTHER, desfecho: "won" },
@@ -146,7 +146,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: { aceita: false, parcelas: 0, anexos: ["a"], obs: "ok" } },
         settingsDoFunil: settings,
         destino: destination,
@@ -154,7 +154,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     ).toEqual([]);
 
 
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead: { custom_fields: { aceita: false, parcelas: 0, anexos: [], obs: "   " } },
       settingsDoFunil: settings,
       destino: destination,
@@ -168,11 +168,11 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({ lead, settingsDoFunil: {}, destino: destination }).faltando,
+      validateRequiredFields({ lead, settingsDoFunil: {}, destino: destination }).faltando,
     ).toEqual([]);
 
 
-    const missing = validaCamposExigidos({
+    const missing = validateRequiredFields({
       lead,
       settingsDoFunil: { won_reason_required: true },
       destino: destination,
@@ -181,7 +181,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead,
         settingsDoFunil: { won_reason_required: true },
         destino: destination,
@@ -191,7 +191,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {}, won_reason: "Renovação anual" },
         settingsDoFunil: { won_reason_required: true },
         destino: destination,
@@ -200,7 +200,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead,
         settingsDoFunil: { won_reason_required: true },
         destino: { stageId: STAGE_OTHER, desfecho: "lost" },
@@ -224,7 +224,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     const destination = { stageId: STAGE_PROPOSAL };
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: { tipo_servico: "Limpeza" } },
         settingsDoFunil: settings,
         destino: destination,
@@ -233,7 +233,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: { tipo_servico: "Other" } },
         settingsDoFunil: settings,
         destino: destination,
@@ -257,7 +257,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_PROPOSAL, desfecho: "won" },
@@ -286,7 +286,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
     };
 
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_PROPOSAL },
@@ -297,7 +297,7 @@ describe("validaCamposExigidos — pipeline requirements", () => {
 
 describe("recusaDeCamposObrigatorios — rejection message", () => {
   it("names labels in field order and includes new code", () => {
-    const rejection = recusaDeCamposObrigatorios(
+    const rejection = requiredFieldsRejection(
       [
         { chave: "concorrente", rotulo: "Concorrente" },
         { chave: "data_prevista", rotulo: "Data prevista" },
@@ -312,10 +312,10 @@ describe("recusaDeCamposObrigatorios — rejection message", () => {
 describe("recusaDeMotivoDoGanho — pipeline list", () => {
   it("without registered list, reason is free text: nothing to reject", () => {
     expect(
-      recusaDeMotivoDoGanho({ motivo: "Qualquer coisa", settingsDoFunil: {}, idioma: "en" }),
+      winReasonRejection({ motivo: "Qualquer coisa", settingsDoFunil: {}, idioma: "en" }),
     ).toBeNull();
     expect(
-      recusaDeMotivoDoGanho({ motivo: null, settingsDoFunil: { won_reasons: ["X"] } }),
+      winReasonRejection({ motivo: null, settingsDoFunil: { won_reasons: ["X"] } }),
     ).toBeNull();
   });
 
@@ -323,10 +323,10 @@ describe("recusaDeMotivoDoGanho — pipeline list", () => {
     const settings = { won_reasons: ["Expansão de contrato", "Renovação"] };
 
     expect(
-      recusaDeMotivoDoGanho({ motivo: "Renovação", settingsDoFunil: settings, idioma: "en" }),
+      winReasonRejection({ motivo: "Renovação", settingsDoFunil: settings, idioma: "en" }),
     ).toBeNull();
 
-    const rejection = recusaDeMotivoDoGanho({
+    const rejection = winReasonRejection({
       motivo: "Mentira comercial",
       settingsDoFunil: settings,
       idioma: "en",
@@ -348,7 +348,7 @@ describe("settingsDoFunil — documented fail-open", () => {
       }),
     } as never;
 
-    await expect(settingsDoFunil(supabase, "33333333-3333-4333-8333-333333333333")).resolves.toEqual({
+    await expect(pipelineSettings(supabase, "33333333-3333-4333-8333-333333333333")).resolves.toEqual({
       won_reason_required: true,
     });
   });
@@ -359,14 +359,14 @@ describe("settingsDoFunil — documented fail-open", () => {
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) }),
       }),
     } as never;
-    await expect(settingsDoFunil(withError, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
+    await expect(pipelineSettings(withError, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
 
 
     const thatRequires = { from: () => { throw new Error("tabela inesperada"); } } as never;
-    await expect(settingsDoFunil(thatRequires, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
+    await expect(pipelineSettings(thatRequires, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
 
 
-    await expect(settingsDoFunil({} as never, null)).resolves.toBeNull();
+    await expect(pipelineSettings({} as never, null)).resolves.toBeNull();
     void vi;
   });
 });
@@ -385,7 +385,7 @@ describe("contact-scoped field is outside deal requirements (issue #2791)", () =
       ],
     };
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_PROPOSAL },
@@ -406,7 +406,7 @@ describe("contact-scoped field is outside deal requirements (issue #2791)", () =
       ],
     };
     expect(
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
         destino: { stageId: STAGE_PROPOSAL },

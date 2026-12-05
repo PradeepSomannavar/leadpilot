@@ -37,7 +37,7 @@ vi.mock("@/hooks/templates/useUploadTemplateMedia", () => ({
 }));
 
 import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateFormDialog";
-import { MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO } from "@/lib/inbox/resposta-rapida";
+import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";
@@ -174,7 +174,7 @@ describe("swapping and removing audio without losing the previous file", () => {
     openLocal([old], "");
     fireEvent.click(screen.getByRole("button", { name: "Remove audio" }));
     save();
-    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO));
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(QUICK_REPLY_NO_CONTENT_REASON));
     expect(h.patch).not.toHaveBeenCalled();
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.midias).toEqual([old]);

@@ -1,5 +1,5 @@
-import { followupGatilhoPresencaHandler } from "@/lib/followup/gatilho-presenca.handler";
-import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { followupPresenceTriggerHandler } from "@/lib/followup/gatilho-presenca.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
 /** Centralised handler registration for the event_log dispatcher. */
 
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
@@ -11,11 +11,11 @@ import { lgpdRedactHandler } from "@/workers/lgpd-redact-worker.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
 import { campaignReplyHandler } from "@/lib/campanhas/resposta.handler";
-import { followupGatilhoEtapaHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupSaidaDaEtapaHandler } from "@/lib/followup/saida-da-etapa.handler";
-import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
-import { followupGatilhoCasoHandler } from "@/lib/followup/gatilho-caso.handler";
-import { casoNaCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
+import { followupStageExitHandler } from "@/lib/followup/saida-da-etapa.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupCaseTriggerHandler } from "@/lib/followup/gatilho-caso.handler";
+import { caseInCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
 import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
 import { mediaDeriveHandler } from "@/workers/media-derive-worker.handler";
 import { CHANNEL_CONSUMERS } from "@/lib/channels/consumidores";
@@ -25,11 +25,11 @@ import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler"
 import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
 import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
 import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
-import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
 import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
-import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
-import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
+import { wonDealOrderTicketHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
+import { supportCaseNoticeHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { handoffNoticeHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
 import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
@@ -48,7 +48,7 @@ export function ensureHandlersRegistered(): void {
   registerHandler(campaignReplyHandler);
 
 
-  registerHandler(followupGatilhoRetornoHandler);
+  registerHandler(followupReturnTriggerHandler);
   registerHandler(aiResponseHandler);
   registerHandler(aiSentimentHandler);
   registerHandler(aiHandoffFromSentimentHandler);
@@ -58,23 +58,23 @@ export function ensureHandlersRegistered(): void {
   registerHandler(automationRulesHandler);
   // A outra metade do mesmo evento: saiu da etapa, o toque que ela armou morre
   // (escrita curta no banco, idempotente pela linha do event_log).
-  registerHandler(followupSaidaDaEtapaHandler);
-  registerHandler(followupGatilhoEtapaHandler);
+  registerHandler(followupStageExitHandler);
+  registerHandler(followupStageTriggerHandler);
 
 
-  registerHandler(avisoDeEtapaHandler);
+  registerHandler(stageNoticeHandler);
 
 
   registerHandler(notifyPortfolioOwner);
-  registerHandler(followupGatilhoLeadHandler);
-  registerHandler(followupGatilhoCasoHandler);
+  registerHandler(followupLeadTriggerHandler);
+  registerHandler(followupCaseTriggerHandler);
 
 
-  registerHandler(casoNaCentralHandler);
+  registerHandler(caseInCentralHandler);
   // Escrita curta no banco, idempotente pelo vínculo do lead: abre a comanda
   // do negócio ganho (#1477).
-  registerHandler(comandaDoGanhoHandler);
-  registerHandler(followupGatilhoPresencaHandler);
+  registerHandler(wonDealOrderTicketHandler);
+  registerHandler(followupPresenceTriggerHandler);
   registerHandler(mediaPersistHandler);
   registerHandler(mediaDeriveHandler);
 
@@ -85,8 +85,8 @@ export function ensureHandlersRegistered(): void {
   registerHandler(billingSignalHandler);
 
 
-  registerHandler(avisoDeCasoAoSuporteHandler);
-  registerHandler(avisoDeHandoffHandler);
+  registerHandler(supportCaseNoticeHandler);
+  registerHandler(handoffNoticeHandler);
 
 
   registerHandler(avisoDePropostaNoWhatsAppHandler);

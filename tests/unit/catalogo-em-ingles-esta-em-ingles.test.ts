@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { REGISTRO_DE_IDIOMAS } from "@/lib/i18n/registro";
+import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
 
 const PATH = join(__dirname, "..", "..", "lib", "i18n", "traducoes", "en.json");
 const CATALOG = JSON.parse(readFileSync(PATH, "utf8")) as Record<string, string>;
@@ -49,7 +49,7 @@ function surplusOfPortuguese(value: string): string[] {
 
 describe("the catalog in English", () => {
   it("is from a registered language", () => {
-    expect(REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo)).toContain("en");
+    expect(LANGUAGE_REGISTRY.map((idioma) => idioma.codigo)).toContain("en");
   });
 
   it("the ruler sees — the green below is not emptiness", () => {

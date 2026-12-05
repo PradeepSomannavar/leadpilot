@@ -4,7 +4,7 @@ import type * as Registro from "@/lib/external-db/receitas/registro";
 
 const mocks = vi.hoisted(() => ({ abrirAcesso: vi.fn(), receitaDe: vi.fn() }));
 
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: mocks.abrirAcesso }));
+vi.mock("@/lib/external-db/acesso", () => ({ openAccess: mocks.abrirAcesso }));
 
 vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
   ...(await importOriginal<typeof Registro>()),

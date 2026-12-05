@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export interface ZernioCredentials {
@@ -21,7 +21,7 @@ export function zernioBaseUrl(): string {
 }
 
 export async function installationKey(): Promise<string | null> {
-  const { valor: value } = await valorDaInstalacao("ZERNIO_PLATFORM_API_KEY");
+  const { valor: value } = await installationValue("ZERNIO_PLATFORM_API_KEY");
   return value?.trim() || null;
 }
 

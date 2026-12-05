@@ -9,7 +9,7 @@ import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 const COLUMNS_AVAILABILITY =
   "user_id, is_available, capacity, schedule, updated_at, last_heartbeat_at";
 
-export interface AtendenteDoRoster {
+export interface RosterAgent {
   userId: string;
   papel: Role;
   disponivel: boolean;
@@ -26,11 +26,11 @@ export interface AtendenteDoRoster {
 }
 
 
-export async function carregarRosterDeAtendimento(
+export async function loadCustomerServiceRoster(
   admin: SupabaseClient,
   organizationId: string,
   nowLocal: Date,
-): Promise<AtendenteDoRoster[]> {
+): Promise<RosterAgent[]> {
   const { data: members, error: mErr } = await admin
     .from("user_organizations")
     .select("user_id, role")
@@ -99,7 +99,7 @@ export async function carregarRosterDeAtendimento(
 }
 
 
-export function podeAssumirAgora(attendant: AtendenteDoRoster, now: Date): boolean {
+export function canTakeOverNow(attendant: RosterAgent, now: Date): boolean {
   if (attendant.capacidade === null) return false;
   return isAttendantEligible(
     {

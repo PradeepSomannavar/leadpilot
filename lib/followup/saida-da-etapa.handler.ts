@@ -1,24 +1,24 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { EVENTO_DE_ETAPA } from "@/lib/followup/gatilho-etapa";
-import { aplicaSaidaDaEtapa, createSupabaseSaidaDaEtapaDb } from "@/lib/followup/saida-da-etapa";
+import { STAGE_EVENT } from "@/lib/followup/gatilho-etapa";
+import { applyStageExit, createSupabaseStageExitDb } from "@/lib/followup/saida-da-etapa";
 
-export const FOLLOWUP_SAIDA_DA_ETAPA_HANDLER_KEY = "followup-saida-da-etapa.v1";
+export const FOLLOWUP_STAGE_EXIT_HANDLER_KEY = "followup-saida-da-etapa.v1";
 
-export const followupSaidaDaEtapaHandler: EventHandler = {
-  key: FOLLOWUP_SAIDA_DA_ETAPA_HANDLER_KEY,
+export const followupStageExitHandler: EventHandler = {
+  key: FOLLOWUP_STAGE_EXIT_HANDLER_KEY,
 
   naOrgParada: "roda",
-  events: [EVENTO_DE_ETAPA],
+  events: [STAGE_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
-      const summary = await aplicaSaidaDaEtapa(
-        { db: createSupabaseSaidaDaEtapaDb(createAdminClient()), clock: () => new Date() },
+      const summary = await applyStageExit(
+        { db: createSupabaseStageExitDb(createAdminClient()), clock: () => new Date() },
         row,
       );
       return {
-        consumer_key: FOLLOWUP_SAIDA_DA_ETAPA_HANDLER_KEY,
+        consumer_key: FOLLOWUP_STAGE_EXIT_HANDLER_KEY,
 
 
         status: summary.canceladas > 0 ? "ok" : "skipped",
@@ -29,7 +29,7 @@ export const followupSaidaDaEtapaHandler: EventHandler = {
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: FOLLOWUP_SAIDA_DA_ETAPA_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: FOLLOWUP_STAGE_EXIT_HANDLER_KEY, status: "error", detail };
     }
   },
 };

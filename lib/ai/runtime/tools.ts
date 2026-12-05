@@ -22,13 +22,13 @@ import { resumirArgumentosDaEscrita } from "@/lib/mcp/servidor-externo/auditoria
 import { recusaDaEscritaNaoLiberada } from "@/lib/mcp/servidor-externo/escrita-liberada";
 import { catalogEntry, deCapacidadeDesligada, deModuloDesligado } from "@/lib/mcp/tools/catalog";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import { higienizarUuidsDeAterro } from "@/lib/mcp/uuid-de-aterro";
 import { recusaDeCapacidadeParaOModelo } from "@/lib/mcp/recusa-para-o-modelo";
 import { tamanhoDoResultado } from "@/lib/mcp/resultado-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import { podeChamarFerramenta, recusaParaOModelo } from "@/lib/leads/escopo-de-funil";
+import { canCallTool, rejectionForModel } from "@/lib/leads/escopo-de-funil";
 import { isWriteAllowedInTurn } from "./escopo-das-escritas";
 import type { WriteOutcome, WriteEffect } from "./efeito-das-escritas";
 import { SCHEDULING_WRITES } from "./recibos-de-agendamento";
@@ -56,7 +56,7 @@ export interface PickToolsInput {
 
   pipelineIds?: readonly string[];
 
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
 
   capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
   /** Mutable signal — runtime checks after each step. */
@@ -307,7 +307,7 @@ function wrapMcpTool(
 
 
 
-        const verdict = await podeChamarFerramenta({
+        const verdict = await canCallTool({
           ferramenta: def.name,
           argumentos: argsRecord,
           escopo: input.pipelineIds,
@@ -349,7 +349,7 @@ function wrapMcpTool(
         });
 
         if (!verdict.permitido) {
-          const explanation = recusaParaOModelo(verdict) ?? "action not allowed.";
+          const explanation = rejectionForModel(verdict) ?? "action not allowed.";
           void auditMcpToolCall({
             ctx: input.ctx,
             toolName: def.name,

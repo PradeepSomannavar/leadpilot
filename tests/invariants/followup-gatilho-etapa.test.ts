@@ -4,12 +4,12 @@ import pg from "pg";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
 import type { FollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { noDeGatilhoDoGrafo } from "@/lib/followup/agent-followup-gate";
+import { graphTriggerNode } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_DE_ETAPA,
-  aplicaGatilhoDeEtapa,
-  type GatilhoEtapaDb,
-  type PointerDeEtapa,
+  STAGE_EVENT,
+  applyStageTrigger,
+  type StageTriggerDb,
+  type StagePointer,
 } from "@/lib/followup/gatilho-etapa";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
@@ -75,7 +75,7 @@ beforeEach(async () => {
 
 
 
-function triggerDb(): GatilhoEtapaDb {
+function triggerDb(): StageTriggerDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -89,7 +89,7 @@ function triggerDb(): GatilhoEtapaDb {
           where organization_id = $1 and status = 'active' and active_version_id is not null`,
         [orgId],
       );
-      const pointers: PointerDeEtapa[] = [];
+      const pointers: StagePointer[] = [];
       for (const row of rows) {
         if (!row.active_version_id) continue;
 
@@ -118,7 +118,7 @@ function triggerDb(): GatilhoEtapaDb {
         [orgId, versionId],
       );
       if (rows.length === 0) return null;
-      return noDeGatilhoDoGrafo(rows[0]!.graph);
+      return graphTriggerNode(rows[0]!.graph);
     },
     async insereEnrollment(input) {
       try {
@@ -298,7 +298,7 @@ function eventOfStage(org: string, leadId: string, from: string | null, to: stri
   return {
     id: `f0000000-0000-4000-8000-${String(eventSeq).padStart(12, "0")}`,
     organization_id: org,
-    event_type: EVENTO_DE_ETAPA,
+    event_type: STAGE_EVENT,
     entity_kind: "crm_lead",
     entity_id: leadId,
     payload: { from_stage_id: from, to_stage_id: to },
@@ -323,7 +323,7 @@ describe("stage trigger — enrolls the business that entered the armed stage", 
     const agentId = await seedAgentPublished(org, { pointerIds: [pointerId] });
 
     const row = eventOfStage(org, leadId, stageOrigin, stageDestination);
-    const s1 = await aplicaGatilhoDeEtapa(deps(), row);
+    const s1 = await applyStageTrigger(deps(), row);
     expect(s1.matched).toBe(true);
     expect(s1.pointers_armados).toBe(1);
     expect(s1.enrolled).toBe(1);
@@ -338,7 +338,7 @@ describe("stage trigger — enrolls the business that entered the armed stage", 
     expect(rows[0]!.agent_id).toBe(agentId);
 
 
-    const s2 = await aplicaGatilhoDeEtapa(deps(), row);
+    const s2 = await applyStageTrigger(deps(), row);
     expect(s2.enrolled).toBe(0);
     expect(s2.skipped_existing).toBe(1);
     const { rows: after } = await pool.query<{ n: string }>(
@@ -356,7 +356,7 @@ describe("stage trigger — enrolls the business that entered the armed stage", 
     const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
     await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
 
     const { rows } = await pool.query<{ event_type: string; payload: Record<string, unknown> }>(
       `select e.event_type, e.payload
@@ -388,7 +388,7 @@ describe("step trigger — the agent gate, versus actual ai_agent_versions", () 
     );
     await seedAgentPublished(org, { status: "draft", pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
@@ -405,7 +405,7 @@ describe("step trigger — the agent gate, versus actual ai_agent_versions", () 
     );
     await seedAgentPublished(org, { enabled: false, pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
@@ -417,7 +417,7 @@ describe("step trigger — the agent gate, versus actual ai_agent_versions", () 
     const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
     await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.enrolled).toBe(1);
     expect(s.pointers_barrados_pelo_gate).toBe(0);
   });
@@ -434,7 +434,7 @@ describe("step trigger — does not fire on what is not its own", () => {
     const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageOrigin } });
     await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(0);
     expect(s.enrolled).toBe(0);
   });
@@ -450,7 +450,7 @@ describe("step trigger — does not fire on what is not its own", () => {
     });
     await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(0);
     expect(s.enrolled).toBe(0);
   });
@@ -462,7 +462,7 @@ describe("step trigger — does not fire on what is not its own", () => {
     const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
     await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.sem_contato).toBe(1);
     expect(s.enrolled).toBe(0);
   });
@@ -490,7 +490,7 @@ describe("stage trigger — respects 'one live follow-up per lead' between diffe
     const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
     await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    const s = await applyStageTrigger(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(1);
     expect(s.enrolled).toBe(0);
     expect(s.skipped_existing).toBe(1);

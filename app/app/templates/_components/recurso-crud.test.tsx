@@ -113,9 +113,9 @@ import { DELETE, PATCH } from "@/app/api/v1/message-templates/[id]/route";
 import { TemplatesClient } from "@/app/app/templates/_components/TemplatesClient";
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
 import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { recursosDaBarra, type Recurso } from "@/lib/inbox/recursos";
-import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
-import { payloadDeUso } from "@/lib/inbox/template-vars";
+import { barFeatures, type Feature } from "@/lib/inbox/recursos";
+import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { usagePayload } from "@/lib/inbox/template-vars";
 import type { MidiaDeTemplate } from "@/lib/templates/midias";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
@@ -290,7 +290,7 @@ function montarTela() {
 }
 
 /** A barra do Inbox, com a lista que a tela/listagem entregou. */
-function montarBarra(recursos: Recurso[]) {
+function montarBarra(recursos: Feature[]) {
   return render(<BarraDeRecursos recursos={recursos} onEscolher={() => {}} storage={null} />);
 }
 
@@ -341,14 +341,14 @@ describe("create the resource through the screen (#2833)", () => {
     // O que a BARRA recebe é a listagem de verdade, filtrada pela régua real.
     const lista = await listar();
     expect(lista.map((t) => t.title)).toEqual(["BOAS VINDAS"]);
-    expect(recursosDaBarra(lista).map((r) => r.title)).toEqual(["BOAS VINDAS"]);
+    expect(barFeatures(lista).map((r) => r.title)).toEqual(["BOAS VINDAS"]);
 
     montarBarra(lista);
     const botao = screen.getByRole("button", { name: "BOAS VINDAS" });
     expect(botao).toHaveAttribute("data-recurso-tipo", "texto");
     // E o texto que o clique entrega é o corpo INTERPOLADO — o mesmo caminho do
     // `/` (fatia 1), não uma cópia própria da barra.
-    expect(payloadDeUso(lista[0]!, { name: "Ana Paula" }).texto).toBe("Hi Ana, how are you?");
+    expect(usagePayload(lista[0]!, { name: "Ana Paula" }).texto).toBe("Hi Ana, how are you?");
   });
 
   it("(2) AUDIO resource: row without text plus audio media, and NOTHING is sent", async () => {
@@ -370,8 +370,8 @@ describe("create the resource through the screen (#2833)", () => {
 
     const lista = await listar();
     // O tipo do recurso é lido pela régua única de `resposta-rapida.ts` (#3009).
-    expect(lerRespostaRapidaGravada(lista[0]!)).toMatchObject({ ok: true, tipo: "audio" });
-    expect(recursosDaBarra(lista)).toHaveLength(1);
+    expect(readSavedQuickReply(lista[0]!)).toMatchObject({ ok: true, tipo: "audio" });
+    expect(barFeatures(lista)).toHaveLength(1);
 
     montarBarra(lista);
     const botao = screen.getByRole("button", { name: "🎧 Áudio boas-vindas" });
@@ -401,8 +401,8 @@ describe("edit and deactivate through the screen (#2833)", () => {
     );
 
     const lista = await listar();
-    expect(recursosDaBarra(lista).map((r) => r.title)).toEqual(["Saudação"]);
-    expect(payloadDeUso(lista[0]!, { name: "Ana Paula" }).texto).toBe(
+    expect(barFeatures(lista).map((r) => r.title)).toEqual(["Saudação"]);
+    expect(usagePayload(lista[0]!, { name: "Ana Paula" }).texto).toBe(
       "Olá Ana Paula, seu pedido saiu para entrega.",
     );
   });
@@ -413,7 +413,7 @@ describe("edit and deactivate through the screen (#2833)", () => {
     await waitFor(() => expect(screen.getByText("Saudação")).toBeInTheDocument());
 
     // Controle: antes do interruptor, a resposta está na barra.
-    expect(recursosDaBarra(await listar())).toHaveLength(1);
+    expect(barFeatures(await listar())).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Edit quick reply" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show in the Inbox bar" }));
@@ -423,7 +423,7 @@ describe("edit and deactivate through the screen (#2833)", () => {
 
     const lista = await listar();
     // Sumiu da barra…
-    expect(recursosDaBarra(lista)).toHaveLength(0);
+    expect(barFeatures(lista)).toHaveLength(0);
     montarBarra(lista);
     expect(screen.queryByTestId("barra-de-recursos")).toBeNull();
     // …mas a LINHA continua: nada foi excluído, e a listagem (o `/`) a entrega.
@@ -449,7 +449,7 @@ describe("resource from ANOTHER organization (#2833: isolation)", () => {
 
     const lista = await listar();
     expect(lista).toHaveLength(0);
-    expect(recursosDaBarra(lista)).toHaveLength(0);
+    expect(barFeatures(lista)).toHaveLength(0);
   });
 
   it("(6) PATCH from another organization: 404 and NOTHING saved", async () => {

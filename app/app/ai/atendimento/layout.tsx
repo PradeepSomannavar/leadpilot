@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -8,6 +8,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * disabled by default.
  */
 export default async function RoteirosLayout({ children }: { children: React.ReactNode }) {
-  if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) notFound();
+  if (!(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))) notFound();
   return children;
 }

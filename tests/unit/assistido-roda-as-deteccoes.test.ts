@@ -57,7 +57,7 @@ vi.mock('@/lib/agent-engine/edge/crm/get-lead-context', async (importOriginal) =
 }));
 
 vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
-  ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
+  ...await importOriginal<Record<string, unknown>>(), commercialRequiresHuman: vi.fn(async () => false),
 }));
 vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
   readOrganizationLayers: vi.fn(async () => ({})),

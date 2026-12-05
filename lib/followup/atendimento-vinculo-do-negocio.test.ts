@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import type pg from "pg";
 
 import {
-  carregarEstadoDeAtendimento,
-  processarInboundDoFluxo,
-  renderBlocoDeAtendimento,
-  type EstadoDeAtendimento,
+  loadCustomerServiceState,
+  processFlowInbound,
+  renderCustomerServiceBlock,
+  type CustomerServiceState,
 } from "./atendimento";
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 import {
-  fixarNegocioDoRoteiro,
-  lerNegocioFixado,
-  resumoDoNegocio,
-  resolverVinculoDoNegocio,
-  type CandidatoAoNegocio,
+  pinScriptDeal,
+  readPinnedDeal,
+  dealSummary,
+  resolveDealLink,
+  type DealCandidate,
 } from "./negocio-do-roteiro";
 
 const ORG = "org-A";
@@ -223,11 +223,11 @@ const cardOf = (id: string, titleLocal: string, fields: Record<string, unknown> 
 });
 
 const load = (pool: pg.Pool) =>
-  carregarEstadoDeAtendimento(pool, { organizationId: ORG, contactId: CONTACT });
+  loadCustomerServiceState(pool, { organizationId: ORG, contactId: CONTACT });
 
 
-const reply = (pool: pg.Pool, state: EstadoDeAtendimento, valueLocal2: string, messageId = "m1") =>
-  processarInboundDoFluxo(pool, {
+const reply = (pool: pg.Pool, state: CustomerServiceState, valueLocal2: string, messageId = "m1") =>
+  processFlowInbound(pool, {
     organizationId: ORG,
     estado: state,
     texto: valueLocal2,
@@ -311,7 +311,7 @@ describe("(b) two open cards require selection without silent defaults", () => {
       cartoes: [cardOf("lead-A", "Viagem Chile"), cardOf("lead-B", "Viagem Bahia")],
     });
     const stateLocal2 = await load(databaseLocal3.pool);
-    const block = renderBlocoDeAtendimento(stateLocal2!);
+    const block = renderCustomerServiceBlock(stateLocal2!);
     expect(block).toContain("This contact has 2 open deals (Viagem Chile, Viagem Bahia) and this run isn't linked to one yet:");
     expect(block).toContain("Viagem Chile");
     expect(block).toContain("Viagem Bahia");
@@ -319,16 +319,16 @@ describe("(b) two open cards require selection without silent defaults", () => {
   });
 
   it("UI receives PENDING choice with candidates only when needed", () => {
-    const candidates: CandidatoAoNegocio[] = [
+    const candidates: DealCandidate[] = [
       { id: "lead-A", titulo: "Viagem Chile" },
       { id: "lead-B", titulo: "Viagem Bahia" },
     ];
-    expect(resumoDoNegocio(candidates, null)).toEqual({
+    expect(dealSummary(candidates, null)).toEqual({
       vinculo: null,
       candidatos: candidates,
       escolha_pendente: true,
     });
-    expect(resumoDoNegocio(candidates, "lead-B")).toEqual({
+    expect(dealSummary(candidates, "lead-B")).toEqual({
       vinculo: { id: "lead-B", titulo: "Viagem Bahia" },
       candidatos: candidates,
       escolha_pendente: false,
@@ -345,9 +345,9 @@ describe("(c) one card selects itself without asking", () => {
     const stateLocal3 = await load(databaseLocal4.pool);
     expect(stateLocal3!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
 
-    const summary = resumoDoNegocio([{ id: "lead-A", titulo: "Viagem Chile" }], "lead-A");
+    const summary = dealSummary([{ id: "lead-A", titulo: "Viagem Chile" }], "lead-A");
     expect(summary.escolha_pendente).toBe(false);
-    expect(renderBlocoDeAtendimento(stateLocal3!)).not.toContain("negócios abertos");
+    expect(renderCustomerServiceBlock(stateLocal3!)).not.toContain("negócios abertos");
 
     await reply(databaseLocal4.pool, stateLocal3!, "Cancun");
     expect(databaseLocal4.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
@@ -387,9 +387,9 @@ describe("(d) execution end prevents next execution inheriting link", () => {
       graph: graphOf("destino_viagem"),
       cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    await fixarNegocioDoRoteiro(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
-    expect(await lerNegocioFixado(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1" })).toBe("lead-A");
-    expect(await lerNegocioFixado(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-2" })).toBeNull();
+    await pinScriptDeal(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
+    expect(await readPinnedDeal(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1" })).toBe("lead-A");
+    expect(await readPinnedDeal(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-2" })).toBeNull();
   });
 });
 
@@ -399,9 +399,9 @@ describe("(e) concurrent executions stay isolated; first link wins", () => {
       graph: graphOf("destino_viagem"),
       cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    await fixarNegocioDoRoteiro(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
+    await pinScriptDeal(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
     databaseLocal7.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
-    await fixarNegocioDoRoteiro(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-2", leadId: "lead-B" });
+    await pinScriptDeal(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-2", leadId: "lead-B" });
 
     databaseLocal7.usarEnrollment("enr-1");
     const state1 = (await load(databaseLocal7.pool))!;
@@ -423,8 +423,8 @@ describe("(e) concurrent executions stay isolated; first link wins", () => {
       cartoes: [cardOf("lead-A", "Viagem Chile"), cardOf("lead-B", "Viagem Bahia")],
     });
     const [one, two] = await Promise.all([
-      fixarNegocioDoRoteiro(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" }),
-      fixarNegocioDoRoteiro(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-B" }),
+      pinScriptDeal(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" }),
+      pinScriptDeal(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-B" }),
     ]);
     expect(one).toBe("lead-A");
     expect(two).toBe("lead-A");
@@ -456,7 +456,7 @@ describe("zero cards: explains action when no open deal exists", () => {
     const databaseLocal10 = createDatabase({ graph: graphOf("destino_viagem"), cartoes: [] });
     const stateLocal5 = await load(databaseLocal10.pool);
     expect(stateLocal5!.negocio).toEqual({ tipo: "nenhum" });
-    const blockLocal = renderBlocoDeAtendimento(stateLocal5!);
+    const blockLocal = renderCustomerServiceBlock(stateLocal5!);
     expect(blockLocal).toContain("This contact has no open deal:");
 
     await reply(databaseLocal10.pool, stateLocal5!, "Cancun");
@@ -467,10 +467,10 @@ describe("zero cards: explains action when no open deal exists", () => {
 
 describe("resolverVinculoDoNegocio — pure rule", () => {
   it("zero means none, one pinned, two-plus ambiguous, never most recent", () => {
-    expect(resolverVinculoDoNegocio([])).toEqual({ tipo: "nenhum" });
-    expect(resolverVinculoDoNegocio([{ id: "a", titulo: "A" }])).toEqual({ tipo: "fixado", leadId: "a", titulo: "A" });
+    expect(resolveDealLink([])).toEqual({ tipo: "nenhum" });
+    expect(resolveDealLink([{ id: "a", titulo: "A" }])).toEqual({ tipo: "fixado", leadId: "a", titulo: "A" });
     expect(
-      resolverVinculoDoNegocio([
+      resolveDealLink([
         { id: "a", titulo: "A" },
         { id: "b", titulo: "B" },
       ]),

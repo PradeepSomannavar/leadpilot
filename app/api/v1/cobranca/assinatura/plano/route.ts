@@ -13,7 +13,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { providerLimitPerOrg } from "@/lib/cobranca/falhas";
 import { switchOrganizationPlan } from "@/lib/cobranca/troca";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const parsedBody = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsedBody.success) return fail("validation_failed", "Choose a plan.", 400, { requestId, details: parsedBody.error.flatten() });
 

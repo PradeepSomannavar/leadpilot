@@ -7,7 +7,7 @@ import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/act
 
 const LIMIT_OF_TAGS = 20;
 
-export type EtiquetaDoProduto =
+export type ProductLabel =
   | {
       etiquetou: true;
       leadId: string;
@@ -30,7 +30,7 @@ export type EtiquetaDoProduto =
     };
 
 
-export function etiquetaDoCodigo(code: string): string | null {
+export function labelFromCode(code: string): string | null {
   const clean = code.trim();
 
 
@@ -42,7 +42,7 @@ interface ContactDeal extends LeadCandidate {
   tags: string[] | null;
 }
 
-export async function etiquetarNegocioComProdutoApresentado(
+export async function labelDealWithPresentedProduct(
   pool: pg.Pool,
   input: {
     organizationId: string;
@@ -53,8 +53,8 @@ export async function etiquetarNegocioComProdutoApresentado(
 
     messageId?: string | null;
   },
-): Promise<EtiquetaDoProduto> {
-  const tag = etiquetaDoCodigo(input.codigo);
+): Promise<ProductLabel> {
+  const tag = labelFromCode(input.codigo);
   if (tag === null) return { etiquetou: false, motivo: "codigo_invalido" };
 
   const { rows } = await pool.query<ContactDeal>(

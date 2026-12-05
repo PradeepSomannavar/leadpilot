@@ -19,7 +19,7 @@ import {
   type MetaEvent,
   type MetaConversionRule,
 } from "@/lib/conversoes/regras-meta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import type { EtapaAberta } from "./_regrasGoogle";
@@ -54,7 +54,7 @@ export function RegrasDeConversaoMeta({
    */
   conexaoDireta: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 

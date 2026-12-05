@@ -1,15 +1,15 @@
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
-export interface ErroDoBanco {
+export interface DatabaseError {
   code?: string | null;
   message?: string | null;
   details?: string | null;
   hint?: string | null;
 }
 
-export const FRASES = {
+export const PHRASES = {
   generica: "Couldn't save. Try again.",
   sem_permissao: "Your account doesn't have permission to save this setting.",
   repetido: "A record with this data already exists.",
@@ -23,21 +23,21 @@ export const FRASES = {
   mfa: "Confirm two-step verification.",
 } as const;
 
-export type FraseDoOperador = (typeof FRASES)[keyof typeof FRASES];
+export type FraseDoOperador = (typeof PHRASES)[keyof typeof PHRASES];
 
 function byConstraint(text: string, language: Idioma): string | null {
-  if (text.includes("platform_branding_accent_hex")) return traduzir(FRASES.cor_da_marca, language);
+  if (text.includes("platform_branding_accent_hex")) return translate(PHRASES.cor_da_marca, language);
   if (text.includes("platform_branding_accent_dark_hex")) {
-    return traduzir(FRASES.cor_da_marca, language);
+    return translate(PHRASES.cor_da_marca, language);
   }
   if (text.includes("platform_branding_logo_path")) {
-    return traduzir(FRASES.caminho_do_logo, language);
+    return translate(PHRASES.caminho_do_logo, language);
   }
   if (text.includes("platform_branding_logo_dark_path")) {
-    return traduzir(FRASES.caminho_do_logo, language);
+    return translate(PHRASES.caminho_do_logo, language);
   }
   if (text.includes("platform_branding_favicon_path")) {
-    return traduzir(FRASES.caminho_do_logo, language);
+    return translate(PHRASES.caminho_do_logo, language);
   }
   return null;
 }
@@ -45,57 +45,57 @@ function byConstraint(text: string, language: Idioma): string | null {
 function byCode(code: string | null | undefined, languageLocal: Idioma): string | null {
   switch (code) {
     case "42501":
-      return traduzir(FRASES.sem_permissao, languageLocal);
+      return translate(PHRASES.sem_permissao, languageLocal);
     case "23505":
-      return traduzir(FRASES.repetido, languageLocal);
+      return translate(PHRASES.repetido, languageLocal);
     case "23503":
-      return traduzir(FRASES.referencia, languageLocal);
+      return translate(PHRASES.referencia, languageLocal);
     case "23502":
-      return traduzir(FRASES.obrigatorio, languageLocal);
+      return translate(PHRASES.obrigatorio, languageLocal);
     case "23514":
-      return traduzir(FRASES.valor_invalido, languageLocal);
+      return translate(PHRASES.valor_invalido, languageLocal);
     case "22P02":
-      return traduzir(FRASES.valor_invalido, languageLocal);
+      return translate(PHRASES.valor_invalido, languageLocal);
     case "55P03":
     case "40001":
     case "40P01":
-      return traduzir(FRASES.espera, languageLocal);
+      return translate(PHRASES.espera, languageLocal);
     default:
       return null;
   }
 }
 
-function appearsSessionExpired(errorLocal: ErroDoBanco): boolean {
+function appearsSessionExpired(errorLocal: DatabaseError): boolean {
   const textLocal = errorLocal.message ?? "";
   return /jwt expired|invalid (jwt|claim)|session (not found|missing)|refresh.?token/i.test(textLocal);
 }
 
-export function mensagemParaOperador(errorLocal2: ErroDoBanco | null | undefined, languageLocal2: Idioma = "en"): string {
+export function operatorMessage(errorLocal2: DatabaseError | null | undefined, languageLocal2: Idioma = "en"): string {
   const e = errorLocal2 ?? {};
   const textLocal2 = e.message ?? "";
 
   const byRule = byConstraint(textLocal2, languageLocal2);
   if (byRule) return byRule;
 
-  if (textLocal2.includes("mfa_required")) return traduzir(FRASES.mfa, languageLocal2);
+  if (textLocal2.includes("mfa_required")) return translate(PHRASES.mfa, languageLocal2);
 
-  if (appearsSessionExpired(e)) return traduzir(FRASES.sessao, languageLocal2);
+  if (appearsSessionExpired(e)) return translate(PHRASES.sessao, languageLocal2);
 
   const bySqlstate = byCode(e.code, languageLocal2);
   if (bySqlstate) return bySqlstate;
 
-  return traduzir(FRASES.generica, languageLocal2);
+  return translate(PHRASES.generica, languageLocal2);
 }
 
-export interface OpcoesDaResposta {
+export interface ResponseOptions {
   contexto: string;
   idioma?: Idioma;
   campos?: Record<string, unknown>;
 }
 
-export function respostaParaOperador(
-  errorLocal3: ErroDoBanco | null | undefined,
-  options: OpcoesDaResposta,
+export function operatorResponse(
+  errorLocal3: DatabaseError | null | undefined,
+  options: ResponseOptions,
 ): { ok: false; error: string } {
   logger.error(options.contexto, {
     ...(options.campos ?? {}),
@@ -103,5 +103,5 @@ export function respostaParaOperador(
     detail: errorLocal3?.message ?? null,
     hint: errorLocal3?.hint ?? null,
   });
-  return { ok: false, error: mensagemParaOperador(errorLocal3, options.idioma ?? "en") };
+  return { ok: false, error: operatorMessage(errorLocal3, options.idioma ?? "en") };
 }

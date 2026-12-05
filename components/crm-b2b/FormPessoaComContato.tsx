@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
 interface Props {
   empresaId: string;
@@ -26,7 +26,7 @@ export function FormPessoaComContato({
   onSalvandoChange: onSavingChange,
 }: Props) {
   const t = useT();
-  const profile = perfilDoPais(useActiveOrg()?.country);
+  const profile = countryProfile(useActiveOrg()?.country);
   const [name, setName] = useState("");
   const [link, setLink] = useState<Vinculo>(VINCULO_VAZIO);
   const [phone, setPhone] = useState("");

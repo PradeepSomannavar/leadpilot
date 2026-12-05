@@ -27,11 +27,11 @@ import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } fr
 import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servico";
 import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { validateBinding } from "@/lib/ai/pontos/validar-binding";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
 import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ function economicPointKnob(pointId: string): string | undefined {
 export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const db = await createClient();
@@ -148,7 +148,7 @@ export async function GET(): Promise<Response> {
   const capabilityByModel = new Map(allModels.map((m) => [`${m.provider}|${m.model_id}`, m]));
 
   // The screen doesn't decide on its own what the worker decides far away:
-  const installationEnv = lerAmbiente();
+  const installationEnv = readEnvironment();
   const credentials = (credsRes.data ?? []) as { provider: string; validated_at: string | null }[];
   const keyExists = (provider: string): string | null =>
     credentials.some((c) => c.provider === provider && c.validated_at) ||
@@ -292,7 +292,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBody.safeParse(await req.json().catch(() => null));
@@ -439,7 +439,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = patchBody.safeParse(await req.json().catch(() => null));
@@ -551,6 +551,6 @@ async function disabledProvider(provider: string): Promise<Response | null> {
 }
 
 function installationHasAiKey(): boolean {
-  const envConfig = lerAmbiente();
+  const envConfig = readEnvironment();
   return envConfig.gateway || Object.values(envConfig.chavesDeProvedor).some(Boolean);
 }

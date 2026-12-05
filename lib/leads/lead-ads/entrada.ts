@@ -13,10 +13,10 @@ import type { LeadDoFormulario } from "./payload";
 export const ORIGEM_DO_LEAD_ADS = "meta_ads";
 
 
-export const ROTULO_DO_LEAD_ADS = "Meta_ads";
+export const LEAD_ADS_LABEL = "Meta_ads";
 
 
-export interface FonteDoLeadAds {
+export interface LeadAdsSource {
   id: string;
   organizationId: string;
   nome: string;
@@ -24,11 +24,11 @@ export interface FonteDoLeadAds {
   etapaId: string;
 }
 
-export type DesfechoDoLead = "criado" | "duplicado";
+export type LeadOutcome = "criado" | "duplicado";
 
-export interface ResultadoDaEntrada {
+export interface IntakeResult {
   leadgenId: string;
-  desfecho: DesfechoDoLead;
+  desfecho: LeadOutcome;
   leadId: string | null;
   contatoId: string | null;
 }
@@ -160,7 +160,7 @@ function titleOfCard(lead: LeadDoFormulario): string {
 
 async function markReceiptOfSource(
   admin: SupabaseClient,
-  source: FonteDoLeadAds,
+  source: LeadAdsSource,
 ): Promise<void> {
   const { error } = await admin
     .from("webhook_sources")
@@ -185,12 +185,12 @@ function utmOfTrace(delaySeconds: number | null | undefined): Record<string, str
 
 export async function entradaDoLeadDoFormulario(
   admin: SupabaseClient,
-  source: FonteDoLeadAds,
+  source: LeadAdsSource,
   lead: LeadDoFormulario,
   requestId: string,
 
   trace: { atrasoSegundos?: number | null } = {},
-): Promise<ResultadoDaEntrada> {
+): Promise<IntakeResult> {
   const organizationId = source.organizationId;
 
   const utm = utmOfTrace(trace.atrasoSegundos);
@@ -234,7 +234,7 @@ export async function entradaDoLeadDoFormulario(
     stage_id: source.etapaId,
     title: titleOfCard(lead),
     contact_id: contact.id ?? undefined,
-    tags: [ROTULO_DO_LEAD_ADS],
+    tags: [LEAD_ADS_LABEL],
     source: ORIGEM_DO_LEAD_ADS,
     custom_fields: lead.campos,
     source_metadata: {

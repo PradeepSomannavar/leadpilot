@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 
-import { validaCamposExigidos } from "@/lib/leads/campos-exigidos";
+import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
 
 import {
-  carregarEstadoDeAtendimento,
-  mapearChecklist,
-  processarInboundDoFluxo,
-  situacaoDoChecklist,
-  valoresDoChecklist,
-  type ChecklistDeAtendimento,
-  type EstadoDeAtendimento,
+  loadCustomerServiceState,
+  mapChecklist,
+  processFlowInbound,
+  checklistStatus,
+  checklistValues,
+  type CustomerServiceChecklist,
+  type CustomerServiceState,
 } from "./atendimento";
 import { collectConfigSchema, type FlowEdge, type FlowGraph, type FlowNode } from "./graph-schema";
-import type { VinculoDoNegocio } from "./negocio-do-roteiro";
+import type { DealLink } from "./negocio-do-roteiro";
 
 const ORG = "org-A";
 const CONTACT = "ct";
@@ -46,8 +46,8 @@ function question(key: string, config: Partial<QuestionConfig> = {}): FlowNode {
   return inValue({ id: `c-${key}`, type: "collect", config: cfg });
 }
 
-function checklist(g: FlowGraph): ChecklistDeAtendimento {
-  const r = mapearChecklist(g);
+function checklist(g: FlowGraph): CustomerServiceChecklist {
+  const r = mapChecklist(g);
   if (!r.ok) throw new Error(r.erro);
   return r.checklist;
 }
@@ -64,11 +64,11 @@ const scriptOf = (key: string, destinationLocal?: "contato" | "negocio") =>
   checklist(graphOf(key, destinationLocal));
 
 function stateWith(
-  chk: ChecklistDeAtendimento,
+  chk: CustomerServiceChecklist,
   valuesLocal: Record<string, string> = {},
   attempts: Record<string, number> = {},
-  deal?: VinculoDoNegocio,
-): EstadoDeAtendimento {
+  deal?: DealLink,
+): CustomerServiceState {
   return {
     enrollment: {
       id: "enr-A",
@@ -87,7 +87,7 @@ function stateWith(
       chk.passos.flatMap((p) => (p.kind === "collect" ? [p.node.config.key] : [])),
     ),
     maxTentativas: 3,
-    situacao: situacaoDoChecklist(chk, new Set(Object.keys(valuesLocal)), {
+    situacao: checklistStatus(chk, new Set(Object.keys(valuesLocal)), {
       tentativas: attempts,
       maxTentativas: 3,
     }),
@@ -192,7 +192,7 @@ function poolRead(opts: {
 }
 
 const load = (pool: pg.Pool) =>
-  carregarEstadoDeAtendimento(pool, { organizationId: ORG, contactId: CONTACT });
+  loadCustomerServiceState(pool, { organizationId: ORG, contactId: CONTACT });
 
 describe("collect-node destination schema (#3363)", () => {
   it("absent key means contato without graph injection", () => {
@@ -213,12 +213,12 @@ describe("collect-node destination schema (#3363)", () => {
 
 describe("scenario A — deal destination writes card, NOT contact", () => {
 
-  const LINK: VinculoDoNegocio = { tipo: "fixado", leadId: "lead-1", titulo: "Viagem Chile" };
+  const LINK: DealLink = { tipo: "fixado", leadId: "lead-1", titulo: "Viagem Chile" };
 
   it("validator path uses crm_leads, never update contacts", async () => {
     const card: Record<string, unknown> = {};
     const { pool, sqls, params, eventos: eventsLocal, alvoDoCard: targetOfCard } = poolRecording({ card });
-    const r = await processarInboundDoFluxo(pool, {
+    const r = await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(scriptOf("destino_viagem", "negocio"), {}, {}, LINK),
       texto: "quero viajar para Cancun",
@@ -251,7 +251,7 @@ describe("scenario A — deal destination writes card, NOT contact", () => {
       nodes: [trigger(), question("data_ida", { type: "date", destino: "negocio" }), end()],
       edges: [edge("t", "c-data_ida"), edge("c-data_ida", "e")],
     } as FlowGraph;
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(checklist(g), {}, {}, LINK),
       texto: "dia 12/03/2027",
@@ -265,7 +265,7 @@ describe("scenario A — deal destination writes card, NOT contact", () => {
 
   it("no open deal means no writes anywhere, including contact", async () => {
     const { pool, sqls } = poolRecording({ card: null });
-    const r = await processarInboundDoFluxo(pool, {
+    const r = await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(scriptOf("destino_viagem", "negocio"), {}, {}, { tipo: "nenhum" }),
       texto: "Cancun",
@@ -280,7 +280,7 @@ describe("scenario A — deal destination writes card, NOT contact", () => {
   it("required pipeline-stage fields SEE card values", async () => {
     const card: Record<string, unknown> = {};
     const { pool } = poolRecording({ card });
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(scriptOf("destino_viagem", "negocio"), {}, {}, LINK),
       texto: "Cancun",
@@ -300,14 +300,14 @@ describe("scenario A — deal destination writes card, NOT contact", () => {
         },
       ],
     };
-    const withoutValue = validaCamposExigidos({
+    const withoutValue = validateRequiredFields({
       lead: { custom_fields: {} },
       settingsDoFunil: settingsOfPipeline,
       destino: { stageId: STAGE },
     });
     expect(withoutValue.faltando.map((f) => f.chave)).toEqual(["destino_viagem"]);
 
-    const withValue = validaCamposExigidos({
+    const withValue = validateRequiredFields({
       lead: { custom_fields: card },
       settingsDoFunil: settingsOfPipeline,
       destino: { stageId: STAGE },
@@ -365,7 +365,7 @@ describe("scenario B — asks fields again for each deal", () => {
 describe("scenario C — contact destination remains byte-identical", () => {
   it("retains contacts.custom_fields SQL without touching cards", async () => {
     const { pool, sqls, params } = poolRecording({ card: {} });
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(scriptOf("cidade")),
       texto: "Campinas",
@@ -408,10 +408,10 @@ describe("scenario C — contact destination remains byte-identical", () => {
       ],
     } as FlowGraph;
     const chk = checklist(g);
-    expect(valoresDoChecklist(chk, { cidade: "Campinas", destino_viagem: "São Paulo" })).toEqual({
+    expect(checklistValues(chk, { cidade: "Campinas", destino_viagem: "São Paulo" })).toEqual({
       cidade: "Campinas",
     });
-    expect(valoresDoChecklist(chk, { cidade: "Campinas" }, { destino_viagem: "Cancun" })).toEqual({
+    expect(checklistValues(chk, { cidade: "Campinas" }, { destino_viagem: "Cancun" })).toEqual({
       cidade: "Campinas",
       destino_viagem: "Cancun",
     });

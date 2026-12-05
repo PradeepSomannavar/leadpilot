@@ -10,10 +10,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { outputBranding } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { slugDeNome } from "@/lib/leads/stage-editing";
+import { slugFromName } from "@/lib/leads/stage-editing";
 import { posicaoEntre, slugDeFunil, type FunilEditavel } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 import { TETO_DE_ITENS_DO_BLUEPRINT, type MotivoDeRecusa } from "@/lib/templates/blueprint";
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   // The limit applies to BYTES read, with or without `content-length`.
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Follow the array order: positions 1000, 2000, …, using the same scale as POST.
     const stageSlugs: string[] = [];
     const stageRows = item.etapas.map((stage, index) => {
-      const slug = slugDeNome(stage.nome, stageSlugs);
+      const slug = slugFromName(stage.nome, stageSlugs);
       stageSlugs.push(slug);
       return {
         organization_id: orgId,

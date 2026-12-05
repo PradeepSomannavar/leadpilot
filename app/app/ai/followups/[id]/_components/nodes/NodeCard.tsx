@@ -3,8 +3,8 @@
 import { Handle, Position } from "@xyflow/react";
 
 import type { FlowBranch } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
-import type { NomesDeValor } from "@/lib/followup/vocabulario";
+import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
+import type { ValueNames } from "@/lib/followup/vocabulario";
 import { Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
@@ -15,7 +15,7 @@ import type { NodeVisual } from "./nodeVisuals";
  * A stage rule that does not point to any active stage: a name typed manually
  * before the selector ("PAID"), or a deleted/archived stage.
  */
-function ruleWithoutStage(branch: FlowBranch, names: NomesDeValor): boolean {
+function ruleWithoutStage(branch: FlowBranch, names: ValueNames): boolean {
   const check = branch.check;
   if (check === null || check.field !== "lead_stage") return false;
   const value = String(check.value).trim();
@@ -99,7 +99,7 @@ export function NodeCard({
       {branchRows !== null && (
         <ul className="border-t border-border" data-testid={`node-branches-${id}`}>
           {branchRows.map((branch) => {
-            const label = t(rotuloDoRamo(branch, names));
+            const label = t(branchLabel(branch, names));
             const noStage = ruleWithoutStage(branch, names);
             return (
               <li

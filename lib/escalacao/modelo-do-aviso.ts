@@ -6,10 +6,10 @@ import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 import { logger } from "@/lib/logger";
 
-import type { ModeloOferecido } from "./estado-do-aviso";
+import type { OfferedTemplate } from "./estado-do-aviso";
 
 
-export const TETO_DO_VALOR_DO_MODELO = 700;
+export const TEMPLATE_VALUE_CAP = 700;
 
 const SEPARATOR = " · ";
 const ELLIPSIS = "…";
@@ -19,7 +19,7 @@ const HAS_LINK = /https?:\/\//i;
 const COLUMNS = "id, name, language, status, components, parameter_format";
 
 
-export interface LinhaDoModelo {
+export interface TemplateRow {
   id: string;
   name: string;
   language: string;
@@ -29,7 +29,7 @@ export interface LinhaDoModelo {
 }
 
 
-export interface ModeloDoAviso {
+export interface NoticeTemplate {
   id: string;
   name: string;
   language: string;
@@ -40,19 +40,19 @@ export interface ModeloDoAviso {
 }
 
 
-export type MotivoDoModeloRecusado =
+export type TemplateRejectionReason =
   | "inexistente"
   | "outra_conexao"
   | "nao_aprovado"
   | "variaveis"
   | "indeterminado";
 
-export type AvaliacaoDoModelo =
-  | { ok: true; modelo: ModeloDoAviso }
-  | { ok: false; motivo: MotivoDoModeloRecusado };
+export type TemplateAssessment =
+  | { ok: true; modelo: NoticeTemplate }
+  | { ok: false; motivo: TemplateRejectionReason };
 
 
-export function umaLinhaParaOModelo(textLocal: string, cap: number = TETO_DO_VALOR_DO_MODELO): string {
+export function singleLineForTemplate(textLocal: string, cap: number = TEMPLATE_VALUE_CAP): string {
   const excerpts = textLocal
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, " ").trim())
@@ -93,7 +93,7 @@ function bodyOfModel(components: unknown): string {
 }
 
 
-export function avaliarModeloDoAviso(row: LinhaDoModelo): AvaliacaoDoModelo {
+export function assessNoticeTemplate(row: TemplateRow): TemplateAssessment {
   if (!isStatusSendable(row.status)) return { ok: false, motivo: "nao_aprovado" };
   const contract = deriveTemplateContract({
     name: row.name,
@@ -117,10 +117,10 @@ export function avaliarModeloDoAviso(row: LinhaDoModelo): AvaliacaoDoModelo {
 }
 
 
-export async function carregarModeloDoAviso(
+export async function loadNoticeTemplate(
   db: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; modeloId: string },
-): Promise<AvaliacaoDoModelo> {
+): Promise<TemplateAssessment> {
   const { data, error } = await db
     .from("meta_templates")
     .select("name, language")
@@ -131,7 +131,7 @@ export async function carregarModeloDoAviso(
   const target = data as { name: string; language: string } | null;
   if (!target) return { ok: false, motivo: "inexistente" };
 
-  const definition = await mirrorRow<LinhaDoModelo>(db, COLUMNS, {
+  const definition = await mirrorRow<TemplateRow>(db, COLUMNS, {
     organizationId: input.organizationId,
     name: target.name,
     language: target.language,
@@ -139,15 +139,15 @@ export async function carregarModeloDoAviso(
   });
   if (definition.error) return { ok: false, motivo: "indeterminado" };
   if (!definition.data) return { ok: false, motivo: "outra_conexao" };
-  return avaliarModeloDoAviso(definition.data);
+  return assessNoticeTemplate(definition.data);
 }
 
 
-export async function modeloDoAvisoEmVigor(
+export async function currentNoticeTemplate(
   db: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
-): Promise<ModeloDoAviso | null> {
+): Promise<NoticeTemplate | null> {
   const { data, error } = await db
     .from("config_aviso_de_caso")
     .select("channel_session_id, modelo_id")
@@ -156,7 +156,7 @@ export async function modeloDoAvisoEmVigor(
   if (error || !data) return null;
   const rowLocal = data as { channel_session_id: string | null; modelo_id: string | null };
   if (rowLocal.channel_session_id !== channelSessionId || !rowLocal.modelo_id) return null;
-  const evaluation = await carregarModeloDoAviso(db, {
+  const evaluation = await loadNoticeTemplate(db, {
     organizationId,
     channelSessionId,
     modeloId: rowLocal.modelo_id,
@@ -165,12 +165,12 @@ export async function modeloDoAvisoEmVigor(
 }
 
 
-export async function modelosDoAvisoDaConexao(
+export async function connectionNoticeTemplates(
   db: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
-): Promise<ModeloOferecido[]> {
-  const { data, error } = await connectionTemplates<LinhaDoModelo>(db, COLUMNS, {
+): Promise<OfferedTemplate[]> {
+  const { data, error } = await connectionTemplates<TemplateRow>(db, COLUMNS, {
     organizationId,
     channelSessionId,
   });
@@ -182,9 +182,9 @@ export async function modelosDoAvisoDaConexao(
     });
     return [];
   }
-  const offered: ModeloOferecido[] = [];
+  const offered: OfferedTemplate[] = [];
   for (const rowLocal2 of data) {
-    const evaluationLocal = avaliarModeloDoAviso(rowLocal2);
+    const evaluationLocal = assessNoticeTemplate(rowLocal2);
     if (!evaluationLocal.ok) continue;
     offered.push({
       id: evaluationLocal.modelo.id,

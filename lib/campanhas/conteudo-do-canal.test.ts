@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 import {
   writeFields,
@@ -14,7 +14,7 @@ import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./conteudo-de-email";
 
 
 
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const WITHOUT_DATABASE = new Proxy({} as SupabaseClient, {
   get() {
@@ -256,16 +256,16 @@ describe("decidirConteudo — email campaigns follow the campanha_por_email modu
     });
 
   it("disabled: create/edit rejected with a dedicated code before reading the sending account", async () => {
-    vi.mocked(moduloLigado).mockClear();
-    vi.mocked(moduloLigado).mockResolvedValueOnce(false);
+    vi.mocked(isModuleEnabled).mockClear();
+    vi.mocked(isModuleEnabled).mockResolvedValueOnce(false);
 
     const r = await emailRequest(WITHOUT_DATABASE);
     expect(r).toMatchObject({ ok: false, codigo: "campanha_email_desligada", status: 404 });
-    expect(vi.mocked(moduloLigado).mock.calls[0]![1]).toBe("campanha_por_email");
+    expect(vi.mocked(isModuleEnabled).mock.calls[0]![1]).toBe("campanha_por_email");
   });
 
   it("disabled: rejection precedes mode validation without describing email", async () => {
-    vi.mocked(moduloLigado).mockResolvedValueOnce(false);
+    vi.mocked(isModuleEnabled).mockResolvedValueOnce(false);
     const r = await decideContent(WITHOUT_DATABASE, {
       organizationId: "org",
       channelSessionId: null,
@@ -277,16 +277,16 @@ describe("decidirConteudo — email campaigns follow the campanha_por_email modu
   });
 
   it("enabled: email campaign accepted as in the rest of this file", async () => {
-    vi.mocked(moduloLigado).mockResolvedValueOnce(true);
+    vi.mocked(isModuleEnabled).mockResolvedValueOnce(true);
     const r = await emailRequest(databaseOfAccountResend("conectada"));
     expect(r).toMatchObject({ ok: true, modo: "email", colunas: { message_mode: "email" } });
   });
 
   it("WhatsApp campaigns do not query module state", async () => {
-    vi.mocked(moduloLigado).mockClear();
+    vi.mocked(isModuleEnabled).mockClear();
     const r = await decideContent(WITHOUT_DATABASE, { ...base, modoDoCanal: "text", pedido: { message_body: "Oi" } });
     expect(r).toMatchObject({ ok: true, modo: "text" });
-    expect(moduloLigado).not.toHaveBeenCalled();
+    expect(isModuleEnabled).not.toHaveBeenCalled();
   });
 });
 

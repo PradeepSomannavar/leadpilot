@@ -1,17 +1,17 @@
 
 
-export interface FiltrosLembrados {
+export interface RememberedFilters {
   channel_session_id?: string;
   onlyUnread?: boolean;
 }
 
 type StorageAccess = Pick<Storage, "getItem" | "setItem">;
 
-export const CHAVE_DOS_FILTROS = "inbox:filtros-lembrados:v1";
+export const FILTERS_KEY = "inbox:filtros-lembrados:v1";
 
-function readAll(storage: StorageAccess): Record<string, FiltrosLembrados> {
+function readAll(storage: StorageAccess): Record<string, RememberedFilters> {
   try {
-    const raw = JSON.parse(storage.getItem(CHAVE_DOS_FILTROS) ?? "{}");
+    const raw = JSON.parse(storage.getItem(FILTERS_KEY) ?? "{}");
     return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   } catch {
     return {};
@@ -19,21 +19,21 @@ function readAll(storage: StorageAccess): Record<string, FiltrosLembrados> {
 }
 
 
-export function lerFiltrosLembrados(storage: StorageAccess | null, orgId: string): FiltrosLembrados {
+export function readRememberedFilters(storage: StorageAccess | null, orgId: string): RememberedFilters {
   if (!storage) return {};
   const f = readAll(storage)[orgId];
   if (!f || typeof f !== "object") return {};
-  const output: FiltrosLembrados = {};
+  const output: RememberedFilters = {};
   if (typeof f.channel_session_id === "string" && f.channel_session_id) output.channel_session_id = f.channel_session_id;
   if (f.onlyUnread === true) output.onlyUnread = true;
   return output;
 }
 
 
-export function gravarFiltrosLembrados(
+export function saveRememberedFilters(
   storage: StorageAccess | null,
   orgId: string,
-  filters: FiltrosLembrados,
+  filters: RememberedFilters,
 ): void {
   if (!storage) return;
   const all = readAll(storage);
@@ -42,7 +42,7 @@ export function gravarFiltrosLembrados(
     ...(filters.onlyUnread ? { onlyUnread: true } : {}),
   };
   try {
-    storage.setItem(CHAVE_DOS_FILTROS, JSON.stringify(all));
+    storage.setItem(FILTERS_KEY, JSON.stringify(all));
   } catch {
     // Quota cheia ou armazenamento bloqueado: o filtro só não fica lembrado.
   }

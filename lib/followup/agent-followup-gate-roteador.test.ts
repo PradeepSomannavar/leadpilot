@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   createSupabaseFollowupGateDb,
-  decidirAgenteDoEnrollmentAutomatico,
+  decideAutomaticEnrollmentAgent,
   resolveAgentForAutomaticTrigger,
   type EnabledFollowupAgent,
   type FollowupGateDb,
@@ -122,14 +122,14 @@ describe("#3928 — router specialists published WITHOUT their own number", () =
     );
 
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(db, ORG, POINTER, true)).resolves.toEqual({
       agentId: SPECIALIST,
       barrado: false,
     });
 
 
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
       agentId: SPECIALIST,
       barrado: false,
     });
@@ -177,7 +177,7 @@ describe("#3928 — opposite cases remain blocked", () => {
   it("another-number specialist without router cannot serve this channel", async () => {
     const db = gateOf(database({ versoes: [versionOfSpecialist(CHANNEL_OWN)] }));
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
@@ -194,7 +194,7 @@ describe("#3928 — opposite cases remain blocked", () => {
       }),
     );
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
@@ -212,7 +212,7 @@ describe("#3928 — opposite cases remain blocked", () => {
       }),
     );
 
-    const withoutChannel = await decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true);
+    const withoutChannel = await decideAutomaticEnrollmentAgent(db, ORG, POINTER, true);
     expect(withoutChannel).toEqual({
       agentId: SPECIALIST < OTHER_AGENT ? SPECIALIST : OTHER_AGENT,
       barrado: false,
@@ -228,7 +228,7 @@ describe("#3928 — neighboring organizations never enter selection", () => {
       ai_router_members: [{ ...memberOfRouter(SPECIALIST), organization_id: ORG_NEIGHBOR }],
     });
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_NEIGHBOR)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(db, ORG, POINTER, true, CHANNEL_NEIGHBOR)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });

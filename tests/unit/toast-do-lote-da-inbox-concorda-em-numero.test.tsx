@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import {
@@ -19,7 +19,7 @@ let idiomaOfScreen: Idioma = "en";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => (s: string) => traduzir(s, idiomaOfScreen),
+  useT: () => (s: string) => translate(s, idiomaOfScreen),
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn() } }));

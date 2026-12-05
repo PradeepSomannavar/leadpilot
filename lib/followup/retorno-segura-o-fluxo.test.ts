@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
-  folgaDepoisDoRetorno,
-  PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS,
-  reavaliarDepoisDoRetorno,
+  graceAfterCallback,
+  MIN_GRACE_AFTER_CALLBACK_MS,
+  reassessAfterCallback,
 } from "./retorno-segura-o-fluxo";
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
@@ -43,7 +43,7 @@ const when = (offsetMs: number) => new Date(NOW - offsetMs).toISOString();
 const TIME = 3_600_000;
 const DAY = 24 * TIME;
 
-const SLACK_FLOW_OF_1_H = folgaDepoisDoRetorno(60);
+const SLACK_FLOW_OF_1_H = graceAfterCallback(60);
 
 describe("executed returns hold NEW enrollments (#2907)", () => {
   it("⭐ 1h flow: triggered 2h ago or live holds; after 4h releases", async () => {
@@ -109,24 +109,24 @@ describe("executed returns hold NEW enrollments (#2907)", () => {
 
 describe("slack follows flow trigger with 4h minimum (#3692)", () => {
   it("⭐ 40min and 1h flows wait 4h; 3-day flows wait 3 days", () => {
-    expect(PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS).toBe(4 * TIME);
-    expect(folgaDepoisDoRetorno(40)).toBe(4 * TIME);
-    expect(folgaDepoisDoRetorno(60)).toBe(4 * TIME);
-    expect(folgaDepoisDoRetorno(3 * 24 * 60)).toBe(3 * DAY);
+    expect(MIN_GRACE_AFTER_CALLBACK_MS).toBe(4 * TIME);
+    expect(graceAfterCallback(40)).toBe(4 * TIME);
+    expect(graceAfterCallback(60)).toBe(4 * TIME);
+    expect(graceAfterCallback(3 * 24 * 60)).toBe(3 * DAY);
   });
 
   it("already-running enrollment in same account releases from return", () => {
     const returnValue = "2026-09-30T12:00:00.000Z";
-    expect(reavaliarDepoisDoRetorno(returnValue, 40)).toBe("2026-09-30T16:00:00.000Z");
-    expect(reavaliarDepoisDoRetorno(returnValue, 60)).toBe("2026-09-30T16:00:00.000Z");
-    expect(reavaliarDepoisDoRetorno(returnValue, 3 * 24 * 60)).toBe("2026-10-03T12:00:00.000Z");
+    expect(reassessAfterCallback(returnValue, 40)).toBe("2026-09-30T16:00:00.000Z");
+    expect(reassessAfterCallback(returnValue, 60)).toBe("2026-09-30T16:00:00.000Z");
+    expect(reassessAfterCallback(returnValue, 3 * 24 * 60)).toBe("2026-10-03T12:00:00.000Z");
   });
 
   it("3-day flows with returns fired 2 days ago still hold new enrollments", async () => {
     const { admin, consultas: queriesLocal2 } = fakeAdmin([[], [{ contact_id: "c-dois-dias", next_run_at: when(2 * DAY) }]]);
     const holdsLocal2 = await createSupabaseSilenceSweepDb(admin).loadContatosComRetornoVivo(
       "org-1",
-      folgaDepoisDoRetorno(3 * 24 * 60),
+      graceAfterCallback(3 * 24 * 60),
     );
     expect(holdsLocal2.has("c-dois-dias")).toBe(true);
     const cutLocal = queriesLocal2[1]!.find((c) => c.metodo === "gt" && c.args[0] === "next_run_at");

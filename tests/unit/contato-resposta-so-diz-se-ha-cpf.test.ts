@@ -16,7 +16,7 @@ vi.mock("@/lib/contacts/conversa-ao-criar", () => ({
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const real = await vi.importActual<typeof PerfilDoPais>("@/lib/legal/perfil-do-pais");
-  return { ...real, perfilDaOrganizacao: vi.fn(async () => real.perfilDoPais("BR")) };
+  return { ...real, organizationProfile: vi.fn(async () => real.countryProfile("BR")) };
 });
 
 const ORG = "c9f00000-0000-4000-8000-000000000001";

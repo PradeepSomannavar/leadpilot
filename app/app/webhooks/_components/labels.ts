@@ -3,7 +3,7 @@
  * de atividade (UI-T4) importa os mesmos mapas, nunca redeclara os textos.
  */
 import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
@@ -103,7 +103,7 @@ export const ACTION_LABELS: Record<ActionType, string> = {
  * #3881 — ação que só existe com um módulo opcional ligado. O seletor
  * "Adicionar ação" e a paleta do canvas não a oferecem com o módulo desligado …
  */
-const MODULO_DA_ACAO: Partial<Record<ActionType, ModuloOpcional>> = { define_sector: "setores" };
+const MODULO_DA_ACAO: Partial<Record<ActionType, OptionalModule>> = { define_sector: "setores" };
 
 export function acaoOferecida(tipo: ActionType, modulosLigados: readonly string[] | undefined): boolean {
   const modulo = MODULO_DA_ACAO[tipo];

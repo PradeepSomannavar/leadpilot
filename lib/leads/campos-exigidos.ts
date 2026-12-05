@@ -1,15 +1,15 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import { logger } from "@/lib/logger";
 import { camposVisiveis } from "@/lib/schemas/mostrar-quando";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export async function settingsDoFunil(
+export async function pipelineSettings(
   supabase: SupabaseClient,
   pipelineId: string | null | undefined,
 ): Promise<unknown> {
@@ -28,7 +28,7 @@ export async function settingsDoFunil(
 }
 
 
-export interface CampoFaltando {
+export interface MissingField {
   chave: string;
   rotulo: string;
 
@@ -37,12 +37,12 @@ export interface CampoFaltando {
 }
 
 
-export interface VereditoDeCampos {
-  faltando: CampoFaltando[];
+export interface FieldVerdict {
+  faltando: MissingField[];
 }
 
 
-export interface DestinoDaEscrita {
+export interface WriteDestination {
 
   stageId?: string | null;
 
@@ -53,7 +53,7 @@ interface FieldsInput {
   lead: Record<string, unknown>;
 
   settingsDoFunil: unknown;
-  destino: DestinoDaEscrita;
+  destino: WriteDestination;
 
   motivoDeGanho?: string | null;
 
@@ -73,13 +73,13 @@ function valueFilled(value: unknown): boolean {
 }
 
 
-export async function camposComAnexo(
+export async function fieldsWithAttachment(
   supabase: SupabaseClient,
   settings: unknown,
   organizationId: string,
   leadId: string,
 ): Promise<ReadonlySet<string>> {
-  const enforceable = camposDoFunil(settingsAsRecord(settings)).some(
+  const enforceable = pipelineFields(settingsAsRecord(settings)).some(
     (field) => field.type === "file" && field.obrigatorio_em,
   );
   if (!enforceable) return new Set();
@@ -108,7 +108,7 @@ function settingsAsRecord(settings: unknown): Record<string, unknown> {
 
 function fieldRequiredInDestination(
   field: CustomFieldDef,
-  destination: DestinoDaEscrita,
+  destination: WriteDestination,
 ): boolean {
   const rule = field.obrigatorio_em;
   if (!rule) return false;
@@ -119,30 +119,30 @@ function fieldRequiredInDestination(
 }
 
 
-export function camposExigidosNoDestino(
+export function fieldsRequiredAtDestination(
   settingsOfPipeline: unknown,
-  destination: DestinoDaEscrita,
+  destination: WriteDestination,
 ): CustomFieldDef[] {
-  return camposDoFunil(settingsAsRecord(settingsOfPipeline)).filter(
-    (field) => escopoDoCampo(field) === "negocio" && fieldRequiredInDestination(field, destination),
+  return pipelineFields(settingsAsRecord(settingsOfPipeline)).filter(
+    (field) => fieldScope(field) === "negocio" && fieldRequiredInDestination(field, destination),
   );
 }
 
 
-export function validaCamposExigidos(entry: FieldsInput): VereditoDeCampos {
-  const missing: CampoFaltando[] = [];
+export function validateRequiredFields(entry: FieldsInput): FieldVerdict {
+  const missing: MissingField[] = [];
   const settings = settingsAsRecord(entry.settingsDoFunil);
   const values = {
     ...((entry.lead.custom_fields as Record<string, unknown> | null | undefined) ?? {}),
     ...(entry.customFieldsPropostos ?? {}),
   };
 
-  const fields = camposDoFunil(settings);
+  const fields = pipelineFields(settings);
   const visibleItems = new Set(camposVisiveis(fields, values).map((field) => field.key));
 
 
 
-  for (const field of camposExigidosNoDestino(settings, entry.destino)) {
+  for (const field of fieldsRequiredAtDestination(settings, entry.destino)) {
 
     if (!visibleItems.has(field.key)) continue;
 
@@ -175,19 +175,19 @@ export function validaCamposExigidos(entry: FieldsInput): VereditoDeCampos {
 }
 
 
-export function recusaDeCamposObrigatorios(
-  missing: CampoFaltando[],
+export function requiredFieldsRejection(
+  missing: MissingField[],
   language?: Idioma | null,
 ): { codigo: "required_fields_missing"; mensagem: string } {
 
   const names = missing
     .map((c) =>
-      c.chave === "won_reason" ? traduzir("Win reason", language ?? IDIOMA_PADRAO) : c.rotulo,
+      c.chave === "won_reason" ? translate("Win reason", language ?? IDIOMA_PADRAO) : c.rotulo,
     )
     .join(", ");
   return {
     codigo: "required_fields_missing",
-    mensagem: traduzir(
+    mensagem: translate(
       "Fill in the required fields before continuing: {campos}.",
       language ?? IDIOMA_PADRAO,
     ).replace("{campos}", names),
@@ -195,7 +195,7 @@ export function recusaDeCamposObrigatorios(
 }
 
 
-export function recusaDeMotivoDoGanho(input: {
+export function winReasonRejection(input: {
   motivo?: string | null;
   settingsDoFunil: unknown;
   idioma?: Idioma | null;
@@ -213,7 +213,7 @@ export function recusaDeMotivoDoGanho(input: {
 
   return {
     codigo: "won_reason_invalid",
-    mensagem: traduzir(
+    mensagem: translate(
       "This win reason isn't on the pipeline's list. Choose one of the registered reasons.",
       input.idioma ?? IDIOMA_PADRAO,
     ),

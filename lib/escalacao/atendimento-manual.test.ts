@@ -4,10 +4,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  PRAZO_DO_SILENCIO_MS,
-  pausarIaPorAtendimentoManual,
-  pausarIaPorAtendimentoManualDetalhado,
-  type FalhaDaPausa,
+  SILENCE_DURATION_MS,
+  pauseAiForManualCustomerService,
+  pauseAiForManualCustomerServiceDetailed,
+  type PauseFailure,
 } from "./atendimento-manual";
 import { decideEligibility, normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
@@ -95,7 +95,7 @@ function aiSilencedIn(until: Date, when: Date): boolean {
 describe("pausarIaPorAtendimentoManual — both deadline boundaries", () => {
   it("boundary A: conversation IS silenced immediately after human speech", async () => {
     const { admin, updates } = adminStub(null);
-    const paused = await pausarIaPorAtendimentoManual(admin, {
+    const paused = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -110,39 +110,39 @@ describe("pausarIaPorAtendimentoManual — both deadline boundaries", () => {
 
   it("boundary B: silence EXPIRES and AI resumes automatically", async () => {
     const { admin, updates } = adminStub(null);
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
     });
 
-    const oneSecondBeforeOfExpire = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS - 1000);
-    const oneSecondAfterOfExpire = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS + 1000);
+    const oneSecondBeforeOfExpire = new Date(T_0.getTime() + SILENCE_DURATION_MS - 1000);
+    const oneSecondAfterOfExpire = new Date(T_0.getTime() + SILENCE_DURATION_MS + 1000);
     expect(aiSilencedIn(mutedUntil(updates[0]!), oneSecondBeforeOfExpire)).toBe(true);
     expect(aiSilencedIn(mutedUntil(updates[0]!), oneSecondAfterOfExpire)).toBe(false);
   });
 
   it("persists EXACTLY now + PRAZO_DO_SILENCIO_MS, never infinity", async () => {
     const { admin, updates } = adminStub(null);
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
     });
 
     expect(updates[0]!.bot_silenced_until).not.toBe("infinity");
-    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + SILENCE_DURATION_MS);
   });
 });
 
 describe("pausarIaPorAtendimentoManual — every human message RENEWS silence", () => {
   it("a second message after 30 minutes extends expiry by 30 minutes", async () => {
 
-    const firstExpiry = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    const firstExpiry = new Date(T_0.getTime() + SILENCE_DURATION_MS);
     const thirtyMinAfter = new Date(T_0.getTime() + 30 * 60 * 1000);
 
     const { admin, updates } = adminStub(firstExpiry.toISOString());
-    const renewed = await pausarIaPorAtendimentoManual(admin, {
+    const renewed = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: thirtyMinAfter,
@@ -151,7 +151,7 @@ describe("pausarIaPorAtendimentoManual — every human message RENEWS silence", 
     expect(renewed).toBe(true);
     expect(updates).toHaveLength(1);
     expect(mutedUntil(updates[0]!).getTime()).toBe(
-      thirtyMinAfter.getTime() + PRAZO_DO_SILENCIO_MS,
+      thirtyMinAfter.getTime() + SILENCE_DURATION_MS,
     );
 
 
@@ -160,8 +160,8 @@ describe("pausarIaPorAtendimentoManual — every human message RENEWS silence", 
 
   it("handoff trace follows renewal; last_handoff_at is the LATEST speech", async () => {
     const thirtyMinAfterLocal = new Date(T_0.getTime() + 30 * 60 * 1000);
-    const { admin, updates } = adminStub(new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS).toISOString());
-    await pausarIaPorAtendimentoManual(admin, {
+    const { admin, updates } = adminStub(new Date(T_0.getTime() + SILENCE_DURATION_MS).toISOString());
+    await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: thirtyMinAfterLocal,
@@ -175,7 +175,7 @@ describe("pausarIaPorAtendimentoManual — every human message RENEWS silence", 
 describe("pausarIaPorAtendimentoManual — never SHORTENS longer silence", () => {
   it("formal infinity handoff is NEVER shortened", async () => {
     const { admin, updates } = adminStub("infinity");
-    const pausedLocal = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -187,7 +187,7 @@ describe("pausarIaPorAtendimentoManual — never SHORTENS longer silence", () =>
   it("an existing longer window, e.g. 6h, never regresses to default", async () => {
     const fromNowA6h = new Date(T_0.getTime() + 6 * 60 * 60 * 1000).toISOString();
     const { admin, updates } = adminStub(fromNowA6h);
-    const pausedLocal2 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal2 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -199,20 +199,20 @@ describe("pausarIaPorAtendimentoManual — never SHORTENS longer silence", () =>
   it("EXPIRED silence is extended again on the next day", async () => {
     const alreadyPassed = new Date(T_0.getTime() - 60_000).toISOString();
     const { admin, updates } = adminStub(alreadyPassed);
-    const pausedLocal3 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal3 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
     });
     expect(pausedLocal3).toBe(true);
-    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + SILENCE_DURATION_MS);
   });
 });
 
 describe("pausarIaPorAtendimentoManual — no-op and failure cases", () => {
   it("does NOT modify ai_authorized_at / force_human / status / assignee_kind", async () => {
     const { admin, updates } = adminStub(null);
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -233,7 +233,7 @@ describe("pausarIaPorAtendimentoManual — no-op and failure cases", () => {
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
     };
     const admin = { from: vi.fn(() => chain) } as never;
-    const pausedLocal4 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal4 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -244,7 +244,7 @@ describe("pausarIaPorAtendimentoManual — no-op and failure cases", () => {
   it("READ failure never throws or crashes ingestion", async () => {
     const { admin, updates } = adminStub(null, { leitura: "boom" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
+      pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(false);
     expect(updates).toHaveLength(0);
   });
@@ -252,7 +252,7 @@ describe("pausarIaPorAtendimentoManual — no-op and failure cases", () => {
   it("WRITE failure never throws or crashes ingestion", async () => {
     const { admin } = adminStub(null, { escrita: "boom" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
+      pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(false);
   });
 });
@@ -262,7 +262,7 @@ describe("pausarIaPorAtendimentoManual — pause must be OBSERVABLE (#534)", () 
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     try {
       const { admin, updates } = adminStub(null, {}, 0);
-      const pausedLocal5 = await pausarIaPorAtendimentoManual(admin, {
+      const pausedLocal5 = await pauseAiForManualCustomerService(admin, {
         organizationId: ORG,
         conversationId: CONV,
         agora: T_0,
@@ -282,7 +282,7 @@ describe("pausarIaPorAtendimentoManual — pause must be OBSERVABLE (#534)", () 
 
   it("one updated row is a real pause: writes and returns true", async () => {
     const { admin, updates } = adminStub(null, {}, 1);
-    const pausedLocal6 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal6 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -330,7 +330,7 @@ describe("pausarIaPorAtendimentoManual — deadline belongs to the COMPANY (#200
     const { admin, updates } = adminWithAdjustment({
       settings: { routing: { manual_reply_silence_minutes: 15 } },
     });
-    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
+    await pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
     const untilLocal = mutedUntil(updates[0]!);
     expect(untilLocal.getTime()).toBe(T_0.getTime() + 15 * 60 * 1000);
     expect(aiSilencedIn(untilLocal, new Date(T_0.getTime() + 14 * 60 * 1000))).toBe(true);
@@ -339,31 +339,31 @@ describe("pausarIaPorAtendimentoManual — deadline belongs to the COMPANY (#200
 
   it("unconfigured company uses the 60-minute default", async () => {
     const { admin, updates } = adminWithAdjustment({ settings: { routing: { mode: "manual" } } });
-    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
-    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    await pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + SILENCE_DURATION_MS);
   });
 
   it("preference read ERROR still pauses using default", async () => {
     const { admin, updates } = adminWithAdjustment({ erro: "permission denied" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
+      pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(true);
-    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + SILENCE_DURATION_MS);
   });
 
   it("THROWING preference read still pauses using default", async () => {
     const { admin, updates } = adminWithAdjustment({ lanca: true });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
+      pauseAiForManualCustomerService(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(true);
-    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + SILENCE_DURATION_MS);
   });
 
   it("durable pause (#off) skips preference reads and stores infinity", async () => {
     const { admin, updates } = adminWithAdjustment({
       settings: { routing: { manual_reply_silence_minutes: 15 } },
     });
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -421,7 +421,7 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
   it("(a) zero rows then successful retry: records pause with ONE extra write", async () => {
     const { admin, updates, leituras: readsLocal } = adminWithRace({ linhasPorEscrita: [0, 1] });
 
-    const result = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const result = await pauseAiForManualCustomerServiceDetailed(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -438,7 +438,7 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
   it("(b) zero rows TWICE for an existing conversation: reports race failure", async () => {
     const { admin, updates } = adminWithRace({ linhasPorEscrita: [0, 0] });
 
-    const resultLocal = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal = await pauseAiForManualCustomerServiceDetailed(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -455,7 +455,7 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
       existencia: [false, false],
     });
 
-    const resultLocal2 = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal2 = await pauseAiForManualCustomerServiceDetailed(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -474,7 +474,7 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
       existencia: [false, true],
     });
 
-    const resultLocal3 = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal3 = await pauseAiForManualCustomerServiceDetailed(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -485,10 +485,10 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
   });
 
   it("(d) callers receiving failure must NOT assume AI paused", async () => {
-    const notices: FalhaDaPausa[] = [];
+    const notices: PauseFailure[] = [];
     const { admin } = adminWithRace({ linhasPorEscrita: [0, 0] });
 
-    const pausedLocal7 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal7 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       canal: "teste",
@@ -510,10 +510,10 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
   });
 
   it("(d2) missing conversation also warns with its OWN reason", async () => {
-    const noticesLocal: FalhaDaPausa[] = [];
+    const noticesLocal: PauseFailure[] = [];
     const { admin } = adminWithRace({ linhasPorEscrita: [], existencia: [false, false] });
 
-    const pausedLocal8 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal8 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,
@@ -527,10 +527,10 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
   });
 
   it("(d3) happy path emits NO warning; warnings indicate failures", async () => {
-    const noticesLocal2: FalhaDaPausa[] = [];
+    const noticesLocal2: PauseFailure[] = [];
     const { admin } = adminWithRace({ linhasPorEscrita: [1] });
 
-    const pausedLocal9 = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal9 = await pauseAiForManualCustomerService(admin, {
       organizationId: ORG,
       conversationId: CONV,
       agora: T_0,

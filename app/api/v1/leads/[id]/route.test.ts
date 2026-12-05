@@ -9,7 +9,7 @@ import { isPublicPath } from "@/lib/auth/public-paths";
 import { McpAuthError } from "@/lib/mcp/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CHAVE_PROVA_NASCIMENTO_META } from "@/lib/leads/prova-meta-lead-submitted";
+import { META_CREATION_PROOF_KEY } from "@/lib/leads/prova-meta-lead-submitted";
 import { updateLeadHandler } from "../_handler";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -262,7 +262,7 @@ describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () =>
       data: {
         id: LEAD_ID,
         updated_at: "2026-11-10T12:00:00.000Z",
-        source_metadata: { campanha: "ads", [CHAVE_PROVA_NASCIMENTO_META]: { interno: true } },
+        source_metadata: { campanha: "ads", [META_CREATION_PROOF_KEY]: { interno: true } },
       },
       error: null,
     });
@@ -271,7 +271,7 @@ describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () =>
     const text = await res.text();
 
     expect(res.status).toBe(200);
-    expect(text).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
+    expect(text).not.toContain(META_CREATION_PROOF_KEY);
     const body = JSON.parse(text) as { data: { updated_at: string; source_metadata: unknown } };
     // Commercial data remains, and so does the OCC rule (the route's purpose).
     expect(body.data.source_metadata).toEqual({ campanha: "ads" });

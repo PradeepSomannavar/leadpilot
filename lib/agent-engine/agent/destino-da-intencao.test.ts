@@ -4,20 +4,20 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
 vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
-  COLUNAS_DA_ORIGEM: "id, pipeline_id, status, contact_id",
-  transfereParaOFunil: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
+  SOURCE_COLUMNS: "id, pipeline_id, status, contact_id",
+  transferToPipeline: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
 }));
 
 vi.mock("@/lib/leads/abre-card-adicional", () => ({
-  abreCardAdicionalNoFunil: vi.fn(),
+  openAdditionalPipelineCard: vi.fn(),
 }));
 
-import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
 import { DESTINATION_REJECTED_NOTICE_TITLE, destinationRejectedNoticeTitle } from "./aviso-de-destino-recusado";
 import { applyIntentDestination } from "./destino-da-intencao";
 
-const transfer = vi.mocked(transfereParaOFunil);
+const transfer = vi.mocked(transferToPipeline);
 
 const handlerCtx: HandlerCtx = {
   organization_id: "org-1",

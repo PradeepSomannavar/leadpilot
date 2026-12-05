@@ -6,7 +6,7 @@ import {
   contagemSoNaoLidas,
   filtrosAuxiliaresDaContagem,
 } from "@/app/api/v1/conversations/counts/route";
-import { aplicarMarcador, predicadoDoMarcador } from "@/lib/inbox/marcador-da-conversa";
+import { applyMarker, markerPredicate } from "@/lib/inbox/marcador-da-conversa";
 
 const sp = (s: string) => new URLSearchParams(s);
 
@@ -66,37 +66,37 @@ describe("what filters does the count apply", () => {
 
 describe("the count marker is the one on the list — just one ruler", () => {
   it("the ruler matches the TWO boxes where you mark", () => {
-    expect(predicadoDoMarcador("urgente")).toBe(
+    expect(markerPredicate("urgente")).toBe(
       'tags.cs."{\\"urgente\\"}",tags_do_contato.cs."{\\"urgente\\"}"',
     );
   });
 
   it("marker with `,` and `}` arrives in one piece — `or=` does not become another tree", () => {
-    expect(predicadoDoMarcador("vip,ouro}")).toBe(
+    expect(markerPredicate("vip,ouro}")).toBe(
       'tags.cs."{\\"vip,ouro}\\"}",tags_do_contato.cs."{\\"vip,ouro}\\"}"',
     );
   });
 
   it("the ruler applies `or=` and returns the SAME query", () => {
     const { consulta: query, ors } = queryThatRecords();
-    expect(aplicarMarcador(query, "urgente")).toBe(query);
-    expect(ors).toEqual([predicadoDoMarcador("urgente")]);
+    expect(applyMarker(query, "urgente")).toBe(query);
+    expect(ors).toEqual([markerPredicate("urgente")]);
   });
 
   it("no marker, no `or=` — and the query comes back intact", () => {
     const { consulta: query, ors } = queryThatRecords();
-    expect(aplicarMarcador(query, "")).toBe(query);
-    expect(aplicarMarcador(query, null)).toBe(query);
+    expect(applyMarker(query, "")).toBe(query);
+    expect(applyMarker(query, null)).toBe(query);
     expect(ors).toEqual([]);
   });
 
   it.each([COUNT, LIST])("%s consumes the ruler", (path) => {
     const src = readFileSync(path, "utf8");
-    expect(src).toContain("aplicarMarcadores(");
+    expect(src).toContain("applyMarkers(");
     expect(
       src,
       "a rota voltou ao caminho singular — o filtro de VÁRIAS etiquetas (E/OU) seria ignorado",
-    ).not.toMatch(/aplicarMarcador\((?!s)/);
+    ).not.toMatch(/applyMarker\((?!s)/);
   });
 
   it.each([COUNT, LIST])("%s does not write the predicate by hand", (path) => {
@@ -153,7 +153,7 @@ describe("no counts are assembled outside the factory", () => {
       source.indexOf("const countExact = ("),
       source.indexOf("await Promise.all(["),
     );
-    expect(factory, "o marcador não entra na fábrica").toContain("aplicarMarcadores(");
+    expect(factory, "o marcador não entra na fábrica").toContain("applyMarkers(");
   });
 
   it("the Closed tab HAS a count — the competitor shows 8067 and we showed nothing", () => {

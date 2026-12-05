@@ -16,8 +16,8 @@ import {
   scriptSchema,
 } from "@/lib/cold-call/regras";
 import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
-import { lotesDeIds } from "@/lib/kanban/selecao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { idBatches } from "@/lib/kanban/selecao";
+import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, slugDeFunil } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 import { lerFunis } from "../pipelines/_funis";
@@ -35,7 +35,7 @@ async function inBatches<T>(
   query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
   // Workaround: batches run in parallel (up to 20 for a queue of 1000); run sequentially if the pool complains.
-  const responses = await Promise.all(lotesDeIds(ids).map(query));
+  const responses = await Promise.all(idBatches(ids).map(query));
   const rows: T[] = [];
   for (const { data, error } of responses) {
     if (error) throw new Error(error.message);
@@ -209,7 +209,7 @@ export async function POST(): Promise<Response> {
       .insert({
         organization_id: orgId,
         name: name,
-        description: traduzir("Leads to call, one by one.", authz.user.idioma),
+        description: translate("Leads to call, one by one.", authz.user.idioma),
         slug: slugDeFunil(name, pipelines.map((f) => f.slug)),
         position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
         is_default: false,
@@ -263,7 +263,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = scriptSchema.safeParse(await req.json().catch(() => null));

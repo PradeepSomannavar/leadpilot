@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
-import { criarPorta } from "@/lib/db";
+import { createPort } from "@/lib/db";
 import { gerarOcorrencias } from "@/lib/tarefas/recorrencia";
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
@@ -12,7 +12,7 @@ const pool = new Pool({
 });
 
 
-const db = criarPorta(pool);
+const db = createPort(pool);
 
 afterAll(async () => {
   await pool.end();

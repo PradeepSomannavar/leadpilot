@@ -5,7 +5,7 @@ import {
   unframedCustomerUtterance,
   UNSEEN_IMAGE_MARKER,
 } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
-import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
 
 const INSTRUCTION = "NUNCA responda";
 
@@ -51,7 +51,7 @@ describe("unframedCustomerUtterance", () => {
 });
 
 describe("ticket card with audio as last message", () => {
-  const briefing = montarBriefingDaPassagem({
+  const briefing = buildHandoffBriefing({
     checkpoint: null,
     pendentesDoCliente: [frameMediaBody("audio", null, "Eu fui eliminado no concurso")],
     motivo: { codigo: "critical_stage", texto: "Triagem concluída" },

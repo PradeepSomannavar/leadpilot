@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { withIdempotency } from "@/lib/api/idempotency";
 import { isPersonalContact, type PersonalMarker } from "@/lib/contacts/contato-pessoal";
-import { lotesDeIds } from "@/lib/kanban/selecao";
+import { idBatches } from "@/lib/kanban/selecao";
 
 import { readKeepHistory } from "./acervo-do-historico";
 import { capabilitiesOf } from "./capabilities";
@@ -80,7 +80,7 @@ async function withoutWhoLeft(
   numbersLocal: readonly string[],
 ): Promise<string[]> {
   const outside = new Set<string>();
-  for (const batch of lotesDeIds(numbersLocal)) {
+  for (const batch of idBatches(numbersLocal)) {
     const spellings = batch.flatMap((numberLocal) => phoneLookupVariants(numberLocal));
     const [primaryItems, extras, deletedItems] = await Promise.all([
       db

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { criarDialetoDeLeitura, FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { obterPoolMysql } from "@/lib/external-db/dialetos/mysql/conexao";
+import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
 import { RECEITA_WORDPRESS_CONTEUDO } from "@/lib/external-db/receitas/wordpress-conteudo";
-import { validarConsultaDeReceita } from "@/lib/external-db/receitas/validador";
+import { validateRecipeQuery } from "@/lib/external-db/receitas/validador";
 
 import { apagarBanco, conectarComoRoot, conexaoDe, novoBanco, registrar } from "./ajudante";
 import type { Root } from "./ajudante";
@@ -380,7 +380,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
     limit = 5,
     fixed: unknown = FIXED_PROPERTIES,
   ): Promise<Record<string, unknown>[]> {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
+    const pool = getMysqlPool(conexaoDe(database, { sslMode: "disable" }));
     const { sql, valores: values } = RECEITA_WORDPRESS_CONTEUDO.montar(fixed, search, limit);
     const connection = await pool.getConnection();
     try {
@@ -423,7 +423,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
   it("assembles SQL and passes the validator with the allowed tables", () => {
     const { sql, valores: values } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_PROPERTIES, {}, 5);
     const tables = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXED_PROPERTIES);
-    expect(() => validarConsultaDeReceita(sql, tables)).not.toThrow();
+    expect(() => validateRecipeQuery(sql, tables)).not.toThrow();
     expect(values).toContain("imovel");
     expect(values).toContain("publish");
     expect(values).toContain("localizacao");
@@ -685,7 +685,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
       ],
     };
-    const d = criarDialetoDeLeitura(
+    const d = createReadDialect(
       {
         listarTabelas: async () => [],
         descreverTabela: async () => null,
@@ -712,6 +712,6 @@ describe("wordpress-content recipe against real MySQL 8", () => {
         },
         { limiteMax: 5 },
       ),
-    ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+    ).rejects.toBeInstanceOf(SourceNotAllowedError);
   });
 });

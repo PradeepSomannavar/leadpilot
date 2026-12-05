@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { outputBranding } from "@/lib/branding/saida";
 import type { NoticeText } from "@/lib/cobranca/avisos";
 import { sendEmail } from "@/lib/email/roteador";
-import { buildEmailDaCobranca } from "@/lib/email/templates/cobranca";
+import { buildBillingEmail } from "@/lib/email/templates/cobranca";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
@@ -72,9 +72,9 @@ export async function sendNoticeToAdmins(
   try {
     const toLocal2 = await adminEmails(admin, org.id);
     if (toLocal2.length === 0) return;
-    const t = (s: string) => traduzir(s, org.idioma);
+    const t = (s: string) => translate(s, org.idioma);
     const brand = await outputBranding(org.id, { semMemo: true });
-    const email = buildEmailDaCobranca({
+    const email = buildBillingEmail({
       titulo: textLocal.titulo,
       corpo: textLocal.corpo,
       marca: brand,
@@ -100,7 +100,7 @@ export async function notifyKeyChange(admin: SupabaseClient, o: { antigo: string
     const title = o.antigo
       ? `The installation's billing key was changed (…${o.antigo} → …${o.novo})`
       : `The installation's billing key was connected (…${o.novo})`;
-    const email = buildEmailDaCobranca({
+    const email = buildBillingEmail({
       titulo: title,
       corpo: "If it wasn't you, go to Admin › Billing › Connection and connect the right key now.",
       marca: brandLocal,

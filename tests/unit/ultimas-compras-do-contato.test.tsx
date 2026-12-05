@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { UltimasCompras } from "@/components/contacts/UltimasCompras";
 import {
-  camposDoNegocioDosFunis,
-  montarCompras,
-  somenteCompras,
-  valorLegivel,
-  type LeadGanhoRow,
+  pipelineDealFields,
+  buildPurchases,
+  onlyPurchases,
+  readableValue,
+  type WonLeadRow,
 } from "@/lib/leads/compras-do-contato";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -30,7 +30,7 @@ const PIPELINE_TRAVEL = {
 };
 const PIPELINE_PACKAGES = { settings: { fields: [{ key: "destino", label: "Destino", type: "text" }] } };
 
-const gainsMaceio: LeadGanhoRow = {
+const gainsMaceio: WonLeadRow = {
   id: "l-maceio",
   pipeline_id: "p-viagens",
   title: "Pacote Maceió",
@@ -43,7 +43,7 @@ const gainsMaceio: LeadGanhoRow = {
 };
 
 
-const gainsNatal: LeadGanhoRow = {
+const gainsNatal: WonLeadRow = {
   id: "l-natal",
   pipeline_id: "p-pacotes",
   title: "Pacote Natal",
@@ -55,7 +55,7 @@ const gainsNatal: LeadGanhoRow = {
   crm_pipelines: PIPELINE_PACKAGES,
 };
 
-const inProgress: LeadGanhoRow = {
+const inProgress: WonLeadRow = {
   id: "l-aberto",
   pipeline_id: "p-viagens",
   title: "Orçamento Chapada",
@@ -67,7 +67,7 @@ const inProgress: LeadGanhoRow = {
   crm_pipelines: PIPELINE_TRAVEL,
 };
 
-const lost: LeadGanhoRow = {
+const lost: WonLeadRow = {
   id: "l-perdida",
   pipeline_id: "p-viagens",
   title: "Orçamento Recife",
@@ -81,27 +81,27 @@ const lost: LeadGanhoRow = {
 
 describe("the rule: the only WIN business is purchase", () => {
   it("Lists earnings from TWO funnels, from most recent to oldest", () => {
-    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
+    const ids = onlyPurchases([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).toEqual(["l-natal", "l-maceio"]);
   });
 
   it("CONTROL: in progress and lost do not enter", () => {
-    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
+    const ids = onlyPurchases([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).not.toContain("l-aberto");
     expect(ids).not.toContain("l-perdida");
   });
 
   it("no choice saved, default: no extra fields on line", () => {
-    const purchases = montarCompras([gainsMaceio, gainsNatal]);
+    const purchases = buildPurchases([gainsMaceio, gainsNatal]);
     expect(purchases).toHaveLength(2);
     expect(purchases.every((c) => c.campos.length === 0)).toBe(true);
   });
 
   it("with a saved choice, the fields appear with the funnel label and business value", () => {
 
-    const [first] = montarCompras([gainsNatal], ["destino", "hospedagem"]);
+    const [first] = buildPurchases([gainsNatal], ["destino", "hospedagem"]);
     expect(first!.campos).toEqual([{ chave: "destino", rotulo: "Destino", valor: "Natal" }]);
-    const [withTwo] = montarCompras([gainsMaceio], ["destino", "hospedagem"]);
+    const [withTwo] = buildPurchases([gainsMaceio], ["destino", "hospedagem"]);
     expect(withTwo!.campos.map((c) => c.rotulo)).toEqual(["Destino", "Hospedagem"]);
   });
 
@@ -134,7 +134,7 @@ describe("the rule: the only WIN business is purchase", () => {
         ],
       },
     };
-    const [purchase] = montarCompras(
+    const [purchase] = buildPurchases(
       [{ ...gainsNatal, custom_fields: { pacote: "ouro", cidade: "maceio-al", extras: ["seguro", "removida"] }, crm_pipelines: pipeline }],
       ["pacote", "cidade", "extras"],
     );
@@ -147,21 +147,21 @@ describe("the rule: the only WIN business is purchase", () => {
   });
 
   it("legiblevalue treats list, boolean and empty", () => {
-    expect(valorLegivel(["A", "B"])).toBe("A, B");
-    expect(valorLegivel(true)).toBe("Yes");
-    expect(valorLegivel("   ")).toBeNull();
-    expect(valorLegivel(null)).toBeNull();
+    expect(readableValue(["A", "B"])).toBe("A, B");
+    expect(readableValue(true)).toBe("Yes");
+    expect(readableValue("   ")).toBeNull();
+    expect(readableValue(null)).toBeNull();
   });
 
   it("the list offers only the BUSINESS fields, without repeating keys between funnels", () => {
-    const keys = camposDoNegocioDosFunis([PIPELINE_TRAVEL, PIPELINE_PACKAGES]).map((c) => c.key);
+    const keys = pipelineDealFields([PIPELINE_TRAVEL, PIPELINE_PACKAGES]).map((c) => c.key);
     expect(keys).toEqual(["destino", "hospedagem"]);
     expect(keys).not.toContain("cpf");
   });
 });
 
 describe("the drawn section", () => {
-  const purchases = montarCompras([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
+  const purchases = buildPurchases([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
 
   it("shows both purchases with date of purchase, title and value", () => {
     render(<UltimasCompras compras={purchases} />);
@@ -191,7 +191,7 @@ describe("the drawn section", () => {
   });
 
   it("CONTROL: contact without purchase wins does not draw the section", () => {
-    render(<UltimasCompras compras={montarCompras([inProgress, lost])} />);
+    render(<UltimasCompras compras={buildPurchases([inProgress, lost])} />);
     expect(screen.queryByTestId("ultimas-compras")).toBeNull();
   });
 
@@ -298,7 +298,7 @@ beforeEach(() => {
   get.mockReset();
   get.mockImplementation((url: string) => {
     if (String(url).includes("/compras")) {
-      return Promise.resolve({ data: { compras: montarCompras([gainsMaceio, gainsNatal], ["destino"]) } });
+      return Promise.resolve({ data: { compras: buildPurchases([gainsMaceio, gainsNatal], ["destino"]) } });
     }
     return Promise.resolve({ data: SUMMARY });
   });

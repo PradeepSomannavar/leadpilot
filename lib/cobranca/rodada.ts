@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { DunningAction } from "@/lib/cobranca/regua";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { ehOperante } from "@/lib/organizacao/operante";
 
@@ -140,7 +140,7 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
   const languageOf = new Map<string, Idioma>(
     orgs
       .filter((o) => ehOperante(o.status))
-      .map((o) => [o.id, normalizarIdioma(o.locale)]),
+      .map((o) => [o.id, normalizeLanguage(o.locale)]),
   );
 
   let notices = 0;
@@ -155,7 +155,7 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
     }
     const spend = Number(spendRead ?? 0);
     if (spend < limitLocal * THRESHOLD_OF_NOTICE_OF_AI || spend >= limitLocal) continue;
-    const t = (s: string) => traduzir(s, language);
+    const t = (s: string) => translate(s, language);
     const usd = (cents: number) => (cents / 100).toFixed(2);
     const { data: gained, error: errorOfNotice } = await admin.rpc("fn_cobranca_avisar_teto_de_ia", {
       p_org: org,

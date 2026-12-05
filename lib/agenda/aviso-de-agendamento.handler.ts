@@ -1,7 +1,7 @@
 import { audit } from "@/lib/audit";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
-import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { createSupabaseNoticeDb } from "@/lib/escalacao/aviso-ao-suporte";
+import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,8 +19,8 @@ export const AVISO_DE_AGENDAMENTO_HANDLER_KEY = "agenda-aviso-no-whatsapp.v1";
 export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNoticeDeps, "origemDoDreno">> {
   const admin = createAdminClient();
   return {
-    db: createSupabaseAppointmentNoticeDb(admin, createSupabaseAvisoDb(admin)),
-    transporte: await criarTransporteDoAviso(admin),
+    db: createSupabaseAppointmentNoticeDb(admin, createSupabaseNoticeDb(admin)),
+    transporte: await createNoticeTransport(admin),
     pacing: await createChannelPacing(admin),
     clock: () => new Date(),
     audita: (entry) => {

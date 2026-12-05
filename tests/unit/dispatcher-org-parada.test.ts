@@ -20,19 +20,19 @@ import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler"
 import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
 import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
-import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
-import { casoNaCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
-import { followupGatilhoCasoHandler } from "@/lib/followup/gatilho-caso.handler";
-import { followupGatilhoEtapaHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
-import { followupGatilhoPresencaHandler } from "@/lib/followup/gatilho-presenca.handler";
-import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { supportCaseNoticeHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { handoffNoticeHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
+import { caseInCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
+import { followupCaseTriggerHandler } from "@/lib/followup/gatilho-caso.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupPresenceTriggerHandler } from "@/lib/followup/gatilho-presenca.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
-import { followupSaidaDaEtapaHandler } from "@/lib/followup/saida-da-etapa.handler";
-import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { followupStageExitHandler } from "@/lib/followup/saida-da-etapa.handler";
+import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
 import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
-import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
+import { wonDealOrderTicketHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentiment.handler";
@@ -47,9 +47,9 @@ import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 const WHEEL: EventHandler[] = [
   followupReactivityHandler,
   campaignReplyHandler,
-  avisoDeEtapaHandler,
-  casoNaCentralHandler,
-  comandaDoGanhoHandler,
+  stageNoticeHandler,
+  caseInCentralHandler,
+  wonDealOrderTicketHandler,
   mediaPersistHandler,
   lgpdExportHandler,
   lgpdRedactHandler,
@@ -57,7 +57,7 @@ const WHEEL: EventHandler[] = [
 
 
   notifyPortfolioOwner,
-  followupSaidaDaEtapaHandler,
+  followupStageExitHandler,
 ];
 
 const JUMP: EventHandler[] = [
@@ -67,14 +67,14 @@ const JUMP: EventHandler[] = [
   ragIndexerHandler,
   mediaDeriveHandler,
   automationRulesHandler,
-  followupGatilhoRetornoHandler,
-  followupGatilhoEtapaHandler,
-  followupGatilhoLeadHandler,
-  followupGatilhoCasoHandler,
-  followupGatilhoPresencaHandler,
+  followupReturnTriggerHandler,
+  followupStageTriggerHandler,
+  followupLeadTriggerHandler,
+  followupCaseTriggerHandler,
+  followupPresenceTriggerHandler,
   webPushInboundHandler,
-  avisoDeCasoAoSuporteHandler,
-  avisoDeHandoffHandler,
+  supportCaseNoticeHandler,
+  handoffNoticeHandler,
   avisoDePropostaNoWhatsAppHandler,
   appointmentNoticeOnWhatsAppHandler,
   saleConversionHandler,

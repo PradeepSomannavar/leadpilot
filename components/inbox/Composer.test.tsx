@@ -73,7 +73,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/inbox/clipboard-image", () => ({
-  imagemDoClipboard: vi.fn(() => null),
+  clipboardImage: vi.fn(() => null),
 }));
 
 vi.mock("@/lib/notifications/mentions", () => ({

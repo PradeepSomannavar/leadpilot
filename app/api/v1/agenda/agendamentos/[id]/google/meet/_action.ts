@@ -7,7 +7,7 @@ import { googleRpc } from "@/lib/agenda/google/sync-store";
 import { ok, fail } from "@/lib/api/wrappers";
 import { logger } from "@/lib/logger";
 import { meetReason, withoutSecrets } from "@/lib/agenda/motivo-do-meet";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { audit } from "@/lib/audit";
 
 export async function meetingAction(
@@ -77,7 +77,7 @@ export async function meetingAction(
           : null,
       mensagem: withoutSecrets(error instanceof Error ? error.message : null),
     });
-    return fail(reason.codigo, traduzir(reason.texto, auth.user.idioma), reason.status, {
+    return fail(reason.codigo, translate(reason.texto, auth.user.idioma), reason.status, {
       requestId,
     });
   }

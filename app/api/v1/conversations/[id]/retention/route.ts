@@ -12,7 +12,7 @@ import type { SendType } from "@/lib/agent-engine/guardrails/before-send";
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   }
 
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
   const activeOrganization = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const activeOrg = activeOrganization.org;

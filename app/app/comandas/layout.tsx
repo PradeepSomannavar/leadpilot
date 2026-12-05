@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -8,6 +8,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * `fn_financeiro_provisionar()` and only exist where `modulos_instalados` has the …
  */
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  if (!(await moduloLigado(createAdminClient(), "financeiro"))) notFound();
+  if (!(await isModuleEnabled(createAdminClient(), "financeiro"))) notFound();
   return children;
 }

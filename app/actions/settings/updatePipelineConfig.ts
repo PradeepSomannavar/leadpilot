@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/erros/para-operador";
 import { pipelineConfigPatchSchema, type PipelineConfigPatch } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
@@ -50,7 +50,7 @@ export async function updatePipelineConfig(
     .eq("id", pipelineId)
     .maybeSingle();
   if (readErr) {
-    return respostaParaOperador(readErr, {
+    return operatorResponse(readErr, {
       contexto: "[pipeline.config] failed to read the pipeline",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
@@ -127,7 +127,7 @@ export async function updatePipelineConfig(
     .eq("id", pipelineId);
   // #3747: the screen message comes from the mapper; Postgres text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[pipeline.config] failed to save the pipeline settings",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },

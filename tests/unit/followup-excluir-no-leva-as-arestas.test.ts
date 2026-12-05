@@ -22,20 +22,20 @@ function bodyCallback(name: string): string {
 describe("delete node in follow-up screen", () => {
   it("remove the knot and the edges that touched it - leaving no orphaned edge", () => {
     const body = bodyCallback("deleteNode");
-    expect(body).toMatch(/setNodes\(.*semNo\(/s);
-    expect(body).toMatch(/setEdges\(.*semArestasDoNo\(/s);
+    expect(body).toMatch(/setNodes\(.*withoutNode\(/s);
+    expect(body).toMatch(/setEdges\(.*withoutNodeEdges\(/s);
   });
 
   it("delete EDGE only affects the edges — does not remove the node together", () => {
     const body = bodyCallback("deleteEdge");
-    expect(body).toMatch(/setEdges\(.*semAresta\(/s);
+    expect(body).toMatch(/setEdges\(.*withoutEdge\(/s);
     expect(body).not.toMatch(/setNodes\(/);
   });
 
   it("POSITIVE CONTROL: clipping is the callback body, not the file", () => {
 
 
-    expect(SRC).toMatch(/import \{[^}]*semArestasDoNo[^}]*\} from "\@\/lib\/followup\/excluir-do-grafo"/);
+    expect(SRC).toMatch(/import \{[^}]*withoutNodeEdges[^}]*\} from "\@\/lib\/followup\/excluir-do-grafo"/);
     expect(bodyCallback("deleteNode")).not.toContain("from \"@/lib/followup/excluir-do-grafo\"");
     expect(() => bodyCallback("naoExisteEsteCallback")).toThrow(/não achei/);
   });

@@ -1,7 +1,7 @@
 
-export type FinalidadeDaRecusa = "marketing" | "transactional" | "profiling";
+export type RejectionPurpose = "marketing" | "transactional" | "profiling";
 
-export function recusaRegistrada(consent: unknown, purpose: FinalidadeDaRecusa = "marketing"): boolean {
+export function recordedRejection(consent: unknown, purpose: RejectionPurpose = "marketing"): boolean {
   if (!consent || typeof consent !== "object") return false;
   const f = (consent as Record<string, unknown>)[purpose];
   if (!f || typeof f !== "object") return false;

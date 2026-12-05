@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
-import { camposDoCardParaResumo, camposMarcadosNoResumo } from "@/lib/leads/campos-do-resumo-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
+import { cardFieldsForSummary, fieldsMarkedForSummary } from "@/lib/leads/campos-do-resumo-da-passagem";
 
 
 function pipeline(options: {
@@ -44,7 +44,7 @@ const PENDING = ["a conta veio muito alta, quero falar com alguém"];
 
 
 function summaryOfToday(): string {
-  return montarBriefingDaPassagem({
+  return buildHandoffBriefing({
     checkpoint: CHECKPOINT,
     pendentesDoCliente: PENDING,
     motivo: { codigo: "requested_human" },
@@ -53,7 +53,7 @@ function summaryOfToday(): string {
 
 
 function summaryWithFields(fieldsLocal: Record<string, string>): string {
-  return montarBriefingDaPassagem({
+  return buildHandoffBriefing({
     checkpoint: CHECKPOINT,
     pendentesDoCliente: PENDING,
     motivo: { codigo: "requested_human" },
@@ -63,7 +63,7 @@ function summaryWithFields(fieldsLocal: Record<string, string>): string {
 
 describe("(a) off by default: today's byte-by-byte summary", () => {
   it("field without the key — the jsonb of every existing installation — does not enter", () => {
-    const fieldsLocal = camposDoCardParaResumo(pipeline({}), { consumo_kwh: 320, valor_da_conta: 189.9 });
+    const fieldsLocal = cardFieldsForSummary(pipeline({}), { consumo_kwh: 320, valor_da_conta: 189.9 });
     expect(fieldsLocal).toEqual({});
 
 
@@ -76,20 +76,20 @@ describe("(a) off by default: today's byte-by-byte summary", () => {
         { key: "consumo_kwh", label: "Consumo (kWh)", type: "number", mostrar_no_resumo_da_passagem: false },
       ],
     };
-    expect(camposDoCardParaResumo(settings, { consumo_kwh: 320 })).toEqual({});
-    expect(summaryWithFields(camposDoCardParaResumo(settings, { consumo_kwh: 320 }))).toBe(summaryOfToday());
+    expect(cardFieldsForSummary(settings, { consumo_kwh: 320 })).toEqual({});
+    expect(summaryWithFields(cardFieldsForSummary(settings, { consumo_kwh: 320 }))).toBe(summaryOfToday());
   });
 
   it("old funnel (null settings, fields that are not lists) does not explode", () => {
-    expect(camposDoCardParaResumo(null, { consumo_kwh: 320 })).toEqual({});
-    expect(camposDoCardParaResumo({ fields: "lixo" }, { consumo_kwh: 320 })).toEqual({});
-    expect(camposDoCardParaResumo({ fields: [{ key: "", label: "", type: "nada" }] }, {})).toEqual({});
+    expect(cardFieldsForSummary(null, { consumo_kwh: 320 })).toEqual({});
+    expect(cardFieldsForSummary({ fields: "lixo" }, { consumo_kwh: 320 })).toEqual({});
+    expect(cardFieldsForSummary({ fields: [{ key: "", label: "", type: "nada" }] }, {})).toEqual({});
   });
 });
 
 describe("(b) on: appears with the LABEL and card value", () => {
   it("number enters with the label, never with the raw key", () => {
-    const fieldsLocal = camposDoCardParaResumo(pipeline({ consumo: true }), { consumo_kwh: 320 });
+    const fieldsLocal = cardFieldsForSummary(pipeline({ consumo: true }), { consumo_kwh: 320 });
     expect(fieldsLocal).toEqual({ "Consumo (kWh)": "320" });
 
     const body = summaryWithFields(fieldsLocal);
@@ -98,7 +98,7 @@ describe("(b) on: appears with the LABEL and card value", () => {
   });
 
   it("ORGANIZATION currency formats the value, as the card shows", () => {
-    const fieldsLocal = camposDoCardParaResumo(pipeline({ valor: true }), { valor_da_conta: 189.9 }, { moeda: "BRL" });
+    const fieldsLocal = cardFieldsForSummary(pipeline({ valor: true }), { valor_da_conta: 189.9 }, { moeda: "BRL" });
     expect(Object.keys(fieldsLocal)).toEqual(["Valor da conta"]);
     expect(fieldsLocal["Valor da conta"]).toMatch(/R\$\s*189,90/);
   });
@@ -118,9 +118,9 @@ describe("(b) on: appears with the LABEL and card value", () => {
         },
       ],
     };
-    expect(camposDoCardParaResumo(settings, { tarifa: "branca" })).toEqual({ Tarifa: "Tarifa branca" });
+    expect(cardFieldsForSummary(settings, { tarifa: "branca" })).toEqual({ Tarifa: "Tarifa branca" });
     expect(
-      camposDoCardParaResumo({ fields: [{ ...settings.fields[0], type: "multiselect" }] }, {
+      cardFieldsForSummary({ fields: [{ ...settings.fields[0], type: "multiselect" }] }, {
         tarifa: ["branca", "convencional"],
       }),
     ).toEqual({ Tarifa: "Tarifa branca, Convencional" });
@@ -130,11 +130,11 @@ describe("(b) on: appears with the LABEL and card value", () => {
     const settings = {
       fields: [{ key: "titular", label: "É o titular?", type: "boolean", mostrar_no_resumo_da_passagem: true }],
     };
-    expect(camposDoCardParaResumo(settings, { titular: true })).toEqual({ "É o titular?": "Yes" });
+    expect(cardFieldsForSummary(settings, { titular: true })).toEqual({ "É o titular?": "Yes" });
   });
 
   it("only the MARKED field enters: the off field does not become a line", () => {
-    const fieldsLocal = camposDoCardParaResumo(pipeline({ consumo: true }), {
+    const fieldsLocal = cardFieldsForSummary(pipeline({ consumo: true }), {
       consumo_kwh: 320,
       valor_da_conta: 189.9,
       observacao: "portão aberto",
@@ -151,7 +151,7 @@ describe("(c) marked and WITHOUT value: does not appear", () => {
       { consumo_kwh: null, valor_da_conta: undefined, observacao: "   " },
       { consumo_kwh: [], valor_da_conta: [], observacao: [] },
     ]) {
-      const fieldsLocal = camposDoCardParaResumo(settings, customFields);
+      const fieldsLocal = cardFieldsForSummary(settings, customFields);
       expect(fieldsLocal).toEqual({});
       expect(summaryWithFields(fieldsLocal)).toBe(summaryOfToday());
     }
@@ -159,7 +159,7 @@ describe("(c) marked and WITHOUT value: does not appear", () => {
 
   it("object (jsonb which is neither a scalar nor a list) does not become [object Object]", () => {
     const settings = pipeline({ observacao: true });
-    expect(camposDoCardParaResumo(settings, { observacao: { a: 1 } })).toEqual({});
+    expect(cardFieldsForSummary(settings, { observacao: { a: 1 } })).toEqual({});
   });
 });
 
@@ -173,7 +173,7 @@ describe("(e) block ceiling: more marked than the limit does not burst", () => {
     }));
     const customFields = Object.fromEntries(fields.map((f, i) => [f.key, `valor ${i + 1}`]));
 
-    const fieldsLocal = camposDoCardParaResumo({ fields }, customFields);
+    const fieldsLocal = cardFieldsForSummary({ fields }, customFields);
 
     expect(Object.keys(fieldsLocal)).toHaveLength(15);
 
@@ -198,14 +198,14 @@ describe("what does NOT enter by definition", () => {
         },
       ],
     };
-    expect(camposMarcadosNoResumo(settings)).toEqual([]);
-    expect(camposDoCardParaResumo(settings, { cpf: "000" })).toEqual({});
+    expect(fieldsMarkedForSummary(settings)).toEqual([]);
+    expect(cardFieldsForSummary(settings, { cpf: "000" })).toEqual({});
   });
 
   it("FILE field lives in another table and does not enter", () => {
     const settings = {
       fields: [{ key: "conta_pdf", label: "Conta (PDF)", type: "file", mostrar_no_resumo_da_passagem: true }],
     };
-    expect(camposDoCardParaResumo(settings, { conta_pdf: "abc" })).toEqual({});
+    expect(cardFieldsForSummary(settings, { conta_pdf: "abc" })).toEqual({});
   });
 });

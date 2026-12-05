@@ -5,13 +5,13 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { abrirAcesso } from "@/lib/external-db/acesso";
-import { FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { LeituraInvalidaError } from "@/lib/external-db/leitura";
+import { openAccess } from "@/lib/external-db/acesso";
+import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { InvalidReadError } from "@/lib/external-db/leitura";
 import { leituraQuerySchema } from "@/lib/external-db/schemas";
-import type { PedidoDeLeitura } from "@/lib/external-db/types";
+import type { ReadRequest } from "@/lib/external-db/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { respostaDeAcesso, seModuloDesligado } from "../../../../../_falha";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:read:${activeOrg.orgId}`, 120, 60);
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const query = parsed.data;
 
-  const access = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
+  const access = await openAccess(createAdminClient(), activeOrg.orgId, id);
   if (!access.ok) return respostaDeAcesso(access.motivo, { requestId, idioma: authUser.idioma });
 
   const allowed = await access.dialeto.colunasDaTabela(schema, table);
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .map((c) => c.trim())
     .filter(Boolean);
   const desc = query.order_desc === "true" || query.order_desc === "1";
-  const readRequest: PedidoDeLeitura = {
+  const readRequest: ReadRequest = {
     schema,
     tabela: table,
     colunas: columns,
@@ -101,10 +101,10 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
     return ok(result, { requestId });
   } catch (err) {
-    if (err instanceof FonteNaoLiberadaError) {
+    if (err instanceof SourceNotAllowedError) {
       return fail("not_found", t("Table or view not found."), 404, { requestId });
     }
-    if (err instanceof LeituraInvalidaError) {
+    if (err instanceof InvalidReadError) {
       return fail("validation_failed", t("Invalid read request."), 422, {
         requestId,
         details: { motivo: err.message },

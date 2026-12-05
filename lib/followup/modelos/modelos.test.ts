@@ -4,29 +4,29 @@ import { triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
-import { MODELOS_DE_FOLLOWUP, modeloPorId, modelosDoNicho } from "./index";
-import { horizonteDoModeloMs, toquesDoModelo } from "./tipos";
-import { montarEscada, rotuloDaEspera } from "./escada";
+import { FOLLOWUP_TEMPLATES, templateById, nicheTemplates } from "./index";
+import { templateHorizonMs, templateTouches } from "./tipos";
+import { buildLadder, waitLabel } from "./escada";
 
 const STAGE = "44444444-4444-4444-8444-444444444444";
 const DAY_MS = 86_400_000;
 
 describe("follow-up template catalog", () => {
   it("includes four clinic journeys with unique ids and names", () => {
-    const clinic = modelosDoNicho("clinica");
+    const clinic = nicheTemplates("clinica");
     expect(clinic.map((m) => m.jornada)).toEqual(["Consultation", "Exam", "Surgery", "Missing"]);
-    expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.id)).size).toBe(MODELOS_DE_FOLLOWUP.length);
+    expect(new Set(FOLLOWUP_TEMPLATES.map((m) => m.id)).size).toBe(FOLLOWUP_TEMPLATES.length);
 
 
-    expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.nome)).size).toBe(MODELOS_DE_FOLLOWUP.length);
+    expect(new Set(FOLLOWUP_TEMPLATES.map((m) => m.nome)).size).toBe(FOLLOWUP_TEMPLATES.length);
   });
 
   it("finds templates by id without inventing missing ones", () => {
-    expect(modeloPorId("clinica-exame-marcar")?.jornada).toBe("Exam");
-    expect(modeloPorId("nao-existe")).toBeUndefined();
+    expect(templateById("clinica-exame-marcar")?.jornada).toBe("Exam");
+    expect(templateById("nao-existe")).toBeUndefined();
   });
 
-  describe.each(MODELOS_DE_FOLLOWUP.map((m) => [m.id, m] as const))("%s", (_id, model) => {
+  describe.each(FOLLOWUP_TEMPLATES.map((m) => [m.id, m] as const))("%s", (_id, model) => {
     it("graphs pass shared database/builder schema", () => {
       const parsed = flowGraphSchema.safeParse(model.grafo);
       expect(parsed.success ? null : parsed.error.issues).toBeNull();
@@ -88,23 +88,23 @@ describe("follow-up template catalog", () => {
     });
 
     it("derives touches and horizon from graph", () => {
-      expect(toquesDoModelo(model.grafo)).toBeGreaterThanOrEqual(3);
-      expect(horizonteDoModeloMs(model.grafo)).toBeGreaterThan(0);
+      expect(templateTouches(model.grafo)).toBeGreaterThanOrEqual(3);
+      expect(templateHorizonMs(model.grafo)).toBeGreaterThan(0);
     });
   });
 
 
   it("surgery spans weeks; missed appointments span days", () => {
-    const surgery = modeloPorId("clinica-cirurgia-decisao")!;
-    const missing = modeloPorId("clinica-falta-remarcar")!;
-    expect(horizonteDoModeloMs(surgery.grafo)).toBeGreaterThan(60 * DAY_MS);
-    expect(horizonteDoModeloMs(missing.grafo)).toBeLessThan(15 * DAY_MS);
+    const surgery = templateById("clinica-cirurgia-decisao")!;
+    const missing = templateById("clinica-falta-remarcar")!;
+    expect(templateHorizonMs(surgery.grafo)).toBeGreaterThan(60 * DAY_MS);
+    expect(templateHorizonMs(missing.grafo)).toBeLessThan(15 * DAY_MS);
   });
 });
 
 describe("touch ladder", () => {
   it("connects all three reply-node outputs required by publishing", () => {
-    const graph = montarEscada({
+    const graph = buildLadder({
       prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Topou", padrao: "quero" },
       notaDeResposta: "nota",
@@ -127,8 +127,8 @@ describe("touch ladder", () => {
   });
 
   it("describes waits in days/hours, never milliseconds", () => {
-    expect(rotuloDaEspera(DAY_MS)).toBe("Espera 1 dia");
-    expect(rotuloDaEspera(21 * DAY_MS)).toBe("Espera 21 dias");
-    expect(rotuloDaEspera(2 * 3_600_000)).toBe("Espera 2 horas");
+    expect(waitLabel(DAY_MS)).toBe("Espera 1 dia");
+    expect(waitLabel(21 * DAY_MS)).toBe("Espera 21 dias");
+    expect(waitLabel(2 * 3_600_000)).toBe("Espera 2 horas");
   });
 });

@@ -1,10 +1,10 @@
 
 
-import { MOTIVO_DA_TRANSFERENCIA } from "@/lib/leads/motivo-da-perda";
-import { SEM_CATEGORIA, categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
+import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
+import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
 
 
-export { SEM_CATEGORIA };
+export { UNCATEGORIZED };
 
 export interface PerdaLinha {
   lost_reason: string | null;
@@ -69,7 +69,7 @@ export function agruparPerdas(
   const resolveCategory =
     context.categoriaDo ??
     ((reason: string, row?: PerdaLinha) =>
-      categoriaDoMotivo(
+      reasonCategory(
         reason,
         (row?.pipeline_id && context.settingsPorFunil?.[row.pipeline_id]) ||
           context.settings,
@@ -80,13 +80,13 @@ export function agruparPerdas(
     const reason = row.lost_reason?.trim() || null;
 
 
-    if (reason === MOTIVO_DA_TRANSFERENCIA) continue;
+    if (reason === TRANSFER_REASON) continue;
     total += 1;
     const labelReason = reason ?? SEM_MOTIVO;
     byReason.set(labelReason, (byReason.get(labelReason) ?? 0) + 1);
 
     const category = reason ? resolveCategory(reason, row) : undefined;
-    const labelCategory = category?.trim() || SEM_CATEGORIA;
+    const labelCategory = category?.trim() || UNCATEGORIZED;
     byCategory.set(labelCategory, (byCategory.get(labelCategory) ?? 0) + 1);
 
     const stage = row.lost_from_stage_id

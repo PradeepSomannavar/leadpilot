@@ -1,4 +1,4 @@
-import { chaveDeNome, slugDeNome } from "@/lib/leads/stage-editing";
+import { nameKey, slugFromName } from "@/lib/leads/stage-editing";
 
 
 
@@ -39,7 +39,7 @@ function list(names: string[]): string {
 
 
 export function slugDeFunil(name: string, slugsExisting: string[] = []): string {
-  return slugDeNome(name, slugsExisting, "funil");
+  return slugFromName(name, slugsExisting, "funil");
 }
 
 
@@ -52,10 +52,10 @@ export function validarNomeDeFunil(
     return { ok: false, erro: "Give the pipeline a name — it's what appears in the list and at the top of the board." };
   }
 
-  const key = chaveDeNome(name);
+  const key = nameKey(name);
 
 
-  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && chaveDeNome(f.name) === key);
+  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && nameKey(f.name) === key);
   if (collision) {
     return { ok: false, erro: `A pipeline named «${collision.name}» already exists. Choose another name.` };
   }
@@ -67,8 +67,8 @@ export function validarNomeDeFunil(
 export function nomeOcupadoPorAtivo(pipelines: FunilEditavel[], pipelineIdLocal: string): string | null {
   const pipeline = pipelines.find((f) => f.id === pipelineIdLocal);
   if (!pipeline) return null;
-  const key = chaveDeNome(pipeline.name);
-  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && chaveDeNome(f.name) === key);
+  const key = nameKey(pipeline.name);
+  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && nameKey(f.name) === key);
   return collision?.name ?? null;
 }
 

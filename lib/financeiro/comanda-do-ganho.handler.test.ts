@@ -16,7 +16,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: vi.fn(async (_db: unknown, module: string) =>
+  isModuleEnabled: vi.fn(async (_db: unknown, module: string) =>
     module === "financeiro" ? state.financeiroInstalado : false,
   ),
 }));
@@ -25,7 +25,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
@@ -36,7 +36,7 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 
-import { COMANDA_DO_GANHO_KEY, comandaDoGanhoHandler } from "./comanda-do-ganho.handler";
+import { WON_DEAL_ORDER_TICKET_KEY, wonDealOrderTicketHandler } from "./comanda-do-ganho.handler";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -295,7 +295,7 @@ async function closeByDrag(databaseLocal2: FakeDatabase): Promise<void> {
 
 async function closeByButtonWin(databaseLocal3: FakeDatabase): Promise<void> {
   state.banco = databaseLocal3.banco;
-  const { encerraDemanda: closesRequest } = await import("../../lib/leads/encerramento");
+  const { closeRequest: closesRequest } = await import("../../lib/leads/encerramento");
   await closesRequest(databaseLocal3.banco as unknown as SupabaseClient, ctx, {
     leadId: LEAD,
     desfecho: "won",
@@ -305,7 +305,7 @@ async function closeByButtonWin(databaseLocal3: FakeDatabase): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks();
   state.financeiroInstalado = true;
-  registerHandler(comandaDoGanhoHandler);
+  registerHandler(wonDealOrderTicketHandler);
 });
 
 describe("(a) every won transition opens an order when enabled", () => {
@@ -317,7 +317,7 @@ describe("(a) every won transition opens an order when enabled", () => {
 
     const r = await dispatchEvent(eventOfWon(databaseLocal4), { orgParada: false });
     expect(r).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
     expect(databaseLocal4.escritasDe("sales")).toHaveLength(1);
     expect(databaseLocal4.escritasDe("sale_items")[0]?.dados).toMatchObject({
@@ -339,7 +339,7 @@ describe("(a) every won transition opens an order when enabled", () => {
 
     const r = await dispatchEvent(eventOfWon(databaseLocal5), { orgParada: false });
     expect(r).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
     expect(databaseLocal5.escritasDe("sales")).toHaveLength(1);
   });
@@ -361,7 +361,7 @@ describe("(a) every won transition opens an order when enabled", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
         detail: "sem_valor_valido",
       }),
@@ -379,7 +379,7 @@ describe("(b) option disabled by default for every organization", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
         detail: "comanda_no_ganho_desligada",
       }),
@@ -396,7 +396,7 @@ describe("(b) option disabled by default for every organization", () => {
     const r = await dispatchEvent(eventOfWon(databaseLocal9), { orgParada: false });
 
     expect(r).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "skipped" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "skipped" }),
     );
     expect(databaseLocal9.escritasFinanceiras()).toHaveLength(0);
   });
@@ -411,13 +411,13 @@ describe("(c) drain-retry idempotency", () => {
 
     const first = await dispatchEvent(ev, { orgParada: false });
     expect(first).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
 
 
     const second = await dispatchEvent({ ...ev, consumed_by: [] }, { orgParada: false });
     expect(second).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
 
     expect(databaseLocal10.escritasDe("sales"), "uma comanda só").toHaveLength(1);
@@ -470,7 +470,7 @@ describe("(d) forged events neither create orders nor set values", () => {
     const r = await dispatchEvent(forgedEvent(), { orgParada: false });
 
     expect(r).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
     expect(databaseLocal12.escritasDe("sale_items")[0]?.dados).toMatchObject({
       unit_price_cents: 150_000,
@@ -486,7 +486,7 @@ describe("(d) forged events neither create orders nor set values", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
         detail: "negocio_nao_ganho",
       }),
@@ -506,7 +506,7 @@ describe("(d) forged events neither create orders nor set values", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
         detail: "negocio_nao_encontrado",
       }),
@@ -547,7 +547,7 @@ describe("(f) deal versus organization currency and order audit", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
 
 
@@ -568,7 +568,7 @@ describe("(f) deal versus organization currency and order audit", () => {
     const r = await dispatchEvent(eventOfWon(databaseLocal17), { orgParada: false });
 
     expect(r).toContainEqual(
-      expect.objectContaining({ consumer_key: COMANDA_DO_GANHO_KEY, status: "ok" }),
+      expect.objectContaining({ consumer_key: WON_DEAL_ORDER_TICKET_KEY, status: "ok" }),
     );
     expect(databaseLocal17.escritasDe("sales"), "a comanda abre mesmo assim").toHaveLength(1);
   });
@@ -615,7 +615,7 @@ describe("(g) finance module not installed (#1907)", () => {
 
     expect(r).toContainEqual(
       expect.objectContaining({
-        consumer_key: COMANDA_DO_GANHO_KEY,
+        consumer_key: WON_DEAL_ORDER_TICKET_KEY,
         status: "skipped",
         detail: "modulo_financeiro_nao_instalado",
       }),

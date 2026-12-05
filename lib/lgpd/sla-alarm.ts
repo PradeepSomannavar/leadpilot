@@ -7,10 +7,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/roteador";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
-import { citacaoDaLei, PAIS_PADRAO, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { diaDoPrazo, diasAtePrazo, diasDeAtraso, prazoEmBr } from "./sla";
+import { installationValue } from "@/lib/instalacao/config";
+import { lawCitation, DEFAULT_COUNTRY, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
+import { deadlineDay, daysUntilDeadline, daysOverdue as calculateDaysOverdue, deadlineInBrazil } from "./sla";
 import type { LgpdRequest } from "./types";
 
 export type AlarmThreshold = "data_request_d5" | "redact_d10";
@@ -40,8 +40,8 @@ export async function triggerSlaAlarm(
   args: TriggerSlaAlarmArgs,
 ): Promise<TriggerSlaAlarmResult> {
   const { request, threshold, organizationDpoEmail, organizationName, marca: brand } = args;
-  const profile = perfilDoPais(args.country);
-  const inBrazil = profile.codigo === PAIS_PADRAO;
+  const profile = countryProfile(args.country);
+  const inBrazil = profile.codigo === DEFAULT_COUNTRY;
 
   // 1. 24-hour dedup guard
   const lastAlarmRaw = request.request_payload?.last_alarm_at;
@@ -55,9 +55,9 @@ export async function triggerSlaAlarm(
 
 
   const now = new Date();
-  const daysOverdue = diasDeAtraso(request.due_at, now);
+  const daysOverdue = calculateDaysOverdue(request.due_at, now);
 
-  const daysToDue = diasAtePrazo(request.due_at, now);
+  const daysToDue = daysUntilDeadline(request.due_at, now);
 
   // 3. Sentry warning — zero PII in payload
   let sentryOk = false;
@@ -85,7 +85,7 @@ export async function triggerSlaAlarm(
 
   // 4. Email DPO
   const recipientEmail =
-    organizationDpoEmail || (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor;
+    organizationDpoEmail || (await installationValue("LGPD_DPO_EMAIL")).valor;
   let emailOk = false;
 
   if (!recipientEmail) {
@@ -102,7 +102,7 @@ export async function triggerSlaAlarm(
 
 
       const language = "en";
-      const t = (textLocal: string) => traduzir(textLocal, "en");
+      const t = (textLocal: string) => translate(textLocal, "en");
 
 
       const ofStore = !inBrazil && request.request_type === "store_redact";
@@ -138,7 +138,7 @@ export async function triggerSlaAlarm(
 
 
 
-      const dueFmt = prazoEmBr(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
+      const dueFmt = deadlineInBrazil(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
 
 
 
@@ -269,11 +269,11 @@ ${footerText}`;
 
 
 function outsideBrazilInternalDeadline(
-  profile: PerfilDoPais,
+  profile: CountryProfile,
   monthLegalExpired: boolean,
   t: (text: string) => string,
 ): string {
-  const rgpd = profile.lei?.nome === "RGPD" && citacaoDaLei(profile) !== null;
+  const rgpd = profile.lei?.nome === "RGPD" && lawCitation(profile) !== null;
   if (!rgpd) return t("System internal deadline, shorter than the legal deadline.");
   if (monthLegalExpired) return t("The GDPR Art. 12(3) deadline (one month) has passed.");
   return t("System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).");
@@ -285,7 +285,7 @@ function monthLegalOfRequestExpired(receivedAt: string | null | undefined, now: 
   if (lastDay === null) return false;
 
 
-  return diasDeAtraso(lastDay, now) > 0;
+  return calculateDaysOverdue(lastDay, now) > 0;
 }
 
 
@@ -301,7 +301,7 @@ function lastDayOfMonthLegal(receivedAt: string | null | undefined): string | nu
 
     last.setUTCDate(0);
   }
-  return diaDoPrazo(last);
+  return deadlineDay(last);
 }
 
 

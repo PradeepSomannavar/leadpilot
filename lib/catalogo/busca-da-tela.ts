@@ -1,5 +1,5 @@
 
-import { buscaValeConsulta, normalizarTermoDeBusca } from "@/lib/inbox/termo-de-busca";
+import { isSearchWorthQuerying, normalizeSearchTerm } from "@/lib/inbox/termo-de-busca";
 
 
 export const PRODUCTS_PER_PAGE = 50;
@@ -7,8 +7,8 @@ export const PRODUCTS_PER_PAGE = 50;
 
 export function catalogSearchFilter(raw: string | null | undefined): string | null {
   const term = (raw ?? "").trim();
-  if (!buscaValeConsulta(term)) return null;
-  const s = normalizarTermoDeBusca(term.replace(/[()]/g, " ")).replace(/[\\%_]/g, (m) => `\\${m}`);
+  if (!isSearchWorthQuerying(term)) return null;
+  const s = normalizeSearchTerm(term.replace(/[()]/g, " ")).replace(/[\\%_]/g, (m) => `\\${m}`);
   return ["nome", "codigo", "marca", "categoria"].map((c) => `${c}.ilike.*${s}*`).join(",");
 }
 

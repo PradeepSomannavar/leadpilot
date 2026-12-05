@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, type OptionalModule } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { CAPACIDADES_DA_ORGANIZACAO } from "@/lib/organizacao/capacidades";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/recursos-opcionais/catalogo";
 
 const PORTAS = NAV_CATALOG as readonly NavMetadata[];
-const byFlag = (m: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(m);
+const byFlag = (m: OptionalModule) => (OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(m);
 const MODULES_IN_CATALOG = new Set(RECURSOS_OPCIONAIS.flatMap((r) => (r.modulo ? [r.modulo] : [])));
 const CAPABILITIES_IN_CATALOG = new Set(
   RECURSOS_OPCIONAIS.flatMap((r) => (r.capacidade ? [r.capacidade] : [])),
@@ -26,7 +26,7 @@ const CAPABILITIES_IN_CATALOG = new Set(
 
 describe("the catalog of optional features leaves no feature out", () => {
   it("Every OPTIONAL_MODULUS module that is connected or installed has its own line, with a name and what it does", () => {
-    const withoutRow = MODULOS_OPCIONAIS.filter(
+    const withoutRow = OPTIONAL_MODULES.filter(
       (m) =>
         (byFlag(m) || moduloDoCatalogo(m)) &&
         !RECURSOS_OPCIONAIS.some((r) => r.nivel === "instalacao" && r.modulo === m && r.nome && r.oQueFaz),
@@ -40,7 +40,7 @@ describe("the catalog of optional features leaves no feature out", () => {
 
 
   it("table module outside CATALOGO_DE_MODULOS does not generate line", () => {
-    const outCatalog = MODULOS_OPCIONAIS.filter((m) => !byFlag(m) && !moduloDoCatalogo(m));
+    const outCatalog = OPTIONAL_MODULES.filter((m) => !byFlag(m) && !moduloDoCatalogo(m));
     const withRow = outCatalog.filter((m) => RECURSOS_OPCIONAIS.some((r) => r.modulo === m));
     expect(withRow, `Linha para módulo que /admin/modulos não oferece:\n  ${withRow.join("\n  ")}`).toEqual([]);
   });
@@ -108,7 +108,7 @@ describe("the state never launches and never invents 'off'", () => {
 
   it("Malformed settings does not drop any lines", () => {
     const lixo: FontesDeEstado = {
-      modulos: [...MODULOS_OPCIONAIS],
+      modulos: [...OPTIONAL_MODULES],
       settings: { routing: "x", security: [1], crm: null, jev: 42, base_de_conhecimento: "google" },
       servidor: { email: true },
       telefonia: null,
@@ -172,7 +172,7 @@ describe("what belongs only to those who manage the server does not appear to th
   });
 
   it("module that is not yet connected does not appear to the company (doc 305: email campaign without sending)", () => {
-    expect(MODULOS_AINDA_NAO_LIGAVEIS).toContain("campanha_por_email");
+    expect(MODULES_NOT_YET_ENABLEABLE).toContain("campanha_por_email");
     expect(MODULOS_DA_EMPRESA.map((r) => r.modulo)).not.toContain("campanha_por_email");
 
     expect(RECURSOS_OPCIONAIS.some((r) => r.modulo === "campanha_por_email")).toBe(true);

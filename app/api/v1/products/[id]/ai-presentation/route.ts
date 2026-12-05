@@ -13,7 +13,7 @@ import {
   publicCatalogProductPresentation,
 } from "@/lib/catalogo/apresentacao";
 import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -89,7 +89,7 @@ export async function GET(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
@@ -124,7 +124,7 @@ export async function PATCH(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }

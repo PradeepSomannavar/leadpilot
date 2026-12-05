@@ -5,7 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
-import { nomeDaPorta } from "@/lib/extensions/portas-legiveis";
+import { portName } from "@/lib/extensions/portas-legiveis";
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -17,7 +17,7 @@ const FILES = [
   "components/shell/NavHub.tsx",
 ];
 
-const NAMES = EXTENSION_PERMISSIONS.map(nomeDaPorta);
+const NAMES = EXTENSION_PERMISSIONS.map(portName);
 
 
 function textsLiterals(path: string): string[] {

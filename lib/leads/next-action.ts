@@ -1,6 +1,6 @@
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 
-export interface EstadoDoContato {
+export interface ContactStatus {
   contact_id: string;
   next_action: string | null;
 
@@ -9,7 +9,7 @@ export interface EstadoDoContato {
 }
 
 
-export interface ProximaAcao {
+export interface NextAction {
   label: string;
 
   seq: number;
@@ -18,24 +18,24 @@ export interface ProximaAcao {
 
 
 
-export interface PropostaAmbigua {
+export interface AmbiguousProposal {
   contact_id: string;
   texto: string;
 
   candidateIds: string[];
 }
 
-export interface RoteamentoDeProximasAcoes {
-  porLead: Map<string, ProximaAcao>;
+export interface NextActionRouting {
+  porLead: Map<string, NextAction>;
 
-  ambiguas: PropostaAmbigua[];
+  ambiguas: AmbiguousProposal[];
 }
 
-export function roteiaProximasAcoes(
-  states: EstadoDoContato[],
+export function routeNextActions(
+  states: ContactStatus[],
   candidates: Array<LeadCandidate & { contact_id: string | null }>,
   opts: { defaultPipelineId?: string | null } = {},
-): RoteamentoDeProximasAcoes {
+): NextActionRouting {
   const byContact = new Map<string, Array<LeadCandidate & { contact_id: string | null }>>();
   for (const c of candidates) {
     if (!c.contact_id) continue;
@@ -44,8 +44,8 @@ export function roteiaProximasAcoes(
     else byContact.set(c.contact_id, [c]);
   }
 
-  const byLead = new Map<string, ProximaAcao>();
-  const ambiguous: PropostaAmbigua[] = [];
+  const byLead = new Map<string, NextAction>();
+  const ambiguous: AmbiguousProposal[] = [];
   for (const state of states) {
     const text = state.next_action?.trim();
     if (!text) continue;

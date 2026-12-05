@@ -6,8 +6,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 import type {
-  AtribuicaoDeAnuncio,
-  PlataformaDeAnuncio,
+  AdAttribution,
+  AdPlatform,
 } from "@/lib/leads/atribuicao-de-anuncio";
 
 export interface FieldMap {
@@ -120,7 +120,7 @@ function keyOfAd(valueLocal: unknown): string | null {
 
 export function extrairAtribuicaoDoInbound(
   sources: Record<string, unknown>,
-): AtribuicaoDeAnuncio | null {
+): AdAttribution | null {
   const keysLocal: Record<string, string> = {};
   for (const [key, value] of Object.entries(sources)) {
     const k = key.trim().toLowerCase();
@@ -132,7 +132,7 @@ export function extrairAtribuicaoDoInbound(
   const fbclid = keysLocal.fbclid ?? null;
   const fbc = keysLocal.fbc ?? null;
   const gclid = keysLocal.gclid ?? null;
-  const platform: PlataformaDeAnuncio | null =
+  const platform: AdPlatform | null =
     fbclid || fbc ? "meta_ads" : gclid ? "google_ads" : null;
   if (!platform) return null;
 

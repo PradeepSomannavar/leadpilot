@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { mirrorLeadStageToCrm } from "@/lib/agent-engine/edge/crm/move-lead-stage";
-import { sincronizaEstagioDoAgente } from "@/lib/leads/agent-stage-sync";
+import { syncAgentStage } from "@/lib/leads/agent-stage-sync";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
 const env = carregarEnvLocal();
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     });
 
     const before = st.find((s) => s.id === first.id)!.name;
-    const r = await sincronizaEstagioDoAgente(admin, { organizationId: ORG, contactId, passo: step });
+    const r = await syncAgentStage(admin, { organizationId: ORG, contactId, passo: step });
     const { data: after } = await admin
       .from("crm_leads").select("stage_id").eq("id", leadId).maybeSingle();
     const nameAfter = st.find((s) => s.id === (after as { stage_id: string }).stage_id)?.name;

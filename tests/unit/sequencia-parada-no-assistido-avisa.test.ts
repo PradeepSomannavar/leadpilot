@@ -32,18 +32,18 @@ const summary = () => ({
   parados_no_assistido: stopped.n,
 });
 vi.mock("@/lib/followup/gatilho-etapa", () => ({
-  EVENTO_DE_ETAPA: "lead.stage_changed",
-  aplicaGatilhoDeEtapa: async () => summary(),
-  createSupabaseGatilhoEtapaDb: () => ({}),
+  STAGE_EVENT: "lead.stage_changed",
+  applyStageTrigger: async () => summary(),
+  createSupabaseStageTriggerDb: () => ({}),
 }));
 vi.mock("@/lib/followup/gatilho-lead", () => ({
-  EVENTO_DE_LEAD_CRIADO: "lead.created",
-  aplicaGatilhoDeLead: async () => summary(),
-  createSupabaseGatilhoLeadDb: () => ({}),
+  LEAD_CREATED_EVENT: "lead.created",
+  applyLeadTrigger: async () => summary(),
+  createSupabaseLeadTriggerDb: () => ({}),
 }));
 
-import { followupGatilhoEtapaHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const LEAD = "44444444-4444-4444-8444-444444444444";
@@ -64,8 +64,8 @@ beforeEach(() => {
 });
 
 describe.each([
-  ["etapa", followupGatilhoEtapaHandler, "lead.stage_changed"],
-  ["negócio novo", followupGatilhoLeadHandler, "lead.created"],
+  ["etapa", followupStageTriggerHandler, "lead.stage_changed"],
+  ["negócio novo", followupLeadTriggerHandler, "lead.created"],
 ] as const)("follow-up trigger by %s", (name, handler, type) => {
   it("sequence stopped in the watched opens the notice in the Central, pointing out the business", async () => {
     stopped.n = 1;

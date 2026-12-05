@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
@@ -107,5 +107,5 @@ export async function hydratePipelineFields(
     .maybeSingle();
 
   const settings = (data as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-  attachPipelineFields(context, camposDoFunil(settings));
+  attachPipelineFields(context, pipelineFields(settings));
 }

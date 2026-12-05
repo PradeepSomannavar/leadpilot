@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  ERROS_DA_ENTREGA_DE_AVISO,
-  FRASE_DO_ERRO_DO_AVISO,
+  NOTICE_DELIVERY_ERRORS,
+  NOTICE_ERROR_PHRASE,
 } from "@/lib/escalacao/vocabulario-do-aviso";
 
 const ROOT = join(process.cwd(), "supabase");
@@ -45,7 +45,7 @@ describe("the shipping refusal code, in closed vocabulary", () => {
   });
 
   it("is in the TypeScript tuple", () => {
-    expect(ERROS_DA_ENTREGA_DE_AVISO).toContain(CODE);
+    expect(NOTICE_DELIVERY_ERRORS).toContain(CODE);
   });
 
 
@@ -69,7 +69,7 @@ describe("the shipping refusal code, in closed vocabulary", () => {
 
   it("the vocabulary of TYPE is exactly that of CHECK — none over, none missing", () => {
     const ofChain = literalsOfCheck(inChain.at(-1)!.texto);
-    expect([...ERROS_DA_ENTREGA_DE_AVISO].sort()).toEqual([...ofChain].sort());
+    expect([...NOTICE_DELIVERY_ERRORS].sort()).toEqual([...ofChain].sort());
   });
 });
 

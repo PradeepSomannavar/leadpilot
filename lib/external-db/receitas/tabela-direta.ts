@@ -1,41 +1,41 @@
 
 import { z } from "zod";
 
-import { precoNumero } from "./preco";
-import { quotarIdentificadorMysql } from "./sql-mysql";
-import { alvoDeLike } from "./taxonomia";
-import { ErroDeFiltroDesconhecido } from "./erros";
-import type { DefinicaoDeReceita } from "./tipos";
+import { numericPrice } from "./preco";
+import { quoteMysqlIdentifier } from "./sql-mysql";
+import { likeTarget } from "./taxonomia";
+import { UnknownFilterError } from "./erros";
+import type { RecipeDefinition } from "./tipos";
 
 const TABLE_REGEX = /^[A-Za-z0-9_]{1,64}$/;
 const COLUMN_REGEX = /^[A-Za-z0-9_]{1,64}$/;
 
 
-export const TETO_ITENS_TABELA_DIRETA = 5;
+export const DIRECT_TABLE_ITEM_CAP = 5;
 
 
-export const MAX_CAMPOS_TABELA_DIRETA = 15;
+export const MAX_DIRECT_TABLE_FIELDS = 15;
 
 
-export const CHAVES_RESERVADAS_TABELA_DIRETA = ["id", "titulo", "link"] as const;
+export const DIRECT_TABLE_RESERVED_KEYS = ["id", "titulo", "link"] as const;
 
 
-export interface CampoMapeadoTabelaDireta {
+export interface DirectTableMappedField {
   chave: string;
   rotulo: string;
   coluna: string;
-  tipo: TipoDeCampoTabelaDireta;
-  filtro: FiltroDeCampoTabelaDireta;
+  tipo: DirectTableFieldType;
+  filtro: DirectTableFieldFilter;
 }
 
 
-export interface EsconderQuandoTabelaDireta {
+export interface DirectTableHideWhen {
   coluna: string;
   valores: string[];
 }
 
 
-export interface SoMostrarQuandoTabelaDireta {
+export interface DirectTableShowOnlyWhen {
   coluna: string;
   valor: string;
 }
@@ -114,7 +114,7 @@ const hideWhenSchema = z
   .strict();
 
 
-export const PARAMETROS_FIXOS_TABELA_DIRETA = z
+export const DIRECT_TABLE_FIXED_PARAMS = z
   .object({
     tabela: tableSchema,
     coluna_id: columnSchema,
@@ -122,7 +122,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
     campos: z
       .array(fieldSchema)
       .min(1, "Map at least one piece of data from the table.")
-      .max(MAX_CAMPOS_TABELA_DIRETA, "Map at most 15 data fields."),
+      .max(MAX_DIRECT_TABLE_FIELDS, "Map at most 15 data fields."),
     so_mostrar_quando: onlyShowWhenSchema.optional(),
     esconder_quando: hideWhenSchema.optional(),
   })
@@ -140,7 +140,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
         });
       }
       seen.add(fieldLocal.chave);
-      if ((CHAVES_RESERVADAS_TABELA_DIRETA as readonly string[]).includes(fieldLocal.chave)) {
+      if ((DIRECT_TABLE_RESERVED_KEYS as readonly string[]).includes(fieldLocal.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
@@ -151,33 +151,33 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
   });
 
 
-export const PARAMETROS_DA_BUSCA_TABELA_DIRETA = z
+export const DIRECT_TABLE_SEARCH_PARAMS = z
   .object({
     filtros: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     limite: z
       .number()
       .int()
       .min(1)
-      .max(TETO_ITENS_TABELA_DIRETA)
+      .max(DIRECT_TABLE_ITEM_CAP)
       .optional()
-      .default(TETO_ITENS_TABELA_DIRETA),
+      .default(DIRECT_TABLE_ITEM_CAP),
   })
   .strict();
 
-type DirectTableSearch = z.output<typeof PARAMETROS_DA_BUSCA_TABELA_DIRETA>;
+type DirectTableSearch = z.output<typeof DIRECT_TABLE_SEARCH_PARAMS>;
 
 
 interface RecipeConstants {
   tabela?: string;
   coluna_id?: string;
   coluna_titulo?: string;
-  campos?: CampoMapeadoTabelaDireta[];
-  so_mostrar_quando?: SoMostrarQuandoTabelaDireta;
-  esconder_quando?: EsconderQuandoTabelaDireta;
+  campos?: DirectTableMappedField[];
+  so_mostrar_quando?: DirectTableShowOnlyWhen;
+  esconder_quando?: DirectTableHideWhen;
 }
 
 
-export function descreverFiltrosDaInstanciaTabelaDireta(fixedLocal: unknown): string {
+export function describeDirectTableInstanceFilters(fixedLocal: unknown): string {
   const f = (fixedLocal ?? {}) as RecipeConstants;
   const parts: string[] = [];
   for (const fieldLocal2 of f.campos ?? []) {
@@ -189,7 +189,7 @@ export function descreverFiltrosDaInstanciaTabelaDireta(fixedLocal: unknown): st
 }
 
 
-export function validarFiltrosDaBuscaTabelaDireta(fixedLocal2: unknown, search: unknown): void {
+export function validateDirectTableSearchFilters(fixedLocal2: unknown, search: unknown): void {
   const f = (fixedLocal2 ?? {}) as RecipeConstants;
   const b = (search ?? {}) as { filtros?: Record<string, string | number> };
   const filters = b.filtros;
@@ -201,25 +201,25 @@ export function validarFiltrosDaBuscaTabelaDireta(fixedLocal2: unknown, search: 
   for (const [key, value] of Object.entries(filters)) {
     const data = available.get(key);
     if (!data) {
-      throw new ErroDeFiltroDesconhecido(
+      throw new UnknownFilterError(
         key,
-        `The filter "${key}" doesn't exist in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixedLocal2)}`,
+        `The filter "${key}" doesn't exist in this recipe. ${describeDirectTableInstanceFilters(fixedLocal2)}`,
       );
     }
     if (data.filtro === "nenhum") {
-      throw new ErroDeFiltroDesconhecido(
+      throw new UnknownFilterError(
         key,
-        `The field "${key}" (${data.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixedLocal2)}`,
+        `The field "${key}" (${data.rotulo}) can't be filtered in this recipe. ${describeDirectTableInstanceFilters(fixedLocal2)}`,
       );
     }
     if ((data.filtro === "minimo" || data.filtro === "maximo") && typeof value !== "number") {
-      throw new ErroDeFiltroDesconhecido(
+      throw new UnknownFilterError(
         key,
         `The filter "${key}" (${data.rotulo}) expects a number, and received text.`,
       );
     }
     if ((data.filtro === "contem" || data.filtro === "igual") && typeof value !== "string") {
-      throw new ErroDeFiltroDesconhecido(
+      throw new UnknownFilterError(
         key,
         `The filter "${key}" (${data.rotulo}) expects text, and received a number.`,
       );
@@ -228,20 +228,20 @@ export function validarFiltrosDaBuscaTabelaDireta(fixedLocal2: unknown, search: 
 }
 
 
-export type TipoDeCampoTabelaDireta = "texto" | "numero" | "preco";
+export type DirectTableFieldType = "texto" | "numero" | "preco";
 
 
-export type FiltroDeCampoTabelaDireta = "nenhum" | "contem" | "igual" | "minimo" | "maximo";
+export type DirectTableFieldFilter = "nenhum" | "contem" | "igual" | "minimo" | "maximo";
 
 
-function comparisonNumeric(fieldLocal4: CampoMapeadoTabelaDireta, alias: string): string {
+function comparisonNumeric(fieldLocal4: DirectTableMappedField, alias: string): string {
   if (fieldLocal4.tipo === "preco") {
-    return precoNumero(`${alias}.${quotarIdentificadorMysql(fieldLocal4.coluna)}`);
+    return numericPrice(`${alias}.${quoteMysqlIdentifier(fieldLocal4.coluna)}`);
   }
-  return `CAST(${alias}.${quotarIdentificadorMysql(fieldLocal4.coluna)} AS DECIMAL(10,2))`;
+  return `CAST(${alias}.${quoteMysqlIdentifier(fieldLocal4.coluna)} AS DECIMAL(10,2))`;
 }
 
-export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
+export const DIRECT_TABLE_RECIPE: RecipeDefinition = {
   id: "tabela-direta",
   familia: "tabela-direta",
   motores: ["mysql"],
@@ -250,9 +250,9 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
     "Any flat table in the external database: one row per item, one column per field. The administrator states the table, the id column and the title column, and maps each field.",
   descricao:
     "Reads a flat table from the source database: the id, the title and the fields the administrator maps. The administrator states the table, the id column and the title column, and maps each column as a field (text, number or price). Each field mapped by the administrator can become a filter (contains, minimum, maximum or equal). It can be restricted to 'only show when <column> = <value>' and 'hide when <column> in <values>'. A filter only applies when the corresponding field is mapped. No JOIN, no taxonomy, no photo in this slice.",
-  parametrosFixos: PARAMETROS_FIXOS_TABELA_DIRETA,
-  parametrosDaBusca: PARAMETROS_DA_BUSCA_TABELA_DIRETA,
-  descreverFiltros: descreverFiltrosDaInstanciaTabelaDireta,
+  parametrosFixos: DIRECT_TABLE_FIXED_PARAMS,
+  parametrosDaBusca: DIRECT_TABLE_SEARCH_PARAMS,
+  descreverFiltros: describeDirectTableInstanceFilters,
   tabelas: (fixedLocal3) => {
     const f = (fixedLocal3 ?? {}) as RecipeConstants;
     return [f.tabela ?? ""];
@@ -267,15 +267,15 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
   },
   montar: (fixedLocal5, searchLocal, limit) => {
     const f = (fixedLocal5 ?? {}) as RecipeConstants;
-    const table = quotarIdentificadorMysql(f.tabela ?? "");
-    const columnId = quotarIdentificadorMysql(f.coluna_id ?? "");
-    const columnTitle = quotarIdentificadorMysql(f.coluna_titulo ?? "");
+    const table = quoteMysqlIdentifier(f.tabela ?? "");
+    const columnId = quoteMysqlIdentifier(f.coluna_id ?? "");
+    const columnTitle = quoteMysqlIdentifier(f.coluna_titulo ?? "");
     const fields = (f.campos ?? []).filter((c) => /^[a-z][a-z0-9_]{0,31}$/.test(c.chave));
     const onlyShow = f.so_mostrar_quando;
     const hide = f.esconder_quando;
 
 
-    validarFiltrosDaBuscaTabelaDireta({ ...f }, searchLocal);
+    validateDirectTableSearchFilters({ ...f }, searchLocal);
 
     const values: unknown[] = [];
     const marker = (v: unknown): string => {
@@ -291,9 +291,9 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
 
       const expression =
         fieldLocal6.tipo === "preco"
-          ? precoNumero(`t.${quotarIdentificadorMysql(fieldLocal6.coluna)}`)
-          : `t.${quotarIdentificadorMysql(fieldLocal6.coluna)}`;
-      columnsLocal.push(`${expression} as ${quotarIdentificadorMysql(fieldLocal6.chave)}`);
+          ? numericPrice(`t.${quoteMysqlIdentifier(fieldLocal6.coluna)}`)
+          : `t.${quoteMysqlIdentifier(fieldLocal6.coluna)}`;
+      columnsLocal.push(`${expression} as ${quoteMysqlIdentifier(fieldLocal6.chave)}`);
     }
 
 
@@ -306,7 +306,7 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
 
     if (onlyShow?.coluna?.trim() && onlyShow.valor.trim().length > 0) {
       clauses.push(
-        `${quotarIdentificadorMysql(onlyShow.coluna.trim())} = ${marker(onlyShow.valor.trim())}`,
+        `${quoteMysqlIdentifier(onlyShow.coluna.trim())} = ${marker(onlyShow.valor.trim())}`,
       );
     }
 
@@ -318,7 +318,7 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
         .slice(0, 10);
       if (valuesHidden.length > 0) {
         const markers = valuesHidden.map((v) => marker(v)).join(", ");
-        const column = quotarIdentificadorMysql(hide.coluna.trim());
+        const column = quoteMysqlIdentifier(hide.coluna.trim());
 
 
         clauses.push(`(${column} is null or ${column} not in (${markers}))`);
@@ -333,11 +333,11 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
       if (valueLocal === undefined) continue;
       if (fieldLocal7.filtro === "contem") {
         clauses.push(
-          `lower(t.${quotarIdentificadorMysql(fieldLocal7.coluna)}) like ${marker(alvoDeLike(String(valueLocal)))} escape '!'`,
+          `lower(t.${quoteMysqlIdentifier(fieldLocal7.coluna)}) like ${marker(likeTarget(String(valueLocal)))} escape '!'`,
         );
       } else if (fieldLocal7.filtro === "igual") {
         clauses.push(
-          `t.${quotarIdentificadorMysql(fieldLocal7.coluna)} = ${marker(String(valueLocal))}`,
+          `t.${quoteMysqlIdentifier(fieldLocal7.coluna)} = ${marker(String(valueLocal))}`,
         );
       } else if (fieldLocal7.filtro === "minimo") {
         clauses.push(`(${comparisonNumeric(fieldLocal7, "t")}) >= ${marker(valueLocal)}`);
@@ -354,12 +354,12 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
       ...joins,
       where,
       `order by ${columnId}`,
-      `limit ${marker(limit ?? TETO_ITENS_TABELA_DIRETA)}`,
+      `limit ${marker(limit ?? DIRECT_TABLE_ITEM_CAP)}`,
     ]
       .filter(Boolean)
       .join(" ");
 
     return { sql, valores: values };
   },
-  tetoDeItens: TETO_ITENS_TABELA_DIRETA,
+  tetoDeItens: DIRECT_TABLE_ITEM_CAP,
 };

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
-import { rascunhoDoFluxo } from "./rascunho";
+import { flowDraft } from "./rascunho";
 
 const DETAIL_COLUMNS =
   "id, name, status, active_version_id, draft_graph, handoff_policy, send_when_assigned, trigger_config, surface, created_at, updated_at";
@@ -10,7 +10,7 @@ const DETAIL_COLUMNS =
 
 
 
-export async function carregarFluxoParaEdicao(
+export async function loadFlowForEdit(
   supabase: SupabaseClient,
   args: { orgId: string; id: string },
 ): Promise<FollowupFlowDetailRow | null> {
@@ -33,7 +33,7 @@ export async function carregarFluxoParaEdicao(
 
 
 
-  const draft_graph = await rascunhoDoFluxo(
+  const draft_graph = await flowDraft(
     supabase,
     pointer as unknown as { draft_graph: unknown; active_version_id: string | null },
     args.orgId,

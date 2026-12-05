@@ -3,7 +3,7 @@ import { byteaToBuffer, bufToBytea, decryptKey, encryptKey } from "@/lib/crypto/
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { precisaSemear, resolver, type EstadoDaLinha, type Fonte } from "./config-resolve";
+import { needsSeeding, resolver, type RowStatus, type Source } from "./config-resolve";
 
 
 
@@ -20,15 +20,15 @@ interface RawRow {
   semeado_do_env: boolean;
 }
 
-export interface ValorDaInstalacao {
+export interface InstallationValue {
   readonly valor: string | null;
-  readonly fonte: Fonte;
+  readonly fonte: Source;
 }
 
 
-export interface EstadoParaTela {
+export interface ScreenState {
   readonly chave: string;
-  readonly fonte: Fonte;
+  readonly fonte: Source;
   readonly configurado: boolean;
   readonly last4: string | null;
   readonly ehSegredo: boolean;
@@ -65,7 +65,7 @@ function openEnvelope(row: RawRow): string | null {
   }
 }
 
-function plaintext(row: RawRow): EstadoDaLinha {
+function plaintext(row: RawRow): RowStatus {
   return {
     valor: row.eh_segredo ? openEnvelope(row) : row.valor,
     semeadoDoEnv: row.semeado_do_env,
@@ -98,7 +98,7 @@ async function readRow(key: string): Promise<RawRow | null | "erro"> {
 }
 
 
-export async function valorDaInstalacao(key: string): Promise<ValorDaInstalacao> {
+export async function installationValue(key: string): Promise<InstallationValue> {
   const row = await readRow(key);
   if (row === "erro") {
     const ofEnv = ofEnvironment(key);
@@ -108,10 +108,10 @@ export async function valorDaInstalacao(key: string): Promise<ValorDaInstalacao>
 }
 
 /** O estado de uma chave para a tela — sem nunca devolver segredo. */
-export async function estadoParaTela(
+export async function screenState(
   key: string,
   isSecret: boolean,
-): Promise<EstadoParaTela> {
+): Promise<ScreenState> {
   const row = await readRow(key);
   const raw = row === "erro" ? null : row;
   const { valor: value, fonte: source } = resolver(raw ? plaintext(raw) : null, ofEnvironment(key));
@@ -125,16 +125,16 @@ export async function estadoParaTela(
   };
 }
 
-export type ResultadoDaEscrita =
+export type WriteResult =
   | { ok: true }
   | { ok: false; motivo: "sem_chave_de_cifra" | "banco_recusou"; detalhe: string };
 
 
-export async function gravarPelaTela(
+export async function saveFromScreen(
   key: string,
   value: string,
   options: { ehSegredo: boolean; ator: string | null },
-): Promise<ResultadoDaEscrita> {
+): Promise<WriteResult> {
   const row: Record<string, unknown> = {
     chave: key,
     eh_segredo: options.ehSegredo,
@@ -182,7 +182,7 @@ export async function gravarPelaTela(
 }
 
 
-export async function voltarAoAmbiente(key: string): Promise<ResultadoDaEscrita> {
+export async function revertToEnvironment(key: string): Promise<WriteResult> {
   try {
     const { error } = await createAdminClient().from("platform_config").delete().eq("chave", key);
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
@@ -197,7 +197,7 @@ export async function voltarAoAmbiente(key: string): Promise<ResultadoDaEscrita>
 }
 
 
-export async function gravarSeAusente(
+export async function saveIfAbsent(
   key: string,
   value: string,
   options: { ehSegredo: boolean },
@@ -239,4 +239,4 @@ export async function gravarSeAusente(
 }
 
 
-export { precisaSemear };
+export { needsSeeding };

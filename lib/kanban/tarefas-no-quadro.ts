@@ -2,16 +2,16 @@ import { resumoDasTarefas, type SituacaoDaTarefa, type Tarefa } from "@/lib/tare
 import type { Lead } from "@/lib/types/leads";
 
 
-export interface LinhaDaTarefaNoQuadro {
+export interface BoardTaskRow {
   lead_id: string | null;
   due_date: string | null;
   status: SituacaoDaTarefa;
 }
 
 
-export function anexarTarefasAosNegocios(
+export function attachTasksToDeals(
   leads: Lead[],
-  rows: readonly LinhaDaTarefaNoQuadro[],
+  rows: readonly BoardTaskRow[],
   now: Date = new Date(),
 ): Lead[] {
   const byDeal = new Map<string, Array<Pick<Tarefa, "due_date" | "status">>>();

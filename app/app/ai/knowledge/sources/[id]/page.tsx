@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { readMaterialContent } from "@/lib/ai/knowledge/conteudo-do-material";
 import { SOURCE_TYPE_BY_ID } from "@/lib/ai/rag/tipos-de-fonte";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
   // language has already been resolved in `user.idioma`.
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 

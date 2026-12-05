@@ -13,7 +13,7 @@ import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // limit is the only one counting its calls (without it, there is no …
   const writeLimit = await tokenWriteLimit(authz, "conversation_notes", requestId);
   if (writeLimit) return writeLimit;
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Same reason as the sibling route: the token branch has no session cookie,
   // so a session client would be anonymous and RLS would return no rows.

@@ -37,7 +37,7 @@ import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
 import { carregarServidorMcpExternoDoTurno } from "@/lib/mcp/servidor-externo/carregar";
 import { carregarServidoresDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agente/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { serializeSteps } from "./serialize";
 import {
@@ -565,7 +565,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       proposalAiDraftEnabled: (version as { proposal_ai_draft_enabled?: boolean }).proposal_ai_draft_enabled ?? true,
 
       pipelineIds: (version as { pipeline_ids?: string[] }).pipeline_ids ?? [],
-      modulosLigados: await modulosLigados(admin),
+      modulosLigados: await enabledModules(admin),
       capacidadesLigadas: await capacidadesDaOrganizacao(admin, run.organization_id),
       handoffSignal,
       ...(externalServer ? { servidorMcpExterno: externalServer } : {}),

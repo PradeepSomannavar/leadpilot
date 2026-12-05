@@ -23,7 +23,7 @@ import {
 } from "@/lib/campanhas/acoes";
 import { scheduleSchema, testSchema } from "@/lib/campanhas/schemas";
 import { channelKnobs } from "@/lib/automation/janela-do-canal";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -56,7 +56,7 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id, acao: action } = await ctx.params;
 
   if (!isAction(action)) {

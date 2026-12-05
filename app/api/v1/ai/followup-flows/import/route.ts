@@ -13,18 +13,18 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/nome-da-copia";
 import {
-  TAMANHO_MAXIMO_DO_ARQUIVO,
-  arquivoDeFluxoSchema,
-  nomeDoImportado,
-  problemasDoArquivo,
-  reconciliarComAConta,
+  MAX_FILE_SIZE,
+  flowFileSchema,
+  importedName,
+  fileIssues,
+  reconcileWithAccount,
   zodNoIdioma,
 } from "@/lib/followup/portabilidade";
-import { contextoDaConta } from "@/lib/followup/portabilidade-db";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { accountContext } from "@/lib/followup/portabilidade-db";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,10 +41,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
-  const upload = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
+  const upload = await readSizeLimitedBody(req, MAX_FILE_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("File too large for a flow (512 KB maximum)."),
@@ -69,17 +69,17 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!body.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
-      details: { problemas: problemasDoArquivo(body.error) },
+      details: { problemas: fileIssues(body.error) },
     });
   }
 
-  const file = arquivoDeFluxoSchema.safeParse(body.data.file, zodNoIdioma(authz.user.idioma));
+  const file = flowFileSchema.safeParse(body.data.file, zodNoIdioma(authz.user.idioma));
   if (!file.success) {
     return fail(
       "invalid_flow_file",
       t("The file is not a valid flow. Check the items below and try again."),
       422,
-      { requestId, details: { problemas: problemasDoArquivo(file.error) } },
+      { requestId, details: { problemas: fileIssues(file.error) } },
     );
   }
 
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // doesn't exist — the same response as `POST /followup-flows`.
   if (
     surface === "atendimento" &&
-    !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
+    !(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))
   ) {
     return fail(
       "module_disabled",
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let account;
   try {
-    account = await contextoDaConta(supabase, createAdminClient(), activeOrg.orgId);
+    account = await accountContext(supabase, createAdminClient(), activeOrg.orgId);
   } catch (err) {
     return fail(
       "internal_error",
@@ -116,8 +116,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const result = reconciliarComAConta(file.data, account);
-  const name = nomeDoImportado(body.data.name ?? file.data.flow.name, account.flows.values());
+  const result = reconcileWithAccount(file.data, account);
+  const name = importedName(body.data.name ?? file.data.flow.name, account.flows.values());
 
   const { data: created, error: insErr } = await supabase
     .from("followup_flow_pointers")

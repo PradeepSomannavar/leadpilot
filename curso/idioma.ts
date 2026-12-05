@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { traduzir } from "../lib/i18n/dicionario";
+import { translate } from "../lib/i18n/dicionario";
 import type { Alvo } from "./licao";
 
 import { idiomaDaCaptura } from "./configuracao";
@@ -18,7 +18,7 @@ const dataEs = catalog("espanhol-demonstracao.json");
 
 export function textoDaInterface(text: string): string {
   if (idiomaDaCaptura() === "pt-BR") return text;
-  const fromScreen = traduzir(text);
+  const fromScreen = translate(text);
   return fromScreen === text ? (dataEs[text] ?? text) : fromScreen;
 }
 

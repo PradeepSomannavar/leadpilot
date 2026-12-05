@@ -1,7 +1,7 @@
 
 
 
-export const TETOS_DO_TEXTO_DO_LEAD = {
+export const LEAD_TEXT_CAPS = {
   title: 90,
   summary: 160,
   blocker: 160,
@@ -27,18 +27,18 @@ function countDigits(excerpt: string): number {
 }
 
 
-export function semUrls(text: string): string {
+export function withoutUrls(text: string): string {
   return text.replace(URL_WITH_SCHEME, " ").replace(URL_WITH_WWW, " ").replace(DOMAIN_NU, " ");
 }
 
 
-export function sanitizarTextoDoLead(
+export function sanitizeLeadText(
   raw: string | null | undefined,
   max: number,
 ): string | null {
   if (typeof raw !== "string") return null;
 
-  const clean = semUrls(raw)
+  const clean = withoutUrls(raw)
     .replace(RACE_OF_DIGITS, (excerptLocal) => (countDigits(excerptLocal) >= 8 ? " " : excerptLocal))
     .replace(MARKERS, "")
     .replace(CONTROLS, " ")

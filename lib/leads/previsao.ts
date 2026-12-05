@@ -2,15 +2,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { PERIODICIDADE_PADRAO } from "@/lib/leads/valor-recorrente";
+import { DEFAULT_FREQUENCY } from "@/lib/leads/valor-recorrente";
 import { lerPaginado } from "@/lib/supabase/pagina";
 
-export type FonteDeProbabilidade = "etapa" | "ia_quando_houver";
+export type ProbabilitySource = "etapa" | "ia_quando_houver";
 
-export const FONTE_PADRAO: FonteDeProbabilidade = "etapa";
+export const DEFAULT_SOURCE: ProbabilitySource = "etapa";
 
 
-export interface EtapaDaPrevisao {
+export interface ForecastStage {
   id: string;
   name: string;
   is_won: boolean;
@@ -38,13 +38,13 @@ export interface LeadDaPrevisao {
 }
 
 
-export interface ParcelaDoBalde {
+export interface BucketInstallment {
   bruto_cents: number;
   ponderado_cents: number;
 }
 
 
-export interface Balde {
+export interface Bucket {
   moeda: string;
 
   bruto_cents: number;
@@ -53,13 +53,13 @@ export interface Balde {
 
   n: number;
 
-  unico: ParcelaDoBalde;
+  unico: BucketInstallment;
 
-  recorrente_mensal: ParcelaDoBalde;
+  recorrente_mensal: BucketInstallment;
 }
 
 
-export interface RecorrenciaForaDoMes {
+export interface OutOfMonthRecurrence {
   moeda: string;
   bruto_cents: number;
   ponderado_cents: number;
@@ -67,28 +67,28 @@ export interface RecorrenciaForaDoMes {
 }
 
 
-export interface FaixaDeMes extends Balde {
+export interface MonthRange extends Bucket {
   /** `"YYYY-MM"`. */
   mes: string;
 }
 
 export interface Previsao {
-  fonte: FonteDeProbabilidade;
+  fonte: ProbabilitySource;
 
-  meses: FaixaDeMes[];
+  meses: MonthRange[];
 
-  totais: Balde[];
+  totais: Bucket[];
 
-  sem_data: Balde[];
+  sem_data: Bucket[];
 
-  sem_probabilidade: Balde[];
+  sem_probabilidade: Bucket[];
 
-  recorrencia_nao_mensal: RecorrenciaForaDoMes[];
+  recorrencia_nao_mensal: OutOfMonthRecurrence[];
 }
 
-const installmentEmpty = (): ParcelaDoBalde => ({ bruto_cents: 0, ponderado_cents: 0 });
+const installmentEmpty = (): BucketInstallment => ({ bruto_cents: 0, ponderado_cents: 0 });
 
-const bucketEmpty = (currency: string): Balde => ({
+const bucketEmpty = (currency: string): Bucket => ({
   moeda: currency,
   bruto_cents: 0,
   ponderado_cents: 0,
@@ -98,7 +98,7 @@ const bucketEmpty = (currency: string): Balde => ({
 });
 
 
-function sum(target: Balde, unique: ParcelaDoBalde, monthlyRecurring: ParcelaDoBalde): void {
+function sum(target: Bucket, unique: BucketInstallment, monthlyRecurring: BucketInstallment): void {
   target.unico.bruto_cents += unique.bruto_cents;
   target.unico.ponderado_cents += unique.ponderado_cents;
   target.recorrente_mensal.bruto_cents += monthlyRecurring.bruto_cents;
@@ -129,17 +129,17 @@ function cents(value: number | null | undefined): number {
 function recurrenceOfLead(lead: LeadDaPrevisao): { mensal: number; foraDoMes: number } {
   const value = cents(lead.recurring_value_cents);
   if (value === 0) return { mensal: 0, foraDoMes: 0 };
-  const frequency = (lead.recurring_period ?? "").trim() || PERIODICIDADE_PADRAO;
-  return frequency === PERIODICIDADE_PADRAO
+  const frequency = (lead.recurring_period ?? "").trim() || DEFAULT_FREQUENCY;
+  return frequency === DEFAULT_FREQUENCY
     ? { mensal: value, foraDoMes: 0 }
     : { mensal: 0, foraDoMes: value };
 }
 
 
-export function probabilidadeDoLead(
+export function leadProbability(
   lead: LeadDaPrevisao,
-  stage: EtapaDaPrevisao | undefined,
-  source: FonteDeProbabilidade,
+  stage: ForecastStage | undefined,
+  source: ProbabilitySource,
 ): number | null {
 
   if (!stage) return null;
@@ -153,7 +153,7 @@ export function probabilidadeDoLead(
   return within0To100(stage.win_probability);
 }
 
-function accumulate(buckets: Map<string, Balde>, currency: string): Balde {
+function accumulate(buckets: Map<string, Bucket>, currency: string): Bucket {
   const existing = buckets.get(currency);
   if (existing) return existing;
   const newValue = bucketEmpty(currency);
@@ -166,17 +166,17 @@ const VALID_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function previsao(
   leadsOpenItems: readonly LeadDaPrevisao[],
-  stages: readonly EtapaDaPrevisao[],
-  options: { fonte: FonteDeProbabilidade },
+  stages: readonly ForecastStage[],
+  options: { fonte: ProbabilitySource },
 ): Previsao {
   const source = options.fonte === "ia_quando_houver" ? "ia_quando_houver" : "etapa";
   const byId = new Map(stages.map((e) => [e.id, e]));
 
-  const months = new Map<string, FaixaDeMes>();
-  const totals = new Map<string, Balde>();
-  const withoutData = new Map<string, Balde>();
-  const withoutProbability = new Map<string, Balde>();
-  const nonMonthlyRecurrence = new Map<string, RecorrenciaForaDoMes>();
+  const months = new Map<string, MonthRange>();
+  const totals = new Map<string, Bucket>();
+  const withoutData = new Map<string, Bucket>();
+  const withoutProbability = new Map<string, Bucket>();
+  const nonMonthlyRecurrence = new Map<string, OutOfMonthRecurrence>();
 
   for (const lead of leadsOpenItems) {
     if (lead.status !== "open") continue;
@@ -184,7 +184,7 @@ export function previsao(
     const currency = currencyOf(lead);
     const raw = Math.max(0, lead.value_cents ?? 0);
     const { mensal: monthly, foraDoMes: outsideOfMonth } = recurrenceOfLead(lead);
-    const prob = probabilidadeDoLead(
+    const prob = leadProbability(
       lead,
       lead.stage_id ? byId.get(lead.stage_id) : undefined,
       source,
@@ -256,7 +256,7 @@ export function previsao(
 }
 
 
-export function fontePrevisao(settings: unknown): FonteDeProbabilidade {
+export function forecastSource(settings: unknown): ProbabilitySource {
   const forecastSettings =
     typeof settings === "object" && settings !== null
       ? (settings as Record<string, unknown>).previsao
@@ -265,17 +265,17 @@ export function fontePrevisao(settings: unknown): FonteDeProbabilidade {
     typeof forecastSettings === "object" && forecastSettings !== null
       ? (forecastSettings as Record<string, unknown>).fonte
       : undefined;
-  return source === "ia_quando_houver" ? "ia_quando_houver" : FONTE_PADRAO;
+  return source === "ia_quando_houver" ? "ia_quando_houver" : DEFAULT_SOURCE;
 }
 
 
-export type PrevisaoCarregada = Previsao & { pipeline_id: string; truncado?: true };
+export type LoadedForecast = Previsao & { pipeline_id: string; truncado?: true };
 
 
-export async function carregarPrevisao(
+export async function loadForecast(
   supabase: SupabaseClient,
   entry: { organizationId: string; pipelineId: string; requestId: string },
-): Promise<PrevisaoCarregada> {
+): Promise<LoadedForecast> {
   const { organizationId, pipelineId, requestId } = entry;
 
   const { data: pipeline, error: pipelineErr } = await supabase
@@ -287,7 +287,7 @@ export async function carregarPrevisao(
   if (pipelineErr) throw new Error(pipelineErr.message);
   if (!pipeline) throw new ApiError(404, "not_found", undefined, requestId, "Pipeline not found.");
 
-  const source = fontePrevisao(pipeline.settings);
+  const source = forecastSource(pipeline.settings);
 
 
 
@@ -341,7 +341,7 @@ export async function carregarPrevisao(
     probabilitiesOfAi.set(row.lead_id, row.ai_probability);
   }
 
-  const stages = (stagesRes.data ?? []) as unknown as EtapaDaPrevisao[];
+  const stages = (stagesRes.data ?? []) as unknown as ForecastStage[];
   const leads = leadsReadItems.linhas.map((l) => ({
     ...l,
     ai_probability: probabilitiesOfAi.get(l.id) ?? null,

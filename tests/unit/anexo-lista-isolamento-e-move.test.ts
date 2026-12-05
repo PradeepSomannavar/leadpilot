@@ -123,7 +123,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 

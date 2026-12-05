@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { extensionOf, sniffType, looksLikeSvg } from "@/lib/branding/logo-arquivo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -19,7 +19,7 @@ export async function uploadHeaderImage(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "channel_templates" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

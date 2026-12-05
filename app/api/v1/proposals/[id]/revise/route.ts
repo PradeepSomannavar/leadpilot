@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { resolverItensDaProposta } from "@/lib/propostas/itens";
 import { decidirRevisao } from "@/lib/propostas/versao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
 
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
   const motivo = parsedBody.success ? (parsedBody.data.motivo ?? null) : null;

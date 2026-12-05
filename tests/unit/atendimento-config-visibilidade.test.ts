@@ -6,7 +6,7 @@ import {
   mesclarSettingsDeAtendimento,
   routingConfigSchema,
 } from "@/lib/schemas/routing";
-import { PRAZO_MAX_MINUTOS_DEVOLUCAO, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
+import { MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
 import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 
 function nextSettings(
@@ -121,7 +121,7 @@ describe("service config — routing + visibility on the same port", () => {
       handoff_return_after_minutes: null,
     });
     expect((next.routing as { handoff_return_after_minutes: unknown }).handoff_return_after_minutes).toBeNull();
-    for (const out of [4, PRAZO_MIN_MINUTOS - 1, PRAZO_MAX_MINUTOS_DEVOLUCAO + 1, 7.5]) {
+    for (const out of [4, MIN_DEADLINE_MINUTES - 1, MAX_RETURN_DEADLINE_MINUTES + 1, 7.5]) {
       expect(() =>
         atendimentoConfigPatchSchema.parse({ mode: "manual", max_retries: 5, backoff_seconds: 60, handoff_return_after_minutes: out }),
       ).toThrow();
@@ -134,14 +134,14 @@ describe("service config — routing + visibility on the same port", () => {
       atendimentoConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: 5000 }),
       "5.000 minutos são ~3,5 dias: é o caso medido na issue",
     ).toMatchObject({ handoff_return_after_minutes: 5000 });
-    expect(PRAZO_MAX_MINUTOS_DEVOLUCAO).toBe(30 * 24 * 60);
+    expect(MAX_RETURN_DEADLINE_MINUTES).toBe(30 * 24 * 60);
     expect(
-      atendimentoConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO }),
-    ).toMatchObject({ handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO });
+      atendimentoConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES }),
+    ).toMatchObject({ handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES });
 
 
     expect(() =>
-      atendimentoConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO }),
+      atendimentoConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: MAX_RETURN_DEADLINE_MINUTES }),
     ).toThrow();
   });
 

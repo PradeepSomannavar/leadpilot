@@ -11,7 +11,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { moverGrupoSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { ordemDaRenumeracao, posicaoEntre } from "@/lib/templates/ordem";
 
@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 

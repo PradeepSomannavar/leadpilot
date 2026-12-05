@@ -12,7 +12,7 @@ import {
 } from "@/lib/ai/decisao/textos";
 import { MOOD_TASK, ROUTER_TASK } from "@/lib/ai/decisao/tarefas";
 import { SOURCE_EXPLANATION } from "@/lib/ai/pontos/resolver";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const TEXTS = [
   ...Object.values(JEV_NEXT_STEPS),

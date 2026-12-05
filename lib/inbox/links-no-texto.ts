@@ -1,7 +1,7 @@
 
 
 
-export interface ParteDoTexto {
+export interface TextPart {
 
   texto: string;
 
@@ -92,7 +92,7 @@ function withoutScoreOfPhrase(raw: string): string {
 }
 
 
-export function hrefDoEndereco(address: string): string | null {
+export function hrefFromAddress(address: string): string | null {
   const withSchema =
     /^(?:www\.|[a-z0-9-]+\.)/i.test(address) && !/^https?:\/\//i.test(address)
       ? `https://${address}`
@@ -112,9 +112,9 @@ export function hrefDoEndereco(address: string): string | null {
 }
 
 
-export function partesComLinks(text: string): ParteDoTexto[] {
+export function partsWithLinks(text: string): TextPart[] {
   if (!text) return [];
-  const parts: ParteDoTexto[] = [];
+  const parts: TextPart[] = [];
   let cursor = 0;
 
   for (const found of text.matchAll(CANDIDATE)) {
@@ -124,7 +124,7 @@ export function partesComLinks(text: string): ParteDoTexto[] {
     if (before && PREPEND_IN_FRONT.test(before)) continue;
 
     const address = withoutScoreOfPhrase(found[0]);
-    const href = hrefDoEndereco(address);
+    const href = hrefFromAddress(address);
     if (!href) continue;
 
     if (start > cursor) parts.push({ texto: text.slice(cursor, start) });

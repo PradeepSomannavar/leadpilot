@@ -99,7 +99,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 
 import { deriveMessageMedia, MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
 import { deriveMediaText } from "@/lib/messaging/media/derive";
-import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
 import { resolveOrgLlmConfig, type OrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { logger } from "@/lib/logger";
 
@@ -377,7 +377,7 @@ describe("deriveMessageMedia", () => {
 
 
       const body = String(notice.body);
-      const label = body.indexOf(DETALHE_TECNICO);
+      const label = body.indexOf(TECHNICAL_DETAIL);
       expect(label, "a frase do provedor sem o rótulo de detalhe técnico").toBeGreaterThan(0);
       expect(body.slice(0, label)).not.toContain("does not exist");
       expect(body.slice(label)).toContain(REFUSAL_DO_PROVIDER);

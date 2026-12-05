@@ -27,10 +27,10 @@ import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
+  type LabelMode,
+  selectedMarkers,
 } from "@/lib/inbox/marcador-da-conversa";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";
@@ -67,7 +67,7 @@ export interface InboxFiltersValue {
   onlyUnread: boolean;
   channel_session_id?: string;
   tag?: string | readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   onlyGroups?: boolean;
   assigned_to?: string;
   sector_id?: string;
@@ -186,7 +186,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     [tagsOfConversation, tagsOfContact],
   );
   const tags = useMemo(
-    () => marcadoresEscolhidos(typeof value.tag === "string" ? [value.tag] : (value.tag ?? [])),
+    () => selectedMarkers(typeof value.tag === "string" ? [value.tag] : (value.tag ?? [])),
     [value.tag],
   );
   const afterOfMount = useDepoisDeMontar();
@@ -286,9 +286,9 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     ...tagsOutsideOfVocabulary,
   ];
   const [searchOfTag, setSearchOfTag] = useState("");
-  const termOfTag = termoSemAcento(searchOfTag.trim());
+  const termOfTag = termWithoutAccents(searchOfTag.trim());
   const optionsVisibleItems = termOfTag
-    ? optionsOfSelector.filter((tag) => termoSemAcento(tag).includes(termOfTag))
+    ? optionsOfSelector.filter((tag) => termWithoutAccents(tag).includes(termOfTag))
     : optionsOfSelector;
   const togglesTag = (tag: string) => {
     const chosen = tags.includes(tag);

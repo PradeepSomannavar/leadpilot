@@ -1,6 +1,6 @@
 
 import { env } from "@/lib/env";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 import { outputBranding } from "@/lib/branding/saida";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import {
   type ProviderCountry,
 } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { lerAmbiente, type FonteDeAmbiente } from "@/lib/instalacao/ambiente";
+import { readEnvironment, type EnvironmentSource } from "@/lib/instalacao/ambiente";
 
 export interface Operador {
 
@@ -34,7 +34,7 @@ export interface Operador {
 }
 
 
-export function urlDePoliticaSegura(value: unknown): string | null {
+export function safePolicyUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   if (text === "") return null;
@@ -58,7 +58,7 @@ const WITHOUT_SESSION = async (): Promise<Operador> => ({
   nome: null,
   razaoSocial: null,
   cnpj: null,
-  dpoEmail: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
+  dpoEmail: (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
   politicaPropria: null,
   resolvido: false,
 
@@ -102,16 +102,16 @@ export async function resolverOperador(): Promise<Operador> {
 
     dpoEmail:
       org.dpo_email?.trim() ||
-      (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() ||
+      (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() ||
       null,
-    politicaPropria: urlDePoliticaSegura(org.privacy_policy_url),
+    politicaPropria: safePolicyUrl(org.privacy_policy_url),
     resolvido: true,
     pais: org.country?.trim() || null,
   };
 }
 
 
-export function nomeDoOperador(op: Operador): string {
+export function operatorName(op: Operador): string {
   return op.razaoSocial ?? op.nome ?? "the operator of this installation";
 }
 
@@ -119,7 +119,7 @@ export function nomeDoOperador(op: Operador): string {
 
 
 
-export const CONSULTA_DOS_PAISES_EM = "2026-11-13";
+export const COUNTRY_LOOKUP_URL = "2026-11-13";
 
 
 const CATALOG_OF_CLAUSE: readonly {
@@ -184,7 +184,7 @@ function rowOfProvider(id: string): string | null {
 }
 
 
-export function clausulaDeTransferenciaInternacional(
+export function internationalTransferClause(
   idsActiveItems: readonly string[] | null,
 ): string {
   if (idsActiveItems === null) {
@@ -212,7 +212,7 @@ export function clausulaDeTransferenciaInternacional(
 
   return (
 
-    `With the AI turned on, the content of conversations is processed by: ${rows.join(", ")}. The date accompanies the line of the provider that declared the processing country; where the line says headquarters, the country is that of the company receiving the content and the processing region should be checked in the provider's policy. ${(hasHeadquarters ? `The headquarters were checked in the catalog on ${queryDate(CONSULTA_DOS_PAISES_EM)}. ` : "")}The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).`
+    `With the AI turned on, the content of conversations is processed by: ${rows.join(", ")}. The date accompanies the line of the provider that declared the processing country; where the line says headquarters, the country is that of the company receiving the content and the processing region should be checked in the provider's policy. ${(hasHeadquarters ? `The headquarters were checked in the catalog on ${queryDate(COUNTRY_LOOKUP_URL)}. ` : "")}The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).`
   );
 }
 
@@ -223,9 +223,9 @@ function queryDate(iso: string): string {
 }
 
 
-export async function provedoresAtivosDaInstalacao(
+export async function activeInstallationProviders(
   db: SupabaseClient,
-  environment: FonteDeAmbiente = process.env,
+  environment: EnvironmentSource = process.env,
 ): Promise<string[] | null> {
   const { data, error } = await db
     .from("ai_provider_credentials")
@@ -237,7 +237,7 @@ export async function provedoresAtivosDaInstalacao(
   const activeItems = new Set<string>(
     ((data ?? []) as { provider: string }[]).map((row) => row.provider),
   );
-  for (const [id, hasKey] of Object.entries(lerAmbiente(environment).chavesDeProvedor)) {
+  for (const [id, hasKey] of Object.entries(readEnvironment(environment).chavesDeProvedor)) {
     if (hasKey) activeItems.add(id);
   }
 

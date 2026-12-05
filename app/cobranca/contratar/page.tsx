@@ -13,9 +13,9 @@ import {
 import { installationProvider } from "@/lib/cobranca/configuracao";
 import { signupSuggestion } from "@/lib/cobranca/documento";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -36,8 +36,8 @@ export default async function ContratarPage({ searchParams }: {
   if (!canContinueSubscriptionSignup(user, ativa.role)) redirect("/account-suspended");
   await requireMfaProof();
   const db = createAdminClient();
-  if (!(await moduloLigado(db, "cobranca"))) redirect("/app");
-  const t = (v: string) => traduzir(v, user.idioma);
+  if (!(await isModuleEnabled(db, "cobranca"))) redirect("/app");
+  const t = (v: string) => translate(v, user.idioma);
   // Leitura que falha não derruba a tela: sem estado não há continuação
   // automática, e a pessoa fica com "tentar de novo", o suporte e o Sair.
   const indisponivel = async (motivo: string, codigo?: string) => {

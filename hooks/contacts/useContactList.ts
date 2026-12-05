@@ -5,8 +5,8 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
+  type LabelMode,
+  selectedMarkers,
 } from "@/lib/inbox/marcador-da-conversa";
 
 interface ListResponse {
@@ -17,7 +17,7 @@ interface ListResponse {
 export interface ContactListFilters {
   search?: string;
   tag?: string | readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   source?: string;
   pessoais?: boolean;
   order_by?: ContactOrderBy;
@@ -32,7 +32,7 @@ export function useContactList(filters: ContactListFilters) {
     queryFn: async ({ pageParam }) => {
       const qs = new URLSearchParams();
       if (filters.search) qs.set("search", filters.search);
-      for (const marker of marcadoresEscolhidos(
+      for (const marker of selectedMarkers(
         typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
       ))
         qs.append("tag", marker);

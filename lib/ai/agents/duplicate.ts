@@ -5,7 +5,7 @@ import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
 } from "@/lib/ai/pontos/provedores-oferecidos";
-import { nomeDaCopia } from "@/lib/followup/nome-da-copia";
+import { copyName } from "@/lib/followup/nome-da-copia";
 
 import { mcpAgentDraftRecords } from "./create-draft";
 import { legacyBodyAsCreateBody } from "./legado-para-versao";
@@ -116,7 +116,7 @@ const AGENT_NAME_CAP = 120;
  * (organization_id, name)`:
  */
 export function availableAgentName(original: string, occupied: Iterable<string>): string {
-  return nomeDaCopia(original, occupied, { teto: AGENT_NAME_CAP, raizVazia: "Agent" });
+  return copyName(original, occupied, { teto: AGENT_NAME_CAP, raizVazia: "Agent" });
 }
 
 

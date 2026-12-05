@@ -14,28 +14,28 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
 import { flowGraphSchema, type FlowGraph, type FlowNode, type ReplySaveTo } from "./graph-schema";
-import { TETO_DE_PASSOS_DO_MOTOR } from "./custo-no-motor";
-import { enviosJaFeitos, redacoesDoPasso, redacoesNaOrdemDaVez } from "./variacoes-do-passo";
+import { ENGINE_STEP_CAP } from "./custo-no-motor";
+import { previousSends, stepWordings, wordingsInRotationOrder } from "./variacoes-do-passo";
 import {
   ACTION_RECHECK_MS,
   BACKOFF_MS,
   ehConfirmacao,
   latestRepeatIndex,
   occupancyEventCount,
-  pisoDoInboundDaEspera,
-  rechecksOciososDaAcao,
-  turnoDaAcaoDescartado,
+  waitInboundFloor,
+  idleActionRechecks,
+  wasActionTurnDiscarded,
   actionTurnCompleted,
   processNode,
   repeatTakenFromEvents,
   repeatTotalFromEvents,
   resolveWaitPhase,
   selectEdge,
-  ultimoDesfechoDe,
+  lastOutcomeOf,
   type EnrollmentEventRef,
   type EnrollmentOutcome,
   type EnrollmentRow,
@@ -43,15 +43,15 @@ import {
   type LeadFacts,
   type NodeResult,
 } from "./node-handlers";
-import { coletarEsperasAdaptativas, type EsperaAdaptativa, type TimingPlan } from "./timing-plan";
+import { collectAdaptiveWaits, type AdaptiveWait, type TimingPlan } from "./timing-plan";
 import {
-  avisoDeRecuperacaoEsgotada,
-  type AvisoRecuperacaoEsgotada,
+  recoveryExhaustedNotice,
+  type RecoveryExhaustedNotice,
 } from "./no-show-recuperacao-esgotada";
-import { interpolarDestino, persistirRespostaFollowupSupabase } from "./persistir-resposta";
-import { funilUnicoDasEtapas, idsDeEtapaCitados } from "./etapas-citadas";
-import { desvioAntesDoEnvio } from "./condicao-antes-do-envio";
-import { etiquetasDoLead } from "./etiquetas-do-lead";
+import { interpolarDestino, persistFollowupResponseSupabase } from "./persistir-resposta";
+import { singlePipelineForStages, referencedStageIds } from "./etapas-citadas";
+import { preSendDeviation } from "./condicao-antes-do-envio";
+import { leadLabels } from "./etiquetas-do-lead";
 import { criarTarefaInterna as criarTarefaNoCrm } from "@/lib/tarefas/criar-tarefa";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
@@ -62,12 +62,12 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/add-tag";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { quandoDoRetornoVivo, reavaliarDepoisDoRetorno } from "./retorno-segura-o-fluxo";
+import { liveCallbackTime, reassessAfterCallback } from "./retorno-segura-o-fluxo";
 import { triggerConfigSchema } from "./api-schemas";
 
 
 
-const MAX_STEPS = TETO_DE_PASSOS_DO_MOTOR;
+const MAX_STEPS = ENGINE_STEP_CAP;
 const CLAIM_LEASE_SECONDS = 120;
 const DEFAULT_CLAIM_LIMIT = 20;
 const MAX_ERROR_LEN = 300;
@@ -120,7 +120,7 @@ export interface FollowupJobRequest {
     classes?: string[];
     hint?: string;
 
-    waits?: EsperaAdaptativa[];
+    waits?: AdaptiveWait[];
   };
 }
 
@@ -194,7 +194,7 @@ export interface AdminClient {
     config: Extract<FlowNode, { type: "edit_lead_tag" }>["config"];
   }): Promise<void>;
 
-  abrirAvisoRecuperacaoEsgotada?(item: AvisoRecuperacaoEsgotada): Promise<void>;
+  abrirAvisoRecuperacaoEsgotada?(item: RecoveryExhaustedNotice): Promise<void>;
   persistirRespostaFollowup(input: {
     organization_id: string;
     contact_id: string;
@@ -220,7 +220,7 @@ export interface TickSummary {
 }
 
 
-export class VagaDoContatoOcupadaError extends Error {
+export class ContactSlotOccupiedError extends Error {
   constructor() {
     super("vaga_do_contato_ocupada");
     this.name = "VagaDoContatoOcupadaError";
@@ -228,21 +228,21 @@ export class VagaDoContatoOcupadaError extends Error {
 }
 
 
-export function erroDoPatch(error: { code?: string; message: string }): Error {
+export function patchError(error: { code?: string; message: string }): Error {
   if (error.code === "23505" && error.message.includes("idx_followup_enrollments_one_live")) {
-    return new VagaDoContatoOcupadaError();
+    return new ContactSlotOccupiedError();
   }
   return new Error(error.message);
 }
 
 
-export const INTERVALO_DA_VAGA_OCUPADA_MS = 60 * 60 * 1000;
+export const OCCUPIED_SLOT_INTERVAL_MS = 60 * 60 * 1000;
 
 
-export const LIMITE_DA_VAGA_OCUPADA_MS = 7 * 24 * 60 * 60 * 1000;
+export const OCCUPIED_SLOT_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 
-export const MOTIVO_DA_VAGA_OCUPADA_DEMAIS = "Another follow-up held the contact for 7 days";
+export const SLOT_OCCUPIED_TOO_LONG_REASON = "Another follow-up held the contact for 7 days";
 
 function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -322,7 +322,7 @@ function interpolateReturn(
 
 function turnPayloadExtras(
   node: FlowNode,
-  smartWaits: EsperaAdaptativa[],
+  smartWaits: AdaptiveWait[],
   events: EnrollmentEventRef[] = [],
   contextLocal2?: Record<string, unknown> | null,
 
@@ -337,9 +337,9 @@ function turnPayloadExtras(
   if (node.type === "action" && node.config.mode === "text") {
 
 
-    const wordings = redacoesDoPasso(node.config);
+    const wordings = stepWordings(node.config);
 
-    const orderLocal = redacoesNaOrdemDaVez(wordings, seed ?? "", enviosJaFeitos(events));
+    const orderLocal = wordingsInRotationOrder(wordings, seed ?? "", previousSends(events));
     return {
       fixed_body: interpolateReturn(orderLocal[0]!, events, contextLocal2),
       ...(orderLocal.length > 1
@@ -439,7 +439,7 @@ async function deferBySlotOccupied(
   const { db, clock } = deps;
   const agora = clock();
   const chave = `${enrollment.current_node_id}:${enrollment.steps_taken}:vaga_ocupada`;
-  const reevaluateIn = new Date(agora.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS);
+  const reevaluateIn = new Date(agora.getTime() + OCCUPIED_SLOT_INTERVAL_MS);
 
 
 
@@ -450,7 +450,7 @@ async function deferBySlotOccupied(
   const sinceISO = deferralIso(previous, agora);
   const waitedMs = agora.getTime() - Date.parse(sinceISO);
 
-  if (waitedMs >= LIMITE_DA_VAGA_OCUPADA_MS) {
+  if (waitedMs >= OCCUPIED_SLOT_LIMIT_MS) {
 
     const nome =
       (await db.loadFlowPointerName(enrollment.organization_id, enrollment.pointer_id)) ??
@@ -472,7 +472,7 @@ async function deferBySlotOccupied(
     });
     await db.updateEnrollment(enrollment.id, enrollment.organization_id, {
       status: "cancelled",
-      cancel_reason: MOTIVO_DA_VAGA_OCUPADA_DEMAIS,
+      cancel_reason: SLOT_OCCUPIED_TOO_LONG_REASON,
       next_eval_at: null,
       claimed_until: null,
       completed_at: agora.toISOString(),
@@ -512,7 +512,7 @@ async function applyResult(
   node: FlowNode,
   result: NodeResult,
   summary: TickSummary,
-  smartWaits: EsperaAdaptativa[] = [],
+  smartWaits: AdaptiveWait[] = [],
   events: EnrollmentEventRef[] = [],
   replyForRecord: string | null = null,
   contextLocal3?: Record<string, unknown> | null,
@@ -716,7 +716,7 @@ async function applyResult(
 
 
 
-  const noticeExhausted = avisoDeRecuperacaoEsgotada(enrollment, result, isReplay);
+  const noticeExhausted = recoveryExhaustedNotice(enrollment, result, isReplay);
   if (noticeExhausted) {
     await db.abrirAvisoRecuperacaoEsgotada?.(noticeExhausted);
   }
@@ -754,7 +754,7 @@ async function applyResult(
  * Resposta do WhatsApp neste request — não espera claim/cron.
  * `inboundBody` é o texto desta mensagem (substitui nome já gravado na captação).
  */
-export async function aplicarRespostaInbound(
+export async function applyInboundResponse(
   deps: TickDeps,
   enrollment: EnrollmentRow,
   inboundBody: string,
@@ -765,7 +765,7 @@ export async function aplicarRespostaInbound(
 
 /** Um passo do grafo sem claim global — captação arranca o fluxo novo sem
  *  tratar `waiting_reply` de outro lead como timeout. */
-export async function avancarEnrollmentAtivo(
+export async function advanceActiveEnrollment(
   deps: TickDeps,
   enrollment: EnrollmentRow,
 ): Promise<void> {
@@ -865,10 +865,10 @@ async function processEnrollment(
 
 
 
-  const stagesOfGraph = idsDeEtapaCitados(graph.nodes);
+  const stagesOfGraph = referencedStageIds(graph.nodes);
   const pipelineOfFlow =
     stagesOfGraph.length > 0 && db.loadFunisDasEtapas
-      ? funilUnicoDasEtapas(await db.loadFunisDasEtapas(enrollment.organization_id, stagesOfGraph))
+      ? singlePipelineForStages(await db.loadFunisDasEtapas(enrollment.organization_id, stagesOfGraph))
       : null;
   const leadRow = await db.loadLeadFacts(
     enrollment.organization_id,
@@ -914,7 +914,7 @@ async function processEnrollment(
   let matchReplyOccupied = false;
   let events: EnrollmentEventRef[] = [];
 
-  const smartWaits = node.type === "trigger" ? coletarEsperasAdaptativas(graph.nodes) : [];
+  const smartWaits = node.type === "trigger" ? collectAdaptiveWaits(graph.nodes) : [];
   const willPlan = smartWaits.length > 0 && (enrollment.timing_plan ?? null) === null;
   const needsEvents =
     willPlan ||
@@ -932,7 +932,7 @@ async function processEnrollment(
   }
 
   if (node.type === "condition") {
-    lead.last_outcome = ultimoDesfechoDe(events);
+    lead.last_outcome = lastOutcomeOf(events);
   }
 
   if (willPlan) {
@@ -952,10 +952,10 @@ async function processEnrollment(
     }
     if (node.type === "action") {
 
-      actionEnqueued = waitElapsed && !turnoDaAcaoDescartado(events, node.id);
+      actionEnqueued = waitElapsed && !wasActionTurnDiscarded(events, node.id);
 
 
-      actionRecheckCount = rechecksOciososDaAcao(events, node.id);
+      actionRecheckCount = idleActionRechecks(events, node.id);
       actionCompleted = actionTurnCompleted(events, node.id);
     }
   }
@@ -984,7 +984,7 @@ async function processEnrollment(
         enrollment.contact_id,
         null,
         node.type === "match_reply"
-          ? pisoDoInboundDaEspera(node, events, enrollment.updated_at)
+          ? waitInboundFloor(node, events, enrollment.updated_at)
           : enrollment.updated_at,
       )) ?? "";
     if (node.type === "match_reply" && lastInboundBody.trim()) {
@@ -1017,7 +1017,7 @@ async function processEnrollment(
 
 
   if (result.kind === "enqueue_turn" && result.purpose === "send_message" && node.type === "action") {
-    const detour = desvioAntesDoEnvio(graph.nodes, graph.edges, node.id, lead, clock());
+    const detour = preSendDeviation(graph.nodes, graph.edges, node.id, lead, clock());
     if (detour) {
       await db.insertEnrollmentEvent({
         organization_id: enrollment.organization_id,
@@ -1082,7 +1082,7 @@ export async function runFollowupTick(deps: TickDeps, opts?: { limit?: number })
       try {
 
 
-        if (err instanceof VagaDoContatoOcupadaError && enrollment.status === "dormente") {
+        if (err instanceof ContactSlotOccupiedError && enrollment.status === "dormente") {
           await deferBySlotOccupied(deps, enrollment);
           continue;
         }
@@ -1105,7 +1105,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
   return {
     async assertServiceBoundary(enrollment) { if(!revisions.has(enrollment.id) && enrollment.revision!==undefined) revisions.set(enrollment.id,enrollment.revision); await assertServiceBoundarySupabase(admin, enrollment.service_boundary ?? null); },
     async retornoQueSeguraOFluxo(enrollment) {
-      const quando = await quandoDoRetornoVivo(admin, enrollment.organization_id, enrollment.contact_id);
+      const quando = await liveCallbackTime(admin, enrollment.organization_id, enrollment.contact_id);
       if (quando === null) return null;
       const { data, error } = await admin
         .from("followup_flow_pointers")
@@ -1116,7 +1116,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (error) throw new Error(`pointer_query_failed: ${error.message}`);
       const trigger = triggerConfigSchema.safeParse((data as { trigger_config?: unknown } | null)?.trigger_config);
       if (!trigger.success || trigger.data.kind !== "silence") return null;
-      return reavaliarDepoisDoRetorno(quando, trigger.data.params.threshold_minutes);
+      return reassessAfterCallback(quando, trigger.data.params.threshold_minutes);
     },
     async assertAgenda(enrollment){
 
@@ -1196,7 +1196,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         lead_stage: lead?.stage_id ?? null,
 
 
-        tags: etiquetasDoLead(lead?.tags, contact?.tags),
+        tags: leadLabels(lead?.tags, contact?.tags),
         contact_name: contact?.name ?? null,
         custom_fields: custom,
       };
@@ -1274,7 +1274,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if(revision===undefined) throw new StaleServiceBoundaryError();
       const {data,error}=await admin.rpc("fn_followup_patch",{p_org:orgId,p_id:id,p_revision:revision,p_patch:patch});
       if(isFollowupCasRejected(error)) throw new StaleServiceBoundaryError();
-      if(error) throw erroDoPatch(error);
+      if(error) throw patchError(error);
       revisions.set(id,Number(data));
     },
     async loadFlowPointerName(orgId, pointerId) {
@@ -1312,7 +1312,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         .maybeSingle();
       if (leadErr) throw new Error(leadErr.message);
 
-      const resultado = await criarTarefaNoCrm(portaDaAplicacao(), {
+      const resultado = await criarTarefaNoCrm(applicationPort(), {
         organizationId: item.organization_id,
         titulo: item.config.titulo,
         venceEmDias: item.config.vence_em_dias,
@@ -1470,7 +1470,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (error && error.code !== "23505") throw new Error(error.message);
     },
     async persistirRespostaFollowup(input) {
-      await persistirRespostaFollowupSupabase(admin, input);
+      await persistFollowupResponseSupabase(admin, input);
     },
   };
 }

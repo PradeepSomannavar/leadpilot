@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@/lib/agent-engine/obs/logger';
 import type { DrainSummary } from '@/lib/event-log/drain';
 import {
-  _reiniciarSinalDeTrabalho,
-  acordarLacoDeEventLog,
-  criarSinalDeTrabalho,
+  _resetWorkSignal,
+  wakeEventLogLoop,
+  createWorkSignal,
 } from '@/lib/event-log/sinal-de-trabalho';
 
 const drainEventLog = vi.fn();
@@ -17,12 +17,12 @@ vi.mock('@/lib/event-log/register-handlers', () => ({ ensureHandlersRegistered }
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient }));
 
 const {
-  _reiniciarProntidaoDoLaco: restart_Prontidao_Do_loop,
-  esperaOciosa: waitOciosa,
-  prontidaoDoLacoDeEventLog: prontidaoLoopOfEventLog,
-  proximaEspera: nextWait,
-  proximaRodadaOciosa: nextRoundOciosa,
-  rodadasAteOTeto: rodadasUntilCeiling,
+  _resetLoopReadiness: restart_Prontidao_Do_loop,
+  idleDelay: waitOciosa,
+  eventLogLoopReadiness: prontidaoLoopOfEventLog,
+  nextDelay: nextWait,
+  nextIdleRound: nextRoundOciosa,
+  roundsUntilCap: rodadasUntilCeiling,
   runEventLogDrainLoop,
 } = await import('@/lib/event-log/drain-loop');
 
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   createAdminClient.mockReturnValue({ marcador: 'admin' });
   restart_Prontidao_Do_loop();
-  _reiniciarSinalDeTrabalho();
+  _resetWorkSignal();
 });
 
 describe('nextWait — the rhythm rule', () => {
@@ -202,7 +202,7 @@ describe('wake — pending media cuts snooze (#3701)', () => {
 
   it('the loop sleeping 60s wakes up in the middle of the nap: the next tick arrives on time', async () => {
     const abort = new AbortController();
-    const sign = criarSinalDeTrabalho();
+    const sign = createWorkSignal();
     let ticks = 0;
     drainEventLog.mockImplementation(() => {
       ticks += 1;
@@ -228,7 +228,7 @@ describe('wake — pending media cuts snooze (#3701)', () => {
 
   it('the wake arrives WITHIN the tick (the line was born after the query) and is not lost', async () => {
     const abort = new AbortController();
-    const sign = criarSinalDeTrabalho();
+    const sign = createWorkSignal();
     let ticks = 0;
     drainEventLog.mockImplementation(() => {
       ticks += 1;
@@ -252,7 +252,7 @@ describe('wake — pending media cuts snooze (#3701)', () => {
 
   it('two chords in a row are worth ONE extra tick — the signal does not accumulate', async () => {
     const abort = new AbortController();
-    const sign = criarSinalDeTrabalho();
+    const sign = createWorkSignal();
     let ticks = 0;
     drainEventLog.mockImplementation(() => {
       ticks += 1;
@@ -284,7 +284,7 @@ describe('wake — pending media cuts snooze (#3701)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(drainEventLog).toHaveBeenCalledTimes(1);
 
-    acordarLacoDeEventLog();
+    wakeEventLogLoop();
     await vi.advanceTimersByTimeAsync(0);
     expect(drainEventLog).toHaveBeenCalledTimes(2);
 
@@ -296,7 +296,7 @@ describe('wake — pending media cuts snooze (#3701)', () => {
     for (const withWake of [false, true]) {
       vi.clearAllMocks();
       const abort = new AbortController();
-      const sign = criarSinalDeTrabalho();
+      const sign = createWorkSignal();
       drainEventLog.mockResolvedValue({ ...empty, scanned: 1 });
 
       const loop = runEventLogDrainLoop(sonecaLong, logger, abort.signal, { sinal: sign });

@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 
 import mysql from "mysql2/promise";
 
-import type { ConexaoExterna, ModoTls } from "@/lib/external-db/types";
+import type { ExternalConnection, ModoTls } from "@/lib/external-db/types";
 
 export const HOST = process.env.MYSQL_TEST_HOST ?? "127.0.0.1";
 export const PORTA = Number(process.env.MYSQL_TEST_PORT ?? "3306");
@@ -57,8 +57,8 @@ export async function apagarUsuario(root: Root, u: UsuarioDeTeste): Promise<void
 
 export function conexaoDe(
   database: string,
-  extra: Partial<ConexaoExterna> & { usuario?: UsuarioDeTeste; sslMode?: ModoTls } = {},
-): ConexaoExterna {
+  extra: Partial<ExternalConnection> & { usuario?: UsuarioDeTeste; sslMode?: ModoTls } = {},
+): ExternalConnection {
   const { usuario: user, ...rest } = extra;
   return {
     id: `integracao-${sufixo()}`,

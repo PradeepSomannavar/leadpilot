@@ -7,9 +7,9 @@ import { useContact } from "@/hooks/contacts/useContact";
 import { useT } from "@/hooks/i18n/useT";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
-  atalhosParaExibir,
-  type DadosDoAtalho,
-  type IconeDeAtalho,
+  shortcutsToDisplay,
+  type ShortcutData,
+  type ShortcutIcon,
 } from "@/lib/leads/atalhos-do-card";
 import {
   EnvelopeSimple,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/ui/icons";
 
 
-const ICON_OF_SHORTCUT: Record<IconeDeAtalho, PhosphorIcon> = {
+const ICON_OF_SHORTCUT: Record<ShortcutIcon, PhosphorIcon> = {
   telefone: Phone,
   carrinho: ShoppingCart,
   link: LinkIcon,
@@ -51,7 +51,7 @@ function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
   const { data } = useContact(contactId ?? "");
   const contact = data?.data ?? null;
 
-  const dataLocal = useMemo<DadosDoAtalho>(
+  const dataLocal = useMemo<ShortcutData>(
     () => ({
       telefone: contact?.phone_number ?? null,
       nome:
@@ -63,7 +63,7 @@ function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
     [contact, lead],
   );
 
-  const visibleItems = useMemo(() => atalhosParaExibir(shortcutsLocal, dataLocal), [shortcutsLocal, dataLocal]);
+  const visibleItems = useMemo(() => shortcutsToDisplay(shortcutsLocal, dataLocal), [shortcutsLocal, dataLocal]);
   if (visibleItems.length === 0) return null;
 
   return (

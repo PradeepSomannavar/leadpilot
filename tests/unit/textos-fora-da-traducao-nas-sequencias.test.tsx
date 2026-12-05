@@ -28,7 +28,7 @@ import { DeleteFollowupFlowButton } from "@/app/app/ai/followups/_components/Del
 import { FlowsList } from "@/app/app/ai/followups/_components/FlowsList";
 import { ModelosDialog } from "@/app/app/ai/followups/_components/ModelosDialog";
 import { NewFlowDialog } from "@/app/app/ai/followups/_components/NewFlowDialog";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 

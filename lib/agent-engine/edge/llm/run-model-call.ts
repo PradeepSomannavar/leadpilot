@@ -47,8 +47,8 @@ import {
 } from './orcamento';
 import { bodyAsObject, costReportedByOpenRouter, terraCostByStep, costCents, oneHourCacheWriteTokens } from './pricing';
 import { modelCostOutsideEngine } from './pricing-do-catalogo';
-import { chaveDeOrcamentoDaInstalacao } from '../../../instalacao/comportamento';
-import { cobrancaLigadaComMemo } from '../../../instalacao/modulos';
+import { installationBudgetKey } from '../../../instalacao/comportamento';
+import { isBillingEnabledWithMemo } from '../../../instalacao/modulos';
 import { createDefaultRegistry, isOfficialOpenRouter, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
 import { callByCatalogName } from './chamada-pelo-nome-do-catalogo';
@@ -287,7 +287,7 @@ export async function applyBudget(d: GateInput): Promise<void> {
 
 
 
-  if (d.origemDaChave === 'chave_da_instalacao' && (await cobrancaLigadaComMemo(d.db))) {
+  if (d.origemDaChave === 'chave_da_instalacao' && (await isBillingEnabledWithMemo(d.db))) {
     const plan = await readPlanCap(d.db, d.organizationId);
     if ('indisponivel' in plan) {
       d.log?.warn('llm: teto do plano não pôde ser lido — a chamada SEGUE sem ele', {
@@ -645,7 +645,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       orcamentoIndisponivelPorque: cfgUsada.orcamentoIndisponivelPorque,
 
 
-      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? 'on'),
+      chave: installationBudgetKey(cfg.budgetEnforcement ?? 'on'),
 
       origemDaChave: cfgUsada.origemDaChave,
       purpose,

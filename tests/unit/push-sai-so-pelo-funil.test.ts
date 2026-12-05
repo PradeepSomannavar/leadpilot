@@ -49,7 +49,7 @@ describe("the local tray only comes out through the delivery funnelNotice", () =
     const pipeline = files.find((a) => a.caminho === PIPELINE_LOCAL)!.texto;
     expect(pipeline).toMatch(/const bandeja = redigirParaATelaBloqueada\(/);
     expect(pipeline.match(/emitNotification\(/g)).toHaveLength(1);
-    expect(pipeline).toMatch(/title: traduzir\(bandeja\.title, idioma\)/);
-    expect(pipeline).toMatch(/body: traduzir\(bandeja\.body, idioma\)/);
+    expect(pipeline).toMatch(/title: translate\(bandeja\.title, idioma\)/);
+    expect(pipeline).toMatch(/body: translate\(bandeja\.body, idioma\)/);
   });
 });

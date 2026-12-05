@@ -10,13 +10,13 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { pulaPassoDoEnrollment } from "@/lib/followup/intervencao";
-import { respostaDaFalha } from "@/lib/followup/intervencao-resposta";
+import { skipEnrollmentStep } from "@/lib/followup/intervencao";
+import { failureResponse } from "@/lib/followup/intervencao-resposta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { validaIdDaRota } from "../_id";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   // A missing body is legitimate here (a single-exit node doesn't need a choice), so
@@ -54,12 +54,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const result = await pulaPassoDoEnrollment(
+  const result = await skipEnrollmentStep(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
     parsed.data.edge_id ?? null,
   );
-  if (!result.ok) return respostaDaFalha(result, requestId, t);
+  if (!result.ok) return failureResponse(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.step_skipped",

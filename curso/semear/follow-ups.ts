@@ -1,4 +1,4 @@
-import { MODELOS_DE_FOLLOWUP } from "../../lib/followup/modelos";
+import { FOLLOWUP_TEMPLATES } from "../../lib/followup/modelos";
 import { type Contexto, contatoId, conversaId, exigir, ha, semErro } from "../semear-demonstracao";
 
 const flowId = (n: number) => `be300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -8,7 +8,7 @@ const DAY = 24 * 60;
 const fromNow = (minutes: number) => ha(-minutes);
 
 function template(id: string) {
-  const m = MODELOS_DE_FOLLOWUP.find((x) => x.id === id);
+  const m = FOLLOWUP_TEMPLATES.find((x) => x.id === id);
   if (!m) throw new Error(`modelo ${id} não existe no catálogo`);
   return m;
 }
@@ -35,7 +35,7 @@ const firstTouch = (at: string): Event[] => [
 export async function semear(c: Contexto) {
   const { db, org } = c;
 
-  const names = MODELOS_DE_FOLLOWUP.map((m) => m.nome);
+  const names = FOLLOWUP_TEMPLATES.map((m) => m.nome);
   semErro(await db.from("followup_flow_pointers").delete().eq("organization_id", org).in("id", [1, 2, 3].map(flowId)), "limpar fluxos");
   semErro(await db.from("followup_flow_pointers").delete().eq("organization_id", org).in("name", names), "limpar fluxos por nome");
   for (const name of names) {

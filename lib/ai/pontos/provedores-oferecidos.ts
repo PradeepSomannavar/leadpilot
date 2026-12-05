@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 import { isSupportedProvider, PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./provedores";
 
@@ -10,7 +10,7 @@ export const PROVIDER_DISABLED_MESSAGE =
   "the ChatGPT subscription is turned off on this installation — whoever administers the server turns it on in Optional features";
 
 export async function isProviderOffered(db: SupabaseClient): Promise<(id: string) => boolean> {
-  const subscriptionEnabled = await moduloLigado(db, "login_codex");
+  const subscriptionEnabled = await isModuleEnabled(db, "login_codex");
   return (id) =>
     isSupportedProvider(id) && (id !== SUBSCRIPTION_PROVIDER || subscriptionEnabled);
 }
@@ -27,5 +27,5 @@ export async function isProviderDisabledForInstallation(
   id: string | undefined,
 ): Promise<boolean> {
   if (id !== SUBSCRIPTION_PROVIDER) return false;
-  return !(await moduloLigado(db, "login_codex"));
+  return !(await isModuleEnabled(db, "login_codex"));
 }

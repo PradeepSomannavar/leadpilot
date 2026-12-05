@@ -40,8 +40,8 @@ import { audit } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
-import { moverLeadParaEtapaDeAgendamento } from "@/lib/leads/appointment-stage-move";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
+import { moveLeadToSchedulingStage } from "@/lib/leads/appointment-stage-move";
 import { logger } from "@/lib/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -953,7 +953,7 @@ async function closeTheLoop(
   // ⚠️ BEFORE the `!args.atividade` early-return. Confirming a pending
   // appointment is `atividade:
   if (leadId) {
-    await moverLeadParaEtapaDeAgendamento(supabase, {
+    await moveLeadToSchedulingStage(supabase, {
       organizationId: ctx.organization_id,
       leadId,
       transicao: args.transicao,
@@ -971,7 +971,7 @@ async function closeTheLoop(
 
   if (!leadId) {
     if (args.contactId) {
-      await registraFalhaDeAtividade(supabase, {
+      await recordActivityFailure(supabase, {
         organizationId: ctx.organization_id,
         // Without a deal there's no anchor; the contact is what is known, and it goes in
         // place of the id so the alert isn't silent about WHO was left untracked.

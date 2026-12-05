@@ -8,16 +8,16 @@ vi.mock("mysql2/promise", () => ({ default: { createPool: createPoolLocal, creat
 
 import {
   configMysql,
-  consultarMysql,
-  fecharPoolMysql,
-  fecharTodosOsPoolsMysql,
-  obterPoolMysql,
-  testarConexaoMysql,
+  queryMysql,
+  closeMysqlPool,
+  closeAllMysqlPools,
+  getMysqlPool,
+  testMysqlConnection,
   type PoolMysql,
 } from "./conexao";
-import type { ConexaoExterna } from "../../types";
+import type { ExternalConnection } from "../../types";
 
-function connection(extra: Partial<ConexaoExterna> = {}): ConexaoExterna {
+function connection(extra: Partial<ExternalConnection> = {}): ExternalConnection {
   return {
     id: "conn-1",
     organizationId: "org-1",
@@ -97,14 +97,14 @@ describe("obterPoolMysql — cache and invalidation", () => {
   it("same connection reuses pool; changed version, host or credentials replace it", async () => {
     const endLocal = vi.fn(async () => undefined);
     createPoolLocal.mockImplementation(() => ({ end: endLocal }));
-    await fecharTodosOsPoolsMysql();
-    const a = obterPoolMysql(connection());
-    expect(obterPoolMysql(connection())).toBe(a);
+    await closeAllMysqlPools();
+    const a = getMysqlPool(connection());
+    expect(getMysqlPool(connection())).toBe(a);
     expect(createPoolLocal).toHaveBeenCalledTimes(1);
-    const b = obterPoolMysql(connection({ versao: "v2" }));
+    const b = getMysqlPool(connection({ versao: "v2" }));
     expect(b).not.toBe(a);
     expect(endLocal).toHaveBeenCalledTimes(1);
-    await fecharPoolMysql("conn-1");
+    await closeMysqlPool("conn-1");
     expect(endLocal).toHaveBeenCalledTimes(2);
   });
 });
@@ -113,7 +113,7 @@ describe("consultarMysql — read-only on every acquisition", () => {
   it("applies guards, starts READ ONLY transaction, executes prepared query and commits", async () => {
     const borrowedLocal = connectionBorrowed();
     const pool: PoolMysql = { getConnection: async () => borrowedLocal as never, end: async () => undefined };
-    const r = await consultarMysql(pool, "select 1 where x = ?", ["a", undefined]);
+    const r = await queryMysql(pool, "select 1 where x = ?", ["a", undefined]);
     expect(borrowedLocal.chamadas).toEqual([
       "SET SESSION max_execution_time = 10000",
       "SET SESSION lock_wait_timeout = 5",
@@ -129,7 +129,7 @@ describe("consultarMysql — read-only on every acquisition", () => {
   it("failed queries roll back and ALWAYS return connection to pool", async () => {
     const borrowedLocal2 = connectionBorrowed("EXECUTE");
     const pool: PoolMysql = { getConnection: async () => borrowedLocal2 as never, end: async () => undefined };
-    await expect(consultarMysql(pool, "select 1", [])).rejects.toThrow("falhou");
+    await expect(queryMysql(pool, "select 1", [])).rejects.toThrow("falhou");
     expect(borrowedLocal2.chamadas).toContain("ROLLBACK");
     expect(borrowedLocal2.chamadas).not.toContain("COMMIT");
     expect(borrowedLocal2.release).toHaveBeenCalledTimes(1);
@@ -157,27 +157,27 @@ describe("testarConexaoMysql", () => {
 
   it("read-only users succeed without warning; disposable connection closes", async () => {
     const { c } = connectionOfTest(["GRANT SELECT ON `wp`.`v` TO `u`@`%`"]);
-    await expect(testarConexaoMysql(connection())).resolves.toEqual({ ok: true });
+    await expect(testMysqlConnection(connection())).resolves.toEqual({ ok: true });
     expect(c.end).toHaveBeenCalledTimes(1);
   });
 
   it("writable users succeed WITH warning", async () => {
     connectionOfTest(["GRANT ALL PRIVILEGES ON `wp`.* TO `u`@`%`"]);
-    const r = await testarConexaoMysql(connection());
+    const r = await testMysqlConnection(connection());
     expect(r.ok).toBe(true);
     expect(r.ok && r.aviso).toContain("This database user can write.");
   });
 
   it("denied SHOW GRANTS still succeeds with unchecked-permissions warning", async () => {
     connectionOfTest(new Error("denied"));
-    const r = await testarConexaoMysql(connection());
+    const r = await testMysqlConnection(connection());
     expect(r.ok).toBe(true);
     expect(r.ok && r.aviso).toContain("I couldn't check this user's privileges.");
   });
 
   it("connection failure returns short password-free error without leaking connection", async () => {
     createConnectionLocal.mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.1:3306\n    at ..."));
-    const r = await testarConexaoMysql(connection());
+    const r = await testMysqlConnection(connection());
     expect(r).toEqual({ ok: false, erro: "connect ECONNREFUSED 10.0.0.1:3306" });
     expect(JSON.stringify(r)).not.toContain("segredo");
   });

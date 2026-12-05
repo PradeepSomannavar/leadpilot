@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: null } }) },
   }),
 }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => "pt-BR" }));
+vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
 vi.mock("@/lib/legal/operador", () => ({
   resolverOperador: async () => ({
     sistema: "Marca da Revenda",
@@ -25,7 +25,7 @@ vi.mock("@/lib/legal/operador", () => ({
     // política em PT é coberto por `lgpd-rotulos-por-pais.test.tsx` (#2344).
     pais: null as string | null,
   }),
-  nomeDoOperador: () => "the operator of this installation",
+  operatorName: () => "the operator of this installation",
 }));
 
 import PrivacyPage from "./page";

@@ -5,7 +5,7 @@ import { ListaDeConexoes } from "./_components/ListaDeConexoes";
 import type { ConexaoExternaRow } from "@/hooks/external-db/useConexoesExternas";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "External data" };
@@ -34,9 +34,9 @@ export default async function IntegracaoDeDadosPage() {
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("External data", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("External data", idioma)}</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Connect a database from another system — your second CRM, an ERP, a spreadsheet in a PostgreSQL or MySQL database — and the agent starts querying it in real time. The connection is always read-only: nothing the agent does changes the source database.",
             idioma,
           )}

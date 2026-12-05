@@ -19,7 +19,7 @@ vi.mock("@/lib/propostas/documento/pdf-do-documento", () => ({ renderDocumentoPd
 vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({ marcaDaOrganizacaoParaPdf: mocks.marcaDaOrganizacaoParaPdf }));
 vi.mock("@/lib/propostas/modelos/resolver", () => ({ resolverModelo: mocks.resolverModelo }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
 
 import { GET } from "./route";
 

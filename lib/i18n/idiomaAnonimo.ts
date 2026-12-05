@@ -1,12 +1,12 @@
 import { headers } from "next/headers";
 
-import { normalizarIdioma, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 
-export async function idiomaDoVisitante(
+export async function visitorLanguage(
   localeRaw: string | null | undefined,
 ): Promise<Idioma> {
-  if (localeRaw) return normalizarIdioma(localeRaw);
+  if (localeRaw) return normalizeLanguage(localeRaw);
   const hdrs = await headers();
-  return normalizarIdioma(parseAcceptLanguage(hdrs.get("accept-language")));
+  return normalizeLanguage(parseAcceptLanguage(hdrs.get("accept-language")));
 }

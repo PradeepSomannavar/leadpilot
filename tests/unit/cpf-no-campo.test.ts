@@ -10,7 +10,7 @@ vi.mock("@/lib/legal/perfil-do-pais", async () => {
   );
 
 
-  return { ...actual, perfilDaOrganizacao: vi.fn(async () => actual.perfilDoPais("BR")) };
+  return { ...actual, organizationProfile: vi.fn(async () => actual.countryProfile("BR")) };
 });
 vi.mock("@/app/api/v1/contacts/_handler", () => ({
   listContactsHandler: vi.fn(),

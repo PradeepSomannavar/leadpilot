@@ -19,7 +19,7 @@ const SIGNAL_OF_TEXT_RAW =
   /https?:\/\/|[Ff]etch failed|\bE[A-Z_]{4,}\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[A-Za-z][\w.-]*:\d{2,5}\b|^[a-z0-9]+_[a-z0-9_]+|\n\s+at\s/;
 
 
-export function motivoDaFalhaDaMensagem(
+export function messageFailureReason(
   message: Pick<Message, "error_message" | "error_code">,
   t: (text: string) => string,
 ): string {

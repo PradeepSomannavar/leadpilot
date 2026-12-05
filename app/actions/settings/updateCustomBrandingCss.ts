@@ -12,8 +12,8 @@ import {
   invalidateInstallationCustomCss,
   validateCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { gravarPelaTela } from "@/lib/instalacao/config";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { saveFromScreen } from "@/lib/instalacao/config";
 
 export type UpdateCustomBrandingCssResult = { ok: true } | { ok: false; error: string };
 
@@ -55,14 +55,14 @@ export async function updateCustomBrandingCss(
   const darkValidation = validateCustomCss(trimmedDark, "escuro");
   if (darkValidation.erro) return { ok: false, error: darkValidation.erro };
 
-  const lightWrite = await gravarPelaTela(CUSTOM_CSS_KEY, trimmedLight, {
+  const lightWrite = await saveFromScreen(CUSTOM_CSS_KEY, trimmedLight, {
     ehSegredo: false,
     ator: user.id,
   });
   if (!lightWrite.ok) {
     return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
-  const darkWrite = await gravarPelaTela(CUSTOM_DARK_CSS_KEY, trimmedDark, {
+  const darkWrite = await saveFromScreen(CUSTOM_DARK_CSS_KEY, trimmedDark, {
     ehSegredo: false,
     ator: user.id,
   });
@@ -80,7 +80,7 @@ export async function updateCustomBrandingCss(
     resourceType: "platform_branding",
     resourceId: null,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
     actingAsPlatformAdmin: true,
     metadata: {

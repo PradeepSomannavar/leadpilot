@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import {
-  aplicarMarcador,
-  aplicarMarcadores,
-  arrayDeUmValorParaOr,
-  listaDeValoresParaOr,
-  marcadoresEscolhidos,
-  modoDeEtiqueta,
-  predicadoDeVariasEtiquetas,
+  applyMarker,
+  applyMarkers,
+  singleValueArrayForOr,
+  valueListForOr,
+  selectedMarkers,
+  labelMode,
+  multipleLabelPredicate,
 } from "@/lib/inbox/marcador-da-conversa";
 import { listConversationsQuerySchema } from "@/lib/schemas";
-import { applyFilters, filtersFromParams, filtersToParams, marcadoresDoFiltro } from "@/lib/kanban/filters";
+import { applyFilters, filtersFromParams, filtersToParams, filterMarkers } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
 
@@ -30,7 +30,7 @@ function queryThatRecords() {
 
 const orsOf = (markers: string[], modo?: "e" | "ou"): string[] => {
   const reg = queryThatRecords();
-  aplicarMarcadores(reg.consulta, markers, modo);
+  applyMarkers(reg.consulta, markers, modo);
   return reg.ors;
 };
 
@@ -40,7 +40,7 @@ describe("the filter ruler by various labels", () => {
   it("And with TWO labels: `cs` with the LIST on BOTH boxes", () => {
 
 
-    expect(predicadoDeVariasEtiquetas(["vip", "orcamento"], "e")).toBe(
+    expect(multipleLabelPredicate(["vip", "orcamento"], "e")).toBe(
       'tags.cs."{\\"vip\\",\\"orcamento\\"}",tags_do_contato.cs."{\\"vip\\",\\"orcamento\\"}"',
     );
   });
@@ -48,24 +48,24 @@ describe("the filter ruler by various labels", () => {
   it("OR with TWO labels: `ov` (has SOME) on BOTH boxes", () => {
 
 
-    expect(predicadoDeVariasEtiquetas(["vip", "orcamento"], "ou")).toBe(
+    expect(multipleLabelPredicate(["vip", "orcamento"], "ou")).toBe(
       'tags.ov."{\\"vip\\",\\"orcamento\\"}",tags_do_contato.ov."{\\"vip\\",\\"orcamento\\"}"',
     );
   });
 
   it("each element in the list is enclosed in quotation marks — without them it would be just a marker", () => {
-    const value = listaDeValoresParaOr(["vip", "orcamento"]);
+    const value = valueListForOr(["vip", "orcamento"]);
 
     expect(value.replace(/\\\\/g, "")).toBe('"{\\"vip\\",\\"orcamento\\"}"');
   });
 
   it("the UM list is byte-for-byte the single value — it's what holds the old `?tag=`", () => {
-    expect(listaDeValoresParaOr(["vip"])).toBe(arrayDeUmValorParaOr("vip"));
+    expect(valueListForOr(["vip"])).toBe(singleValueArrayForOr("vip"));
   });
 
   it("AND and OR with the SAME labels only differ in the OPERATOR — and that is what is expected", () => {
-    const e = predicadoDeVariasEtiquetas(["vip", "orcamento"], "e");
-    const ou = predicadoDeVariasEtiquetas(["vip", "orcamento"], "ou");
+    const e = multipleLabelPredicate(["vip", "orcamento"], "e");
+    const ou = multipleLabelPredicate(["vip", "orcamento"], "ou");
     expect(e).not.toBe(ou);
 
 
@@ -78,8 +78,8 @@ describe("the filter ruler by various labels", () => {
   });
 
   it("`e` mode is the DEFAULT: without saying anything, the filter is as usual", () => {
-    expect(predicadoDeVariasEtiquetas(["vip", "orcamento"])).toBe(
-      predicadoDeVariasEtiquetas(["vip", "orcamento"], "e"),
+    expect(multipleLabelPredicate(["vip", "orcamento"])).toBe(
+      multipleLabelPredicate(["vip", "orcamento"], "e"),
     );
   });
 
@@ -87,15 +87,15 @@ describe("the filter ruler by various labels", () => {
     expect(orsOf([])).toEqual([]);
     expect(orsOf(["", "   "])).toEqual([]);
     expect(orsOf(["vip", "vip", "vip"])).toEqual(orsOf(["vip"]));
-    expect(marcadoresEscolhidos([undefined, null, "  "])).toEqual([]);
+    expect(selectedMarkers([undefined, null, "  "])).toEqual([]);
 
 
-    expect(predicadoDeVariasEtiquetas([], "e")).toBe("");
-    expect(predicadoDeVariasEtiquetas([], "ou")).toBe("");
+    expect(multipleLabelPredicate([], "e")).toBe("");
+    expect(multipleLabelPredicate([], "ou")).toBe("");
   });
 
   it("the chosen list comes out empty, without repeats, in the order of first appearance", () => {
-    expect(marcadoresEscolhidos(["vip", "", "  ", "orcamento", "vip", " VIP "])).toEqual([
+    expect(selectedMarkers(["vip", "", "  ", "orcamento", "vip", " VIP "])).toEqual([
       "vip",
       "orcamento",
       "VIP",
@@ -103,23 +103,23 @@ describe("the filter ruler by various labels", () => {
   });
 
   it("`modo` outside of both does not become a mode: it remains undefined, and the caller decides", () => {
-    expect(modoDeEtiqueta("e")).toBe("e");
-    expect(modoDeEtiqueta("ou")).toBe("ou");
-    expect(modoDeEtiqueta("xou")).toBeUndefined();
-    expect(modoDeEtiqueta(null)).toBeUndefined();
-    expect(modoDeEtiqueta(undefined)).toBeUndefined();
+    expect(labelMode("e")).toBe("e");
+    expect(labelMode("ou")).toBe("ou");
+    expect(labelMode("xou")).toBeUndefined();
+    expect(labelMode(null)).toBeUndefined();
+    expect(labelMode(undefined)).toBeUndefined();
   });
 
   it("marker with comma, key and quotation marks arrives in full in BOTH modes", () => {
     const marcador = 'a,b{c}"d\\e';
-    const value = listaDeValoresParaOr([marcador, "outra"]);
+    const value = valueListForOr([marcador, "outra"]);
 
 
     expect(value).toBe('"{\\"a,b{c}\\\\\\"d\\\\\\\\e\\",\\"outra\\"}"');
 
 
     for (const modo of ["e", "ou"] as const) {
-      expect(predicadoDeVariasEtiquetas([marcador, "outra"], modo)).toContain(value);
+      expect(multipleLabelPredicate([marcador, "outra"], modo)).toContain(value);
     }
   });
 });
@@ -129,11 +129,11 @@ describe("the filter ruler by various labels", () => {
 describe("the singular `?tag=` continues byte for byte as before", () => {
   it("A label for the plural path is IDENTICAL to the singular path", () => {
     const singular = queryThatRecords();
-    aplicarMarcador(singular.consulta, "vip");
+    applyMarker(singular.consulta, "vip");
     const plural = queryThatRecords();
-    aplicarMarcadores(plural.consulta, ["vip"]);
+    applyMarkers(plural.consulta, ["vip"]);
     expect(plural.ors).toEqual(singular.ors);
-    const value = arrayDeUmValorParaOr("vip");
+    const value = singleValueArrayForOr("vip");
     expect(plural.ors).toEqual([
       `tags.cs.${value},tags_do_contato.cs.${value}`,
     ]);
@@ -286,7 +286,7 @@ describe("the funnel deep-link takes the various tags and returns", () => {
     expect(sp.getAll("tag")).toEqual(["vip", "budget"]);
     expect(sp.get("modo")).toBe("ou");
     const readLocal = filtersFromParams(sp);
-    expect(marcadoresDoFiltro(readLocal.tag)).toEqual(["vip", "budget"]);
+    expect(filterMarkers(readLocal.tag)).toEqual(["vip", "budget"]);
     expect(readLocal.tagMode).toBe("ou");
   });
 
@@ -294,13 +294,13 @@ describe("the funnel deep-link takes the various tags and returns", () => {
     const params = filtersToParams({ tag: "vip" });
     expect(params).toBe("tag=vip");
 
-    expect(marcadoresDoFiltro(filtersFromParams(new URLSearchParams(params)).tag)).toEqual(["vip"]);
+    expect(filterMarkers(filtersFromParams(new URLSearchParams(params)).tag)).toEqual(["vip"]);
   });
 
   it("an invalid `modo` in the link becomes an E, not an error — the link is a deep-link, not an API", () => {
     const readLocal = filtersFromParams(new URLSearchParams("tag=vip&tag=x&modo=xou"));
     expect(readLocal.tagMode).toBeUndefined();
-    expect(marcadoresDoFiltro(readLocal.tag)).toEqual(["vip", "x"]);
+    expect(filterMarkers(readLocal.tag)).toEqual(["vip", "x"]);
   });
 });
 

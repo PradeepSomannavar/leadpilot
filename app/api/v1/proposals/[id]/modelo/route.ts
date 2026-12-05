@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { resolverModelo } from "@/lib/propostas/modelos/resolver";
 import { lerSecoesEditadas } from "@/lib/propostas/documento/documento-da-proposta";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));

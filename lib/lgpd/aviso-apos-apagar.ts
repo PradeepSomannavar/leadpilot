@@ -2,12 +2,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { outputBranding } from "@/lib/branding/saida";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { logger } from "@/lib/logger";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
-import { prazoDeUmMes, sendAvisoArt12 } from "@/lib/lgpd/avisos-do-artigo-12";
+import { oneMonthDeadline, sendArt12Notice } from "@/lib/lgpd/avisos-do-artigo-12";
 
-export interface PedidoDeAviso {
+export interface NoticeRequest {
   organizationId: string;
   requestId: string;
 
@@ -16,17 +16,17 @@ export interface PedidoDeAviso {
   recebidoEm: Date;
 }
 
-export interface ResultadoDoAviso {
+export interface NoticeResult {
   enviado: boolean;
 
   motivo: string | null;
   mensagemId: string | null;
 }
 
-export async function avisarTitularAposApagamento(
+export async function notifyDataSubjectAfterErasure(
   admin: SupabaseClient,
-  request: PedidoDeAviso,
-): Promise<ResultadoDoAviso> {
+  request: NoticeRequest,
+): Promise<NoticeResult> {
   const email = (request.emailTitular ?? "").trim();
   if (email === "") {
     return { enviado: false, motivo: "titular_sem_email", mensagemId: null };
@@ -34,17 +34,17 @@ export async function avisarTitularAposApagamento(
 
   try {
     const [profile, brand] = await Promise.all([
-      perfilDaOrganizacao(admin, request.organizationId),
+      organizationProfile(admin, request.organizationId),
       outputBranding(request.organizationId, { semMemo: true }),
     ]);
 
-    const { messageId } = await sendAvisoArt12(
+    const { messageId } = await sendArt12Notice(
       {
         desfecho: "apagamento",
         requestId: request.requestId,
         marca: brand,
         perfil: profile,
-        prazoDeUmMes: prazoDeUmMes(request.recebidoEm),
+        prazoDeUmMes: oneMonthDeadline(request.recebidoEm),
         recebidoEm: request.recebidoEm,
         fuso: undefined,
       },

@@ -282,7 +282,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
       reavaliar_em: null,
     });
     const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
-    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
+    const { advanceActiveEnrollment: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
     await advanceEnrollmentActive(deps, registration() as never);
 
@@ -306,7 +306,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
       reavaliar_em: "2026-10-22T13:00:00.000Z",
     });
     const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
-    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
+    const { advanceActiveEnrollment: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
     await advanceEnrollmentActive(deps, registration() as never);
 

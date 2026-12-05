@@ -41,7 +41,7 @@ function fieldOfColumn(header: string): string | null {
   return null;
 }
 
-export interface LinhaDeLead {
+export interface LeadRow {
 
   linha: number;
   title: string;
@@ -55,25 +55,25 @@ export interface LinhaDeLead {
   source: string;
 }
 
-export interface ErroDaLinha {
+export interface RowError {
   linha: number;
   motivo: string;
 }
 
-export interface ResultadoDaLeitura {
-  leads: LinhaDeLead[];
-  erros: ErroDaLinha[];
+export interface ReadResult {
+  leads: LeadRow[];
+  erros: RowError[];
 
   colunasIgnoradas: string[];
 }
 
 
-export const ORIGEM_DA_PLANILHA = "importacao_planilha";
+export const SPREADSHEET_SOURCE = "importacao_planilha";
 
-export function lerPlanilhaDeLeads(
+export function readLeadSpreadsheet(
   content: string,
   t?: (text: string) => string,
-): ResultadoDaLeitura | { erro: string } {
+): ReadResult | { erro: string } {
   const _t = t || ((x) => x);
   const rows = parseCsv(content).filter((l) => l.some((c) => c.trim() !== ""));
   if (rows.length === 0) return { erro: _t("The spreadsheet is empty.") };
@@ -99,8 +99,8 @@ export function lerPlanilhaDeLeads(
     };
   }
 
-  const leads: LinhaDeLead[] = [];
-  const errors: ErroDaLinha[] = [];
+  const leads: LeadRow[] = [];
+  const errors: RowError[] = [];
 
   for (let i = 1; i < rows.length; i += 1) {
     const raw = rows[i]!;
@@ -161,7 +161,7 @@ export function lerPlanilhaDeLeads(
         .map((t) => t.trim())
         .filter(Boolean)
         .slice(0, 20),
-      source: value("origem") || ORIGEM_DA_PLANILHA,
+      source: value("origem") || SPREADSHEET_SOURCE,
     });
   }
 

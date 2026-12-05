@@ -23,7 +23,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // decision, not the attendant's.
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));

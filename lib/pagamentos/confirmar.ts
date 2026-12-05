@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { formatCents } from "@/lib/money";
 
 import { COLUNAS_DO_RECEBIMENTO, type Recebimento } from "./registrar";
@@ -148,7 +148,7 @@ async function moveToWon(admin: SupabaseClient, receipt: Recebimento): Promise<V
   if (lead.status !== "open") return { moveu: false, motivo: "negocio_encerrado" };
 
   try {
-    const { jaEstava: alreadyWas } = await encerraDemanda(
+    const { jaEstava: alreadyWas } = await closeRequest(
       admin,
       { organization_id: receipt.organization_id, actor: ACTOR_OF_NOTICE, requestId: `pagamento:${receipt.id}` },
       { leadId: lead.id, desfecho: "won", travaOtimista: true, payloadNaTimeline: { recebimento_id: receipt.id } },

@@ -11,13 +11,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { comercialExigeHumanoViaSupabase, restricaoComercialBarra } from "@/lib/escalacao/assunto-comercial";
+import { commercialRequiresHumanViaSupabase, blocksDueToCommercialRestriction } from "@/lib/escalacao/assunto-comercial";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
-import { canalDaConversa, decidirAdiamentoPorJanela } from "@/lib/followup/janela-de-disparo";
-import { liberaEnvioComODonoViaSupabase } from "@/lib/followup/envio-com-o-dono";
+import { conversationChannel, decideWindowDeferral } from "@/lib/followup/janela-de-disparo";
+import { allowSendWithOwnerViaSupabase } from "@/lib/followup/envio-com-o-dono";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { adiamentoPorRitmo } from "@/lib/followup/ritmo-do-texto-fixo";
+import { pacingDeferral } from "@/lib/followup/ritmo-do-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
@@ -57,7 +57,7 @@ function endOfMillisecondCurrent(): string {
 }
 
 
-export async function enviarTextoFixoPendente(
+export async function sendPendingFixedText(
   admin: SupabaseClient,
   onlyContactIds?: string[],
 ): Promise<number> {
@@ -155,7 +155,7 @@ export async function enviarTextoFixoPendente(
         let releasedByOption = false;
         if (ownership) {
           try {
-            releasedByOption = await liberaEnvioComODonoViaSupabase(admin, {
+            releasedByOption = await allowSendWithOwnerViaSupabase(admin, {
               organizationId: job.organization_id as string,
               contactId,
               enrollmentId: payload.followup_enrollment_id,
@@ -188,7 +188,7 @@ export async function enviarTextoFixoPendente(
 
 
       const organization = job.organization_id as string;
-      if (await restricaoComercialBarra(body, () => comercialExigeHumanoViaSupabase(admin, organization), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organization, ...c }))) {
+      if (await blocksDueToCommercialRestriction(body, () => commercialRequiresHumanViaSupabase(admin, organization), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organization, ...c }))) {
         logger.info("[followup] texto fixo não enviado — restrição comercial da organização", {
           organization_id: organization,
           enrollment_id: enrollmentId,
@@ -199,7 +199,7 @@ export async function enviarTextoFixoPendente(
       }
 
 
-      const deferralLocal1 = await decidirAdiamentoPorJanela(admin, {
+      const deferralLocal1 = await decideWindowDeferral(admin, {
         organizationId: job.organization_id as string,
         contactId,
         conversationId,
@@ -233,14 +233,14 @@ export async function enviarTextoFixoPendente(
       }
 
       // #2658-bis — O FREIO ANTI-BAN, TAMBÉM AQUI.
-      const sessionOfPacing = await canalDaConversa(
+      const sessionOfPacing = await conversationChannel(
         admin,
         job.organization_id as string,
         conversationId,
         contactId,
       );
       if (sessionOfPacing !== null) {
-        const pacing = adiamentoPorRitmo(
+        const pacing = pacingDeferral(
           await pacingOfChannel.decide(
             job.organization_id as string,
             sessionOfPacing,

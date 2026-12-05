@@ -4,8 +4,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { conteudoNaTelaBloqueada, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
 
 import type { PushPayload } from "./push_payload";
@@ -28,7 +28,7 @@ export function redigirParaATelaBloqueada(
       ? { title: p.title, body: p.body, icon: p.icon }
       : mode === "nome"
         ? { title: p.title, body: p.corpoSemPrevia ?? "", icon: p.icon }
-        : { title: traduzir(TITULO_NEUTRO, language), body: "" };
+        : { title: translate(TITULO_NEUTRO, language), body: "" };
   if (output.icon === undefined) delete output.icon;
   if (p.tag !== undefined) output.tag = p.tag;
   if (p.href !== undefined) output.href = p.href;
@@ -45,7 +45,7 @@ export async function lerTelaBloqueada(
 ): Promise<{ modo: ConteudoNaTelaBloqueada; idioma: Idioma }> {
   const { data, error } = await db.from("organizations").select("settings, locale").eq("id", orgId).maybeSingle();
   const row = data as { settings?: unknown; locale?: string | null } | null;
-  const language = normalizarIdioma(row?.locale ?? null);
+  const language = normalizeLanguage(row?.locale ?? null);
   if (error || !row) return { modo: "oculto", idioma: language };
   return { modo: conteudoNaTelaBloqueada(row.settings), idioma: language };
 }

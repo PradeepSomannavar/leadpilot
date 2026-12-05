@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
@@ -195,7 +195,7 @@ describe("estamparAtribuicaoDoContato", () => {
     const rpc = vi.fn().mockResolvedValue({ error: null });
     const admin = { rpc } as never;
 
-    await estamparAtribuicaoDoContato(admin, "org-1", "contact-1", {
+    await stampContactAttribution(admin, "org-1", "contact-1", {
       plataforma: "meta_ads",
       sourceId: "clid-1",
       adId: "120210000000000",
@@ -229,7 +229,7 @@ describe("estamparAtribuicaoDoContato", () => {
     const admin = { rpc } as never;
 
     await expect(
-      estamparAtribuicaoDoContato(admin, "org-1", "contact-1", {
+      stampContactAttribution(admin, "org-1", "contact-1", {
         plataforma: "meta_ads",
         sourceId: null,
         adId: null,
@@ -281,7 +281,7 @@ describe("inbound webhook ad attribution (form)", () => {
     expect(assignment).not.toBeNull();
 
 
-    await estamparAtribuicaoDoContato(admin, "org-1", "contact-1", assignment!);
+    await stampContactAttribution(admin, "org-1", "contact-1", assignment!);
 
     expect(rpc).toHaveBeenCalledWith(
       "fn_estampar_atribuicao_de_anuncio",

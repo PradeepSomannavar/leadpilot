@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
@@ -42,7 +42,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
   expect(assignment).not.toBeNull();
 
   const rpc = vi.fn().mockResolvedValue({ error: null });
-  await estamparAtribuicaoDoContato({ rpc } as never, ORG, CONTACT, assignment!);
+  await stampContactAttribution({ rpc } as never, ORG, CONTACT, assignment!);
 
 
 

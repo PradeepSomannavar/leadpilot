@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ProfileForm } from "@/app/app/settings/profile/_form";
 import { TenantForm } from "@/app/app/settings/tenant/_form";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { IDIOMAS, IDIOMA_PADRAO, normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { REGISTRO_DE_IDIOMAS, type IdiomaRegistrado, type NivelDeIdioma } from "@/lib/i18n/registro";
+import { IDIOMAS, IDIOMA_PADRAO, normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
+import { LANGUAGE_REGISTRY, type RegisteredLanguage, type LanguageLevel } from "@/lib/i18n/registro";
 
 vi.mock("@/app/actions/settings/updateProfile", () => ({
   updateProfile: vi.fn(async () => ({ ok: true })),
@@ -14,15 +14,15 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
   updateTenant: vi.fn(async () => ({ ok: true })),
 }));
 
-const LEVELS_THAT_APPEAR: ReadonlySet<NivelDeIdioma> = new Set(["telas_principais", "completo"]);
-const appears = (idioma: IdiomaRegistrado) => LEVELS_THAT_APPEAR.has(idioma.nivel);
-const VISIBLE = REGISTRO_DE_IDIOMAS.filter(appears);
+const LEVELS_THAT_APPEAR: ReadonlySet<LanguageLevel> = new Set(["telas_principais", "completo"]);
+const appears = (idioma: RegisteredLanguage) => LEVELS_THAT_APPEAR.has(idioma.nivel);
+const VISIBLE = LANGUAGE_REGISTRY.filter(appears);
 
 describe("the language registry", () => {
   it("does not repeat browser code, tags or subtags", () => {
-    const codes = REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo);
-    const tags = REGISTRO_DE_IDIOMAS.map((idioma) => idioma.tagBcp47);
-    const subtags = REGISTRO_DE_IDIOMAS.flatMap((idioma) => [...idioma.subtagsDoNavegador]);
+    const codes = LANGUAGE_REGISTRY.map((idioma) => idioma.codigo);
+    const tags = LANGUAGE_REGISTRY.map((idioma) => idioma.tagBcp47);
+    const subtags = LANGUAGE_REGISTRY.flatMap((idioma) => [...idioma.subtagsDoNavegador]);
     expect(new Set(codes).size).toBe(codes.length);
     expect(new Set(tags).size).toBe(tags.length);
 
@@ -31,19 +31,19 @@ describe("the language registry", () => {
   });
 
   it("starts with the product standard", () => {
-    expect(REGISTRO_DE_IDIOMAS[0]?.codigo).toBe(IDIOMA_PADRAO);
+    expect(LANGUAGE_REGISTRY[0]?.codigo).toBe(IDIOMA_PADRAO);
   });
 
   it("only English is available", () => {
-    const level = (code: string) => REGISTRO_DE_IDIOMAS.find((i) => i.codigo === code)?.nivel;
+    const level = (code: string) => LANGUAGE_REGISTRY.find((i) => i.codigo === code)?.nivel;
     expect(level("en")).toBe("completo");
     expect(level("pt-BR")).toBeUndefined();
     expect(level("es")).toBeUndefined();
   });
 
   it("no language declares `telas_principais` while the ruler does not exist", () => {
-    const withoutRule = REGISTRO_DE_IDIOMAS.filter(
-      (idioma: IdiomaRegistrado) => idioma.nivel === "telas_principais",
+    const withoutRule = LANGUAGE_REGISTRY.filter(
+      (idioma: RegisteredLanguage) => idioma.nivel === "telas_principais",
     );
     expect(
       withoutRule.map((idioma) => idioma.codigo),
@@ -60,16 +60,16 @@ describe("under construction does not reach anyone", () => {
   it("a value saved in a language that does not appear is served as the default", () => {
 
 
-    for (const idioma of REGISTRO_DE_IDIOMAS) {
+    for (const idioma of LANGUAGE_REGISTRY) {
       const expected = appears(idioma) ? idioma.codigo : IDIOMA_PADRAO;
-      expect(normalizarIdioma(idioma.codigo), idioma.codigo).toBe(expected);
+      expect(normalizeLanguage(idioma.codigo), idioma.codigo).toBe(expected);
     }
   });
 
   it("the browser does not choose a language that does not appear", () => {
 
 
-    for (const idioma of REGISTRO_DE_IDIOMAS) {
+    for (const idioma of LANGUAGE_REGISTRY) {
       for (const subtag of idioma.subtagsDoNavegador) {
         const expected = appears(idioma) ? idioma.codigo : null;
         expect(parseAcceptLanguage(`${subtag}-XX,${subtag};q=0.9`), subtag).toBe(expected);

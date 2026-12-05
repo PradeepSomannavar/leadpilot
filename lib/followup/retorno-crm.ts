@@ -5,18 +5,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Actor } from "@/lib/api/handlers/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 
-import { resolveJanelaDeRetorno, type JanelaDeRetorno } from "./janela";
+import { resolveReturnWindow, type ReturnWindow } from "./janela";
 import {
   agendaRetorno,
-  cancelaRetorno,
-  listaRetornos,
-  situacaoDoRetorno,
+  cancelCallback,
+  listCallbacks,
+  callbackStatus,
   type AgendaRetornoInput,
-  type ResultadoDoAgendamento,
-  type ResultadoDoCancelamento,
+  type SchedulingResult,
+  type CancellationResult,
   type RetornoAgendado,
   type RetornoDb,
 } from "./retorno";
@@ -47,7 +47,7 @@ function forReturn(row: CronRow): RetornoAgendado {
     contactId: row.contact_id,
     quando: row.next_run_at,
     prometidoPara: text(payload.promised_at),
-    situacao: situacaoDoRetorno({
+    situacao: callbackStatus({
       enabled: row.enabled,
       cancelled_at: row.cancelled_at,
       last_error: row.last_error,
@@ -140,22 +140,22 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
 
 
 
-export interface AlvoDoRetorno {
+export interface CallbackTarget {
   contactId: string;
 
   leadId: string | null;
 }
 
-export type ResolucaoDoAlvo =
-  | { ok: true; alvo: AlvoDoRetorno }
+export type TargetResolution =
+  | { ok: true; alvo: CallbackTarget }
   | { ok: false; codigo: "negocio_nao_encontrado" | "negocio_sem_contato" | "cliente_nao_encontrado" };
 
 
-export async function resolveAlvoDoRetorno(
+export async function resolveCallbackTarget(
   admin: SupabaseClient,
   orgId: string,
   ref: { leadId?: string | null; contactId?: string | null },
-): Promise<ResolucaoDoAlvo> {
+): Promise<TargetResolution> {
   if (ref.leadId) {
     const { data, error } = await admin
       .from("crm_leads")
@@ -215,7 +215,7 @@ export async function resolveAlvoDoRetorno(
 
 interface ReturnActivity {
   orgId: string;
-  alvo: AlvoDoRetorno;
+  alvo: CallbackTarget;
   tipo: ActivityType;
   actor: Actor;
   reason: string;
@@ -230,7 +230,7 @@ async function recordsActivity(
   input: ReturnActivity,
 ): Promise<void> {
   if (!input.alvo.leadId) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: input.orgId,
 
 
@@ -255,7 +255,7 @@ async function recordsActivity(
     payload: input.payload,
   });
   if (!result.ok) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: input.orgId,
       leadId: input.alvo.leadId,
       tipo: input.tipo,
@@ -276,15 +276,15 @@ export interface DepsDoRetorno {
 
   agora?: Date;
 
-  janela?: JanelaDeRetorno;
+  janela?: ReturnWindow;
 }
 
-function windowOf(deps: DepsDoRetorno): JanelaDeRetorno {
-  return deps.janela ?? resolveJanelaDeRetorno(process.env);
+function windowOf(deps: DepsDoRetorno): ReturnWindow {
+  return deps.janela ?? resolveReturnWindow(process.env);
 }
 
 
-export type FalhaDeAlvo = Extract<ResolucaoDoAlvo, { ok: false }>;
+export type TargetFailure = Extract<TargetResolution, { ok: false }>;
 
 
 function reasonReadable(textLocal: string): string {
@@ -298,8 +298,8 @@ export async function agendaRetornoNoCrm(
   deps: DepsDoRetorno,
   ref: { leadId?: string | null; contactId?: string | null },
   input: AgendaRetornoInput,
-): Promise<(ResultadoDoAgendamento & { alvo?: AlvoDoRetorno }) | FalhaDeAlvo> {
-  const target = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
+): Promise<(SchedulingResult & { alvo?: CallbackTarget }) | TargetFailure> {
+  const target = await resolveCallbackTarget(deps.admin, deps.orgId, ref);
   if (!target.ok) return { ok: false, codigo: target.codigo };
 
   const now = deps.agora ?? new Date();
@@ -330,13 +330,13 @@ export async function agendaRetornoNoCrm(
 }
 
 
-export async function cancelaRetornoNoCrm(
+export async function cancelCallbackInCrm(
   deps: DepsDoRetorno,
   returnIdLocal2: string,
   input: { motivo: string },
-): Promise<ResultadoDoCancelamento & { alvo?: AlvoDoRetorno }> {
+): Promise<CancellationResult & { alvo?: CallbackTarget }> {
   const nowLocal = deps.agora ?? new Date();
-  const resultLocal2 = await cancelaRetorno(
+  const resultLocal2 = await cancelCallback(
     criaRetornoDbSupabase(deps.admin),
     { agora: nowLocal },
     { orgId: deps.orgId, retornoId: returnIdLocal2 },
@@ -344,10 +344,10 @@ export async function cancelaRetornoNoCrm(
   );
   if (!resultLocal2.ok) return resultLocal2;
 
-  const targetLocal = await resolveAlvoDoRetorno(deps.admin, deps.orgId, {
+  const targetLocal = await resolveCallbackTarget(deps.admin, deps.orgId, {
     contactId: resultLocal2.retorno.contactId,
   });
-  const targetResolved: AlvoDoRetorno = targetLocal.ok
+  const targetResolved: CallbackTarget = targetLocal.ok
     ? targetLocal.alvo
     : { contactId: resultLocal2.retorno.contactId, leadId: null };
 
@@ -368,15 +368,15 @@ export async function cancelaRetornoNoCrm(
   return { ...resultLocal2, alvo: targetResolved };
 }
 
-export async function listaRetornosNoCrm(
+export async function listCallbacksInCrm(
   deps: DepsDoRetorno,
   ref: { leadId?: string | null; contactId?: string | null },
   opts: { limite?: number } = {},
-): Promise<{ ok: true; alvo: AlvoDoRetorno; retornos: RetornoAgendado[] } | FalhaDeAlvo> {
-  const targetLocal2 = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
+): Promise<{ ok: true; alvo: CallbackTarget; retornos: RetornoAgendado[] } | TargetFailure> {
+  const targetLocal2 = await resolveCallbackTarget(deps.admin, deps.orgId, ref);
   if (!targetLocal2.ok) return { ok: false, codigo: targetLocal2.codigo };
 
-  const returns = await listaRetornos(
+  const returns = await listCallbacks(
     criaRetornoDbSupabase(deps.admin),
     { orgId: deps.orgId, contactId: targetLocal2.alvo.contactId },
     opts,

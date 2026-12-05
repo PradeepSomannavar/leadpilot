@@ -16,7 +16,7 @@ import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   const writeLimit = await tokenWriteLimit(authz, "conversation_media", requestId);
   if (writeLimit) return writeLimit;
   // The token branch has no user language, so use the product default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Get the client from `authz`, not `createClient()`: the token branch has NO
   // session cookie, so a session client would be anonymous and RLS would return …

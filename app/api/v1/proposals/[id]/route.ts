@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { resolverItensDaProposta } from "@/lib/propostas/itens";
 import { propostaItemSchema } from "@/lib/schemas/propostas";
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -202,7 +202,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });

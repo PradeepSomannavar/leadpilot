@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { bulkContactActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkContactActionInput } from "@/lib/schemas";
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // check prevents a `viewer` from getting N item rejections instead of one …
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let input: BulkContactActionInput;
   try {

@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 
 import { collectExportData } from "@/lib/lgpd/export-collector";
-import { copiaDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
 
 type Row = Record<string, unknown>;
 const ORG = "org-a", CONTACT = "contato-a";
@@ -129,7 +129,7 @@ describe("LGPD access to CTWA clicks", () => {
     const payload = await collectExportData(order);
     const expected = [{ ctwa_clid: "clique-proprio", captured_at: "2026-10-26T12:00:00Z", status: "sent", attempted_at: "2026-10-26T12:00:01Z", created_at: "2026-10-26T12:00:00Z" }];
     expect(payload.meta_ctwa_click_dispatches).toEqual(expected);
-    expect(copiaDoTitular(payload, "BR").meta_ctwa_click_dispatches).toEqual(expected);
+    expect(dataSubjectCopy(payload, "BR").meta_ctwa_click_dispatches).toEqual(expected);
     expect(JSON.stringify(payload.meta_ctwa_click_dispatches)).not.toMatch(/PRIVADO|outro-|claim|event_id|first_message_id|activation_at_capture/);
     expect(readings.filter((l) => l.tabela === TABLE)[0]?.colunas).toBe("ctwa_clid, captured_at, status, attempted_at, created_at");
   });

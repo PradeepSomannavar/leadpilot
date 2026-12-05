@@ -1,6 +1,6 @@
 
-import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
-import { normalizarIdioma, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
+import { offeredCountries } from "@/lib/legal/perfil-do-pais";
+import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
 import { FUSOS_OFERECIDOS, fusoValido } from "@/lib/tempo/fusos";
 
@@ -83,7 +83,7 @@ function acceptLanguageRegion(header: string | null | undefined): string | null 
 export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 
   const fromScreen = signupHintsToStore({ idioma: clues.idioma }).idioma ?? null;
-  const locale = normalizarIdioma(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
+  const locale = normalizeLanguage(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
 
 
   const rawTimezone = clues.fuso?.trim() ?? "";
@@ -102,7 +102,7 @@ export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
   const timezone = browserTimezone ?? (countryLocal ? COUNTRY_TIMEZONE[countryLocal] : undefined);
   const currencyLocal = countryLocal ? COUNTRY_CURRENCY[countryLocal] : undefined;
   const currency = currencyLocal && (MOEDAS_SERVIDAS as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
-  const country = countryLocal && paisesOferecidos().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
+  const country = countryLocal && offeredCountries().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
 
   return {
     locale,
@@ -122,7 +122,7 @@ export function signupHintsToStore(raw: { idioma?: unknown; fuso?: unknown }): {
   fuso?: string;
 } {
   const language =
-    typeof raw.idioma === "string" && normalizarIdioma(raw.idioma) === raw.idioma
+    typeof raw.idioma === "string" && normalizeLanguage(raw.idioma) === raw.idioma
       ? (raw.idioma as Idioma)
       : undefined;
   const timezone =

@@ -11,7 +11,7 @@ import {
   pairingPhoneSchema,
   requestChannelPairingCode,
 } from "@/lib/channels/pairing-code";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 const input = z.object({ phone_number: pairingPhoneSchema }).strict();
@@ -35,7 +35,7 @@ export async function POST(
       requestId,
       headers,
     });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const path = z.object({ id: z.string().uuid() }).safeParse(await params);
   const body = input.safeParse(await req.json().catch(() => null));
   if (!path.success || !body.success)

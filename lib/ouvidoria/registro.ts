@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { ouvidoriaLigada } from "@/lib/schemas/settings";
 
@@ -138,7 +138,7 @@ export async function registrarManifestacao(
 
 
 
-  if (!(await moduloLigado(deps.supabase, "ouvidoria"))) return { ok: false, erro: "modulo_desligado" };
+  if (!(await isModuleEnabled(deps.supabase, "ouvidoria"))) return { ok: false, erro: "modulo_desligado" };
 
   const activation = await moduleAcceptsRegistration(deps);
   if (activation.falhou) return { ok: false, erro: "erro_ao_gravar" };

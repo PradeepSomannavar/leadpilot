@@ -1,12 +1,12 @@
 
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
 export function filterOptions<T extends { label: string }>(
   options: T[],
   search: string,
 ): T[] {
-  const term = termoSemAcento(search.trim());
+  const term = termWithoutAccents(search.trim());
   if (!term) return options;
-  return options.filter((option) => termoSemAcento(option.label).includes(term));
+  return options.filter((option) => termWithoutAccents(option.label).includes(term));
 }

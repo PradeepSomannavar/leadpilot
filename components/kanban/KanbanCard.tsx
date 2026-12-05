@@ -4,7 +4,7 @@ import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
-import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
+import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { resolveCardState, stageAgeLabel, type CardInput } from "@/lib/kanban/card-state";
@@ -58,7 +58,7 @@ export function KanbanCard({
 }: KanbanCardProps) {
   const t = useT();
   const value = formatValue(card.valueCents, card.currency);
-  const recurring = rotuloDaRecorrencia(
+  const recurring = recurrenceLabel(
     card.recurringValueCents,
     card.recurringPeriod,
     card.currency ?? MOEDA_PADRAO,

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PAIS_PADRAO, perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,7 @@ import {
   ADDRESS_FIELDS,
   type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
-import { camposQueMudaram, mensagemDaRecusa, recusasDePadrao } from "@/lib/leads/padrao-do-campo";
+import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
 import {
   contactPatchSchemaDoPais,
   CONTACT_TIPOS,
@@ -87,7 +87,7 @@ export function EditContactDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const profile = perfilDoPais(org?.country);
+  const profile = countryProfile(org?.country);
   const update = useUpdateContact(contact.id);
   const { definirCor: setColor } = useDefinirCorDaEtiqueta();
   const canSetColor = roleAtLeast(org?.role, "manager");
@@ -167,12 +167,12 @@ export function EditContactDialog({
   async function onSubmit(values: FormShape) {
     setServerError(null);
 
-    const rejections = recusasDePadrao(
+    const rejections = patternRejections(
       customFieldDefs,
-      camposQueMudaram(values.custom_fields, contact.custom_fields),
+      fieldsThatChanged(values.custom_fields, contact.custom_fields),
     );
     if (rejections.length > 0) {
-      setServerError(mensagemDaRecusa(rejections[0]!, t));
+      setServerError(rejectionMessage(rejections[0]!, t));
       return;
     }
 
@@ -227,7 +227,7 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-phone">
-              {profile.codigo === PAIS_PADRAO
+              {profile.codigo === DEFAULT_COUNTRY
                 ? t("Phone (area code + number)")
                 : t("Phone (E.164)")}
             </Label>
@@ -241,7 +241,7 @@ export function EditContactDialog({
             idPrefix="ec"
             valores={address}
             onCampo={(fieldLocal, valueLocal2) => form.setValue(fieldLocal, valueLocal2, { shouldDirty: true })}
-            consultarCep={profile.codigo === PAIS_PADRAO}
+            consultarCep={profile.codigo === DEFAULT_COUNTRY}
             disabled={update.isPending}
           />
           <div className="space-y-2">

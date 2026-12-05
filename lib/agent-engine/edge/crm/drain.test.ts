@@ -7,7 +7,7 @@ import { ANCORA_ISO_8601, LOTE_DE_REABERTURA } from '@/lib/messaging/media/leitu
 import { drainTick } from './drain';
 
 const { acordarLacoDeEventLog: wakeEventLogLoop } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
-vi.mock('@/lib/event-log/sinal-de-trabalho', () => ({ acordarLacoDeEventLog: wakeEventLogLoop }));
+vi.mock('@/lib/event-log/sinal-de-trabalho', () => ({ wakeEventLogLoop: wakeEventLogLoop }));
 
 const knobs = { batchSize: 10, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 60000 };
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;

@@ -17,8 +17,8 @@ import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
 import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalogo/fotos";
 import { feedSourceView } from "@/lib/catalogo/fonte-do-feed";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO, type Produto } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +37,7 @@ export default async function ProdutosPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const user = await requireAuth();
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 
@@ -105,7 +105,7 @@ export default async function ProdutosPage({
   // O módulo `catalogo_por_feed` (doc 322, A): desligado, a seção nem existe e a
   // fonte nem é lida. A leitura é pelo cliente da sessão (RLS da organização).
   let fonteDoFeed: ReactNode = null;
-  if (await moduloLigado(createAdminClient(), "catalogo_por_feed")) {
+  if (await isModuleEnabled(createAdminClient(), "catalogo_por_feed")) {
     const { data: linha, error: erroDaFonte } = await supabase
       .from("catalog_feed_sources")
       .select("url,formato,ultima_leitura_em,ultimo_resumo,falhas_seguidas,ultimo_erro")

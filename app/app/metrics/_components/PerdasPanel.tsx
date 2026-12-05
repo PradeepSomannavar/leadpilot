@@ -6,7 +6,7 @@
  */
 import { useT } from "@/hooks/i18n/useT";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
-import { SEM_CATEGORIA, SEM_ETAPA, SEM_MOEDA, SEM_MOTIVO } from "@/lib/metrics/perdas";
+import { UNCATEGORIZED, SEM_ETAPA, SEM_MOEDA, SEM_MOTIVO } from "@/lib/metrics/perdas";
 import { usePerdasMetrics } from "@/hooks/metrics/usePerdasMetrics";
 import { formatValorDoNegocio } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +25,7 @@ function formataMoeda(moeda: string, cents: number): string {
 }
 
 /** Os rótulos que o SERVIDOR põe no lugar da ausência: texto do produto, traduzível. */
-const SENTINELAS = new Set<string>([SEM_MOTIVO, SEM_CATEGORIA, SEM_ETAPA, SEM_MOEDA]);
+const SENTINELAS = new Set<string>([SEM_MOTIVO, UNCATEGORIZED, SEM_ETAPA, SEM_MOEDA]);
 
 function Bloco({
   titulo,

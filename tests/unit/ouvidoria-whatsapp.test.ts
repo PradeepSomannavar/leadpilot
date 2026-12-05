@@ -12,17 +12,17 @@ const { moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo 
   moduloLigado: vi.fn(),
   moduloLigadoComMemo: vi.fn(),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabled, isModuleEnabledWithMemo: moduleEnabledWithMemo }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: vi.fn(async () => ({ lead: {}, jaEstava: false })),
+  closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: vi.fn(async () => ({ criado: true, leadId: "lead-1" })),
+  ensureConversationLead: vi.fn(async () => ({ criado: true, leadId: "lead-1" })),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
@@ -63,7 +63,7 @@ import {
   type PortasDaOuvidoria,
   type RascunhoDaOuvidoria,
 } from "@/lib/ouvidoria/whatsapp";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { DESVIOS_DA_ENTRADA } from "@/lib/modulos/desvios-da-entrada";
 import { TEXTO_MAXIMO } from "@/lib/ouvidoria/registro";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
@@ -505,7 +505,7 @@ describe("intake deviation (#3611, slice 2)", () => {
     );
 
 
-    expect(garantirLeadDaConversa).not.toHaveBeenCalled();
+    expect(ensureConversationLead).not.toHaveBeenCalled();
     expect(record.tabelas.crm_leads).toHaveLength(0);
 
     expect(record.rpcs.filter((r) => r.nome === "emit_event")).toHaveLength(0);
@@ -521,7 +521,7 @@ describe("intake deviation (#3611, slice 2)", () => {
       entryOfIngestao(),
     );
 
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
+    expect(ensureConversationLead).toHaveBeenCalledTimes(1);
 
     expect(sent).toHaveLength(0);
   });
@@ -536,7 +536,7 @@ describe("intake deviation (#3611, slice 2)", () => {
     );
 
     expect(moduleEnabledWithMemo).toHaveBeenCalledWith(record.client, "ouvidoria");
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
+    expect(ensureConversationLead).toHaveBeenCalledTimes(1);
     expect(sent).toHaveLength(0);
 
     expect(record.escritas.filter((e) => e.table === "conversations")).toHaveLength(0);

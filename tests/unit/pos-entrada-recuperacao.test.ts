@@ -23,26 +23,26 @@ vi.mock("@/lib/audit", () => ({ audit: sp.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: sp.warn, error: vi.fn() } }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({ garantirLeadDaConversa: sp.garantirLead }));
-vi.mock("@/lib/leads/encerramento", () => ({ encerraDemanda: sp.encerraDemanda }));
+vi.mock("@/lib/leads/nascimento-do-lead", () => ({ ensureConversationLead: sp.garantirLead }));
+vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: sp.encerraDemanda }));
 vi.mock("@/lib/followup/reactivity", () => ({
   applyReactivityEvent: sp.reatividade,
   createSupabaseReactivityClient: () => ({}),
 }));
 vi.mock("@/lib/followup/aplicar-inbound", () => ({
-  aplicarTextoNosFollowups: sp.textoNosFollowups,
-  textoDoPayloadInbound: (p: Record<string, unknown> | null | undefined) =>
+  applyTextToFollowups: sp.textoNosFollowups,
+  inboundPayloadText: (p: Record<string, unknown> | null | undefined) =>
     typeof p?.body_preview === "string" ? p.body_preview : "",
 }));
 vi.mock("@/lib/campanhas/resposta", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: sp.marcarConversa }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
 vi.mock("@/lib/contacts/contato-pessoal", () => ({ readContactPersonalStatus: sp.pessoal }));
-vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({ ehContatoDoNumeroInterno: sp.numeroInterno }));
+vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({ isInternalNumberContact: sp.numeroInterno }));
 
 import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/pos-entrada";
 

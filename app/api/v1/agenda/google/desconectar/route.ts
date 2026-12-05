@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate as translateText } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
 
   const authorization = await requireRole("agent", { requestId, resource: "calendar_connections" });
   if (!authorization.ok) return authorization.response;
-  const translate = (text: string) => traduzir(text, authorization.user.idioma);
+  const translate = (text: string) => translateText(text, authorization.user.idioma);
   const { user, org } = authorization;
 
   let targetUserId = user.id;

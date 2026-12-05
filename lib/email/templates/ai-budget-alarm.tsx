@@ -1,7 +1,7 @@
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-import { preencher } from "./texto";
+import { fill } from "./texto";
 
 export interface BudgetAlarmEmailOptions {
   pct: number;
@@ -19,7 +19,7 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
 } {
   const language = opts.idioma ?? IDIOMA_PADRAO;
   const t = (textLocal: string, values: Readonly<Record<string, string>> = {}) =>
-    preencher(traduzir(textLocal, language), values);
+    fill(translate(textLocal, language), values);
   const brl = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
   const fmt = (cents: number): string => brl.format(cents / 100);
 

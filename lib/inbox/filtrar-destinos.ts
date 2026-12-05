@@ -1,18 +1,18 @@
 
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
-export interface DestinoDeEncaminhamento {
+export interface ForwardingDestination {
   id: string;
   rotulo: string;
 }
 
 
-export function filtrarDestinos(
-  destinations: DestinoDeEncaminhamento[],
+export function filterDestinations(
+  destinations: ForwardingDestination[],
   search: string,
-): DestinoDeEncaminhamento[] {
-  const term = termoSemAcento(search.trim());
+): ForwardingDestination[] {
+  const term = termWithoutAccents(search.trim());
   if (!term) return destinations;
-  return destinations.filter((destination) => termoSemAcento(destination.rotulo).includes(term));
+  return destinations.filter((destination) => termWithoutAccents(destination.rotulo).includes(term));
 }

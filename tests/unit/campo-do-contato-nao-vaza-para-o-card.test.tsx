@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ country: null }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -30,7 +30,7 @@ describe("the contact field does not leak onto the card (issue #2791)", () => {
     render(
       <CustomFieldsEditor
         mode="contact"
-        fields={camposPorEscopo(camposDoFunil(SETTINGS), "contato")}
+        fields={fieldsByScope(pipelineFields(SETTINGS), "contato")}
         value={{}}
         onChange={() => {}}
       />,
@@ -45,7 +45,7 @@ describe("the contact field does not leak onto the card (issue #2791)", () => {
     render(
       <CustomFieldsEditor
         mode="lead"
-        fields={camposPorEscopo(camposDoFunil(SETTINGS), "negocio")}
+        fields={fieldsByScope(pipelineFields(SETTINGS), "negocio")}
         value={{}}
         onChange={() => {}}
       />,
@@ -59,7 +59,7 @@ describe("the contact field does not leak onto the card (issue #2791)", () => {
 describe("the wiring: each screen asks for the right scope (issue #2791)", () => {
   it("the contact form filters by `contato`", () => {
     const file = source("app/app/contacts/[id]/_client.tsx");
-    expect(file).toContain('camposPorEscopo(');
+    expect(file).toContain('fieldsByScope(');
     expect(file).toContain('"contato"');
   });
 
@@ -70,7 +70,7 @@ describe("the wiring: each screen asks for the right scope (issue #2791)", () =>
       "app/api/v1/contacts/[id]/crm-summary/route.ts",
     ]) {
       const text = source(file);
-      expect(text).toContain("camposPorEscopo(");
+      expect(text).toContain("fieldsByScope(");
       expect(text).toContain('"negocio"');
     }
   });

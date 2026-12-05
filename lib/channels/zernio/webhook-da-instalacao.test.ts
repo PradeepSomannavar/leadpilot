@@ -9,12 +9,12 @@ const h = vi.hoisted(() => ({
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: async (key: string) => ({
+  installationValue: async (key: string) => ({
     valor: h.config.get(key) ?? null,
     fonte: h.config.has(key) ? "banco" : "ausente",
   }),
-  gravarSeAusente: h.gravarSeAusente,
-  gravarPelaTela: h.gravarPelaTela,
+  saveIfAbsent: h.gravarSeAusente,
+  saveFromScreen: h.gravarPelaTela,
 }));
 
 import {

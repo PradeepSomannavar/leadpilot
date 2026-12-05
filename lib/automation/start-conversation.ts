@@ -9,7 +9,7 @@ import {
   type MessageProvider,
 } from "@/lib/channels/capabilities";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { abrirNegocioDaConversaNova } from "@/lib/leads/entrada-automatica-no-funil";
+import { openDealForNewConversation } from "@/lib/leads/entrada-automatica-no-funil";
 import { logger } from "@/lib/logger";
 
 
@@ -105,7 +105,7 @@ export async function ensureConversation(
 
 
   try {
-    await abrirNegocioDaConversaNova(admin, { organizationId, contactId, conversationId });
+    await openDealForNewConversation(admin, { organizationId, contactId, conversationId });
   } catch (error) {
     logger.error("[start-conversation] entrada no funil não pôde ser aplicada", {
       organizationId,

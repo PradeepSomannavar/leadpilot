@@ -4,17 +4,17 @@ import { unframedCustomerUtterance } from "@/lib/agent-engine/edge/crm/moldura-d
 
 import {
   FRASE_DO_MOTIVO,
-  MARCA_DO_JEV,
-  PISO_DO_BRIEFING,
-  type MotivoDaPassagem,
-  type TentativaDaPassagem,
+  JEV_MARKER,
+  MIN_BRIEFING_LENGTH,
+  type RecordedHandoffReason,
+  type HandoffAttempt,
 } from "./passagem";
 
 
-export { PISO_DO_BRIEFING } from "./passagem";
+export { MIN_BRIEFING_LENGTH } from "./passagem";
 
 
-export interface CheckpointParaBriefing {
+export interface BriefingCheckpoint {
   commitments: string[];
   objections: string[];
   next_action: string | null;
@@ -24,7 +24,7 @@ export interface CheckpointParaBriefing {
 }
 
 
-export function checkpointDoBanco(row: unknown): CheckpointParaBriefing | null {
+export function checkpointFromDatabase(row: unknown): BriefingCheckpoint | null {
   if (row === null || typeof row !== "object") return null;
   const l = row as Record<string, unknown>;
   const list = (v: unknown): string[] =>
@@ -45,13 +45,13 @@ export interface EntradaDoBriefing {
     cliente_quer?: string | null;
   } | null;
 
-  checkpoint: CheckpointParaBriefing | null;
+  checkpoint: BriefingCheckpoint | null;
 
   pendentesDoCliente?: readonly string[];
 
   declaracaoDoTurno?: TurnDeclaration | null;
 
-  motivo?: { codigo: MotivoDaPassagem; texto?: string | null; percebidoPeloJev?: boolean } | null;
+  motivo?: { codigo: RecordedHandoffReason; texto?: string | null; percebidoPeloJev?: boolean } | null;
 
   caso?: {
     titulo: string;
@@ -68,7 +68,7 @@ const MAX_FIELDS_COLLECTED = 12;
 const MAX_LABEL_OF_FIELD = 80;
 const MAX_VALUE_OF_FIELD = 400;
 
-export interface BriefingDaPassagem {
+export interface HandoffBriefing {
 
   body: string;
 
@@ -78,7 +78,7 @@ export interface BriefingDaPassagem {
 
   content: string | null;
 
-  tentativas: TentativaDaPassagem[];
+  tentativas: HandoffAttempt[];
 }
 
 
@@ -90,8 +90,8 @@ function clean(text: string | null | undefined): string | null {
 
 function normalizeAttempts(
   raw: ReadonlyArray<{ o_que: string; desfecho?: string }> | undefined,
-): TentativaDaPassagem[] {
-  const output: TentativaDaPassagem[] = [];
+): HandoffAttempt[] {
+  const output: HandoffAttempt[] = [];
   for (const t of raw ?? []) {
     const oThat = clean(t.o_que);
     if (oThat === null) continue;
@@ -127,7 +127,7 @@ function blockOfFieldsCollected(fields: ReadonlyArray<{ rotulo: string; valor: s
 
 
 function blockOfCheckpoint(
-  checkpoint: CheckpointParaBriefing | null,
+  checkpoint: BriefingCheckpoint | null,
   declaration: TurnDeclaration | null,
 ): string {
   if (checkpoint === null) return "";
@@ -144,7 +144,7 @@ function blockOfCheckpoint(
 }
 
 
-export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassagem {
+export function buildHandoffBriefing(e: EntradaDoBriefing): HandoffBriefing {
   const attempts = normalizeAttempts(e.declaradoPeloModelo?.tentativas);
   const fieldsLocal = normalizeFieldsCollected(e.camposColetados);
 
@@ -174,7 +174,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
   const blocks: string[] = [];
 
   if (e.motivo) {
-    const mark = e.motivo.percebidoPeloJev === true ? ` ${MARCA_DO_JEV}` : "";
+    const mark = e.motivo.percebidoPeloJev === true ? ` ${JEV_MARKER}` : "";
     blocks.push(`Why the AI handed it over: ${FRASE_DO_MOTIVO[e.motivo.codigo]}${mark}`);
     const written = clean(e.motivo.texto);
     // Autoria variável (o modelo na ferramenta, uma pessoa no MCP), e não
@@ -231,7 +231,7 @@ ${ofCheckpoint}`,
   }
 
   return {
-    body: blocks.length === 0 ? PISO_DO_BRIEFING : blocks.join("\n"),
+    body: blocks.length === 0 ? MIN_BRIEFING_LENGTH : blocks.join("\n"),
     title,
     notes,
     content,

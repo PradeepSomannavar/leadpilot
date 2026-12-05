@@ -1,12 +1,12 @@
 
 
-import { diaEmTornoDaPascoa } from "./pascoa";
+import { dayRelativeToEaster } from "./pascoa";
 
 
-export const PRIMEIRO_ANO_COBERTO = 2000;
+export const FIRST_COVERED_YEAR = 2000;
 
 
-export const ULTIMO_ANO_COBERTO = 2100;
+export const LAST_COVERED_YEAR = 2100;
 
 
 const FIXED_DATES = [
@@ -23,18 +23,18 @@ const FIXED_DATES = [
 ];
 
 
-export function feriadosDePortugalDoAno(year: number): string[] {
+export function portugalHolidaysForYear(year: number): string[] {
   return [
     ...FIXED_DATES.map((md) => `${year}-${md}`),
-    diaEmTornoDaPascoa(year, -2),
-    diaEmTornoDaPascoa(year, 60),
+    dayRelativeToEaster(year, -2),
+    dayRelativeToEaster(year, 60),
   ];
 }
 
 export const HOLIDAYS_PT_ISO: string[] = (() => {
   const list: string[] = [];
-  for (let year = PRIMEIRO_ANO_COBERTO; year <= ULTIMO_ANO_COBERTO; year++) {
-    list.push(...feriadosDePortugalDoAno(year));
+  for (let year = FIRST_COVERED_YEAR; year <= LAST_COVERED_YEAR; year++) {
+    list.push(...portugalHolidaysForYear(year));
   }
   return list;
 })();

@@ -104,7 +104,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditados.push({ action: e.action, metadata: e.metadata });
   },
 }));
-vi.mock("@/lib/leads/campos-exigidos", () => ({ settingsDoFunil: async () => h.funil }));
+vi.mock("@/lib/leads/campos-exigidos", () => ({ pipelineSettings: async () => h.funil }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   updateLeadHandler: async (db: unknown, ctxLocal: unknown, leadId: string, patch: unknown) => {
     if (h.erroNaGravacao) throw h.erroNaGravacao;
@@ -115,7 +115,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 
 import { GET } from "@/app/api/v1/leads/[id]/field-proposals/route";
 import { POST } from "@/app/api/v1/leads/[id]/field-proposals/[pid]/route";
-import { confereCampoLido } from "@/lib/leads/proposta-de-campos-por-documento";
+import { checkExtractedField } from "@/lib/leads/proposta-de-campos-por-documento";
 
 function ctx(id = LEAD, pid = PID) {
   return { params: Promise.resolve({ id, pid }) };
@@ -169,7 +169,7 @@ describe("the confirmation retains the number that the review showed", () => {
     const field = { key: "medida", label: "Medida", type: type };
 
 
-    const reading = confereCampoLido(field, document);
+    const reading = checkExtractedField(field, document);
     expect(reading).toEqual({ ok: true, valor: expected });
     if (!reading.ok) return;
     h.funil = { fields: [field] };

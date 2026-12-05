@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ redirect: (p: string) => { throw new Error(`
 vi.mock("@/lib/auth/server", () => ({ requireAuth: async () => ({ id: USER, idioma: "pt-BR", support: h.support, is_platform_admin: h.platformAdmin, platform_admin_scope: h.scope }),
   activeOrganizationWithoutGate: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), requireMfaProof: h.mfa }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => "asaas" }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
 vi.mock("@/lib/branding/saida", () => ({ supportEmail: async () => "suporte@revenda.test" }));

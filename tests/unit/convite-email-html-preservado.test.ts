@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import fixture from "@/tests/fixtures/convites-2649-html-main.json";
 import type { OutputBranding } from "@/lib/branding/saida";
-import { montarTemplateDeAcesso, type ModeloDeAcesso } from "@/lib/email/templates/acesso-gotrue";
+import { buildAccessTemplate, type AccessTemplate } from "@/lib/email/templates/acesso-gotrue";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 
 
@@ -30,7 +30,7 @@ describe("Cleaning emails preserves distributed identity", () => {
       expect(JSON.stringify(current)).not.toMatch(/Você foi convidado|convidou você/i);
       if (brand.logoUrl) expect(current.html).toContain(brand.logoUrl.replaceAll("&", "&amp;"));
     } else {
-      const current = montarTemplateDeAcesso(caseValue.tipo as ModeloDeAcesso, brand);
+      const current = buildAccessTemplate(caseValue.tipo as AccessTemplate, brand);
       expect(current).toContain("<!doctype html>");
       expect(current).toContain(`lang="en"`);
       expect(current).toContain(brand.nome.replaceAll("&", "&amp;"));

@@ -5,24 +5,24 @@ import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { buildLeadActivityRow, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
   posicaoEntre,
-  slugDeNome,
-  updatesDeMarcacao,
-  validarArquivamento,
-  validarJanelaDeEsfriamento,
-  validarMarcacao,
-  validarNomeDeEtapa,
-  type EtapaEditavel,
-  type PatchDeMarcacao,
-  type UpdateDeMarcacao,
+  slugFromName,
+  markerUpdates,
+  validateArchiving,
+  validateCooldownWindow,
+  validateMarker,
+  validateStageName,
+  type EditableStage,
+  type MarkerPatch,
+  type MarkerUpdate,
 } from "@/lib/leads/stage-editing";
 import { autoriaDaMudanca } from "@/lib/operacao/autoria";
 
 type SB = SupabaseClient;
 
-export interface DepsDeEtapa {
+export interface StageDeps {
   supabase: SB;
   organizationId: string;
   /** Quem está agindo. NUNCA sai do input — é resolvido de fonte confiável pelo chamador. */
@@ -35,7 +35,7 @@ const COLUMNS =
   "id, name, slug, description, position, is_won, is_lost, is_archived, win_probability, agent_stage_hint, avisar_na_central, expected_duration_hours, last_change_actor_kind, last_change_at";
 
 
-export interface EtapaVisivel {
+export interface VisibleStage {
   id: string;
   name: string;
   slug: string;
@@ -57,7 +57,7 @@ export interface EtapaVisivel {
   last_change_at: string | null;
 }
 
-type ReadStage = EtapaEditavel & {
+type ReadStage = EditableStage & {
   avisar_na_central?: boolean | null;
   description?: string | null;
   agent_stage_hint?: string | null;
@@ -66,7 +66,7 @@ type ReadStage = EtapaEditavel & {
 };
 
 
-export async function lerFunil(
+export async function readPipeline(
   supabase: SB,
   orgId: string,
   pipelineId: string,
@@ -92,7 +92,7 @@ export async function lerFunil(
 }
 
 
-export function corpo(stages: ReadStage[]): { etapas: EtapaVisivel[] } {
+export function body(stages: ReadStage[]): { etapas: VisibleStage[] } {
   return {
     etapas: stages
       .filter((e) => !e.is_archived)
@@ -115,7 +115,7 @@ export function corpo(stages: ReadStage[]): { etapas: EtapaVisivel[] } {
 }
 
 
-export function conflitoDoBanco(
+export function databaseConflict(
   error: { code?: string } | null | undefined,
   nameOfStage: string,
   requestId: string,
@@ -142,16 +142,16 @@ function errorOfDatabase(
   requestId: string,
 ): ApiError {
   return (
-    conflitoDoBanco(error, nameOfStage, requestId) ??
+    databaseConflict(error, nameOfStage, requestId) ??
     new ApiError(500, "internal_error", undefined, requestId, error.message)
   );
 }
 
 
-async function pipelineOrNothingDone(deps: DepsDeEtapa, pipelineId: string): Promise<ReadStage[]> {
+async function pipelineOrNothingDone(deps: StageDeps, pipelineId: string): Promise<ReadStage[]> {
   let stages: ReadStage[] | null;
   try {
-    stages = await lerFunil(deps.supabase, deps.organizationId, pipelineId);
+    stages = await readPipeline(deps.supabase, deps.organizationId, pipelineId);
   } catch (err) {
     throw new ApiError(500, "internal_error", undefined, deps.requestId, (err as Error).message);
   }
@@ -165,11 +165,11 @@ async function pipelineOrNothingDone(deps: DepsDeEtapa, pipelineId: string): Pro
 
 
 async function pipelineAfter(
-  deps: DepsDeEtapa,
+  deps: StageDeps,
   pipelineId: string,
-): Promise<{ etapas: EtapaVisivel[] }> {
+): Promise<{ etapas: VisibleStage[] }> {
   const after = await pipelineOrNothingDone(deps, pipelineId);
-  return corpo(after);
+  return body(after);
 }
 
 
@@ -179,22 +179,22 @@ function authorOfAudit(actor: Actor): { actorUserId: string | null; metadata: Re
 }
 
 
-export interface EtapaCriada {
+export interface CreatedStage {
   stageId: string;
-  funil: { etapas: EtapaVisivel[] };
+  funil: { etapas: VisibleStage[] };
 }
 
 
-export async function criarEtapa(
-  deps: DepsDeEtapa,
+export async function createStage(
+  deps: StageDeps,
   input: { pipelineId: string; nome: string; expected_duration_hours?: number | null },
-): Promise<EtapaCriada> {
+): Promise<CreatedStage> {
   const name = input.nome.trim();
   const stages = await pipelineOrNothingDone(deps, input.pipelineId);
 
 
 
-  const verdict = validarNomeDeEtapa(name, stages, null);
+  const verdict = validateStageName(name, stages, null);
   if (!verdict.ok) {
     throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
   }
@@ -202,7 +202,7 @@ export async function criarEtapa(
 
 
   if (input.expected_duration_hours !== undefined && input.expected_duration_hours !== null) {
-    const window = validarJanelaDeEsfriamento(input.expected_duration_hours);
+    const window = validateCooldownWindow(input.expected_duration_hours);
     if (!window.ok) {
       throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, window.erro);
     }
@@ -215,7 +215,7 @@ export async function criarEtapa(
     name,
 
 
-    slug: slugDeNome(name, stages.map((e) => e.slug)),
+    slug: slugFromName(name, stages.map((e) => e.slug)),
     position: posicaoEntre(stages[stages.length - 1]?.position ?? null, null),
     ...authorship,
 
@@ -248,7 +248,7 @@ export async function criarEtapa(
 }
 
 
-export interface PedidoDeEdicao {
+export interface EditRequest {
   name?: string;
   is_won?: boolean;
   is_lost?: boolean;
@@ -262,10 +262,10 @@ export interface PedidoDeEdicao {
   expected_duration_hours?: number | null;
 }
 
-export async function atualizarEtapa(
-  deps: DepsDeEtapa,
-  input: { pipelineId: string; stageId: string; pedido: PedidoDeEdicao },
-): Promise<{ funil: { etapas: EtapaVisivel[] }; updates: UpdateDeMarcacao[] }> {
+export async function updateStage(
+  deps: StageDeps,
+  input: { pipelineId: string; stageId: string; pedido: EditRequest },
+): Promise<{ funil: { etapas: VisibleStage[] }; updates: MarkerUpdate[] }> {
   const { pipelineId, stageId, pedido: request } = input;
   const stages = await pipelineOrNothingDone(deps, pipelineId);
 
@@ -290,7 +290,7 @@ export async function atualizarEtapa(
 
 
   if (request.name !== undefined) {
-    const verdict = validarNomeDeEtapa(request.name, stages, stageId);
+    const verdict = validateStageName(request.name, stages, stageId);
     if (!verdict.ok) {
       throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
@@ -312,7 +312,7 @@ export async function atualizarEtapa(
 
 
   if (request.expected_duration_hours !== undefined && request.expected_duration_hours !== null) {
-    const verdict = validarJanelaDeEsfriamento(request.expected_duration_hours);
+    const verdict = validateCooldownWindow(request.expected_duration_hours);
     if (!verdict.ok) {
       throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
@@ -320,13 +320,13 @@ export async function atualizarEtapa(
 
   const hasMarking = request.is_won !== undefined || request.is_lost !== undefined;
   if (hasMarking) {
-    const verdict = validarMarcacao(stages, stageId, request);
+    const verdict = validateMarker(stages, stageId, request);
     if (!verdict.ok) {
       throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
   }
 
-  const patchOfTarget: PatchDeMarcacao & {
+  const patchOfTarget: MarkerPatch & {
     name?: string;
     position?: number;
     win_probability?: number | null;
@@ -372,7 +372,7 @@ export async function atualizarEtapa(
 
 
 
-  const updates: UpdateDeMarcacao[] = hasMarking ? updatesDeMarcacao(stages, stageId, request) : [];
+  const updates: MarkerUpdate[] = hasMarking ? markerUpdates(stages, stageId, request) : [];
   if (Object.keys(patchOfTarget).length > 0) {
     const i = updates.findIndex((u) => u.stageId === stageId);
     if (i >= 0) updates[i] = { stageId, patch: { ...updates[i]!.patch, ...patchOfTarget } };
@@ -412,17 +412,17 @@ export async function atualizarEtapa(
 }
 
 
-export interface EtapaArquivada {
-  funil: { etapas: EtapaVisivel[] };
+export interface ArchivedStage {
+  funil: { etapas: VisibleStage[] };
 
   negociosMovidos: number;
 }
 
 
-export async function arquivarEtapa(
-  deps: DepsDeEtapa,
+export async function archiveStage(
+  deps: StageDeps,
   input: { pipelineId: string; stageId: string; destinoId: string | null },
-): Promise<EtapaArquivada> {
+): Promise<ArchivedStage> {
   const { pipelineId, stageId, destinoId: destinationId } = input;
   const stages = await pipelineOrNothingDone(deps, pipelineId);
   const target = stages.find((e) => e.id === stageId);
@@ -445,7 +445,7 @@ export async function arquivarEtapa(
   }
   const deals = count ?? 0;
 
-  const verdict = validarArquivamento(stages, stageId, { negocios: deals, destinoId: destinationId });
+  const verdict = validateArchiving(stages, stageId, { negocios: deals, destinoId: destinationId });
 
 
   if (!verdict.ok) {
@@ -519,7 +519,7 @@ export async function arquivarEtapa(
 
 
     if (activityError) {
-      await registraFalhaDeAtividade(deps.supabase, {
+      await recordActivityFailure(deps.supabase, {
         organizationId: deps.organizationId,
         leadId: (moved[0] as Record<string, unknown>).id as string,
         tipo: "stage_changed",

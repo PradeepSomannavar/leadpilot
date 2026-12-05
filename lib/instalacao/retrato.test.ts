@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
+import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
 
 type Row = Record<string, unknown>;
 
@@ -66,7 +66,7 @@ const WITHOUT_ENVIRONMENT = { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321"
 
 describe("installation snapshot", () => {
   it("confirmed credential is the organization key", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([{ ...CRED, validated_at: "2026-08-13T00:00:00Z" }])),
       orgId: ORG,
       ambiente: WITHOUT_ENVIRONMENT,
@@ -79,7 +79,7 @@ describe("installation snapshot", () => {
   });
 
   it("newly registered credential is NOT 'nenhuma': being checked", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([{ ...CRED, validated_at: null }])),
       orgId: ORG,
       ambiente: WITHOUT_ENVIRONMENT,
@@ -91,7 +91,7 @@ describe("installation snapshot", () => {
   });
 
   it("without credentials, installation key applies", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([])),
       orgId: ORG,
       ambiente: { ...WITHOUT_ENVIRONMENT, ANTHROPIC_API_KEY: "sk-ant-xxx" },
@@ -101,7 +101,7 @@ describe("installation snapshot", () => {
   });
 
   it("without any key, snapshot admits absence", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([])),
       orgId: ORG,
       ambiente: WITHOUT_ENVIRONMENT,
@@ -112,7 +112,7 @@ describe("installation snapshot", () => {
   });
 
   it("ANOTHER provider's credential does not count as this installation's key", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(
         tables([{ ...CRED, provider: "openai", validated_at: "2026-08-13T00:00:00Z" }]),
       ),
@@ -124,7 +124,7 @@ describe("installation snapshot", () => {
   });
 
   it("disabled credential does not count, even as 'em verificação'", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([{ ...CRED, is_active: false, validated_at: null }])),
       orgId: ORG,
       ambiente: WITHOUT_ENVIRONMENT,
@@ -134,7 +134,7 @@ describe("installation snapshot", () => {
   });
 
   it("installer placeholder name is recognized as unnamed", async () => {
-    const r = await lerRetratoDaInstalacao({
+    const r = await readInstallationSnapshot({
       supabase: clientFake(tables([])),
       orgId: ORG,
       ambiente: WITHOUT_ENVIRONMENT,

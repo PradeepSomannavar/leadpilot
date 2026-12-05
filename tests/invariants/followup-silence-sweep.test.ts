@@ -6,7 +6,7 @@ import {
   type SilenceSweepDb,
   type SilencePointer,
 } from "@/lib/followup/silence-sweep";
-import { isPointerEnabledForAutomaticTrigger, noDeGatilhoDoGrafo, type FollowupGateDb } from "@/lib/followup/agent-followup-gate";
+import { isPointerEnabledForAutomaticTrigger, graphTriggerNode, type FollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
@@ -156,7 +156,7 @@ function silenceSweepDb(): SilenceSweepDb {
         [orgId, versionId],
       );
       if (rows.length === 0) return null;
-      return noDeGatilhoDoGrafo(rows[0]!.graph);
+      return graphTriggerNode(rows[0]!.graph);
     },
     async loadContactIdsEmCooldown(orgId, pointerId, contactIds, cutoffIso) {
       if (contactIds.length === 0) return new Set();

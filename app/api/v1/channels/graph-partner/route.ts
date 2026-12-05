@@ -15,7 +15,7 @@ import {
 } from "@/lib/channels/graph-parceiro/session";
 import { validateGraphPartnerCredentials } from "@/lib/channels/graph-parceiro/validate-credentials";
 import { SECRET_PREFIX } from "@/lib/channels/graph-parceiro/webhook";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!graphPartnerChannelEnabled()) return doesNotExist(requestId);
   const authz = await requireRole("admin", { requestId, resource: "channels_graph_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));
@@ -160,7 +160,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   if (!graphPartnerChannelEnabled()) return doesNotExist(requestId);
   const authz = await requireRole("admin", { requestId, resource: "channels_graph_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = secretSchema.safeParse(await req.json().catch(() => null));

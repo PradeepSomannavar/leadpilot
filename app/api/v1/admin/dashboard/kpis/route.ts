@@ -3,7 +3,7 @@ import { normalizeBudgetMode } from "@/lib/agent-engine/edge/llm/orcamento";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
-import { corteDaJanela, diasDeAtraso, prazoEmBr } from "@/lib/lgpd/sla";
+import { windowCutoff, daysOverdue, deadlineInBrazil } from "@/lib/lgpd/sla";
 
 export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind =
@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest) {
   const admin = createAdminClient();
 
   // "LGPD at risk": the KPI and the alerts filter `due_at` by THIS cutoff alone.
-  const corteDeRisco = corteDaJanela(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
+  const corteDeRisco = windowCutoff(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
   // ── KPI counts in parallel ────────────────────────────────────────────────
   const [
     tenantsRes,
@@ -199,11 +199,11 @@ export async function GET(_req: NextRequest) {
     // `new Date(due_at) < now` marked an item overdue from 21:00 the DAY BEFORE,
     // because `due_at` is the start of the stored day. Observed in São Paulo:
     // at 04/10 22:00, a 05/10 deadline already showed as overdue.
-    const isOverdue = diasDeAtraso(row.due_at, new Date(now)) > 0;
+    const isOverdue = daysOverdue(row.due_at, new Date(now)) > 0;
     // Use the stored DAY, not the instant in the PROCESS timezone: without
     // explicit `timeZone`, a UTC server and a São Paulo dev machine printed
     // different dates for the same `due_at` (observed: 05/10 vs. 04/10).
-    const dueDate = prazoEmBr(row.due_at) ?? row.due_at;
+    const dueDate = deadlineInBrazil(row.due_at) ?? row.due_at;
     alerts.push({
       id: `lgpd-${row.id}`,
       severity: isOverdue ? "critical" : "warning",

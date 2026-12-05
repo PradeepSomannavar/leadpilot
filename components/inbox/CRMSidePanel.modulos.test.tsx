@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import {
-  MODULOS_DA_LATERAL,
-  normalizarModulos,
-  type ModuloDaLateral,
+  SIDEBAR_MODULES,
+  normalizeModules,
+  type SidebarModule,
 } from "@/lib/inbox/modulos-da-lateral";
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
@@ -39,7 +39,7 @@ const h = vi.hoisted(() => ({
   patch: vi.fn(),
   salvar: vi.fn(),
   capturado: { onDragEnd: null as ((r: unknown) => void) | null },
-  gravado: null as null | ModuloDaLateral[],
+  gravado: null as null | SidebarModule[],
 }));
 
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
@@ -130,8 +130,8 @@ h.get.mockImplementation(async (url?: string) => {
   return { data: [] };
 });
 
-h.salvar.mockImplementation(async (entry: ModuloDaLateral[]) => {
-  const modules = normalizarModulos(entry);
+h.salvar.mockImplementation(async (entry: SidebarModule[]) => {
+  const modules = normalizeModules(entry);
   h.gravado = modules;
   return { ok: true, modulos: modules };
 });
@@ -175,7 +175,7 @@ describe("#3008 — CONTROL: a new user sees today's sidebar", () => {
     await screen.findByTestId("inbox-demandas");
 
     expect(modulesInScreen()).toEqual(SIDEBAR_OF_TODAY);
-    expect(modulesInScreen()).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(modulesInScreen()).toHaveLength(SIDEBAR_MODULES.length);
   });
 
   it("Blocks remain unchanged: contact, requests, activity, archive", async () => {
@@ -195,7 +195,7 @@ describe("#3008 — CONTROL: a new user sees today's sidebar", () => {
 
 describe("#3008 — disabling a module removes it from the sidebar and persists", () => {
   it("A disabled module is not rendered; other modules remain", async () => {
-    h.gravado = normalizarModulos([
+    h.gravado = normalizeModules([
       { id: "acervo", visivel: false },
       { id: "contato", visivel: true },
     ]);
@@ -217,9 +217,9 @@ describe("#3008 — disabling a module removes it from the sidebar and persists"
     await u.click(within(dialogLocal2).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
-    const sent = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
+    const sent = h.salvar.mock.calls[0]![0] as SidebarModule[];
     expect(sent.find((m) => m.id === "acervo")).toEqual({ id: "acervo", visivel: false });
-    expect(sent).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(sent).toHaveLength(SIDEBAR_MODULES.length);
 
     await waitFor(() => expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull());
 
@@ -227,11 +227,11 @@ describe("#3008 — disabling a module removes it from the sidebar and persists"
     await screen.findByTestId("inbox-contato");
     expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull();
     expect(modulesInScreen()).not.toContain("acervo");
-    expect(modulesInScreen()).toHaveLength(MODULOS_DA_LATERAL.length - 1);
+    expect(modulesInScreen()).toHaveLength(SIDEBAR_MODULES.length - 1);
   });
 
   it("Restore default restores today's sidebar — all modules in original order", async () => {
-    h.gravado = normalizarModulos([{ id: "acervo", visivel: false }]);
+    h.gravado = normalizeModules([{ id: "acervo", visivel: false }]);
     mount();
     await screen.findByTestId("inbox-contato");
     expect(modulesInScreen()).not.toEqual(SIDEBAR_OF_TODAY);
@@ -249,7 +249,7 @@ describe("#3008 — disabling a module removes it from the sidebar and persists"
 
 describe("#3008 — reordering persists", () => {
   it("The stored order renders the sidebar in the chosen order", async () => {
-    h.gravado = normalizarModulos([
+    h.gravado = normalizeModules([
       { id: "acervo", visivel: true },
       { id: "atividade", visivel: true },
       { id: "pedidos", visivel: true },
@@ -259,8 +259,8 @@ describe("#3008 — reordering persists", () => {
     await screen.findByTestId("inbox-contato");
     const inScreen = modulesInScreen();
     expect(inScreen.slice(0, 3)).toEqual(["acervo", "atividade", "pedidos"]);
-    expect(inScreen).toHaveLength(MODULOS_DA_LATERAL.length);
-    expect(new Set(inScreen).size).toBe(MODULOS_DA_LATERAL.length);
+    expect(inScreen).toHaveLength(SIDEBAR_MODULES.length);
+    expect(new Set(inScreen).size).toBe(SIDEBAR_MODULES.length);
   });
 
   it("DRAGGING sends the new order and the sidebar redraws accordingly", async () => {
@@ -284,10 +284,10 @@ describe("#3008 — reordering persists", () => {
     await u.click(within(dialogLocal4).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
 
-    const sentLocal = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
+    const sentLocal = h.salvar.mock.calls[0]![0] as SidebarModule[];
     expect(sentLocal[0]).toEqual({ id: "acervo", visivel: true });
-    expect(sentLocal).toHaveLength(MODULOS_DA_LATERAL.length);
-    expect(new Set(sentLocal.map((m) => m.id)).size).toBe(MODULOS_DA_LATERAL.length);
+    expect(sentLocal).toHaveLength(SIDEBAR_MODULES.length);
+    expect(new Set(sentLocal.map((m) => m.id)).size).toBe(SIDEBAR_MODULES.length);
     expect(sentLocal.map((m) => m.id)).not.toEqual(SIDEBAR_OF_TODAY);
 
     await waitFor(() => expect(modulesInScreen()[0]).toBe("acervo"));
@@ -308,7 +308,7 @@ describe("#3008 — reordering persists", () => {
 
     await u.click(within(dialogLocal5).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
-    expect((h.salvar.mock.calls[0]![0] as ModuloDaLateral[])[0]).toEqual({
+    expect((h.salvar.mock.calls[0]![0] as SidebarModule[])[0]).toEqual({
       id: "acervo",
       visivel: true,
     });

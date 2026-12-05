@@ -2,20 +2,20 @@
 import { z } from "zod";
 
 
-export interface RegraDeComissao {
+export interface CommissionRule {
   attendant_user_id: string | null;
   event_type_id: string | null;
   percent: number;
 }
 
 
-export function percentualDaComissao(
-  rules: readonly RegraDeComissao[],
+export function commissionPercentage(
+  rules: readonly CommissionRule[],
   target: { attendantUserId: string | null; eventTypeId: string | null },
 ): number {
   const { attendantUserId, eventTypeId } = target;
 
-  const largest = (candidates: readonly RegraDeComissao[]): number | null =>
+  const largest = (candidates: readonly CommissionRule[]): number | null =>
     candidates.length === 0 ? null : Math.max(...candidates.map((r) => Number(r.percent)));
 
   if (attendantUserId && eventTypeId) {
@@ -62,25 +62,25 @@ export const itemSchema = z.object({
   discount_cents: z.number().int().min(0).max(100_000_000).default(0),
 });
 
-export const abrirComandaSchema = z.object({
+export const openOrderTicketSchema = z.object({
   contact_id: z.string().uuid().nullish(),
 
   appointment_id: z.string().uuid().nullish(),
   notes: z.string().max(2000).nullish(),
 });
 
-export const alterarComandaSchema = z.object({
+export const updateOrderTicketSchema = z.object({
   discount_cents: z.number().int().min(0).max(100_000_000).optional(),
   notes: z.string().max(2000).nullish().optional(),
 
   cancel: z.literal(true).optional(),
 });
 
-export const finalizarSchema = z.object({
+export const finalizeSchema = z.object({
   payment_method_id: z.string().uuid(),
   loyalty_points: z.number().int().min(0).max(10_000).default(0),
 });
 
-export const estornarSchema = z.object({
+export const reverseSchema = z.object({
   reason: z.string().min(3).max(500),
 });

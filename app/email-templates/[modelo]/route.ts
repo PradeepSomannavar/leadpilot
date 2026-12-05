@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { outputBranding } from "@/lib/branding/saida";
-import { idiomaDaInstalacao } from "@/lib/email/idioma-do-email";
+import { installationLanguage } from "@/lib/email/idioma-do-email";
 import {
-  MODELOS_DE_ACESSO,
-  montarTemplateDeAcesso,
-  type ModeloDeAcesso,
+  ACCESS_TEMPLATES,
+  buildAccessTemplate,
+  type AccessTemplate,
 } from "@/lib/email/templates/acesso-gotrue";
 
 /** GET /email-templates/{confirmation,recovery} — o molde que o GoTrue busca. */
@@ -18,7 +18,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { modelo } = await params;
 
-  if (!MODELOS_DE_ACESSO.includes(modelo as ModeloDeAcesso)) {
+  if (!ACCESS_TEMPLATES.includes(modelo as AccessTemplate)) {
     return new NextResponse("unknown template", { status: 404 });
   }
 
@@ -28,9 +28,9 @@ export async function GET(
 
   // O idioma do molde é o da INSTALAÇÃO (`APP_LOCALE`): o GoTrue busca este
   // endereço sozinho, sem sessão e sem saber de qual organização é a pessoa …
-  const idioma = idiomaDaInstalacao();
+  const idioma = installationLanguage();
 
-  return new NextResponse(montarTemplateDeAcesso(modelo as ModeloDeAcesso, marca, idioma), {
+  return new NextResponse(buildAccessTemplate(modelo as AccessTemplate, marca, idioma), {
     status: 200,
     headers: {
       "content-type": "text/html; charset=utf-8",

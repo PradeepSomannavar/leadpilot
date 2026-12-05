@@ -14,11 +14,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
-  DiagnosticoDoDominioDeEnvio,
-  EstadoDoRegistro,
-  TipoDeRegistro,
+  SendingDomainDiagnosis,
+  RecordStatus,
+  RecordType,
 } from "@/lib/email/dominio-de-envio";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 /** As recusas usam códigos próprios; mensagem bruta do provedor não vira texto da tela. */
@@ -51,14 +51,14 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
     "Sending is disabled for this domain in Resend. Enable it in the Resend dashboard and try again.",
 };
 
-const ROTULO_DO_TIPO: Record<TipoDeRegistro, string> = {
+const ROTULO_DO_TIPO: Record<RecordType, string> = {
   spf: "SPF: who can deliver",
   dkim: "DKIM: message signature",
   mx: "Return MX: bounces",
   dmarc: "DMARC: what to do on failure",
 };
 
-const ROTULO_DO_ESTADO: Record<EstadoDoRegistro, string> = {
+const ROTULO_DO_ESTADO: Record<RecordStatus, string> = {
   ok: "Matches Resend",
   atencao: "Warning",
   ausente: "Missing",
@@ -67,7 +67,7 @@ const ROTULO_DO_ESTADO: Record<EstadoDoRegistro, string> = {
 };
 
 /** A cor do selo por estado — `ausente` e `conflitante` são a mesma parede. */
-const CLASSE_DO_ESTADO: Record<EstadoDoRegistro, string> = {
+const CLASSE_DO_ESTADO: Record<RecordStatus, string> = {
   ok: "border-emerald-600/40 text-emerald-700 dark:text-emerald-400",
   atencao: "border-amber-600/40 text-amber-700 dark:text-amber-400",
   ausente: "border-destructive/40 text-destructive",
@@ -85,7 +85,7 @@ export function DominioDeEnvio({
   readonly idioma: Idioma;
   readonly contaIndisponivel?: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   // Só as mensagens próprias conhecidas são traduzidas; DNS e dados livres ficam literais.
   const mensagensDoDiagnostico: Readonly<Record<string, string>> = {
     "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.": t(
@@ -118,7 +118,7 @@ export function DominioDeEnvio({
       "Resend didn't report sending records for this domain. Check the account dashboard.",
     ),
   };
-  const [diagnostico, setDiagnostico] = useState<DiagnosticoDoDominioDeEnvio | null>(null);
+  const [diagnostico, setDiagnostico] = useState<SendingDomainDiagnosis | null>(null);
   // Guarda só o código; a frase da interface vem do mesmo dicionário.
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();

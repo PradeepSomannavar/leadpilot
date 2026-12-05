@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { CHANNEL_SESSION_REF_COLUMNS, getAdapter, resolveSessionRef, carriesMessages, type ChannelProvider, type ChannelSessionRef } from "@/lib/channels";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "messages" });
   if (!auth.ok) return auth.response;
-  const t = (text: string) => traduzir(text, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
   const { id } = await ctx.params;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!z.string().uuid().safeParse(id).success || !parsed.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });

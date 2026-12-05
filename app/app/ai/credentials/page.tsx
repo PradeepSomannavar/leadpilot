@@ -5,7 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credenciais/uso";
 import { readJevConfig } from "@/lib/ai/decisao/config";
 import {
@@ -21,7 +21,7 @@ import {
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
 import { logger } from "@/lib/logger";
 import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
@@ -29,7 +29,7 @@ import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
 import { issueState } from "@/lib/agenda/google/estado";
 import { env } from "@/lib/env";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { CredentialsList } from "./_components/CredentialsList";
@@ -60,7 +60,7 @@ export default async function CredentialsPage() {
 
   // Installation toggle (#1672, items 6 and 9): when disabled, do not show
   // the subscription login row in the panel or the credentials list.
-  const codexLoginModule = await moduloLigado(createAdminClient(), "login_codex");
+  const codexLoginModule = await isModuleEnabled(createAdminClient(), "login_codex");
 
   // The subscription login row is not an API key. It holds the organization's
   // token pair and belongs in the dedicated panel.
@@ -191,18 +191,18 @@ export default async function CredentialsPage() {
 
   // The `.env` key also counts as primary AI. Otherwise the list would report
   // missing AI to anyone using the key supplied during installation.
-  const environment = lerAmbiente();
+  const environment = readEnvironment();
   const installationHasAi =
     environment.gateway || Object.values(environment.chavesDeProvedor).some(Boolean);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI access keys", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI access keys", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {/* Use the source provider list. The hand-written text still said
               three when there were already five. */}
-          {traduzir(
+          {translate(
             "The AI account is yours: you sign up directly with {provedores} and paste the key here. The key is stored encrypted and never appears on screen again after it's saved — not even for you. Jev (TypeSafe) doesn't talk to the customer: its key is only used for quick decisions.",
             idioma,
           ).replace(
@@ -222,9 +222,9 @@ export default async function CredentialsPage() {
       {!codexLoginModule && (
         <Card data-testid="aviso-login-codex-desligado">
           <CardHeader>
-            <CardTitle>{traduzir("ChatGPT subscription", idioma)}</CardTitle>
+            <CardTitle>{translate("ChatGPT subscription", idioma)}</CardTitle>
             <CardDescription>
-              {traduzir(
+              {translate(
                 "When on, the ChatGPT subscription lets the agent reply using your company's ChatGPT account, instead of an organization API key. Each company connects its own account on this screen once the feature is on.",
                 idioma,
               )}
@@ -232,13 +232,13 @@ export default async function CredentialsPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>
-              {traduzir(
+              {translate(
                 "This feature is off by default: whoever manages the installation turns it on in Administration › Optional features (/admin/sistema).",
                 idioma,
               )}
             </p>
             <p>
-              {traduzir(
+              {translate(
                 "If you don't manage this installation, ask that person to turn the feature on. After that, the panel to connect the account appears on this screen.",
                 idioma,
               )}

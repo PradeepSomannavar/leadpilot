@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CHAVES_DE_TOKEN_DO_TEMA } from "@/lib/extensions/tema";
+import { THEME_TOKEN_KEYS } from "@/lib/extensions/tema";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
@@ -477,6 +477,6 @@ describe("Tailwind 4 — `bg-surface-*` without token is a dumb class", () => {
 
     expect(BRIDGE.has("--color-surface-elevated")).toBe(true);
 
-    expect(CHAVES_DE_TOKEN_DO_TEMA as readonly string[]).toContain("--color-surface-elevated");
+    expect(THEME_TOKEN_KEYS as readonly string[]).toContain("--color-surface-elevated");
   });
 });

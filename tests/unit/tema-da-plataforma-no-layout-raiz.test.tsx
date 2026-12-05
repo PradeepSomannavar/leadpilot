@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
-  cssDoTemaDaPlataforma: mocks.css,
+  platformThemeCss: mocks.css,
 }));
 
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";

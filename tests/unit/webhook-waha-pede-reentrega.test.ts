@@ -111,7 +111,7 @@ import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 import { MAX_ATTEMPTS, replayWebhookArchive } from "@/lib/channels/reprocessar-arquivo-de-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";
+import { MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
 
 const EVENT = {
   event: "message",
@@ -235,7 +235,7 @@ describe("cron webhook-replay", () => {
         organization_id: "org-1",
         kind: "event_dead",
         severity: "critical",
-        title: MENSAGEM_QUE_NAO_ENTROU.titulo,
+        title: MESSAGE_NOT_RECEIVED.titulo,
       }),
     ]);
   });

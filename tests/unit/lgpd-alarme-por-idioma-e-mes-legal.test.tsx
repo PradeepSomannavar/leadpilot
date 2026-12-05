@@ -10,7 +10,7 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.test" } }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "" }) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { PERFIS_DO_PAIS, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { triggerSlaAlarm, type AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 
@@ -31,24 +31,24 @@ const BRAND = {
   origens: { nome: "banco", cor: "banco" },
 } as const;
 
-const SULISTAO: PerfilDoPais = {
-  ...perfilDoPais("PT"),
+const SULISTAO: CountryProfile = {
+  ...countryProfile("PT"),
   codigo: "SL",
   nome: "Sulistão",
   idioma: "es",
 };
 
 
-const XISTAO: PerfilDoPais = { ...perfilDoPais("PT"), codigo: "XI", nome: "Xistão", lei: null };
+const XISTAO: CountryProfile = { ...countryProfile("PT"), codigo: "XI", nome: "Xistão", lei: null };
 
 beforeEach(() => {
   sent.length = 0;
   vi.useFakeTimers();
-  PERFIS_DO_PAIS.SL = SULISTAO;
+  COUNTRY_PROFILES.SL = SULISTAO;
 });
 afterEach(() => {
   vi.useRealTimers();
-  delete PERFIS_DO_PAIS.SL;
+  delete COUNTRY_PROFILES.SL;
 });
 
 
@@ -134,14 +134,14 @@ describe("item 1 — the footer after the legal month has expired", () => {
   });
 
   it("country without revised law does not declare expiration of any law", async () => {
-    PERFIS_DO_PAIS.XI = XISTAO;
+    COUNTRY_PROFILES.XI = XISTAO;
     try {
       const { text } = await alarme({ country: "XI", recebido: RECEIVED_AGO_MORE_OF_ONE_MONTH });
 
       expect(text).toContain("System internal deadline, shorter than the legal deadline.");
       expect(text).not.toMatch(/RGPD|LGPD|venceu/);
     } finally {
-      delete PERFIS_DO_PAIS.XI;
+      delete COUNTRY_PROFILES.XI;
     }
   });
 
@@ -192,7 +192,7 @@ describe("item 2 — the alarm is by recipient's LANGUAGE, not by country", () =
   });
 
   it("country without revised law and that does not speak Portuguese: language yes, law no", async () => {
-    PERFIS_DO_PAIS.XT = { ...XISTAO, codigo: "XT", idioma: "es" };
+    COUNTRY_PROFILES.XT = { ...XISTAO, codigo: "XT", idioma: "es" };
     try {
       const { html, text } = await alarme({ country: "XT" });
 
@@ -200,7 +200,7 @@ describe("item 2 — the alarm is by recipient's LANGUAGE, not by country", () =
       expect(text).toContain("System internal deadline, shorter than the legal deadline.");
       expect(text).not.toMatch(/RGPD|LGPD/);
     } finally {
-      delete PERFIS_DO_PAIS.XT;
+      delete COUNTRY_PROFILES.XT;
     }
   });
 });

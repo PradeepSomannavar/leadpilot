@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { payloadDeUso } from "@/lib/inbox/template-vars";
+import { usagePayload } from "@/lib/inbox/template-vars";
 import type { MidiaDeTemplate } from "@/lib/templates/midias";
 
 const MEDIA: MidiaDeTemplate = {
@@ -11,7 +11,7 @@ const MEDIA: MidiaDeTemplate = {
 
 describe("quick response usage payload", () => {
   it("⭐ template WITH image: returns the interpolated text AND media", () => {
-    const payload = payloadDeUso(
+    const payload = usagePayload(
       { id: "tpl-1", body: "Olá {{primeiro_nome}}, veja o modelo.", midias: [MEDIA] },
       { name: "Ana Souza" },
     );
@@ -22,7 +22,7 @@ describe("quick response usage payload", () => {
   });
 
   it("Text ONLY template: continues returning text only (empty media)", () => {
-    const payload = payloadDeUso(
+    const payload = usagePayload(
       { id: "tpl-2", body: "Hi {{nome}}, how are you?", midias: [] },
       { name: "Ana Souza" },
     );

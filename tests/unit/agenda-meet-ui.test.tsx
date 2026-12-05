@@ -5,7 +5,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { MeetDoCompromisso, type MeetingDetail } from "@/components/agenda/MeetDoCompromisso";
 import { copyToClipboard } from "@/lib/clipboard";
 import { meetingErrors, meetingDeliveryErrors } from "@/lib/agenda/google/meet";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: vi.fn() }));
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));

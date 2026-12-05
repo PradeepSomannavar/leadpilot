@@ -2,32 +2,32 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
-import { comOrigemDeRequest } from "@/lib/event-log/origem-do-dreno";
+import { withRequestOrigin } from "@/lib/event-log/origem-do-dreno";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
-import { aplicarTextoNosFollowups } from "@/lib/followup/aplicar-inbound";
+import { applyTextToFollowups } from "@/lib/followup/aplicar-inbound";
 import {
-  avancarEnrollmentAtivo,
+  advanceActiveEnrollment,
   createSupabaseAdminClient,
   type TickDeps,
 } from "@/lib/followup/engine";
-import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
-import { FOLLOWUP_GATILHO_LEAD_HANDLER_KEY } from "@/lib/followup/gatilho-lead.handler";
-import { FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY } from "@/lib/followup/gatilho-retorno.handler";
+import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
+import { FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY } from "@/lib/followup/gatilho-lead.handler";
+import { FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY } from "@/lib/followup/gatilho-retorno.handler";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { logger } from "@/lib/logger";
 
-export { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
+export { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
 
-export type SinalDeInbound = {
+export type InboundSignal = {
   organizationId: string;
   contactId: string;
   messageId?: string | null;
   texto?: string | null;
 };
 
-export type ContatoDoPipeline = {
+export type PipelineContact = {
   organizationId: string;
   contactId: string;
 };
@@ -50,7 +50,7 @@ function tickDepsOf(admin: SupabaseClient): TickDeps {
 
 async function tickActiveItemsOfContact(
   admin: SupabaseClient,
-  contact: ContatoDoPipeline,
+  contact: PipelineContact,
   statuses: ReadonlyArray<"active" | "waiting_reply"> = ["active"],
   opts?: { mesmoAntesDoPrazo?: boolean },
 ): Promise<number> {
@@ -76,12 +76,12 @@ async function tickActiveItemsOfContact(
   ) as EnrollmentRow[];
   const deps = tickDepsOf(admin);
   for (const row of rows) {
-    await avancarEnrollmentAtivo(deps, row);
+    await advanceActiveEnrollment(deps, row);
   }
   return rows.length;
 }
 
-async function acordarFollowupPorInbound(admin: SupabaseClient, signal: SinalDeInbound): Promise<void> {
+async function acordarFollowupPorInbound(admin: SupabaseClient, signal: InboundSignal): Promise<void> {
   const db = createSupabaseReactivityClient(admin);
   await applyReactivityEvent(db, () => new Date(), {
     id: signal.messageId ?? `inbound:${signal.contactId}`,
@@ -98,7 +98,7 @@ async function acordarFollowupPorInbound(admin: SupabaseClient, signal: SinalDeI
 
 async function accelerateThisContact(
   admin: SupabaseClient,
-  contactLocal: ContatoDoPipeline,
+  contactLocal: PipelineContact,
   opts?: { incluirEsperaDeResposta?: boolean },
 ): Promise<void> {
   const ids = await contactAndTwinIds(admin, contactLocal.organizationId, contactLocal.contactId);
@@ -109,7 +109,7 @@ async function accelerateThisContact(
     const claimed = await tickActiveItemsOfContact(admin, contactLocal, statuses, {
       mesmoAntesDoPrazo: Boolean(opts?.incluirEsperaDeResposta),
     });
-    const sentItems = await enviarTextoFixoPendente(admin, ids);
+    const sentItems = await sendPendingFixedText(admin, ids);
     if (!claimed && !sentItems) break;
   }
 }
@@ -119,13 +119,13 @@ function workerDrainsEventLog(): boolean {
 }
 
 const HANDLERS_OF_DRAIN_OF_REQUEST = [
-  FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
-  FOLLOWUP_GATILHO_LEAD_HANDLER_KEY,
+  FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY,
+  FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY,
 ] as const;
 
 export async function acelerarFollowupDoInbound(
   admin: SupabaseClient,
-  inbound: SinalDeInbound,
+  inbound: InboundSignal,
 ): Promise<void> {
   try {
     try {
@@ -136,7 +136,7 @@ export async function acelerarFollowupDoInbound(
       });
     }
     try {
-      await aplicarTextoNosFollowups(admin, inbound);
+      await applyTextToFollowups(admin, inbound);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       logger.warn("[dev.pipeline] aplicar texto do inbound falhou", { error: detail });
@@ -152,16 +152,16 @@ export async function acelerarFollowupDoInbound(
   }
 }
 
-export async function drenarEventosDoInbound(
+export async function drainInboundEvents(
   admin: SupabaseClient,
-  inbound?: SinalDeInbound,
+  inbound?: InboundSignal,
 ): Promise<void> {
   try {
     ensureHandlersRegistered();
     try {
       const drain =
         inbound && workerDrainsEventLog()
-          ? await comOrigemDeRequest(() =>
+          ? await withRequestOrigin(() =>
               drainEventLog(admin, {
                 limit: 10,
                 escopo: {
@@ -170,7 +170,7 @@ export async function drenarEventosDoInbound(
                 },
               }),
             )
-          : await comOrigemDeRequest(() => drainEventLog(admin));
+          : await withRequestOrigin(() => drainEventLog(admin));
       logger.info("[dev.pipeline] event-log-drain", { ...drain });
     } catch (err) {
       logger.warn("[dev.pipeline] drain falhou; tick do follow-up segue", {
@@ -190,20 +190,20 @@ export async function drenarEventosDoInbound(
   }
 }
 
-export async function acelerarPipelineDeEventos(
+export async function accelerateEventPipeline(
   admin: SupabaseClient,
-  inbound?: SinalDeInbound,
+  inbound?: InboundSignal,
 ): Promise<void> {
   if (inbound) await acelerarFollowupDoInbound(admin, inbound);
-  await drenarEventosDoInbound(admin, inbound);
+  await drainInboundEvents(admin, inbound);
 }
 
 export async function kickLocalPipeline(
   admin: SupabaseClient,
-  contactLocal2?: ContatoDoPipeline,
+  contactLocal2?: PipelineContact,
 ): Promise<void> {
   try {
-    await acelerarPipelineDeEventos(admin);
+    await accelerateEventPipeline(admin);
     if (contactLocal2) await accelerateThisContact(admin, contactLocal2);
   } catch (err) {
     logger.warn("[dev.pipeline] kick falhou (lead/mensagem já gravados)", {

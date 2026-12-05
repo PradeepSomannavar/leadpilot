@@ -12,15 +12,15 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
-import { confereCampoLido, propostaVencida } from "@/lib/leads/proposta-de-campos-por-documento";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineSettings } from "@/lib/leads/campos-exigidos";
+import { checkExtractedField, expiredProposal } from "@/lib/leads/proposta-de-campos-por-documento";
 import {
-  mensagemDaRecusa,
+  rejectionMessage,
   type RecusaDePadrao,
 } from "@/lib/leads/padrao-do-campo";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ function confirmedValue(
       ? proposed
       : Array.isArray(proposed) ? proposed.join(", ") : String(proposed ?? "")
   );
-  const verdict = confereCampoLido(def, entrada);
+  const verdict = checkExtractedField(def, entrada);
   if (verdict.ok) return verdict;
   return {
     ok: false,
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // edits the dossier, and dossier edits belong to the attendant.
   const guard = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (text: string) => traduzir(text, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // `expires_at` MATTERS AT DECISION TIME (bug measured in #3415: nothing checked
   // the column, so an expired proposal could still be decided — and confirming one …
-  if (p.status === "pending" && propostaVencida(p, now)) {
+  if (p.status === "pending" && expiredProposal(p, now)) {
     const { data: closed } = await supabase
       .from("lead_field_proposals")
       .update({ status: "expired", decided_at: now.toISOString() })
@@ -201,9 +201,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
-  const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
-  const defs = camposPorEscopo(
-    camposDoFunil(
+  const settings = await pipelineSettings(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
+  const defs = fieldsByScope(
+    pipelineFields(
       settings && typeof settings === "object" && !Array.isArray(settings)
         ? (settings as Record<string, unknown>)
         : null,
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       checked.recusa.motivo === "padrao_invalido"
         ? "custom_field_pattern_invalid"
         : "custom_field_pattern_mismatch";
-    return fail(codigo, mensagemDaRecusa(checked.recusa), 422, {
+    return fail(codigo, rejectionMessage(checked.recusa), 422, {
       details: { recusas: refusals.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
       requestId,
     });

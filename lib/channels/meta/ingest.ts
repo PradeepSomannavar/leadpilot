@@ -2,17 +2,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import {
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
-  type MotivoDaPausaNaoGravada,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
+  type UnsavedPauseReason,
 } from "@/lib/escalacao/atendimento-manual";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
-  ehNumeroInternoDeAviso,
-  registrarMensagemIgnorada,
+  isInternalNoticeNumber,
+  recordIgnoredMessage,
 } from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
@@ -40,7 +40,7 @@ export type IngestOutcome =
       status: "ingested";
       messageId: string;
       conversationId: string;
-      pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
+      pausaDaIANaoGravada?: UnsavedPauseReason;
     }
   | { status: "duplicate" }
   | { status: "no_session" }
@@ -109,7 +109,7 @@ export async function ingestMetaInbound(
   const orgId = session.organization_id;
 
   if (
-    await consumirRespostaDoSuporteNoWhatsApp(admin, {
+    await consumeSupportReplyOnWhatsApp(admin, {
       organizationId: orgId,
       channelSessionId: session.id,
       identidade: {
@@ -146,7 +146,7 @@ export async function ingestMetaInbound(
   }
 
   const assignment = extractMetaAttribution(e.referral);
-  if (assignment) await estamparAtribuicaoDoContato(admin, orgId, contactId as string, assignment);
+  if (assignment) await stampContactAttribution(admin, orgId, contactId as string, assignment);
 
   const { data: conversationId, error: errorConversation } = await admin.rpc(
     "fn_upsert_wa_conversation" as never,
@@ -173,11 +173,11 @@ export async function ingestMetaInbound(
       media_mime: e.media?.mime ?? null,
       sent_at: e.sentAt.toISOString(),
       metadata: {
-        ...ancoraCtwaDaMensagem(assignment),
+        ...messageCtwaAnchor(assignment),
         ...(e.media ? { meta_media_id: e.media.id, voice: e.media.voice } : {}),
         ...(nameOfFile ? { media_filename: nameOfFile } : {}),
         ...(e.sharedContact ? { shared_contact: e.sharedContact } : {}),
-        ...metadataDoAnuncio(assignment),
+        ...adMetadata(assignment),
       },
     })
     .select("id")
@@ -258,8 +258,8 @@ export async function ingestMetaEcho(
   const orgId = sessionLocal.organization_id;
   const phoneLocal = `+${e.to.replace(/\D/g, "")}`;
 
-  if (await ehNumeroInternoDeAviso(admin, orgId, { kind: "phone", phone: phoneLocal, lid: null })) {
-    await registrarMensagemIgnorada(admin, orgId, { direction: "outbound", sessionId: sessionLocal.id });
+  if (await isInternalNoticeNumber(admin, orgId, { kind: "phone", phone: phoneLocal, lid: null })) {
+    await recordIgnoredMessage(admin, orgId, { direction: "outbound", sessionId: sessionLocal.id });
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
@@ -350,8 +350,8 @@ export async function ingestMetaEcho(
     }
   }
 
-  let pauseOfAiNotStored: MotivoDaPausaNaoGravada | undefined;
-  await pausarIaPorAtendimentoManual(admin, {
+  let pauseOfAiNotStored: UnsavedPauseReason | undefined;
+  await pauseAiForManualCustomerService(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     canal: "meta",
@@ -382,7 +382,7 @@ export async function ingestMetaEcho(
   };
 }
 
-function notifyPauseNotStored(failureLocal: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failureLocal: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failureLocal.organizationId,
@@ -422,7 +422,7 @@ export async function ingestMetaAppContactSync(
   const orgId = sessionLocal2.organization_id;
   const phoneLocal2 = `+${e.phone.replace(/\D/g, "")}`;
 
-  if (await ehNumeroInternoDeAviso(admin, orgId, { kind: "phone", phone: phoneLocal2, lid: null })) {
+  if (await isInternalNoticeNumber(admin, orgId, { kind: "phone", phone: phoneLocal2, lid: null })) {
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
@@ -500,13 +500,13 @@ export async function ingestMetaReaction(
   const orgId = sessionLocal3.organization_id;
 
   if (
-    await ehNumeroInternoDeAviso(admin, orgId, {
+    await isInternalNoticeNumber(admin, orgId, {
       kind: "phone",
       phone: `+${e.from.replace(/\D/g, "")}`,
       lid: null,
     })
   ) {
-    await registrarMensagemIgnorada(admin, orgId, { direction: "inbound", sessionId: sessionLocal3.id });
+    await recordIgnoredMessage(admin, orgId, { direction: "inbound", sessionId: sessionLocal3.id });
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 

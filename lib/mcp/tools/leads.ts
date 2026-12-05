@@ -11,7 +11,7 @@ import {
 } from "@/app/api/v1/leads/_handler";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
 import { conferirCamposPersonalizados } from "../conferencia-de-campos";
-import { proporCamposDoNegocio } from "@/lib/leads/proposta-de-campos-por-documento";
+import { proposeDealFields } from "@/lib/leads/proposta-de-campos-por-documento";
 import { audit } from "@/lib/audit";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 import type { McpContext, McpToolDefinition } from "../types";
@@ -490,7 +490,7 @@ export const crmProposeLeadFieldsFromDocument: McpToolDefinition<typeof fieldsOf
     const personal = await refusalIfLeadOfPersonal(ctx, input.lead_id);
     if (personal) return personal;
 
-    const r = await proporCamposDoNegocio(ctx.supabase, {
+    const r = await proposeDealFields(ctx.supabase, {
       organizationId: ctx.organizationId,
       leadId: input.lead_id,
       campos: input.campos.map((c) => ({ campo: c.campo, valor: c.valor, trecho: c.trecho ?? null })),

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
 import {
   lerMencoesDeGrupo,
   textoComMencoesResolvidas,
@@ -105,10 +105,10 @@ function payloadWithMentions(lids: string[]): Parameters<typeof mencoesDoGrupo>[
 
 async function ingerir(contacts: Contact[], body: string, jids: string[]) {
   const { admin, inseridos: inserted, previews } = databaseFalse(contacts);
-  const db = criarIngestDeGrupoDb(admin as never);
+  const db = createGroupIngestDb(admin as never);
   const mentions = mencoesDoGrupo(payloadWithMentions(jids));
 
-  const outcome = await gravarMensagemDeGrupo(db, {
+  const outcome = await recordGroupMessage(db, {
     organizationId: ORG,
     channelSessionId: SESS,
     groupChatId: GROUP,

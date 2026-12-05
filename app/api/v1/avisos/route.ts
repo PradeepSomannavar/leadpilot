@@ -10,7 +10,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarPushDaOrg } from "@/lib/notifications/web_push";
 import { truncar } from "@/lib/notifications/push_payload";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 /**
  * An announcement is published when it is created — no cron/worker publishes it
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireRole("admin", { requestId });
   if (!auth.ok) return auth.response;
 
-  const t = (text: string) => traduzir(text, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
 
   const parsedBody = schema.safeParse(await req.json().catch(() => null));
   if (!parsedBody.success) {

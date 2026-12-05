@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { aplicarPessoaNoComandoAoTurno } from "@/lib/followup/pessoa-no-comando-no-turno";
+import { applyPersonInControlToTurn } from "@/lib/followup/pessoa-no-comando-no-turno";
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
@@ -119,7 +119,7 @@ async function events(id: string) {
 const ONEHOUR = 60 * 60 * 1000;
 
 const apply = (s: { inscricao: string; contato: string }, now = new Date(), inValue = IN, stepOfText = true) =>
-  aplicarPessoaNoComandoAoTurno(
+  applyPersonInControlToTurn(
     pool,
     { organizationId: ORG, enrollmentId: s.inscricao, nodeId: inValue, contactId: s.contato, passoDeTexto: stepOfText },
     now,

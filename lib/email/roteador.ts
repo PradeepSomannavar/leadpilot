@@ -2,7 +2,7 @@ import { getSmtpConfig } from "@/lib/email/config";
 import { isEmailConfigured as resendConfigurada, sendEmail as enviarPelaResend } from "@/lib/email/resend";
 import { isSmtpConfigured, sendEmail as enviarPorSmtp } from "@/lib/email/smtp";
 
-export type TransporteDeEmail = "smtp" | "resend";
+export type EmailTransport = "smtp" | "resend";
 
 export type EmailDeliveryError =
   | "not_configured"
@@ -16,7 +16,7 @@ export interface EmailSendResult {
   id?: string;
   error?: EmailDeliveryError;
   details?: string;
-  via?: TransporteDeEmail;
+  via?: EmailTransport;
 }
 
 interface SendArgs {
@@ -30,21 +30,21 @@ interface SendArgs {
   headers?: Record<string, string>;
 }
 
-export async function transporteDeEmail(): Promise<TransporteDeEmail> {
+export async function emailTransport(): Promise<EmailTransport> {
   return isSmtpConfigured(await getSmtpConfig()) ? "smtp" : "resend";
 }
 
-export async function emailConfigurado(): Promise<boolean> {
-  return (await transporteDeEmail()) === "smtp" ? true : await resendConfigurada();
+export async function emailConfigured(): Promise<boolean> {
+  return (await emailTransport()) === "smtp" ? true : await resendConfigurada();
 }
 
-export async function transporteEmVigor(): Promise<TransporteDeEmail | "nenhum"> {
-  if ((await transporteDeEmail()) === "smtp") return "smtp";
+export async function currentTransport(): Promise<EmailTransport | "nenhum"> {
+  if ((await emailTransport()) === "smtp") return "smtp";
   return (await resendConfigurada()) ? "resend" : "nenhum";
 }
 
 export async function sendEmail(args: SendArgs): Promise<EmailSendResult> {
-  const via = await transporteDeEmail();
+  const via = await emailTransport();
   const result = via === "smtp" ? await enviarPorSmtp(args) : await enviarPelaResend(args);
   return { ...result, via };
 }

@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -125,7 +125,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => {}),
+  recordControlChange: vi.fn(async () => {}),
 }));
 
 let state: State;
@@ -218,7 +218,7 @@ describe("POST /api/v1/conversations/[id]/transfer — the deal rule belongs to 
       .map((r) => r.params.p_event_type);
     expect(events).toEqual(["conversation.transferred"]);
     expect(events).not.toContain("conversation.assigned");
-    expect(registrarTrocaDeComando).toHaveBeenCalledTimes(1);
+    expect(recordControlChange).toHaveBeenCalledTimes(1);
   });
 
   it("the audit entry stays the same", async () => {
@@ -362,7 +362,7 @@ describe("#3642 (doc 237, 2-A) — the number in the transfer", () => {
 describe("#3732 — the number that changed enters the timeline", () => {
   /** The command change activity, as the route wrote it. */
   function commandChangeActivity(): { motivo?: string; payload?: Record<string, unknown> } {
-    const call = vi.mocked(registrarTrocaDeComando).mock.calls.at(-1);
+    const call = vi.mocked(recordControlChange).mock.calls.at(-1);
     return (call?.[0] ?? {}) as { motivo?: string; payload?: Record<string, unknown> };
   }
 

@@ -1,6 +1,6 @@
 /** GET /api/v1/lgpd/requests/[id]/preview */
 import { randomUUID } from "node:crypto";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { maskEmail, maskPhone } from "@/lib/lgpd/mask";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function GET(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const { id } = await params;
@@ -53,7 +53,7 @@ export async function GET(
   const payload = await collectExportData({
       // Resolve the data protection officer fallback HERE and inject it: the LGPD
       // collector does not look up settings, so collection without an identifier still …
-      dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
+      dpoDaInstalacao: (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
     organizationId: orgId,
     requestId: id,
     contactId: request.contact_id,

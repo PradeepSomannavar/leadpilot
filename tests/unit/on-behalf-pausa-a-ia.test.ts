@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import {
-  comandoDaConversa,
-  type FatosDoComando,
+  conversationControl,
+  type ControlFacts,
 } from "@/lib/inbox/comando-da-conversa";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
@@ -172,7 +172,7 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
     expect(stamp, "a janela da tela deixou de ser 5min").toBe(WAIT_OF_SCREEN);
 
 
-    const facts: FatosDoComando = {
+    const facts: ControlFacts = {
       status: "ai_handling",
       assigned_to_user_id: null,
       bot_silenced_until: stamp,
@@ -180,7 +180,7 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
       is_blocked: false,
       force_human: false,
     };
-    const during = comandoDaConversa(facts, NOW);
+    const during = conversationControl(facts, NOW);
     expect(during.automaticoAtivo, "a IA não calou após a resposta da tela").toBe(false);
     expect(during.motivo, "pausa por resposta: motivo da janela deslizante").toBe(
       "resposta_humana_recente",
@@ -189,7 +189,7 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
       WAIT_OF_SCREEN,
     );
 
-    const after = comandoDaConversa(facts, new Date(NOW.getTime() + WINDOW_MS));
+    const after = conversationControl(facts, new Date(NOW.getTime() + WINDOW_MS));
     expect(after.automaticoAtivo, "a IA não voltou a responder após o fim do silenciamento").toBe(
       true,
     );

@@ -5,29 +5,29 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { aplicarTextoNosFollowups, inboundEhDestaPergunta, textoDoPayloadInbound } from "./aplicar-inbound";
+import { applyTextToFollowups, isInboundForQuestion, inboundPayloadText } from "./aplicar-inbound";
 
 describe("textoDoPayloadInbound", () => {
   it("reads body_preview from database events", () => {
-    expect(textoDoPayloadInbound({ body_preview: "  Ian  ", contact_id: "x" })).toBe("Ian");
+    expect(inboundPayloadText({ body_preview: "  Ian  ", contact_id: "x" })).toBe("Ian");
   });
 
   it("missing payload text returns empty", () => {
-    expect(textoDoPayloadInbound({ contact_id: "x" })).toBe("");
+    expect(inboundPayloadText({ contact_id: "x" })).toBe("");
   });
 
   it("reads raw body when preview is absent", () => {
-    expect(textoDoPayloadInbound({ body: "sim" })).toBe("sim");
+    expect(inboundPayloadText({ body: "sim" })).toBe("sim");
   });
 });
 
 describe("inboundEhDestaPergunta", () => {
   it("previous question's YES does not answer the next wait", () => {
-    expect(inboundEhDestaPergunta("2026-08-25T18:11:00.000Z", "2026-08-25T19:18:00.000Z")).toBe(false);
+    expect(isInboundForQuestion("2026-08-25T18:11:00.000Z", "2026-08-25T19:18:00.000Z")).toBe(false);
   });
 
   it("replies after the question count", () => {
-    expect(inboundEhDestaPergunta("2026-08-25T19:25:00.000Z", "2026-08-25T19:19:00.000Z")).toBe(true);
+    expect(isInboundForQuestion("2026-08-25T19:25:00.000Z", "2026-08-25T19:19:00.000Z")).toBe(true);
   });
 });
 
@@ -36,8 +36,8 @@ describe("aplicarTextoNosFollowups — one message, one question", () => {
 
   it("filters waiting_reply through inboundEhDestaPergunta to exclude old text", () => {
     const src = source();
-    expect(src).toMatch(/inboundEhDestaPergunta\(enviadaEm, enrollment\.updated_at\)/);
-    expect(src).toMatch(/if \(!enviadaEm \|\| !inboundEhDestaPergunta/);
+    expect(src).toMatch(/isInboundForQuestion\(enviadaEm, enrollment\.updated_at\)/);
+    expect(src).toMatch(/if \(!enviadaEm \|\| !isInboundForQuestion/);
   });
 
   it("no blind second pass outside loop for confirm/address in one request", () => {
@@ -83,13 +83,13 @@ describe("aplicarTextoNosFollowups — suspended organization", () => {
 
   it("suspended organizations read only status; no enqueue, advance or send", async () => {
     const { admin, tabelas: tablesLocal } = databaseThatNotes("suspended");
-    await aplicarTextoNosFollowups(admin, signal);
+    await applyTextToFollowups(admin, signal);
     expect(tablesLocal).toEqual(["organizations"]);
   });
 
   it("operating organizations continue contact follow-ups", async () => {
     const { admin, tabelas: tablesLocal2 } = databaseThatNotes("active");
-    await aplicarTextoNosFollowups(admin, signal);
+    await applyTextToFollowups(admin, signal);
     expect(tablesLocal2).toContain("followup_enrollments");
   });
 });

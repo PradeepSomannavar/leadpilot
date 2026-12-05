@@ -16,7 +16,7 @@ import {
 } from "@/lib/agenda/meet-delivery";
 import { meetVideoUrl } from "@/lib/agenda/google/meet";
 import { appointmentText, type DeliveryReason } from "@/lib/agenda/texto-do-compromisso";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {
   crmCfg: CrmEdgeConfig;
@@ -111,7 +111,7 @@ export function createMeetDeliveryHandler(deps: {
             timeZone: row.time_zone,
 
             url: isMeet ? url : null,
-            idioma: normalizarIdioma(row.contact_locale ?? row.organization_locale),
+            idioma: normalizeLanguage(row.contact_locale ?? row.organization_locale),
           }),
           optedOutThisTurn: false,
           now: new Date(),

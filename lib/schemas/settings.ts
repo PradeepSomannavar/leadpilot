@@ -4,15 +4,15 @@ import { z } from "zod";
 import { isValidHex } from "@/lib/branding/rampa";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
-import { DIAS_MAXIMO_DO_RECORTE } from "@/lib/kanban/recorte-de-encerrados";
-import { DIAS_MAXIMO_PARA_REABRIR } from "@/lib/leads/janela-do-perdido";
+import { MAX_CUTOFF_DAYS } from "@/lib/kanban/recorte-de-encerrados";
+import { MAX_REOPEN_DAYS } from "@/lib/leads/janela-do-perdido";
 import {
-  ICONES_DE_ATALHO,
-  MAX_ATALHOS,
-  MODOS_DE_DISCAGEM,
-  modeloAceito,
-  TAMANHO_MAXIMO_DO_MODELO,
-  TAMANHO_MAXIMO_DO_ROTULO,
+  SHORTCUT_ICONS,
+  MAX_SHORTCUTS,
+  DIALING_MODES,
+  isTemplateAccepted,
+  MAX_TEMPLATE_LENGTH,
+  MAX_LABEL_LENGTH,
 } from "@/lib/leads/atalhos-do-card";
 import {
   MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
@@ -238,23 +238,23 @@ export const pipelineConfigPatchSchema = z.object({
       stage_id: z.uuid().nullable().optional(),
     })
     .optional(),
-  ocultar_encerrados_dias: z.number().int().min(0).max(DIAS_MAXIMO_DO_RECORTE).optional(),
-  reabrir_perdido_dias: z.number().int().min(0).max(DIAS_MAXIMO_PARA_REABRIR).optional(),
+  ocultar_encerrados_dias: z.number().int().min(0).max(MAX_CUTOFF_DAYS).optional(),
+  reabrir_perdido_dias: z.number().int().min(0).max(MAX_REOPEN_DAYS).optional(),
   atalhos: z
     .array(
       z.object({
-        rotulo: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_ROTULO),
-        icone: z.enum(ICONES_DE_ATALHO),
+        rotulo: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+        icone: z.enum(SHORTCUT_ICONS),
         url: z
           .string()
           .trim()
           .min(1)
-          .max(TAMANHO_MAXIMO_DO_MODELO)
-          .refine(modeloAceito, { message: "esquema_nao_permitido" }),
-        discagem: z.enum(MODOS_DE_DISCAGEM).optional(),
+          .max(MAX_TEMPLATE_LENGTH)
+          .refine(isTemplateAccepted, { message: "esquema_nao_permitido" }),
+        discagem: z.enum(DIALING_MODES).optional(),
       }),
     )
-    .max(MAX_ATALHOS)
+    .max(MAX_SHORTCUTS)
     .optional(),
 });
 export type PipelineConfigPatch = z.infer<typeof pipelineConfigPatchSchema>;

@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import {
-  razaoDaMudancaPeloAgente,
-  resolveDestinoDoAgente,
-  sincronizaEstagioDoAgente,
-  type EstagioCandidato,
+  agentChangeReason,
+  resolveAgentDestination,
+  syncAgentStage,
+  type CandidateStage,
 } from "@/lib/leads/agent-stage-sync";
 import {
   mirrorRejectedNotice,
@@ -18,13 +18,13 @@ vi.mock("@/lib/leads/activity-emitter", async (orig) => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 
-const clinic: EstagioCandidato[] = [
+const clinic: CandidateStage[] = [
   { id: "c1", name: "First contact", agent_stage_hint: "contacted", is_archived: false },
   { id: "c2", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false },
   { id: "c3", name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false },
   { id: "c4", name: "Tratamento fechado", agent_stage_hint: "won", is_archived: false },
 ];
-const ecommerce: EstagioCandidato[] = [
+const ecommerce: CandidateStage[] = [
   { id: "e1", name: "Carrinho abandonado", agent_stage_hint: null, is_archived: false },
   { id: "e2", name: "Aguardando pagamento", agent_stage_hint: "negotiating", is_archived: false },
   { id: "e3", name: "Pago", agent_stage_hint: "won", is_archived: false },
@@ -33,14 +33,14 @@ const ecommerce: EstagioCandidato[] = [
 
 describe("resolveDestinoDoAgente", () => {
   it("scenario 26: the same pitch falls under different names by niche", () => {
-    const inClinic = resolveDestinoDoAgente(clinic, "negotiating", "c1");
-    const inEcommerce = resolveDestinoDoAgente(ecommerce, "negotiating", "e1");
+    const inClinic = resolveAgentDestination(clinic, "negotiating", "c1");
+    const inEcommerce = resolveAgentDestination(ecommerce, "negotiating", "e1");
     expect(inClinic).toEqual({ move: true, stageId: "c3", stageName: "Sent proposal" });
     expect(inEcommerce).toEqual({ move: true, stageId: "e2", stageName: "Aguardando pagamento" });
   });
 
   it("no mapping: DOES NOT move, and does not invent the closest", () => {
-    expect(resolveDestinoDoAgente(ecommerce, "qualifying", "e1")).toEqual({
+    expect(resolveAgentDestination(ecommerce, "qualifying", "e1")).toEqual({
       move: false,
       motivo: "sem_mapeamento",
       passo: "qualifying",
@@ -50,7 +50,7 @@ describe("resolveDestinoDoAgente", () => {
   it("It’s already there: it’s not a failure, it’s the absence of work", () => {
 
 
-    expect(resolveDestinoDoAgente(clinic, "qualifying", "c2")).toEqual({
+    expect(resolveAgentDestination(clinic, "qualifying", "c2")).toEqual({
       move: false,
       motivo: "ja_esta_la",
       passo: "qualifying",
@@ -60,11 +60,11 @@ describe("resolveDestinoDoAgente", () => {
   it("ARCHIVED internship is not destiny", () => {
 
 
-    const withArchived: EstagioCandidato[] = [
+    const withArchived: CandidateStage[] = [
       { id: "x1", name: "Active", agent_stage_hint: null, is_archived: false },
       { id: "x2", name: "Antigo", agent_stage_hint: "qualifying", is_archived: true },
     ];
-    expect(resolveDestinoDoAgente(withArchived, "qualifying", "x1")).toEqual({
+    expect(resolveAgentDestination(withArchived, "qualifying", "x1")).toEqual({
       move: false,
       motivo: "sem_mapeamento",
       passo: "qualifying",
@@ -72,16 +72,16 @@ describe("resolveDestinoDoAgente", () => {
   });
 
   it("pipeline WITHOUT hint none ever moves — and this is the state of every new clone", () => {
-    const withoutHints: EstagioCandidato[] = ecommerce.map((e) => ({ ...e, agent_stage_hint: null }));
+    const withoutHints: CandidateStage[] = ecommerce.map((e) => ({ ...e, agent_stage_hint: null }));
     for (const step of ["new", "contacted", "qualifying", "qualified", "negotiating", "won", "lost"]) {
-      expect(resolveDestinoDoAgente(withoutHints, step, "e1").move).toBe(false);
+      expect(resolveAgentDestination(withoutHints, step, "e1").move).toBe(false);
     }
   });
 
   it("reason names BOTH sides of the translation", () => {
 
 
-    const r = razaoDaMudancaPeloAgente("Avaliação", "qualifying");
+    const r = agentChangeReason("Avaliação", "qualifying");
     expect(r).toContain("Avaliação");
     expect(r).toContain("qualifying");
     expect(r).toContain("Moved to Avaliação by the assistant (conversation step \"");
@@ -178,12 +178,12 @@ function fakeAdmin(c: Scenario, rpcs: CallRpc[] = []) {
 }
 
 const syncs = (c: Scenario) =>
-  sincronizaEstagioDoAgente(fakeAdmin(c), { organizationId: ORG, contactId: CONTACT, passo: "negotiating" });
+  syncAgentStage(fakeAdmin(c), { organizationId: ORG, contactId: CONTACT, passo: "negotiating" });
 
 
 async function syncsObserving(c: Scenario) {
   const rpcs: CallRpc[] = [];
-  const r = await sincronizaEstagioDoAgente(fakeAdmin(c, rpcs), {
+  const r = await syncAgentStage(fakeAdmin(c, rpcs), {
     organizationId: ORG,
     contactId: CONTACT,
     passo: "negotiating",

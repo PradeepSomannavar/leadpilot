@@ -9,10 +9,10 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { atualizarReceitasSchema, ErroDeFixosInvalidos, validarFixosDaReceita, lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
+import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase } from "@/lib/external-db/receitas/instancias";
 import { receitaDe } from "@/lib/external-db/receitas/registro";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { seModuloDesligado } from "../../../_falha";
@@ -29,7 +29,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { data, error } = await createAdminClient()
     .from("external_db_connections")
@@ -42,7 +42,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Invalid raw data → empty list: what the assistant sees is nothing, fail closed.
-  const loaded = lerReceitasDoBanco(data.receitas);
+  const loaded = readRecipesFromDatabase(data.receitas);
   return ok(
     { receitas: loaded.ok ? loaded.instancias : [] },
     { requestId },
@@ -60,7 +60,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
@@ -77,7 +77,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = atualizarReceitasSchema.safeParse(rawBody);
+  const parsed = updateRecipesSchema.safeParse(rawBody);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
@@ -95,12 +95,12 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   // Invalid fixed parameters are an input error: 422 before any read of the database.
   for (const inst of recipes) {
     try {
-      validarFixosDaReceita(inst.receita, inst.fixos);
+      validateRecipeFixedParams(inst.receita, inst.fixos);
     } catch (err) {
       // The per-FIELD reasons (the recipe's Zod writes them in Portuguese) go in
       // the 422:
       const fieldErrors =
-        err instanceof ErroDeFixosInvalidos ? err.fieldErrors : undefined;
+        err instanceof InvalidFixedParamsError ? err.fieldErrors : undefined;
       return fail(
         "validation_failed",
         t("The recipe's fixed parameters are invalid."),
@@ -157,7 +157,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", "Error saving the recipes.", 500, { requestId });
   if (!updated) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  const loaded = lerReceitasDoBanco(updated.receitas);
+  const loaded = readRecipesFromDatabase(updated.receitas);
   const activeCount = loaded.ok ? loaded.instancias.filter((i) => i.ativa).length : 0;
 
   await audit({

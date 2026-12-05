@@ -5,8 +5,8 @@ import { bancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-fa
 vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => null }));
 vi.mock("@/lib/cobranca/provedores", () => ({ providerMode: async () => "teste" }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
-vi.mock("@/lib/instalacao/config", () => ({ estadoParaTela: async () => ({ last4: "4242" }) }));
-vi.mock("@/lib/email/roteador", () => ({ emailConfigurado: async () => false }));
+vi.mock("@/lib/instalacao/config", () => ({ screenState: async () => ({ last4: "4242" }) }));
+vi.mock("@/lib/email/roteador", () => ({ emailConfigured: async () => false }));
 
 import { readOverview } from "./visao-geral";
 

@@ -5,8 +5,8 @@ import type { NextRequest, NextResponse } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { chegouPelaBorda } from "@/lib/http/ip-do-cliente";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
+import { cameThroughEdge } from "@/lib/http/ip-do-cliente";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { conferirContratoWaha, lerRoteamentoWaha } from "@/lib/waha/envelope";
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
 
   // Before reading the body and touching the database: see this file's header.
-  if (chegouPelaBorda(req.headers)) {
+  if (cameThroughEdge(req.headers)) {
     // `warn` and without a body: the trace serves whoever configured WAHA through a
     // public address and saw ingestion stop — the right route is the per-token one.
     logger.warn("[waha.webhook] rota global recusou requisição vinda da borda", {
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // The gate reads the signature requirement from the process MEMORY,
   // synchronously.
-  await carregarComportamentoDaInstalacao();
+  await loadInstallationBehavior();
   const auth = authenticateWahaWebhook({ rawBody, signatureHeader: sigHeader, sessionSecret });
   if (!auth.ok) {
     // The secret may have been rotated: the next event rereads it from the database.

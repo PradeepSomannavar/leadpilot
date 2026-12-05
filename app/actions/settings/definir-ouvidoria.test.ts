@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: mocks.moduloLigado }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
 
 import { definirOuvidoriaDaEmpresa } from "./definir-ouvidoria";
 

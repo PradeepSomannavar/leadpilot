@@ -10,7 +10,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function estruturaDeEmail(
+export function emailStructure(
   brand: OutputBranding,
   content: string,
   language: Idioma = IDIOMA_PADRAO,

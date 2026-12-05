@@ -108,7 +108,7 @@
       "lane": "regra",
       "col": 2,
       "type": "regra",
-      "label": "montarEscada()",
+      "label": "buildLadder()",
       "sublabel": "o desenho escrito uma vez: manda, espera, insiste, para"
     },
     {
@@ -241,7 +241,7 @@
       "id": "m7",
       "from": "rota",
       "to": "catalogo",
-      "label": "modeloPorId — quem manda o grafo é o catálogo"
+      "label": "templateById — quem manda o grafo é o catálogo"
     },
     {
       "id": "m8",

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/hooks/i18n/useT";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import {
   DICA_DO_CURINGA,
   GRUPOS_DE_VARIAVEL,
@@ -59,12 +59,12 @@ export function SeletorDeVariavel({
         dica: null,
       }));
     const all = [...ofCatalog, ...ofExtras];
-    const term = termoSemAcento(search.trim());
+    const term = termWithoutAccents(search.trim());
     const filtered = term
       ? all.filter(
           (item) =>
-            termoSemAcento(item.chave).includes(term) ||
-            termoSemAcento(item.rotulo).includes(term),
+            termWithoutAccents(item.chave).includes(term) ||
+            termWithoutAccents(item.rotulo).includes(term),
         )
       : all;
     return GRUPOS_DE_VARIAVEL.map((group) => ({

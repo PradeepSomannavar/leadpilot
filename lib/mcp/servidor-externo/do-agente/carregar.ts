@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 
 import { fetchDeSaida, listarFerramentasDoServidor, type FerramentaRemota } from "../chamada";
@@ -236,7 +236,7 @@ export async function carregarServidoresDoAgenteNoTurno(
 ): Promise<ServidorDoAgenteNoTurno[]> {
   const chosen = servidoresEscolhidos(toolIds);
   if (chosen.size === 0) return [];
-  if (!(await moduloLigado(supabase, "mcp_por_agente"))) return [];
+  if (!(await isModuleEnabled(supabase, "mcp_por_agente"))) return [];
   const servers = (await lerServidoresDoAgente(supabase, organizationId, agentId, { somenteAtivos: true })).filter(
     (s) => chosen.has(s.id),
   );

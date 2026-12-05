@@ -3,8 +3,8 @@ import pg from "pg";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { FollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { noDeGatilhoDoGrafo } from "@/lib/followup/agent-followup-gate";
-import { aplicaGatilhoDeEtapa, type GatilhoEtapaDb, type PointerDeEtapa } from "@/lib/followup/gatilho-etapa";
+import { graphTriggerNode } from "@/lib/followup/agent-followup-gate";
+import { applyStageTrigger, type StageTriggerDb, type StagePointer } from "@/lib/followup/gatilho-etapa";
 import { applyReactivityEvent, type ReactivityAdminClient, type LiveEnrollmentRef } from "@/lib/followup/reactivity";
 import type { EnrollmentPatch } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -126,7 +126,7 @@ async function scenario(): Promise<{
   };
 }
 
-function triggerDb(): GatilhoEtapaDb {
+function triggerDb(): StageTriggerDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -139,7 +139,7 @@ function triggerDb(): GatilhoEtapaDb {
           where organization_id = $1 and status = 'active' and active_version_id is not null`,
         [orgId],
       );
-      const out: PointerDeEtapa[] = [];
+      const out: StagePointer[] = [];
       for (const r of rows) {
         if (r.trigger_config.kind !== "stage_change" || !r.trigger_config.params) continue;
         out.push({
@@ -163,7 +163,7 @@ function triggerDb(): GatilhoEtapaDb {
         `select graph from followup_flow_versions where organization_id = $1 and id = $2`,
         [orgId, versionId],
       );
-      return rows[0] ? noDeGatilhoDoGrafo(rows[0].graph) : null;
+      return rows[0] ? graphTriggerNode(rows[0].graph) : null;
     },
     async insereEnrollment(input) {
       const withClock = input.next_eval_at !== undefined && input.next_eval_at !== null;
@@ -214,7 +214,7 @@ function gateDb(): FollowupGateDb {
 describe("scheduling 'for now' uses the BANK clock — birth", () => {
   it("stage trigger: the enrollment is due even with the process 1s in advance", async () => {
     const c = await scenario();
-    const s = await aplicaGatilhoDeEtapa(
+    const s = await applyStageTrigger(
       { db: triggerDb(), gateDb: gateDb(), clock: ONE_SECOND_FRONT },
       {
         id: "d0000000-0000-4000-8000-000000000001",

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 
 
@@ -132,7 +132,7 @@ export async function setConversationDepartment(input: DepartmentInput): Promise
   if (!input.moduloJaConferido) {
 
 
-    if (!(await moduloLigado(admin, "setores"))) {
+    if (!(await isModuleEnabled(admin, "setores"))) {
       return { ok: false, motivo: "setores_desligados", mensagem: "Departments are turned off on this installation." };
     }
   }

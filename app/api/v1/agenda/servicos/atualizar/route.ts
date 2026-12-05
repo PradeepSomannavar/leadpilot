@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { updateServiceSources } from "@/lib/agenda/servicos/consulta";
 import { serviceRpc } from "@/lib/agenda/servicos/escrita";
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 /** Refresh is an explicit action. Viewers can still read without side effects. */
 export async function POST(req: NextRequest) {
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const auth = await resolveAuthDual(req, { requestId, resource: "agenda", role: "agent", scope: "mcp:write" });
   if (!auth.ok) return auth.response;
   const ceiling = await tokenWriteLimit(auth, "agenda", requestId); if (ceiling) return ceiling;
-  const t = (s: string) => traduzir(s, auth.idioma ?? "en");
+  const t = (s: string) => translate(s, auth.idioma ?? "en");
   const body = z.object({ event_type_id: z.uuid() }).strict().safeParse(await req.json().catch(() => null));
   if (!body.success) return fail("validation_failed", t("Invalid query."), 422, { requestId });
   const db = createAdminClient(); const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };

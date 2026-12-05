@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  sincronizarAvisoDoLacoDeEventLog,
-  TITULO_LACO_EVENT_LOG_DEGRADADO,
+  syncEventLogLoopNotice,
+  DEGRADED_EVENT_LOG_LOOP_TITLE,
 } from "@/lib/event-log/aviso-do-laco";
 
 type Filter = [string, unknown];
@@ -69,20 +69,20 @@ const log = {
   info: vi.fn(),
   warn: vi.fn(),
   error: vi.fn(),
-} as unknown as Parameters<typeof sincronizarAvisoDoLacoDeEventLog>[2];
+} as unknown as Parameters<typeof syncEventLogLoopNotice>[2];
 
 describe("event_log quick loop — visible feedback", () => {
   it("only open the missing notice, without duplicating the organization already notified", async () => {
     const f = fakeAdmin(["org-a"]);
 
-    await sincronizarAvisoDoLacoDeEventLog(f.admin, "degradado", log);
+    await syncEventLogLoopNotice(f.admin, "degradado", log);
 
     expect(f.inseridos).toEqual([
       expect.objectContaining({
         organization_id: "org-b",
         kind: "other",
         severity: "warn",
-        title: TITULO_LACO_EVENT_LOG_DEGRADADO,
+        title: DEGRADED_EVENT_LOG_LOOP_TITLE,
         ref_kind: null,
         ref_id: null,
       }),
@@ -90,7 +90,7 @@ describe("event_log quick loop — visible feedback", () => {
     expect(f.filtrosDeSelect).toEqual(
       expect.arrayContaining([
         ["kind", "other"],
-        ["title", TITULO_LACO_EVENT_LOG_DEGRADADO],
+        ["title", DEGRADED_EVENT_LOG_LOOP_TITLE],
         ["status", "open"],
       ]),
     );
@@ -99,13 +99,13 @@ describe("event_log quick loop — visible feedback", () => {
   it("resolves the incident on the next healthy boot", async () => {
     const f = fakeAdmin();
 
-    await sincronizarAvisoDoLacoDeEventLog(f.admin, "saudavel", log);
+    await syncEventLogLoopNotice(f.admin, "saudavel", log);
 
     expect(f.updates).toHaveLength(1);
     expect(f.updates[0]).toMatchObject({ status: "resolved", resolved_at: expect.any(String) });
     expect(f.filtrosDeUpdate).toEqual([
       ["kind", "other"],
-      ["title", TITULO_LACO_EVENT_LOG_DEGRADADO],
+      ["title", DEGRADED_EVENT_LOG_LOOP_TITLE],
       ["status", "open"],
     ]);
   });
@@ -118,7 +118,7 @@ describe("event_log quick loop — visible feedback", () => {
     } as unknown as SupabaseClient;
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-    await sincronizarAvisoDoLacoDeEventLog(withoutDatabase, "saudavel", l as unknown as typeof log);
+    await syncEventLogLoopNotice(withoutDatabase, "saudavel", l as unknown as typeof log);
 
     expect(l.error).not.toHaveBeenCalled();
     expect(l.warn).toHaveBeenCalledWith(

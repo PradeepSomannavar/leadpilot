@@ -1,6 +1,6 @@
 /** Autenticação dos webhooks do WAHA — fail-closed. */
 import { env } from "@/lib/env";
-import { exigirAssinaturaNoWebhookDaInstalacao } from "@/lib/instalacao/comportamento";
+import { requireInstallationWebhookSignature } from "@/lib/instalacao/comportamento";
 
 import { verifyHmacSha512 } from "./ingest";
 
@@ -29,7 +29,7 @@ export function authenticateWahaWebhook(input: WahaWebhookAuthInput): WahaWebhoo
         ? envSecret
         : null;
 
-  const required = exigirAssinaturaNoWebhookDaInstalacao(
+  const required = requireInstallationWebhookSignature(
     env.WAHA_WEBHOOK_REQUIRE_SIGNATURE === "true",
   );
 

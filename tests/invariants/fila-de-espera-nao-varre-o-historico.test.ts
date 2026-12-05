@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { comPreFiltroDoComando, comandosDaFila, preFiltroDoComando } from "@/lib/inbox/comando-da-conversa";
+import { withControlPrefilter, queueControls, controlPrefilter } from "@/lib/inbox/comando-da-conversa";
 
 import { sql } from "./psql-transporte";
 
@@ -29,8 +29,8 @@ function idOfContact(i: number): string {
 
 
 function filterOfQueue(withPreFilter: boolean): { lista: string; preFiltro: string } {
-  const commands = comandosDaFila(true);
-  const pre = preFiltroDoComando(commands);
+  const commands = queueControls(true);
+  const pre = controlPrefilter(commands);
   if (!pre) {
     throw new Error(
       "preFiltroDoComando devolveu null para os comandos da Fila — o item 1 (#4325) regrediu e o índice não tem como ser usado",
@@ -174,7 +174,7 @@ describe("waiting line × history index", () => {
   });
 
   it("product prefilter is index predicate: same columns, same status", () => {
-    const pre = preFiltroDoComando(comandosDaFila(true));
+    const pre = controlPrefilter(queueControls(true));
     expect(pre, "o pré-filtro sumiu para os comandos da Fila").not.toBeNull();
     expect(pre?.semDono).toBe(true);
     expect([...(pre?.statusEncerrados ?? [])]).toEqual(["closed", "archived", "resolved"]);

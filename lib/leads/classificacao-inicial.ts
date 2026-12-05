@@ -1,16 +1,16 @@
 
-import { CONFIG_CLASSIFICACAO_INICIAL } from "@/lib/leads/config-classificacao-inicial";
+import { INITIAL_CLASSIFICATION_CONFIG } from "@/lib/leads/config-classificacao-inicial";
 
-export type ClasseInicial = "A" | "B" | "C" | "D" | "nao_avaliado";
-export type ResultadoClassificacaoInicial =
+export type InitialClass = "A" | "B" | "C" | "D" | "nao_avaliado";
+export type InitialClassificationResult =
   | { status: "desqualificado"; motivo: MotivoDesqualificacao }
-  | { status: "revisao_humana"; motivo: MotivoRevisaoHumana }
-  | { status: "classificado"; classe: ClasseInicial; percentual: number | null };
+  | { status: "revisao_humana"; motivo: HumanReviewReason }
+  | { status: "classificado"; classe: InitialClass; percentual: number | null };
 
 export type MotivoDesqualificacao = "contato_invalido" | "sem_consentimento";
-export type MotivoRevisaoHumana = "conflito_de_identidade" | "spam_suspeito" | "incoerencia_investimento";
+export type HumanReviewReason = "conflito_de_identidade" | "spam_suspeito" | "incoerencia_investimento";
 
-export interface EntradaClassificacaoInicial {
+export interface InitialClassificationInput {
   customFields: Record<string, unknown>;
 
   phoneNormalizado: string | null;
@@ -31,7 +31,7 @@ function normalizeText(v: unknown): string | null {
 }
 
 
-export function avaliarDesqualificacao(input: EntradaClassificacaoInicial): MotivoDesqualificacao | null {
+export function assessDisqualification(input: InitialClassificationInput): MotivoDesqualificacao | null {
   if (!input.phoneNormalizado) return "contato_invalido";
 
   if (input.consentPerguntado && !input.consentGranted) return "sem_consentimento";
@@ -72,7 +72,7 @@ function extractValueMaximumBRL(text: unknown): number | null {
 }
 
 
-export function avaliarRevisaoHumana(input: EntradaClassificacaoInicial): MotivoRevisaoHumana | null {
+export function assessHumanReview(input: InitialClassificationInput): HumanReviewReason | null {
   const nameExisting = normalizeText(input.contatoExistente?.name);
   const nameNew = normalizeText(input.nomeDoEnvio);
   if (input.contatoExistente && nameExisting && nameNew && nameExisting !== nameNew) {
@@ -97,17 +97,17 @@ export function avaliarRevisaoHumana(input: EntradaClassificacaoInicial): Motivo
 }
 
 function bandOfPercentage(percentage: number): "A" | "B" | "C" {
-  const { bandas: bands } = CONFIG_CLASSIFICACAO_INICIAL;
+  const { bandas: bands } = INITIAL_CLASSIFICATION_CONFIG;
   if (percentage >= bands.A.min) return "A";
   if (percentage >= bands.B.min) return "B";
   return "C";
 }
 
-export function classificarLeadInicial(input: EntradaClassificacaoInicial): ResultadoClassificacaoInicial {
-  const reasonDisqualification = avaliarDesqualificacao(input);
+export function classifyLeadInitially(input: InitialClassificationInput): InitialClassificationResult {
+  const reasonDisqualification = assessDisqualification(input);
   if (reasonDisqualification) return { status: "desqualificado", motivo: reasonDisqualification };
 
-  const reasonRevision = avaliarRevisaoHumana(input);
+  const reasonRevision = assessHumanReview(input);
   if (reasonRevision) return { status: "revisao_humana", motivo: reasonRevision };
 
   const rawLocal = Number(input.customFields.respondi_score);
@@ -117,7 +117,7 @@ export function classificarLeadInicial(input: EntradaClassificacaoInicial): Resu
   }
 
 
-  const raw = Math.max(0, Math.min(100, (rawLocal / CONFIG_CLASSIFICACAO_INICIAL.maxScoreConhecido) * 100));
+  const raw = Math.max(0, Math.min(100, (rawLocal / INITIAL_CLASSIFICATION_CONFIG.maxScoreConhecido) * 100));
   const percentage = Math.round(raw * 100) / 100;
 
 

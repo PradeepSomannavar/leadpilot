@@ -4,11 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 import { emitLeadActivity } from "./activity-emitter";
-import { diasParaReabrirPerdido, perdidoDentroDaJanela } from "./janela-do-perdido";
+import { daysToReopenLostDeal, lostWithinWindow } from "./janela-do-perdido";
 import { modoDeReabertura } from "./reabertura";
 
 
-export interface ReaberturaDoPerdido {
+export interface LostDealReopening {
   leadId: string;
 
   stageId: string;
@@ -21,7 +21,7 @@ export interface ReaberturaDoPerdido {
 }
 
 
-export interface DadosDaReabertura {
+export interface ReopeningData {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -34,10 +34,10 @@ export interface DadosDaReabertura {
 }
 
 
-export async function reabrirPerdidoRecente(
+export async function reopenRecentlyLostDeal(
   db: SupabaseClient,
-  data: DadosDaReabertura,
-): Promise<ReaberturaDoPerdido | null> {
+  data: ReopeningData,
+): Promise<LostDealReopening | null> {
   const { organizationId, contactId, conversationId, pipelineId } = data;
   const now = data.agora ?? new Date();
 
@@ -58,7 +58,7 @@ export async function reabrirPerdidoRecente(
   }
 
   const settings = (pipeline as { settings?: Record<string, unknown> } | null)?.settings;
-  const days = diasParaReabrirPerdido(settings);
+  const days = daysToReopenLostDeal(settings);
   if (days === null) return null;
 
 
@@ -95,7 +95,7 @@ export async function reabrirPerdidoRecente(
     lost_reason: string | null;
     closed_at: string | null;
   };
-  if (!perdidoDentroDaJanela(lost.closed_at, days, now)) return null;
+  if (!lostWithinWindow(lost.closed_at, days, now)) return null;
 
 
 

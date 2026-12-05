@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
 
-export interface AssumirConversaAposEnvioParams {
+export interface TakeOverConversationAfterSendParams {
   supabase: SupabaseClient;
   organizationId: string;
   actor: Actor;
@@ -20,8 +20,8 @@ export interface AssumirConversaAposEnvioParams {
 }
 
 
-export async function assumirConversaAposEnvio(
-  p: AssumirConversaAposEnvioParams,
+export async function takeOverConversationAfterSend(
+  p: TakeOverConversationAfterSendParams,
 ): Promise<void> {
   if (p.via !== "session" || p.actor.type !== "user" || p.status === "failed") return;
   if (!p.conversationId) return;
@@ -55,7 +55,7 @@ export async function assumirConversaAposEnvio(
     });
 
 
-    await registrarTrocaDeComando({
+    await recordControlChange({
       supabase: p.supabase,
       organizationId: p.organizationId,
       conversationId: p.conversationId,

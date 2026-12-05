@@ -10,16 +10,16 @@ import { loadEnv } from "@/lib/agent-engine/env";
 import { authenticateWahaWebhook } from "@/lib/waha/webhook-auth";
 
 import {
-  carregarComportamento,
-  chaveDeOrcamentoDaInstalacao,
-  comportamentoEmVigor,
-  esquecerComportamento,
-  exigirAssinaturaNoWebhookDaInstalacao,
-  modoDeDivulgacaoDaInstalacao,
-  promessaSemanticaDaInstalacao,
-  type ComportamentoDaInstalacao,
+  loadBehavior,
+  installationBudgetKey,
+  currentBehavior,
+  forgetBehavior,
+  requireInstallationWebhookSignature,
+  installationDisclosureMode,
+  installationSemanticPromise,
+  type InstallationBehavior,
 } from "@/lib/instalacao/comportamento";
-import { carregarComportamentoPorPool, pisoDoComportamentoDoMotor } from "@/lib/instalacao/comportamento-sql";
+import { loadBehaviorByPool, engineBehaviorFallback } from "@/lib/instalacao/comportamento-sql";
 
 
 const ROW = {
@@ -29,7 +29,7 @@ const ROW = {
   promessa_semantica: false,
 };
 
-const FLOOR: ComportamentoDaInstalacao = {
+const FLOOR: InstallationBehavior = {
   orcamento_de_ia: "on",
   exigir_assinatura_no_webhook: false,
   divulgacao_de_pagamento: "inject",
@@ -47,63 +47,63 @@ const envDoEngine = () =>
 const BODY = '{"event":"message","session":"org_1","payload":{"id":"x"}}';
 
 beforeEach(() => {
-  esquecerComportamento();
+  forgetBehavior();
 });
 
 describe("installation behavior", () => {
   it("without bank reading, each reader responds with the floor — yesterday's behavior", () => {
-    expect(comportamentoEmVigor()).toBeNull();
-    expect(chaveDeOrcamentoDaInstalacao("off")).toBe("off");
-    expect(modoDeDivulgacaoDaInstalacao("inject")).toBe("inject");
-    expect(promessaSemanticaDaInstalacao(false)).toBe(false);
-    expect(exigirAssinaturaNoWebhookDaInstalacao(true)).toBe(true);
+    expect(currentBehavior()).toBeNull();
+    expect(installationBudgetKey("off")).toBe("off");
+    expect(installationDisclosureMode("inject")).toBe("inject");
+    expect(installationSemanticPromise(false)).toBe(false);
+    expect(requireInstallationWebhookSignature(true)).toBe(true);
   });
 
   it("the bank line beats the floor, in the four keys", async () => {
-    await carregarComportamento(async () => ROW, FLOOR);
+    await loadBehavior(async () => ROW, FLOOR);
 
-    expect(comportamentoEmVigor()).toEqual({
+    expect(currentBehavior()).toEqual({
       orcamento_de_ia: "off",
       exigir_assinatura_no_webhook: true,
       divulgacao_de_pagamento: "veto",
       promessa_semantica: false,
     });
-    expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
-    expect(modoDeDivulgacaoDaInstalacao("inject")).toBe("veto");
-    expect(promessaSemanticaDaInstalacao(true)).toBe(false);
-    expect(exigirAssinaturaNoWebhookDaInstalacao(false)).toBe(true);
+    expect(installationBudgetKey("on")).toBe("off");
+    expect(installationDisclosureMode("inject")).toBe("veto");
+    expect(installationSemanticPromise(true)).toBe(false);
+    expect(requireInstallationWebhookSignature(false)).toBe(true);
   });
 
   it("ABSENT line is an answer, it doesn't fail: it's worth the floor, and it becomes known", async () => {
-    const visa = await carregarComportamento(async () => null, FLOOR);
+    const visa = await loadBehavior(async () => null, FLOOR);
 
     expect(visa).toEqual(FLOOR);
-    expect(comportamentoEmVigor()).toEqual(FLOOR);
+    expect(currentBehavior()).toEqual(FLOOR);
   });
 
   it("Failing read does NOT erase the last known value", async () => {
-    await carregarComportamento(async () => ROW, FLOOR);
+    await loadBehavior(async () => ROW, FLOOR);
 
-    const visa = await carregarComportamento(async () => {
+    const visa = await loadBehavior(async () => {
       throw new Error("banco fora do ar");
     }, FLOOR);
 
     expect(visa).toEqual(ROW);
-    expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
+    expect(installationBudgetKey("on")).toBe("off");
   });
 
   it("unrecognizable value in the bank falls to the floor — and never on 'off'", async () => {
-    await carregarComportamento(async () => ({ ...ROW, orcamento_de_ia: "banana" }), FLOOR);
+    await loadBehavior(async () => ({ ...ROW, orcamento_de_ia: "banana" }), FLOOR);
 
-    expect(chaveDeOrcamentoDaInstalacao("on")).toBe("on");
+    expect(installationBudgetKey("on")).toBe("on");
   });
 
   it("the worker reads the line from the pool (raw pg) and a broken read doesn't drop anything", async () => {
     const env = envDoEngine();
     const pool = { query: async () => ({ rows: [ROW] }) };
 
-    await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
-    expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
+    await loadBehaviorByPool(pool, engineBehaviorFallback(env));
+    expect(installationBudgetKey("on")).toBe("off");
 
     const broken = {
       query: async () => {
@@ -111,9 +111,9 @@ describe("installation behavior", () => {
       },
     };
     await expect(
-      carregarComportamentoPorPool(broken, pisoDoComportamentoDoMotor(env)),
+      loadBehaviorByPool(broken, engineBehaviorFallback(env)),
     ).resolves.toEqual(ROW);
-    expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
+    expect(installationBudgetKey("on")).toBe("off");
   });
 
   it("the TURNO knobs follow the installation, not just the .env", () => {
@@ -123,7 +123,7 @@ describe("installation behavior", () => {
     expect(before.disclosureMode).toBe("inject");
     expect(before.promiseSemantic?.enabled).toBe(true);
 
-    return carregarComportamento(async () => ROW, pisoDoComportamentoDoMotor(env)).then(() => {
+    return loadBehavior(async () => ROW, engineBehaviorFallback(env)).then(() => {
       const after = turnKnobsFromEnv(env);
       expect(after.disclosureMode).toBe("veto");
       expect(after.promiseSemantic?.enabled).toBe(false);
@@ -134,7 +134,7 @@ describe("installation behavior", () => {
     const withoutSignature = { rawBody: BODY, signatureHeader: null, sessionSecret: null };
     expect(authenticateWahaWebhook(withoutSignature)).toEqual({ ok: true, signatureVerified: false });
 
-    await carregarComportamento(async () => ROW, FLOOR);
+    await loadBehavior(async () => ROW, FLOOR);
 
     expect(authenticateWahaWebhook(withoutSignature)).toEqual({
       ok: false,

@@ -1,6 +1,6 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -10,7 +10,7 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
-import { verificarDominioNaResend } from "@/lib/email/resend-da-organizacao";
+import { verifyDomainInResend } from "@/lib/email/resend-da-organizacao";
 import {
   contaResendDaOrganizacaoSchema,
   type ContaResendDaOrganizacaoInput,
@@ -68,7 +68,7 @@ async function authorize(): Promise<Authorized> {
     orgId: activeOrg.orgId,
     userId: authUser.id,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent") ?? null,
   };
 }
@@ -88,7 +88,7 @@ export async function conectarContaResendDaOrganizacao(
 
   // The DOMAIN must be VERIFIED on the account (criterion E). Rejecting here with
   // a specific message avoids "connecting" an account that would fail on every …
-  const verification = await verificarDominioNaResend(api_key, from_email);
+  const verification = await verifyDomainInResend(api_key, from_email);
   if (!verification.ok) {
     if (verification.motivo === "dominio_nao_verificado") {
       return { ok: false, error: "dominio_nao_verificado", details: verification.dominio };

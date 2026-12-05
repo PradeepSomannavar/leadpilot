@@ -1,29 +1,29 @@
 
 import {
   FRASE_DO_MOTIVO,
-  FRASE_DO_MOTIVO_DO_AVISO,
-  MOTIVO_PERCEBIDO_PELO_JEV,
-  PISO_DO_BRIEFING,
-  tentativaDaPassagemSchema,
-  type MotivoDaPassagem,
-  type MotivoDoAviso,
-  type OrigemDaPassagem,
-  type TentativaDaPassagem,
+  NOTICE_REASON_PHRASE,
+  JEV_PERCEIVED_REASON,
+  MIN_BRIEFING_LENGTH,
+  handoffAttemptSchema,
+  type RecordedHandoffReason,
+  type NoticeReason,
+  type HandoffSource,
+  type HandoffAttempt,
 } from "./passagem";
-import { ROTULO_DE_ANONIMIZADO } from "./texto-do-aviso";
+import { ANONYMIZED_LABEL } from "./texto-do-aviso";
 
 
-export interface PassagemDaConversa {
+export interface ConversationHandoff {
   id: string;
-  origem: OrigemDaPassagem;
-  motivo_codigo: MotivoDaPassagem;
+  origem: HandoffSource;
+  motivo_codigo: RecordedHandoffReason;
   title: string | null;
   body: string;
   notes: string | null;
   content: string | null;
   tentativas: unknown;
   cliente_avisado: boolean | null;
-  aviso_motivo_codigo: MotivoDoAviso | null;
+  aviso_motivo_codigo: NoticeReason | null;
   caso_id: string | null;
   criado_em: string;
   reconhecido_em: string | null;
@@ -33,7 +33,7 @@ export interface PassagemDaConversa {
 }
 
 
-export interface QuemOlha {
+export interface Viewer {
   usuarioId: string;
 
   donoId: string | null;
@@ -42,13 +42,13 @@ export interface QuemOlha {
 }
 
 
-export type AcaoDoCartao =
+export type CardAction =
   | { tipo: "assumir_e_responder" }
   | { tipo: "abrir_contato" }
   | { tipo: "avisa_quem_atende"; donoNome: string | null }
   | { tipo: "nenhuma" };
 
-export interface CartaoDaPassagem {
+export interface HandoffCard {
   id: string;
 
   criadoEm: string;
@@ -74,12 +74,12 @@ export interface CartaoDaPassagem {
   falaDoCliente: string | null;
 
   textoDeQuemPassou: string | null;
-  tentativas: TentativaDaPassagem[];
+  tentativas: HandoffAttempt[];
 
   aviso: { avisado: boolean; frase: string | null } | null;
 
   assumidaPor: string | null;
-  acao: AcaoDoCartao;
+  acao: CardAction;
 }
 
 
@@ -89,33 +89,33 @@ function text(value: string | null | undefined): string | null {
 }
 
 
-function attemptsReadable(raw: unknown): TentativaDaPassagem[] {
+function attemptsReadable(raw: unknown): HandoffAttempt[] {
   if (!Array.isArray(raw)) return [];
-  const good: TentativaDaPassagem[] = [];
+  const good: HandoffAttempt[] = [];
   for (const item of raw) {
-    const r = tentativaDaPassagemSchema.safeParse(item);
+    const r = handoffAttemptSchema.safeParse(item);
     if (r.success) good.push(r.data);
   }
   return good;
 }
 
-function stateOf(p: PassagemDaConversa): CartaoDaPassagem["estado"] {
+function stateOf(p: ConversationHandoff): HandoffCard["estado"] {
   if (p.reconhecido_em === null) return "aberta";
   return p.reconhecido_por === null ? "devolvida" : "reconhecida";
 }
 
 
-function wasAnonymized(p: PassagemDaConversa): boolean {
-  return p.body.trimStart().startsWith(ROTULO_DE_ANONIMIZADO);
+function wasAnonymized(p: ConversationHandoff): boolean {
+  return p.body.trimStart().startsWith(ANONYMIZED_LABEL);
 }
 
 function actionOf(input: {
-  estado: CartaoDaPassagem["estado"];
+  estado: HandoffCard["estado"];
   anonimizada: boolean;
   optOut: boolean;
   ultima: boolean;
-  quem: QuemOlha;
-}): AcaoDoCartao {
+  quem: Viewer;
+}): CardAction {
   const { estado: state, anonimizada: anonymized, optOut, ultima: last, quem: who } = input;
 
 
@@ -130,10 +130,10 @@ const TITLE_DEFAULT = "Why the AI handed this to you";
 const TITLE_OPT_OUT = "The client may have asked to stop receiving messages";
 
 
-export function montarCartoesDaPassagem(
-  handoffs: readonly PassagemDaConversa[],
-  whoLocal: QuemOlha,
-): CartaoDaPassagem[] {
+export function buildHandoffCards(
+  handoffs: readonly ConversationHandoff[],
+  whoLocal: Viewer,
+): HandoffCard[] {
   const ordered = [...handoffs].sort(
     (a, b) => new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime(),
   );
@@ -144,7 +144,7 @@ export function montarCartoesDaPassagem(
     const optOut = p.motivo_codigo === "suspected_optout";
     const stateLocal = stateOf(p);
     const bodyLocal = text(p.body);
-    const withoutContext = anonymizedLocal || bodyLocal === null || bodyLocal === PISO_DO_BRIEFING.trim();
+    const withoutContext = anonymizedLocal || bodyLocal === null || bodyLocal === MIN_BRIEFING_LENGTH.trim();
 
     return {
       id: p.id,
@@ -158,7 +158,7 @@ export function montarCartoesDaPassagem(
 
 
       percebidoPeloJev:
-        !anonymizedLocal && p.motivo_codigo === "low_sentiment" && p.body.includes(MOTIVO_PERCEBIDO_PELO_JEV),
+        !anonymizedLocal && p.motivo_codigo === "low_sentiment" && p.body.includes(JEV_PERCEIVED_REASON),
       clienteQuer: anonymizedLocal ? null : text(p.title),
       resumo: withoutContext ? null : bodyLocal,
       semContexto: withoutContext,
@@ -174,7 +174,7 @@ export function montarCartoesDaPassagem(
                 ? null
                 : p.aviso_motivo_codigo === null
                   ? null
-                  : FRASE_DO_MOTIVO_DO_AVISO[p.aviso_motivo_codigo],
+                  : NOTICE_REASON_PHRASE[p.aviso_motivo_codigo],
             },
       assumidaPor: stateLocal === "reconhecida" ? (p.reconhecido_por_nome ?? null) : null,
       acao: actionOf({ estado: stateLocal, anonimizada: anonymizedLocal, optOut, ultima: lastLocal, quem: whoLocal }),

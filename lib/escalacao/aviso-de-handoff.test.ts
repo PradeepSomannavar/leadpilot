@@ -1,13 +1,13 @@
 import { test } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EventRow } from '@/lib/event-log/dispatcher';
-import type { CanalDoAviso, ConfigDoAviso, PacingDoAviso, TransporteDoAviso } from './aviso-ao-suporte';
-import type { AvisoHandoffDeps, EstadoEnvioHandoff } from './aviso-de-handoff';
+import type { NoticeChannel, NoticeConfig, NoticePacing, NoticeTransport } from './aviso-ao-suporte';
+import type { HandoffNoticeDeps, HandoffSendStatus } from './aviso-de-handoff';
 import assert from 'node:assert/strict';
 import {
-  aplicaAvisoHandoff, criarPersistenciaAvisoHandoff, textoDoAvisoHandoff,
-  corpoComResultadoHandoff, EVENTO_AVISO_HANDOFF, MARCA_ENVIO_HANDOFF,
-  MARCA_EPISODIO_HANDOFF,
+  applyHandoffNotice, createHandoffNoticePersistence, handoffNoticeText,
+  bodyWithHandoffResult, HANDOFF_NOTICE_EVENT, HANDOFF_SEND_MARKER,
+  HANDOFF_EPISODE_MARKER,
 } from './aviso-de-handoff';
 
 const ORG = '10000000-0000-4000-8000-000000000001';
@@ -48,7 +48,7 @@ function database(rows: Rows) {
         queries.push({ tabela: tableLocal, filtros: structuredClone(filters), alteracao: change });
         const selected = rows[tableLocal].filter(rowLocal => filters.every(([columnLocal2, valueLocal3]) =>
           columnLocal2 === 'metadata' ? JSON.stringify((rowLocal as unknown as Record<string, unknown>).metadata) === valueLocal3 : (rowLocal as unknown as Record<string, unknown>)[columnLocal2] === valueLocal3));
-        if (change?.metadata?.[MARCA_ENVIO_HANDOFF]?.estado === 'enviado' && api.falharResultado) {
+        if (change?.metadata?.[HANDOFF_SEND_MARKER]?.estado === 'enviado' && api.falharResultado) {
           api.falharResultado = false;
           return { data: null, error: { message: 'simulado' } };
         }
@@ -63,25 +63,25 @@ function database(rows: Rows) {
   return api;
 }
 function fixture() {
-  const row: EventRow = { id: EVENT, organization_id: ORG, event_type: EVENTO_AVISO_HANDOFF,
+  const row: EventRow = { id: EVENT, organization_id: ORG, event_type: HANDOFF_NOTICE_EVENT,
     entity_kind: 'conversation', entity_id: CONV, payload: { central_id: CENTRAL },
     metadata: { source: 'human_handoff' }, consumed_by: [], attempts: 0, created_at: NOW };
   const admin = database({
     event_log: [structuredClone(row)],
     conversations: [{ id: CONV, organization_id: ORG, contact_id: CONTACT,
-      status: 'pending', bot_silenced_until: 'infinity', metadata: { [MARCA_EPISODIO_HANDOFF]: EVENT } }],
+      status: 'pending', bot_silenced_until: 'infinity', metadata: { [HANDOFF_EPISODE_MARKER]: EVENT } }],
     agent_inbox_items: [{ id: CENTRAL, organization_id: ORG, ref_kind: 'conversation', ref_id: CONV,
       body: 'Uma pessoa precisa assumir esta conversa.' }],
 
     organizations: [{ id: ORG, settings: { crm: {} } }],
   });
-  const config: ConfigDoAviso = { organization_id: ORG, channel_session_id: CHANNEL,
+  const config: NoticeConfig = { organization_id: ORG, channel_session_id: CHANNEL,
     telefone_destino: '+5511999990000', destino_jid: null, ligado: true, resposta_whatsapp_habilitada: false };
-  const channel: CanalDoAviso = { id: CHANNEL, status: 'WORKING', archived_at: null, aceitaMensagemLivre: true };
-  const calls: Parameters<TransporteDoAviso['envia']>[] = [];
-  const pacing: Parameters<PacingDoAviso['registraEnvio']>[] = []; let now = new Date(NOW);
-  const deps: AvisoHandoffDeps = {
-    ...criarPersistenciaAvisoHandoff(admin as unknown as SupabaseClient),
+  const channel: NoticeChannel = { id: CHANNEL, status: 'WORKING', archived_at: null, aceitaMensagemLivre: true };
+  const calls: Parameters<NoticeTransport['envia']>[] = [];
+  const pacing: Parameters<NoticePacing['registraEnvio']>[] = []; let now = new Date(NOW);
+  const deps: HandoffNoticeDeps = {
+    ...createHandoffNoticePersistence(admin as unknown as SupabaseClient),
     db: { carregaConfig: async org => { assert.equal(org, ORG); return structuredClone(config); },
       carregaCanal: async (org, id) => { assert.equal(org, ORG); assert.equal(id, CHANNEL); return channel; },
       contatoAnonimizado: async () => false, destinoEhDaPropriaOrganizacao: async () => false,
@@ -93,7 +93,7 @@ function fixture() {
   };
   return { deps, row, admin, config, canal: channel, chamadas: calls, pacing,
     avancar: (ms: number) => { now = new Date(now.getTime() + ms); },
-    marca: () => admin.linhas.event_log[0]!.metadata[MARCA_ENVIO_HANDOFF] as EstadoEnvioHandoff | undefined,
+    marca: () => admin.linhas.event_log[0]!.metadata[HANDOFF_SEND_MARKER] as HandoffSendStatus | undefined,
   };
 }
 
@@ -104,7 +104,7 @@ test('notices use only configured destinations after durable reservation, withou
     assert.equal(f.admin.linhas.agent_inbox_items.length, 1);
     f.chamadas.push(args); return { externalId: 'recibo' };
   };
-  assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'ok');
+  assert.equal((await applyHandoffNotice(f.deps, f.row)).status, 'ok');
   assert.equal(f.chamadas.length, 1);
   assert.equal(f.chamadas[0]![2], 'destino-configurado');
   assert.match(f.chamadas[0]![3], new RegExp(`/app/inbox\\?id=${CONV}`));
@@ -115,8 +115,8 @@ test('notices use only configured destinations after durable reservation, withou
 
 test('concurrency and replay make only one external attempt', async () => {
   const f = fixture();
-  await Promise.all(Array.from({ length: 20 }, () => aplicaAvisoHandoff(f.deps, f.row)));
-  await aplicaAvisoHandoff(f.deps, f.row);
+  await Promise.all(Array.from({ length: 20 }, () => applyHandoffNotice(f.deps, f.row)));
+  await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.chamadas.length, 1);
   assert.equal(f.marca()!.estado, 'enviado');
   assert.equal(f.admin.linhas.agent_inbox_items[0]!.body.split('Team notification').length - 1, 1);
@@ -125,23 +125,23 @@ test('concurrency and replay make only one external attempt', async () => {
 test('timeout after reservation is uncertain, never permission to resend', async () => {
   const f = fixture();
   f.deps.transporte.envia = async () => { f.chamadas.push([ORG, f.canal, 'destino-configurado', 'tentativa']); throw new Error('timeout'); };
-  await aplicaAvisoHandoff(f.deps, f.row); f.avancar(600_000);
-  await aplicaAvisoHandoff(f.deps, f.row);
+  await applyHandoffNotice(f.deps, f.row); f.avancar(600_000);
+  await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'incerto');
   assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /There will be no automatic resend/);
 });
 
 test('crash between reservation and transport permits no second attempt', async () => {
   const f = fixture(); await f.deps.reservar(f.row, NOW); f.avancar(180_000);
-  await aplicaAvisoHandoff(f.deps, f.row);
+  await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca()!.estado, 'incerto');
 });
 
 test('persistence failure after acceptance never repeats sending', async () => {
   const f = fixture(); f.admin.falharResultado = true;
-  await assert.rejects(aplicaAvisoHandoff(f.deps, f.row));
+  await assert.rejects(applyHandoffNotice(f.deps, f.row));
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'reservado');
-  f.avancar(180_000); await aplicaAvisoHandoff(f.deps, f.row);
+  f.avancar(180_000); await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'incerto');
 });
 
@@ -156,35 +156,35 @@ test('concurrent cancellation never erases reservation or positive receipt', asy
 
 test('automatic resumption cancels pending notice; another episode may notify', async () => {
   const f = fixture(); f.admin.linhas.conversations[0]!.bot_silenced_until = null;
-  await aplicaAvisoHandoff(f.deps, f.row);
+  await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.marca()!.estado, 'cancelado'); assert.equal(f.chamadas.length, 0);
   const id = '30000000-0000-4000-8000-000000000007';
   const newValue = { ...f.row, id }; f.admin.linhas.event_log.push(structuredClone(newValue));
-  Object.assign(f.admin.linhas.conversations[0]!, { bot_silenced_until: 'infinity', metadata: { [MARCA_EPISODIO_HANDOFF]: id } });
-  await aplicaAvisoHandoff(f.deps, newValue); assert.equal(f.chamadas.length, 1);
+  Object.assign(f.admin.linhas.conversations[0]!, { bot_silenced_until: 'infinity', metadata: { [HANDOFF_EPISODE_MARKER]: id } });
+  await applyHandoffNotice(f.deps, newValue); assert.equal(f.chamadas.length, 1);
 });
 
 test('pacing and offline channels defer without consuming attempts', async () => {
   const f = fixture(); f.canal.status = 'STOPPED';
-  assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'retry');
+  assert.equal((await applyHandoffNotice(f.deps, f.row)).status, 'retry');
   f.canal.status = 'WORKING'; f.deps.pacing.decide = async () => ({ liberado: false, motivo: 'espacamento', liberaEm: new Date(NOW) });
-  assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'retry');
+  assert.equal((await applyHandoffNotice(f.deps, f.row)).status, 'retry');
   assert.equal(f.marca(), undefined); assert.equal(f.chamadas.length, 0);
   f.deps.pacing.decide = async () => ({ liberado: true });
-  await aplicaAvisoHandoff(f.deps, f.row); assert.equal(f.chamadas.length, 1);
+  await applyHandoffNotice(f.deps, f.row); assert.equal(f.chamadas.length, 1);
 });
 
 test('opt-in withdrawn on reread prevents sending', async () => {
   const f = fixture(); let reads = 0;
   f.deps.db.carregaConfig = async () => ({ ...f.config, ligado: ++reads === 1 });
-  await aplicaAvisoHandoff(f.deps, f.row);
+  await applyHandoffNotice(f.deps, f.row);
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca()!.estado, 'cancelado');
 });
 
 test('organization-disabled transfers cancel before reservation', async () => {
   const f = fixture();
   f.admin.linhas.organizations[0]!.settings = { crm: { avisar_transferencia_no_whatsapp: false } };
-  const r = await aplicaAvisoHandoff(f.deps, f.row);
+  const r = await applyHandoffNotice(f.deps, f.row);
   assert.equal(r.detail, 'desligado_em_transferencias');
   assert.equal(f.chamadas.length, 0); assert.equal(f.pacing.length, 0);
   assert.equal(f.marca()!.estado, 'cancelado');
@@ -193,19 +193,19 @@ test('organization-disabled transfers cancel before reservation', async () => {
 test('only boolean false disables transfers; garbage and absence remain enabled', async () => {
   for (const crm of [{}, { avisar_transferencia_no_whatsapp: 'false' }, { avisar_transferencia_no_whatsapp: null }]) {
     const f = fixture(); f.admin.linhas.organizations[0]!.settings = { crm };
-    assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'ok', JSON.stringify(crm));
+    assert.equal((await applyHandoffNotice(f.deps, f.row)).status, 'ok', JSON.stringify(crm));
     assert.equal(f.chamadas.length, 1);
   }
 });
 
 test('cross-organization events neither read nor write this organization\'s data', async () => {
   const f = fixture();
-  await assert.rejects(aplicaAvisoHandoff(f.deps, { ...f.row, organization_id: 'outra-org' }));
+  await assert.rejects(applyHandoffNotice(f.deps, { ...f.row, organization_id: 'outra-org' }));
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca(), undefined);
 });
 
 test('every adapter read and write includes organization_id', async () => {
-  const f = fixture(); await aplicaAvisoHandoff(f.deps, f.row);
+  const f = fixture(); await applyHandoffNotice(f.deps, f.row);
   assert.ok(f.admin.consultas.length > 6);
 
   for (const q of f.admin.consultas) {
@@ -215,14 +215,14 @@ test('every adapter read and write includes organization_id', async () => {
 });
 
 test('unreadable markers fail closed without releasing another send', async () => {
-  const f = fixture(); f.admin.linhas.event_log[0]!.metadata[MARCA_ENVIO_HANDOFF] = 'corrompido';
-  await aplicaAvisoHandoff(f.deps, f.row); assert.equal(f.chamadas.length, 0);
+  const f = fixture(); f.admin.linhas.event_log[0]!.metadata[HANDOFF_SEND_MARKER] = 'corrompido';
+  await applyHandoffNotice(f.deps, f.row); assert.equal(f.chamadas.length, 0);
 });
 
 test('receipts replace only their own row, preserving Central additions', () => {
   const original = 'Passagem\nAdendo humano';
-  const uncertain = corpoComResultadoHandoff(original, EVENT, { estado: 'incerto', em: NOW });
-  const sent = corpoComResultadoHandoff(uncertain, EVENT, { estado: 'enviado', em: NOW });
+  const uncertain = bodyWithHandoffResult(original, EVENT, { estado: 'incerto', em: NOW });
+  const sent = bodyWithHandoffResult(uncertain, EVENT, { estado: 'enviado', em: NOW });
   assert.match(sent, /^Passagem\nAdendo humano/);
   assert.equal(sent.split(`Team notification (${EVENT}): `).length - 1, 1);
   assert.match(sent, /accepted by the WhatsApp channel/);
@@ -231,7 +231,7 @@ test('receipts replace only their own row, preserving Central additions', () => 
 test('replaces the same event\'s legacy receipt without changing other rows', () => {
   const otherReceipt = 'Aviso à equipe (outro-evento): aceito pelo canal de WhatsApp.';
   const original = `Passagem\nAviso à equipe (${EVENT}): entrega não confirmada.\n${otherReceipt}\nAdendo humano`;
-  const sentLocal = corpoComResultadoHandoff(original, EVENT, { estado: 'enviado', em: NOW });
+  const sentLocal = bodyWithHandoffResult(original, EVENT, { estado: 'enviado', em: NOW });
   assert.equal(
     sentLocal,
     `Passagem\n${otherReceipt}\nAdendo humano\nTeam notification (${EVENT}): accepted by the WhatsApp channel.`,
@@ -239,25 +239,25 @@ test('replaces the same event\'s legacy receipt without changing other rows', ()
 });
 
 test('links use the real route and remove configured query/fragment', () => {
-  const text = textoDoAvisoHandoff('https://crm.exemplo.test/path?secreto=sim#fragmento', CONV);
+  const text = handoffNoticeText('https://crm.exemplo.test/path?secreto=sim#fragmento', CONV);
   assert.ok(text);
   assert.match(text, new RegExp(`https://crm.exemplo.test/app/inbox\\?id=${CONV}`));
   assert.doesNotMatch(text, /secreto|fragmento/);
-  assert.equal(textoDoAvisoHandoff('http://crm.exemplo.test', CONV), null);
-  assert.equal(textoDoAvisoHandoff('https://user:password@crm.exemplo.test', CONV), null);
+  assert.equal(handoffNoticeText('http://crm.exemplo.test', CONV), null);
+  assert.equal(handoffNoticeText('https://user:password@crm.exemplo.test', CONV), null);
 });
 
 test('events without Central and HTTP-drain events never send', async () => {
   const f = fixture();
-  assert.equal((await aplicaAvisoHandoff(f.deps, { ...f.row, payload: {} })).detail, 'evento_invalido');
+  assert.equal((await applyHandoffNotice(f.deps, { ...f.row, payload: {} })).detail, 'evento_invalido');
   f.deps.origemDoDreno = () => 'request';
-  assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'retry');
+  assert.equal((await applyHandoffNotice(f.deps, f.row)).status, 'retry');
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca(), undefined);
 });
 test('closed, resolved and archived cancel pending notices', async () => {
   for (const status of ['closed', 'resolved', 'archived']) {
     const f = fixture(); f.admin.linhas.conversations[0]!.status = status;
-    await aplicaAvisoHandoff(f.deps, f.row);
+    await applyHandoffNotice(f.deps, f.row);
     assert.equal(f.chamadas.length, 0, status);
     assert.equal(f.marca()!.estado, 'cancelado', status);
   }

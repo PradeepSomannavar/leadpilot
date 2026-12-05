@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { buildHandoffSummary } from "@/lib/agent-engine/agent/human-handoff";
 import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
 import {
-  PISO_DO_BRIEFING,
-  montarBriefingDaPassagem,
+  MIN_BRIEFING_LENGTH,
+  buildHandoffBriefing,
   type EntradaDoBriefing,
 } from "@/lib/escalacao/briefing-da-passagem";
-import { corpoCurtoDoAviso, MARCA_DO_JEV } from "@/lib/escalacao/passagem";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { shortNoticeBody, JEV_MARKER } from "@/lib/escalacao/passagem";
+import { translate } from "@/lib/i18n/dicionario";
 
 const DECLARATION: TurnDeclaration = {
   intencoes: [{ o_que: "quer remarcar para a semana que vem", evidencia: "não vou poder terça" }],
@@ -29,7 +29,7 @@ const EMPTY: EntradaDoBriefing = { checkpoint: null };
 
 describe("assembleBriefingDaPassagem — the text that whoever assumes will read", () => {
   it("the order of the blocks is as declared: reason, request, attempts, customer speech, checkpoint", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: CHECKPOINT,
       motivo: { codigo: "requested_human" },
       declaradoPeloModelo: {
@@ -55,7 +55,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("the reason appears as a PHRASE in Portuguese, never as a bank code", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: null, motivo: { codigo: "low_sentiment" } });
+    const b = buildHandoffBriefing({ checkpoint: null, motivo: { codigo: "low_sentiment" } });
     expect(b.body).toContain("Why the AI handed it over:");
 
 
@@ -63,7 +63,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("the attempts become a NUMBERED list, with the outcome glued", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       declaradoPeloModelo: {
         tentativas: [
@@ -81,7 +81,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("no attempts, header is NOT printed — no orphan section", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
+    const b = buildHandoffBriefing({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
     expect(b.body).not.toContain("What the AI already tried:");
     expect(b.tentativas).toEqual([]);
   });
@@ -89,7 +89,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   it("the customer's word comes out LITERAL, in quotation marks and labeled", () => {
 
 
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       declaradoPeloModelo: { cliente_quer: "o cliente quer cancelar o plano" },
       pendentesDoCliente: ["cancela essa porcaria agora", "já pedi isso semana passada"],
@@ -106,7 +106,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   it("`notes` keeps the customer's speech, NEVER what the AI understood", () => {
 
 
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       declaradoPeloModelo: { cliente_quer: "o cliente quer cancelar o plano" },
       pendentesDoCliente: ["cancela essa porcaria agora"],
@@ -116,19 +116,19 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("no pending speech, `notes` is null and the block does not appear", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
+    const b = buildHandoffBriefing({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
     expect(b.notes).toBeNull();
     expect(b.body).not.toContain("their own words");
   });
 
   it("`title` does not repeat what the statement already says, and falls back to it when the model is silent", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
+    const b = buildHandoffBriefing({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
     expect(b.title).toBe("quer remarcar para a semana que vem");
     expect(b.body.match(/quer remarcar para a semana que vem/gu)).toHaveLength(1);
   });
 
   it("came from a case: title, block and the reason for who climbed come at the end", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       motivo: { codigo: "caso_escalado" },
       caso: {
@@ -149,7 +149,7 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("`content` has declared precedence: the text of the person who passed wins the text of the case", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       motivo: { codigo: "caso_escalado", texto: "o cliente ficou bravo comigo" },
       caso: { titulo: "T", summary: "S", blocker: "B", razaoHumana: "razão do caso" },
@@ -162,8 +162,8 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("all empty input returns PISO, never empty string", () => {
-    const b = montarBriefingDaPassagem(EMPTY);
-    expect(b.body).toBe(PISO_DO_BRIEFING);
+    const b = buildHandoffBriefing(EMPTY);
+    expect(b.body).toBe(MIN_BRIEFING_LENGTH);
     expect(b.body.length).toBeGreaterThan(0);
     expect(b.title).toBeNull();
     expect(b.notes).toBeNull();
@@ -172,13 +172,13 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
   });
 
   it("attempt without text is discarded — empty list does not become an orphan header", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       declaradoPeloModelo: { tentativas: [{ o_que: "   " }, { o_que: "", desfecho: "x" }] },
     });
     expect(b.tentativas).toEqual([]);
     expect(b.body).not.toContain("What the AI already tried:");
-    expect(b.body).toBe(PISO_DO_BRIEFING);
+    expect(b.body).toBe(MIN_BRIEFING_LENGTH);
   });
 
   it("the function is PURE: the same input returns the same text, and the input is not mutated", () => {
@@ -188,8 +188,8 @@ describe("assembleBriefingDaPassagem — the text that whoever assumes will read
       pendentesDoCliente: ["oi"],
     };
     const frozen = JSON.stringify(entry);
-    const a = montarBriefingDaPassagem(entry);
-    const b = montarBriefingDaPassagem(entry);
+    const a = buildHandoffBriefing(entry);
+    const b = buildHandoffBriefing(entry);
     expect(a).toEqual(b);
     expect(JSON.stringify(entry), "a montagem mexeu na entrada").toBe(frozen);
   });
@@ -206,13 +206,13 @@ describe("buildHandoffSummary — the adapter does not change the path that alre
   });
 
   it("without checkpoint, returns the same floor as always", () => {
-    expect(buildHandoffSummary(null)).toBe(PISO_DO_BRIEFING);
-    expect(PISO_DO_BRIEFING).toContain("No running summary yet (recent conversation) — open the conversation in the CRM for the full context.");
+    expect(buildHandoffSummary(null)).toBe(MIN_BRIEFING_LENGTH);
+    expect(MIN_BRIEFING_LENGTH).toContain("No running summary yet (recent conversation) — open the conversation in the CRM for the full context.");
   });
 
   it("the adapter is the SAME assembly — there is no hidden second format", () => {
     expect(buildHandoffSummary(CHECKPOINT)).toBe(
-      montarBriefingDaPassagem({ checkpoint: CHECKPOINT }).body,
+      buildHandoffBriefing({ checkpoint: CHECKPOINT }).body,
     );
   });
 });
@@ -221,26 +221,26 @@ describe("D11 — the team knows when Jev noticed the irritation", () => {
   const withJev = { codigo: "low_sentiment" as const, percebidoPeloJev: true };
 
   it("the ticket summary and the Central notice receive the mark", () => {
-    expect(montarBriefingDaPassagem({ checkpoint: null, motivo: withJev }).body).toContain(
-      `The client showed irritation in the conversation ${MARCA_DO_JEV}`,
+    expect(buildHandoffBriefing({ checkpoint: null, motivo: withJev }).body).toContain(
+      `The client showed irritation in the conversation ${JEV_MARKER}`,
     );
-    expect(corpoCurtoDoAviso({ motivoCodigo: "low_sentiment", percebidoPeloJev: true }, (t) => t)).toContain(
-      `The client showed irritation in the conversation ${MARCA_DO_JEV}`,
+    expect(shortNoticeBody({ motivoCodigo: "low_sentiment", percebidoPeloJev: true }, (t) => t)).toContain(
+      `The client showed irritation in the conversation ${JEV_MARKER}`,
     );
   });
 
   it("Without Jev, the sentence remains exactly as it was (control)", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: null, motivo: { codigo: "low_sentiment" } });
+    const b = buildHandoffBriefing({ checkpoint: null, motivo: { codigo: "low_sentiment" } });
     expect(b.body).not.toContain("Jev");
-    expect(corpoCurtoDoAviso({ motivoCodigo: "low_sentiment" }, (t) => t)).not.toContain("Jev");
+    expect(shortNoticeBody({ motivoCodigo: "low_sentiment" }, (t) => t)).not.toContain("Jev");
   });
 
 });
 
 describe("collected fields — the deterministic data that a flow has collected", () => {
   it("no fields: body is BYTE A BYTE as before (legacy path doesn't change)", () => {
-    const without = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
-    const withEmpty = montarBriefingDaPassagem({
+    const without = buildHandoffBriefing({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
+    const withEmpty = buildHandoffBriefing({
       checkpoint: CHECKPOINT,
       motivo: { codigo: "requested_human" },
       camposColetados: {},
@@ -249,7 +249,7 @@ describe("collected fields — the deterministic data that a flow has collected"
   });
 
   it("with fields: check label, one field per line, and the block comes BEFORE the checkpoint", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: CHECKPOINT,
       camposColetados: { nome: "Maria", exame: "Hemograma" },
     });
@@ -261,25 +261,25 @@ describe("collected fields — the deterministic data that a flow has collected"
   });
 
   it("untitled from elsewhere, field labels identify the card in the list", () => {
-    const b = montarBriefingDaPassagem({ checkpoint: null, camposColetados: { nome: "Maria", exame: "Hemograma" } });
+    const b = buildHandoffBriefing({ checkpoint: null, camposColetados: { nome: "Maria", exame: "Hemograma" } });
     expect(b.title).toBe("Collected data: nome, exame");
   });
 
   it("blank field is discarded; value trimmed in the ceiling (the card does not turn into a page)", () => {
-    const b = montarBriefingDaPassagem({
+    const b = buildHandoffBriefing({
       checkpoint: null,
       camposColetados: { "  ": "x", vazio: "   ", ok: "  valor  " },
     });
     expect(b.body).toContain("• ok: valor");
     expect(b.body).not.toContain("vazio");
-    const large = montarBriefingDaPassagem({ checkpoint: null, camposColetados: { k: "x".repeat(1000) } });
+    const large = buildHandoffBriefing({ checkpoint: null, camposColetados: { k: "x".repeat(1000) } });
     expect((large.body.split("• k: ")[1] ?? "").length).toBe(400);
   });
 
   it("more than 12 fields: only the first 12 enter", () => {
     const fields: Record<string, string> = {};
     for (let i = 0; i < 15; i++) fields[`c${i}`] = "v";
-    const b = montarBriefingDaPassagem({ checkpoint: null, camposColetados: fields });
+    const b = buildHandoffBriefing({ checkpoint: null, camposColetados: fields });
     expect(b.body).toContain("• c11: v");
     expect(b.body).not.toContain("• c12: v");
   });

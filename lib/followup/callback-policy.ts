@@ -1,5 +1,5 @@
 
-export function callbacksHabilitados(followup: unknown): boolean {
+export function callbacksEnabled(followup: unknown): boolean {
   if (followup === null || typeof followup !== "object" || Array.isArray(followup)) {
     return true;
   }
@@ -7,19 +7,19 @@ export function callbacksHabilitados(followup: unknown): boolean {
 }
 
 
-export function podeExporScheduleFollowup<T>(
+export function canExposeScheduleFollowup<T>(
   followup: unknown,
   knobs: T | undefined,
 ): knobs is T {
-  return knobs !== undefined && callbacksHabilitados(followup);
+  return knobs !== undefined && callbacksEnabled(followup);
 }
 
 
-export function filtrarToolsComCallbackDesabilitado(
+export function filterToolsWithDisabledCallback(
   toolIds: readonly string[],
   followup: unknown,
 ): string[] {
-  return callbacksHabilitados(followup)
+  return callbacksEnabled(followup)
     ? [...toolIds]
     : toolIds.filter((id) => id !== "crm_schedule_followup");
 }

@@ -6,7 +6,7 @@ import { outputBranding } from "@/lib/branding/saida";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
 import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { requestState } from "@/lib/auth/registration-requests";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { readSignupView, initialSelectorPlan } from "@/lib/cobranca/cadastro";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,7 +34,7 @@ export default async function GetStartedPage() {
 
   // Fora da árvore de `app/app/layout.tsx`, como as telas públicas: o idioma
   // vem do próprio usuário, e o formulário precisa do provider para o `useT()`.
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
 
   // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
   // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …

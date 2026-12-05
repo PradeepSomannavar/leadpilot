@@ -1,6 +1,6 @@
 
 import type { ActionCtx } from "@/lib/automation/types";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 
 export type BlockReason = "no_contact" | "contact_blocked" | "no_phone" | "consent_declined";
 
@@ -30,6 +30,6 @@ export function checkContactGuards(
   if (!contact.phone_number) return { ok: false, reason: "no_phone" };
 
 
-  if (recusaRegistrada(contact.consent)) return { ok: false, reason: "consent_declined" };
+  if (recordedRejection(contact.consent)) return { ok: false, reason: "consent_declined" };
   return { ok: true, contact: { id: contact.id, phone_number: contact.phone_number } };
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fail } from "@/lib/api/wrappers";
 import { loadAuthUser, isMfaOutstandingStrict, sessionAal } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -35,12 +35,12 @@ export async function requireExtensionPlatform(): Promise<PlatformCheck> {
 }
 
 
-export type RegraPlatformAdmin =
+export type PlatformAdminRule =
   | { ok: true; user: AuthUser }
   | { ok: false; codigo: "forbidden" | "upstream_unavailable" | "mfa_required" };
 
 
-export async function regraPlatformAdmin(user: AuthUser): Promise<RegraPlatformAdmin> {
+export async function platformAdminRule(user: AuthUser): Promise<PlatformAdminRule> {
   if (!user.is_platform_admin || user.support) return { ok: false, codigo: "forbidden" };
   const db = await createClient();
   const { data: platform, error } = await db
@@ -59,9 +59,9 @@ export async function regraPlatformAdmin(user: AuthUser): Promise<RegraPlatformA
 
 
 export async function requireExtensionPlatformFor(user: AuthUser): Promise<PlatformCheck> {
-  const rule = await regraPlatformAdmin(user);
+  const rule = await platformAdminRule(user);
   if (rule.ok) return { ok: true, user: rule.user };
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   if (rule.codigo === "upstream_unavailable") {
     return {
       ok: false,
@@ -181,7 +181,7 @@ export async function readExtensionBody(request: Request, maxBytes: number): Pro
 
 export function extensionFailure(error: unknown, locale: Idioma = "en"): Response {
   const requestId = randomUUID();
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
   if (error instanceof ExtensionServiceError) {
     return fail(error.code, t(error.message), error.status, { requestId });
   }

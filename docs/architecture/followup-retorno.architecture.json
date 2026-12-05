@@ -37,7 +37,7 @@
       "lane": "regra",
       "col": 2,
       "type": "backend",
-      "label": "gapQualificaRetorno",
+      "label": "gapQualifiesForReturn",
       "sublabel": "inbound anterior em messages, não last_inbound_at"
     },
     {

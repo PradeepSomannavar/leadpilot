@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useId, useState } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
-import { exemploDoCampoDeMoeda, lerCampoDeMoeda, semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
+import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import { MOEDA_PADRAO } from "@/lib/money";
 import { Input } from "@/components/ui/input";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -16,10 +16,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { buscarOpcoes, valorCanonico } from "@/lib/leads/campos-pesquisaveis";
+import { searchOptions, canonicalValue } from "@/lib/leads/campos-pesquisaveis";
 import { cn } from "@/lib/utils";
 import { camposVisiveis, type MostrarQuando } from "@/lib/schemas/mostrar-quando";
-import { mensagemDoCampo } from "@/lib/leads/padrao-do-campo";
+import { fieldMessage } from "@/lib/leads/padrao-do-campo";
 
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
 
@@ -80,7 +80,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
     }
   }, [baseId, searchOpen, highlighted, draftsOfSearch]);
   const org = useActiveOrg();
-  const phoneExample = perfilDoPais(org?.country).telefoneExemplo;
+  const phoneExample = countryProfile(org?.country).telefoneExemplo;
   const currencyOfField = org?.currency ?? MOEDA_PADRAO;
   function set(key: string, v: unknown) {
     onChange({ ...value, [key]: v });
@@ -89,8 +89,8 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
   function saveCurrency(key: string) {
     const draft = draftsOfCurrency[key];
     if (draft === undefined) return;
-    const raw = semAMoeda(draft, currencyOfField);
-    const cents = raw === "" ? null : lerCampoDeMoeda(raw, currencyOfField);
+    const raw = withoutCurrency(draft, currencyOfField);
+    const cents = raw === "" ? null : readCurrencyField(raw, currencyOfField);
     if (cents !== null) set(key, cents / 100);
     else if (raw === "") set(key, null);
     setDraftsOfCurrency((current) => {
@@ -108,7 +108,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
         const v = value[f.key];
         const id = `cf-${f.key}`;
 
-        const textOfError = mensagemDoCampo(f, v, t);
+        const textOfError = fieldMessage(f, v, t);
 
         const labelEl = (
           <>
@@ -156,7 +156,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
             const valueNumeric = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : null;
             const formatted =
               valueNumeric !== null && Number.isFinite(valueNumeric)
-                ? valorDoCampoDeMoeda(valueNumeric, currencyOfField)
+                ? currencyFieldValue(valueNumeric, currencyOfField)
                 : "";
             return (
               <div key={f.key} className="space-y-2">
@@ -172,7 +172,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                     if (e.key === "Enter") saveCurrency(f.key);
                   }}
                   disabled={disabled}
-                  placeholder={exemploDoCampoDeMoeda(currencyOfField)}
+                  placeholder={currencyFieldExample(currencyOfField)}
                 />
               </div>
             );
@@ -229,7 +229,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
             const labelOf = (valueLocal: string) => optionsLocal.find((o) => o.value === valueLocal)?.label ?? valueLocal;
             const draftLocal = draftsOfSearch[f.key];
             const listId = `${baseId}-${f.key}-opcoes`;
-            const results = buscarOpcoes(optionsLocal, draftLocal ?? "");
+            const results = searchOptions(optionsLocal, draftLocal ?? "");
             const open = searchOpen === f.key && results.length > 0;
             const clearDraft = () =>
               setDraftsOfSearch(({ [f.key]: _clean, ...rest }) => rest);
@@ -253,7 +253,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
             const resolveDraft = () => {
               close();
               if (draftLocal === undefined) return;
-              const found = valorCanonico(optionsLocal, draftLocal);
+              const found = canonicalValue(optionsLocal, draftLocal);
               if (found !== null) save(found);
               else if (draftLocal.trim() === "") {
                 if (!multipleLocal) set(f.key, "");

@@ -33,7 +33,7 @@ import {
   type MfaRequirement,
   type MinimumMfaRole,
 } from "@/lib/auth/politica-mfa";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { STATUS_OPERANTE, ehOperante } from "@/lib/organizacao/operante";
 import type { AuthUser, Role, UserOrgMembership, ActiveOrg } from "./types";
 
@@ -419,7 +419,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
 
 
 
-  const language = normalizarIdioma(
+  const language = normalizeLanguage(
     locale ?? support?.locale ?? (await localeDaOrgAtiva(memberships)),
   );
   const timezone = (user.user_metadata?.timezone as string | undefined) ?? null;

@@ -18,9 +18,9 @@ import {
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import {
-  checkpointDoBanco,
-  montarBriefingDaPassagem,
-  type CheckpointParaBriefing,
+  checkpointFromDatabase,
+  buildHandoffBriefing,
+  type BriefingCheckpoint,
 } from "@/lib/escalacao/briefing-da-passagem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -29,7 +29,7 @@ import { enqueueJob } from "@/lib/agent-engine/queue/queue";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org, user } = authz;
   const { id: caseId } = await params;
 
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     });
 
     // Handoff runs BEFORE closing the case, intentionally in this order:
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: await conversationCheckpoint(pool, org.orgId, contactId),
       motivo: { codigo: "caso_escalado", texto: body },
       caso: {
@@ -234,7 +234,7 @@ async function conversationCheckpoint(
   pool: ReturnType<typeof getRequestPool>,
   organizationId: string,
   contactId: string,
-): Promise<CheckpointParaBriefing | null> {
+): Promise<BriefingCheckpoint | null> {
   try {
     const { rows } = await pool.query(
       `select commitments, objections, next_action, rolling_summary, declaracao
@@ -243,7 +243,7 @@ async function conversationCheckpoint(
         order by seq desc limit 1`,
       [organizationId, contactId],
     );
-    return checkpointDoBanco(rows[0] ?? null);
+    return checkpointFromDatabase(rows[0] ?? null);
   } catch {
     return null;
   }

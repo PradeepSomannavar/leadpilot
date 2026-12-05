@@ -16,7 +16,7 @@ import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useT } from "@/hooks/i18n/useT";
 import { windowState } from "@/lib/channels/janela";
 import { copyToClipboard } from "@/lib/clipboard";
-import { motivoDaJanelaFechada } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { closedWindowReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import { ArrowSquareOut, VideoCamera } from "@/lib/ui/icons";
 import { novaSala, servidorDeVideo, urlDaSala } from "@/lib/video/jitsi";
 
@@ -44,7 +44,7 @@ export function VideoCallButton({
 
   const window = windowState(provider, lastInboundAt, new Date());
   const windowClosed = window.tipo === "fechada";
-  const reasonWindow = motivoDaJanelaFechada(window, provider, t);
+  const reasonWindow = closedWindowReason(window, provider, t);
   const sendingReleased = !lock && !windowClosed && !closed;
 
   const openLocal2 = (willOpen: boolean) => {

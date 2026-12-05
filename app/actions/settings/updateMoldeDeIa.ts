@@ -8,9 +8,9 @@ import type { TemplateSummary } from "@/lib/ai/molde-de-ia";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { ehOperante } from "@/lib/organizacao/operante";
-import { gravarMoldeDeIa, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
+import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type UpdateMoldeDeIaResult =
@@ -48,12 +48,12 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
     if (!org || !ehOperante((org as { status: string | null }).status)) {
       return { ok: false, error: "molde_invalido" };
     }
-    summary = await resumoDoMoldeNoBanco(admin, templateId);
+    summary = await databaseTemplateSummary(admin, templateId);
   }
 
-  const previous = await lerMoldeDeIa(admin);
+  const previous = await readAiTemplate(admin);
 
-  if (!(await gravarMoldeDeIa(admin, templateId, user.id))) {
+  if (!(await saveAiTemplate(admin, templateId, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 
@@ -71,7 +71,7 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
       padrao: summary?.padrao ?? null,
     },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

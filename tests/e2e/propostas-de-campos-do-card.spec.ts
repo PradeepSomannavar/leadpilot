@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
 import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
-import { vencePropostasDeCampo } from "../../lib/leads/proposta-de-campos-por-documento";
+import { expireFieldProposals } from "../../lib/leads/proposta-de-campos-por-documento";
 import { pgComoSupabase } from "../pg-como-supabase";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
@@ -247,7 +247,7 @@ test("expiration expires between read and write commit", async ({ page }) => {
     await lock.query(`update public.lead_field_proposals set
       proposed_at=now()-interval '8 days', expires_at=now()-interval '1 day' where id=$1`, [c.medidaId]);
     const transport = pgComoSupabase({ query: lock.query.bind(lock) } as pg.Pool);
-    expect((await vencePropostasDeCampo(transport, creds.org_id, new Date())).vencidas).toBe(1);
+    expect((await expireFieldProposals(transport, creds.org_id, new Date())).vencidas).toBe(1);
     responseLocal = page.request.post(`/api/v1/leads/${c.leadId}/field-proposals/${c.medidaId}`, {
       data: { decision: "accept" },
     });

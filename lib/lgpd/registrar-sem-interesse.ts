@@ -3,22 +3,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import type { Actor } from "@/lib/api/handlers/types";
-import { encerrarFollowupsDaProspeccao } from "@/lib/followup/encerrar-pela-recusa";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { logger } from "@/lib/logger";
 import {
-  consentComSemInteresse,
-  consentSemASemInteresse,
-  ehRecusaSemInteresse,
-  MOTIVO_SEM_INTERESSE,
-  motivoDePerdaSemInteresse,
-  type OrigemDoSemInteresse,
+  consentWithNotInterested,
+  consentWithoutNotInterested,
+  isNotInterestedRejection,
+  NOT_INTERESTED_REASON,
+  notInterestedLossReason,
+  type NotInterestedSource,
 } from "@/lib/lgpd/sem-interesse";
 
-export interface PedidoDeSemInteresse {
+export interface NotInterestedRequest {
   organizationId: string;
   contactId: string;
-  origem: OrigemDoSemInteresse;
+  origem: NotInterestedSource;
   actor: Actor;
   requestId: string;
 
@@ -28,17 +28,17 @@ export interface PedidoDeSemInteresse {
 }
 
 
-export interface EfeitosDaRecusa {
+export interface RejectionEffects {
   negociosFechados: number;
   followupsEncerrados: number;
 }
 
-export type ResultadoDoSemInteresse =
-  | ({ gravado: true } & EfeitosDaRecusa)
-  | ({ gravado: false; motivo: "ja_recusado" } & EfeitosDaRecusa)
+export type NotInterestedResult =
+  | ({ gravado: true } & RejectionEffects)
+  | ({ gravado: false; motivo: "ja_recusado" } & RejectionEffects)
   | { gravado: false; motivo: "nao_encontrado" | "anonimizado" | "erro" };
 
-export type ResultadoDoDesfazer =
+export type UndoResult =
   | { desfeito: true }
   | { desfeito: false; motivo: "nao_encontrado" | "sem_recusa" | "erro" };
 
@@ -86,24 +86,24 @@ async function saveConsent(
 }
 
 
-export async function registrarSemInteresse(
+export async function recordNotInterested(
   admin: SupabaseClient,
-  request: PedidoDeSemInteresse,
-): Promise<ResultadoDoSemInteresse> {
+  request: NotInterestedRequest,
+): Promise<NotInterestedResult> {
   for (let attempt = 1; attempt <= ATTEMPTS_OF_RECORDING; attempt += 1) {
     const contact = await readContact(admin, request.organizationId, request.contactId);
     if (contact === "erro") return { gravado: false, motivo: "erro" };
     if (!contact) return { gravado: false, motivo: "nao_encontrado" };
     if (contact.is_anonymized) return { gravado: false, motivo: "anonimizado" };
 
-    const newValue = consentComSemInteresse(contact.consent, {
+    const newValue = consentWithNotInterested(contact.consent, {
       agora: new Date().toISOString(),
       origem: request.origem,
     });
     if (!newValue) {
 
 
-      if (!ehRecusaSemInteresse(contact.consent))
+      if (!isNotInterestedRejection(contact.consent))
         return { gravado: false, motivo: "ja_recusado", negociosFechados: 0, followupsEncerrados: 0 };
       return { gravado: false, motivo: "ja_recusado", ...(await closeRefusalTargets(admin, request)) };
     }
@@ -134,7 +134,7 @@ export async function registrarSemInteresse(
         contact_id: request.contactId,
         finalidade: "marketing",
         consentimento: "recusado",
-        motivo: MOTIVO_SEM_INTERESSE,
+        motivo: NOT_INTERESTED_REASON,
         origem: request.origem,
         ...(request.conversationId ? { conversation_id: request.conversationId } : {}),
         ...(request.campanhaId ? { prospecting_campaign_id: request.campanhaId } : {}),
@@ -154,10 +154,10 @@ export async function registrarSemInteresse(
 
 async function closeRefusalTargets(
   admin: SupabaseClient,
-  request: PedidoDeSemInteresse,
-): Promise<EfeitosDaRecusa> {
+  request: NotInterestedRequest,
+): Promise<RejectionEffects> {
   const dealsClosed = await closeDealsOfProspecting(admin, request);
-  const followupsClosed = await encerrarFollowupsDaProspeccao(admin, {
+  const followupsClosed = await closeProspectingFollowups(admin, {
     organizationId: request.organizationId,
     contactId: request.contactId,
     ...(request.conversationId ? { conversationId: request.conversationId } : {}),
@@ -166,17 +166,17 @@ async function closeRefusalTargets(
 }
 
 
-export async function desfazerSemInteresse(
+export async function undoNotInterested(
   admin: SupabaseClient,
-  request: Omit<PedidoDeSemInteresse, "origem" | "conversationId" | "campanhaId">,
-): Promise<ResultadoDoDesfazer> {
+  request: Omit<NotInterestedRequest, "origem" | "conversationId" | "campanhaId">,
+): Promise<UndoResult> {
   let undone = false;
   for (let attempt = 1; attempt <= ATTEMPTS_OF_RECORDING && !undone; attempt += 1) {
     const contact = await readContact(admin, request.organizationId, request.contactId);
     if (contact === "erro") return { desfeito: false, motivo: "erro" };
     if (!contact) return { desfeito: false, motivo: "nao_encontrado" };
 
-    const newValue = consentSemASemInteresse(contact.consent);
+    const newValue = consentWithoutNotInterested(contact.consent);
     if (!newValue) return { desfeito: false, motivo: "sem_recusa" };
 
     const recording = await saveConsent(admin, request.organizationId, contact, newValue);
@@ -197,7 +197,7 @@ export async function desfazerSemInteresse(
       contact_id: request.contactId,
       finalidade: "marketing",
       consentimento: "recusa_desfeita",
-      motivo: MOTIVO_SEM_INTERESSE,
+      motivo: NOT_INTERESTED_REASON,
       origem: "ficha",
     },
   });
@@ -207,7 +207,7 @@ export async function desfazerSemInteresse(
 
 async function closeDealsOfProspecting(
   admin: SupabaseClient,
-  request: PedidoDeSemInteresse,
+  request: NotInterestedRequest,
 ): Promise<number> {
   try {
     const { data, error } = await admin
@@ -241,16 +241,16 @@ async function closeDealsOfProspecting(
     let closed = 0;
     for (const lead of leads) {
       try {
-        await encerraDemanda(
+        await closeRequest(
           admin,
           { organization_id: request.organizationId, actor: request.actor, requestId: request.requestId },
           {
             leadId: lead.id,
             desfecho: "lost",
-            motivo: motivoDePerdaSemInteresse(settingsByPipeline.get(lead.pipeline_id)),
+            motivo: notInterestedLossReason(settingsByPipeline.get(lead.pipeline_id)),
             razaoNaTimeline: "The client said they are not interested",
             payloadNaTimeline: {
-              motivo: MOTIVO_SEM_INTERESSE,
+              motivo: NOT_INTERESTED_REASON,
               origem: request.origem,
               ...(request.conversationId ? { conversation_id: request.conversationId } : {}),
             },

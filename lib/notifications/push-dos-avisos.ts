@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { INBOX_MINIMUM_ROLE, NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";
 import type { VisibilityMode } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 import {
   entradasDeHoje,
@@ -37,7 +37,7 @@ export async function organizacaoDoPush(
     .maybeSingle();
   const org = data as { locale?: string | null; timezone?: string | null; settings?: unknown } | null;
   return {
-    idioma: normalizarIdioma(org?.locale ?? null),
+    idioma: normalizeLanguage(org?.locale ?? null),
     fuso: org?.timezone ?? null,
     visibilidade: modoDeVisibilidade(org?.settings ?? null),
   };
@@ -156,7 +156,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   // Sem saldo no provedor: o título já nasceu no idioma da organização
 
   if (item.kind === "other" && item.ref_kind === "ai_provider_credential") {
-    const body = traduzir("Top up the balance in the provider's account: replies will go out on their own once it's back.", language);
+    const body = translate("Top up the balance in the provider's account: replies will go out on their own once it's back.", language);
     return {
       payload: {
         title: truncar(item.title),
@@ -171,7 +171,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
 
 
   if (item.kind === "proposta_pronta_para_revisao") {
-    const body = traduzir("The AI prepared a proposal. Check it before sending.", language);
+    const body = translate("The AI prepared a proposal. Check it before sending.", language);
     return {
       payload: {
         title: truncar(item.title),
@@ -184,10 +184,10 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   }
 
   if (sound === "pessoa") {
-    const body = traduzir("Open the conversation to reply to the client.", language);
+    const body = translate("Open the conversation to reply to the client.", language);
     return {
       payload: {
-        title: traduzir("The AI handed a conversation to the team", language),
+        title: translate("The AI handed a conversation to the team", language),
         body,
         corpoSemPrevia: body,
         tag,
@@ -219,7 +219,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   if (item.ref_kind !== "lead" || !item.ref_id) return { payload: withoutValue };
   const currency = value?.moeda ?? null;
   const today = await entradasDeHoje(admin, orgId, item.title, currency, inicioDoDia(new Date(), timezone));
-  const day = linhaDoDia(traduzir("Today in this stage: {quantidade}", language), today, currency);
+  const day = linhaDoDia(translate("Today in this stage: {quantidade}", language), today, currency);
   const broad: PushPayload = {
     title: truncar(tituloComValor(item.title, value)),
     body: day ? truncar(day) : fixed,

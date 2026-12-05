@@ -5,12 +5,12 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
+import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
 import {
-  resolverMidiaDoEncaminhamento,
-  type MidiaParaEncaminhar,
+  resolveForwardingMedia,
+  type ForwardableMedia,
 } from "@/lib/inbox/midia-do-encaminhamento";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { SendMessageInput } from "@/lib/schemas";
 import type { Message } from "@/lib/types/messaging";
 
@@ -20,7 +20,7 @@ type SB = SupabaseClient;
 const COLUMNS_OF_SOURCE =
   "id, organization_id, conversation_id, type, body, media_url, media_storage_path, media_mime, revoked_at";
 
-export interface MensagemDeOrigem {
+export interface SourceMessage {
   id: string;
   organization_id: string;
   conversation_id: string;
@@ -32,7 +32,7 @@ export interface MensagemDeOrigem {
   revoked_at: string | null;
 }
 
-export interface EncaminharParams {
+export interface ForwardParams {
 
   messageId: string;
 
@@ -42,14 +42,14 @@ export interface EncaminharParams {
 }
 
 
-export type MotivoNaoEncaminhavel =
+export type NotForwardableReason =
   | "apagada"
   | "midia_aguardando"
   | "midia_falhou"
   | "midia_indisponivel"
   | "sem_conteudo";
 
-export function motivoParaNaoEncaminhar(source: MensagemDeOrigem): MotivoNaoEncaminhavel | null {
+export function reasonNotToForward(source: SourceMessage): NotForwardableReason | null {
   if (source.revoked_at) return "apagada";
 
 
@@ -58,8 +58,8 @@ export function motivoParaNaoEncaminhar(source: MensagemDeOrigem): MotivoNaoEnca
 }
 
 
-export function mensagemDoMotivo(
-  reason: MotivoNaoEncaminhavel,
+export function reasonMessage(
+  reason: NotForwardableReason,
   t: (text: string) => string,
 ): string {
   switch (reason) {
@@ -83,10 +83,10 @@ export function mensagemDoMotivo(
 }
 
 
-export function montarEntradaDeEncaminhamento(
-  source: MensagemDeOrigem,
+export function buildForwardingInput(
+  source: SourceMessage,
   conversationIdDestination: string,
-  media: MidiaParaEncaminhar,
+  media: ForwardableMedia,
 ): SendMessageInput {
   const hasMedia = media.tipo === "copia" || media.tipo === "externa";
   const entry: SendMessageInput = {
@@ -115,7 +115,7 @@ export function montarEntradaDeEncaminhamento(
  * Lê a mensagem de origem da organização. `404` quando não existe (ou é de
  * outra organização — o filtro por `organization_id` é o que separa os …
  */
-async function readSource(supabase: SB, ctx: HandlerCtx, messageId: string): Promise<MensagemDeOrigem> {
+async function readSource(supabase: SB, ctx: HandlerCtx, messageId: string): Promise<SourceMessage> {
   const { data, error } = await supabase
     .from("messages")
     .select(COLUMNS_OF_SOURCE)
@@ -131,10 +131,10 @@ async function readSource(supabase: SB, ctx: HandlerCtx, messageId: string): Pro
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Message not found.", ctx.idioma ?? "en"),
+      translate("Message not found.", ctx.idioma ?? "en"),
     );
   }
-  return data as unknown as MensagemDeOrigem;
+  return data as unknown as SourceMessage;
 }
 
 
@@ -143,7 +143,7 @@ async function validateDestination(
   ctx: HandlerCtx,
   conversationIdDestination: string,
 ): Promise<void> {
-  const t = (text: string) => traduzir(text, ctx.idioma ?? "en");
+  const t = (text: string) => translate(text, ctx.idioma ?? "en");
 
   const { data: destination, error: errorDestination } = await supabase
     .from("conversations")
@@ -204,43 +204,43 @@ async function validateDestination(
 }
 
 
-export async function encaminharMensagem(
+export async function forwardMessage(
   supabase: SB,
   ctx: HandlerCtx,
-  params: EncaminharParams,
+  params: ForwardParams,
 ): Promise<Message> {
-  const t = (text: string) => traduzir(text, ctx.idioma ?? "en");
+  const t = (text: string) => translate(text, ctx.idioma ?? "en");
   const source = await readSource(supabase, ctx, params.messageId);
 
-  const reason = motivoParaNaoEncaminhar(source);
+  const reason = reasonNotToForward(source);
   if (reason) {
-    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(reason, t));
+    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, reasonMessage(reason, t));
   }
 
 
 
   await validateDestination(supabase, ctx, params.conversationIdDestino);
 
-  const media = await resolverMidiaDoEncaminhamento(source, params.conversationIdDestino);
+  const media = await resolveForwardingMedia(source, params.conversationIdDestino);
   if (media.tipo === "aguardando" || media.tipo === "falhou" || media.tipo === "fora_da_conversa") {
-    const reasonOfMedia: MotivoNaoEncaminhavel =
+    const reasonOfMedia: NotForwardableReason =
       media.tipo === "aguardando"
         ? "midia_aguardando"
         : media.tipo === "falhou"
           ? "midia_falhou"
           : "midia_indisponivel";
-    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(reasonOfMedia, t));
+    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, reasonMessage(reasonOfMedia, t));
   }
 
   const message = await sendMessageHandler(
     supabase,
     ctx,
-    montarEntradaDeEncaminhamento(source, params.conversationIdDestino, media),
+    buildForwardingInput(source, params.conversationIdDestino, media),
   );
 
 
 
-  await assumirConversaAposEnvio({
+  await takeOverConversationAfterSend({
     supabase,
     organizationId: ctx.organization_id,
     actor: ctx.actor,

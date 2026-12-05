@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoTexto } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { textLanguage } from "@/lib/i18n/idiomas";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
 
@@ -157,7 +157,7 @@ export async function requestSatisfactionOnClose(
 
     const question =
       option.pergunta === DEFAULT_QUESTION_TEXT
-        ? traduzir(DEFAULT_QUESTION_TEXT, idiomaDoTexto(locale))
+        ? translate(DEFAULT_QUESTION_TEXT, textLanguage(locale))
         : option.pergunta;
 
     const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");

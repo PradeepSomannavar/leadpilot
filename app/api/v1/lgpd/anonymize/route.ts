@@ -7,9 +7,9 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { ApiError } from "@/lib/api/types";
 import {
-  completarRedacaoDoContato,
-  houveRedacao,
-  type ClienteDaCascata,
+  completeContactRedaction,
+  wasRedacted,
+  type CascadeClient,
 } from "@/lib/lgpd/cascata";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // These steps used to be inline, and the title redaction rule ended up in
   // two places when the sweep was added to the cron.
-  const redaction = await completarRedacaoDoContato(supabase as unknown as ClienteDaCascata, {
+  const redaction = await completeContactRedaction(supabase as unknown as CascadeClient, {
     id: existing.id,
     organizationId: existing.organization_id,
   });
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   // `action` in all THREE outcomes; the middle one is new.
-  const outcome = !isResuming ? "anonymized" : houveRedacao(redaction) ? "resumed" : "already_anonymized";
+  const outcome = !isResuming ? "anonymized" : wasRedacted(redaction) ? "resumed" : "already_anonymized";
 
   return ok(
     {

@@ -2,7 +2,7 @@ import { format, formatDistanceStrict } from "date-fns";
 import type { Locale } from "date-fns";
 
 
-export function horaCurta(
+export function shortTime(
   iso: string | null | undefined,
   locale: Locale,
   now: Date = new Date(),
@@ -20,7 +20,7 @@ export function horaCurta(
 }
 
 
-export function dataEHoraCompletas(iso: string | null | undefined, locale: Locale): string {
+export function fullDateAndTime(iso: string | null | undefined, locale: Locale): string {
   if (!iso) return "";
   const whenLocal = new Date(iso);
   if (Number.isNaN(whenLocal.getTime())) return "";

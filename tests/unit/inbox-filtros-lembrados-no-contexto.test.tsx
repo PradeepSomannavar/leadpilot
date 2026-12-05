@@ -72,7 +72,7 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
 
-import { CHAVE_DOS_FILTROS, lerFiltrosLembrados } from "@/lib/inbox/filtros-lembrados";
+import { FILTERS_KEY, readRememberedFilters } from "@/lib/inbox/filtros-lembrados";
 
 const A = { channel_session_id: "numero-org-a", onlyUnread: true };
 const B = { channel_session_id: "numero-org-b" };
@@ -89,7 +89,7 @@ beforeEach(() => {
   context.org = "org-a";
   context.pedidos = [];
   localStorage.clear();
-  localStorage.setItem(CHAVE_DOS_FILTROS, JSON.stringify({ "org-a": A, "org-b": B }));
+  localStorage.setItem(FILTERS_KEY, JSON.stringify({ "org-a": A, "org-b": B }));
 });
 
 describe("Inbox effects preserve context memory", () => {
@@ -97,7 +97,7 @@ describe("Inbox effects preserve context memory", () => {
     const write = vi.spyOn(Storage.prototype, "setItem");
     build();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
-    const writes = write.mock.calls.filter(([key]) => key === CHAVE_DOS_FILTROS);
+    const writes = write.mock.calls.filter(([key]) => key === FILTERS_KEY);
     expect(writes.length).toBeGreaterThan(0);
     for (const [, valueLocal] of writes) expect(JSON.parse(valueLocal)["org-a"]).toEqual(A);
   });
@@ -109,25 +109,25 @@ describe("Inbox effects preserve context memory", () => {
     view.mudarOrg("org-b");
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-b"));
     expect(context.pedidos.filter((p) => p.org === "org-b").some((p) => p.numero === "numero-org-a")).toBe(false);
-    for (const [, valueLocal] of write.mock.calls.filter(([key]) => key === CHAVE_DOS_FILTROS)) {
+    for (const [, valueLocal] of write.mock.calls.filter(([key]) => key === FILTERS_KEY)) {
       expect(JSON.parse(valueLocal)["org-b"]).toEqual(B);
     }
     view.mudarOrg(null);
     view.mudarOrg("org-a");
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
-    expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
+    expect(readRememberedFilters(localStorage, "org-b")).toEqual(B);
     view.mudarOrg("org-b");
     view.mudarOrg("org-a");
     expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a");
-    expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
+    expect(readRememberedFilters(localStorage, "org-b")).toEqual(B);
   });
 
   it("disconnect persists without deleting the other organization's preference", async () => {
     build();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
     fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
-    await waitFor(() => expect(lerFiltrosLembrados(localStorage, "org-a")).toEqual({}));
-    expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
+    await waitFor(() => expect(readRememberedFilters(localStorage, "org-a")).toEqual({}));
+    expect(readRememberedFilters(localStorage, "org-b")).toEqual(B);
   });
 
   it("blocked storage allows you to choose filters for the visit", () => {

@@ -5,10 +5,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import {
-  DESTINOS_PERMITIDOS,
+  ALLOWED_DESTINATIONS,
   EXTENSION_CAPABILITIES,
-  PORTA_DA_CAPACIDADE,
-  destinoDaCapacidade,
+  CAPABILITY_PORT,
+  capabilityDestination,
 } from "@/lib/extensions/capacidades";
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 
@@ -73,7 +73,7 @@ describe("capacity does not come from the package — static guard", () => {
 
     const inaceitaveis = hrefs.filter((value) => {
       if (ts.isCallExpression(value) && ts.isIdentifier(value.expression)) {
-        return value.expression.text !== "destinoDaCapacidade";
+      return value.expression.text !== "capabilityDestination";
       }
       return true;
     });
@@ -98,7 +98,7 @@ describe("capacity does not come from the package — static guard", () => {
 
 describe("capacity does not come from the package — the map", () => {
   it("no port leads to configuration, credential or administration screen", () => {
-    const perigosas = DESTINOS_PERMITIDOS.filter((destination) =>
+    const perigosas = ALLOWED_DESTINATIONS.filter((destination) =>
       PROIBIDAS.some((forbidden) => destination === forbidden || destination.startsWith(`${forbidden}/`)),
     );
     expect(perigosas, "extensão orienta trabalho; não leva a quem guarda segredo").toEqual([]);
@@ -106,19 +106,19 @@ describe("capacity does not come from the package — the map", () => {
 
   it("every port exists in the navigation catalog — none leads to 404", () => {
     const known = new Set<string>(NAV_CATALOG.map((entry) => entry.href));
-    const mortas = DESTINOS_PERMITIDOS.filter((destination) => !known.has(destination));
+    const mortas = ALLOWED_DESTINATIONS.filter((destination) => !known.has(destination));
     expect(mortas, "porta de extensão apontando para tela inexistente").toEqual([]);
   });
 
   it("every declared capability has a door, and none are left on the map", () => {
-    expect(Object.keys(PORTA_DA_CAPACIDADE).sort()).toEqual([...EXTENSION_CAPABILITIES].sort());
+    expect(Object.keys(CAPABILITY_PORT).sort()).toEqual([...EXTENSION_CAPABILITIES].sort());
   });
 });
 
 describe("capability does not come from the package — resolver behavior", () => {
   it("solves every capacity in the list", () => {
     for (const capacity of EXTENSION_CAPABILITIES) {
-      expect(destinoDaCapacidade(capacity)).toBe(PORTA_DA_CAPACIDADE[capacity].destino);
+      expect(capabilityDestination(capacity)).toBe(CAPABILITY_PORT[capacity].destino);
     }
   });
 
@@ -132,6 +132,6 @@ describe("capability does not come from the package — resolver behavior", () =
     [{ toString: (): string => "tasks.open" }, "objeto que finge ser a capacidade"],
   ];
   it.each(refusals)("refusal (%s) without reservation destination — %s", (entry) => {
-    expect(destinoDaCapacidade(entry)).toBeNull();
+    expect(capabilityDestination(entry)).toBeNull();
   });
 });

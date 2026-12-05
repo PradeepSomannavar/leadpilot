@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
+import { mask } from "@/lib/escalacao/aviso-ao-suporte";
 import { logger } from "@/lib/logger";
 
 const DELIVERIES_IN_LIST = 20;
@@ -105,7 +105,7 @@ async function readNoticeOfCase(db: SupabaseClient, orgId: string): Promise<Case
   }
   const row = data as { telefone_destino: string | null; channel_session_id: string | null } | null;
   if (!row?.telefone_destino) return null;
-  return { destino_mascarado: mascara(row.telefone_destino), channel_session_id: row.channel_session_id };
+  return { destino_mascarado: mask(row.telefone_destino), channel_session_id: row.channel_session_id };
 }
 
 async function readConnections(db: SupabaseClient, orgId: string): Promise<AppointmentNoticeConnection[]> {
@@ -138,7 +138,7 @@ async function readDeliveries(db: SupabaseClient, orgId: string): Promise<Appoin
     return [];
   }
   return ((data ?? []) as Array<Omit<AppointmentDeliveryOnScreen, "destino_mascarado"> & { destino: string | null }>).map(
-    ({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: destination ? mascara(destination) : "" }),
+    ({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: destination ? mask(destination) : "" }),
   );
 }
 

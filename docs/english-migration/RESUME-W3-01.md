@@ -1,4 +1,62 @@
-# W3-01 checkpoint — EXP-04 verified
+# W3-01 checkpoint — EXP-05 paused
+
+## Latest stop — user requested pause
+
+- Stopped the EXP-05 verification shell, its `w3-map-test-pair.cjs` process and test children.
+  Follow-up process check found **0 matching migration test runners**.
+- EXP-01 through EXP-04 are complete and pushed; last accepted map commit **`0c1c1b523`**.
+  EXP-05 application and all five-agent repair streams are saved as unfinished work.
+- Post-repair typecheck log has **0 diagnostics**. Tests started after the wrapper's
+  successful-typecheck gate; review saved stdout or rerun if an independently captured
+  typecheck exit is required. No final lint has run for EXP-05.
+- Saved test exits: **10/10 head batches**, **6/10 base batches**.
+  Base offsets completed: **0, 75, 150, 225, 300, 375**.
+  Resume base offsets **450, 525, 600, 675** only; inspect/replace interrupted offset-450
+  output before treating it as completed.
+- Head reports: **732 executed result files / 9,608 assertions / 137 failures**.
+  Partial base: **450 files / 6,008 assertions / 71 failures**.
+  These counts are **not comparable coverage**. The generated `comparison.json`
+  contains 282 missing-base results and validation errors. Its 66 unmatched failures
+  **are NOT a verified regression count**. Complete the baseline before triage.
+- Preserve all results in `test-results/english-migration/w3-01/exp05/`.
+  Do not rerun the 16 captured batches unnecessarily. Do not use the generic runner
+  unchanged: it overwrites the exit ledger and reruns from zero. Resume only missing
+  batches using the saved `focused-files.json` and provenance.
+- EXP-05 is **not accepted**; do not start EXP-06. After baseline completion, reconcile
+  failures, rerun repairs, then typecheck/lint and commit the accepted map.
+
+The application notes below are historical and superseded by this stop section.
+
+## Current map: EXP-05 (in progress)
+
+- EXP-04 committed and pushed as **`0c1c1b523`**; working tree was clean before EXP-05.
+- EXP-05 dry run and application each reported **1,979 symbols / 1,948 files / 0 failed**.
+- Initial typecheck failed with local import-name collisions, missed barrel consumers,
+  and dynamic export-property references. Five agents are repairing disjoint scopes using
+  the same ownership split as EXP-04.
+- Primary mock-key fixer applied **418 edits in 271 files**. Literal/reference findings:
+  approved OpenCode temp directory, `w3-exp05-literals.json` and `w3-exp05-mock-fix.log`.
+- Special risk: forwarding route's renamed `forwardMessage` import collides with a local
+  function and would recurse. Preserve the export destination; fix only the local binding.
+- Preserve unrelated same-spelled vocabulary constants and serialized diagnostic values;
+  e.g. the event-log probe's `etapa: "carregarDepsDoLaco"` is not a dynamic export lookup.
+- EXP-05 is **not verified or committed**. Wait for agent repairs, then typecheck,
+  old-reference scan, focused head/base comparison and lint before EXP-06.
+- All five repair streams have finished: 18 production consumer files, excluded scripts,
+  44 early/colocated test files, 19 later/invariant files, and 18 architecture JSON files.
+  Static reference/mock scan reports no remaining findings; diff whitespace check passes.
+- Runtime literal audit: **1,369 production files checked, 0 changed literal/template/regex
+  tokens**. All seven runtime error-name strings and serialized diagnostic values preserved.
+- Post-repair typecheck and then focused comparison are running. The runner is configured
+  for **four workers**, after a fresh memory check showed about 4.3 GB available.
+  Check `w3-exp05-typecheck2.log` and `exp05/focused-exits.json` for captured results;
+  do not infer success from partial logs.
+- Test runner: `w3-map-test-pair.cjs` with `MIGRATION_ID=exp05`; comparator:
+  `w3-exp03-compare.cjs` with `MIGRATION_RESULTS=<absolute evidence directory>/exp05`.
+  Set `MIGRATION_WORKERS=4` only when memory permits; default is two.
+  Keep executable helper backups as `.cjs.txt`, outside lint discovery.
+
+The EXP-04 sections below are historical.
 
 ## Current map: EXP-04 (verified, ready to commit)
 

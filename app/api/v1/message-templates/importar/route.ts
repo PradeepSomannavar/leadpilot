@@ -11,7 +11,7 @@ import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { outputBranding } from "@/lib/branding/saida";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import {
   TETO_DE_ITENS_DO_BLUEPRINT,
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resource: "message_templates",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // The ceiling applies to the BYTES read, with or without `content-length`: a ceiling
   // checked only after the whole read would be decoration.

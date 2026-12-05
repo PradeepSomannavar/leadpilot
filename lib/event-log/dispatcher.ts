@@ -26,7 +26,7 @@ export interface HandlerResult {
 }
 
 
-export const DETALHE_DA_ORG_PARADA = "org_nao_operante";
+export const PAUSED_ORG_DETAIL = "org_nao_operante";
 
 export interface EventHandler {
   /** Stable key recorded in `event_log.consumed_by`. */
@@ -74,7 +74,7 @@ export async function dispatchEvent(
   const results: HandlerResult[] = [];
   for (const handler of matches) {
     if (opts.orgParada && handler.naOrgParada === "pula") {
-      results.push({ consumer_key: handler.key, status: "skipped", detail: DETALHE_DA_ORG_PARADA });
+      results.push({ consumer_key: handler.key, status: "skipped", detail: PAUSED_ORG_DETAIL });
       continue;
     }
     try {

@@ -14,7 +14,7 @@ import {
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
 
-export const MENSAGEM_SEM_NUMERO_CONECTADO =
+export const NO_CONNECTED_NUMBER_MESSAGE =
   "Connect a WhatsApp number before starting the follow-up.";
 
 export const ENROLLMENT_LIST_COLUMNS =
@@ -132,7 +132,7 @@ export async function enrollFollowupFlow(
     return {
       ok: false,
       code: ERRO_SEM_CANAL,
-      message: MENSAGEM_SEM_NUMERO_CONECTADO,
+      message: NO_CONNECTED_NUMBER_MESSAGE,
       status: 409,
     };
   }

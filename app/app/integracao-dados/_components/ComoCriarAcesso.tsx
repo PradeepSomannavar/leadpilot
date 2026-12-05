@@ -2,7 +2,7 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { Info } from "@/lib/ui/icons";
-import { SQL_MYSQL_CRIAR_E_LIBERAR_VIEW, SQL_MYSQL_CRIAR_USUARIO } from "@/lib/external-db/guia-de-acesso";
+import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/guia-de-acesso";
 
 /**
  * Guia rápido, em linguagem de quem NÃO programa, dentro da janela de conexão: a
@@ -28,7 +28,7 @@ export function ComoCriarAcesso({ motor }: { motor: "postgres" | "mysql" }) {
           <li>
             <p>{t("Create a new user. Replace the password with a strong one that you don't use anywhere else.")}</p>
             <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface p-3 text-xs text-text select-all">
-              {SQL_MYSQL_CRIAR_USUARIO}
+              {SQL_MYSQL_CREATE_USER}
             </pre>
             <p className="mt-1 text-xs">
               {t("If you know the CRM server's address (IP), replace the % with it: that way only that server can connect.")}
@@ -41,7 +41,7 @@ export function ComoCriarAcesso({ motor }: { motor: "postgres" | "mysql" }) {
               )}
             </p>
             <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface p-3 text-xs text-text select-all">
-              {SQL_MYSQL_CRIAR_E_LIBERAR_VIEW}
+              {SQL_MYSQL_CREATE_AND_GRANT_VIEW}
             </pre>
             <p className="mt-1 text-xs">
               {t("Don't allow the whole database: that's how tables like the passwords one stay out.")}

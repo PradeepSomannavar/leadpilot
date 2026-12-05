@@ -13,8 +13,8 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
   findContactByPhone: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => false,
-  registrarMensagemIgnorada: async () => undefined,
+  isInternalNoticeNumber: async () => false,
+  recordIgnoredMessage: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
   markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
@@ -22,7 +22,7 @@ vi.mock("@/lib/channels/marcar-conversa", () => ({
   },
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
-  pausarIaPorAtendimentoManual: async (_a: unknown, input: Record<string, unknown>) => {
+  pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;
   },

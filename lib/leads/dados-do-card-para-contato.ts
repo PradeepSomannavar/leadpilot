@@ -1,7 +1,7 @@
 import type { Lead } from "@/lib/types/leads";
 
 
-export function dadosDoCardParaContato(lead: Pick<Lead, "custom_fields" | "description" | "tags">) {
+export function cardDataForContact(lead: Pick<Lead, "custom_fields" | "description" | "tags">) {
   const fields = lead.custom_fields ?? {};
   function value(key: string, label: RegExp): string | undefined {
     if (typeof fields[key] === "string" && fields[key].trim()) return fields[key].trim();

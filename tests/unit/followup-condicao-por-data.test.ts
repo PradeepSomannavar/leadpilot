@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  avaliarDataRelativa,
-  diaDoValor,
-  diaNoFuso,
+  evaluateRelativeDate,
+  dayOfValue,
+  dayInTimeZone,
   ehOpDeData,
 } from "../../lib/followup/condicao-por-data";
 import { conditionCheckSchema } from "../../lib/followup/graph-schema";
@@ -16,45 +16,45 @@ const SP = "America/Sao_Paulo";
 
 describe("diaNoFuso — the calendar day is that of the organization, not UTC", () => {
   it("11pm in Brasília is still the 15th, although in UTC it is already the 16th", () => {
-    expect(diaNoFuso(NIGHT_OF_BRASILIA, SP)).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(NIGHT_OF_BRASILIA, "UTC")).toEqual({ ano: 2026, mes: 10, dia: 16 });
+    expect(dayInTimeZone(NIGHT_OF_BRASILIA, SP)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayInTimeZone(NIGHT_OF_BRASILIA, "UTC")).toEqual({ ano: 2026, mes: 10, dia: 16 });
   });
 
   it("invalid or missing spindle falls into the product default, without launching", () => {
-    expect(diaNoFuso(MEDIUM_DAY, "Marte/Olympus")).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(MEDIUM_DAY, null)).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(MEDIUM_DAY, undefined)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayInTimeZone(MEDIUM_DAY, "Marte/Olympus")).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayInTimeZone(MEDIUM_DAY, null)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayInTimeZone(MEDIUM_DAY, undefined)).toEqual({ ano: 2026, mes: 10, dia: 15 });
   });
 });
 
 describe("diaOfValor — what counts as a date", () => {
   it("accepts pure date and ISO with time", () => {
-    expect(diaDoValor("2026-10-15")).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaDoValor("2026-10-15T23:30:00-03:00")).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaDoValor(" 2026-10-15 ")).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayOfValue("2026-10-15")).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayOfValue("2026-10-15T23:30:00-03:00")).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(dayOfValue(" 2026-10-15 ")).toEqual({ ano: 2026, mes: 10, dia: 15 });
   });
 
   it("refuses IMPOSSIBLE date instead of normalizing in silence", () => {
 
 
-    expect(diaDoValor("2026-02-31")).toBeNull();
-    expect(diaDoValor("2026-13-01")).toBeNull();
+    expect(dayOfValue("2026-02-31")).toBeNull();
+    expect(dayOfValue("2026-13-01")).toBeNull();
   });
 
   it("refuses what is not a date", () => {
-    expect(diaDoValor(undefined)).toBeNull();
-    expect(diaDoValor(null)).toBeNull();
-    expect(diaDoValor("")).toBeNull();
-    expect(diaDoValor("coming soon")).toBeNull();
-    expect(diaDoValor(15)).toBeNull();
-    expect(diaDoValor({ fim: "2026-10-15" })).toBeNull();
-    expect(diaDoValor(new Date("nada"))).toBeNull();
+    expect(dayOfValue(undefined)).toBeNull();
+    expect(dayOfValue(null)).toBeNull();
+    expect(dayOfValue("")).toBeNull();
+    expect(dayOfValue("coming soon")).toBeNull();
+    expect(dayOfValue(15)).toBeNull();
+    expect(dayOfValue({ fim: "2026-10-15" })).toBeNull();
+    expect(dayOfValue(new Date("nada"))).toBeNull();
   });
 });
 
 describe("passed_ha — has the trial period ended?", () => {
   const endTest = (data: string, days: number, now = MEDIUM_DAY) =>
-    avaliarDataRelativa({ valor: data, op: "passou_ha", dias: days, agora: now, fuso: SP });
+    evaluateRelativeDate({ valor: data, op: "passou_ha", dias: days, agora: now, fuso: SP });
 
   it("THE END DATE IS TODAY and the deadline is 0: FINISHED", () => {
     expect(endTest("2026-10-15", 0)).toBe(true);
@@ -70,7 +70,7 @@ describe("passed_ha — has the trial period ended?", () => {
 
     expect(endTest("2026-10-16", 0, NIGHT_OF_BRASILIA)).toBe(false);
     expect(
-      avaliarDataRelativa({
+      evaluateRelativeDate({
         valor: "2026-10-16",
         op: "passou_ha",
         dias: 0,
@@ -89,7 +89,7 @@ describe("passed_ha — has the trial period ended?", () => {
 
 describe("default_to — the touch BEFORE the due date", () => {
   const missing = (data: string, days: number) =>
-    avaliarDataRelativa({ valor: data, op: "falta_para", dias: days, agora: MEDIUM_DAY, fuso: SP });
+    evaluateRelativeDate({ valor: data, op: "falta_para", dias: days, agora: MEDIUM_DAY, fuso: SP });
 
   it("3 days left: complete 0, 1, 2 and 3; does not comply 4", () => {
     expect(missing("2026-10-18", 3)).toBe(true);
@@ -115,16 +115,16 @@ describe("absence and garbage DO NOT authorize sending", () => {
 
   for (const [name, value] of cases) {
     it(`${name}: BOTH directions respond false`, () => {
-      expect(avaliarDataRelativa({ valor: value, op: "passou_ha", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
-      expect(avaliarDataRelativa({ valor: value, op: "falta_para", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
+      expect(evaluateRelativeDate({ valor: value, op: "passou_ha", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
+      expect(evaluateRelativeDate({ valor: value, op: "falta_para", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
     });
   }
 
   it("term that is not a number from 0 upwards also responds false", () => {
     const base = { valor: "2026-10-01", op: "passou_ha" as const, agora: MEDIUM_DAY, fuso: SP };
-    expect(avaliarDataRelativa({ ...base, dias: -1 })).toBe(false);
-    expect(avaliarDataRelativa({ ...base, dias: "dois" })).toBe(false);
-    expect(avaliarDataRelativa({ ...base, dias: Number.NaN })).toBe(false);
+    expect(evaluateRelativeDate({ ...base, dias: -1 })).toBe(false);
+    expect(evaluateRelativeDate({ ...base, dias: "dois" })).toBe(false);
+    expect(evaluateRelativeDate({ ...base, dias: Number.NaN })).toBe(false);
   });
 });
 

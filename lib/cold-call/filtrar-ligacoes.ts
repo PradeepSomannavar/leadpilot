@@ -1,4 +1,4 @@
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 export interface SearchableCall {
   titulo: string;
@@ -6,10 +6,10 @@ export interface SearchableCall {
 }
 
 export function filterCalls<T extends SearchableCall>(calls: T[], search: string): T[] {
-  const term = termoSemAcento(search.trim());
+  const term = termWithoutAccents(search.trim());
   if (!term) return calls;
   return calls.filter(
     (call) =>
-      termoSemAcento(call.titulo).includes(term) || (call.telefone ?? "").includes(term),
+      termWithoutAccents(call.titulo).includes(term) || (call.telefone ?? "").includes(term),
   );
 }

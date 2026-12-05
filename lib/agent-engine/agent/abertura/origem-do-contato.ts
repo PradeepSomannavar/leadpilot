@@ -1,5 +1,5 @@
 
-import { lerAnuncioDaMensagem, mesmoAnuncio, type AnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd, sameAd, type MessageAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { logger } from "@/lib/logger";
 
 import type { Queryable } from "../../queue/queue";
@@ -25,7 +25,7 @@ export interface AdSource {
 }
 
 
-export interface MostRecentAd extends AnuncioDaMensagem {
+export interface MostRecentAd extends MessageAd {
   recebido_em: string | Date;
 }
 
@@ -69,7 +69,7 @@ export function buildSourceBlock(
     fromOrigin !== null &&
     origin !== null &&
     recent !== null &&
-    mesmoAnuncio({ titulo: origin.title, texto: origin.body, ad_id: origin.ad_id ?? null }, recent);
+    sameAd({ titulo: origin.title, texto: origin.body, ad_id: origin.ad_id ?? null }, recent);
   const ofRecent =
     recent && !repeatsOrigin && insideFromWindow(recent.recebido_em, nowLocal)
       ? forModel(recent.titulo, recent.texto)
@@ -142,7 +142,7 @@ export async function buildContactSourceBlock(
     );
     const row = rows[0] ?? null;
 
-    const ad = lerAnuncioDaMensagem(row?.recente_anuncio);
+    const ad = readMessageAd(row?.recente_anuncio);
     const recentLocal =
       ad && row?.recente_recebido_em ? { ...ad, recebido_em: row.recente_recebido_em } : null;
     return buildSourceBlock(row, nowLocal2, recentLocal);

@@ -1,19 +1,19 @@
 
 
 
-export interface MensagemParaResumo {
+export interface SummaryMessage {
   direction: string;
   body: string;
 }
 
 
-export const MENSAGENS_NO_RESUMO = 6;
+export const MESSAGES_IN_SUMMARY = 6;
 
 
-export const TETO_DA_FALA_NO_RESUMO = 160;
+export const SUMMARY_UTTERANCE_CAP = 160;
 
 
-export const TETO_DA_ULTIMA_FALA = 70;
+export const LAST_UTTERANCE_CAP = 70;
 
 
 function label(direction: string): string {
@@ -21,21 +21,21 @@ function label(direction: string): string {
 }
 
 
-function row(mensagem: MensagemParaResumo): string | null {
+function row(mensagem: SummaryMessage): string | null {
   const text = mensagem.body.replace(/\s+/g, " ").trim();
   if (text === "") return null;
   const cut =
-    text.length > TETO_DA_FALA_NO_RESUMO
-      ? `${text.slice(0, TETO_DA_FALA_NO_RESUMO - 1).trimEnd()}…`
+    text.length > SUMMARY_UTTERANCE_CAP
+      ? `${text.slice(0, SUMMARY_UTTERANCE_CAP - 1).trimEnd()}…`
       : text;
   return `${label(mensagem.direction)}: ${cut}`;
 }
 
 
-export function montarResumoDoCaso(
-  messages: readonly MensagemParaResumo[],
+export function buildCaseSummary(
+  messages: readonly SummaryMessage[],
   reason: string | null = null,
-  limit: number = MENSAGENS_NO_RESUMO,
+  limit: number = MESSAGES_IN_SUMMARY,
 ): string {
   const window = messages.slice(-Math.max(1, limit));
   const utterances = window.map(row).filter((l): l is string => l !== null);
@@ -47,8 +47,8 @@ export function montarResumoDoCaso(
   if (lastOfCustomer !== undefined) {
     const textLocal = lastOfCustomer.body.replace(/\s+/g, " ").trim();
     const cutLocal =
-      textLocal.length > TETO_DA_ULTIMA_FALA
-        ? `${textLocal.slice(0, TETO_DA_ULTIMA_FALA - 1).trimEnd()}…`
+      textLocal.length > LAST_UTTERANCE_CAP
+        ? `${textLocal.slice(0, LAST_UTTERANCE_CAP - 1).trimEnd()}…`
         : textLocal;
     head.push(`Customer's last message: ${cutLocal}`);
   }

@@ -10,15 +10,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { ChaveDaInstalacao } from "@/lib/instalacao/catalogo";
-import type { EstadoParaTela } from "@/lib/instalacao/config";
+import type { InstallationKey } from "@/lib/instalacao/catalogo";
+import type { ScreenState } from "@/lib/instalacao/config";
 
 /** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */
 export interface LinhaDaInstalacao {
-  readonly definicao: ChaveDaInstalacao;
-  readonly estado: EstadoParaTela;
+  readonly definicao: InstallationKey;
+  readonly estado: ScreenState;
 }
 
 /**
@@ -32,7 +32,7 @@ export function Origem({
   fonte: "banco" | "ambiente" | "ausente";
   idioma: Idioma;
 }) {
-  const t = (s: string) => traduzir(s, idioma);
+  const t = (s: string) => translate(s, idioma);
   if (fonte === "ausente") {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -58,7 +58,7 @@ export function Origem({
 }
 
 export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+  const t = (s: string) => translate(s, idioma);
   const [valor, setValor] = useState("");
   const [salvando, comecar] = useTransition();
   const { definicao } = linha;

@@ -1,7 +1,7 @@
 
 
 
-export interface MovimentoRegistrado {
+export interface RecordedMove {
 
   actorKind: string | null;
   fromStageId: string | null;
@@ -10,13 +10,13 @@ export interface MovimentoRegistrado {
   agentId?: string | null;
 }
 
-export type TipoDeCorrecao = "devolucao" | "redirecionamento";
+export type CorrectionType = "devolucao" | "redirecionamento";
 
-export type VereditoDaCorrecao =
+export type CorrectionVerdict =
   | { ehCorrecao: false; motivo: "sem_movimento_anterior" | "anterior_nao_foi_a_ia" | "mesmo_destino" }
   | {
       ehCorrecao: true;
-      tipo: TipoDeCorrecao;
+      tipo: CorrectionType;
 
       etapaDaIa: string;
 
@@ -25,14 +25,14 @@ export type VereditoDaCorrecao =
     };
 
 
-export function ehCorrecaoDeMovimentoDaIa(entry: {
+export function isAiMoveCorrection(entry: {
 
-  anteriores: readonly MovimentoRegistrado[];
+  anteriores: readonly RecordedMove[];
 
   paraEtapa: string;
 
   deEtapa: string;
-}): VereditoDaCorrecao {
+}): CorrectionVerdict {
   const last = entry.anteriores[0];
   if (!last) return { ehCorrecao: false, motivo: "sem_movimento_anterior" };
 
@@ -58,13 +58,13 @@ export function ehCorrecaoDeMovimentoDaIa(entry: {
 
 
 
-export interface CorrecaoRegistrada {
+export interface RecordedCorrection {
   etapaDaIa: string;
   etapaDaIaNome: string;
-  tipo: TipoDeCorrecao;
+  tipo: CorrectionType;
 }
 
-export interface EtapaCorrigida {
+export interface CorrectedStage {
   stageId: string;
   nome: string;
   correcoes: number;
@@ -73,8 +73,8 @@ export interface EtapaCorrigida {
 }
 
 
-export function ondeAIaMaisErra(corrections: readonly CorrecaoRegistrada[]): EtapaCorrigida[] {
-  const byStage = new Map<string, EtapaCorrigida>();
+export function whereAiMakesMostErrors(corrections: readonly RecordedCorrection[]): CorrectedStage[] {
+  const byStage = new Map<string, CorrectedStage>();
   for (const c of corrections) {
     const current = byStage.get(c.etapaDaIa) ?? {
       stageId: c.etapaDaIa,

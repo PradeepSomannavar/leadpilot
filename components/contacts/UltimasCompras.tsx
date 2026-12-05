@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useUltimasCompras } from "@/hooks/contacts/useUltimasCompras";
-import type { CompraDoContato } from "@/lib/leads/compras-do-contato";
-import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
+import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
+import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import { ArrowRight } from "@/lib/ui/icons";
 
 export function UltimasCompras({
@@ -16,7 +16,7 @@ export function UltimasCompras({
   erro: error = false,
   onTentarDeNovo: onRetryOfNew,
 }: {
-  compras: CompraDoContato[];
+  compras: ContactPurchase[];
   erro?: boolean;
   onTentarDeNovo?: () => void;
 }) {
@@ -46,7 +46,7 @@ export function UltimasCompras({
       <h3 className="text-xs font-semibold text-text">{t("Latest purchases")}</h3>
       <ul className="mt-2 space-y-1.5">
         {purchases.map((purchase) => {
-          const recurring = rotuloDaRecorrencia(
+          const recurring = recurrenceLabel(
             purchase.recurring_value_cents,
             purchase.recurring_period,
             purchase.currency ?? "BRL",

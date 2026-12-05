@@ -13,7 +13,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { outputBranding } from "@/lib/branding/saida";
 import type { Tables } from "@/lib/database.types";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { listarFerramentasDoServidor } from "@/lib/mcp/servidor-externo/chamada";
 import { apagado, cifrar, ultimos4 } from "@/lib/mcp/servidor-externo/cifra";
 import { urlDoCallbackMcp } from "@/lib/mcp/servidor-externo/do-agente/enderecos";
@@ -74,7 +74,7 @@ async function requireAgentAdmin(agentId: string, forWrite: boolean) {
   if (!org) return { ok: false as const, error: "forbidden_tenant" as const };
   if (ROLE_RANK[org.role] < ROLE_RANK.admin) return { ok: false as const, error: "forbidden_role" as const };
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "mcp_por_agente"))) return { ok: false as const, error: "modulo_desligado" as const };
+  if (!(await isModuleEnabled(admin, "mcp_por_agente"))) return { ok: false as const, error: "modulo_desligado" as const };
   if (!UUID.test(agentId)) return { ok: false as const, error: "validation_failed" as const };
   const { data: agent } = await admin
     .from("ai_agents")

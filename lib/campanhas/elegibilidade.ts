@@ -1,5 +1,5 @@
 
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 
 import type { CustomFields } from "./renderizador";
 import type { ExclusionReason, RecipientStatus } from "./tipos";
@@ -164,7 +164,7 @@ export function countExclusions(
 
 export function optedOutOfMarketing(consent: unknown): boolean {
 
-  return recusaRegistrada(consent, "marketing");
+  return recordedRejection(consent, "marketing");
 }
 
 

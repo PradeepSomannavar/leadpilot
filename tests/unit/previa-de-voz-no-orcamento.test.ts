@@ -18,7 +18,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rateLimi
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => deps.admin }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => deps.pool }));
 vi.mock("@/lib/agent-engine/env", () => ({ loadEnv: () => ({}) }));
-vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: (floor: string) => floor }));
+vi.mock("@/lib/instalacao/comportamento", () => ({ installationBudgetKey: (floor: string) => floor }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: deps.resolveOrgLlmConfig,
   LlmNotConfiguredError: class LlmNotConfiguredError extends Error {},
@@ -30,7 +30,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({ recordVoiceCost: deps.registrarCustoDeVoz }));
 vi.mock("@/lib/ai/voz/sintetizar", () => ({ synthesizeVoice: deps.sintetizarVoz }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
 
 import { POST } from "@/app/api/v1/ai/voz/preview/route";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";

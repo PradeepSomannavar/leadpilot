@@ -16,9 +16,9 @@ import {
   outcomeSchema,
 } from "@/lib/cold-call/regras";
 import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsedResult = outcomeSchema.safeParse(await req.json().catch(() => null));
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (stage.id !== lead.stage_id) await moveLeadHandler(supabase, ctx, leadId, { to_stage_id: stage.id });
     } else {
       reasonsAdded = await ensureColdCallReasons(orgId, lead.pipeline_id, pipeline?.settings);
-      await encerraDemanda(supabase, ctx, { leadId, desfecho: "lost", motivo: outcomeRule.rotulo });
+      await closeRequest(supabase, ctx, { leadId, desfecho: "lost", motivo: outcomeRule.rotulo });
     }
   } catch (err) {
     if (err instanceof ApiError) return fail(err.code, err.message, err.status, { requestId });

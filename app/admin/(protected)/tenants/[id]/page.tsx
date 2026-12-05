@@ -13,8 +13,8 @@ import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
 import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TenantOverviewClient } from "./_client";
@@ -51,7 +51,7 @@ export default async function TenantDetailPage({ params }: TenantDetailPageProps
 /** `null` when the `agencias` module is disabled (doc 321): the card is not read. */
 async function readTenantAgency(orgId: string) {
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "agencias"))) return null;
+  if (!(await isModuleEnabled(admin, "agencias"))) return null;
   const [config, customers] = await Promise.all([
     admin
       .from("agencia_configuracoes")
@@ -107,7 +107,7 @@ async function readTemplateAi(orgId: string): Promise<IaDoMolde | null> {
     // Formatted HERE with a fixed timezone: formatting on the client would make
     // the served HTML and hydration differ. Same reason and choice as `/admin/sistema`.
     quando: new Date(data.created_at as string).toLocaleString(
-      tagDeIdioma(user?.idioma ?? normalizarIdioma(null)),
+      tagDeIdioma(user?.idioma ?? normalizeLanguage(null)),
       {
         timeZone: "America/Sao_Paulo",
         dateStyle: "short",
@@ -126,7 +126,7 @@ async function readTenantBilling(orgId: string) {
   // without the card, TenantOverviewClient already shows "could not load".
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return null;
+  if (!(await isModuleEnabled(admin, "cobranca"))) return null;
   const [plans, subscription, org, configuredProvider] = await Promise.all([
     admin.from("cobranca_planos").select("id, nome, arquivado_em").order("nome"),
     admin

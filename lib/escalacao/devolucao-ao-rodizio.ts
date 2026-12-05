@@ -1,42 +1,42 @@
 
 import { doesModeProtectOwner } from "@/lib/ai/elegibilidade/ia-com-dono";
-import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
+import { MAX_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
 
 
 
 
-export const MAX_DEVOLUCOES_AO_RODIZIO = 2;
+export const MAX_ROUND_ROBIN_RETURNS = 2;
 
 
-export const JANELA_DE_EXCLUSAO_MINUTOS = 24 * 60;
+export const EXCLUSION_WINDOW_MINUTES = 24 * 60;
 
 
-export const JANELA_DE_ENTREGA_RECENTE_MINUTOS = 3 * 60;
+export const RECENT_DELIVERY_WINDOW_MINUTES = 3 * 60;
 
 
-export const CHAVE_DA_DEVOLUCAO_AO_RODIZIO = "devolucao_ao_rodizio";
+export const ROUND_ROBIN_RETURN_KEY = "devolucao_ao_rodizio";
 
 
 const STATUS_RETURNABLE = new Set(["open", "pending", "claimed", "ai_handling"]);
 
 
-export const MOTIVO_DO_RODIZIO = "routing";
+export const ROUND_ROBIN_REASON = "routing";
 
-export interface ExclusaoDoRodizio {
+export interface RoundRobinExclusion {
 
   user_id: string;
 
   ate: string;
 }
 
-export interface MarcasDeDevolucaoAoRodizio {
+export interface RoundRobinReturnMarkers {
   devolucoes: number;
-  exclusoes: ExclusaoDoRodizio[];
+  exclusoes: RoundRobinExclusion[];
   ultima_devolucao_em?: string;
 }
 
 
-export interface ConversaEntregueAoRodizio {
+export interface ConversationDeliveredToRoundRobin {
   id: string;
   organization_id: string;
   status: string | null;
@@ -49,20 +49,20 @@ export interface ConversaEntregueAoRodizio {
 }
 
 
-export function lerPrazoDeDevolucaoAoRodizioMinutos(settings: unknown): number | null {
+export function readRoundRobinReturnMinutes(settings: unknown): number | null {
   const routing = (settings as { routing?: unknown } | null)?.routing;
   const value = (routing as { unanswered_return_minutes?: unknown } | null)
     ?.unanswered_return_minutes;
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  if (value < PRAZO_MIN_MINUTOS || value > PRAZO_MAX_MINUTOS) return null;
+  if (value < MIN_DEADLINE_MINUTES || value > MAX_DEADLINE_MINUTES) return null;
   return Math.floor(value);
 }
 
 
-export function lerMarcasDeDevolucaoAoRodizio(metadata: unknown): MarcasDeDevolucaoAoRodizio {
-  const empty: MarcasDeDevolucaoAoRodizio = { devolucoes: 0, exclusoes: [] };
+export function readRoundRobinReturnMarkers(metadata: unknown): RoundRobinReturnMarkers {
+  const empty: RoundRobinReturnMarkers = { devolucoes: 0, exclusoes: [] };
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return empty;
-  const raw = (metadata as Record<string, unknown>)[CHAVE_DA_DEVOLUCAO_AO_RODIZIO];
+  const raw = (metadata as Record<string, unknown>)[ROUND_ROBIN_RETURN_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return empty;
   const object = raw as Record<string, unknown>;
 
@@ -71,7 +71,7 @@ export function lerMarcasDeDevolucaoAoRodizio(metadata: unknown): MarcasDeDevolu
       ? Math.floor(object.devolucoes)
       : 0;
 
-  const exclusions: ExclusaoDoRodizio[] = Array.isArray(object.exclusoes)
+  const exclusions: RoundRobinExclusion[] = Array.isArray(object.exclusoes)
     ? object.exclusoes.flatMap((input) => {
         if (!input || typeof input !== "object" || Array.isArray(input)) return [];
         const item = input as Record<string, unknown>;
@@ -90,24 +90,24 @@ export function lerMarcasDeDevolucaoAoRodizio(metadata: unknown): MarcasDeDevolu
 }
 
 
-export function contarDevolucoesAoRodizio(metadata: unknown): number {
-  return lerMarcasDeDevolucaoAoRodizio(metadata).devolucoes;
+export function countRoundRobinReturns(metadata: unknown): number {
+  return readRoundRobinReturnMarkers(metadata).devolucoes;
 }
 
 
-export function pessoaExcluidaDoRodizio(metadata: unknown, userId: string, nowMs: number): boolean {
-  return lerMarcasDeDevolucaoAoRodizio(metadata).exclusoes.some(
+export function personExcludedFromRoundRobin(metadata: unknown, userId: string, nowMs: number): boolean {
+  return readRoundRobinReturnMarkers(metadata).exclusoes.some(
     (e) => e.user_id === userId && Date.parse(e.ate) > nowMs,
   );
 }
 
 
-export function filtrarCandidatosExcluidos<T extends { userId: string }>(
+export function filterOutExcludedCandidates<T extends { userId: string }>(
   candidates: readonly T[],
   metadata: unknown,
   nowMsLocal: number,
 ): T[] {
-  const { exclusoes: exclusionsLocal1 } = lerMarcasDeDevolucaoAoRodizio(metadata);
+  const { exclusoes: exclusionsLocal1 } = readRoundRobinReturnMarkers(metadata);
   if (exclusionsLocal1.length === 0) return [...candidates];
   return candidates.filter(
     (c) => !exclusionsLocal1.some((e) => e.user_id === c.userId && Date.parse(e.ate) > nowMsLocal),
@@ -115,30 +115,30 @@ export function filtrarCandidatosExcluidos<T extends { userId: string }>(
 }
 
 
-export function registrarDevolucaoAoRodizio(
+export function recordRoundRobinReturn(
   metadata: unknown,
   userId: string,
   nowMsLocal2: number,
 ): Record<string, unknown> {
-  const current = lerMarcasDeDevolucaoAoRodizio(metadata);
+  const current = readRoundRobinReturnMarkers(metadata);
   const live = current.exclusoes.filter((e) => Date.parse(e.ate) > nowMsLocal2 && e.user_id !== userId);
-  const until = new Date(nowMsLocal2 + JANELA_DE_EXCLUSAO_MINUTOS * 60_000).toISOString();
+  const until = new Date(nowMsLocal2 + EXCLUSION_WINDOW_MINUTES * 60_000).toISOString();
   const base =
     metadata && typeof metadata === "object" && !Array.isArray(metadata)
       ? { ...(metadata as Record<string, unknown>) }
       : {};
   return {
     ...base,
-    [CHAVE_DA_DEVOLUCAO_AO_RODIZIO]: {
+    [ROUND_ROBIN_RETURN_KEY]: {
       devolucoes: current.devolucoes + 1,
       exclusoes: [...live, { user_id: userId, ate: until }],
       ultima_devolucao_em: new Date(nowMsLocal2).toISOString(),
-    } satisfies MarcasDeDevolucaoAoRodizio,
+    } satisfies RoundRobinReturnMarkers,
   };
 }
 
 
-export function houveRespostaHumanaDepoisDaEntrega(
+export function hasHumanReplySinceDelivery(
   deliveredIn: string,
   lastReplyHumanIn: string | null,
 ): boolean {
@@ -149,12 +149,12 @@ export function houveRespostaHumanaDepoisDaEntrega(
   return reply > delivery;
 }
 
-export interface Selecao {
+export interface Selection {
   prazoPorOrg: ReadonlyMap<string, number>;
   agoraMs: number;
 }
 
-export type MotivoDeNaoDevolver =
+export type NoReturnReason =
   | "sem_prazo"
   | "status_nao_devolvivel"
   | "ia_com_dono"
@@ -166,10 +166,10 @@ export type MotivoDeNaoDevolver =
   | "dentro_do_prazo";
 
 
-export function avaliarEntregaAoRodizio(
-  c: ConversaEntregueAoRodizio,
-  sel: Selecao,
-): { candidata: true; minutos: number; entregueEm: string } | { candidata: false; motivo: MotivoDeNaoDevolver } {
+export function assessRoundRobinDelivery(
+  c: ConversationDeliveredToRoundRobin,
+  sel: Selection,
+): { candidata: true; minutos: number; entregueEm: string } | { candidata: false; motivo: NoReturnReason } {
   const minutes = sel.prazoPorOrg.get(c.organization_id);
   if (minutes === undefined) return { candidata: false, motivo: "sem_prazo" };
   if (!STATUS_RETURNABLE.has(c.status ?? "")) return { candidata: false, motivo: "status_nao_devolvivel" };
@@ -181,17 +181,17 @@ export function avaliarEntregaAoRodizio(
 
 
   if (c.assigned_to_user_id === null) return { candidata: false, motivo: "sem_dono" };
-  if (contarDevolucoesAoRodizio(c.metadata) >= MAX_DEVOLUCOES_AO_RODIZIO) {
+  if (countRoundRobinReturns(c.metadata) >= MAX_ROUND_ROBIN_RETURNS) {
     return { candidata: false, motivo: "ciclos_esgotados" };
   }
-  if (c.ultimoEventoMotivo !== MOTIVO_DO_RODIZIO) {
+  if (c.ultimoEventoMotivo !== ROUND_ROBIN_REASON) {
     return { candidata: false, motivo: "ultimo_evento_nao_e_rodizio" };
   }
   const deliveryMs = c.entregueEm === null ? NaN : Date.parse(c.entregueEm);
   if (Number.isNaN(deliveryMs)) return { candidata: false, motivo: "sem_entrega" };
 
 
-  if (sel.agoraMs - deliveryMs > JANELA_DE_ENTREGA_RECENTE_MINUTOS * 60_000) {
+  if (sel.agoraMs - deliveryMs > RECENT_DELIVERY_WINDOW_MINUTES * 60_000) {
     return { candidata: false, motivo: "entrega_antiga" };
   }
   if (sel.agoraMs - deliveryMs < minutes * 60_000) return { candidata: false, motivo: "dentro_do_prazo" };
@@ -199,13 +199,13 @@ export function avaliarEntregaAoRodizio(
 }
 
 
-export function selecionarCandidatasAoRodizio(
-  conversations: readonly ConversaEntregueAoRodizio[],
-  sel: Selecao,
-): Array<{ conversa: ConversaEntregueAoRodizio; minutos: number; entregueEm: string }> {
-  const out: Array<{ conversa: ConversaEntregueAoRodizio; minutos: number; entregueEm: string }> = [];
+export function selectRoundRobinCandidates(
+  conversations: readonly ConversationDeliveredToRoundRobin[],
+  sel: Selection,
+): Array<{ conversa: ConversationDeliveredToRoundRobin; minutos: number; entregueEm: string }> {
+  const out: Array<{ conversa: ConversationDeliveredToRoundRobin; minutos: number; entregueEm: string }> = [];
   for (const conversation of conversations) {
-    const r = avaliarEntregaAoRodizio(conversation, sel);
+    const r = assessRoundRobinDelivery(conversation, sel);
     if (r.candidata) out.push({ conversa: conversation, minutos: r.minutos, entregueEm: r.entregueEm });
   }
   return out;

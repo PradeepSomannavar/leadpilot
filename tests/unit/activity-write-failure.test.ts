@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 
 function supabaseFalse(rpcError: { message: string } | null = null) {
   const calls: Array<{ nome: string; args: Record<string, unknown> }> = [];
@@ -28,7 +28,7 @@ describe("the lost trace is counted, not swallowed", () => {
   it("the loss becomes an event in event_log, with what was lost and where", () => {
     return (async () => {
       const { client, chamadas: calls } = supabaseFalse();
-      await registraFalhaDeAtividade(client as never, FAILURE);
+      await recordActivityFailure(client as never, FAILURE);
 
       expect(calls).toHaveLength(1);
       expect(calls[0]!.nome).toBe("emit_event");
@@ -50,7 +50,7 @@ describe("the lost trace is counted, not swallowed", () => {
 
 
     const { client, chamadas: calls } = supabaseFalse();
-    await registraFalhaDeAtividade(client as never, { ...FAILURE, erro: undefined });
+    await recordActivityFailure(client as never, { ...FAILURE, erro: undefined });
     const payload = calls[0]!.args.p_payload as Record<string, unknown>;
     expect(payload).toHaveProperty("erro");
     expect(payload.erro).toBeNull();
@@ -59,7 +59,7 @@ describe("the lost trace is counted, not swallowed", () => {
   it("if UNTIL the warning fails, the process log remains — second line, not policy", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { client } = supabaseFalse({ message: "event_log fora do ar" });
-    await registraFalhaDeAtividade(client as never, FAILURE);
+    await recordActivityFailure(client as never, FAILURE);
     expect(spy).toHaveBeenCalledOnce();
     const [msg, detalhe] = spy.mock.calls[0]!;
     expect(msg).toContain("perdi o rastro E o aviso");
@@ -69,6 +69,6 @@ describe("the lost trace is counted, not swallowed", () => {
 
   it("DO NOT throw: the main mutation has already occurred and cannot be undone by warning", async () => {
     const { client } = supabaseFalse({ message: "qualquer coisa" });
-    await expect(registraFalhaDeAtividade(client as never, FAILURE)).resolves.toBeUndefined();
+    await expect(recordActivityFailure(client as never, FAILURE)).resolves.toBeUndefined();
   });
 });

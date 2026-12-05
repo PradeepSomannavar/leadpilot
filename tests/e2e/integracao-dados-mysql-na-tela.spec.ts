@@ -8,7 +8,7 @@ import { test, expect } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
-import { AVISO_ESCRITA } from "../../lib/external-db/dialetos/mysql/grants";
+import { WRITE_NOTICE } from "../../lib/external-db/dialetos/mysql/grants";
 
 const credentials = credenciaisSupabaseDeTeste();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
@@ -76,7 +76,7 @@ test.beforeAll(async () => {
     db_type: "mysql",
     port: 3306,
     last_test_ok: true,
-    last_test_aviso: AVISO_ESCRITA,
+    last_test_aviso: WRITE_NOTICE,
   });
   idPg = await seedConnection({ label: NAME_PG, db_type: "postgres" });
 });
@@ -99,10 +99,10 @@ test.describe("Engine and on-screen warning", () => {
     await page.goto("/app/integracao-dados");
     const cardMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_MYSQL }) });
     await expect(cardMysql.getByText("MySQL", { exact: true })).toBeVisible();
-    await expect(cardMysql.getByText(AVISO_ESCRITA)).toBeVisible();
+    await expect(cardMysql.getByText(WRITE_NOTICE)).toBeVisible();
     const cardPg = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_PG }) });
     await expect(cardPg.getByText("PostgreSQL", { exact: true })).toBeVisible();
-    await expect(cardPg.getByText(AVISO_ESCRITA)).toHaveCount(0);
+    await expect(cardPg.getByText(WRITE_NOTICE)).toHaveCount(0);
     await page.screenshot({ path: evidence("01-lista.png") });
   });
 

@@ -5,7 +5,7 @@ import type pg from "pg";
 
 import { aiDrainReadiness } from "@/lib/agent-engine/edge/crm/drain";
 import { sessionHealthMetrics } from "@/lib/agent-engine/edge/crm/session-watchdog";
-import { prontidaoDoLacoDeEventLog } from "@/lib/event-log/drain-loop";
+import { eventLogLoopReadiness } from "@/lib/event-log/drain-loop";
 import { metricsSnapshot, liveQueueDepth } from "@/lib/agent-engine/obs/metrics";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
@@ -56,7 +56,7 @@ export function createHealthzServer(
           queue,
           sessions,
           ia_drain,
-          event_log_drain: prontidaoDoLacoDeEventLog(),
+          event_log_drain: eventLogLoopReadiness(),
           uptime_s,
         });
         return;
@@ -67,7 +67,7 @@ export function createHealthzServer(
         queue,
         sessions,
         ia_drain,
-        event_log_drain: prontidaoDoLacoDeEventLog(),
+        event_log_drain: eventLogLoopReadiness(),
         uptime_s,
       });
     } catch (err) {
@@ -80,7 +80,7 @@ export function createHealthzServer(
 
 
         ia_drain,
-        event_log_drain: prontidaoDoLacoDeEventLog(),
+        event_log_drain: eventLogLoopReadiness(),
         uptime_s,
       });
     }

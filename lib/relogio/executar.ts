@@ -3,16 +3,16 @@ import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { inboundEhDestaPergunta } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/aplicar-inbound";
 import {
-  aplicarRespostaInbound,
+  applyInboundResponse,
   createSupabaseAdminClient,
   runFollowupTick,
   type FollowupJobRequest,
   type TickDeps,
 } from "@/lib/followup/engine";
-import { encerrarRoteirosVencidos } from "@/lib/followup/atendimento";
-import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
+import { closeExpiredScripts } from "@/lib/followup/atendimento";
+import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { logger } from "@/lib/logger";
@@ -79,8 +79,8 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
     const text = typeof msg?.body === "string" ? msg.body.trim() : "";
     if (!text) continue;
     const sent = typeof msg?.sent_at === "string" ? msg.sent_at : "";
-    if (sent && !inboundEhDestaPergunta(sent, enrollment.updated_at)) continue;
-    await aplicarRespostaInbound(deps, enrollment, text);
+    if (sent && !isInboundForQuestion(sent, enrollment.updated_at)) continue;
+    await applyInboundResponse(deps, enrollment, text);
     n++;
   }
   return n;
@@ -147,7 +147,7 @@ export async function executarTickDoRelogio(): Promise<{
       });
     }
     try {
-      const expiredItems = await encerrarRoteirosVencidos(admin);
+      const expiredItems = await closeExpiredScripts(admin);
       if (expiredItems > 0) {
         changed = true;
         logger.info("[relogio] roteiros de atendimento encerrados por prazo", { expirados: expiredItems });
@@ -157,7 +157,7 @@ export async function executarTickDoRelogio(): Promise<{
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    const sentItems = await enviarTextoFixoPendente(admin);
+    const sentItems = await sendPendingFixedText(admin);
     if (sentItems > 0) changed = true;
     return summary;
   });

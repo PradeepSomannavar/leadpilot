@@ -38,7 +38,7 @@ import {
   type DiagramIssue,
   type TriggerScreen,
 } from "@/lib/automation/desenho-da-regra";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import {
   ValorDaCondicaoDoContato,
@@ -110,7 +110,7 @@ export function PainelDoGatilho({
   const fontes = fontesRes?.data ?? [];
   const evento = dados.evento;
   const tela = dados.tela;
-  const camposDeData = camposDeDataDoNegocio(funis.find((p) => p.id === tela.data.pipeline_id)?.settings ?? null);
+  const camposDeData = dealDateFields(funis.find((p) => p.id === tela.data.pipeline_id)?.settings ?? null);
   const valorDaFonte = tela.fonte ?? QUALQUER_FONTE;
 
   return (

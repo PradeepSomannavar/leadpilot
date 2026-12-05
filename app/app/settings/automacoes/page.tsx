@@ -5,7 +5,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { DEFAULT_AI_DECIDE, CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 import { InterruptorAiDecide } from "./_interruptor";
@@ -42,13 +42,13 @@ export default async function AutomacoesSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Automations", idioma)} idioma={idioma}>
-        <p className="max-w-2xl text-sm text-muted-foreground">{traduzir(DESCRICAO, idioma)}</p>
+      <CabecalhoDaSubTela titulo={translate("Automations", idioma)} idioma={idioma}>
+        <p className="max-w-2xl text-sm text-muted-foreground">{translate(DESCRICAO, idioma)}</p>
       </CabecalhoDaSubTela>
 
       {error ? (
         <p role="alert" className="max-w-2xl rounded-md border border-destructive/40 p-4 text-sm text-destructive">
-          {traduzir(ERRO_DE_LEITURA, idioma)}
+          {translate(ERRO_DE_LEITURA, idioma)}
         </p>
       ) : (
         <InterruptorAiDecide ligado={ligado} idioma={idioma} />

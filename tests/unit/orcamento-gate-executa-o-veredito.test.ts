@@ -17,11 +17,11 @@ import {
   LlmBudgetExceededError,
   normalizeError,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { esquecerMemoDosModulos } from "@/lib/instalacao/modulos";
+import { clearModulesMemo } from "@/lib/instalacao/modulos";
 
 
 
-beforeEach(() => esquecerMemoDosModulos());
+beforeEach(() => clearModulesMemo());
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 

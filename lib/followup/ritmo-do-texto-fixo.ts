@@ -3,14 +3,14 @@ import type { SpacingDecision } from "@/lib/agent-engine/pacing/ledger-supabase"
 /** O FREIO ANTI-BAN DO TEXTO FIXO DO FLUXO. */
 
 
-export interface AdiamentoPorRitmo {
+export interface PacingDeferral {
 
   until: Date;
 
   reason: "daily_cap" | "pacing_throttle";
 }
 
-export function adiamentoPorRitmo(decision: SpacingDecision): AdiamentoPorRitmo | null {
+export function pacingDeferral(decision: SpacingDecision): PacingDeferral | null {
   if (decision.liberado) return null;
   return {
     until: decision.liberaEm,

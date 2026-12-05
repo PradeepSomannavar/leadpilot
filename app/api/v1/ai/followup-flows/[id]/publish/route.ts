@@ -10,19 +10,19 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { carregaEtapasCitadas } from "@/lib/followup/etapas-citadas";
-import { carregaModelosCitados } from "@/lib/followup/modelos-citados";
+import { loadReferencedStages } from "@/lib/followup/etapas-citadas";
+import { loadReferencedTemplates } from "@/lib/followup/modelos-citados";
 import { triggerConfigSchema, type FollowupFlowSurface } from "@/lib/followup/api-schemas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import {
-  algumCanalExigeModeloForaDaJanela,
-  proximosDoGrafo,
+  anyChannelRequiresTemplateOutsideWindow,
+  nextGraphNodes,
   validateFlowForPublish,
-  type RoteiroDoPublish,
+  type PublishScript,
 } from "@/lib/followup/validate-publish";
 import { publishFollowupFlowVersion } from "@/lib/followup/publish";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -59,7 +59,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // whoever lacks the door), and only starts with a trigger word or the router — never …
   const surface = (pointer.surface ?? "followup") as FollowupFlowSurface;
   if (surface === "atendimento") {
-    if (!(await moduloLigado(admin, "fluxos_atendimento"))) {
+    if (!(await isModuleEnabled(admin, "fluxos_atendimento"))) {
       return fail("not_found", t("Flow not found."), 404, { requestId });
     }
     const kind = (pointer.trigger_config as { kind?: string } | null)?.kind ?? "manual";
@@ -144,15 +144,15 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const graph = pointer.draft_graph as unknown as FlowGraph;
   // The stage rule stores the `stage_id`, and only the database says whether the stage exists and
   // is active — without this read, a rule that never fires would publish silently.
-  const citedStages = await carregaEtapasCitadas(admin, activeOrg.orgId, graph.nodes);
+  const citedStages = await loadReferencedStages(admin, activeOrg.orgId, graph.nodes);
   if (!citedStages.ok) return fail("internal_error", citedStages.mensagem, 500, { requestId });
   // The engine throws on every send when the step's template doesn't exist in THIS org
   // (flow imported from another account, or deleted template) — follow-up to #3056.
-  const citedTemplates = await carregaModelosCitados(admin, activeOrg.orgId, graph.nodes);
+  const citedTemplates = await loadReferencedTemplates(admin, activeOrg.orgId, graph.nodes);
   if (!citedTemplates.ok) return fail("internal_error", citedTemplates.mensagem, 500, { requestId });
   // Service script: where the OTHER active service scripts chain to — to refuse the
   // publication that would close an A → B → A cycle (review of #1573).
-  let script: RoteiroDoPublish | undefined;
+  let script: PublishScript | undefined;
   if (surface === "atendimento") {
     const { data: activeFlows, error: activeFlowsError } = await admin
       .from("followup_flow_pointers")
@@ -178,7 +178,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       encadeamentos: new Map(
         (activeFlows ?? []).map((r) => [
           r.id as string,
-          { nome: r.name as string, proximos: proximosDoGrafo(graphs.get(r.active_version_id as string)) },
+          { nome: r.name as string, proximos: nextGraphNodes(graphs.get(r.active_version_id as string)) },
         ]),
       ),
     };
@@ -191,7 +191,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .is("archived_at", null);
   if (connectionsError) return fail("internal_error", connectionsError.message, 500, { requestId });
-  const requiresApprovedTemplateOutsideWindow = algumCanalExigeModeloForaDaJanela(
+  const requiresApprovedTemplateOutsideWindow = anyChannelRequiresTemplateOutsideWindow(
     (connections ?? []).map((c) => c.provider as string | null),
   );
   // The trigger only feeds the WARNINGS (`avisosDoGatilho`): no refusal

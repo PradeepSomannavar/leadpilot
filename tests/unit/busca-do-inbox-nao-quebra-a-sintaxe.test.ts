@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { termoSeguroParaOr } from "@/app/api/v1/conversations/_handler";
+import { termSafeForOr } from "@/app/api/v1/conversations/_handler";
 
 
 function analyzes(or: string) {
@@ -20,7 +20,7 @@ function analyzes(or: string) {
 
 
 function orOfHandler(termBruto: string): string {
-  const s = termoSeguroParaOr(termBruto);
+  const s = termSafeForOr(termBruto);
   const fields = [`display_name.ilike.*${s}*`, `name.ilike.*${s}*`].join(",");
   const c = createClient("http://exemplo.local", "chave-de-teste");
   const url = (c.from("contacts").select("id").or(fields) as unknown as { url: URL }).url;
@@ -50,13 +50,13 @@ describe("Inbox search does not break PostgREST syntax", () => {
   });
 
   it("ilike's `%` wildcard remains escaped — it is not part of the or= grammar", () => {
-    expect(termoSeguroParaOr("100% certo")).toContain("\\%");
+    expect(termSafeForOr("100% certo")).toContain("\\%");
   });
 
   it("the term continues FILTERING: it does not become a universal wildcard", () => {
 
 
-    const s = termoSeguroParaOr("Silva, João");
+    const s = termSafeForOr("Silva, João");
     expect(s).toContain("Silva");
     expect(s).toContain("João");
     expect(s.replace(/\*/g, "").trim()).not.toBe("");

@@ -14,7 +14,7 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.test" } }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "" }) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { PERFIS_DO_PAIS, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";
@@ -62,20 +62,20 @@ const BRAND = {
 } as const;
 
 
-const XISTAO: PerfilDoPais = { ...perfilDoPais("PT"), codigo: "XI", nome: "Xistão", lei: null };
+const XISTAO: CountryProfile = { ...countryProfile("PT"), codigo: "XI", nome: "Xistão", lei: null };
 
 beforeEach(() => {
   sent.length = 0;
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-05T12:00:00.000Z"));
-  PERFIS_DO_PAIS.XI = XISTAO;
+  COUNTRY_PROFILES.XI = XISTAO;
 });
 afterEach(() => {
   vi.useRealTimers();
-  delete PERFIS_DO_PAIS.XI;
+  delete COUNTRY_PROFILES.XI;
 });
 
-async function emailTo(perfil: PerfilDoPais, timezoneLocal?: string) {
+async function emailTo(perfil: CountryProfile, timezoneLocal?: string) {
   await sendExportEmail({
     to: "titular@x.test",
     requestId: "3f2a9c10-0000-4000-8000-000000000001",
@@ -187,11 +187,11 @@ function pdfOf(
 
 describe("email to owner", () => {
   it("Brazil: the one before doc 88, byte by byte, plus the data file link (doc 103, A)", async () => {
-    expect(JSON.stringify(await emailTo(perfilDoPais("BR")), null, 2)).toBe(fixture("email.json"));
+    expect(JSON.stringify(await emailTo(countryProfile("BR")), null, 2)).toBe(fixture("email.json"));
   });
 
   it("Portugal: pt-PT, without LGPD, citing GDPR as exercised right", async () => {
-    const { subject, html, text } = await emailTo(perfilDoPais("PT"), "Europe/Lisbon");
+    const { subject, html, text } = await emailTo(countryProfile("PT"), "Europe/Lisbon");
     const everything = `${subject}\n${html}\n${text}`;
     expect(everything).not.toMatch(/LGPD|13\.709/);
     expect(html).toContain('<html lang="pt-PT">');
@@ -206,7 +206,7 @@ describe("email to owner", () => {
   it("Portugal: the term of the link appears in the organization's zone, with the name of the zone", async () => {
 
 
-    const { text } = await emailTo(perfilDoPais("PT"), "Europe/Lisbon");
+    const { text } = await emailTo(countryProfile("PT"), "Europe/Lisbon");
     const row = text.split("\n").find((l) => l.startsWith("A ligação expira em"))!;
     expect(row).toContain("13:00:00");
     expect(row).not.toContain("09:00:00");
@@ -335,7 +335,7 @@ describe("data.json and access PDF", () => {
 
   it("the worker reads the country once and passes the same profile to the collector and email", () => {
     const source = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
-    expect(source.match(/perfilDaOrganizacao\(/g)).toHaveLength(1);
+    expect(source.match(/organizationProfile\(/g)).toHaveLength(1);
     expect(source).toMatch(/pais:\s*perfil\.codigo/);
     expect(source).toMatch(/sendExportEmail\(\{[^}]*\bperfil,/);
   });

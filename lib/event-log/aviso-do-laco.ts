@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 
-export const TITULO_LACO_EVENT_LOG_DEGRADADO =
+export const DEGRADED_EVENT_LOG_LOOP_TITLE =
   "Fast event processing is in degraded mode";
 
 const BODY_LOOP_EVENT_LOG_DEGRADED =
@@ -12,7 +12,7 @@ const BODY_LOOP_EVENT_LOG_DEGRADED =
 type NoticeState = "degradado" | "saudavel";
 
 
-export async function sincronizarAvisoDoLacoDeEventLog(
+export async function syncEventLogLoopNotice(
   admin: SupabaseClient,
   state: NoticeState,
   log: Logger,
@@ -23,7 +23,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
         .eq("kind", "other")
-        .eq("title", TITULO_LACO_EVENT_LOG_DEGRADADO)
+        .eq("title", DEGRADED_EVENT_LOG_LOOP_TITLE)
         .eq("status", "open");
       if (error) throw new Error(`resolve notification: ${error.message}`);
       return;
@@ -41,7 +41,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
       .from("agent_inbox_items")
       .select("organization_id")
       .eq("kind", "other")
-      .eq("title", TITULO_LACO_EVENT_LOG_DEGRADADO)
+      .eq("title", DEGRADED_EVENT_LOG_LOOP_TITLE)
       .eq("status", "open");
     if (errorExisting) throw new Error(`list existing notifications: ${errorExisting.message}`);
 
@@ -58,7 +58,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
         organization_id,
         kind: "other",
         severity: "warn",
-        title: TITULO_LACO_EVENT_LOG_DEGRADADO,
+        title: DEGRADED_EVENT_LOG_LOOP_TITLE,
         body: BODY_LOOP_EVENT_LOG_DEGRADED,
         ref_kind: null,
         ref_id: null,

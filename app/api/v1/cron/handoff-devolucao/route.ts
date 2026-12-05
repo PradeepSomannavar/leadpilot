@@ -9,11 +9,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  lerPrazoDeDevolucaoMinutos,
-  selecionarVencidas,
-  type ConversaEmHandoff,
+  readReturnDeadlineMinutes,
+  selectOverdue,
+  type ConversationInHandoff,
 } from "@/lib/escalacao/devolucao-automatica";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
@@ -43,7 +43,7 @@ async function deadlinesByOrganization(admin: SupabaseClient): Promise<Map<strin
   if (error) throw new Error(`organizations: ${error.message}`);
   const deadlines = new Map<string, number>();
   for (const row of (data ?? []) as Array<{ id: string; settings: unknown }>) {
-    const minutes = lerPrazoDeDevolucaoMinutos(row.settings);
+    const minutes = readReturnDeadlineMinutes(row.settings);
     if (minutes !== null) deadlines.set(row.id, minutes);
   }
   return deadlines;
@@ -117,9 +117,9 @@ export async function devolverHandoffsVencidos(
     .or("bot_silenced_until.eq.infinity,assignee_kind.eq.user,assigned_to_user_id.not.is.null")
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`conversations: ${error.message}`);
-  const conversations = (data ?? []) as ConversaEmHandoff[];
+  const conversations = (data ?? []) as ConversationInHandoff[];
 
-  const overdue = selecionarVencidas(conversations, {
+  const overdue = selectOverdue(conversations, {
     prazoPorOrg: deadlineByOrg,
     sessoesComAgente: await sessionsWithAgent(admin, orgIds),
     agoraMs: now.getTime(),
@@ -128,7 +128,7 @@ export async function devolverHandoffsVencidos(
   let returned = 0;
   let failures = 0;
   for (const { conversa: conversation, minutos: minutes } of overdue) {
-    const r = await devolverAtendimentoAoAgente(
+    const r = await returnCustomerServiceToAgent(
       { supabase: admin, organizationId: conversation.organization_id, actor: CRON_ACTOR, requestId },
       { conversationId: conversation.id, origem: { automatica: { minutos: minutes } } },
     );

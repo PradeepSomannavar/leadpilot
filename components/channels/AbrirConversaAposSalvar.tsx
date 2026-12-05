@@ -9,7 +9,7 @@ import {
 } from "@/components/channels/SeletorDeCanalParaConversa";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { assumirConversaAoAbrir } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
 
 export function AbrirConversaAposSalvar({ alvo: target }: { alvo: AlvoDeConversa }) {
   const t = useT();
@@ -20,7 +20,7 @@ export function AbrirConversaAposSalvar({ alvo: target }: { alvo: AlvoDeConversa
 
   const { iniciarConversa: startConversation, seletor: selector } = useConversaNovaComEscolhaDeCanal({
     aoAbrir: async (conversationId) => {
-      await assumirConversaAoAbrir(conversationId, { userId: user.id, t });
+      await takeOverConversationOnOpen(conversationId, { userId: user.id, t });
       await qc.invalidateQueries({ queryKey: ["conversations"] });
       router.push(`/app/inbox?id=${conversationId}`);
     },

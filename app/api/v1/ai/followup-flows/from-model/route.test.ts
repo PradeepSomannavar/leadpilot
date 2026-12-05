@@ -14,7 +14,7 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 
 import { POST } from "./route";
-import { MODELOS_DE_FOLLOWUP, modeloPorId } from "@/lib/followup/modelos";
+import { FOLLOWUP_TEMPLATES, templateById } from "@/lib/followup/modelos";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
@@ -84,7 +84,7 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
     const res = await POST(req({ model_id: "clinica-consulta-retomada" }));
     expect(res.status).toBe(201);
 
-    const template = modeloPorId("clinica-consulta-retomada")!;
+    const template = templateById("clinica-consulta-retomada")!;
     expect(captured.tabela).toBe("followup_flow_pointers");
     expect(captured.payload).toMatchObject({
       organization_id: ORG,
@@ -173,7 +173,7 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("conflict");
-    expect(body.error.message).toContain(modeloPorId("clinica-consulta-retomada")!.nome);
+    expect(body.error.message).toContain(templateById("clinica-consulta-retomada")!.nome);
   });
 
   it("a nonexistent template is 404", async () => {
@@ -204,7 +204,7 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
   });
 
   it("every template in the catalog installs — none fails the route's own validation", async () => {
-    for (const template of MODELOS_DE_FOLLOWUP) {
+    for (const template of FOLLOWUP_TEMPLATES) {
       const { client } = clientFake({
         etapa: { id: STAGE, name: "Quer agendar", is_archived: false },
       });

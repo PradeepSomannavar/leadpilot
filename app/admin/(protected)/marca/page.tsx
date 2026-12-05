@@ -14,12 +14,12 @@ import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import { installationLayer, environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import {
-  idDoTemaDaPlataforma,
-  temasInstaladosDaPlataforma,
+  platformThemeId,
+  installedPlatformThemes,
 } from "@/lib/extensions/tema-da-plataforma";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 import { FormularioDaMarca } from "./_form";
 
@@ -40,15 +40,15 @@ function readableTimestamp(iso: string | null, language: string): string | null 
 export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
-  const language = normalizarIdioma(user.locale);
+  const language = normalizeLanguage(user.locale);
 
   const [row, customCss, darkCustomCss, installedThemes, selectedTheme] =
     await Promise.all([
       installationBranding(),
       installationCustomCss(),
       installationCustomDarkCss(),
-      temasInstaladosDaPlataforma(),
-      idDoTemaDaPlataforma(),
+      installedPlatformThemes(),
+      platformThemeId(),
     ]);
   // Each field has its OWN scope: the layout applies the same prefix, so the
   // screen reports exactly what is active (or the error for the right field).
@@ -67,9 +67,9 @@ export default async function Page() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Branding", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Branding", language)}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          {traduzir(
+          {translate(
             "The name and color that this system shows everyone who uses this installation.",
             language,
           )}

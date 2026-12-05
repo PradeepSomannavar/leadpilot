@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
-import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
+import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,7 +29,7 @@ export async function assignSignupConversationToCreator(
   if (!signupConversationOwner(actorLocal2, modeLocal)) return false;
 
   try {
-    const { conversation, error } = await assumirConversaComEfeitos(supabase, {
+    const { conversation, error } = await takeOverConversationWithEffects(supabase, {
       organizationId: p.organizationId,
       conversationId: p.conversationId,
       actor: actorLocal2,

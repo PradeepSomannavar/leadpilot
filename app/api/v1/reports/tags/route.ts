@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { STATUS_ENCERRADOS } from "@/lib/inbox/comando-da-conversa";
+import { CLOSED_STATUSES } from "@/lib/inbox/comando-da-conversa";
 import { fusoValido } from "@/lib/reports/atividades";
 import { createClient } from "@/lib/supabase/server";
 
@@ -249,7 +249,7 @@ function aggregate(conversations: RawConversation[], now: number): Map<string, C
   const map = new Map<string, Count>();
   for (const conversation of conversations) {
     const wait = waitMs(conversation, now);
-    const closed = STATUS_ENCERRADOS.has(conversation.status);
+    const closed = CLOSED_STATUSES.has(conversation.status);
     for (const tag of conversation.tags ?? []) {
       if (!tag) continue;
       const count = map.get(tag) ?? zerada();
@@ -275,7 +275,7 @@ function waitMs(conversation: RawConversation, now: number): number | null {
   if (start === null) return null;
   const end = instante(conversation.last_outbound_at);
   if (end !== null && end >= start) return end - start;
-  if (!STATUS_ENCERRADOS.has(conversation.status)) return Math.max(0, now - start);
+  if (!CLOSED_STATUSES.has(conversation.status)) return Math.max(0, now - start);
   const closed = instante(conversation.service_closed_at);
   return closed !== null && closed >= start ? closed - start : null;
 }

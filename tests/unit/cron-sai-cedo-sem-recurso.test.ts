@@ -58,11 +58,11 @@ vi.mock("@/lib/followup/silence-sweep", () => ({
   },
 }));
 vi.mock("@/lib/followup/enviar-texto-fixo", () => ({
-  enviarTextoFixoPendente: async () => {
+  sendPendingFixedText: async () => {
     state.rodada += 1;
   },
 }));
-vi.mock("@/lib/followup/atendimento", () => ({ encerrarRoteirosVencidos: async () => 0 }));
+vi.mock("@/lib/followup/atendimento", () => ({ closeExpiredScripts: async () => 0 }));
 vi.mock("@/lib/channels/aviso-do-agendador", () => ({ synchronizeSchedulerNotice: async () => undefined }));
 vi.mock("@/lib/channels/central-de-pausa", () => ({ synchronizePauseNotice: async () => undefined }));
 

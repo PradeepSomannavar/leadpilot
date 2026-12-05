@@ -10,8 +10,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { translate } from "@/lib/i18n/dicionario";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
   if (targetUserId === authUser.id) {
     return fail("state_conflict", t("You can't revoke your own access."), 409, { requestId });
@@ -111,7 +111,7 @@ export async function POST(
         metadata: { reason: "member_revoked", target_user_id: targetUserId },
       });
 
-      await registrarTrocaDeComando({
+      await recordControlChange({
         supabase,
         organizationId: activeOrg.orgId,
         conversationId: conv.id,

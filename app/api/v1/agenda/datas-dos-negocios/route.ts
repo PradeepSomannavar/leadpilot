@@ -5,9 +5,9 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { layerItems, type DealWithDates } from "@/lib/agenda/datas-dos-negocios";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
-import { LIMITE_DO_INTERVALO } from "@/lib/kanban/calendario-do-funil";
+import { translate } from "@/lib/i18n/dicionario";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";
 import {
   CODIGO_DATA_DE_CALENDARIO_INVALIDA,
   datasDosNegociosQuerySchema,
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const params = req.nextUrl.searchParams;
   const query = datasDosNegociosQuerySchema.safeParse({
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (pipelineError) return fail("internal_error", pipelineError.message, 500, { requestId });
   if (!pipeline) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
 
-  const dateFields = camposDeDataDoNegocio(pipeline.settings);
+  const dateFields = dealDateFields(pipeline.settings);
   const initial = dateFields.find((c) => c.key === field);
   if (!initial) {
     return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
@@ -122,7 +122,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const endColumn = final ? `custom_fields->>${final.key}` : null;
   const inWindow = endColumn
     ? baseQuery
-        .gte(startColumn, daysBefore(de, LIMITE_DO_INTERVALO))
+        .gte(startColumn, daysBefore(de, RANGE_LIMIT))
         .or(`${startColumn}.gte.${de},and(${endColumn}.gte.${de},${endColumn}.lt.${exclusiveEnd})`)
     : baseQuery.gte(startColumn, de);
 

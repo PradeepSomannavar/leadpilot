@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
-import { comandoDaConversa, comandosDaFila } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, queueControls } from "@/lib/inbox/comando-da-conversa";
 
 import { lastLine, sql } from "./gov-helpers";
 
@@ -127,7 +127,7 @@ function commandOfDatabase(idConversation: string): string {
 
 
 function commandOfTs(caseItem: StateOfAgent, fact: { dono: boolean; travado: boolean; grupo: boolean; encerrada: boolean }): string {
-  return comandoDaConversa(
+  return conversationControl(
     {
       status: fact.encerrada ? "closed" : "open",
       assigned_to_user_id: fact.dono ? ids(caseItem).vendedor : null,
@@ -237,7 +237,7 @@ describe("conversation command × agentless organization on air (#4012)", () => 
 
       seed(CASES.find((c) => c.caso === caseItem)!);
       const i = ids(caseItem);
-      const filter = comandosDaFila(automaticOfOrg(caseItem));
+      const filter = queueControls(automaticOfOrg(caseItem));
       const list = filter.map((v) => `'${v}'`).join(",");
       const inQueue = sql(`select c.id from conversations c
                            where c.organization_id = '${i.org}'

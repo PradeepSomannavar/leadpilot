@@ -6,10 +6,10 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
-import { encerraDemanda } from "./encerramento";
+import { closeRequest } from "./encerramento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "22222222-2222-4222-8222-222222222222";
@@ -170,7 +170,7 @@ describe("encerraDemanda", () => {
     const db = makeDb();
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "lost", motivo: "  " }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "lost", motivo: "  " }),
     ).rejects.toMatchObject({ code: "validation_failed", status: 422 });
     expect(db.updates).toEqual([]);
     expect(db.rpcs).toEqual([]);
@@ -183,7 +183,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
     ).rejects.toMatchObject({ code: "pipeline_no_won_stage", status: 422 });
     expect(db.updates).toEqual([]);
   });
@@ -199,7 +199,7 @@ describe("encerraDemanda", () => {
       ],
     });
 
-    await encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
+    await closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
 
     expect(db.updates[0]).toMatchObject({ stage_id: WON_STAGE });
   });
@@ -216,7 +216,7 @@ describe("encerraDemanda", () => {
       stages: baseStages(),
     });
 
-    const result = await encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
+    const result = await closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
 
     expect(result.lead).toMatchObject({ status: "won", stage_id: WON_STAGE, position_in_stage: 1000 });
     expect(db.updates[0]).toMatchObject({ stage_id: WON_STAGE, position_in_stage: 1000 });
@@ -230,7 +230,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
     ).rejects.toMatchObject({ code: "not_found", status: 404 });
     expect(db.updates).toEqual([]);
   });
@@ -239,7 +239,7 @@ describe("encerraDemanda", () => {
     const lead = baseLead({ status: "won", stage_id: WON_STAGE, closed_at: "2026-08-19T00:00:00.000Z" });
     const db = makeDb({ leads: [lead], stages: baseStages() });
 
-    const result = await encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
+    const result = await closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
 
     expect(result).toMatchObject({ jaEstava: true, lead });
     expect(db.updates).toEqual([]);
@@ -260,7 +260,7 @@ describe("encerraDemanda", () => {
       return b;
     };
 
-    await encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
+    await closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
 
     expect(filtersOfUpdate.map(([c]) => c).sort()).toEqual(["id", "organization_id"]);
   });
@@ -269,7 +269,7 @@ describe("encerraDemanda", () => {
     const db = makeDb({ leads: [baseLead({ status: "lost", stage_id: LOST_STAGE })], stages: baseStages() });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won", travaOtimista: true }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won", travaOtimista: true }),
     ).rejects.toMatchObject({ code: "state_conflict", status: 409 });
     expect(db.updates).toEqual([]);
   });
@@ -285,7 +285,7 @@ describe("encerraDemanda", () => {
     };
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won", travaOtimista: true }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won", travaOtimista: true }),
     ).rejects.toMatchObject({ code: "state_conflict", status: 409 });
     expect(db.tables.crm_leads?.[0]).toMatchObject({ stage_id: LOST_STAGE, status: "lost" });
   });
@@ -298,7 +298,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, {
+      closeRequest(db.client as never, ctx, {
         leadId: LEAD,
         desfecho: "lost",
         motivo: "Lead optou em outra solução",
@@ -333,7 +333,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, {
+      closeRequest(db.client as never, ctx, {
         leadId: LEAD,
         desfecho: "lost",
         motivo: "price",
@@ -353,7 +353,7 @@ describe("encerraDemanda", () => {
       pipelines: PIPELINE_DEMANDING,
     });
 
-    const result = await encerraDemanda(db.client as never, ctx, {
+    const result = await closeRequest(db.client as never, ctx, {
       leadId: LEAD,
       desfecho: "lost",
       motivo: "price",
@@ -370,7 +370,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "won" }),
     ).rejects.toMatchObject({
       code: "required_fields_missing",
       status: 422,
@@ -386,7 +386,7 @@ describe("encerraDemanda", () => {
       pipelines: PIPELINE_DEMANDING,
     });
 
-    const result = await encerraDemanda(db.client as never, ctx, {
+    const result = await closeRequest(db.client as never, ctx, {
       leadId: LEAD,
       desfecho: "won",
       motivo: "Renovação",
@@ -404,7 +404,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, {
+      closeRequest(db.client as never, ctx, {
         leadId: LEAD,
         desfecho: "won",
         motivo: "Mentira comercial",
@@ -420,7 +420,7 @@ describe("encerraDemanda", () => {
       pipelines: [{ id: PIPELINE, organization_id: ORG, settings: {} }],
     });
 
-    const result = await encerraDemanda(db.client as never, ctx, {
+    const result = await closeRequest(db.client as never, ctx, {
       leadId: LEAD,
       desfecho: "won",
     });
@@ -436,7 +436,7 @@ describe("encerraDemanda", () => {
     });
 
     await expect(
-      encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "lost", motivo: "price" }),
+      closeRequest(db.client as never, ctx, { leadId: LEAD, desfecho: "lost", motivo: "price" }),
     ).rejects.toMatchObject({ code: "internal_error", status: 500 });
   });
 });

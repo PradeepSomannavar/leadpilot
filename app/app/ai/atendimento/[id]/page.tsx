@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { carregarFluxoParaEdicao } from "@/lib/followup/editar";
+import { loadFlowForEdit } from "@/lib/followup/editar";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +27,7 @@ export default async function AtendimentoFlowBuilderPage({
   }
 
   const supabase = await createClient();
-  const flow = await carregarFluxoParaEdicao(supabase, { orgId: activeOrg.orgId, id });
+  const flow = await loadFlowForEdit(supabase, { orgId: activeOrg.orgId, id });
   // A follow-up flow does not open here (nor does a script open in the follow-up editor).
   if (!flow || flow.surface !== "atendimento") notFound();
 

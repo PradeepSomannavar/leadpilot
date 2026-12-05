@@ -1,7 +1,7 @@
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
@@ -367,7 +367,7 @@ async function saveCentralNotification(
   e: { organizationId: string; conversationId: string; idioma: Idioma },
   warning: { kind: InboxKind; titulo: string; corpo: string },
 ): Promise<void> {
-  const text = { title: traduzir(warning.titulo, e.idioma), body: traduzir(warning.corpo, e.idioma) };
+  const text = { title: translate(warning.titulo, e.idioma), body: translate(warning.corpo, e.idioma) };
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: e.organizationId,

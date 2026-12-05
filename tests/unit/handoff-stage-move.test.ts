@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { moverLeadParaEtapaDeHandoff, SLUG_ETAPA_HANDOFF } from "@/lib/leads/handoff-stage-move";
+import { moveLeadToHandoffStage, HANDOFF_STAGE_SLUG } from "@/lib/leads/handoff-stage-move";
 
 vi.mock("@/lib/leads/activity-emitter", async (orig) => ({
   ...(await orig<typeof import("@/lib/leads/activity-emitter")>()),
@@ -107,7 +107,7 @@ function fakeAdmin(c: Scenario, rpcs: CallRpc[] = []) {
 }
 
 const move = (c: Scenario) =>
-  moverLeadParaEtapaDeHandoff(fakeAdmin(c), {
+  moveLeadToHandoffStage(fakeAdmin(c), {
     organizationId: ORG,
     leadId: LEAD.id,
     reason: "requested_human",
@@ -115,7 +115,7 @@ const move = (c: Scenario) =>
 
 async function moveObserving(c: Scenario) {
   const rpcs: CallRpc[] = [];
-  const r = await moverLeadParaEtapaDeHandoff(fakeAdmin(c, rpcs), {
+  const r = await moveLeadToHandoffStage(fakeAdmin(c, rpcs), {
     organizationId: ORG,
     leadId: LEAD.id,
     reason: "requested_human",
@@ -187,7 +187,7 @@ describe("moverLeadParaEtapaDeHandoff", () => {
   });
 
   it("SLUG_ETAPA_HANDOFF is the stable slug that the Providers/Pipelines screen should use", () => {
-    expect(SLUG_ETAPA_HANDOFF).toBe("chamar-humano");
+    expect(HANDOFF_STAGE_SLUG).toBe("chamar-humano");
   });
 });
 
@@ -214,7 +214,7 @@ it("Derived handoff maintains continuation of channel A without observing/initia
   };
   expect(
     (
-      await moverLeadParaEtapaDeHandoff(admin, {
+      await moveLeadToHandoffStage(admin, {
         organizationId: ORG,
         leadId: LEAD.id,
         reason: "requested_human",

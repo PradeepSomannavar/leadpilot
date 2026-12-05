@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
-import { montaPayloadDoClone } from "@/lib/leads/clonar-para-funil";
+import { buildClonePayload } from "@/lib/leads/clonar-para-funil";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
-  ancoraCtwaDaMensagem,
-  ocultarProvaMetaNaResposta,
-  removerProvaMetaLeadSubmitted,
+  messageCtwaAnchor,
+  hideMetaProofInResponse,
+  removeMetaLeadSubmittedProof,
 } from "@/lib/leads/prova-meta-lead-submitted";
 
 const click = "ctwa-atual";
@@ -17,7 +17,7 @@ const proof = { platform: "meta_ads", source_type: "ad", ctwa_clid: click };
 describe("Feature The gateway to the official main", () => {
   it("anchors only the explicit ctwa_clid of the current inbound referral", () => {
     expect(
-      ancoraCtwaDaMensagem(
+      messageCtwaAnchor(
         extractMetaAttribution({
           source_type: "ad",
           source_id: "anuncio-1",
@@ -26,7 +26,7 @@ describe("Feature The gateway to the official main", () => {
       ),
     ).toEqual({ meta_ctwa_message_v1: proof });
     expect(
-      ancoraCtwaDaMensagem(
+      messageCtwaAnchor(
         extractMetaAttribution({
           source_type: "ad",
           source_id: "anuncio-1",
@@ -34,7 +34,7 @@ describe("Feature The gateway to the official main", () => {
       ),
     ).toEqual({});
     expect(
-      ancoraCtwaDaMensagem(
+      messageCtwaAnchor(
         extractMetaAttribution({
           source_type: "post",
           ctwa_clid: click,
@@ -48,7 +48,7 @@ describe("Feature The gateway to the official main", () => {
       extendedTextMessage: { contextInfo: { externalAdReply: ad } },
     });
     expect(
-      ancoraCtwaDaMensagem(
+      messageCtwaAnchor(
         extrairAtribuicaoWaha(
           message({
             sourceType: "ad",
@@ -59,7 +59,7 @@ describe("Feature The gateway to the official main", () => {
       ),
     ).toEqual({ meta_ctwa_message_v1: proof });
     expect(
-      ancoraCtwaDaMensagem(
+      messageCtwaAnchor(
         extrairAtribuicaoWaha(
           message({
             sourceType: "ad",
@@ -71,7 +71,7 @@ describe("Feature The gateway to the official main", () => {
   });
 
   it("the clone used by the router and automation maintains common origin and removes proof", () => {
-    const payload = montaPayloadDoClone(
+    const payload = buildClonePayload(
       {
         id: "11111111-1111-4111-8111-111111111111",
         pipeline_id: "22222222-2222-4222-8222-222222222222",
@@ -99,7 +99,7 @@ describe("Feature The gateway to the official main", () => {
 
   it("generic inputs only lose the reserved key", () => {
     expect(
-      removerProvaMetaLeadSubmitted({ campanha: "ads", meta_capi_lead_birth_v1: proof }),
+      removeMetaLeadSubmittedProof({ campanha: "ads", meta_capi_lead_birth_v1: proof }),
     ).toEqual({ campanha: "ads" });
   });
 
@@ -108,7 +108,7 @@ describe("Feature The gateway to the official main", () => {
       id: "11111111-1111-4111-8111-111111111111",
       source_metadata: { campanha: "ads", meta_capi_lead_birth_v1: proof },
     };
-    expect(ocultarProvaMetaNaResposta(lead).source_metadata).toEqual({ campanha: "ads" });
+    expect(hideMetaProofInResponse(lead).source_metadata).toEqual({ campanha: "ads" });
     expect(lead.source_metadata).toHaveProperty("meta_capi_lead_birth_v1");
   });
 

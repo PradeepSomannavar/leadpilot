@@ -6,8 +6,8 @@ import { z } from "zod";
 
 import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { audit } from "@/lib/audit";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/erros/para-operador";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,7 +59,7 @@ async function save(
   // #3747: same rule as `updateGoogleOAuth` — the screen gets an operator-facing
   // message and the raw text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[meta.app] failed to save the installation app",
     });
   }
@@ -79,7 +79,7 @@ async function save(
     // natural key would make the audit INSERT fail with 22P02.
     resourceId: null,
     requestId: responseHeaders.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(responseHeaders) ?? undefined,
+    ip: clientIpFromHeaders(responseHeaders) ?? undefined,
     userAgent: responseHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
       // WHAT changed, never the value — including the freshly generated verify token.

@@ -2,18 +2,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { camposAlterados } from "@/lib/leads/campos-alterados";
+import { changedFields } from "@/lib/leads/campos-alterados";
 import {
-  camposDoFunil,
-  camposPorEscopo,
-  type EscopoDoCampo,
+  pipelineFields,
+  fieldsByScope,
+  type FieldScope,
 } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export interface DefComPadrao {
+export interface DefinitionWithPattern {
   key: string;
   label?: string;
   type?: string;
@@ -24,12 +24,12 @@ export interface DefComPadrao {
 
 export type MotivoDoPadrao = "fora_do_padrao" | "padrao_invalido";
 
-export type VereditoDoPadrao = { ok: true } | { ok: false; motivo: MotivoDoPadrao };
+export type PatternVerdict = { ok: true } | { ok: false; motivo: MotivoDoPadrao };
 
 
-export const MENSAGEM_DE_FORA_DO_PADRAO = "Value does not match the expected format for this field.";
+export const PATTERN_MISMATCH_MESSAGE = "Value does not match the expected format for this field.";
 
-export const MENSAGEM_DE_PADRAO_INVALIDO =
+export const INVALID_PATTERN_MESSAGE =
   "Invalid pattern configured for this field: saving is blocked until it is fixed.";
 
 
@@ -40,16 +40,16 @@ function textToValidate(value: unknown): string | null {
 }
 
 
-export type TestaPadrao = (re: RegExp, text: string) => boolean | null;
+export type TestPattern = (re: RegExp, text: string) => boolean | null;
 
-const checkDirect: TestaPadrao = (re, text) => re.test(text);
+const checkDirect: TestPattern = (re, text) => re.test(text);
 
 
-export function validaPadraoDoCampo(
-  def: DefComPadrao,
+export function validateFieldPattern(
+  def: DefinitionWithPattern,
   value: unknown,
-  check: TestaPadrao = checkDirect,
-): VereditoDoPadrao {
+  check: TestPattern = checkDirect,
+): PatternVerdict {
   const raw = def.padrao;
 
   if (raw === undefined || raw === null) return { ok: true };
@@ -83,13 +83,13 @@ export interface RecusaDePadrao {
 }
 
 
-export function recusasDePadrao(
-  defs: readonly DefComPadrao[],
+export function patternRejections(
+  defs: readonly DefinitionWithPattern[],
   values: Record<string, unknown> | undefined | null,
-  check: TestaPadrao = checkDirect,
+  check: TestPattern = checkDirect,
 ): RecusaDePadrao[] {
   if (!values || defs.length === 0) return [];
-  const byKey = new Map<string, DefComPadrao[]>();
+  const byKey = new Map<string, DefinitionWithPattern[]>();
   for (const def of defs) {
     const list = byKey.get(def.key);
     if (list) list.push(def);
@@ -100,7 +100,7 @@ export function recusasDePadrao(
     const candidates = byKey.get(key);
     if (!candidates) continue;
     for (const def of candidates) {
-      const verdict = validaPadraoDoCampo(def, value, check);
+      const verdict = validateFieldPattern(def, value, check);
       if (verdict.ok) continue;
       rejections.push({
         campo: key,
@@ -115,31 +115,31 @@ export function recusasDePadrao(
 }
 
 
-export type TraduzMensagem = (text: string) => string;
+export type TranslateMessage = (text: string) => string;
 
-const withoutTranslation: TraduzMensagem = (text) => text;
+const withoutTranslation: TranslateMessage = (text) => text;
 
 
-export function mensagemDaRecusa(
+export function rejectionMessage(
   rejection: RecusaDePadrao,
-  translate: TraduzMensagem = withoutTranslation,
+  translate: TranslateMessage = withoutTranslation,
 ): string {
   const raw =
     rejection.motivo === "padrao_invalido"
-      ? MENSAGEM_DE_PADRAO_INVALIDO
-      : (rejection.mensagemPadrao ?? MENSAGEM_DE_FORA_DO_PADRAO);
+      ? INVALID_PATTERN_MESSAGE
+      : (rejection.mensagemPadrao ?? PATTERN_MISMATCH_MESSAGE);
   return translate(raw);
 }
 
 
-export function mensagemDoCampo(
-  def: DefComPadrao,
+export function fieldMessage(
+  def: DefinitionWithPattern,
   value: unknown,
-  translate: TraduzMensagem = withoutTranslation,
+  translate: TranslateMessage = withoutTranslation,
 ): string | null {
-  const verdict = validaPadraoDoCampo(def, value);
+  const verdict = validateFieldPattern(def, value);
   if (verdict.ok) return null;
-  return mensagemDaRecusa(
+  return rejectionMessage(
     {
       campo: def.key,
       rotulo: def.label ?? def.key,
@@ -151,7 +151,7 @@ export function mensagemDoCampo(
 }
 
 
-export function camposQueMudaram(
+export function fieldsThatChanged(
   sentItems: Record<string, unknown> | undefined | null,
   stored: unknown,
 ): Record<string, unknown> {
@@ -160,7 +160,7 @@ export function camposQueMudaram(
     stored && typeof stored === "object" && !Array.isArray(stored)
       ? (stored as Record<string, unknown>)
       : {};
-  const changed = new Set(camposAlterados(sentItems, previous));
+  const changed = new Set(changedFields(sentItems, previous));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(sentItems)) {
     if (changed.has(key)) out[key] = value;
@@ -169,20 +169,20 @@ export function camposQueMudaram(
 }
 
 
-export function defsDoPadraoDoFunil(
+export function pipelinePatternDefs(
   settings: unknown,
-  scope: EscopoDoCampo = "negocio",
+  scope: FieldScope = "negocio",
 ): CustomFieldDef[] {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return [];
-  return camposPorEscopo(camposDoFunil(settings as Record<string, unknown>), scope);
+  return fieldsByScope(pipelineFields(settings as Record<string, unknown>), scope);
 }
 
 
 export async function defsDoPadraoDaOrg(
   supabase: SupabaseClient,
   organizationId: string,
-  scope: EscopoDoCampo = "negocio",
-): Promise<DefComPadrao[]> {
+  scope: FieldScope = "negocio",
+): Promise<DefinitionWithPattern[]> {
   try {
     const { data, error } = await supabase
       .from("crm_pipelines")
@@ -191,7 +191,7 @@ export async function defsDoPadraoDaOrg(
       .order("created_at", { ascending: true });
     if (error || !Array.isArray(data)) return [];
     return (data as Array<{ settings?: unknown }>).flatMap((row) =>
-      defsDoPadraoDoFunil(row?.settings, scope),
+      pipelinePatternDefs(row?.settings, scope),
     );
   } catch {
     return [];
@@ -199,7 +199,7 @@ export async function defsDoPadraoDaOrg(
 }
 
 
-export function erroDePadrao(
+export function patternError(
   rejections: readonly RecusaDePadrao[],
   requestId: string,
   language: Idioma = "en",
@@ -209,8 +209,8 @@ export function erroDePadrao(
     first?.motivo === "padrao_invalido"
       ? "custom_field_pattern_invalid"
       : "custom_field_pattern_mismatch";
-  const message = traduzir(
-    first ? mensagemDaRecusa(first) : MENSAGEM_DE_FORA_DO_PADRAO,
+  const message = translate(
+    first ? rejectionMessage(first) : PATTERN_MISMATCH_MESSAGE,
     language,
   );
   return new ApiError(

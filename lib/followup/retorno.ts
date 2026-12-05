@@ -1,10 +1,10 @@
 
 import { computeInitialRunAt } from "@/lib/agent-engine/cron/schedule";
 
-import type { JanelaDeRetorno } from "./janela";
+import type { ReturnWindow } from "./janela";
 
 
-export type SituacaoDoRetorno = "agendado" | "disparado" | "nao_disparado" | "cancelado";
+export type CallbackStatus = "agendado" | "disparado" | "nao_disparado" | "cancelado";
 
 
 export interface PayloadDoRetorno {
@@ -27,7 +27,7 @@ export interface RetornoAgendado {
   quando: string;
 
   prometidoPara: string | null;
-  situacao: SituacaoDoRetorno;
+  situacao: CallbackStatus;
   motivo: string;
   promessa: string | null;
   canceladoEm: string | null;
@@ -57,23 +57,23 @@ export interface RetornoDb {
 
 // A regra, pura
 
-export type RecusaDeAgendamento =
+export type SchedulingRejection =
   | "instante_invalido"
   | "instante_no_passado"
   | "instante_fora_da_janela"
   | "ja_existe_retorno";
 
-export interface InstanteAceito {
+export interface AcceptedInstant {
   ok: true;
   quando: Date;
 }
-export interface InstanteRecusado {
+export interface RejectedInstant {
   ok: false;
-  codigo: Exclude<RecusaDeAgendamento, "ja_existe_retorno">;
+  codigo: Exclude<SchedulingRejection, "ja_existe_retorno">;
 }
 
 /** Duração em português — só ordem de grandeza, nunca PII. */
-export function duracaoLegivel(ms: number): string {
+export function readableDuration(ms: number): string {
   const minutos = Math.round(ms / 60_000);
   if (minutos < 60) return `${minutos} min`;
   const hours = Math.round(ms / 3_600_000);
@@ -82,11 +82,11 @@ export function duracaoLegivel(ms: number): string {
 }
 
 
-export function validaInstanteDoRetorno(
+export function validateCallbackInstant(
   promisedIso: string,
   now: Date,
-  window: JanelaDeRetorno,
-): InstanteAceito | InstanteRecusado {
+  window: ReturnWindow,
+): AcceptedInstant | RejectedInstant {
   const ms = Date.parse(promisedIso);
   if (Number.isNaN(ms)) return { ok: false, codigo: "instante_invalido" };
 
@@ -111,25 +111,25 @@ export interface AgendaRetornoInput {
   source?: string;
 }
 
-export type ResultadoDoAgendamento =
+export type SchedulingResult =
   | { ok: true; retorno: RetornoAgendado }
   | {
       ok: false;
-      codigo: RecusaDeAgendamento;
+      codigo: SchedulingRejection;
 
       existente?: RetornoAgendado;
 
-      janela: JanelaDeRetorno;
+      janela: ReturnWindow;
     };
 
 
 export async function agendaRetorno(
   db: RetornoDb,
-  cfg: { agora: Date; janela: JanelaDeRetorno },
+  cfg: { agora: Date; janela: ReturnWindow },
   ids: { orgId: string; contactId: string },
   input: AgendaRetornoInput,
-): Promise<ResultadoDoAgendamento> {
-  const instant = validaInstanteDoRetorno(input.prometidoPara, cfg.agora, cfg.janela);
+): Promise<SchedulingResult> {
+  const instant = validateCallbackInstant(input.prometidoPara, cfg.agora, cfg.janela);
   if (!instant.ok) return { ok: false, codigo: instant.codigo, janela: cfg.janela };
 
   const live = await db.buscaRetornoVivo(ids.orgId, ids.contactId);
@@ -163,17 +163,17 @@ export async function agendaRetorno(
 
 export type RecusaDeCancelamento = "nao_encontrado" | "ja_encerrado";
 
-export type ResultadoDoCancelamento =
+export type CancellationResult =
   | { ok: true; retorno: RetornoAgendado }
   | { ok: false; codigo: RecusaDeCancelamento; existente?: RetornoAgendado };
 
 
-export async function cancelaRetorno(
+export async function cancelCallback(
   db: RetornoDb,
   cfg: { agora: Date },
   ids: { orgId: string; retornoId: string },
   input: { motivo: string },
-): Promise<ResultadoDoCancelamento> {
+): Promise<CancellationResult> {
   const current = await db.buscaPorId(ids.orgId, ids.retornoId);
   if (!current) return { ok: false, codigo: "nao_encontrado" };
   if (current.situacao !== "agendado") {
@@ -200,35 +200,35 @@ export async function cancelaRetorno(
 }
 
 
-export const LIMITE_PADRAO_DA_LISTA = 20;
+export const DEFAULT_LIST_LIMIT = 20;
 
-export async function listaRetornos(
+export async function listCallbacks(
   db: RetornoDb,
   ids: { orgId: string; contactId: string },
   opts: { limite?: number } = {},
 ): Promise<RetornoAgendado[]> {
-  const limitLocal = Math.min(Math.max(opts.limite ?? LIMITE_PADRAO_DA_LISTA, 1), 100);
+  const limitLocal = Math.min(Math.max(opts.limite ?? DEFAULT_LIST_LIMIT, 1), 100);
   return db.lista(ids.orgId, ids.contactId, limitLocal);
 }
 
 
-export function situacaoDoRetorno(row: {
+export function callbackStatus(row: {
   enabled: boolean;
   cancelled_at: string | null;
   last_error?: string | null;
-}): SituacaoDoRetorno {
+}): CallbackStatus {
   if (row.cancelled_at !== null) return "cancelado";
   if (row.enabled) return "agendado";
   return row.last_error === "org_nao_operante" ? "nao_disparado" : "disparado";
 }
 
 
-export function statusDaPromessaNaFila(row: {
+export function queuedPromiseStatus(row: {
   enabled: boolean;
   cancelled_at: string | null;
   last_error: string | null;
 }): "agendada" | "concluída" | "cancelada" | "não disparada" {
-  const situation = situacaoDoRetorno(row);
+  const situation = callbackStatus(row);
   if (situation === "cancelado") return "cancelada";
   if (situation === "agendado") return "agendada";
   return situation === "nao_disparado" ? "não disparada" : "concluída";

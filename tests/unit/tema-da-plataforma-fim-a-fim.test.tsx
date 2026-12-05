@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TemaDeExtensao } from "@/lib/extensions/tema";
+import type { ExtensionTheme } from "@/lib/extensions/tema";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
@@ -11,13 +11,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: mocks.valorDaInstalacao,
-  gravarPelaTela: vi.fn(),
-  voltarAoAmbiente: vi.fn(),
+  installationValue: mocks.valorDaInstalacao,
+  saveFromScreen: vi.fn(),
+  revertToEnvironment: vi.fn(),
 }));
 
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
-import { invalidarTemaDaPlataforma } from "@/lib/extensions/tema-da-plataforma";
+import { invalidatePlatformTheme } from "@/lib/extensions/tema-da-plataforma";
 
 const INSTALLATION = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -42,7 +42,7 @@ const INSTALLATION = {
             "--color-accent": "var(--color-accent-400)",
             "--color-accent-400": "#8fa8be",
           },
-        } satisfies TemaDeExtensao,
+        } satisfies ExtensionTheme,
       },
     },
   },
@@ -78,7 +78,7 @@ describe("platform theme — from recording to document `<style>`", () => {
     vi.clearAllMocks();
 
 
-    invalidarTemaDaPlataforma();
+    invalidatePlatformTheme();
     mocks.valorDaInstalacao.mockResolvedValue({ valor: null, fonte: "env" });
     mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
   });

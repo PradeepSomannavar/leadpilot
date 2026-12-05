@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "@/lib/followup/engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "@/lib/followup/engine";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 
 const NOW = new Date("2026-10-08T17:03:00.000Z");
@@ -98,7 +98,7 @@ describe("sticky follow-up text (#2528)", () => {
         payloads.push(job.payload as unknown as Record<string, unknown>);
       },
     };
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
     expect(payloads).toHaveLength(1);
     return payloads[0]!;
   }

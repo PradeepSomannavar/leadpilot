@@ -61,7 +61,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: async () => false }));
 vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: async () => [] }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: async () => [] }));
 vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => null }));
 vi.mock("@/lib/branding/saida", () => ({

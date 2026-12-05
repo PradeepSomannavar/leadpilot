@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
-import { atualizarEtapa, corpo } from "@/lib/leads/stage-operations";
-import { tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
+import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { updateStage, body } from "@/lib/leads/stage-operations";
+import { stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -76,13 +76,13 @@ beforeEach(() => {
 
 describe("warning in the Central when entering a marked stage", () => {
   it("listen to the change of stage", () => {
-    expect(avisoDeEtapaHandler.events).toContain("lead.stage_changed");
+    expect(stageNoticeHandler.events).toContain("lead.stage_changed");
   });
 
   it("marked step: opens a notice that points to the business, in the organization's language", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true }) as never);
 
-    const r = await avisoDeEtapaHandler.handle(event({ from_stage_id: "outra", to_stage_id: STAGE }));
+    const r = await stageNoticeHandler.handle(event({ from_stage_id: "outra", to_stage_id: STAGE }));
 
     expect(r.status).toBe("ok");
     expect(inserted).toHaveLength(1);
@@ -99,7 +99,7 @@ describe("warning in the Central when entering a marked stage", () => {
 
   it("the step is read WITH the event organization filter (the client ignores RLS)", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true }) as never);
-    await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE }));
+    await stageNoticeHandler.handle(event({ to_stage_id: STAGE }));
     expect(filters).toContainEqual(["crm_stages", "organization_id", ORG]);
     expect(filters).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
   });
@@ -107,7 +107,7 @@ describe("warning in the Central when entering a marked stage", () => {
   it("the text does not carry anything from the customer — just the step", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true, locale: "pt-BR" }) as never);
 
-    await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE, lead_title: "Maria Souza +5511999990000" }));
+    await stageNoticeHandler.handle(event({ to_stage_id: STAGE, lead_title: "Maria Souza +5511999990000" }));
 
     const text = JSON.stringify(inserted[0]);
     expect(text).not.toContain("Maria");
@@ -117,32 +117,32 @@ describe("warning in the Central when entering a marked stage", () => {
 
   it("stage without the mark does not warn", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: false }) as never);
-    const r = await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE }));
+    const r = await stageNoticeHandler.handle(event({ to_stage_id: STAGE }));
     expect(r.status).toBe("skipped");
     expect(inserted).toHaveLength(0);
   });
 
   it("notice already open for the same business and stage does not stack", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true, jaAberto: true }) as never);
-    const r = await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE }));
+    const r = await stageNoticeHandler.handle(event({ to_stage_id: STAGE }));
     expect(r.detail).toBe("aviso_ja_aberto");
     expect(inserted).toHaveLength(0);
   });
 
   it("no target step, or moving to the same step, does nothing", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true }) as never);
-    expect((await avisoDeEtapaHandler.handle(event({}))).status).toBe("skipped");
-    expect((await avisoDeEtapaHandler.handle(event({ from_stage_id: STAGE, to_stage_id: STAGE }))).status).toBe("skipped");
+    expect((await stageNoticeHandler.handle(event({}))).status).toBe("skipped");
+    expect((await stageNoticeHandler.handle(event({ from_stage_id: STAGE, to_stage_id: STAGE }))).status).toBe("skipped");
     expect(inserted).toHaveLength(0);
   });
 
   it("bank failure is `error` (drain attempt account), never `retry` benign", async () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true, erroNaEtapa: true }) as never);
-    const reading = await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE }));
+    const reading = await stageNoticeHandler.handle(event({ to_stage_id: STAGE }));
     expect(reading.status).toBe("error");
 
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true, erroNoInsert: true }) as never);
-    const recording = await avisoDeEtapaHandler.handle(event({ to_stage_id: STAGE }));
+    const recording = await stageNoticeHandler.handle(event({ to_stage_id: STAGE }));
     expect(recording.status).toBe("error");
     expect(recording.detail).toContain("notification didn't reach the Hub:");
   });
@@ -152,7 +152,7 @@ describe("the title of the notice", () => {
   it("exists in every language served and carries the step name in angle quotes", () => {
     expect(IDIOMAS.length).toBeGreaterThan(0);
     for (const idioma of IDIOMAS) {
-      const titulo = tituloDoAvisoDeEtapa("Pedido confirmado", idioma);
+      const titulo = stageNoticeTitle("Pedido confirmado", idioma);
       expect(titulo.endsWith(" «Pedido confirmado»")).toBe(true);
       expect(titulo.length).toBeGreaterThan(" «Pedido confirmado»".length);
     }
@@ -188,7 +188,7 @@ describe("the step key is written to and read by the step rule", () => {
 
   it("PATCH with `avisar_na_central` records the column — and only it, with the authorship", async () => {
     const updates: Record<string, unknown>[] = [];
-    await atualizarEtapa(
+    await updateStage(
       {
         supabase: supabaseOfSession([stage()], updates) as never,
         organizationId: ORG,
@@ -203,7 +203,7 @@ describe("the step key is written to and read by the step rule", () => {
   });
 
   it("the step exits to the screen with the key; step before the column is turned off", () => {
-    expect(corpo([stage({ avisar_na_central: true }) as never]).etapas[0]!.avisar_na_central).toBe(true);
-    expect(corpo([stage() as never]).etapas[0]!.avisar_na_central).toBe(false);
+    expect(body([stage({ avisar_na_central: true }) as never]).etapas[0]!.avisar_na_central).toBe(true);
+    expect(body([stage() as never]).etapas[0]!.avisar_na_central).toBe(false);
   });
 });

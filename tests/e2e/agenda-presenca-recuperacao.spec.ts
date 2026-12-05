@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { esperarARevelacaoNasCargas, test, expect, type Page, type TestInfo } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
-import { enviarTextoFixoPendente } from "../../lib/followup/enviar-texto-fixo";
+import { sendPendingFixedText } from "../../lib/followup/enviar-texto-fixo";
 const credentials = credenciaisSupabaseDeTeste();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
@@ -756,7 +756,7 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
         },
       },
     });
-    expect(await enviarTextoFixoPendente(callbackUnavailable, [p.contact])).toBe(1);
+    expect(await sendPendingFixedText(callbackUnavailable, [p.contact])).toBe(1);
     expect(callbackFailure).toBe(false);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(1);
     expect(
@@ -852,7 +852,7 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
       "update job_queue set status='pending',locked_by=null,locked_at=null,run_after=now() where id=$1",
       [reverse.job],
     );
-    expect(await enviarTextoFixoPendente(db, [p.contact])).toBe(1);
+    expect(await sendPendingFixedText(db, [p.contact])).toBe(1);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(2);
     expect(
       (
@@ -909,7 +909,7 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
         },
       },
     });
-    expect(await enviarTextoFixoPendente(racing, [p.contact])).toBe(0);
+    expect(await sendPendingFixedText(racing, [p.contact])).toBe(0);
     expect(armed).toBe(false);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(2);
     const now = new Date();

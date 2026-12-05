@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
 
@@ -80,7 +80,7 @@ const ACTION_NAME: Record<string, string> = {
 
 async function organizationLanguage(admin: SupabaseClient, organizationId: string): Promise<Idioma> {
   const { data } = await admin.from("organizations").select("locale").eq("id", organizationId).maybeSingle();
-  return normalizarIdioma((data as { locale?: string | null } | null)?.locale);
+  return normalizeLanguage((data as { locale?: string | null } | null)?.locale);
 }
 
 
@@ -89,13 +89,13 @@ export async function notifyPausedActions(
   entry: { organizationId: string; ruleName: string; runId: string; tipos: readonly string[] },
 ): Promise<void> {
   const language = await organizationLanguage(admin, entry.organizationId);
-  const names = [...new Set(entry.tipos.map((t) => (ACTION_NAME[t] ? traduzir(ACTION_NAME[t], language) : t)))].join(", ");
+  const names = [...new Set(entry.tipos.map((t) => (ACTION_NAME[t] ? translate(ACTION_NAME[t], language) : t)))].join(", ");
   const { error } = await admin.from("agent_inbox_items").insert({
     organization_id: entry.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Automation waiting for approval to talk to the customer", language),
-    body: traduzir(
+    title: translate("Automation waiting for approval to talk to the customer", language),
+    body: translate(
       'An AI action in assisted mode triggered the automation "{regra}", and what talks to the customer was held ({acoes}). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
       language,
     )
@@ -123,13 +123,13 @@ export async function notifyPausedSequence(
     organization_id: entry.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Sequence waiting for approval to talk to the customer", language),
+    title: translate("Sequence waiting for approval to talk to the customer", language),
     body: (entry.quantas === 1
-      ? traduzir(
+      ? translate(
           "An AI action in assisted mode moved the deal to a point that enrolls the contact in a follow-up sequence, and the enrollment was held. If you want the sequence to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
           language,
         )
-      : traduzir(
+      : translate(
           "An AI action in assisted mode moved the deal to a point that enrolls the contact in {quantas} follow-up sequences, and the enrollment was held. If you want the sequences to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
           language,
         )

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { partsInTimeZone } from "@/lib/agenda/fuso";
-import { TETO_ABSOLUTO_DE_TENTATIVAS, JANELA_DE_REIVINDICACAO_MS } from "@/lib/escalacao/aviso-ao-suporte";
+import { ABSOLUTE_ATTEMPT_CAP, CLAIM_WINDOW_MS } from "@/lib/escalacao/aviso-ao-suporte";
 import { logger } from "@/lib/logger";
 
 import {
@@ -162,9 +162,9 @@ async function remindOneDestination(
   if (!delivery) return skipped("reivindicacao_sem_linha");
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
-    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
+    if (delivery.tentativas >= ABSOLUTE_ATTEMPT_CAP) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
-    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending this reminder");
+    if (sinceTouch >= 0 && sinceTouch < CLAIM_WINDOW_MS) return skipped("another round is sending this reminder");
   }
 
   if (c.contact_id && (await deps.db.contatoAnonimizado(orgId, c.contact_id))) {

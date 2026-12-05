@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { AgentInboxList } from "./_components/AgentInboxList";
 import { LembreteDeCasoParado } from "./_components/LembreteDeCasoParado";
@@ -38,9 +38,9 @@ export default async function AgentInboxPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Notification center", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Notification center", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "What the assistant had to escalate to the team: dropped connections, failed tasks, conversations passed to humans.",
             language,
           )}

@@ -12,7 +12,7 @@ import {
   hasPendingTemporaryPassword,
 } from "@/lib/auth/senha-provisoria";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { STATUS_OPERANTE, ehOperante } from "@/lib/organizacao/operante";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,14 +44,14 @@ interface RequireRoleOpts {
 
 
 function suspendedOrg(user: AuthUser, requestId?: string): NextResponse<ApiError> {
-  return fail("org_suspended", traduzir("This company's account is suspended.", user.idioma), 403, {
+  return fail("org_suspended", translate("This company's account is suspended.", user.idioma), 403, {
     requestId,
   });
 }
 
 
 function stillTemporaryPassword(user: AuthUser, orgId: string, requestId?: string): NextResponse<ApiError> {
-  return fail(CODIGO_SENHA_PROVISORIA, traduzir(TEMPORARY_PASSWORD_MESSAGE, user.idioma), 403, {
+  return fail(CODIGO_SENHA_PROVISORIA, translate(TEMPORARY_PASSWORD_MESSAGE, user.idioma), 403, {
     requestId,
     details: { organization_id: orgId },
   });
@@ -102,7 +102,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   if (!user) {
     return { ok: false, response: fail("unauthenticated", "Auth required.", 401, { requestId }) };
   }
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   if (user.support && user.support.status !== "active") {
     return { ok: false, response: fail("forbidden", "The support session ended. Leave to continue.", 403, { requestId }) };

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  JANELA_DO_DESCARTE_DIAS,
-  avisosDaTela,
-  normalizarTelefoneDeAviso,
-  podeLigarOAviso,
-  telefoneDeAvisoValido,
-  type FatosDaTelaDeAviso,
+  DISCARD_WINDOW_DAYS,
+  screenNotices,
+  normalizeNoticePhone,
+  canEnableNotice,
+  validNoticePhone,
+  type NoticeScreenFacts,
 } from "@/lib/escalacao/estado-do-aviso";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
@@ -14,7 +14,7 @@ const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";
 const CHANNEL_OFFICIAL = "22222222-2222-4222-8222-222222222222";
 
 
-function facts(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
+function facts(patch: Partial<NoticeScreenFacts> = {}): NoticeScreenFacts {
   return {
     conexoes: [
       {
@@ -42,46 +42,46 @@ function facts(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
   };
 }
 
-const codes = (f: FatosDaTelaDeAviso) => avisosDaTela(f).map((a) => a.codigo);
+const codes = (f: NoticeScreenFacts) => screenNotices(f).map((a) => a.codigo);
 
 describe("the warning phone", () => {
   it("accepts only E.164 — the SAME form as the bank CHECK", () => {
-    expect(telefoneDeAvisoValido("+5531998966398")).toBe(true);
-    expect(telefoneDeAvisoValido("5531998966398")).toBe(false);
-    expect(telefoneDeAvisoValido("+0531998966398")).toBe(false);
-    expect(telefoneDeAvisoValido("+5531999")).toBe(false);
-    expect(telefoneDeAvisoValido("+5531998966398123456")).toBe(false);
+    expect(validNoticePhone("+5531998966398")).toBe(true);
+    expect(validNoticePhone("5531998966398")).toBe(false);
+    expect(validNoticePhone("+0531998966398")).toBe(false);
+    expect(validNoticePhone("+5531999")).toBe(false);
+    expect(validNoticePhone("+5531998966398123456")).toBe(false);
   });
 
   it("normalizes what the person types to the form that the bank accepts", () => {
-    expect(normalizarTelefoneDeAviso("(31) 99896-6398")).toBe("+31998966398");
-    expect(normalizarTelefoneDeAviso("+55 31 99896-6398")).toBe("+5531998966398");
+    expect(normalizeNoticePhone("(31) 99896-6398")).toBe("+31998966398");
+    expect(normalizeNoticePhone("+55 31 99896-6398")).toBe("+5531998966398");
 
 
-    expect(normalizarTelefoneDeAviso("")).toBe("");
-    expect(normalizarTelefoneDeAviso("   ")).toBe("");
+    expect(normalizeNoticePhone("")).toBe("");
+    expect(normalizeNoticePhone("   ")).toBe("");
   });
 });
 
 describe("Can you turn on the warning?", () => {
   it("yes when there is a connection that sends free text, a valid number and a public address", () => {
-    expect(podeLigarOAviso(facts())).toBe(true);
+    expect(canEnableNotice(facts())).toBe(true);
   });
 
   it("not without a public address — the warning link would not open anything", () => {
-    expect(podeLigarOAviso(facts({ urlPublicaOk: false }))).toBe(false);
+    expect(canEnableNotice(facts({ urlPublicaOk: false }))).toBe(false);
   });
 
   it("no without valid number", () => {
     const f = facts();
     expect(
-      podeLigarOAviso({ ...f, config: { ...f.config!, telefone: "31998966398" } }),
+      canEnableNotice({ ...f, config: { ...f.config!, telefone: "31998966398" } }),
     ).toBe(false);
   });
 
   it("not when the chosen connection does not send free text", () => {
     expect(
-      podeLigarOAviso(
+      canEnableNotice(
         facts({
           conexoes: [
             {
@@ -105,19 +105,19 @@ describe("Can you turn on the warning?", () => {
 
   it("not when the chosen connection disappeared from the list (removed)", () => {
     const f = facts();
-    expect(podeLigarOAviso({ ...f, config: { ...f.config!, channelSessionId: null } })).toBe(false);
+    expect(canEnableNotice({ ...f, config: { ...f.config!, channelSessionId: null } })).toBe(false);
   });
 });
 
 describe("the states that block", () => {
   it("no connection — the status of every newly installed VPS", () => {
-    const list = avisosDaTela(facts({ conexoes: [], config: null, aquecimento: null }));
+    const list = screenNotices(facts({ conexoes: [], config: null, aquecimento: null }));
     expect(list[0]?.codigo).toBe("sem_conexao");
     expect(list[0]?.bloqueia).toBe(true);
   });
 
   it("only official channel — it is not used for internal warning, and the screen says so", () => {
-    const list = avisosDaTela(
+    const list = screenNotices(
       facts({
         conexoes: [
           {
@@ -156,21 +156,21 @@ describe("the states that block", () => {
     });
 
     it("with a model that fits, the official is no longer 'your numbers don't fit'", () => {
-      const list = avisosDaTela(facts({ conexoes: [official([TEMPLATE])], config: null }));
+      const list = screenNotices(facts({ conexoes: [official([TEMPLATE])], config: null }));
       expect(list.map((a) => a.codigo)).not.toContain("so_canal_oficial");
     });
 
     it("chosen WITH the model it fits: it turns on, and nothing blocks it", () => {
       const f = facts({ conexoes: [official([TEMPLATE])], config: configOfficial(TEMPLATE.id) });
-      expect(podeLigarOAviso(f)).toBe(true);
-      expect(avisosDaTela(f).filter((a) => a.bloqueia)).toEqual([]);
+      expect(canEnableNotice(f)).toBe(true);
+      expect(screenNotices(f).filter((a) => a.bloqueia)).toEqual([]);
     });
 
     it("chosen WITHOUT a model, or with one that no longer works: it stops, and says why", () => {
       for (const templateId of [null, "44444444-4444-4444-8444-444444444444"]) {
         const f = facts({ conexoes: [official([TEMPLATE])], config: configOfficial(templateId) });
-        expect(podeLigarOAviso(f), String(templateId)).toBe(false);
-        const notice = avisosDaTela(f).find((a) => a.codigo === "oficial_sem_modelo");
+        expect(canEnableNotice(f), String(templateId)).toBe(false);
+        const notice = screenNotices(f).find((a) => a.codigo === "oficial_sem_modelo");
         expect(notice, String(templateId)).toMatchObject({ bloqueia: true, dados: { conexao: "Oficial", modelos: 1 } });
       }
     });
@@ -180,24 +180,24 @@ describe("the states that block", () => {
         conexoes: [{ ...official([TEMPLATE]), atendeClientes: true }],
         config: configOfficial(null),
       });
-      const codes = avisosDaTela(f).map((a) => a.codigo);
+      const codes = screenNotices(f).map((a) => a.codigo);
       expect(codes.indexOf("oficial_sem_modelo")).toBeLessThan(codes.indexOf("conexao_atende_clientes"));
     });
 
     it("free text connection ignores model: connects without it", () => {
-      expect(podeLigarOAviso(facts())).toBe(true);
-      expect(avisosDaTela(facts()).map((a) => a.codigo)).not.toContain("oficial_sem_modelo");
+      expect(canEnableNotice(facts())).toBe(true);
+      expect(screenNotices(facts()).map((a) => a.codigo)).not.toContain("oficial_sem_modelo");
     });
   });
 
   it("without public address — blocks, because the warning link would not open anything", () => {
-    const list = avisosDaTela(facts({ urlPublicaOk: false }));
+    const list = screenNotices(facts({ urlPublicaOk: false }));
     expect(list.find((a) => a.codigo === "sem_endereco_publico")?.bloqueia).toBe(true);
   });
 
   it("the chosen connection was removed — the bank disconnected by itself and the account screen", () => {
     const f = facts();
-    const list = avisosDaTela({
+    const list = screenNotices({
       ...f,
       config: { ...f.config!, channelSessionId: null, ligado: false },
     });
@@ -206,7 +206,7 @@ describe("the states that block", () => {
 
   it("the ARCHIVED connection disappears from the list and says the same sentence", () => {
     const f = facts();
-    const list = avisosDaTela({ ...f, conexoes: [] });
+    const list = screenNotices({ ...f, conexoes: [] });
     expect(list.map((a) => a.codigo)).toContain("conexao_removida");
   });
 });
@@ -214,21 +214,21 @@ describe("the states that block", () => {
 describe("the states that alert without blocking", () => {
   it("connection serving customers is allowed — owner's decision, with alert", () => {
     const f = facts();
-    const list = avisosDaTela({
+    const list = screenNotices({
       ...f,
       conexoes: [{ ...f.conexoes[0]!, atendeClientes: true }],
     });
     const notice = list.find((a) => a.codigo === "conexao_atende_clientes");
     expect(notice).toBeDefined();
     expect(notice?.bloqueia).toBe(false);
-    expect(podeLigarOAviso({ ...f, conexoes: [{ ...f.conexoes[0]!, atendeClientes: true }] })).toBe(
+    expect(canEnableNotice({ ...f, conexoes: [{ ...f.conexoes[0]!, atendeClientes: true }] })).toBe(
       true,
     );
   });
 
   it("connection down: alert, not blocking — warnings wait up to 24 hours", () => {
     const f = facts();
-    const list = avisosDaTela({
+    const list = screenNotices({
       ...f,
       conexoes: [{ ...f.conexoes[0]!, status: "STOPPED" }],
     });
@@ -268,7 +268,7 @@ describe("the states that alert without blocking", () => {
 
 describe("states that only report", () => {
   it("warm-up: the screen shows the day's ceiling of the number she recommended", () => {
-    const list = avisosDaTela(
+    const list = screenNotices(
       facts({ aquecimento: { enviadosHoje: 7, teto: 20, fimEm: "2026-10-12T00:00:00.000Z" } }),
     );
     const notice = list.find((a) => a.codigo === "aquecimento");
@@ -284,7 +284,7 @@ describe("states that only report", () => {
 
   it("recent disposal appears — this is what prevents silence from seeming like a defect", () => {
     const yesterday = new Date(NOW.getTime() - 24 * 3600_000).toISOString();
-    const list = avisosDaTela(facts({ descarte: { ignoradas: 3, ultimaEm: yesterday } }));
+    const list = screenNotices(facts({ descarte: { ignoradas: 3, ultimaEm: yesterday } }));
     const notice = list.find((a) => a.codigo === "descarte_acontecendo");
     expect(notice?.dados).toMatchObject({ ignoradas: 3, ultimaEm: yesterday, comandos: 0 });
   });
@@ -292,7 +292,7 @@ describe("states that only report", () => {
   it("with the WhatsApp response turned on, the discard prompts the screen to teach the command", () => {
     const yesterday = new Date(NOW.getTime() - 24 * 3600_000).toISOString();
     const base = facts();
-    const list = avisosDaTela(facts({
+    const list = screenNotices(facts({
       descarte: { ignoradas: 3, ultimaEm: yesterday },
       config: { ...base.config!, respostaWhatsappHabilitada: true },
     }));
@@ -301,7 +301,7 @@ describe("states that only report", () => {
 
   it("discard OLD does not appear — the counter is accumulated, and the window is recency", () => {
     const old = new Date(
-      NOW.getTime() - (JANELA_DO_DESCARTE_DIAS + 1) * 24 * 3600_000,
+      NOW.getTime() - (DISCARD_WINDOW_DAYS + 1) * 24 * 3600_000,
     ).toISOString();
     expect(codes(facts({ descarte: { ignoradas: 3, ultimaEm: old } }))).not.toContain(
       "descarte_acontecendo",
@@ -317,7 +317,7 @@ describe("states that only report", () => {
 
 describe("order and completeness", () => {
   it("what blocks comes before what only alerts", () => {
-    const list = avisosDaTela(
+    const list = screenNotices(
       facts({
         urlPublicaOk: false,
         atendimentoExterno: true,
@@ -330,11 +330,11 @@ describe("order and completeness", () => {
   });
 
   it("healthy installation shows no alert", () => {
-    expect(avisosDaTela(facts())).toEqual([]);
+    expect(screenNotices(facts())).toEqual([]);
   });
 
   it("no code leaves the declared tuple", () => {
-    const list = avisosDaTela(
+    const list = screenNotices(
       facts({
         conexoes: [],
         config: null,

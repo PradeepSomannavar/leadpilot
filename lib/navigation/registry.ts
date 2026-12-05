@@ -52,7 +52,7 @@ import {
   type NavGroupId,
   sobeAoMenuLateral,
 } from "./catalogo";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 
 import { destinosDaInterface, type InterfaceSettings } from "./interface";
@@ -115,7 +115,7 @@ export function sidebarGroups(
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modules?: readonly ModuloOpcional[],
+  modules?: readonly OptionalModule[],
   capabilities?: readonly CapacidadeDaOrganizacao[],
 ): Array<{ group: NavGroup; items: NavDestination[] }> {
   const visible = new Set<string>(
@@ -142,7 +142,7 @@ export function hubSections(
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modules?: readonly ModuloOpcional[],
+  modules?: readonly OptionalModule[],
   capabilities?: readonly CapacidadeDaOrganizacao[],
 ): Array<{ section: string; items: NavDestination[] }> {
   const bySection = new Map<string, NavDestination[]>();
@@ -164,7 +164,7 @@ export function searchable(
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modules?: readonly ModuloOpcional[],
+  modules?: readonly OptionalModule[],
   capabilities?: readonly CapacidadeDaOrganizacao[],
 ): NavDestination[] {
   const visible = new Set<string>(

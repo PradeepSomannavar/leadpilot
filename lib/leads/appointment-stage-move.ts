@@ -2,24 +2,24 @@ import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { lerPosicaoDeEntrada } from "@/lib/leads/posicao-de-entrada";
+import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 import type { Transition } from "@/lib/agenda/laco";
 
 
-export const SLUG_ETAPA_POR_TRANSICAO: Partial<Record<Transition, string>> = {
+export const STAGE_SLUG_BY_TRANSITION: Partial<Record<Transition, string>> = {
   pending: "agendamento-solicitado",
   confirmed: "agendado",
 };
 
-export interface ResultadoDoMovimentoDeAgendamento {
+export interface SchedulingMoveResult {
   moveu: boolean;
   motivo:
     | "movido"
@@ -37,15 +37,15 @@ export interface ResultadoDoMovimentoDeAgendamento {
   detalhe?: string;
 }
 
-export async function moverLeadParaEtapaDeAgendamento(
+export async function moveLeadToSchedulingStage(
   admin: SupabaseClient,
   input: {
     organizationId: string;
     leadId: string;
     transicao: Transition;
   },
-): Promise<ResultadoDoMovimentoDeAgendamento> {
-  const slugTarget = SLUG_ETAPA_POR_TRANSICAO[input.transicao];
+): Promise<SchedulingMoveResult> {
+  const slugTarget = STAGE_SLUG_BY_TRANSITION[input.transicao];
   if (!slugTarget) {
     return { moveu: false, motivo: "transicao_nao_mapeada" };
   }
@@ -137,18 +137,18 @@ export async function moverLeadParaEtapaDeAgendamento(
 
 
 
-  const settings = await settingsDoFunil(admin, leadRow.pipeline_id);
-  const verdictOfFields = validaCamposExigidos({
+  const settings = await pipelineSettings(admin, leadRow.pipeline_id);
+  const verdictOfFields = validateRequiredFields({
     lead: leadRow as unknown as Record<string, unknown>,
     settingsDoFunil: settings,
-    camposComAnexo: await camposComAnexo(admin, settings, input.organizationId, leadRow.id),
+    camposComAnexo: await fieldsWithAttachment(admin, settings, input.organizationId, leadRow.id),
     destino: {
       stageId: stageRow.id,
       desfecho: stageRow.is_won ? "won" : stageRow.is_lost ? "lost" : null,
     },
   });
   if (verdictOfFields.faltando.length > 0) {
-    const detail = recusaDeCamposObrigatorios(verdictOfFields.faltando, null).mensagem;
+    const detail = requiredFieldsRejection(verdictOfFields.faltando, null).mensagem;
 
     logger.warn("[appointment-stage-move] etapa exige campos; card não movido", {
       lead_id: leadRow.id,
@@ -167,7 +167,7 @@ export async function moverLeadParaEtapaDeAgendamento(
     .maybeSingle();
 
   const serviceOrigin = await observeServiceOrigin(admin, input.organizationId, leadRow.contact_id);
-  const position = await lerPosicaoDeEntrada(admin, input.organizationId, stageRow.id);
+  const position = await readEntryPosition(admin, input.organizationId, stageRow.id);
   const { data: updated, error: errorUpdate } = await admin
     .from("crm_leads")
     .update({ stage_id: stageRow.id, ...(position === null ? {} : { position_in_stage: position }) })
@@ -200,7 +200,7 @@ export async function moverLeadParaEtapaDeAgendamento(
     payload: { motivo_do_movimento: `agendamento:${input.transicao}`, de: leadRow.stage_id, para: stageRow.id },
   });
   if (!activity.ok) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: input.organizationId,
       leadId: leadRow.id,
       tipo: "stage_changed",

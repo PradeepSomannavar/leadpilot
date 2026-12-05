@@ -10,7 +10,7 @@ import {
 } from "@/lib/ai/decisao/pedidos";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { ehOptOutProvavel, ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
@@ -90,7 +90,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
 
 
       mensagem: p.transcricao,
-      idioma: normalizarIdioma(locale),
+      idioma: normalizeLanguage(locale),
     });
     if (observados === null) return;
 

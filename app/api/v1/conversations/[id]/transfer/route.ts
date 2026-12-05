@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
@@ -16,7 +16,7 @@ import { transferConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId; // trusted source (validated cookie), never the body
 
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   const continuation = changedNumber
     ? `Continues through ${conversation.assigned_to_user_name?.trim() || "another agent"}'s number`
     : null;
-  await registrarTrocaDeComando({
+  await recordControlChange({
     supabase,
     organizationId: conversation.organization_id,
     conversationId: conversation.id,
@@ -183,7 +183,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId; // trusted source (validated cookie), never the query
 
   const parsed = previewSchema.safeParse({ to_user_id: req.nextUrl.searchParams.get("to_user_id") });

@@ -12,7 +12,7 @@ const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post: vi.fn(), patch: vi.fn() } }));
 const language = vi.hoisted(() => ({ atual: "en" as const }));
 vi.mock("@/hooks/i18n/useT", async () => {
-  const { traduzir: translate } = await import("@/lib/i18n/dicionario");
+  const { translate: translate } = await import("@/lib/i18n/dicionario");
   return { useT: () => (key: string) => translate(key, language.atual) };
 });
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, warning: vi.fn(), error: vi.fn() } }));

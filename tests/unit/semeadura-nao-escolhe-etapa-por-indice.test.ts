@@ -62,8 +62,8 @@ describe("business seeding in e2e", () => {
     const source = readFileSync(path.join(ROOT, SPEC), "utf8");
 
 
-    expect(source).toContain(`import { funilDeEntrada } from "../../${MODULE_OF_RULE}";`);
-    expect(source).toContain("await funilDeEntrada(admin, creds.org_id)");
+    expect(source).toContain(`import { entryPipeline } from "../../${MODULE_OF_RULE}";`);
+    expect(source).toContain("await entryPipeline(admin, creds.org_id)");
 
 
     expect(source).not.toMatch(/\.from\("crm_stages"\)/);

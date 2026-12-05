@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActionCtx } from "@/lib/automation/types";
 import { getAction } from "@/lib/automation/actions";
 import { createAutomationRuleSchema } from "@/lib/schemas/webhooks";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import "@/lib/automation/actions/assign-owner";
 
 const ASSIGNEE = "11111111-1111-4111-8111-111111111111";

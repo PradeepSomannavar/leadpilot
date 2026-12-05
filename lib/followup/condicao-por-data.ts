@@ -20,7 +20,7 @@ interface Day {
 const DATA_RX = /^(\d{4})-(\d{2})-(\d{2})/;
 
 
-export function diaDoValor(valueLocal: unknown): Day | null {
+export function dayOfValue(valueLocal: unknown): Day | null {
   if (valueLocal instanceof Date) {
     if (Number.isNaN(valueLocal.getTime())) return null;
     return { ano: valueLocal.getUTCFullYear(), mes: valueLocal.getUTCMonth() + 1, dia: valueLocal.getUTCDate() };
@@ -43,7 +43,7 @@ export function diaDoValor(valueLocal: unknown): Day | null {
 }
 
 
-export function diaNoFuso(now: Date, timeZoneLocal: string | null | undefined): Day {
+export function dayInTimeZone(now: Date, timeZoneLocal: string | null | undefined): Day {
   const inEffect = timeZoneLocal && fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: inEffect,
@@ -63,21 +63,21 @@ function daysBetween(of: Day, forValue: Day): number {
 }
 
 
-export function avaliarDataRelativa(input: {
+export function evaluateRelativeDate(input: {
   valor: unknown;
   op: OpDeData;
   dias: unknown;
   agora: Date;
   fuso: string | null | undefined;
 }): boolean {
-  const dayLocal2 = diaDoValor(input.valor);
+  const dayLocal2 = dayOfValue(input.valor);
   if (!dayLocal2) return false;
 
   const days = typeof input.dias === "number" ? input.dias : Number(input.dias);
   if (!Number.isFinite(days) || days < 0) return false;
 
 
-  const distance = daysBetween(diaNoFuso(input.agora, input.fuso), dayLocal2);
+  const distance = daysBetween(dayInTimeZone(input.agora, input.fuso), dayLocal2);
 
 
   if (input.op === "passou_ha") return -distance >= days;

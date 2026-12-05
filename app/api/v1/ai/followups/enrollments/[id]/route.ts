@@ -9,16 +9,16 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
-  resumoDoNo,
-  rotuloDaAresta,
-  type EventoDeEnrollment,
-  type NoDoDossie,
+  nodeSummary,
+  edgeLabel,
+  type EnrollmentEvent,
+  type DossierNode,
 } from "@/lib/followup/eventos-legiveis";
-import { carregaEtapasCitadas, nomesDasEtapas } from "@/lib/followup/etapas-citadas";
+import { loadReferencedStages, stageNames as buildStageNames } from "@/lib/followup/etapas-citadas";
 import { leituraDoPlano, type TimingPlan } from "@/lib/followup/plano-de-tempo";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -56,11 +56,11 @@ export interface DossieDoEnrollment {
     version_id: string;
   };
   agent_name: string | null;
-  no_atual: NoDoDossie | null;
-  nos: NoDoDossie[];
+  no_atual: DossierNode | null;
+  nos: DossierNode[];
   /** Exits of the current node — it's what the screen offers to "skip this step". */
   saidas: Array<{ edge_id: string; target_id: string; target_rotulo: string; quando: string }>;
-  eventos: EventoDeEnrollment[];
+  eventos: EnrollmentEvent[];
   eventos_truncados: boolean;
   plano_de_tempo: TimingPlan | null;
   /** id → name of whoever intervened. "A team member" doesn't answer "who?". */
@@ -95,7 +95,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const supabase = await createClient();
@@ -132,7 +132,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const version = embedded(row.followup_flow_versions as { graph: unknown } | { graph: unknown }[] | null);
   const graph = version ? flowGraphSchema.safeParse(version.graph) : null;
-  const nodes: NoDoDossie[] = graph?.success ? graph.data.nodes.map(resumoDoNo) : [];
+  const nodes: DossierNode[] = graph?.success ? graph.data.nodes.map(nodeSummary) : [];
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
   // The SOURCE node comes along: in graph v2 the branch label lives on it, not on the
@@ -142,8 +142,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     : undefined;
   // The stage rule stores the id; the name comes from the database. A failure here doesn't bring down the
   // dossier — the sentence only describes the option, and falls back to "(not found)" without an id.
-  const citedStages = await carregaEtapasCitadas(supabase, org.orgId, sourceNode ? [sourceNode] : []);
-  const stageNames = citedStages.ok ? nomesDasEtapas(citedStages.etapas) : {};
+  const citedStages = await loadReferencedStages(supabase, org.orgId, sourceNode ? [sourceNode] : []);
+  const stageNames = citedStages.ok ? buildStageNames(citedStages.etapas) : {};
   const exits = (graph?.success ? graph.data.edges : [])
     .filter((e) => e.source === row.current_node_id)
     .sort((a, b) => b.priority - a.priority)
@@ -151,7 +151,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       edge_id: e.id,
       target_id: e.target,
       target_rotulo: byId.get(e.target)?.rotulo ?? e.target,
-      quando: rotuloDaAresta(e, sourceNode, stageNames),
+      quando: edgeLabel(e, sourceNode, stageNames),
     }));
 
   const contact = embedded(
@@ -197,7 +197,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     no_atual: byId.get(row.current_node_id) ?? null,
     nos: nodes,
     saidas: exits,
-    eventos: readEvents.slice(0, MAX_EVENTS) as EventoDeEnrollment[],
+    eventos: readEvents.slice(0, MAX_EVENTS) as EnrollmentEvent[],
     eventos_truncados: truncated,
     plano_de_tempo: leituraDoPlano(row.timing_plan),
     autores: await resolveAuthors(org.orgId, readEvents),

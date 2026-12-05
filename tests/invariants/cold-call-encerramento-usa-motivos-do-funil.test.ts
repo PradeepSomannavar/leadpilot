@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({
     org: { orgId: organizationOfTime(), role: "manager" },
   }),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: async () => ({ ok: true }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerOfSgbd() }));

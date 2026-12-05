@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { silencioVigente } from "@/lib/inbox/comando-da-conversa";
+import { currentSilence } from "@/lib/inbox/comando-da-conversa";
 
 const SOURCE_BRUTA_DO_WORKER = readFileSync(
   join(process.cwd(), "workers/ai-response-worker.ts"),
@@ -23,22 +23,22 @@ describe("post-handoff silence: 'infinity' shuts both engines", () => {
   });
 
   it("the canonical rule treats 'infinity' as current and durable silence", () => {
-    const r = silencioVigente("infinity", new Date());
+    const r = currentSilence("infinity", new Date());
     expect(r.vigente).toBe(true);
     expect(r.duravel).toBe(true);
   });
 
   it("illegible date also silent - closed failure in the action", () => {
-    expect(silencioVigente("banana", new Date()).vigente).toBe(true);
+    expect(currentSilence("banana", new Date()).vigente).toBe(true);
   });
 
   it("but silence WITH a deadline that has already passed does not keep quiet — otherwise the guard becomes permanent", () => {
 
 
     const now = new Date("2026-08-30T21:00:00Z");
-    expect(silencioVigente("2026-08-30T20:00:00Z", now).vigente).toBe(false);
-    expect(silencioVigente("2026-08-30T22:00:00Z", now).vigente).toBe(true);
-    expect(silencioVigente(null, now).vigente).toBe(false);
+    expect(currentSilence("2026-08-30T20:00:00Z", now).vigente).toBe(false);
+    expect(currentSilence("2026-08-30T22:00:00Z", now).vigente).toBe(true);
+    expect(currentSilence(null, now).vigente).toBe(false);
   });
 
 
@@ -51,8 +51,8 @@ describe("post-handoff silence: 'infinity' shuts both engines", () => {
 
   it("WORKER USES the canonical rule — the right, uncalled function leaves the defect standing", () => {
     expect(
-      /silencioVigente\s*\(/.test(SOURCE_DO_WORKER),
-      "o worker legado não chama silencioVigente — a guarda voltou a ser cópia local",
+      /currentSilence\s*\(/.test(SOURCE_DO_WORKER),
+      "o worker legado não chama currentSilence — a guarda voltou a ser cópia local",
     ).toBe(true);
   });
 

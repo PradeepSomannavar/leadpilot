@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { ExtensionError, type ExtensionErrorCode } from "./errors";
 import {
   checkCompatibility,
-  temConfiguracaoDeCard,
+  hasCardSettings,
   parseManifest,
   type CatalogEntry,
   type ExtensionConfiguration,
@@ -11,9 +11,9 @@ import {
 } from "./manifest";
 import type { InstalledExtensionView, PreviousVersionView } from "./view";
 
-export const MOTIVO_API_INCOMPATIVEL =
+export const INCOMPATIBLE_API_REASON =
   "This extension isn't compatible with the API available in this installation.";
-export const MOTIVO_PACOTE_ILEGIVEL =
+export const UNREADABLE_PACKAGE_REASON =
   "The saved package couldn't be verified by this version of the CRM.";
 
 type StoredArtifact = { sha256: string; byte_length: number; document: string };
@@ -22,7 +22,7 @@ type ReadResult =
   | { ok: false; code: "extension_storage_failed" | ExtensionErrorCode };
 
 
-export function lerManifestoAdmitido(artifactLocal: StoredArtifact): ReadResult {
+export function readAcceptedManifest(artifactLocal: StoredArtifact): ReadResult {
   const bytes = new TextEncoder().encode(artifactLocal.document);
   if (
     bytes.byteLength !== artifactLocal.byte_length ||
@@ -39,23 +39,23 @@ export function lerManifestoAdmitido(artifactLocal: StoredArtifact): ReadResult 
 }
 
 
-export function montarAnterior(
+export function buildPrevious(
   artifactLocal2: (StoredArtifact & { manifest: unknown }) | undefined,
   identity: { publisher: string; name: string },
   inputs: readonly CatalogEntry[],
 ): PreviousVersionView {
   const recorded = artifactLocal2?.manifest as { version?: unknown } | null | undefined;
   const version = typeof recorded?.version === "string" ? recorded.version : "";
-  const read = artifactLocal2 ? lerManifestoAdmitido(artifactLocal2) : null;
+  const read = artifactLocal2 ? readAcceptedManifest(artifactLocal2) : null;
   const compatibilityLocal = read?.ok ? checkCompatibility(read.manifest) : null;
   return {
     version,
     compatible: compatibilityLocal?.compatible ?? false,
     compatibility_reason: !compatibilityLocal
-      ? MOTIVO_PACOTE_ILEGIVEL
+      ? UNREADABLE_PACKAGE_REASON
       : compatibilityLocal.compatible
         ? null
-        : MOTIVO_API_INCOMPATIVEL,
+        : INCOMPATIBLE_API_REASON,
     in_catalog:
       !!artifactLocal2 &&
       inputs.some(
@@ -69,7 +69,7 @@ export function montarAnterior(
 }
 
 
-export function montarInstalada({
+export function buildInstalled({
   item,
   artifact,
   catalog,
@@ -99,7 +99,7 @@ export function montarInstalada({
   previous?: PreviousVersionView | null;
   activeOrganizations?: number | null;
 }): InstalledExtensionView {
-  const readLocal = artifact && catalog ? lerManifestoAdmitido(artifact) : null;
+  const readLocal = artifact && catalog ? readAcceptedManifest(artifact) : null;
   const common = {
     id: item.id,
     catalog_id: item.catalog_id,
@@ -133,7 +133,7 @@ export function montarInstalada({
 
       theme_palette: null,
       compatible: false,
-      compatibility_reason: MOTIVO_PACOTE_ILEGIVEL,
+      compatibility_reason: UNREADABLE_PACKAGE_REASON,
     };
   }
   const compatibility = checkCompatibility(readLocal.manifest);
@@ -145,13 +145,13 @@ export function montarInstalada({
 
     configuration:
       binding?.configuration ??
-      (temConfiguracaoDeCard(readLocal.manifest.configuration)
+      (hasCardSettings(readLocal.manifest.configuration)
         ? readLocal.manifest.configuration
         : { density: "comfortable", show_description: true }),
 
 
     theme_palette: readLocal.manifest.contributions.theme?.palette ?? null,
     compatible: compatibility.compatible,
-    compatibility_reason: compatibility.compatible ? null : MOTIVO_API_INCOMPATIVEL,
+    compatibility_reason: compatibility.compatible ? null : INCOMPATIBLE_API_REASON,
   };
 }

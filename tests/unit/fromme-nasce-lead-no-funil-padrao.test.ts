@@ -309,13 +309,13 @@ describe("#2448 · RECEIVED path does not change", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const bodyReceived = source.slice(start, end);
-    expect(bodyReceived).not.toContain("garantirLeadDaConversa");
+    expect(bodyReceived).not.toContain("ensureConversationLead");
     expect(bodyReceived).not.toContain("nascerLeadDaConversaPeloCelular");
   });
 
   it("the birth of inbound continues to emerge from post-inbound, as before", () => {
     const postEntry = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf-8");
-    expect(postEntry).toContain("await garantirLeadDaConversa(admin, {");
+    expect(postEntry).toContain("await ensureConversationLead(admin, {");
 
 
     expect(postEntry).toContain("abrirDemanda");

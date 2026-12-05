@@ -11,7 +11,7 @@ import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { codeKey, readSpreadsheet, type RowError } from "@/lib/catalogo/planilha";
 import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // Allow 64 KB for the multipart envelope; check the CSV size below.
   const body = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {

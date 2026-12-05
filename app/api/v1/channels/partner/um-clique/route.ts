@@ -17,7 +17,7 @@ import {
 } from "@/lib/channels/conexao-um-clique";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   if (await isMfaOutstanding()) {
     return fail("mfa_required", t("Confirm two-step verification."), 403, {
       requestId,

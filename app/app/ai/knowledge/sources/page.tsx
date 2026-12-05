@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { buildKeyState } from "@/lib/ai/embeddings/estado";
@@ -16,7 +16,7 @@ export default async function AcervoPage() {
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
   // language is resolved in `user.idioma` (the person → organization → …
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 

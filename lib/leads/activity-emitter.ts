@@ -50,7 +50,7 @@ export interface LeadActivityRow {
 
 
 export function buildLeadActivityRow(input: EmitLeadActivityInput): LeadActivityRow {
-  const { kind, agentId, userId } = actorParaAtividade(input.actor);
+  const { kind, agentId, userId } = actorForActivity(input.actor);
   const hasEvidence =
     (input.evidence?.run_ids?.length ?? 0) > 0 ||
     (input.evidence?.trace_ids?.length ?? 0) > 0 ||
@@ -87,7 +87,7 @@ export async function emitLeadActivity(
 }
 
 
-export function actorParaAtividade(actor: Actor): {
+export function actorForActivity(actor: Actor): {
   kind: ActivityActorKind;
   userId: string | null;
   agentId: string | null;

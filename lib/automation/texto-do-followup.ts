@@ -3,7 +3,7 @@ import type pg from "pg";
 
 import { attachPipelineFields } from "./campos-do-render";
 import { attachRenderOptions } from "./opcoes-do-render";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { organizationTimeZone } from "./cron-de-data";
 import { resolverVariaveis, saudacaoDaHora, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
 
@@ -71,7 +71,7 @@ export async function contactContext(
       `select settings from crm_pipelines where organization_id = $1 and id = $2 limit 1`,
       [organizationId, lead.pipeline_id],
     );
-    attachPipelineFields(context, camposDoFunil(rows[0]?.settings ?? null));
+    attachPipelineFields(context, pipelineFields(rows[0]?.settings ?? null));
   }
 
   return context;

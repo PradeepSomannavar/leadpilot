@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readSpreadsheet } from "@/lib/catalogo/planilha";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const spreadsheet = (...rows: string[]) => rows.join("\n");
 

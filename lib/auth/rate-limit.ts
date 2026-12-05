@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export interface AuthRateLimits {
 
@@ -24,7 +24,7 @@ export async function authRateLimited(
   identifier: string | null,
   limits: AuthRateLimits,
 ): Promise<boolean> {
-  const ip = ipDoCliente(await headers());
+  const ip = clientIpFromHeaders(await headers());
 
   // SEM IP identificável, o limite por IP não entra — e isto é decisão de
   // segurança, não relaxamento.
@@ -116,7 +116,7 @@ export async function tokenFailureLimited(
   limits: TokenFailureLimits = TOKEN_FAILURE_LIMITS,
 ): Promise<boolean> {
   try {
-    const ip = ipDoCliente(await headers());
+    const ip = clientIpFromHeaders(await headers());
     if (ip !== null && (await peekRateLimit(tokenFailureIpKey(ip), limits.windowSec)) >= limits.ip) {
       return true;
     }
@@ -145,7 +145,7 @@ export async function recordTokenFailure(
   const accountOnIp = options.contaNoIp ?? true;
   try {
     if (accountOnIp) {
-      const ip = ipDoCliente(await headers());
+      const ip = clientIpFromHeaders(await headers());
       if (ip !== null) {
         await checkRateLimit(tokenFailureIpKey(ip), limits.ip, limits.windowSec);
       }
@@ -173,7 +173,7 @@ export async function isMfaLockedByFailures(
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
   daily: { id: number; windowSec: number } = DAILY_MFA,
 ): Promise<boolean> {
-  const ip = ipDoCliente(await headers());
+  const ip = clientIpFromHeaders(await headers());
   if (ip !== null) {
     const currentIp = await peekRateLimit(`auth:mfa_fail:ip:${opaque(ip)}`, limits.windowSec);
     if (currentIp >= limits.ip) return true;
@@ -192,7 +192,7 @@ export async function recordMfaFailure(
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
   daily: { id: number; windowSec: number } = DAILY_MFA,
 ): Promise<void> {
-  const ip = ipDoCliente(await headers());
+  const ip = clientIpFromHeaders(await headers());
   if (ip !== null) {
     await checkRateLimit(`auth:mfa_fail:ip:${opaque(ip)}`, limits.ip, limits.windowSec);
   }

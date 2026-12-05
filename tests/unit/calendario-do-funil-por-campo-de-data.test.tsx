@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarioDoFunil } from "@/components/kanban/CalendarioDoFunil";
-import { diasDoNegocio, negociosPorDia } from "@/lib/kanban/calendario-do-funil";
+import { dealDays, dealsByDay } from "@/lib/kanban/calendario-do-funil";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
@@ -203,7 +203,7 @@ describe("the grouping by day", () => {
       deal("l3", "Data inválida", { data_inicio: "2026-02-30" }),
     ];
 
-    const byDay = negociosPorDia(leads, "data_inicio");
+    const byDay = dealsByDay(leads, "data_inicio");
 
     expect(byDay.get("2026-03-10")?.map((l) => l.id)).toEqual(["l1"]);
     expect([...byDay.values()].flat().map((l) => l.id)).not.toContain("l2");
@@ -217,17 +217,17 @@ describe("the grouping by day", () => {
       data_fim: "2026-03-18",
     });
 
-    expect(diasDoNegocio(ida, "data_inicio", "data_fim")).toEqual([
+    expect(dealDays(ida, "data_inicio", "data_fim")).toEqual([
       "2026-03-10",
       "2026-03-11",
       "2026-03-12",
     ]);
 
-    expect(diasDoNegocio(invertida, "data_inicio", "data_fim")).toEqual(["2026-03-20"]);
+    expect(dealDays(invertida, "data_inicio", "data_fim")).toEqual(["2026-03-20"]);
   });
 
   it("without the second field, it's just one day", () => {
     const l = deal("l1", "Event", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
-    expect(diasDoNegocio(l, "data_inicio")).toEqual(["2026-03-10"]);
+    expect(dealDays(l, "data_inicio")).toEqual(["2026-03-10"]);
   });
 });

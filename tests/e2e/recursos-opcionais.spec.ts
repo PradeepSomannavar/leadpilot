@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expect, test } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { moduloLigado } from "../../lib/instalacao/modulos";
+import { isModuleEnabled } from "../../lib/instalacao/modulos";
 
 import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
@@ -25,7 +25,7 @@ const db = createClient(
 );
 
 async function waitModuleInDatabase(enabled: boolean): Promise<void> {
-  await expect.poll(async () => moduloLigado(db, "crm_b2b"), { timeout: 20_000 }).toBe(enabled);
+  await expect.poll(async () => isModuleEnabled(db, "crm_b2b"), { timeout: 20_000 }).toBe(enabled);
 }
 
 test("Company admin finds the features optional and Adjust takes them to the right screen", async ({ page }) => {

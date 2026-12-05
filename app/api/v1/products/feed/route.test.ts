@@ -48,7 +48,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeClient }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async (_db: unknown, moduleFlag: string) => moduleFlag === "catalogo_por_feed" && state.moduloLigado),
+  isModuleEnabled: vi.fn(async (_db: unknown, moduleFlag: string) => moduleFlag === "catalogo_por_feed" && state.moduloLigado),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));

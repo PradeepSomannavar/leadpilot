@@ -1,16 +1,16 @@
-import type { AtribuicaoDeAnuncio } from "./atribuicao-de-anuncio";
+import type { AdAttribution } from "./atribuicao-de-anuncio";
 
-export const CHAVE_ANCORA_CTWA = "meta_ctwa_message_v1";
-export const CHAVE_PROVA_NASCIMENTO_META = "meta_capi_lead_birth_v1";
+export const CTWA_ANCHOR_KEY = "meta_ctwa_message_v1";
+export const META_CREATION_PROOF_KEY = "meta_capi_lead_birth_v1";
 
 
-export function ancoraCtwaDaMensagem(
-  assignment: AtribuicaoDeAnuncio | null,
+export function messageCtwaAnchor(
+  assignment: AdAttribution | null,
 ): Record<string, unknown> {
   const click = assignment?.sourceId?.trim();
   if (assignment?.plataforma !== "meta_ads" || !click || click.length > 512) return {};
   return {
-    [CHAVE_ANCORA_CTWA]: {
+    [CTWA_ANCHOR_KEY]: {
       platform: "meta_ads",
       source_type: "ad",
       ctwa_clid: click,
@@ -18,7 +18,7 @@ export function ancoraCtwaDaMensagem(
   };
 }
 
-export interface ProvaMetaLeadSubmitted {
+export interface MetaLeadSubmittedProof {
   platform: "meta_ads";
   source_type: "ad";
   ctwa_clid: string;
@@ -27,9 +27,9 @@ export interface ProvaMetaLeadSubmitted {
   captured_at: string;
 }
 
-export function lerProvaMetaLeadSubmitted(metadata: unknown): ProvaMetaLeadSubmitted | null {
+export function readMetaLeadSubmittedProof(metadata: unknown): MetaLeadSubmittedProof | null {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const proof = (metadata as Record<string, unknown>)[CHAVE_PROVA_NASCIMENTO_META];
+  const proof = (metadata as Record<string, unknown>)[META_CREATION_PROOF_KEY];
   if (!proof || typeof proof !== "object" || Array.isArray(proof)) return null;
   const p = proof as Record<string, unknown>;
   if (
@@ -46,28 +46,28 @@ export function lerProvaMetaLeadSubmitted(metadata: unknown): ProvaMetaLeadSubmi
     !Number.isFinite(Date.parse(p.captured_at))
   )
     return null;
-  return p as unknown as ProvaMetaLeadSubmitted;
+  return p as unknown as MetaLeadSubmittedProof;
 }
 
-export function removerProvaMetaLeadSubmitted(
+export function removeMetaLeadSubmittedProof(
   metadata: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {
-  const { [CHAVE_PROVA_NASCIMENTO_META]: _proof, ...rest } = metadata ?? {};
+  const { [META_CREATION_PROOF_KEY]: _proof, ...rest } = metadata ?? {};
   return rest;
 }
 
 /** Respostas genéricas mostram a origem comercial sem expor a prova interna. */
-export function ocultarProvaMetaNaResposta<T extends Record<string, unknown>>(lead: T): T {
+export function hideMetaProofInResponse<T extends Record<string, unknown>>(lead: T): T {
   const metadata = lead.source_metadata;
   if (
     !metadata ||
     typeof metadata !== "object" ||
     Array.isArray(metadata) ||
-    !(CHAVE_PROVA_NASCIMENTO_META in metadata)
+    !(META_CREATION_PROOF_KEY in metadata)
   )
     return lead;
   return {
     ...lead,
-    source_metadata: removerProvaMetaLeadSubmitted(metadata as Record<string, unknown>),
+    source_metadata: removeMetaLeadSubmittedProof(metadata as Record<string, unknown>),
   };
 }

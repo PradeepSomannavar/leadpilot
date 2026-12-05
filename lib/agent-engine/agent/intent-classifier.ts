@@ -6,7 +6,7 @@ import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/class
 
 import type { Logger } from '../obs/logger';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { CABECALHO_DOS_FATOS_NO_PROMPT, formatarFatosDoCrm, type FatosDoCrm } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
 import type { LoadedRouter, RouterMember } from './router-config';
 
 export interface IntentVerdict {
@@ -28,7 +28,7 @@ export function buildClassifierPrompt(
   signal: string,
   recentMessages: ClassifierContextMessage[] = [],
 
-  factsOfCrm?: FatosDoCrm | null,
+  factsOfCrm?: CrmFacts | null,
 ): string {
   const list = members
     .map((m) => {
@@ -46,13 +46,13 @@ export function buildClassifierPrompt(
       : [];
 
 
-  const textOfFacts = formatarFatosDoCrm(factsOfCrm);
+  const textOfFacts = formatCrmFacts(factsOfCrm);
   const facts =
     textOfFacts === ''
       ? []
       : [
           '',
-          CABECALHO_DOS_FATOS_NO_PROMPT,
+          PROMPT_FACTS_HEADER,
           textOfFacts,
         ];
   return [
@@ -110,7 +110,7 @@ export async function classifyIntent(
 
     recentMessages?: ClassifierContextMessage[];
 
-    fatosDoCrm?: FatosDoCrm | null;
+    fatosDoCrm?: CrmFacts | null;
   },
   deps: ClassifyIntentDeps,
 ): Promise<IntentVerdict | null> {

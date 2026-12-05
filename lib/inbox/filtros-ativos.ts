@@ -1,7 +1,7 @@
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 
-export function filtrosAuxiliaresAtivos(filters: ConversationsFilters): string[] {
+export function activeAuxiliaryFilters(filters: ConversationsFilters): string[] {
   const activeItems: string[] = [];
   if (filters.unread) activeItems.push("Unread");
   if (filters.search) activeItems.push("Search");

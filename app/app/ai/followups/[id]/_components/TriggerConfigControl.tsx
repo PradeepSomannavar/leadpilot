@@ -24,13 +24,13 @@ import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
 import { etapasPorFunil, nomeDaEtapa, useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import {
   DEFAULT_THRESHOLD_MINUTES as DEFAULT_RETORNO_MINUTES,
-  UNIDADES_DE_LIMIAR,
-  limiarDaTela,
+  THRESHOLD_UNITS,
+  screenThreshold,
   limiarValido,
-  minutosDoLimiar,
-  type UnidadeDeLimiar,
+  thresholdMinutes,
+  type ThresholdUnit,
 } from "@/lib/followup/gap-de-retorno";
-import { MAX_PAUSA_DE_REENTRADA_MINUTES } from "@/lib/followup/pausa-de-reentrada";
+import { MAX_REENTRY_PAUSE_MINUTES } from "@/lib/followup/pausa-de-reentrada";
 import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 
 /** `trigger_config` control for the pointer (Task 8.5) — how the flow starts. */
@@ -48,7 +48,7 @@ interface TriggerFormState {
   kind: TriggerKind;
   thresholdMinutes: number;
   thresholdValor: number;
-  thresholdUnidade: UnidadeDeLimiar;
+  thresholdUnidade: ThresholdUnit;
   segments: string;
   /** Re-entry pause for the silence trigger, in HOURS in the UI; the wire stores minutes. */
   reentryPauseHours: number;
@@ -78,7 +78,7 @@ interface TriggerFormState {
 
 const DEFAULT_THRESHOLD_MINUTES = 60;
 const MIN_THRESHOLD_MINUTES = 5;
-const MAX_PAUSE_HOURS = MAX_PAUSA_DE_REENTRADA_MINUTES / 60;
+const MAX_PAUSE_HOURS = MAX_REENTRY_PAUSE_MINUTES / 60;
 /** The same upper bound as the contract's minimum (7 days). */
 const MAX_SILENCE_MINUTES = 10_080;
 
@@ -141,7 +141,7 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
     kind === "inbound_after_silence" && typeof params.threshold_minutes === "number"
       ? params.threshold_minutes
       : DEFAULT_RETORNO_MINUTES;
-  const screen = limiarDaTela(returnMinutes);
+  const screen = screenThreshold(returnMinutes);
   return {
     kind,
     eventTypeIds: Array.isArray(params.event_type_ids) ? params.event_type_ids : [],
@@ -218,7 +218,7 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
     .filter(Boolean);
 
   if (form.kind === "inbound_after_silence") {
-    const minutes = minutosDoLimiar(form.thresholdValor, form.thresholdUnidade);
+    const minutes = thresholdMinutes(form.thresholdValor, form.thresholdUnidade);
     return {
       kind: "inbound_after_silence",
       params: {
@@ -274,7 +274,7 @@ function summaryLabel(
   }
   if (cfg.kind === "inbound_after_silence") {
     const minutes = (cfg.params as { threshold_minutes?: number } | undefined)?.threshold_minutes;
-    const screen = limiarDaTela(typeof minutes === "number" ? minutes : DEFAULT_RETORNO_MINUTES);
+    const screen = screenThreshold(typeof minutes === "number" ? minutes : DEFAULT_RETORNO_MINUTES);
     const unit =
       screen.unidade === "days"
         ? screen.valor === 1
@@ -349,7 +349,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
     setForm(next);
   }, [triggerConfig, open]);
 
-  const returnMinutes = minutosDoLimiar(form.thresholdValor, form.thresholdUnidade);
+  const returnMinutes = thresholdMinutes(form.thresholdValor, form.thresholdUnidade);
   const retornoInvalid =
     form.kind === "inbound_after_silence" && !limiarValido(returnMinutes);
   const invalidPause =
@@ -434,7 +434,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                 setForm((f) => {
                   const kind = v as TriggerKind;
                   if (kind === "inbound_after_silence" && f.kind !== "inbound_after_silence") {
-                    const screen = limiarDaTela(DEFAULT_RETORNO_MINUTES);
+                    const screen = screenThreshold(DEFAULT_RETORNO_MINUTES);
                     return { ...f, kind, thresholdValor: screen.valor, thresholdUnidade: screen.unidade };
                   }
                   return { ...f, kind };
@@ -604,13 +604,13 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   />
                   <Select
                     value={form.thresholdUnidade}
-                    onValueChange={(v) => setForm((f) => ({ ...f, thresholdUnidade: v as UnidadeDeLimiar }))}
+                    onValueChange={(v) => setForm((f) => ({ ...f, thresholdUnidade: v as ThresholdUnit }))}
                   >
                     <SelectTrigger id="trigger-retorno-unidade" className="w-32">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {UNIDADES_DE_LIMIAR.map((u) => (
+                      {THRESHOLD_UNITS.map((u) => (
                         <SelectItem key={u} value={u}>
                           {t(u === "minutes" ? "minutos" : u === "hours" ? "horas" : "dias")}
                         </SelectItem>

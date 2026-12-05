@@ -23,7 +23,7 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => null })),
 }));
 vi.mock("next/navigation", () => ({ redirect: h.redirect }));
-vi.mock("@/lib/http/ip-do-cliente", () => ({ ipDoCliente: () => null }));
+vi.mock("@/lib/http/ip-do-cliente", () => ({ clientIpFromHeaders: () => null }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: h.loadAuthUser }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: h.invalidar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

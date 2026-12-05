@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { deveCederTurnoAoRetorno } from "@/lib/followup/ceder-turno-ao-retorno";
+import { shouldYieldTurnToCallback } from "@/lib/followup/ceder-turno-ao-retorno";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -112,7 +112,7 @@ async function seedRegistration(c: Scenario, pointerId: string, minutesAgo: numb
 }
 
 function ceder(c: Scenario): Promise<boolean> {
-  return deveCederTurnoAoRetorno(pool, {
+  return shouldYieldTurnToCallback(pool, {
     organizationId: c.org,
     contactId: c.contactId,
     conversationId: c.conversationId,

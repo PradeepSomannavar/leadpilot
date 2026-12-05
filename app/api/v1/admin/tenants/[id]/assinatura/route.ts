@@ -19,7 +19,7 @@ import { adapter } from "@/lib/cobranca/provedores";
 import { switchOrganizationPlan } from "@/lib/cobranca/troca";
 import type { SubscriptionState, BillingProvider } from "@/lib/cobranca/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -45,7 +45,7 @@ async function openRoute({ params }: routeHandler): Promise<Open | { resposta: N
     return { resposta: platformAdminWriteFailure(err, requestId) };
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return { resposta: fail("not_found", "Not found", 404, { requestId }) };
   }
   return { admin, ator: adminCtx.user.id, tenantId, requestId };

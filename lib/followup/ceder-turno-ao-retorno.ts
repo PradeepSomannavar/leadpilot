@@ -1,13 +1,13 @@
 
 import type pg from "pg";
 
-import { agenteDoGatilhoAutomatico, noDeGatilhoDoGrafo } from "./agent-followup-gate";
+import { automaticTriggerAgent, graphTriggerNode } from "./agent-followup-gate";
 import { triggerConfigSchema } from "./api-schemas";
 import { flowGraphSchema } from "./graph-schema";
-import { gapQualificaRetorno, segmentoCasa } from "./gap-de-retorno";
-import { humanoNoComando, type EstadoDaConversaDeRetorno } from "./gatilho-retorno";
+import { gapQualifiesForReturn, segmentMatches } from "./gap-de-retorno";
+import { humanInControl, type ReturnConversationStatus } from "./gatilho-retorno";
 
-export interface PedidoDeCessao {
+export interface YieldRequest {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -28,9 +28,9 @@ function tagsOf(raw: unknown): string[] {
 }
 
 
-export async function deveCederTurnoAoRetorno(
+export async function shouldYieldTurnToCallback(
   pool: Pick<pg.Pool, "query">,
-  request: PedidoDeCessao,
+  request: YieldRequest,
 ): Promise<boolean> {
   try {
     const { rows: pointerRows } = await pool.query<{
@@ -77,7 +77,7 @@ export async function deveCederTurnoAoRetorno(
     );
     const raw = stateRows[0];
     if (!raw) return false;
-    const state: EstadoDaConversaDeRetorno = {
+    const state: ReturnConversationStatus = {
       is_group: Boolean(raw.is_group),
       is_blocked: Boolean(raw.is_blocked),
       force_human: Boolean(raw.force_human),
@@ -86,7 +86,7 @@ export async function deveCederTurnoAoRetorno(
       tags: tagsOf(raw.tags),
     };
     const now = request.agora ?? new Date();
-    if (state.is_group || state.is_blocked || humanoNoComando(state, now)) return false;
+    if (state.is_group || state.is_blocked || humanInControl(state, now)) return false;
 
 
 
@@ -137,7 +137,7 @@ export async function deveCederTurnoAoRetorno(
     for (const row of graphs) {
       const parsed = flowGraphSchema.safeParse(row.graph);
       if (!parsed.success) continue;
-      const inValue = noDeGatilhoDoGrafo(parsed.data);
+      const inValue = graphTriggerNode(parsed.data);
       if (inValue) requestsAgentByVersion.set(row.id, inValue.pedeAgente);
     }
 
@@ -161,12 +161,12 @@ export async function deveCederTurnoAoRetorno(
     }
 
     for (const pointer of pointers) {
-      if (!gapQualificaRetorno(previousLocal, now, pointer.threshold_minutes)) continue;
-      if (!segmentoCasa(pointer.segments, state.tags)) continue;
+      if (!gapQualifiesForReturn(previousLocal, now, pointer.threshold_minutes)) continue;
+      if (!segmentMatches(pointer.segments, state.tags)) continue;
 
       const requestsAgent = requestsAgentByVersion.get(pointer.active_version_id);
       if (requestsAgent === undefined) continue;
-      const { barrado: blocked } = agenteDoGatilhoAutomatico(
+      const { barrado: blocked } = automaticTriggerAgent(
         agentByPointer.get(pointer.id) ?? null,
         requestsAgent,
       );

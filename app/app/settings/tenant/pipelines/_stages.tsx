@@ -28,7 +28,7 @@ import {
 import { useTaxasDasEtapas } from "@/hooks/pipelines/useWinRates";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
 import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
@@ -629,7 +629,7 @@ export function StagesSection({
 
               {passo && (
                 <p className="text-xs text-text-muted" data-testid={`passo-de-${etapa.id}`}>
-                  {t("The assistant uses this stage to")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                  {t("The assistant uses this stage to")} «{t(STEP_LABEL[passo])}».{" "}
                   <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
                     {t("Change this")}
                   </a>
@@ -733,7 +733,7 @@ export function StagesSection({
                       className="text-sm leading-relaxed text-warning-fg"
                       data-testid={`arquivar-perde-passo-${etapa.id}`}
                     >
-                      {t("This is the stage the assistant uses to")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                      {t("This is the stage the assistant uses to")} «{t(STEP_LABEL[passo])}».{" "}
                       {t(
                         "By archiving it, it stops moving the card at that step until you choose another stage in",
                       )}{" "}

@@ -12,7 +12,7 @@ import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { sendEmail } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
 import { cadencesOn } from "@/lib/cadencias/modulo";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { z } from "zod";
@@ -433,7 +433,7 @@ async function createStepTask(
   if (error || !data) throw new Error(error?.message === "cadencia_claim_lost" ? "cadencia_claim_lost" : "cadencia_task_create_failed");
   if (!data.criada_agora || !data.tarefa) return;
   void audit({ action: "crm_task.created", organizationId: enrollment.organization_id, resourceType: "crm_task", resourceId: data.tarefa.id, bypassedRls: true, requestId, metadata: { origem: "cadencias", cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, passo_id: step.id } });
-  const [{ portaDaAplicacao: applicationPort }, { registraAtividadeDaTarefa: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
+  const [{ applicationPort: applicationPort }, { registraAtividadeDaTarefa: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
   await recordActivityOfTask(applicationPort(), { organizationId: enrollment.organization_id, tarefa: data.tarefa, tipo: "task_created", actor: { type: "webhook_source", id: "cadencias" } });
 }
 
@@ -562,7 +562,7 @@ async function releaseWithoutAdvance(admin: Admin, enrollment: EnrollmentRow, no
 
 export async function processCadences(admin: Admin, now: Date, requestId: string): Promise<TickResult> {
   const empty: TickResult = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
-  if (!(await moduloLigado(admin, "cadencias"))) return empty;
+  if (!(await isModuleEnabled(admin, "cadencias"))) return empty;
   const { data: candidates, error: readError } = await admin.rpc("fn_cadencias_reivindicar", { p_agora: now.toISOString() });
   if (readError || !Array.isArray(candidates)) throw new Error("cadencia_queue_claim_failed");
   const result: TickResult = empty;

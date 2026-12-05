@@ -1,16 +1,16 @@
 
 
 /** O sufixo que marca uma lead já redigida. É ele que torna a retomada segura. */
-export const SUFIXO_ANONIMIZADO = " (anonimizado)";
+export const ANONYMIZED_SUFFIX = " (anonimizado)";
 
 /** Quanto do título original sobrevive. O resto é PII em potencial. */
-export const TITULO_PRESERVADO = 20;
+export const PRESERVED_TITLE = 20;
 
 
-export const PAYLOAD_REDIGIDO: Record<string, unknown> = { redacted: true };
+export const REDACTED_PAYLOAD: Record<string, unknown> = { redacted: true };
 
 
-export const STATUS_DA_REGUA_VIVA = [
+export const LIVE_SCHEDULE_STATUSES = [
   "active",
   "waiting_reply",
 
@@ -24,14 +24,14 @@ export const STATUS_DA_REGUA_VIVA = [
  * O motivo gravado em `cancel_reason` — curto, sem PII, e greppável na
  * auditoria, no mesmo vocabulário de `nono_digito_merge`.
  */
-export const MOTIVO_CANCELAMENTO_POR_LGPD = "Anonymized contact (LGPD)";
+export const LGPD_CANCELLATION_REASON = "Anonymized contact (LGPD)";
 
-export function jaRedigida(title: string | null): boolean {
-  return (title ?? "").endsWith(SUFIXO_ANONIMIZADO);
+export function alreadyRedacted(title: string | null): boolean {
+  return (title ?? "").endsWith(ANONYMIZED_SUFFIX);
 }
 
-export function tituloRedigido(title: string | null): string {
-  return `${(title ?? "").slice(0, TITULO_PRESERVADO)}${SUFIXO_ANONIMIZADO}`;
+export function redactedTitle(title: string | null): string {
+  return `${(title ?? "").slice(0, PRESERVED_TITLE)}${ANONYMIZED_SUFFIX}`;
 }
 
 
@@ -42,7 +42,7 @@ export interface Filtravel<T> extends PromiseLike<T> {
   limit(n: number): Filtravel<T>;
 }
 
-export interface ClienteDaCascata {
+export interface CascadeClient {
   from(table: string): {
     select(columns: string): Filtravel<{ data: unknown; error: { message: string } | null }>;
     update(patch: Record<string, unknown>): Filtravel<{ error: { message: string } | null }>;
@@ -50,13 +50,13 @@ export interface ClienteDaCascata {
 }
 
 /** O texto-sentinela que marca uma nota de memória do agente JÁ redigida. */
-export const NOTA_REDIGIDA = "(anonimizado)";
+export const REDACTED_NOTE = "(anonimizado)";
 
 /**
  * O body que a anonimização do BANCO grava em toda mensagem redigida
  * (`fn_redigir_conversas_ao_anonimizar` e `fn_lgpd_cascade_redact_contact`). …
  */
-export const MENSAGEM_REDIGIDA = "[mensagem anonimizada]";
+export const REDACTED_MESSAGE = "[mensagem anonimizada]";
 
 /**
  * Redação do `tool_calls` de uma run (issue #1957). Cada passo vira
@@ -80,14 +80,14 @@ export function redigirToolCalls(toolCalls: unknown): unknown[] {
 }
 
 /** A run ainda tem passo não redigido? `[]` de nascença não tem. */
-export function toolCallsPendentes(toolCalls: unknown): boolean {
+export function pendingToolCalls(toolCalls: unknown): boolean {
   return (
     Array.isArray(toolCalls) &&
     toolCalls.some((p) => (p as { redacted?: unknown } | null)?.redacted !== true)
   );
 }
 
-export interface ResultadoDaRedacao {
+export interface RedactionResult {
   /** As leads cujo título foi redigido AGORA (não as que já estavam). */
   leadsRedigidas: string[];
   /** Quantas atividades foram redigidas AGORA. */
@@ -109,7 +109,7 @@ export interface ResultadoDaRedacao {
 }
 
 
-export function houveRedacao(r: ResultadoDaRedacao): boolean {
+export function wasRedacted(r: RedactionResult): boolean {
   return (
     r.leadsRedigidas.length > 0 ||
     r.atividadesRedigidas > 0 ||
@@ -122,10 +122,10 @@ export function houveRedacao(r: ResultadoDaRedacao): boolean {
 }
 
 
-export async function completarRedacaoDoContato(
-  db: ClienteDaCascata,
+export async function completeContactRedaction(
+  db: CascadeClient,
   contact: { id: string; organizationId: string },
-): Promise<ResultadoDaRedacao> {
+): Promise<RedactionResult> {
   const leadsRedacted: string[] = [];
   const failures: string[] = [];
   const tables: string[] = [];
@@ -140,10 +140,10 @@ export async function completarRedacaoDoContato(
 
   const leads = (leadData ?? []) as { id: string; title: string | null }[];
   for (const row of leads) {
-    if (jaRedigida(row.title)) continue;
+    if (alreadyRedacted(row.title)) continue;
     const { error } = await db
       .from("crm_leads")
-      .update({ title: tituloRedigido(row.title) })
+      .update({ title: redactedTitle(row.title) })
       .eq("organization_id", contact.organizationId)
       .eq("id", row.id);
     if (error) failures.push(`crm_leads ${row.id}: ${error.message}`);
@@ -168,7 +168,7 @@ export async function completarRedacaoDoContato(
   if (pendingItems.length > 0) {
     const { error } = await db
       .from("crm_lead_activities")
-      .update({ payload: PAYLOAD_REDIGIDO })
+      .update({ payload: REDACTED_PAYLOAD })
       .eq("organization_id", contact.organizationId)
       .in("id", pendingItems);
     if (error) failures.push(`crm_lead_activities: ${error.message}`);
@@ -185,7 +185,7 @@ export async function completarRedacaoDoContato(
     .select("id")
     .eq("organization_id", contact.organizationId)
     .eq("contact_id", contact.id)
-    .in("status", [...STATUS_DA_REGUA_VIVA]);
+    .in("status", [...LIVE_SCHEDULE_STATUSES]);
   if (scheduleSelErr) failures.push(`followup_enrollments select: ${scheduleSelErr.message}`);
 
   const schedulesLiveItems = ((scheduleData ?? []) as { id: string }[]).map((r) => r.id);
@@ -194,7 +194,7 @@ export async function completarRedacaoDoContato(
       .from("followup_enrollments")
       .update({
         status: "cancelled",
-        cancel_reason: MOTIVO_CANCELAMENTO_POR_LGPD,
+        cancel_reason: LGPD_CANCELLATION_REASON,
         completed_at: new Date().toISOString(),
 
 
@@ -220,12 +220,12 @@ export async function completarRedacaoDoContato(
   if (noteSelErr) failures.push(`lead_notes select: ${noteSelErr.message}`);
 
   const notesPendingItems = ((noteData ?? []) as { id: string; headline: string; body: string }[]).filter(
-    (n) => n.headline !== NOTA_REDIGIDA || n.body !== NOTA_REDIGIDA,
+    (n) => n.headline !== REDACTED_NOTE || n.body !== REDACTED_NOTE,
   );
   for (const note of notesPendingItems) {
     const { error } = await db
       .from("lead_notes")
-      .update({ headline: NOTA_REDIGIDA, body: NOTA_REDIGIDA, embedding: null })
+      .update({ headline: REDACTED_NOTE, body: REDACTED_NOTE, embedding: null })
       .eq("organization_id", contact.organizationId)
       .eq("id", note.id);
     if (error) failures.push(`lead_notes ${note.id}: ${error.message}`);
@@ -244,7 +244,7 @@ export async function completarRedacaoDoContato(
   if (runSelErr) failures.push(`ai_agent_runs select: ${runSelErr.message}`);
 
   const runs = ((runData ?? []) as { id: string; tool_calls: unknown }[]).filter((run) =>
-    toolCallsPendentes(run.tool_calls),
+    pendingToolCalls(run.tool_calls),
   );
   for (const run of runs) {
     const { error } = await db
@@ -317,7 +317,7 @@ export async function completarRedacaoDoContato(
     .select("id")
     .eq("organization_id", contact.organizationId)
     .eq("contact_id", contact.id)
-    .eq("body", MENSAGEM_REDIGIDA)
+    .eq("body", REDACTED_MESSAGE)
     .not("media_derived_text", "is", null);
   if (transcSelErr) failures.push(`messages media_derived_text select: ${transcSelErr.message}`);
 
@@ -328,7 +328,7 @@ export async function completarRedacaoDoContato(
       .update({ media_derived_text: null })
       .eq("organization_id", contact.organizationId)
       .eq("contact_id", contact.id)
-      .eq("body", MENSAGEM_REDIGIDA)
+      .eq("body", REDACTED_MESSAGE)
       .not("media_derived_text", "is", null);
     if (error) failures.push(`messages media_derived_text: ${error.message}`);
     else {
@@ -351,27 +351,27 @@ export async function completarRedacaoDoContato(
 }
 
 
-export const MAX_CONTATOS_EXAMINADOS = 5000;
+export const MAX_CONTACTS_CHECKED = 5000;
 
 
-export const MAX_CONTATOS_POR_VARREDURA = 200;
+export const MAX_CONTACTS_PER_SWEEP = 200;
 
 
-export const CONTATOS_POR_BLOCO = 100;
+export const CONTACTS_PER_BATCH = 100;
 
-export interface ContatoCompletado {
+export interface CompletedContact {
   contactId: string;
   organizationId: string;
-  resultado: ResultadoDaRedacao;
+  resultado: RedactionResult;
 }
 
-export interface ResultadoDaVarredura {
+export interface RedactionSweepResult {
 
   examinados: number;
 
   comResiduo: number;
 
-  completados: ContatoCompletado[];
+  completados: CompletedContact[];
 
   temResto: boolean;
   falhas: string[];
@@ -391,7 +391,7 @@ function idsWithResidue(argumentsLocal: {
   const { leads, atividades: activities, notas: notes, runs, estados: states, sociais: social, transcricoes: transcripts } = argumentsLocal;
   const withResidue = new Set<string>();
   for (const l of leads) {
-    if (l.contact_id && !jaRedigida(l.title)) withResidue.add(l.contact_id);
+    if (l.contact_id && !alreadyRedacted(l.title)) withResidue.add(l.contact_id);
   }
   for (const a of activities) {
     if (a.contact_id && (a.payload as { redacted?: unknown } | null)?.redacted !== true) {
@@ -399,12 +399,12 @@ function idsWithResidue(argumentsLocal: {
     }
   }
   for (const n of notes) {
-    if (n.contact_id && (n.headline !== NOTA_REDIGIDA || n.body !== NOTA_REDIGIDA)) {
+    if (n.contact_id && (n.headline !== REDACTED_NOTE || n.body !== REDACTED_NOTE)) {
       withResidue.add(n.contact_id);
     }
   }
   for (const r of runs) {
-    if (r.contact_id && toolCallsPendentes(r.tool_calls)) withResidue.add(r.contact_id);
+    if (r.contact_id && pendingToolCalls(r.tool_calls)) withResidue.add(r.contact_id);
   }
   for (const e of states) {
     if (e.contact_id && (e.next_action !== null || JSON.stringify(e.qualification) !== "{}")) {
@@ -421,11 +421,11 @@ function idsWithResidue(argumentsLocal: {
 }
 
 
-export async function varrerRedacoesIncompletas(
-  db: ClienteDaCascata,
-  limit: number = MAX_CONTATOS_POR_VARREDURA,
-): Promise<ResultadoDaVarredura> {
-  const empty = (failures: string[]): ResultadoDaVarredura => ({
+export async function sweepIncompleteRedactions(
+  db: CascadeClient,
+  limit: number = MAX_CONTACTS_PER_SWEEP,
+): Promise<RedactionSweepResult> {
+  const empty = (failures: string[]): RedactionSweepResult => ({
     examinados: 0,
     comResiduo: 0,
     completados: [],
@@ -437,7 +437,7 @@ export async function varrerRedacoesIncompletas(
     .from("contacts")
     .select("id, organization_id")
     .eq("is_anonymized", true)
-    .limit(MAX_CONTATOS_EXAMINADOS);
+    .limit(MAX_CONTACTS_CHECKED);
   if (error) return empty([`contacts: ${error.message}`]);
 
   const contacts = (data ?? []) as { id: string; organization_id: string }[];
@@ -445,8 +445,8 @@ export async function varrerRedacoesIncompletas(
   const failures: string[] = [];
   const pendingItems: string[] = [];
 
-  for (let i = 0; i < contacts.length; i += CONTATOS_POR_BLOCO) {
-    const block = contacts.slice(i, i + CONTATOS_POR_BLOCO).map((c) => c.id);
+  for (let i = 0; i < contacts.length; i += CONTACTS_PER_BATCH) {
+    const block = contacts.slice(i, i + CONTACTS_PER_BATCH).map((c) => c.id);
 
     const { data: leads, error: leadErr } = await db
       .from("crm_leads")
@@ -492,7 +492,7 @@ export async function varrerRedacoesIncompletas(
       .from("messages")
       .select("contact_id")
       .in("contact_id", block)
-      .eq("body", MENSAGEM_REDIGIDA)
+      .eq("body", REDACTED_MESSAGE)
       .not("media_derived_text", "is", null);
     if (transcErr) failures.push(`messages media_derived_text varredura: ${transcErr.message}`);
 
@@ -514,14 +514,14 @@ export async function varrerRedacoesIncompletas(
     for (const id of matches) if (orgOf.has(id)) pendingItems.push(id);
   }
 
-  const completed: ContatoCompletado[] = [];
+  const completed: CompletedContact[] = [];
   for (const id of pendingItems.slice(0, limit)) {
-    const result = await completarRedacaoDoContato(db, {
+    const result = await completeContactRedaction(db, {
       id,
       organizationId: orgOf.get(id) as string,
     });
     failures.push(...result.falhas);
-    if (houveRedacao(result)) {
+    if (wasRedacted(result)) {
       completed.push({ contactId: id, organizationId: orgOf.get(id) as string, resultado: result });
     }
   }
@@ -530,7 +530,7 @@ export async function varrerRedacoesIncompletas(
     examinados: contacts.length,
     comResiduo: pendingItems.length,
     completados: completed,
-    temResto: pendingItems.length > limit || contacts.length >= MAX_CONTATOS_EXAMINADOS,
+    temResto: pendingItems.length > limit || contacts.length >= MAX_CONTACTS_CHECKED,
     falhas: failures,
   };
 }

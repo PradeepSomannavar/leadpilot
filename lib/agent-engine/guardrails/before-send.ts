@@ -1,4 +1,4 @@
-import { comercialExigeHumano, contemAssuntoComercialNaSaida, restricaoComercialBarra, trechoComercialNaSaida } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalacao/assunto-comercial';
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
@@ -402,7 +402,7 @@ export const clinicalClaimGate: Gate = {
 export const commercialRestrictionGate: Gate = {
   name: 'commercial_restriction',
   evaluate: (ctx) => {
-    if (ctx.commercialRestrictionEnforced !== true || !contemAssuntoComercialNaSaida(ctx.body))
+    if (ctx.commercialRestrictionEnforced !== true || !containsCommercialSubjectInOutput(ctx.body))
       return { pass: true };
     return { pass: false, code: 'commercial_requires_human',
       reason: 'Amounts and negotiation require human support; don\'t send this reply.',
@@ -865,7 +865,7 @@ const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTim
 async function resolveCommercialRestriction(args: RunBeforeSendArgs, body: string): Promise<boolean> {
   if (args.enforceCommercialRestriction !== undefined) return args.enforceCommercialRestriction;
   if (args.approvedReply !== undefined || args.meetingDelivery !== undefined) return false;
-  return restricaoComercialBarra(body, () => comercialExigeHumano(args.pool, args.tenantId), (m, c) => args.log.warn(m, c));
+  return blocksDueToCommercialRestriction(body, () => commercialRequiresHuman(args.pool, args.tenantId), (m, c) => args.log.warn(m, c));
 }
 
 export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSendResult> {
@@ -1084,7 +1084,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
 
             textoBarrado: bodyDoModelo,
-            trecho: veto.gate === 'commercial_restriction' ? trechoComercialNaSaida(bodyDoModelo) : null,
+            trecho: veto.gate === 'commercial_restriction' ? commercialExcerptInOutput(bodyDoModelo) : null,
           });
           if (!r.routed) {
             args.log.info('veto sem negócio para pendurar: registrado no event_log', {

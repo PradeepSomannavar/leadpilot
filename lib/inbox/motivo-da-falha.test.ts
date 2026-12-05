@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { motivoDaFalhaDaMensagem } from "./motivo-da-falha";
+import { messageFailureReason } from "./motivo-da-falha";
 
 const t = (s: string) => s;
 const reason = (error_code: string | null, error_message: string | null) =>
-  motivoDaFalhaDaMensagem({ error_code, error_message }, t);
+  messageFailureReason({ error_code, error_message }, t);
 const GENERIC = "This message couldn't be sent.";
 
 describe("motivoDaFalhaDaMensagem: our message appears", () => {

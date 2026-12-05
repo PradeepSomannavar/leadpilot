@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { lerContatosComInscricaoViva } from "@/lib/followup/inscricao-viva";
+import { readContactsWithLiveEnrollment } from "@/lib/followup/inscricao-viva";
 
 
 
@@ -47,7 +47,7 @@ export async function loadContactFacts(
   const now = (options.agora ?? new Date()).toISOString();
 
   const [enrollment, hours] = await Promise.all([
-    lerContatosComInscricaoViva(admin, organizationId, [contactId]).then(
+    readContactsWithLiveEnrollment(admin, organizationId, [contactId]).then(
       (live) => live.has(contactId),
       (errorLocal: unknown) => {
         logger.warn("[automation.fatos] não foi possível ler a inscrição viva do contato", {

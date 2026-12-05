@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { nomeDaEtapa, useEtapasDeGatilho, type EtapaDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
-import type { NomesDeValor } from "@/lib/followup/vocabulario";
+import type { ValueNames } from "@/lib/followup/vocabulario";
 
 /**
  * The pipeline stages visible to the entire builder — ONE read for the rule
@@ -15,7 +15,7 @@ export interface EtapasDoFluxo {
   carregando: boolean;
   /** The read failed: the list is empty because it could not be determined, not because there are no stages. */
   falhou: boolean;
-  nomes: NomesDeValor;
+  nomes: ValueNames;
 }
 
 const NO_STAGES: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };

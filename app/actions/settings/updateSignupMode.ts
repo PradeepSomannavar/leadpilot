@@ -12,7 +12,7 @@ import {
   signupMode,
   type SignupMode,
 } from "@/lib/auth/politica-de-cadastro";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };
 
@@ -46,7 +46,7 @@ export async function updateSignupMode(
     resourceType: "platform_settings",
     metadata: { de: previous, para: parsed.data.signup_mode },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

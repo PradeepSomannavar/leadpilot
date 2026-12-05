@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { apiClient } from "@/lib/api/client";
-import type { FluxoDeEtapa } from "@/lib/followup/fluxos-da-etapa";
+import type { StageFlow } from "@/lib/followup/fluxos-da-etapa";
 
 
 export interface EtapaDoFunil {
@@ -16,7 +16,7 @@ export interface EtapaDoFunil {
   expected_duration_hours?: number | null;
   last_change_actor_kind?: string | null;
   last_change_at?: string | null;
-  fluxos?: FluxoDeEtapa[];
+  fluxos?: StageFlow[];
 }
 
 export type MapaDoAgente = Record<LeadStage, string | null>;

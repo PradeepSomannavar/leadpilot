@@ -1,4 +1,4 @@
-import { perfilDoPais, type DocumentoDoTitular } from "@/lib/legal/perfil-do-pais";
+import { countryProfile, type DataSubjectDocument } from "@/lib/legal/perfil-do-pais";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 
@@ -156,10 +156,10 @@ function normalizeHeader(h: string): string {
 export function mapHeader(
   header: string[],
   t?: (text: string) => string,
-  document?: DocumentoDoTitular,
+  document?: DataSubjectDocument,
 ): { indices: Record<string, number>; motivo: string | null } {
   const _t = t || ((x) => x);
-  const doc = document ?? perfilDoPais(null).documento;
+  const doc = document ?? countryProfile(null).documento;
   const aliases: Record<string, readonly string[]> = {
     ...HEADER_ALIASES,
     cpf: [...(HEADER_ALIASES.cpf ?? []), ...doc.apelidosDoCabecalho],
@@ -217,12 +217,12 @@ export function mapRow(
   cells: string[],
   indices: Record<string, number>,
   t?: (text: string) => string,
-  documentLocal?: DocumentoDoTitular,
+  documentLocal?: DataSubjectDocument,
   phoneExample?: string,
 ): { contato: NormalizedRow; motivo: string | null } {
   const _t = t || ((x) => x);
-  const doc = documentLocal ?? perfilDoPais(null).documento;
-  const exampleOfPhone = phoneExample ?? perfilDoPais(null).telefoneExemplo;
+  const doc = documentLocal ?? countryProfile(null).documento;
+  const exampleOfPhone = phoneExample ?? countryProfile(null).telefoneExemplo;
   const get = (fieldLocal2: string): string => {
     const idx = indices[fieldLocal2];
     return idx === undefined ? "" : (cells[idx] ?? "").trim();

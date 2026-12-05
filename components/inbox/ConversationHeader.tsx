@@ -44,7 +44,7 @@ import { useIaComDono } from "@/hooks/inbox/useIaComDono";
 import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import { FaixaDaCarteira } from "@/components/inbox/FaixaDaCarteira";
-import { comandoDaConversa, ROTULO_DO_MOTIVO } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
 import { DialogoDeConvite, ParticipantesDaConversa } from "@/components/inbox/ParticipantesDaConversa";
@@ -52,7 +52,7 @@ import { DialogoMoverParaFila, ItemMoverParaFila } from "@/components/inbox/Move
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 import { ItemReservarServico, ReservarServicoNaConversa } from "@/components/agenda/ReservarServicoNaConversa";
-import { motivoDoContato } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
@@ -167,9 +167,9 @@ export function ConversationHeader({
     automaticoDaOrg: automaticOfOrg.data,
     automaticoDaConversa: conversation.automatico_da_conversa ?? undefined,
   };
-  const { comando: command, automaticoAtivo: automaticActive, travaVigente: lockCurrent, motivo: reason } = comandoDaConversa(factsOfCommand);
+  const { comando: command, automaticoAtivo: automaticActive, travaVigente: lockCurrent, motivo: reason } = conversationControl(factsOfCommand);
   const releaseReturnsOnAutomatic =
-    comandoDaConversa({
+    conversationControl({
       ...factsOfCommand,
       status: "open",
       assigned_to_user_id: null,
@@ -416,7 +416,7 @@ export function ConversationHeader({
               conversationId={conversation.id}
               provider={conversation.channel_sessions?.provider ?? null}
               lastInboundAt={conversation.last_inbound_at}
-              bloqueio={motivoDoContato(c, t)}
+              bloqueio={contactReason(c, t)}
               encerrada={status === "closed"}
               comoItemDeMenu
             />
@@ -529,8 +529,8 @@ export function ConversationHeader({
       </div>
         {reason !== null && (
           <Badge variant="outline" className="h-4 w-fit max-w-full truncate px-1.5 text-[10px]"
-            title={t(ROTULO_DO_MOTIVO[reason])} data-testid="badge-atendimento-humano">
-            {t(ROTULO_DO_MOTIVO[reason])}
+            title={t(REASON_LABEL[reason])} data-testid="badge-atendimento-humano">
+            {t(REASON_LABEL[reason])}
           </Badge>
         )}
         {canModeAiWithOwner && modeEnabled && reason === null && (

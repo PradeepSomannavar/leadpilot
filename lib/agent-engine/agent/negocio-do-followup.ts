@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { camposDoFunil, camposPorEscopo } from '@/lib/leads/campos-do-funil';
+import { pipelineFields, fieldsByScope } from '@/lib/leads/campos-do-funil';
 import type { CustomFieldDef } from '@/lib/schemas/settings';
 
 
@@ -52,7 +52,7 @@ export function dealBlock(deal: FollowUpDeal | null): string {
   if (stage) rowsLocal.push(`Etapa atual: ${stage}`);
 
   const custom = deal.custom_fields ?? {};
-  const fieldsLocal = camposPorEscopo(camposDoFunil(deal.pipeline_settings), 'negocio');
+  const fieldsLocal = fieldsByScope(pipelineFields(deal.pipeline_settings), 'negocio');
   for (const fieldLocal2 of fieldsLocal) {
     const v = readableValue(fieldLocal2, custom[fieldLocal2.key]);
     if (v !== null) rowsLocal.push(`${fieldLocal2.label}: ${v}`);

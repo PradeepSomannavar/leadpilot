@@ -7,7 +7,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   chaveDeMapasSchema,
   estadoDaChaveDeMapas,
@@ -31,7 +31,7 @@ export async function GET(): Promise<Response> {
     const state = await estadoDaChaveDeMapas(createAdminClient(), authz.org.orgId);
     return ok(stateBody(state), { requestId });
   } catch {
-    return fail("internal_error", traduzir("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", translate("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
   }
 }
 
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -103,7 +103,7 @@ export async function DELETE(): Promise<Response> {
   try {
     removed = await removerChaveDeMapas(admin, authz.org.orgId);
   } catch {
-    return fail("internal_error", traduzir("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", translate("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
   }
   if (removed) {
     await audit({

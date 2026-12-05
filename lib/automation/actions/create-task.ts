@@ -1,6 +1,6 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { criarTarefaInterna, type AtribuicaoDaTarefa } from "@/lib/tarefas/criar-tarefa";
 
@@ -20,7 +20,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "create_task", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  const resultado = await criarTarefaInterna(portaDaAplicacao(), {
+  const resultado = await criarTarefaInterna(applicationPort(), {
     organizationId: ctx.organizationId,
     titulo: title,
     venceEmDias: expiresInDays,

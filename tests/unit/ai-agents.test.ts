@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "../..");
 const FOLDER = join(ROOT, "app/app/ai/agents");
-const PHRASE_IN_ENGLISH = /(t|traduzir)\("[^"]*agents?[ ".,]/i;
+const PHRASE_IN_ENGLISH = /(t|translate)\("[^"]*agents?[ ".,]/i;
 
 function filesOfScreen(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((e) => {

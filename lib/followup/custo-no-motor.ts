@@ -1,7 +1,7 @@
 import type { NodeType } from './graph-schema';
 
 
-export const CUSTO_NO_MOTOR: Record<NodeType, number> = {
+export const ENGINE_COST: Record<NodeType, number> = {
 
   trigger: 1,
   condition: 1,
@@ -24,4 +24,4 @@ export const CUSTO_NO_MOTOR: Record<NodeType, number> = {
 };
 
 
-export const TETO_DE_PASSOS_DO_MOTOR = 80;
+export const ENGINE_STEP_CAP = 80;

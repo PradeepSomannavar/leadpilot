@@ -121,7 +121,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { DELETE, POST } from "@/app/api/v1/leads/[id]/attachments/route";
 import { GET as GET_MIDIA } from "@/app/api/v1/leads/[id]/attachments/[attachmentId]/media/route";
 import { cascadeRedactContact } from "@/lib/lgpd/redact-cascade";
-import { camposComAnexo, validaCamposExigidos } from "@/lib/leads/campos-exigidos";
+import { fieldsWithAttachment, validateRequiredFields } from "@/lib/leads/campos-exigidos";
 
 const ORG = h.org;
 const OTHER = "33333333-3333-4333-8333-333333333333";
@@ -322,7 +322,7 @@ describe("step ruler — file field counts table, not `custom_fields`", () => {
   const destination = { stageId: STAGE, desfecho: null };
 
   it("a forged list in `custom_fields` does not pass the ruler", () => {
-    const verdict = validaCamposExigidos({
+    const verdict = validateRequiredFields({
       lead: { custom_fields: { comprovante: [{ id: "x", name: "falso.pdf" }] } },
       settingsDoFunil: settings,
       destino: destination,
@@ -331,17 +331,17 @@ describe("step ruler — file field counts table, not `custom_fields`", () => {
   });
 
   it("the attachment in the table passes the ruler", async () => {
-    const supabase = { from: h.consulta } as unknown as Parameters<typeof camposComAnexo>[0];
-    const withAttachment = await camposComAnexo(supabase, settings, ORG, LEAD);
+    const supabase = { from: h.consulta } as unknown as Parameters<typeof fieldsWithAttachment>[0];
+    const withAttachment = await fieldsWithAttachment(supabase, settings, ORG, LEAD);
     expect([...withAttachment]).toEqual(["comprovante"]);
     expect(
-      validaCamposExigidos({ lead: { custom_fields: {} }, settingsDoFunil: settings, destino: destination, camposComAnexo: withAttachment })
+      validateRequiredFields({ lead: { custom_fields: {} }, settingsDoFunil: settings, destino: destination, camposComAnexo: withAttachment })
         .faltando,
     ).toEqual([]);
   });
 
   it("business attachment from ANOTHER organization does not count", async () => {
-    const supabase = { from: h.consulta } as unknown as Parameters<typeof camposComAnexo>[0];
-    expect([...(await camposComAnexo(supabase, settings, ORG, LEAD_OTHER))]).toEqual([]);
+    const supabase = { from: h.consulta } as unknown as Parameters<typeof fieldsWithAttachment>[0];
+    expect([...(await fieldsWithAttachment(supabase, settings, ORG, LEAD_OTHER))]).toEqual([]);
   });
 });

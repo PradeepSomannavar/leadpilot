@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { numeroForaDoArComSaida } from "@/lib/inbox/outros-numeros";
+import { offlineNumberWithAlternative } from "@/lib/inbox/outros-numeros";
 
 interface Props {
   conversationId: string;
@@ -26,7 +26,7 @@ export function NumeroForaDoAr({
   const { data: sessions } = useChannelSessions({ refetchInterval: 30_000 });
   const [openLocal, setOpen] = useState(false);
 
-  if (!numeroForaDoArComSaida(sessions, channelSessionId)) return null;
+  if (!offlineNumberWithAlternative(sessions, channelSessionId)) return null;
 
   return (
     <div

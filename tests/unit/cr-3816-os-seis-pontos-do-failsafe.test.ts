@@ -8,7 +8,7 @@ import {
 } from "@/lib/agent-engine/guardrails/human-promise";
 import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
-import { montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
+import { buildCaseSummary } from "@/lib/escalacao/resumo-do-caso";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
@@ -213,19 +213,19 @@ describe("point 4 — the summary opens with the client's LAST statement, with t
   ] as const;
 
   it("(4a) the first 160 characters — the cut off of the team notice — contain the last line", () => {
-    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    const summary = buildCaseSummary(CONVERSATION, REASON);
     expect(summary.slice(0, 160)).toContain("Pode ser quinta às 10h?");
     expect(summary.slice(0, 160)).not.toContain("Sou a assistente virtual");
   });
 
   it("(4b) the reason for the opening also fits into the cut", () => {
-    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    const summary = buildCaseSummary(CONVERSATION, REASON);
     expect(summary.slice(0, 160)).toContain("Reason");
     expect(summary.slice(0, 160)).toContain("promised a human");
   });
 
   it("(4c) the complete statement continues in the same field — this is what the Center shows", () => {
-    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    const summary = buildCaseSummary(CONVERSATION, REASON);
     expect(summary).toContain("Support: Oi, bom dia! Sou a assistente virtual da Acme.");
     expect(summary).toContain("Client: Bom dia");
     expect(summary).toContain("Support: Tem algum dia ou período melhor para o contato?");
@@ -233,7 +233,7 @@ describe("point 4 — the summary opens with the client's LAST statement, with t
   });
 
   it("(4d) without the client's speech, the summary doesn't come up with ideas: just the reason", () => {
-    const summary = montarResumoDoCaso(
+    const summary = buildCaseSummary(
       [{ direction: "outbound", body: "Falamos em breve." }],
       REASON,
     );

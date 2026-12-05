@@ -2,8 +2,8 @@
 
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
+import { translate } from "@/lib/i18n/dicionario";
+import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 import { ApiError } from "@/lib/api/types";
 import { failureKind } from "@/lib/api/retentativa";
 
@@ -121,7 +121,7 @@ function toastFor(err: unknown, t: (text: string) => string): void {
 }
 
 export function showApiError(err: unknown): void {
-  toastFor(err, (textLocal2) => traduzir(textLocal2, idiomaAtual()));
+  toastFor(err, (textLocal2) => translate(textLocal2, currentLanguage()));
 }
 
 export function useApiErrorHandler(): (err: unknown) => void {

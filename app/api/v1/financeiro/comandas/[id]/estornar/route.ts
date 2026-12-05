@@ -6,9 +6,9 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { estornarSchema } from "@/lib/financeiro/comanda";
+import { reverseSchema } from "@/lib/financeiro/comanda";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,14 +42,14 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
   // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const parsed = estornarSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = reverseSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return fail(
       "validation_failed",

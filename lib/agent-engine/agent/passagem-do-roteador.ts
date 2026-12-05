@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { IDIOMA_DA_CONVERSA } from '@/lib/prospecting/idioma';
 
 
@@ -21,13 +21,13 @@ export async function turnOrganizationLanguage(
       'select locale from organizations where id=$1',
       [tenantId],
     );
-    return normalizarIdioma(rows[0]?.locale ?? null);
+    return normalizeLanguage(rows[0]?.locale ?? null);
   } catch (err) {
     log.warn('passagem do roteador: locale da organização não lido — aviso sai em português', {
       tenantId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return normalizarIdioma(null);
+    return normalizeLanguage(null);
   }
 }
 

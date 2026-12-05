@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { estamparOrigemDaPagina } from "@/lib/leads/origem-do-site";
+import { stampPageSource } from "@/lib/leads/origem-do-site";
 import {
-  casarOrigemPorHorario,
-  esquecerChaveDaOrigemPorHorario,
+  matchSourceByTime,
+  forgetTimeBasedSourceKey,
 } from "@/lib/leads/origem-por-horario";
 import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
 
@@ -80,7 +80,7 @@ const contact = (id: string) => tables.contacts!.find((c) => c.id === id)!;
 const click = () => tables.meta_ads_click_refs![0]!;
 
 beforeEach(() => {
-  esquecerChaveDaOrigemPorHorario();
+  forgetTimeBasedSourceKey();
   const UTM = { utm_source: "site", utm_campaign: "Landing · Verão" };
   tables = {
     organizations: [{ id: ORG, settings: { conversions: { site_origin_by_click_time: true } } }],
@@ -114,7 +114,7 @@ beforeEach(() => {
 
 
 async function yDeduzClick() {
-  await casarOrigemPorHorario(admin, {
+  await matchSourceByTime(admin, {
     organizationId: ORG,
     contactId: "y",
     messageId: "msg-y",
@@ -136,7 +136,7 @@ async function yDeduzClick() {
 async function xProofClick() {
   const casado = await casarClickRef(admin, ORG, "K7M2P9", "x");
   expect(casado, "o código de X não casou").not.toBeNull();
-  await estamparOrigemDaPagina(admin, ORG, "x", {
+  await stampPageSource(admin, ORG, "x", {
     utm: casado!.utm,
     capturadaEm: new Date().toISOString(),
   });

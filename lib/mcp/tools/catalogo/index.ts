@@ -1,5 +1,5 @@
 
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { TOOLS_AGENDAMENTO } from "./agendamento";
 import { TOOLS_ATENDIMENTO } from "./atendimento";
@@ -55,7 +55,7 @@ export function catalogEntry(name: string): McpToolCatalogEntry | undefined {
 }
 
 
-export function deModuloDesligado(name: string, enabled: readonly ModuloOpcional[]): boolean {
+export function deModuloDesligado(name: string, enabled: readonly OptionalModule[]): boolean {
   const mod = catalogEntry(name)?.modulo;
   return mod !== undefined && !enabled.includes(mod);
 }

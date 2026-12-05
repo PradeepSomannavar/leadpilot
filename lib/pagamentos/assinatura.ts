@@ -1,7 +1,7 @@
 /** A PROVA DE ORIGEM DO AVISO DE PAGAMENTO — o segredo de CADA recebimento (issue #3509). */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
+import { usablePublicUrl } from "@/lib/escalacao/url-publica";
 
 export const CABECALHO_DO_TOKEN = "x-webhook-token";
 /** O parâmetro de query que leva o segredo. Lido por NOME: a ordem muda no aviso. */
@@ -47,7 +47,7 @@ function compare(received: string, hashSaved: string, mode: "token" | "url_token
 
 export function urlDoAviso(base: string, provider: string, receiptId: string, token: string): string | null {
   const clean = base.trim().replace(/\/+$/, "");
-  if (!URL.canParse(clean) || new URL(clean).protocol !== "https:" || !urlPublicaUsavel(clean)) return null;
+  if (!URL.canParse(clean) || new URL(clean).protocol !== "https:" || !usablePublicUrl(clean)) return null;
   const url = new URL(`${clean}/api/v1/webhooks/pagamento/${provider}`);
   url.searchParams.set(PARAMETRO_DO_RECEBIMENTO_NA_URL, receiptId);
   url.searchParams.set(PARAMETRO_DO_TOKEN_NA_URL, token);

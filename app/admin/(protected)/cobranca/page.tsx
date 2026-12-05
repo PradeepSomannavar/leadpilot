@@ -7,9 +7,9 @@ import { gracePeriodDays } from "@/lib/cobranca/configuracao";
 import { ERROR_LABEL, STATE_LABEL } from "@/lib/cobranca/rotulos";
 import { delayedReading, readOverview, buildChecklist } from "@/lib/cobranca/visao-geral";
 import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { COLUNAS_DO_PLANO } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -47,10 +47,10 @@ interface ScreenClient {
  */
 export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();
-  const idioma = normalizarIdioma((user.user_metadata?.locale as string | undefined) ?? null);
-  const t = (text: string) => traduzir(text, idioma);
+  const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);
+  const t = (text: string) => translate(text, idioma);
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) notFound();
+  if (!(await isModuleEnabled(admin, "cobranca"))) notFound();
   const { aba: requestedTab } = await searchParams;
   const initialTab: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === requestedTab) ?? "visao-geral";
 

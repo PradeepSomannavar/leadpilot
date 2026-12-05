@@ -5,14 +5,14 @@ import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
-  portaDaAplicacao: vi.fn(),
+  applicationPort: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -99,7 +99,7 @@ const port: ReturnType<typeof double> = double([]);
 beforeEach(() => {
   vi.clearAllMocks();
   session();
-  vi.mocked(portaDaAplicacao).mockReturnValue({
+  vi.mocked(applicationPort).mockReturnValue({
     async query() {
       return [];
     },

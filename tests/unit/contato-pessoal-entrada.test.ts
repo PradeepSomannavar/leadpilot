@@ -14,20 +14,20 @@ const drenarEventsInbound = vi.fn(async () => {});
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => closesRequest(...(a as [])),
+  closeRequest: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
+  ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
-  drenarEventosDoInbound: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
+  drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehContatoDoNumeroInterno: vi.fn(async () => false),
+  isInternalNumberContact: vi.fn(async () => false),
 }));
 
 let contactPersonal = false;
@@ -204,7 +204,7 @@ describe("birth of lead personal refusal (second defense)", () => {
     const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
       "@/lib/leads/nascimento-do-lead",
     );
-    const r = await real.garantirLeadDaConversa(databaseBirth(true), {
+    const r = await real.ensureConversationLead(databaseBirth(true), {
       organizationId: "org-1",
       contactId: "contato-1",
       conversationId: "conversa-1",
@@ -217,7 +217,7 @@ describe("birth of lead personal refusal (second defense)", () => {
     const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
       "@/lib/leads/nascimento-do-lead",
     );
-    const r = await real.garantirLeadDaConversa(databaseBirth(false, true), {
+    const r = await real.ensureConversationLead(databaseBirth(false, true), {
       organizationId: "org-1",
       contactId: "contato-1",
       conversationId: "conversa-1",

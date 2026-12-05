@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 export interface SignupPlan {
   id: string;
@@ -50,7 +50,7 @@ export interface SignupView {
 
 export async function readSignupView(admin: SupabaseClient): Promise<SignupView> {
   const nothing: SignupView = { oferecidos: [], padraoId: null, exigeEscolha: false };
-  if (!(await moduloLigado(admin, "cobranca"))) return nothing;
+  if (!(await isModuleEnabled(admin, "cobranca"))) return nothing;
   const readItems = await readSignupPlans(admin);
   if (!readItems) return nothing;
   return { ...readItems, exigeEscolha: signupRequiresPlanSelection(readItems) };

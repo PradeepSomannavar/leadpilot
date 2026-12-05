@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { FlowNode } from "./graph-schema";
 
 
-export const esperaPlanejadaSchema = z.object({
+export const plannedWaitSchema = z.object({
   escolhido_ms: z.number().int().nonnegative(),
   min_ms: z.number().int().nonnegative(),
   max_ms: z.number().int().nonnegative(),
@@ -14,17 +14,17 @@ export const esperaPlanejadaSchema = z.object({
 
   motivo: z.string(),
 });
-export type EsperaPlanejada = z.infer<typeof esperaPlanejadaSchema>;
+export type PlannedWait = z.infer<typeof plannedWaitSchema>;
 
 export const timingPlanSchema = z.object({
   decidido_em: z.string(),
   modelo: z.string(),
-  esperas: z.record(z.string(), esperaPlanejadaSchema),
+  esperas: z.record(z.string(), plannedWaitSchema),
 });
 export type TimingPlan = z.infer<typeof timingPlanSchema>;
 
 
-export interface EsperaAdaptativa {
+export interface AdaptiveWait {
   node_id: string;
   label: string;
   min_ms: number;
@@ -33,15 +33,15 @@ export interface EsperaAdaptativa {
 }
 
 
-export interface PropostaDeEspera {
+export interface WaitProposal {
   node_id: string;
   aguardar_ms: number;
   motivo: string;
 }
 
 
-export function coletarEsperasAdaptativas(nodes: FlowNode[]): EsperaAdaptativa[] {
-  const waits: EsperaAdaptativa[] = [];
+export function collectAdaptiveWaits(nodes: FlowNode[]): AdaptiveWait[] {
+  const waits: AdaptiveWait[] = [];
   for (const node of nodes) {
     if (node.type !== "wait" || node.config.mode !== "smart") continue;
     waits.push({
@@ -56,7 +56,7 @@ export function coletarEsperasAdaptativas(nodes: FlowNode[]): EsperaAdaptativa[]
 }
 
 
-export function clampEspera(
+export function clampWait(
   proposedMs: number,
   minMs: number,
   maxMs: number,
@@ -70,19 +70,19 @@ export function clampEspera(
  * Monta o plano a partir das propostas do modelo, clampando cada uma contra o
  * GRAFO PINADO (`esperas`) — nunca contra o que o payload do modelo afirma que …
  */
-export function montarTimingPlan(input: {
-  esperas: EsperaAdaptativa[];
-  propostas: PropostaDeEspera[];
+export function buildTimingPlan(input: {
+  esperas: AdaptiveWait[];
+  propostas: WaitProposal[];
   modelo: string;
   agora: Date;
 }): TimingPlan {
   const byIn = new Map(input.propostas.map((p) => [p.node_id, p]));
-  const waitsLocal: Record<string, EsperaPlanejada> = {};
+  const waitsLocal: Record<string, PlannedWait> = {};
 
   for (const wait of input.esperas) {
     const proposal = byIn.get(wait.node_id);
     if (proposal === undefined) continue;
-    const { escolhido_ms: selected_ms, clampado: clamped } = clampEspera(proposal.aguardar_ms, wait.min_ms, wait.max_ms);
+    const { escolhido_ms: selected_ms, clampado: clamped } = clampWait(proposal.aguardar_ms, wait.min_ms, wait.max_ms);
     waitsLocal[wait.node_id] = {
       escolhido_ms: selected_ms,
       min_ms: wait.min_ms,
@@ -97,7 +97,7 @@ export function montarTimingPlan(input: {
 }
 
 
-export function esperaPlanejadaDe(timingPlan: unknown, nodeId: string): EsperaPlanejada | null {
+export function plannedWaitFor(timingPlan: unknown, nodeId: string): PlannedWait | null {
   if (timingPlan === null || timingPlan === undefined) return null;
   const parsed = timingPlanSchema.safeParse(timingPlan);
   if (!parsed.success) return null;

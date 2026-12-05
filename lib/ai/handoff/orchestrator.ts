@@ -4,28 +4,28 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
-import { moverLeadParaEtapaDeHandoff } from "@/lib/leads/handoff-stage-move";
-import { camposDoCardDoLead } from "@/lib/leads/campos-do-resumo-da-passagem";
+import { moveLeadToHandoffStage } from "@/lib/leads/handoff-stage-move";
+import { leadCardFields } from "@/lib/leads/campos-do-resumo-da-passagem";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 
 import { notifyCrmLead, type CrmNoticeOutcome } from "./aviso-ao-lead";
 import {
-  checkpointDoBanco,
-  montarBriefingDaPassagem,
-  type CheckpointParaBriefing,
+  checkpointFromDatabase,
+  buildHandoffBriefing,
+  type BriefingCheckpoint,
 } from "@/lib/escalacao/briefing-da-passagem";
 import {
-  corpoCurtoDoAviso,
-  registrarPassagem,
-  type DesfechoDoAvisoDaPassagem,
-  type MotivoDaPassagem,
-  type OrigemDaPassagem,
+  shortNoticeBody,
+  recordHandoff,
+  type HandoffNoticeOutcome,
+  type RecordedHandoffReason,
+  type HandoffSource,
 } from "@/lib/escalacao/passagem";
 import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export type HandoffReason =
   | "requested_human"
@@ -53,7 +53,7 @@ export interface TriggerHandoffInput {
   organizationId: string;
   reason: HandoffReason;
 
-  origem: OrigemDaPassagem;
+  origem: HandoffSource;
 
   declarado?: {
     tentativas?: ReadonlyArray<{ o_que: string; desfecho?: string }>;
@@ -82,14 +82,14 @@ const HANDOFF_REASON = {
   refund_mention: "refund_mention",
   orcamento_de_ia: "orcamento_de_ia",
   restricao_comercial: "restricao_comercial",
-} satisfies Record<HandoffReason, MotivoDaPassagem>;
+} satisfies Record<HandoffReason, RecordedHandoffReason>;
 
-function handoffReason(reason: HandoffReason): MotivoDaPassagem {
+function handoffReason(reason: HandoffReason): RecordedHandoffReason {
   return HANDOFF_REASON[reason];
 }
 
 
-function handoffOutcome(warning: CrmNoticeOutcome): DesfechoDoAvisoDaPassagem {
+function handoffOutcome(warning: CrmNoticeOutcome): HandoffNoticeOutcome {
   if (warning.avisado) return { avisado: true };
   return {
     avisado: false,
@@ -108,7 +108,7 @@ async function organizationLanguage(
       .select("locale")
       .eq("id", organizationId)
       .maybeSingle();
-    return normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
+    return normalizeLanguage((data as { locale?: string | null } | null)?.locale ?? null);
   } catch {
     return "en";
   }
@@ -265,7 +265,7 @@ export async function triggerHandoff(
 
 
       await guard();
-      await moverLeadParaEtapaDeHandoff(admin, {
+      await moveLeadToHandoffStage(admin, {
         organizationId: input.organizationId,
         leadId: input.leadId,
         reason: input.reason,
@@ -351,8 +351,8 @@ export async function triggerHandoff(
       await guard();
 
 
-      const cardFields = await camposDoCardDoLead(admin, input.organizationId, input.leadId);
-      const briefing = montarBriefingDaPassagem({
+      const cardFields = await leadCardFields(admin, input.organizationId, input.leadId);
+      const briefing = buildHandoffBriefing({
         checkpoint: await durableCheckpoint(admin, input.organizationId, contactId),
         pendentesDoCliente: await pendingUtterances(
           admin,
@@ -368,7 +368,7 @@ export async function triggerHandoff(
           percebidoPeloJev: detectedByJev,
         },
       });
-      const saved = await registrarPassagem(admin, {
+      const saved = await recordHandoff(admin, {
         organizationId: input.organizationId,
         contactId,
         conversationId: input.conversationId,
@@ -387,13 +387,13 @@ export async function triggerHandoff(
 
 
       try {
-        const body = corpoCurtoDoAviso(
+        const body = shortNoticeBody(
           {
             motivoCodigo: handoffReason(input.reason),
             aviso: handoffOutcome(warning),
             percebidoPeloJev: detectedByJev,
           },
-          (text) => traduzir(text, orgLanguage),
+          (text) => translate(text, orgLanguage),
         );
         const { data: opened } = await admin
           .from("agent_inbox_items")
@@ -419,7 +419,7 @@ export async function triggerHandoff(
               severity: "critical",
 
 
-              title: traduzir("Automatic support stopped — take over the conversation", orgLanguage),
+              title: translate("Automatic support stopped — take over the conversation", orgLanguage),
               body: body,
               ref_kind: "conversation",
               ref_id: input.conversationId,
@@ -454,7 +454,7 @@ async function durableCheckpoint(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
   contactId: string,
-): Promise<CheckpointParaBriefing | null> {
+): Promise<BriefingCheckpoint | null> {
   try {
     const { data } = await admin
       .from("lead_checkpoints")
@@ -464,7 +464,7 @@ async function durableCheckpoint(
       .order("seq", { ascending: false })
       .limit(1)
       .maybeSingle();
-    return checkpointDoBanco(data);
+    return checkpointFromDatabase(data);
   } catch {
     return null;
   }

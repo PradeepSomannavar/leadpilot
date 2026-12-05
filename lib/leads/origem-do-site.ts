@@ -4,10 +4,10 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export const VERSAO_DO_CODIGO = "dk1";
+export const CODE_VERSION = "dk1";
 
 
-export const CHAVES_DE_UTM = [
+export const UTM_KEYS = [
   "utm_source",
   "utm_medium",
   "utm_campaign",
@@ -26,9 +26,9 @@ export const CHAVES_DE_UTM = [
 const SIZE_MAXIMUM_OF_VALUE = 200;
 
 
-export const TAMANHO_MAXIMO_DO_CODIGO = 3000;
+export const MAX_CODE_LENGTH = 3000;
 
-export interface OrigemDaPagina {
+export interface PageSource {
 
   utm: Record<string, string>;
 
@@ -36,15 +36,15 @@ export interface OrigemDaPagina {
 }
 
 const RE_OF_CODE = new RegExp(
-  `\\[${VERSAO_DO_CODIGO}:([A-Za-z0-9_-]{1,${TAMANHO_MAXIMO_DO_CODIGO}})\\]`,
+  `\\[${CODE_VERSION}:([A-Za-z0-9_-]{1,${MAX_CODE_LENGTH}})\\]`,
 );
 
-export function normalizarUtm(load: unknown): Record<string, string> {
+export function normalizeUtm(load: unknown): Record<string, string> {
   if (!load || typeof load !== "object" || Array.isArray(load)) return {};
   const utm: Record<string, string> = {};
   for (const [raw, value] of Object.entries(load as Record<string, unknown>)) {
     const key = raw.trim().toLowerCase();
-    if (!(CHAVES_DE_UTM as readonly string[]).includes(key)) continue;
+    if (!(UTM_KEYS as readonly string[]).includes(key)) continue;
     if (typeof value !== "string") continue;
     const clean = value.trim().slice(0, SIZE_MAXIMUM_OF_VALUE);
     if (clean === "") continue;
@@ -54,26 +54,26 @@ export function normalizarUtm(load: unknown): Record<string, string> {
 }
 
 
-export function montarCodigoDeOrigemDoSite(utm: Record<string, string>): string | null {
-  const normalized = normalizarUtm(utm);
+export function buildSiteSourceCode(utm: Record<string, string>): string | null {
+  const normalized = normalizeUtm(utm);
   if (Object.keys(normalized).length === 0) return null;
   const sorted: Record<string, string> = {};
   for (const key of [...Object.keys(normalized)].sort()) sorted[key] = normalized[key]!;
   const load = Buffer.from(JSON.stringify(sorted), "utf8").toString("base64url");
 
 
-  if (load.length > TAMANHO_MAXIMO_DO_CODIGO) return null;
-  return `[dk${VERSAO_DO_CODIGO.slice(2)}:${load}]`;
+  if (load.length > MAX_CODE_LENGTH) return null;
+  return `[dk${CODE_VERSION.slice(2)}:${load}]`;
 }
 
 
-export function extrairOrigemDaPagina(text: string | null | undefined): OrigemDaPagina | null {
+export function extractPageSource(text: string | null | undefined): PageSource | null {
   if (!text) return null;
   const found = RE_OF_CODE.exec(text);
   if (!found?.[1]) return null;
   try {
     const json = Buffer.from(found[1], "base64url").toString("utf8");
-    const utm = normalizarUtm(JSON.parse(json));
+    const utm = normalizeUtm(JSON.parse(json));
     if (Object.keys(utm).length === 0) return null;
     return { utm, capturadaEm: null };
   } catch {
@@ -84,11 +84,11 @@ export function extrairOrigemDaPagina(text: string | null | undefined): OrigemDa
 }
 
 
-export async function estamparOrigemDaPagina(
+export async function stampPageSource(
   admin: Admin,
   organizationId: string,
   contactId: string,
-  source: OrigemDaPagina,
+  source: PageSource,
   inference?: { inferidaPor: "horario"; sourceAnterior: string | null },
 ): Promise<boolean> {
   const { error } = await admin.rpc("fn_estampar_atribuicao_de_anuncio", {
@@ -115,7 +115,7 @@ export async function estamparOrigemDaPagina(
 }
 
 
-export async function ehAPrimeiraMensagemDoContato(
+export async function isFirstContactMessage(
   admin: Admin,
   organizationId: string,
   contactId: string,

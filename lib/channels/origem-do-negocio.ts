@@ -1,20 +1,20 @@
-import type { OrigemDoNascimento } from "@/lib/leads/nascimento-do-lead";
+import type { CreationSource } from "@/lib/leads/nascimento-do-lead";
 
 import { SOCIAL_NETWORKS } from "./social/catalog";
 
-export const WHATSAPP_SOURCE: OrigemDoNascimento = {
+export const WHATSAPP_SOURCE: CreationSource = {
   rotulo: "WhatsApp",
   source: "whatsapp",
   motivo: "first message received on WhatsApp",
 };
 
-export const OPERATOR_WHATSAPP_SOURCE: OrigemDoNascimento = {
+export const OPERATOR_WHATSAPP_SOURCE: CreationSource = {
   rotulo: "WhatsApp",
   source: "whatsapp_operador",
   motivo: "first message sent from the phone",
 };
 
-export function dealSourceFromChannel(channel: string | null | undefined): OrigemDoNascimento {
+export function dealSourceFromChannel(channel: string | null | undefined): CreationSource {
   if (channel === "telegram") {
     return {
       rotulo: "Telegram",

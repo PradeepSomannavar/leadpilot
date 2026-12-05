@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
@@ -69,7 +69,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
     // The lead comes through the caller's RLS — it proves the organization, never the body.
   const { data: lead, error: leadErr } = await supabase
@@ -232,7 +232,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // The support guard doesn't replace the role — both apply.
   const authz = await requireRole("agent", { requestId, resource: "crm_lead_links" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = ParticipantBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -318,7 +318,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const authz = await requireRole("agent", { requestId, resource: "crm_lead_links" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = LinkTarget.safeParse({
     contact_id: req.nextUrl.searchParams.get("contact_id"),

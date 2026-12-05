@@ -8,14 +8,14 @@ import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
 import { ApiError } from "@/lib/api/types";
 import { canonicalPhoneBR, normalizePhoneBR } from "@/lib/channels/phone-variants";
-import { PAIS_PADRAO, perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, organizationProfile } from "@/lib/legal/perfil-do-pais";
 import {
   mensagemDoTelefone,
   PHONE_REGEX,
   type TelefoneExtraCreate,
   type TelefoneExtraPatch,
 } from "@/lib/schemas/contacts";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -85,7 +85,7 @@ function phoneInUseError(ctx: TelefoneCtx, message?: string): ApiError {
     "phone_in_use",
     undefined,
     ctx.requestId,
-    message ?? traduzir("This number is already on another record.", language(ctx)),
+    message ?? translate("This number is already on another record.", language(ctx)),
   );
 }
 
@@ -109,7 +109,7 @@ async function loadActiveContact(ctx: TelefoneCtx): Promise<{ id: string; phone_
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", language(ctx)),
+      translate("Contact not found.", language(ctx)),
     );
   }
   return data as { id: string; phone_number: string | null };
@@ -120,8 +120,8 @@ async function loadActiveContact(ctx: TelefoneCtx): Promise<{ id: string; phone_
  * in Brazil, national numbers get +55; elsewhere, the input must already be E.164.
  */
 async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
-  const profile = await perfilDaOrganizacao(ctx.supabase, ctx.organizationId);
-  const isBrazilian = profile.codigo === PAIS_PADRAO;
+  const profile = await organizationProfile(ctx.supabase, ctx.organizationId);
+  const isBrazilian = profile.codigo === DEFAULT_COUNTRY;
   const e164 = isBrazilian
     ? normalizePhoneBR(raw)
     : PHONE_REGEX.test(raw.trim())
@@ -134,7 +134,7 @@ async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
       undefined,
       ctx.requestId,
       isBrazilian
-        ? traduzir("Invalid phone. Enter area code and number.", language(ctx))
+        ? translate("Invalid phone. Enter area code and number.", language(ctx))
         : mensagemDoTelefone(profile, language(ctx)),
     );
   }
@@ -226,7 +226,7 @@ export async function adicionarTelefone(
   } else if (canonicalPhoneBR(contact.phone_number) === phoneNumber) {
     throw phoneInUseError(
       ctx,
-      traduzir("This number is already this profile's main number.", language(ctx)),
+      translate("This number is already this profile's main number.", language(ctx)),
     );
   }
 
@@ -342,6 +342,6 @@ function phoneNotFoundError(ctx: TelefoneCtx): ApiError {
     "not_found",
     undefined,
     ctx.requestId,
-    traduzir("Phone number not found on this profile.", language(ctx)),
+    translate("Phone number not found on this profile.", language(ctx)),
   );
 }

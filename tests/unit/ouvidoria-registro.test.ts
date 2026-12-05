@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 
 const { moduloLigado: moduleEnabled } = vi.hoisted(() => ({ moduloLigado: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: moduleEnabled }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabled }));
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

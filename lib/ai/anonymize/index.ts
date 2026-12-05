@@ -1,11 +1,11 @@
 
 
-import { perfilDoPais, type PadraoDePiiDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile, type CountryPiiPattern, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 import { FIRST_NAMES_PT_BR } from "./pt-br-first-names";
 
 
-const UNIVERSAL_DEFAULTS: readonly PadraoDePiiDoPais[] = [
+const UNIVERSAL_DEFAULTS: readonly CountryPiiPattern[] = [
   {
     tipo: "email",
     marcador: "[EMAIL]",
@@ -21,10 +21,10 @@ const UNIVERSAL_DEFAULTS: readonly PadraoDePiiDoPais[] = [
 ];
 
 
-export function piiPatterns(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoPais[] {
-  const list = profiles && profiles.length > 0 ? profiles : [perfilDoPais(null)];
+export function piiPatterns(profiles?: readonly CountryProfile[]): CountryPiiPattern[] {
+  const list = profiles && profiles.length > 0 ? profiles : [countryProfile(null)];
   const seenValues = new Set<string>();
-  const output: PadraoDePiiDoPais[] = [];
+  const output: CountryPiiPattern[] = [];
   for (const defaultValue of [...list.flatMap((p) => p.padroesDePii), ...UNIVERSAL_DEFAULTS]) {
     if (seenValues.has(defaultValue.tipo)) continue;
     seenValues.add(defaultValue.tipo);
@@ -34,8 +34,8 @@ export function piiPatterns(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoPa
 }
 
 
-export function ingestionPatterns(profile: PerfilDoPais): PadraoDePiiDoPais[] {
-  return piiPatterns([profile, perfilDoPais(null)]);
+export function ingestionPatterns(profile: CountryProfile): CountryPiiPattern[] {
+  return piiPatterns([profile, countryProfile(null)]);
 }
 
 /**
@@ -43,7 +43,7 @@ export function ingestionPatterns(profile: PerfilDoPais): PadraoDePiiDoPais[] {
  * across `.test()` calls and would silently corrupt the leak guard.
  */
 export function buildPiiPatterns(
-  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
+  defaults: readonly CountryPiiPattern[] = piiPatterns(),
 ): Record<string, RegExp> {
   const map: Record<string, RegExp> = {};
   for (const defaultValue of defaults) map[defaultValue.tipo] = new RegExp(defaultValue.fonte, "g");
@@ -67,7 +67,7 @@ export interface AnonymizeResult {
 
 export function anonymize(
   text: string,
-  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
+  defaults: readonly CountryPiiPattern[] = piiPatterns(),
 ): AnonymizeResult {
   const hits: AnonymizeHit[] = [];
   let out = text;
@@ -100,7 +100,7 @@ export function anonymize(
  */
 export function detectResidualPii(
   text: string,
-  defaults: readonly PadraoDePiiDoPais[] = piiPatterns(),
+  defaults: readonly CountryPiiPattern[] = piiPatterns(),
 ): string | null {
   const patterns = buildPiiPatterns(defaults);
   for (const [type, pattern] of Object.entries(patterns)) {

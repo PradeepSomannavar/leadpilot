@@ -11,7 +11,7 @@ import {
   adjustmentFromPersistedKey,
   persistedAdjustmentKey,
 } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_style_adjustments" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBodySchema.safeParse(await req.json().catch(() => null));

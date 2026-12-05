@@ -32,7 +32,7 @@ globalThis.ResizeObserver = class {
 };
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
-import { importarOpcoesCsv } from "@/lib/leads/campos-pesquisaveis";
+import { importCsvOptions } from "@/lib/leads/campos-pesquisaveis";
 import { ROTULOS_DO_TIPO } from "@/lib/schemas/rotulos-do-campo";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {
@@ -1005,7 +1005,7 @@ describe("Configurações › Funis with long lists (#3176)", () => {
       expect(csv).toBe("value,label,apelidos\nmaceio-al,Maceió (AL),maceio;mcz\n");
       // O ciclo fecha: o arquivo exportado reimportado devolve as MESMAS opções,
       // com o `value` canônico e os apelidos que os negócios já usam.
-      expect(importarOpcoesCsv([], csv).opcoes).toEqual([
+      expect(importCsvOptions([], csv).opcoes).toEqual([
         { value: "maceio-al", label: "Maceió (AL)", aliases: ["maceio", "mcz"] },
       ]);
     } finally {

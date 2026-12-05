@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { obterPoolMysql } from "@/lib/external-db/dialetos/mysql/conexao";
-import { RECEITA_TABELA_DIRETA } from "@/lib/external-db/receitas/tabela-direta";
+import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
+import { DIRECT_TABLE_RECIPE } from "@/lib/external-db/receitas/tabela-direta";
 
 import { apagarBanco, conectarComoRoot, conexaoDe, novoBanco, registrar } from "./ajudante";
 import type { Root } from "./ajudante";
@@ -111,8 +111,8 @@ async function query(
   search: Record<string, unknown>,
   limit = 5,
 ): Promise<Record<string, unknown>[]> {
-  const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-  const { sql, valores: values } = RECEITA_TABELA_DIRETA.montar(fixed, search, limit);
+  const pool = getMysqlPool(conexaoDe(database, { sslMode: "disable" }));
+  const { sql, valores: values } = DIRECT_TABLE_RECIPE.montar(fixed, search, limit);
   const connection = await pool.getConnection();
   try {
     await connection.query("START TRANSACTION READ ONLY");

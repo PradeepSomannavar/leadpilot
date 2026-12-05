@@ -7,12 +7,12 @@ vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () =
 vi.mock("@/lib/cobranca/provedores", () => ({ providerMode: async () => "teste" }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/instalacao/config", () => ({
-  estadoParaTela: async (key: string) => {
+  screenState: async (key: string) => {
     h.lidas.push(key);
     return { last4: "4242" };
   },
 }));
-vi.mock("@/lib/email/roteador", () => ({ emailConfigurado: async () => false }));
+vi.mock("@/lib/email/roteador", () => ({ emailConfigured: async () => false }));
 
 import { delayedReading, readOverview, buildChecklist, type OverviewData } from "./visao-geral";
 

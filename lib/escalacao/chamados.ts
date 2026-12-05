@@ -1,14 +1,14 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const ESTADOS_ABERTOS = ["awaiting_human", "awaiting_lead"] as const;
-export const ESTADOS_FECHADOS = ["resolved", "escalated", "cancelled"] as const;
+export const OPEN_STATUSES = ["awaiting_human", "awaiting_lead"] as const;
+export const CLOSED_STATUSES = ["resolved", "escalated", "cancelled"] as const;
 
 
-export type ConversasVisiveis = string[] | "todas";
+export type VisibleConversations = string[] | "todas";
 
 
-function slice(visibleFor: ConversasVisiveis): string[] | null {
+function slice(visibleFor: VisibleConversations): string[] | null {
   if (visibleFor === "todas") return null;
   if (!Array.isArray(visibleFor)) {
     throw new Error(
@@ -19,7 +19,7 @@ function slice(visibleFor: ConversasVisiveis): string[] | null {
 }
 
 
-export async function conversasVisiveisDosCasos(
+export async function visibleCaseConversations(
   session: SupabaseClient,
   organizationId: string,
   opts: { caseId?: string } = {},
@@ -50,7 +50,7 @@ export async function conversasVisiveisDosCasos(
   return ((visible ?? []) as Array<{ id: string }>).map((c) => c.id);
 }
 
-export interface ChamadoDaLista {
+export interface TicketListItem {
   id: string;
   title: string;
   summary: string;
@@ -66,7 +66,7 @@ export interface ChamadoDaLista {
   perguntas_no_chat?: number;
 }
 
-export interface EventoDoChamado {
+export interface TicketEvent {
   id: string;
   kind: string;
   actor_kind: string;
@@ -79,10 +79,10 @@ export interface EventoDoChamado {
   created_at: string;
 }
 
-export interface ChamadoDetalhado extends ChamadoDaLista {
+export interface TicketDetail extends TicketListItem {
   source: string;
   closed_at: string | null;
-  events: EventoDoChamado[];
+  events: TicketEvent[];
 }
 
 const COLUMNS_LIST =
@@ -107,7 +107,7 @@ interface RowWithContact {
   conversations: { contacts: { name: string | null; phone_number: string | null } | null } | null;
 }
 
-function flattenContact(r: RowWithContact): ChamadoDaLista {
+function flattenContact(r: RowWithContact): TicketListItem {
   return {
     id: r.id,
     title: r.title,
@@ -125,18 +125,18 @@ function flattenContact(r: RowWithContact): ChamadoDaLista {
   };
 }
 
-export interface ResultadoDaLista {
-  chamados: ChamadoDaLista[];
+export interface TicketListResult {
+  chamados: TicketListItem[];
 
   abertos: number;
 }
 
-export async function listarChamados(
+export async function listTickets(
   supabase: SupabaseClient,
   organizationId: string,
-  opts: { estado: "abertos" | "fechados"; limite?: number; visiveisPara: ConversasVisiveis },
-): Promise<ResultadoDaLista> {
-  const states = opts.estado === "abertos" ? ESTADOS_ABERTOS : ESTADOS_FECHADOS;
+  opts: { estado: "abertos" | "fechados"; limite?: number; visiveisPara: VisibleConversations },
+): Promise<TicketListResult> {
+  const states = opts.estado === "abertos" ? OPEN_STATUSES : CLOSED_STATUSES;
   const conversationsLocal = slice(opts.visiveisPara);
 
   const filtered = supabase
@@ -158,7 +158,7 @@ export async function listarChamados(
     .from("agent_cases")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", organizationId)
-    .in("status", ESTADOS_ABERTOS as unknown as string[]);
+    .in("status", OPEN_STATUSES as unknown as string[]);
   const { count } = await (conversationsLocal === null
     ? countLocal
     : countLocal.in("conversation_id", conversationsLocal));
@@ -170,12 +170,12 @@ export async function listarChamados(
 }
 
 
-export async function lerChamado(
+export async function readTicket(
   supabase: SupabaseClient,
   organizationId: string,
   caseId: string,
-  opts: { visiveisPara: ConversasVisiveis },
-): Promise<ChamadoDetalhado | null> {
+  opts: { visiveisPara: VisibleConversations },
+): Promise<TicketDetail | null> {
 
 
   const conversationsLocal2 = slice(opts?.visiveisPara);
@@ -205,6 +205,6 @@ export async function lerChamado(
     ...flattenContact(row),
     source: row.source ?? "agent",
     closed_at: row.closed_at ?? null,
-    events: (events ?? []) as EventoDoChamado[],
+    events: (events ?? []) as TicketEvent[],
   };
 }

@@ -28,7 +28,7 @@ import { type ConversaDoContato, useConversasDoContato } from "@/hooks/inbox/use
 import { usePreviaDaTransferencia } from "@/hooks/inbox/usePreviaDaTransferencia";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
 import { channelName } from "@/lib/channels/estado";
-import { outrosNumerosDoContato } from "@/lib/inbox/outros-numeros";
+import { contactOtherNumbers } from "@/lib/inbox/outros-numeros";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 export type AbaDeTransferencia = "atendente" | "numero";
@@ -93,7 +93,7 @@ export function ReassignDialog({
             const member = (members.data ?? []).find((m) => m.user_id === ownerOfDeal);
             return member ? rotuloDoMembro(member, t) : t("another agent");
           })();
-  const numbers = number ? outrosNumerosDoContato(sessions, number.channelSessionId) : [];
+  const numbers = number ? contactOtherNumbers(sessions, number.channelSessionId) : [];
   const hasTabNumber = number != null && numbers.length > 0;
   const tabCurrent = hasTabNumber ? tab : "atendente";
   const otherConversations = useConversasDoContato(number?.contactId, open && tabCurrent === "atendente");

@@ -6,7 +6,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://cadencias.tes
 vi.mock("@/lib/email/config", () => ({
   getSmtpConfig: async () => ({ host: "smtp.test", port: 587, security: "none", username: "", password: "", fromEmail: "a@cadencias.test", fromName: "A" }),
 }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "sintetico@cadencias.test" }) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "sintetico@cadencias.test" }) }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: mocks.resendSend }; } }));
 
 const URL_LONG = `https://cadencias.test/api/v1/webhooks/cadencia-descadastro/${"a".repeat(380)}.${"b".repeat(43)}`;

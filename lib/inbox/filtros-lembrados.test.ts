@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAVE_DOS_FILTROS, gravarFiltrosLembrados, lerFiltrosLembrados } from "./filtros-lembrados";
+import { FILTERS_KEY, saveRememberedFilters, readRememberedFilters } from "./filtros-lembrados";
 
 function storage(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -15,25 +15,25 @@ function storage(initial: Record<string, string> = {}) {
 describe("remembered Inbox filters", () => {
   it("stores and reads number and unread filters separately per organization", () => {
     const s = storage();
-    gravarFiltrosLembrados(s, "org-a", { channel_session_id: "num-a", onlyUnread: true });
-    gravarFiltrosLembrados(s, "org-b", { channel_session_id: "num-b" });
-    expect(lerFiltrosLembrados(s, "org-a")).toEqual({ channel_session_id: "num-a", onlyUnread: true });
-    expect(lerFiltrosLembrados(s, "org-b")).toEqual({ channel_session_id: "num-b" });
-    expect(lerFiltrosLembrados(s, "org-c")).toEqual({});
+    saveRememberedFilters(s, "org-a", { channel_session_id: "num-a", onlyUnread: true });
+    saveRememberedFilters(s, "org-b", { channel_session_id: "num-b" });
+    expect(readRememberedFilters(s, "org-a")).toEqual({ channel_session_id: "num-a", onlyUnread: true });
+    expect(readRememberedFilters(s, "org-b")).toEqual({ channel_session_id: "num-b" });
+    expect(readRememberedFilters(s, "org-c")).toEqual({});
   });
 
   it("disabling filters clears remembered values", () => {
     const s = storage();
-    gravarFiltrosLembrados(s, "org-a", { channel_session_id: "num", onlyUnread: true });
-    gravarFiltrosLembrados(s, "org-a", {});
-    expect(lerFiltrosLembrados(s, "org-a")).toEqual({});
+    saveRememberedFilters(s, "org-a", { channel_session_id: "num", onlyUnread: true });
+    saveRememberedFilters(s, "org-a", {});
+    expect(readRememberedFilters(s, "org-a")).toEqual({});
   });
 
   it("garbage or blocked storage does not break the screen", () => {
-    expect(lerFiltrosLembrados(storage({ [CHAVE_DOS_FILTROS]: "{quebrado" }), "org-a")).toEqual({});
-    expect(lerFiltrosLembrados(storage({ [CHAVE_DOS_FILTROS]: '{"org-a":{"onlyUnread":"sim"}}' }), "org-a")).toEqual({});
-    expect(lerFiltrosLembrados(null, "org-a")).toEqual({});
+    expect(readRememberedFilters(storage({ [FILTERS_KEY]: "{quebrado" }), "org-a")).toEqual({});
+    expect(readRememberedFilters(storage({ [FILTERS_KEY]: '{"org-a":{"onlyUnread":"sim"}}' }), "org-a")).toEqual({});
+    expect(readRememberedFilters(null, "org-a")).toEqual({});
     const filled = { getItem: () => null, setItem: () => { throw new Error("QuotaExceeded"); } };
-    expect(() => gravarFiltrosLembrados(filled, "org-a", { onlyUnread: true })).not.toThrow();
+    expect(() => saveRememberedFilters(filled, "org-a", { onlyUnread: true })).not.toThrow();
   });
 });

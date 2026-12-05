@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  moduloLigado: vi.fn(),
+  isModuleEnabled: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
@@ -66,7 +66,7 @@ async function list(qs: string) {
 }
 
 describe("GET /api/v1/tasks?sector_id=", () => {
-  beforeEach(() => vi.mocked(moduloLigado).mockResolvedValue(true));
+  beforeEach(() => vi.mocked(isModuleEnabled).mockResolvedValue(true));
 
   it("⭐ filter by the tasks of those in the sector, reading members only from this organization", async () => {
     session();
@@ -94,7 +94,7 @@ describe("GET /api/v1/tasks?sector_id=", () => {
   });
 
   it("with the sector module turned off, the filter does not exist: 404", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     session();
     const filters = doSupabase({ data: [{ user_id: ANA }], error: null });
     const response = await list(`?sector_id=${SETOR}`);
@@ -103,13 +103,13 @@ describe("GET /api/v1/tasks?sector_id=", () => {
   });
 
   it("without the parameter, the query is as before and the module is not even consulted", async () => {
-    vi.mocked(moduloLigado).mockClear();
+    vi.mocked(isModuleEnabled).mockClear();
     session();
     const filters = doSupabase({ data: [], error: null });
     const response = await list("?aberto=true");
     expect(response.status).toBe(200);
     expect(filters.attendant_sector_members).toBeUndefined();
-    expect(moduloLigado).not.toHaveBeenCalled();
+    expect(isModuleEnabled).not.toHaveBeenCalled();
   });
 });
 
@@ -133,7 +133,7 @@ describe("the Tasks screen respects the module being turned off", () => {
     expect(screen).toMatch(/useAttendants\(setoresLigados && podeEditar\)/);
     expect(screen).toMatch(/setoresLigados = false/);
     const page = readFileSync("app/app/tasks/page.tsx", "utf8");
-    expect(page).toMatch(/setoresLigados=\{await moduloLigado\(createAdminClient\(\), "setores"\)\}/);
+    expect(page).toMatch(/setoresLigados=\{await isModuleEnabled\(createAdminClient\(\), "setores"\)\}/);
 
 
     for (const file of [

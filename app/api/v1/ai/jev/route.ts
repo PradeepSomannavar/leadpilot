@@ -54,7 +54,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -601,7 +601,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_jev" });
   if (!authz.ok) return authz.response;
-  const t = (bodyText: string) => traduzir(bodyText, authz.user.idioma);
+  const t = (bodyText: string) => translate(bodyText, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = patchBody.safeParse(await req.json().catch(() => null));

@@ -1,22 +1,22 @@
 import { calendarProtectionPg } from "@/lib/agenda/protecao-followup";
-import { calculaScore, type SinaisDoLead } from "@/lib/leads/score-formula";
+import { calculateScore, type LeadSignals } from "@/lib/leads/score-formula";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 
-export interface ResultadoDaEscrita {
+export interface WriteResult {
   leadId: string;
   gravou: boolean;
 
   motivo?: string;
 }
 
-export async function recalculaScoreDoLead(
+export async function recalculateLeadScore(
   db: Queryable,
   organizationId: string,
   leadId: string,
   now = new Date(),
-): Promise<ResultadoDaEscrita> {
+): Promise<WriteResult> {
   const { rows } = await db.query<{
     status: "open" | "won" | "lost";
     contact_id: string | null;
@@ -65,7 +65,7 @@ export async function recalculaScoreDoLead(
     window: resolveStageWindow({ expected_duration_hours: lead.expected_duration_hours }),
   }).bucket;
 
-  const signals: SinaisDoLead = {
+  const signals: LeadSignals = {
     commitments: lead.commitments ?? [],
     objections: lead.objections ?? [],
     checkpointId: lead.checkpoint_id,
@@ -75,7 +75,7 @@ export async function recalculaScoreDoLead(
     bandAnterior: lead.band_anterior,
   };
 
-  const calculated = calculaScore(signals);
+  const calculated = calculateScore(signals);
 
   if (calculated.score === null || calculated.band === null) {
 

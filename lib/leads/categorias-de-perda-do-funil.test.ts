@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { CATEGORIAS_DE_PERDA } from "@/lib/schemas/leads";
 
 import {
-  SEM_CATEGORIA,
-  categoriasDeclaradasDoFunil,
-  categoriasDoFunil,
-  categoriasEditaveisDoFunil,
-  categoriasQueSobrevivemAoTexto,
-  categoriasUsadasPelosMotivos,
-  rotulosDaCaixaDeMotivos,
+  UNCATEGORIZED,
+  declaredPipelineCategories,
+  pipelineCategories,
+  editablePipelineCategories,
+  categoriesPersistingAfterTextEdit,
+  categoriesUsedByReasons,
+  reasonGroupLabels,
 } from "./motivos-de-perda-do-funil";
 
 
@@ -23,20 +23,20 @@ const PIPELINE_OF_ISSUE = {
 
 describe("pipeline category catalog (#4437)", () => {
   it("undeclared pipeline starts with five FACTORY categories", () => {
-    expect(categoriasDeclaradasDoFunil({})).toBeNull();
-    expect(categoriasDoFunil({})).toEqual([...CATEGORIAS_DE_PERDA]);
-    expect(categoriasEditaveisDoFunil({})).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(declaredPipelineCategories({})).toBeNull();
+    expect(pipelineCategories({})).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(editablePipelineCategories({})).toEqual([...CATEGORIAS_DE_PERDA]);
 
-    expect(categoriasDoFunil(null)).toEqual([...CATEGORIAS_DE_PERDA]);
-    expect(categoriasEditaveisDoFunil(undefined)).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(pipelineCategories(null)).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(editablePipelineCategories(undefined)).toEqual([...CATEGORIAS_DE_PERDA]);
   });
 
   it("non-factory category ALREADY IN USE joins list: «Risco» case", () => {
-    expect(categoriasUsadasPelosMotivos(PIPELINE_OF_ISSUE)).toEqual(["Risk"]);
-    expect(categoriasDoFunil(PIPELINE_OF_ISSUE)).toEqual([...CATEGORIAS_DE_PERDA, "Risk"]);
+    expect(categoriesUsedByReasons(PIPELINE_OF_ISSUE)).toEqual(["Risk"]);
+    expect(pipelineCategories(PIPELINE_OF_ISSUE)).toEqual([...CATEGORIAS_DE_PERDA, "Risk"]);
 
 
-    expect(categoriasEditaveisDoFunil(PIPELINE_OF_ISSUE)).toEqual([
+    expect(editablePipelineCategories(PIPELINE_OF_ISSUE)).toEqual([
       ...CATEGORIAS_DE_PERDA,
       "Risk",
     ]);
@@ -47,9 +47,9 @@ describe("pipeline category catalog (#4437)", () => {
       lost_reason_categories: ["Risk", "Operacional", "Client"],
       lost_reasons: [{ label: "Possível fraude", categoria: "Risk" }],
     };
-    expect(categoriasDeclaradasDoFunil(settings)).toEqual(["Risk", "Operacional", "Client"]);
-    expect(categoriasEditaveisDoFunil(settings)).toEqual(["Risk", "Operacional", "Client"]);
-    expect(categoriasDoFunil(settings)).toEqual(["Risk", "Operacional", "Client"]);
+    expect(declaredPipelineCategories(settings)).toEqual(["Risk", "Operacional", "Client"]);
+    expect(editablePipelineCategories(settings)).toEqual(["Risk", "Operacional", "Client"]);
+    expect(pipelineCategories(settings)).toEqual(["Risk", "Operacional", "Client"]);
   });
 
   it("hiding means absence from declared list: used category remains in catalog", () => {
@@ -62,18 +62,18 @@ describe("pipeline category catalog (#4437)", () => {
       ],
     };
 
-    expect(categoriasEditaveisDoFunil(settings)).toEqual(["Client", "Risk"]);
+    expect(editablePipelineCategories(settings)).toEqual(["Client", "Risk"]);
 
-    expect(categoriasDoFunil(settings)).toEqual(["Client", "Risk", "Mérito"]);
+    expect(pipelineCategories(settings)).toEqual(["Client", "Risk", "Mérito"]);
   });
 
   it("`[]` is organization decision, not undeclared: factory does not resurrect", () => {
-    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: [] })).toEqual([]);
-    expect(categoriasEditaveisDoFunil({ lost_reason_categories: [] })).toEqual([]);
-    expect(categoriasDoFunil({ lost_reason_categories: [] })).toEqual([]);
+    expect(declaredPipelineCategories({ lost_reason_categories: [] })).toEqual([]);
+    expect(editablePipelineCategories({ lost_reason_categories: [] })).toEqual([]);
+    expect(pipelineCategories({ lost_reason_categories: [] })).toEqual([]);
 
     expect(
-      categoriasDoFunil({
+      pipelineCategories({
         lost_reason_categories: [],
         lost_reasons: [{ label: "Possível fraude", categoria: "Risk" }],
       }),
@@ -84,13 +84,13 @@ describe("pipeline category catalog (#4437)", () => {
     const settings = {
       lost_reason_categories: ["Risk", "   ", 42, "x".repeat(41), "Risk", " Operacional "],
     };
-    expect(categoriasDeclaradasDoFunil(settings)).toEqual(["Risk", "Operacional"]);
+    expect(declaredPipelineCategories(settings)).toEqual(["Risk", "Operacional"]);
   });
 
   it("cap: at most 30 categories in input order", () => {
     const many = Array.from({ length: 35 }, (_, i) => `Categoria ${i}`);
-    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: many })).toHaveLength(30);
-    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: many })?.[0]).toBe("Categoria 0");
+    expect(declaredPipelineCategories({ lost_reason_categories: many })).toHaveLength(30);
+    expect(declaredPipelineCategories({ lost_reason_categories: many })?.[0]).toBe("Categoria 0");
   });
 });
 
@@ -103,7 +103,7 @@ describe("renaming reason carries category (#4437)", () => {
 
   it("key is POSITION, not text: rename retains category", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["Possível fraude", "É fornecedor", "Price"],
         ["Fraude confirmada", "É fornecedor", "Price"],
         categories,
@@ -116,7 +116,7 @@ describe("renaming reason carries category (#4437)", () => {
     let labels = ["Possível fraude"];
     for (const step of ["Possível fraud", "Possível fraude r", "Possível fraude re", "Risco alto"]) {
       const nextItems = [step];
-      current = categoriasQueSobrevivemAoTexto(labels, nextItems, current);
+      current = categoriesPersistingAfterTextEdit(labels, nextItems, current);
       labels = nextItems;
     }
     expect(current).toEqual({ "Risco alto": "Risk" });
@@ -124,7 +124,7 @@ describe("renaming reason carries category (#4437)", () => {
 
   it("reordering is not renaming: equal labels carry their categories", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["Possível fraude", "Price"],
         ["Price", "Possível fraude"],
         categories,
@@ -134,20 +134,20 @@ describe("renaming reason carries category (#4437)", () => {
 
   it("new reason starts uncategorized; deleted reason removes its category", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["Possível fraude", "Price"],
         ["Possível fraude", "Price", "No budget"],
         categories,
       ),
     ).toEqual({ "Possível fraude": "Risk", Price: "Nós" });
     expect(
-      categoriasQueSobrevivemAoTexto(["Possível fraude", "Price"], ["Price"], categories),
+      categoriesPersistingAfterTextEdit(["Possível fraude", "Price"], ["Price"], categories),
     ).toEqual({ Price: "Nós" });
   });
 
   it("deleting and creating in SAME save does not inherit category (different count)", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["Possível fraude", "É fornecedor"],
         ["No budget"],
         categories,
@@ -157,7 +157,7 @@ describe("renaming reason carries category (#4437)", () => {
 
   it("renaming and creating in same save: only paired entry inherits", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["Possível fraude", "Price"],
         ["Fraude confirmada", "Price", "No budget"],
         categories,
@@ -167,7 +167,7 @@ describe("renaming reason carries category (#4437)", () => {
 
   it("deleting and renaming in SAME event: category follows renamed reason", () => {
     expect(
-      categoriasQueSobrevivemAoTexto(
+      categoriesPersistingAfterTextEdit(
         ["É fornecedor", "Card duplicado", "Possível fraude"],
         ["É fornecedor", "Fraude confirmada"],
         categories,
@@ -176,13 +176,13 @@ describe("renaming reason carries category (#4437)", () => {
   });
 
   it("empty box resets map: no orphan categories", () => {
-    expect(categoriasQueSobrevivemAoTexto(["Price"], [], categories)).toEqual({});
-    expect(rotulosDaCaixaDeMotivos(" , ,, ")).toEqual([]);
+    expect(categoriesPersistingAfterTextEdit(["Price"], [], categories)).toEqual({});
+    expect(reasonGroupLabels(" , ,, ")).toEqual([]);
   });
 });
 
 describe("uncategorized label (#4437)", () => {
   it("explicit text, not empty string", () => {
-    expect(SEM_CATEGORIA).toBe("No category");
+    expect(UNCATEGORIZED).toBe("No category");
   });
 });

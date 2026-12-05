@@ -17,7 +17,7 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
 import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
 import { MOEDA_PADRAO } from "@/lib/money";
@@ -54,7 +54,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
   const pipelineId =
     fontes.data?.data.find((f) => f.id === webhookSourceId)?.default_pipeline_id ?? null;
   const funil = pipelineId ? funis.data?.data.find((p) => p.id === pipelineId) : undefined;
-  const definicoes = React.useMemo(() => camposDoFunil(funil?.settings ?? null), [funil]);
+  const definicoes = React.useMemo(() => pipelineFields(funil?.settings ?? null), [funil]);
 
   const cadastrar = React.useCallback(
     async (chave: string, rotulo: string, tipo: TipoCadastravel): Promise<boolean> => {
@@ -67,7 +67,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
         toast.error(t("Couldn't read this source's pipeline."));
         return false;
       }
-      const novo = comNovoCampo(camposDoFunil(atual.settings), chave, rotulo, tipo);
+      const novo = comNovoCampo(pipelineFields(atual.settings), chave, rotulo, tipo);
       if (!novo.ok) {
         toast.error(mensagemDoMotivo(novo.motivo, t));
         return false;

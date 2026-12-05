@@ -7,12 +7,12 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
-import { limiteDaReceita } from "@/lib/external-db/receitas/limite";
+import { readRecipesFromDatabase } from "@/lib/external-db/receitas/instancias";
+import { recipeLimit } from "@/lib/external-db/receitas/limite";
 import { receitaDe } from "@/lib/external-db/receitas/registro";
-import { abrirAcesso } from "@/lib/external-db/acesso";
+import { openAccess } from "@/lib/external-db/acesso";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { seModuloDesligado } from "../../../../_falha";
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const rateLimit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!connection) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // The instance lives in the `receitas` column of the same row — organization already filtered.
-  const loaded = lerReceitasDoBanco(connection.receitas);
+  const loaded = readRecipesFromDatabase(connection.receitas);
   if (!loaded.ok) return fail("internal_error", "The connection's recipes are corrupted.", 500, { requestId });
   const instancia = loaded.instancias.find((i) => i.id === instancia_id);
   if (!instancia) return fail("not_found", t("Recipe not found in this connection."), 404, { requestId });
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // Limit equal to the agent tool's — same math in
   // lib/external-db/receitas/limite.
-  const { limiteItens: itemLimit, limiteMax: maxLimit } = limiteDaReceita({
+  const { limiteItens: itemLimit, limiteMax: maxLimit } = recipeLimit({
     buscaLimite: (validatedSearch as { limite?: number }).limite,
     tetoDeItens: receita.tetoDeItens,
     maxRows: connection.max_rows,
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // asks for the category tables when the administrator mapped any.
   const allowedTables = receita.tabelas(instancia.fixos);
 
-  const access = await abrirAcesso(admin, activeOrg.orgId, id);
+  const access = await openAccess(admin, activeOrg.orgId, id);
   if (!access.ok) {
     return fail("acesso_negado", t("We couldn't open the connection."), 500, { requestId });
   }

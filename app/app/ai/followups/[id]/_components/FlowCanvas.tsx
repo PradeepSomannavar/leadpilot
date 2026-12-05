@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { estimateNodeSize, layoutFlowGraph, LAYOUT_NODE_WIDTH } from "@/lib/followup/auto-layout";
-import { semAresta, semArestasDoNo, semNo } from "@/lib/followup/excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "@/lib/followup/excluir-do-grafo";
 import {
   toReactFlow,
   fromReactFlow,
@@ -39,7 +39,7 @@ import {
   type FlowGraph,
   type NodeType,
 } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
 import { useFollowupFlow, type FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
@@ -187,7 +187,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         return {
           ...e,
           type: "smoothstep" as const,
-          label: branch ? t(rotuloDoRamo(branch, names)) : t(conditionLabel(condition)),
+          label: branch ? t(branchLabel(branch, names)) : t(conditionLabel(condition)),
           selected: e.id === selectedEdgeId,
         };
       }),
@@ -258,8 +258,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteNode = useCallback(
     (id: string) => {
-      setNodes((nds) => semNo(nds, id));
-      setEdges((eds) => semArestasDoNo(eds, id));
+      setNodes((nds) => withoutNode(nds, id));
+      setEdges((eds) => withoutNodeEdges(eds, id));
       setSelectedNodeId((cur) => (cur === id ? null : cur));
     },
     [setNodes, setEdges],
@@ -267,7 +267,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteEdge = useCallback(
     (id: string) => {
-      setEdges((eds) => semAresta(eds, id));
+      setEdges((eds) => withoutEdge(eds, id));
       setSelectedEdgeId((cur) => (cur === id ? null : cur));
     },
     [setEdges],

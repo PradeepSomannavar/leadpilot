@@ -9,7 +9,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TaskSourceKind } from "@/lib/tarefas/vocabulario-de-origem";
@@ -62,7 +62,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
   const { data: orgs, error: orgsErr } = await admin.from("organizations").select("id, settings");
   if (orgsErr) throw new Error(`query_orgs_failed: ${orgsErr.message}`);
-  const modules = await modulosLigados(admin);
+  const modules = await enabledModules(admin);
   const enabledOrgs = new Set(
     (orgs ?? []).filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id),
   );

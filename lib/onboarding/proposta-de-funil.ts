@@ -1,6 +1,6 @@
 
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
-import { chaveDeNome } from "@/lib/leads/stage-editing";
+import { nameKey } from "@/lib/leads/stage-editing";
 
 
 export interface EtapaProposta {
@@ -47,7 +47,7 @@ export function normalizarProposta(raw: {
     if (!name) continue;
 
 
-    const key = chaveDeNome(name);
+    const key = nameKey(name);
     if (namesUsed.has(key)) continue;
     namesUsed.add(key);
 

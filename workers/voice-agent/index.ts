@@ -21,7 +21,7 @@ import {
   END_REASON_CONTACT_BLOCKED,
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
 import { ehOperante } from "@/lib/organizacao/operante";
 import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
@@ -148,7 +148,7 @@ export async function handleStasisStart(event: AriEvent) {
 
   if (callerContactId) {
     try {
-      const leadBirth = await garantirLeadDaConversa(supabaseAdmin, {
+      const leadBirth = await ensureConversationLead(supabaseAdmin, {
         organizationId: routing.organization_id,
         contactId: callerContactId,
         conversationId: callRow.id,

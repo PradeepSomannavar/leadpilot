@@ -6,21 +6,21 @@ import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 import {
-  ehAPrimeiraMensagemDoContato,
-  estamparOrigemDaPagina,
-  normalizarUtm,
+  isFirstContactMessage,
+  stampPageSource,
+  normalizeUtm,
 } from "./origem-do-site";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export const JANELA_DO_CLIQUE_MINUTOS = 10;
+export const CLICK_WINDOW_MINUTES = 10;
 
 
 const MAXIMUM_OF_CANDIDATES = 20;
 
 
-export function origemPorHorarioLigada(settings: unknown): boolean {
+export function isTimeBasedSourceEnabled(settings: unknown): boolean {
   if (!settings || typeof settings !== "object") return false;
   const conversions = (settings as Record<string, unknown>).conversions;
   if (!conversions || typeof conversions !== "object") return false;
@@ -32,7 +32,7 @@ const TTL_OF_KEY_MS = 30_000;
 const memoOfKey = new Map<string, { at: number; ligada: boolean }>();
 
 
-export function esquecerChaveDaOrigemPorHorario(): void {
+export function forgetTimeBasedSourceKey(): void {
   memoOfKey.clear();
 }
 
@@ -46,12 +46,12 @@ async function keyEnabled(admin: Admin, organizationId: string): Promise<boolean
     .eq("id", organizationId)
     .maybeSingle();
   if (error) throw new Error(`reading the key failed: ${error.message}`);
-  const enabled = origemPorHorarioLigada((data as { settings?: unknown } | null)?.settings);
+  const enabled = isTimeBasedSourceEnabled((data as { settings?: unknown } | null)?.settings);
   memoOfKey.set(organizationId, { at: Date.now(), ligada: enabled });
   return enabled;
 }
 
-export interface CliqueCandidato {
+export interface CandidateClick {
   id: string;
   utm: Record<string, string>;
   createdAt: string;
@@ -59,7 +59,7 @@ export interface CliqueCandidato {
   numeroDoLink: string | null;
 }
 
-export interface CliqueEscolhido {
+export interface SelectedClick {
   cliqueId: string;
 
   utm: Record<string, string>;
@@ -69,10 +69,10 @@ export interface CliqueEscolhido {
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
 
-export function escolherCliquePorHorario(
-  candidates: CliqueCandidato[],
+export function chooseClickByTime(
+  candidates: CandidateClick[],
   numberOfSession: string | null,
-): CliqueEscolhido | null {
+): SelectedClick | null {
   const number = onlyDigits(numberOfSession);
   const ofNumber = number
     ? candidates.filter((c) => onlyDigits(c.numeroDoLink) === number)
@@ -90,7 +90,7 @@ export function escolherCliquePorHorario(
   return { cliqueId: moreRecent.id, utm, candidatos: sorted.length };
 }
 
-export interface EntradaParaHorario {
+export interface TimeMatchInput {
   organizationId: string;
   contactId: string;
   messageId: string | null;
@@ -98,9 +98,9 @@ export interface EntradaParaHorario {
 }
 
 
-export async function casarOrigemPorHorario(
+export async function matchSourceByTime(
   admin: Admin,
-  entry: EntradaParaHorario,
+  entry: TimeMatchInput,
 ): Promise<void> {
   const { organizationId, contactId, messageId, channelSessionId } = entry;
   if (!messageId) return;
@@ -108,7 +108,7 @@ export async function casarOrigemPorHorario(
   try {
     if (!(await keyEnabled(admin, organizationId))) return;
 
-    const since = new Date(Date.now() - JANELA_DO_CLIQUE_MINUTOS * 60_000).toISOString();
+    const since = new Date(Date.now() - CLICK_WINDOW_MINUTES * 60_000).toISOString();
     const { data: clicks, error } = await admin
       .from("meta_ads_click_refs")
       .select("id, utm, created_at, tracking_link_id")
@@ -122,7 +122,7 @@ export async function casarOrigemPorHorario(
     if (error) throw new Error(error.message);
     if (!clicks || clicks.length === 0) return;
 
-    if (!(await ehAPrimeiraMensagemDoContato(admin, organizationId, contactId, messageId))) return;
+    if (!(await isFirstContactMessage(admin, organizationId, contactId, messageId))) return;
 
 
 
@@ -165,10 +165,10 @@ export async function casarOrigemPorHorario(
       ]),
     );
 
-    const choice = escolherCliquePorHorario(
+    const choice = chooseClickByTime(
       rows.map((c) => ({
         id: c.id,
-        utm: normalizarUtm(c.utm),
+        utm: normalizeUtm(c.utm),
         createdAt: c.created_at,
         numeroDoLink: numberOfLink.get(c.tracking_link_id) ?? null,
       })),
@@ -190,7 +190,7 @@ export async function casarOrigemPorHorario(
     if (errorOfReservation) throw new Error(errorOfReservation.message);
     if (!reserved) return;
 
-    const saved = await estamparOrigemDaPagina(
+    const saved = await stampPageSource(
       admin,
       organizationId,
       contactId,
@@ -249,7 +249,7 @@ function withoutInferredSource(metadata: Record<string, unknown>): Record<string
 }
 
 
-export async function desfazerOrigemDeduzida(
+export async function undoInferredSource(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,

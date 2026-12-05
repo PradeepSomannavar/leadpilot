@@ -19,7 +19,7 @@ const PRICE_IN_INPUT: readonly RegExp[] = [
   /\b(?:fica|sai|apenas|somente|a partir de)\s*(?:por|em)?\s*\d/u,
 ];
 
-export function contemAssuntoComercialRestrito(textLocal: string): boolean {
+export function containsRestrictedCommercialSubject(textLocal: string): boolean {
   const normal = normalizeLocal(textLocal);
   return PRICE_IN_INPUT.some((re) => re.test(normal));
 }
@@ -45,7 +45,7 @@ const PRICE_ONLY_IN_OUTPUT: readonly RegExp[] = [
 const EXCERPT_MAXIMUM = 40;
 
 
-export function trechoComercialNaSaida(textLocal2: string): string | null {
+export function commercialExcerptInOutput(textLocal2: string): string | null {
   const normal = normalizeLocal(textLocal2);
   for (const re of [...PRICE_IN_INPUT, ...PRICE_ONLY_IN_OUTPUT]) {
     const m = re.exec(normal);
@@ -57,17 +57,17 @@ export function trechoComercialNaSaida(textLocal2: string): string | null {
   return null;
 }
 
-export function contemAssuntoComercialNaSaida(textLocal3: string): boolean {
-  return trechoComercialNaSaida(textLocal3) !== null;
+export function containsCommercialSubjectInOutput(textLocal3: string): boolean {
+  return commercialExcerptInOutput(textLocal3) !== null;
 }
 
 
-export async function restricaoComercialBarra(
+export async function blocksDueToCommercialRestriction(
   body: string,
   readSelection: () => Promise<boolean>,
   notify: (messageLocal: string, context: Record<string, unknown>) => void,
 ): Promise<boolean> {
-  if (!contemAssuntoComercialNaSaida(body)) return false;
+  if (!containsCommercialSubjectInOutput(body)) return false;
   try {
     return await readSelection();
   } catch (err) {
@@ -79,7 +79,7 @@ export async function restricaoComercialBarra(
 }
 
 
-export async function comercialExigeHumano(
+export async function commercialRequiresHuman(
   db: { query: (sql: string, values: unknown[]) => Promise<{ rows: Array<{ enabled: unknown }> }> },
   organizationId: string,
 ): Promise<boolean> {
@@ -91,7 +91,7 @@ export async function comercialExigeHumano(
 }
 
 
-export async function comercialExigeHumanoViaSupabase(admin: SupabaseClient, organizationId: string): Promise<boolean> {
+export async function commercialRequiresHumanViaSupabase(admin: SupabaseClient, organizationId: string): Promise<boolean> {
   const { data, error } = await admin
     .from("org_guardrail_layers")
     .select("enabled")

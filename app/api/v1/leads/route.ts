@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { contactPortfolio } from "@/lib/carteira/dono";
 import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/carteira/negocio-novo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 /** POST /api/v1/leads — creates a lead (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -11,8 +11,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
 import {
-  AVISO_NEGOCIO_ABERTO_EXISTENTE,
-  negocioAbertoExistente,
+  EXISTING_OPEN_DEAL_NOTICE,
+  existingOpenDeal,
 } from "@/lib/leads/negocio-aberto-duplicado";
 import { createLeadSchema, validateRequest, type CreateLeadInput } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           donoDaCarteira: portfolio.qualificado ? portfolio.dono : null,
         })
       ) {
-        return fail("carteira_de_outro_vendedor", traduzir(REJECTION_REASON, authUser.idioma), 403, {
+        return fail("carteira_de_outro_vendedor", translate(REJECTION_REASON, authUser.idioma), 403, {
           requestId,
         });
       }
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Before INSERT, because the warning describes the world when the person requested
   // creation — queried afterward, the NEW deal would count itself.
   const existingDeal = input.contact_id
-    ? await negocioAbertoExistente(supabase, {
+    ? await existingOpenDeal(supabase, {
         organizationId: activeOrg.orgId,
         contactId: input.contact_id,
         pipelineId: input.pipeline_id,
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       ...(existingDeal
         ? {
             meta: {
-              avisos: [AVISO_NEGOCIO_ABERTO_EXISTENTE],
+              avisos: [EXISTING_OPEN_DEAL_NOTICE],
               negocio_aberto_existente: existingDeal,
             },
           }

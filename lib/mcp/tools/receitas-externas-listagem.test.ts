@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: vi.fn() }));
+vi.mock("@/lib/external-db/acesso", () => ({ openAccess: vi.fn() }));
 
 import type { McpContext } from "@/lib/mcp/types";
 import { crmConsultarReceita } from "./receitas-externas";

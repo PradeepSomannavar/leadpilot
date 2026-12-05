@@ -1,7 +1,7 @@
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { saveLoginCredential, rotateCredential } from "@/lib/ai/credenciais/guardar";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
   renewalRejectionDetail,
@@ -47,7 +47,7 @@ export async function saveCodexLogin(p: {
   tokens: CodexTokens;
   requestId?: string;
 }): Promise<SaveLoginResult> {
-  if (!(await moduloLigado(p.admin, "login_codex"))) {
+  if (!(await isModuleEnabled(p.admin, "login_codex"))) {
     return { ok: false, motivo: "modulo_desligado" };
   }
   const secret = JSON.stringify(p.tokens);
@@ -82,7 +82,7 @@ export async function readCodexLogin(p: {
   orgId: string;
 }): Promise<CodexTokens | null> {
   try {
-    if (!(await moduloLigado(p.admin, "login_codex"))) return null;
+    if (!(await isModuleEnabled(p.admin, "login_codex"))) return null;
     const { data } = await p.admin
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag, validated_at, is_active")
@@ -164,7 +164,7 @@ export async function renewWithDatabaseLock(p: {
   userId: string | null;
   renovar: (currentTokens: CodexTokens) => Promise<CodexTokens>;
 }): Promise<RenewalResult> {
-  if (!(await moduloLigado(p.admin, "login_codex"))) return { ok: false, motivo: "modulo_desligado" };
+  if (!(await isModuleEnabled(p.admin, "login_codex"))) return { ok: false, motivo: "modulo_desligado" };
 
   const { data: current } = await p.admin
     .from("ai_provider_credentials")

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { COLUNAS_POR_ENTIDADE, contaSchema, recorrenciaSchema } from "@/lib/financeiro/catalogo";
+import { COLUMNS_BY_ENTITY, accountSchema, recurrenceSchema } from "@/lib/financeiro/catalogo";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -244,14 +244,14 @@ describe("POST /api/v1/honorarios/contratos/[id]/parcelas — the installment of
 
 describe("catalog schemas do not accept caller currency", () => {
   it("the account is created WITHOUT currency in the body — the server injects the organization's", () => {
-    const read = contaSchema.parse({ name: "Cash", kind: "cash", currency: "EUR" });
+    const read = accountSchema.parse({ name: "Cash", kind: "cash", currency: "EUR" });
 
 
     expect(read).not.toHaveProperty("currency");
   });
 
   it("recurrence is born WITHOUT currency in the body", () => {
-    const read = recorrenciaSchema.parse({
+    const read = recurrenceSchema.parse({
       name: "Rent",
       account_id: ACCOUNT,
       account_plan_id: PLAN,
@@ -268,7 +268,7 @@ describe("catalog schemas do not accept caller currency", () => {
 
 
     for (const type of ["contas", "recorrencias"] as const) {
-      expect(COLUNAS_POR_ENTIDADE[type].split(", ")).toContain("currency");
+      expect(COLUMNS_BY_ENTITY[type].split(", ")).toContain("currency");
     }
   });
 });

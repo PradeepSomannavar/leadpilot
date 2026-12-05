@@ -2,7 +2,7 @@ import { enUS } from "date-fns/locale";
 import type { Locale } from "date-fns";
 
 import { IDIOMA_PADRAO, type Idioma } from "./idiomas";
-import { idiomaVisivelPorCodigo } from "./registro";
+import { visibleLanguageByCode } from "./registro";
 
 
 const LOCALE_OF_DATA: Record<Idioma, Locale> = {
@@ -16,5 +16,5 @@ export function localeDeData(language: Idioma): Locale {
 
 
 export function tagDeIdioma(languageLocal: Idioma): string {
-  return idiomaVisivelPorCodigo(languageLocal).tagBcp47;
+  return visibleLanguageByCode(languageLocal).tagBcp47;
 }

@@ -5,9 +5,9 @@ import { providerMode } from "@/lib/cobranca/provedores";
 import { billingTestBase } from "@/lib/cobranca/provedores/base-de-teste";
 import { billingWebhookUrl } from "@/lib/cobranca/url";
 import type { Mode, BillingProvider } from "@/lib/cobranca/vocabulario";
-import { emailConfigurado } from "@/lib/email/roteador";
+import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { estadoParaTela } from "@/lib/instalacao/config";
+import { screenState } from "@/lib/instalacao/config";
 
 export interface OverviewData {
   provedor: BillingProvider | null;
@@ -44,7 +44,7 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
   const since24h = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const [mode, key, notice, set, rows, noticesWithError, rejectedItems, planOfRegistration, emailReady] = await Promise.all([
     provider === null ? null : providerMode(provider),
-    keyOfCatalog === null ? null : estadoParaTela(keyOfCatalog, true),
+    keyOfCatalog === null ? null : screenState(keyOfCatalog, true),
     provider === null
       ? { data: null, error: null }
       : admin
@@ -70,7 +70,7 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
       .eq("valid_signature", false)
       .gte("received_at", since24h),
     admin.from("cobranca_planos").select("id").eq("padrao_no_cadastro", true).is("arquivado_em", null).limit(1).maybeSingle(),
-    emailConfigurado(),
+    emailConfigured(),
   ]);
   if (notice.error || set.error || rows.error || noticesWithError.error || rejectedItems.error || planOfRegistration.error) {
     throw new Error("billing: unreadable overview");

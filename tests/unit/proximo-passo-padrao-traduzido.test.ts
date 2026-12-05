@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { NEW_MESSAGE_NEXT_STEP } from "@/lib/atendimento/proximo-passo-padrao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const BASELINE = readFileSync("supabase/baseline.sql", "utf8");
 const PANEL = readFileSync("components/inbox/CRMSidePanel.tsx", "utf8");

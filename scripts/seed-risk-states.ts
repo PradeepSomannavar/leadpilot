@@ -2,7 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-import { semeiaEstadosDeRisco } from "@/lib/leads/risk-seed";
+import { seedRiskStates } from "@/lib/leads/risk-seed";
 import { carregarEnvLocal } from "./lib/env-de-teste";
 
 function env(): Record<string, string> {
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
     console.info(`[seed-risk] sem argumento: usando a org ${org.slice(0, 8)} (só faça isso em dev)`);
   }
 
-  const r = await semeiaEstadosDeRisco(admin, org);
+  const r = await seedRiskStates(admin, org);
   console.info(
     `[seed-risk] ${r.gravados} estados gravados · ` +
       `${r.porBucket.critico} crítico, ${r.porBucket.em_risco} em risco, ` +

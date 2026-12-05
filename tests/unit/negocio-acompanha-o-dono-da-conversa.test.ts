@@ -33,7 +33,7 @@ describe("#4019 — each owner change path passes through the single port", () =
     [
       "assumir (rota /claim, pelo mesmo helper)",
       "app/api/v1/conversations/[id]/claim/route.ts",
-      ["assumirConversaComEfeitos"],
+      ["takeOverConversationWithEffects"],
     ],
     [
       "reativar o bot (libera a conversa para a IA)",

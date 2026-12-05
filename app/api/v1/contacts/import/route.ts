@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { cpfFieldsToWrite } from "@/lib/contacts/cpf";
 import { openNewContactConversation } from "@/lib/contacts/conversa-ao-criar";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   CSV_MAX_BYTES,
   CSV_MAX_DATA_ROWS,
@@ -19,7 +19,7 @@ import {
   parseCsv,
 } from "@/lib/contacts/csv";
 import { contactCreateSchemaDoPais } from "@/lib/schemas";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createClient } from "@/lib/supabase/server";
@@ -51,11 +51,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const orgId = authz.org.orgId;
-  const t = (message: string) => traduzir(message, user.idioma);
+  const t = (message: string) => translate(message, user.idioma);
 
   // The data subject's document follows the organization's COUNTRY rules (issue #1033).
   // These determine the allowed header, normalization, and validation.
-  const profile = await perfilDaOrganizacao(supabase, orgId);
+  const profile = await organizationProfile(supabase, orgId);
   const doc = profile.documento;
   const countrySchema = contactCreateSchemaDoPais(profile);
 

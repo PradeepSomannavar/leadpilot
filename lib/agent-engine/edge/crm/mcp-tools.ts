@@ -14,9 +14,9 @@ import {
 } from '@/lib/mcp/tools/ferramentas-do-harness';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
-import { modulosLigados } from '@/lib/instalacao/modulos';
+import { enabledModules } from '@/lib/instalacao/modulos';
 import { capacidadesDaOrganizacao } from '@/lib/organizacao/capacidades';
-import { filtrarToolsComCallbackDesabilitado } from '@/lib/followup/callback-policy';
+import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 
 import type { Logger } from '../../obs/logger';
 import type { CrmEdgeConfig } from './mcp-client';
@@ -67,7 +67,7 @@ export async function buildMcpTurnTools(
     remotasSoLeitura?: boolean;
   },
 ): Promise<McpTurnTools | null> {
-  const callbackFiltered = filtrarToolsComCallbackDesabilitado(
+  const callbackFiltered = filterToolsWithDisabledCallback(
     agentConfig.toolIds,
     agentConfig.followup,
   );
@@ -185,7 +185,7 @@ export async function buildMcpTurnTools(
     // "Em que negócios ele pode mexer" — o campo é OPCIONAL na interface, e
     // omiti-lo não é neutro: `escopo ?? []` e vazio significa NENHUM.
     pipelineIds: agentConfig.pipelineIds,
-    modulosLigados: await modulosLigados(cfg.supabase),
+    modulosLigados: await enabledModules(cfg.supabase),
     capacidadesLigadas: await capacidadesDaOrganizacao(cfg.supabase, ids.organizationId),
     ...(ids.contactId ? { contatoDoTurno: ids.contactId } : {}),
     ...(externalServer ? { servidorMcpExterno: externalServer } : {}),

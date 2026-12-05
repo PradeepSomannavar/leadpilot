@@ -9,7 +9,7 @@ import {
   isWriteRetryableStatus,
   failureKind,
 } from "@/lib/api/retentativa";
-import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
+import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 
@@ -102,14 +102,14 @@ describe("2. three failures in a row — visible failure, never empty list", () 
   it("the transient failure warning is not 'Unexpected error'", () => {
     const withoutTranslation = (text: string) => text;
     const timeout = new DOMException("The request didn't respond within 10000ms.", "TimeoutError");
-    expect(textoDaFalhaDaLista(timeout, withoutTranslation)).toBe(
+    expect(listFailureText(timeout, withoutTranslation)).toBe(
       "The conversations query timed out.",
     );
-    expect(textoDaFalhaDaLista(new TypeError("fetch failed"), withoutTranslation)).toBe(
+    expect(listFailureText(new TypeError("fetch failed"), withoutTranslation)).toBe(
       "We couldn't reach the server. Check your connection.",
     );
 
-    expect(textoDaFalhaDaLista(new Error("qualquer coisa"), withoutTranslation)).toBe(
+    expect(listFailureText(new Error("qualquer coisa"), withoutTranslation)).toBe(
       "Error loading conversations.",
     );
   });

@@ -1,4 +1,4 @@
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /** Brand logo — upload from the computer instead of pasting a URL. */
 import type { NextRequest } from "next/server";
@@ -25,7 +25,7 @@ import {
 } from "@/lib/branding/logo";
 import { extensionOf, sniffType, looksLikeSvg, canDelete } from "@/lib/branding/logo-arquivo";
 import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -113,7 +113,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
     return {
       recusa: {
         codigo: "org_suspended",
-        mensagem: traduzir("This company's account is suspended.", user.idioma),
+        mensagem: translate("This company's account is suspended.", user.idioma),
         status: 403,
       },
     };
@@ -260,7 +260,7 @@ async function recordAudit(
   action: "definido" | "removido",
   target: AssetTarget,
 ): Promise<void> {
-  const ip = ipDoCliente(req.headers);
+  const ip = clientIpFromHeaders(req.headers);
   const userAgent = req.headers.get("user-agent") ?? null;
   // FORMAT, never IDENTITY — same rule as `resolve.ts`. Omit the file path:
   // the audit trail is read by operators of the entire platform.

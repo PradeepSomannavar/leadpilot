@@ -1,21 +1,21 @@
 
-import type { TipoDeIdentificador } from "./schemas";
+import type { IdentifierType } from "./schemas";
 
 /** Modos de TLS aceitos, alinhados ao CHECK de `external_db_connections.ssl_mode`. */
 export type ModoTls = "disable" | "prefer" | "require" | "verify-ca" | "verify-full";
 
 
-export type ModoDeFontes = "all" | "list";
+export type SourceMode = "all" | "list";
 
 
-export type TipoBanco = "postgres" | "mysql";
+export type DatabaseType = "postgres" | "mysql";
 
 
-export interface ConexaoExterna {
+export interface ExternalConnection {
   id: string;
   organizationId: string;
 
-  dbType: TipoBanco;
+  dbType: DatabaseType;
   label: string;
   host: string;
   port: number;
@@ -30,21 +30,21 @@ export interface ConexaoExterna {
 
   maxResponseBytes: number;
 
-  chaveDoCliente: ChaveDoCliente | null;
+  chaveDoCliente: CustomerKey | null;
 
-  sourceMode: ModoDeFontes;
+  sourceMode: SourceMode;
 
   fontes: Array<{ schema: string; tabela: string; colunas: string[] | null; descricao: string }>;
   versao: string;
 }
 
-export interface ChaveDoCliente {
+export interface CustomerKey {
   coluna: string;
-  tipo: TipoDeIdentificador;
+  tipo: IdentifierType;
 }
 
 
-export interface ColunaExterna {
+export interface ExternalColumn {
   nome: string;
   tipo: string;
   nulavel: boolean;
@@ -52,11 +52,11 @@ export interface ColunaExterna {
 }
 
 
-export interface TabelaExterna {
+export interface ExternalTable {
   schema: string;
   nome: string;
   tipo: "tabela" | "view" | "outro";
-  colunas: ColunaExterna[];
+  colunas: ExternalColumn[];
 
   chavePrimaria: string[];
 
@@ -66,7 +66,7 @@ export interface TabelaExterna {
 }
 
 
-export type OperadorDeFiltro =
+export type FilterOperator =
   | "eq"
   | "ne"
   | "gt"
@@ -79,18 +79,18 @@ export type OperadorDeFiltro =
   | "nulo"
   | "nao_nulo";
 
-export interface FiltroDeLeitura {
+export interface ReadFilter {
   coluna: string;
-  operador: OperadorDeFiltro;
+  operador: FilterOperator;
   valor?: unknown;
 }
 
-export interface PedidoDeLeitura {
+export interface ReadRequest {
   schema: string;
   tabela: string;
 
   colunas: string[];
-  filtros: FiltroDeLeitura[];
+  filtros: ReadFilter[];
   ordem?: { coluna: string; desc?: boolean };
   limite: number;
   offset: number;

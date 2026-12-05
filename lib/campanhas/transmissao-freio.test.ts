@@ -47,7 +47,7 @@ vi.mock("@/lib/campanhas/modelo-da-conexao", () => ({
   contractFor: () => ({ slots: [] }),
 }));
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { cancelAction, type LoadedCampaign } from "./acoes";
 import { addressHash } from "./exclusoes";

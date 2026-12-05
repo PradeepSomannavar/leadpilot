@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
 
 import type { AppointmentNoticeDb, AppointmentNoticeDeps, AppointmentNoticeConfig, AppointmentDelivery } from "./aviso-de-agendamento";
 import { applyOwnerReminders, type ReminderAppointment, type OwnerReminderDb } from "./lembrete-ao-dono";
@@ -21,7 +21,7 @@ interface World {
   enviadas: string[];
   para: string[];
   anonimizado: boolean;
-  canal: CanalDoAviso;
+  canal: NoticeChannel;
   pacing: DecisaoDePacing;
 }
 

@@ -10,7 +10,7 @@ import {
   recordedOrigin,
   canOverrideManualDepartment,
 } from "@/lib/atendimento/setor-da-conversa";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
 import { crmSetConversationSector } from "@/lib/mcp/tools/governance";
@@ -18,7 +18,7 @@ import type { McpContext } from "@/lib/mcp/types";
 import { ENTIDADE_ESPERADA_POR_GATILHO, actionSchema } from "@/lib/schemas/webhooks";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -120,7 +120,7 @@ const actorOfIA = { tipo: "ai_agent" as const, id: "run-1", userId: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(moduloLigado).mockResolvedValue(true);
+  vi.mocked(isModuleEnabled).mockResolvedValue(true);
 });
 
 describe("the industry ruler: what it records and what it refuses", () => {
@@ -360,7 +360,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
   });
 
   it("module `setores` off refuses before touching the conversation", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     const r = await setConversationDepartment({
       db: fake.client as never,

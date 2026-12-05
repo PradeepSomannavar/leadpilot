@@ -8,7 +8,7 @@ import { assertWahaConnectionIdle, ChannelConnectionError, renameSessionForLimit
 import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/nome-da-sessao";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -16,7 +16,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function POST(
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
   if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
@@ -159,7 +159,7 @@ export async function POST(
 
     // A recreated session (lost WAHA volume, forced logout) starts with groups disabled,
     // but the database may have groups ENABLED for this number.
-    await sincronizarRecebimentoDeGrupos(
+    await syncGroupReception(
       createAdminClient(),
       (ref, receive) => waha.definirRecebimentoDeGrupos(ref, receive),
       { organizationId: activeOrg.orgId, channelSessionId: id, sessionRef: transportSessionName },

@@ -18,13 +18,13 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
 vi.mock("@/lib/instalacao/config", () => ({
-  gravarPelaTela: mocks.gravarPelaTela,
-  voltarAoAmbiente: mocks.voltarAoAmbiente,
+  saveFromScreen: mocks.gravarPelaTela,
+  revertToEnvironment: mocks.voltarAoAmbiente,
 }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
-  CHAVE_TEMA_DA_PLATAFORMA: "APP_TEMA_DA_PLATAFORMA",
-  conferirTemaDaPlataforma: mocks.conferirTemaDaPlataforma,
-  invalidarTemaDaPlataforma: mocks.invalidarTemaDaPlataforma,
+  PLATFORM_THEME_KEY: "APP_TEMA_DA_PLATAFORMA",
+  checkPlatformTheme: mocks.conferirTemaDaPlataforma,
+  invalidatePlatformTheme: mocks.invalidarTemaDaPlataforma,
 }));
 
 import { updatePlatformTheme } from "./updatePlatformTheme";

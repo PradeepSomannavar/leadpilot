@@ -1,7 +1,7 @@
 
-import { portaDaAplicacao } from "@/lib/db";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { applicationPort } from "@/lib/db";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { qualifiedOwner } from "@/lib/carteira/dono";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -117,11 +117,11 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .select("locale")
     .eq("id", row.organization_id)
     .maybeSingle();
-  const language: Idioma = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
+  const language: Idioma = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
 
-  const created = await criarTarefaInterna(portaDaAplicacao(), {
+  const created = await criarTarefaInterna(applicationPort(), {
     organizationId: row.organization_id,
-    titulo: traduzir(NOTICE_TITLE, language),
+    titulo: translate(NOTICE_TITLE, language),
     venceEmDias: 0,
     atribuirA: { usuario_id: ownerId! },
     prioridade: "high",

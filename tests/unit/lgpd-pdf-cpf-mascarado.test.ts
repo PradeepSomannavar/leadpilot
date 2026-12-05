@@ -4,9 +4,9 @@ import { dirname, join, sep } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
-import { mascaraCpf } from "@/lib/lgpd/mask";
+import { maskCpf } from "@/lib/lgpd/mask";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
-import { camposLegiveis, perguntasDosGrafos } from "@/lib/lgpd/campos-personalizados";
+import { readableFields, graphQuestions } from "@/lib/lgpd/campos-personalizados";
 
 
 function payload(): ExportPayload {
@@ -60,9 +60,9 @@ const CPF = "52998224725";
 const CPF_MASKED = "***.***.*47-25";
 
 function contact(custom_fields: Record<string, unknown>) {
-  const { campos: fields, cpfInformado: cpfInformed } = camposLegiveis(
+  const { campos: fields, cpfInformado: cpfInformed } = readableFields(
     custom_fields,
-    perguntasDosGrafos([
+    graphQuestions([
       { nodes: [{ type: "collect", config: { key: "cpf", label: "Seu CPF", type: "cpf" } }] },
     ]),
   );
@@ -147,12 +147,12 @@ it("with no value in the fields, the sentence comes out without a pointer to any
 });
 
 it("maskCpf: 4 last digits, and the gross never", () => {
-  expect(mascaraCpf(CPF)).toBe(CPF_MASKED);
-  expect(mascaraCpf("529.982.247-25")).toBe(CPF_MASKED);
+  expect(maskCpf(CPF)).toBe(CPF_MASKED);
+  expect(maskCpf("529.982.247-25")).toBe(CPF_MASKED);
 
-  expect(mascaraCpf("1234")).toBeNull();
-  expect(mascaraCpf(null)).toBeNull();
-  expect(mascaraCpf(CPF)).not.toContain(CPF);
+  expect(maskCpf("1234")).toBeNull();
+  expect(maskCpf(null)).toBeNull();
+  expect(maskCpf(CPF)).not.toContain(CPF);
 });
 
 

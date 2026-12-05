@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { filtrosAuxiliaresDaContagem } from "@/app/api/v1/conversations/counts/route";
 import { tabToFilter } from "@/components/inbox/InboxLayout";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
-import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
+import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
 
 const ATTENDANT = "bf49a9c8-9fbd-448c-8a94-4db4b14b7219";
 
@@ -50,10 +50,10 @@ describe("filter by attendant — the My tab continues to be just mine", () => {
 
 describe("filter by attendant — empty list says there is a filter on", () => {
   it("the chosen attendant is named, and the empty list becomes 'empty by filter'", () => {
-    expect(filtrosAuxiliaresAtivos({ assigned_to: ATTENDANT } as ConversationsFilters)).toEqual(["Agent"]);
+    expect(activeAuxiliaryFilters({ assigned_to: ATTENDANT } as ConversationsFilters)).toEqual(["Agent"]);
   });
 
   it("the My tab (`me`) is not a filter connected above the tab", () => {
-    expect(filtrosAuxiliaresAtivos({ assigned_to: "me" } as ConversationsFilters)).toEqual([]);
+    expect(activeAuxiliaryFilters({ assigned_to: "me" } as ConversationsFilters)).toEqual([]);
   });
 });

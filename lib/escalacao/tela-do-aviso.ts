@@ -9,25 +9,25 @@ import { logger } from "@/lib/logger";
 
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
-import { mascara } from "./aviso-ao-suporte";
-import { modoDoDestinoDoAviso } from "./destino-do-aviso";
-import { modelosDoAvisoDaConexao } from "./modelo-do-aviso";
+import { mask } from "./aviso-ao-suporte";
+import { noticeDestinationMode } from "./destino-do-aviso";
+import { connectionNoticeTemplates } from "./modelo-do-aviso";
 import {
-  avisosDaTela,
-  podeLigarOAviso,
-  type AgentesPublicados,
-  type AvisoDaTela,
-  type ConexaoParaAviso,
-  type ConfiguracaoNaTela,
-  type FatosDaTelaDeAviso,
-  type MembroDoAvisoNaTela,
-  type ModoDoDestinoNaTela,
+  screenNotices,
+  canEnableNotice,
+  type PublishedAgents,
+  type ScreenNotice,
+  type NoticeConnection,
+  type ScreenConfig,
+  type NoticeScreenFacts,
+  type ScreenNoticeMember,
+  type ScreenDestinationMode,
 } from "./estado-do-aviso";
-import { medirLacoDoAviso, type CasoParaOLaco, type LacoDoAviso } from "./laco-do-aviso";
-import { urlPublicaUsavel } from "./url-publica";
+import { measureNoticeLoop, type LoopCase, type NoticeLoop } from "./laco-do-aviso";
+import { usablePublicUrl } from "./url-publica";
 
 
-export interface EntregaNaTela {
+export interface ScreenDelivery {
   id: string;
   case_id: string;
 
@@ -41,7 +41,7 @@ export interface EntregaNaTela {
   created_at: string;
 }
 
-export interface ConfigNaResposta {
+export interface ResponseConfig {
   channel_session_id: string | null;
   telefone: string;
   rotulo: string | null;
@@ -51,20 +51,20 @@ export interface ConfigNaResposta {
   modelo_id: string | null;
   atualizado_em: string;
 
-  destino_modo: ModoDoDestinoNaTela;
+  destino_modo: ScreenDestinationMode;
 }
 
-export interface EstadoDaTelaDeAviso {
-  config: ConfigNaResposta | null;
+export interface NoticeScreenStatus {
+  config: ResponseConfig | null;
 
-  equipe: MembroDoAvisoNaTela[];
+  equipe: ScreenNoticeMember[];
 
   equipe_indisponivel: boolean;
-  conexoes: ConexaoParaAviso[];
-  avisos: AvisoDaTela[];
+  conexoes: NoticeConnection[];
+  avisos: ScreenNotice[];
   pode_ligar: boolean;
-  entregas: EntregaNaTela[];
-  laco: LacoDoAviso;
+  entregas: ScreenDelivery[];
+  laco: NoticeLoop;
 }
 
 
@@ -88,14 +88,14 @@ interface ConfigRow {
   updated_at: string;
 }
 
-export async function lerEstadoDaTelaDeAviso(input: {
+export async function readNoticeScreenStatus(input: {
   db: SupabaseClient;
   admin: SupabaseClient;
   organizationId: string;
 
   urlPublica: string;
   agora?: Date;
-}): Promise<EstadoDaTelaDeAviso> {
+}): Promise<NoticeScreenStatus> {
   const { db, admin, organizationId: orgId } = input;
   const now = input.agora ?? new Date();
 
@@ -116,22 +116,22 @@ export async function lerEstadoDaTelaDeAviso(input: {
     readTeam(admin, orgId),
   ]);
 
-  const configInScreen: ConfiguracaoNaTela | null = config
+  const configInScreen: ScreenConfig | null = config
     ? {
         channelSessionId: config.channel_session_id,
         telefone: config.telefone_destino,
         rotulo: config.rotulo,
         ligado: config.ligado,
         respostaWhatsappHabilitada: config.resposta_whatsapp_habilitada,
-        destinoModo: modoDoDestinoDoAviso({ destino_modo: config.destino_modo }),
+        destinoModo: noticeDestinationMode({ destino_modo: config.destino_modo }),
         modeloId: config.modelo_id ?? null,
       }
     : null;
 
-  const facts: FatosDaTelaDeAviso = {
+  const facts: NoticeScreenFacts = {
     conexoes: connections,
     config: configInScreen,
-    urlPublicaOk: urlPublicaUsavel(input.urlPublica),
+    urlPublicaOk: usablePublicUrl(input.urlPublica),
     agentesPublicados: agents,
     atendimentoExterno: customerServiceExternal,
     descarte: {
@@ -154,14 +154,14 @@ export async function lerEstadoDaTelaDeAviso(input: {
           resposta_whatsapp_habilitada: config.resposta_whatsapp_habilitada,
           modelo_id: config.modelo_id ?? null,
           atualizado_em: config.updated_at,
-          destino_modo: modoDoDestinoDoAviso({ destino_modo: config.destino_modo }),
+          destino_modo: noticeDestinationMode({ destino_modo: config.destino_modo }),
         }
       : null,
     equipe: team ?? [],
     equipe_indisponivel: team === null,
     conexoes: connections,
-    avisos: avisosDaTela(facts),
-    pode_ligar: podeLigarOAviso(facts),
+    avisos: screenNotices(facts),
+    pode_ligar: canEnableNotice(facts),
     entregas: deliveries,
     laco: loop,
   };
@@ -171,7 +171,7 @@ export async function lerEstadoDaTelaDeAviso(input: {
 async function readTeam(
   admin: SupabaseClient,
   orgId: string,
-): Promise<MembroDoAvisoNaTela[] | null> {
+): Promise<ScreenNoticeMember[] | null> {
   const { data, error } = await admin
     .from("user_organizations")
     .select("user_id, whatsapp_e164")
@@ -215,7 +215,7 @@ async function readConfig(db: SupabaseClient, orgId: string): Promise<ConfigRow 
 }
 
 
-async function readConnections(db: SupabaseClient, orgId: string): Promise<ConexaoParaAviso[]> {
+async function readConnections(db: SupabaseClient, orgId: string): Promise<NoticeConnection[]> {
   const channels = await listSelectableChannels(db, orgId);
 
   const inUsage = new Set<string>();
@@ -253,7 +253,7 @@ async function readConnections(db: SupabaseClient, orgId: string): Promise<Conex
     await Promise.all(
       channels
         .filter((c) => !c.aceitaMensagemLivre)
-        .map(async (c) => [c.id, await modelosDoAvisoDaConexao(db, orgId, c.id)] as const),
+        .map(async (c) => [c.id, await connectionNoticeTemplates(db, orgId, c.id)] as const),
     ),
   );
 
@@ -271,7 +271,7 @@ async function readConnections(db: SupabaseClient, orgId: string): Promise<Conex
 async function countAgentsPublished(
   db: SupabaseClient,
   orgId: string,
-): Promise<AgentesPublicados | null> {
+): Promise<PublishedAgents | null> {
   const { data, error } = await db
     .from("ai_agents")
     .select("id, operation_mode, paused_at, archived_at, published_version_id")
@@ -335,7 +335,7 @@ async function isCustomerServiceExternal(db: SupabaseClient, orgId: string): Pro
   return settings.ai_dispatch_mode === "external";
 }
 
-async function readDeliveries(db: SupabaseClient, orgId: string): Promise<EntregaNaTela[]> {
+async function readDeliveries(db: SupabaseClient, orgId: string): Promise<ScreenDelivery[]> {
   const { data, error } = await db
     .from("entregas_de_aviso_de_caso")
     .select("id, case_id, update_event_id, destino, status, erro_codigo, tentativas, enviado_em, created_at")
@@ -350,8 +350,8 @@ async function readDeliveries(db: SupabaseClient, orgId: string): Promise<Entreg
     return [];
   }
   return (
-    (data ?? []) as Array<Omit<EntregaNaTela, "destino_mascarado"> & { destino: string }>
-  ).map(({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: mascara(destination) }));
+    (data ?? []) as Array<Omit<ScreenDelivery, "destino_mascarado"> & { destino: string }>
+  ).map(({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: mask(destination) }));
 }
 
 
@@ -360,7 +360,7 @@ async function readWarmup(
   orgId: string,
   channelSessionId: string,
   nowLocal: Date,
-): Promise<FatosDaTelaDeAviso["aquecimento"]> {
+): Promise<NoticeScreenFacts["aquecimento"]> {
   try {
     const knobs = await channelKnobs(admin, orgId, channelSessionId);
     const state = await readPacingState(admin, orgId, channelSessionId, {
@@ -396,8 +396,8 @@ async function readWarmup(
 }
 
 
-async function readLoop(admin: SupabaseClient, orgId: string, nowLocal2: Date): Promise<LacoDoAviso> {
-  const empty = medirLacoDoAviso([]);
+async function readLoop(admin: SupabaseClient, orgId: string, nowLocal2: Date): Promise<NoticeLoop> {
+  const empty = measureNoticeLoop([]);
   const since = new Date(nowLocal2.getTime() - DAYS_OF_LOOP * 86_400_000).toISOString();
 
   // ⚠️ `organization_id` filtrado À MÃO nas três: o client BYPASSA a RLS, e a
@@ -455,11 +455,11 @@ async function readLoop(admin: SupabaseClient, orgId: string, nowLocal2: Date): 
     if (!firstAction.has(e.case_id)) firstAction.set(e.case_id, e.created_at);
   }
 
-  const sample: CasoParaOLaco[] = rowsLocal2.map((c) => ({
+  const sample: LoopCase[] = rowsLocal2.map((c) => ({
     caseId: c.id,
     abertoEm: c.opened_at,
     avisoSaiuEm: leftIn.get(c.id) ?? null,
     primeiraAcaoHumanaEm: firstAction.get(c.id) ?? null,
   }));
-  return medirLacoDoAviso(sample);
+  return measureNoticeLoop(sample);
 }

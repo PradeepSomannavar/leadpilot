@@ -17,10 +17,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 const { auditado: audited } = vi.hoisted(() => ({ auditado: vi.fn(async () => {}) }));
 vi.mock("@/lib/audit", () => ({ audit: audited, isServiceRoleConfigured: () => false }));
 const { trocaDeComando: switchOfCommand } = vi.hoisted(() => ({ trocaDeComando: vi.fn(async () => {}) }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({ registrarTrocaDeComando: switchOfCommand }));
+vi.mock("@/lib/inbox/atividade-de-comando", () => ({ recordControlChange: switchOfCommand }));
 
-import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
-import { encaminharMensagem } from "@/lib/inbox/encaminhar-mensagem";
+import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
+import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
@@ -92,7 +92,7 @@ describe("(a) assumeConversaAposEnvio — who assumes, and who does not assume",
   it("session + human + line that did not fail: assumes, and leaves the trace of the Take over button", async () => {
     const { supabase, rpcs } = fakeSupabase({ settings: RULE_ENABLED });
 
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId: ORG,
       actor: { type: "user", id: USER },
@@ -140,7 +140,7 @@ describe("(a) assumeConversaAposEnvio — who assumes, and who does not assume",
   ])("%s DOES NOT take over the conversation", async (nameLocal, scenario) => {
     const { supabase, rpcs } = fakeSupabase({ settings: RULE_ENABLED });
 
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId: ORG,
       actor: scenario.actor,
@@ -157,7 +157,7 @@ describe("(a) assumeConversaAposEnvio — who assumes, and who does not assume",
   it("rule off (default): assumes nothing", async () => {
     const { supabase, rpcs } = fakeSupabase({ settings: {} });
 
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId: ORG,
       actor: { type: "user", id: USER },
@@ -173,7 +173,7 @@ describe("(a) assumeConversaAposEnvio — who assumes, and who does not assume",
   it("claim that did not take (another attendant arrived before): no timeline", async () => {
     const { supabase, rpcs } = fakeSupabase({ settings: RULE_ENABLED, claim: [] });
 
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId: ORG,
       actor: { type: "user", id: USER },
@@ -204,7 +204,7 @@ describe("(b) forwarding takes over the DESTINATION conversation", () => {
     );
     const { supabase, rpcs } = fakeSupabase({ settings: RULE_ENABLED });
 
-    const message = await encaminharMensagem(supabase, ctx, {
+    const message = await forwardMessage(supabase, ctx, {
       messageId: ORIGIN_ID,
       conversationIdDestino: DESTINATION_CONV,
       via: "session",
@@ -229,7 +229,7 @@ describe("(b) forwarding takes over the DESTINATION conversation", () => {
     );
     const { supabase, rpcs } = fakeSupabase({ settings: {} });
 
-    await encaminharMensagem(supabase, ctx, {
+    await forwardMessage(supabase, ctx, {
       messageId: ORIGIN_ID,
       conversationIdDestino: DESTINATION_CONV,
       via: "session",

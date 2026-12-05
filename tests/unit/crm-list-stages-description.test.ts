@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { corpo } from '@/lib/leads/stage-operations';
+import { body } from '@/lib/leads/stage-operations';
 import { crmListStages } from '@/lib/mcp/tools/operacao';
 
 const stage = (extra: Record<string, unknown>) => ({
@@ -11,7 +11,7 @@ const stage = (extra: Record<string, unknown>) => ({
 
 describe('description — the stage criteria, written by whoever set up the funnel', () => {
   it('body() carries the text of each step and null when there is no', () => {
-    const { etapas: stages } = corpo([
+    const { etapas: stages } = body([
       stage({ id: 'a', description: 'Entra aqui quando o cliente descreve o projeto' }),
       stage({ id: 'b', description: null }),
       stage({ id: 'c' }),
@@ -27,7 +27,7 @@ describe('description — the stage criteria, written by whoever set up the funn
 
 describe('body() — what comes out to whoever reads the funnel', () => {
   it('loads the hint of each step', () => {
-    const { etapas: stages } = corpo([
+    const { etapas: stages } = body([
       stage({ id: 'a', agent_stage_hint: 'qualifying' }),
       stage({ id: 'b', agent_stage_hint: 'negotiating' }),
       stage({ id: 'c', is_won: true, agent_stage_hint: 'won' }),
@@ -38,7 +38,7 @@ describe('body() — what comes out to whoever reads the funnel', () => {
   });
 
   it('unmapped step exits with explicit `null` (key EXISTS)', () => {
-    const { etapas: stages } = corpo([stage({ agent_stage_hint: null }), stage({})] as never);
+    const { etapas: stages } = body([stage({ agent_stage_hint: null }), stage({})] as never);
     for (const e of stages) {
       expect(Object.prototype.hasOwnProperty.call(e, 'agent_stage_hint')).toBe(true);
       expect(e.agent_stage_hint).toBeNull();
@@ -46,7 +46,7 @@ describe('body() — what comes out to whoever reads the funnel', () => {
   });
 
   it('archived step remains out (the hint does not reopen what the rule already hides)', () => {
-    const { etapas: stages } = corpo([stage({ id: 'x', is_archived: true, agent_stage_hint: 'qualified' })] as never);
+    const { etapas: stages } = body([stage({ id: 'x', is_archived: true, agent_stage_hint: 'qualified' })] as never);
     expect(stages).toEqual([]);
   });
 });

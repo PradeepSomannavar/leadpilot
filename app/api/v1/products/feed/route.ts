@@ -20,10 +20,10 @@ import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from
 import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +68,7 @@ const COMPARISON_COLUMNS = "id,id_externo,nome,descricao,preco_cents,fotos,quant
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!(await moduloLigado(createAdminClient(), "catalogo_por_feed"))) {
+  if (!(await isModuleEnabled(createAdminClient(), "catalogo_por_feed"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));

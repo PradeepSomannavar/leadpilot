@@ -10,12 +10,12 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { List } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 interface AdminShellProps {
   userEmail: string;
   /** Repassado ao menu: entradas de módulo só aparecem com ele ligado. */
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
   /** A instalação está SEM SMTP (lido uma vez em `app/admin/(protected)/layout.tsx`). */
   semSmtp?: boolean;
   children: ReactNode;

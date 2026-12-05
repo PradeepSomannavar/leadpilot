@@ -6,7 +6,7 @@ import { fail } from "@/lib/api/wrappers";
 import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
 import { installationBranding } from "@/lib/branding/instalacao";
 import { outputBranding } from "@/lib/branding/saida";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export const dynamic = "force-dynamic";
 const iconSize = z.enum(["180", "192", "512", "maskable"]);
@@ -25,7 +25,7 @@ const DIAGRAM = {
 export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
   const readValue = iconSize.safeParse((await params).size);
   if (!readValue.success) return fail("invalid_request", "Invalid icon size.", 400);
-  const ip = ipDoCliente(request.headers) ?? "local";
+  const ip = clientIpFromHeaders(request.headers) ?? "local";
   const key = createHash("sha256").update(ip).digest("hex");
   const limit = await checkRateLimit(`app-icon:${key}`, 60, 60);
   if (!limit.allowed) return fail("rate_limited", "Too many icon reads.", 429);

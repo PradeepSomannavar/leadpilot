@@ -23,7 +23,7 @@ const dialect = {
   catalogoCompleto: async () => [],
 };
 vi.mock("@/lib/external-db/acesso", () => ({
-  abrirAcesso: async () => ({ ok: true, conexao: CONNECTION, dialeto: dialect }),
+  openAccess: async () => ({ ok: true, conexao: CONNECTION, dialeto: dialect }),
 }));
 
 

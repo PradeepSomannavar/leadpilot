@@ -8,10 +8,10 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { env } from "@/lib/env";
-import { createSupabaseAvisoDb, mascara } from "@/lib/escalacao/aviso-ao-suporte";
-import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import { enviarAvisoDeTeste } from "@/lib/escalacao/aviso-de-teste";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { createSupabaseNoticeDb, mask } from "@/lib/escalacao/aviso-ao-suporte";
+import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { sendTestNotice } from "@/lib/escalacao/aviso-de-teste";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +31,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "config_aviso_de_caso" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const rateLimit = await checkRateLimit(`aviso-teste:${orgId}`, TESTS_PER_HOUR, WINDOW_SECONDS);
@@ -80,12 +80,12 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const result = await enviarAvisoDeTeste(
+  const result = await sendTestNotice(
     {
       // ⚠️ `createSupabaseAvisoDb` manually filters `organization_id` in every
       // query — this is the service-role client, and the organization comes from the session.
-      db: createSupabaseAvisoDb(admin),
-      transporte: await criarTransporteDoAviso(admin),
+      db: createSupabaseNoticeDb(admin),
+      transporte: await createNoticeTransport(admin),
       pacing: await createChannelPacing(admin),
       clock: () => new Date(),
       urlPublica: env.NEXT_PUBLIC_APP_URL,
@@ -110,7 +110,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     resourceType: "config_aviso_de_caso",
     resourceId: orgId,
     metadata: {
-      destino_mascarado: mascara(cfg.telefone_destino),
+      destino_mascarado: mask(cfg.telefone_destino),
       canal: cfg.channel_session_id,
       enviado: result.enviado,
       ...(result.enviado ? {} : { motivo: result.codigo }),

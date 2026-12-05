@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
 
@@ -63,7 +63,7 @@ export function FormularioDeCapturaDeUtm({
   /** Os números que o CRM já conhece, para não obrigar a digitar. */
   numerosConectados: string[];
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const telefoneExemplo = useTelefoneExemplo();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();

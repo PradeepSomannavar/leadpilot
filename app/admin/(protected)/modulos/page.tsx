@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 
 import { ModulosManager } from "@/components/modulos/ModulosManager";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { listarModulos } from "@/lib/modulos/service";
 
 export const metadata = { title: "Installation modules" };
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
-  const locale = normalizarIdioma(user.locale);
-  const t = (s: string) => traduzir(s, locale);
+  const locale = normalizeLanguage(user.locale);
+  const t = (s: string) => translate(s, locale);
 
   const modules = await listarModulos();
 

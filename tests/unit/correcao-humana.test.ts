@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ehCorrecaoDeMovimentoDaIa,
-  ondeAIaMaisErra,
-  type MovimentoRegistrado,
+  isAiMoveCorrection,
+  whereAiMakesMostErrors,
+  type RecordedMove,
 } from "@/lib/leads/correcao-humana";
 
 const STAGE = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -16,13 +16,13 @@ function movement(
   from: string | null,
   to: string,
   agentId: string | null = null,
-): MovimentoRegistrado {
+): RecordedMove {
   return { actorKind, fromStageId: from, toStageId: to, performedAt: "2026-08-07T10:00:00Z", agentId };
 }
 
 describe("what COUNTS as correction", () => {
   it("human returns the card to where the AI took it from — the strongest signal", () => {
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
       deEtapa: STAGE_B,
       paraEtapa: STAGE,
@@ -38,7 +38,7 @@ describe("what COUNTS as correction", () => {
 
   it("human sends it to ANOTHER step is also a correction — ignoring it would lose half the signal", () => {
 
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
       deEtapa: STAGE_B,
       paraEtapa: STAGE_C,
@@ -54,7 +54,7 @@ describe("what DOESN’T count — and each case avoids a false signal", () => {
   it("last move was from ANOTHER HUMAN: it's normal team work", () => {
 
 
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [movement("user", STAGE_B, STAGE_C), movement("ai", STAGE, STAGE_B, AGENT)],
       deEtapa: STAGE_C,
       paraEtapa: STAGE,
@@ -65,7 +65,7 @@ describe("what DOESN’T count — and each case avoids a false signal", () => {
   });
 
   it("movement of the SYSTEM before does not count — the birth of the card is not the decision of the AI", () => {
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [movement("system", null, STAGE)],
       deEtapa: STAGE,
       paraEtapa: STAGE_B,
@@ -74,14 +74,14 @@ describe("what DOESN’T count — and each case avoids a false signal", () => {
   });
 
   it("card without history: first move doesn't fix anything", () => {
-    const v = ehCorrecaoDeMovimentoDaIa({ anteriores: [], deEtapa: STAGE, paraEtapa: STAGE_B });
+    const v = isAiMoveCorrection({ anteriores: [], deEtapa: STAGE, paraEtapa: STAGE_B });
     expect(v.ehCorrecao).toBe(false);
     if (v.ehCorrecao) return;
     expect(v.motivo).toBe("sem_movimento_anterior");
   });
 
   it("moving to the SAME step is not a fix", () => {
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
       deEtapa: STAGE_B,
       paraEtapa: STAGE_B,
@@ -94,7 +94,7 @@ describe("what DOESN’T count — and each case avoids a false signal", () => {
   it("only the LAST move matters, not any AI move in history", () => {
 
 
-    const v = ehCorrecaoDeMovimentoDaIa({
+    const v = isAiMoveCorrection({
       anteriores: [
         movement("user", STAGE, STAGE_C),
         movement("ai", STAGE_B, STAGE, AGENT),
@@ -118,7 +118,7 @@ describe("the aggregate — the signal only becomes a decision when someone can 
   it("groups by stage and orders by the most corrected", () => {
 
 
-    const r = ondeAIaMaisErra([
+    const r = whereAiMakesMostErrors([
       correction(STAGE_B, "devolucao"),
       correction(STAGE_B, "devolucao"),
       correction(STAGE_C, "redirecionamento"),
@@ -132,11 +132,11 @@ describe("the aggregate — the signal only becomes a decision when someone can 
   });
 
   it("tie breaks by name — stable order on a screen that compares between days", () => {
-    const r = ondeAIaMaisErra([correction(STAGE_C, "devolucao"), correction(STAGE_B, "devolucao")]);
+    const r = whereAiMakesMostErrors([correction(STAGE_C, "devolucao"), correction(STAGE_B, "devolucao")]);
     expect(r.map((x) => x.nome)).toEqual(["Negociando", "Qualificando"]);
   });
 
   it("no corrections, empty list — non-zero disguised as data", () => {
-    expect(ondeAIaMaisErra([])).toEqual([]);
+    expect(whereAiMakesMostErrors([])).toEqual([]);
   });
 });

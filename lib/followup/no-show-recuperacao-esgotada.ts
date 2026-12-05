@@ -1,7 +1,7 @@
 
 import type { EnrollmentRow, NodeResult } from "./node-handlers";
 
-export interface AvisoRecuperacaoEsgotada {
+export interface RecoveryExhaustedNotice {
   organization_id: string;
   appointment_id: string;
 
@@ -11,11 +11,11 @@ export interface AvisoRecuperacaoEsgotada {
 }
 
 
-export function avisoDeRecuperacaoEsgotada(
+export function recoveryExhaustedNotice(
   enrollment: EnrollmentRow,
   result: NodeResult,
   isReplay: boolean,
-): AvisoRecuperacaoEsgotada | null {
+): RecoveryExhaustedNotice | null {
   if (isReplay) return null;
   if (result.kind !== "complete" || result.outcome !== "exhausted") return null;
   if (!enrollment.appointment_id) return null;

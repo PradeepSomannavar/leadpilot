@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AtendimentoForm, type AtendimentoConfig } from "./_form";
 import {
-  PRAZO_MAX_MINUTOS,
-  PRAZO_MAX_MINUTOS_DEVOLUCAO,
+  MAX_DEADLINE_MINUTES,
+  MAX_RETURN_DEADLINE_MINUTES,
 } from "@/lib/escalacao/devolucao-automatica";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -75,7 +75,7 @@ describe("Customer service distribution — return to the agent automatically", 
     fireEvent.click(screen.getByTestId("devolver-sozinho"));
 
     const minutos = screen.getByLabelText("Minutes without a reply from the team");
-    expect(minutos).toHaveAttribute("max", String(PRAZO_MAX_MINUTOS_DEVOLUCAO));
+    expect(minutos).toHaveAttribute("max", String(MAX_RETURN_DEADLINE_MINUTES));
     fireEvent.change(minutos, { target: { value: "5000" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -92,7 +92,7 @@ describe("Customer service distribution — return to the agent automatically", 
     render(<AtendimentoForm initial={inicial} />);
     expect(screen.getByLabelText("Minutes of AI silence after a reply from the phone")).toHaveAttribute(
       "max",
-      String(PRAZO_MAX_MINUTOS),
+      String(MAX_DEADLINE_MINUTES),
     );
   });
 });

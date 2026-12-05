@@ -2,7 +2,7 @@
 
 import { DEFAULT_APP_NAME } from "@/lib/branding";
 import { env } from "@/lib/env";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -124,6 +124,6 @@ export async function outputBranding(
 
 
 export async function supportEmail(): Promise<string> {
-  const { valor: value } = await valorDaInstalacao("SUPPORT_EMAIL");
+  const { valor: value } = await installationValue("SUPPORT_EMAIL");
   return (value ?? "").trim();
 }

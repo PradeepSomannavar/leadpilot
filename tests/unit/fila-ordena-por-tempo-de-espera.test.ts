@@ -124,7 +124,7 @@ describe("the ruler of order has only one place", () => {
       "lib/routing/queue.ts",
     ]) {
       expect(source(path), `${path}: ordem da fila fora de ORDEM_DA_ESPERA`).toContain(
-        "ORDEM_DA_ESPERA",
+        "WAIT_ORDER",
       );
     }
   });
@@ -144,7 +144,7 @@ describe("the ruler of order has only one place", () => {
       expect(withoutComments, `${path}: o predicado da Fila voltou a ser escrito à mão`).not.toMatch(
         PROHIBITED,
       );
-      expect(source(path), `${path}: não usa ehAFila`).toContain("ehAFila");
+      expect(source(path), `${path}: não usa ehAFila`).toContain("matchesQueue(");
     }
   });
 

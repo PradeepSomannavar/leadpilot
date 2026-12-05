@@ -15,8 +15,8 @@ import { supportEmail } from "@/lib/branding/saida";
 import { readHubDashboard, hubDisplayContent } from "@/lib/cobranca/hub";
 import { SUBSCRIPTION_SIGNUP_PATH, canContinueSubscriptionSignup, firstPaymentPending } from "@/lib/cobranca/contratacao";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -64,13 +64,13 @@ export default async function AccountSuspendedPage({
   }
 
   const locale = user.idioma;
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
   // The SAME rule used by the `/app/lgpd/requests` page and the `/api/v1/lgpd/**` routes.
   const canAdminister =
     (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   // Billing spec §9: suspended FOR NON-PAYMENT + administrator →
   // the payment dashboard. A failed dashboard read does NOT break the hub: it falls back to "contato".
-  const isBillingEnabled = activeOrgSuspensionKind === "cobranca" && (await moduloLigado(admin, "cobranca"));
+  const isBillingEnabled = activeOrgSuspensionKind === "cobranca" && (await isModuleEnabled(admin, "cobranca"));
   const dashboard = isBillingEnabled && canAdminister ? await readHubDashboard(admin, activeOrg.orgId) : null;
   // The UI does not mistake a new purchase for overdue debt. Regular users
   // still have no financial actions; an LGPD request never loses its destination.

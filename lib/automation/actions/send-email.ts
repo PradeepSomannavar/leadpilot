@@ -5,17 +5,17 @@ import { loadTeamSummary } from "@/lib/automation/resumo-do-evento";
 import { sendInstant } from "@/lib/automation/instante-do-envio";
 import { renderTemplate } from "@/lib/automation/template";
 import {
-  remetenteDaOrganizacaoDeSettings,
-  SEM_REMETENTE_DA_ORGANIZACAO,
-  type RemetenteDaOrganizacao,
+  organizationSenderFromSettings,
+  NO_ORGANIZATION_SENDER,
+  type OrganizationSender,
 } from "@/lib/email/remetente-da-organizacao";
 import {
-  carregarContaResend,
-  enviarPelaContaDaOrganizacao,
+  loadResendAccount,
+  sendThroughOrganizationAccount,
 } from "@/lib/email/resend-da-organizacao";
 import { sendEmail, type EmailDeliveryError } from "@/lib/email/roteador";
 import { logger } from "@/lib/logger";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 
@@ -120,7 +120,7 @@ async function resolveRecipient(
   if (!contact) return { ok: false, motivo: "no_contact" };
   if (contact.is_blocked) return { ok: false, motivo: "contact_blocked" };
 
-  if (recusaRegistrada(contact.consent)) return { ok: false, motivo: "consent_declined" };
+  if (recordedRejection(contact.consent)) return { ok: false, motivo: "consent_declined" };
   const email = emailValid(contact.email);
   return email ? { ok: true, endereco: email } : { ok: false, motivo: "no_email" };
 }
@@ -145,7 +145,7 @@ function codeOfFailure(errorLocal: EmailDeliveryError | undefined): string {
 const noticesOfSenderRecorded = new Set<string>();
 
 
-async function senderOfAutomation(ctx: ActionCtx): Promise<RemetenteDaOrganizacao> {
+async function senderOfAutomation(ctx: ActionCtx): Promise<OrganizationSender> {
   const { data, error } = await ctx.admin
     .from("organizations")
     .select("settings")
@@ -161,9 +161,9 @@ async function senderOfAutomation(ctx: ActionCtx): Promise<RemetenteDaOrganizaca
         detalhe: error.message,
       });
     }
-    return SEM_REMETENTE_DA_ORGANIZACAO;
+    return NO_ORGANIZATION_SENDER;
   }
-  return remetenteDaOrganizacaoDeSettings((data as { settings?: unknown } | null)?.settings ?? null);
+  return organizationSenderFromSettings((data as { settings?: unknown } | null)?.settings ?? null);
 }
 
 function escapeHtml(text: string): string {
@@ -276,7 +276,7 @@ async function execute(
 
   let account;
   try {
-    account = await carregarContaResend(ctx.admin, ctx.organizationId);
+    account = await loadResendAccount(ctx.admin, ctx.organizationId);
   } catch {
     return {
       type: "send_email",
@@ -286,7 +286,7 @@ async function execute(
     };
   }
   const result = account
-    ? { ...(await enviarPelaContaDaOrganizacao(account, request)), via: "resend" as const }
+    ? { ...(await sendThroughOrganizationAccount(account, request)), via: "resend" as const }
     : await sendEmail(request);
 
   const base = { destinatario: recipient, via: result.via ?? null };

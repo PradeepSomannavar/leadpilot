@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Lead } from "@/lib/types/leads";
 
-import { anexarTarefasAosNegocios, type LinhaDaTarefaNoQuadro } from "./tarefas-no-quadro";
+import { attachTasksToDeals, type BoardTaskRow } from "./tarefas-no-quadro";
 
 const NOW = new Date("2026-10-11T12:00:00-03:00");
 const YESTERDAY = "2026-10-10T09:00:00-03:00";
@@ -12,12 +12,12 @@ const lead = (id: string): Lead => ({ id }) as Lead;
 
 const task = (
   lead_id: string | null,
-  rest: Partial<LinhaDaTarefaNoQuadro> = {},
-): LinhaDaTarefaNoQuadro => ({ lead_id, due_date: null, status: "pending", ...rest });
+  rest: Partial<BoardTaskRow> = {},
+): BoardTaskRow => ({ lead_id, due_date: null, status: "pending", ...rest });
 
 describe("anexarTarefasAosNegocios — card task badge", () => {
   it("⭐ counts open tasks and overdue tasks among them", () => {
-    const [deal] = anexarTarefasAosNegocios(
+    const [deal] = attachTasksToDeals(
       [lead("l1")],
       [
         task("l1", { due_date: YESTERDAY }),
@@ -31,7 +31,7 @@ describe("anexarTarefasAosNegocios — card task badge", () => {
   });
 
   it("closed tasks do not count: neither completed nor overdue canceled tasks", () => {
-    const [deal] = anexarTarefasAosNegocios(
+    const [deal] = attachTasksToDeals(
       [lead("l1")],
       [
         task("l1", { due_date: TOMORROW }),
@@ -45,7 +45,7 @@ describe("anexarTarefasAosNegocios — card task badge", () => {
   });
 
   it("deal with only closed tasks gets no zero badge", () => {
-    const [deal] = anexarTarefasAosNegocios(
+    const [deal] = attachTasksToDeals(
       [lead("l1")],
       [task("l1", { status: "done" })],
       NOW,
@@ -55,7 +55,7 @@ describe("anexarTarefasAosNegocios — card task badge", () => {
   });
 
   it("each deal counts only ITS tasks; standalone tasks enter no card", () => {
-    const deals = anexarTarefasAosNegocios(
+    const deals = attachTasksToDeals(
       [lead("l1"), lead("l2"), lead("l3")],
       [task("l1"), task("l2", { due_date: YESTERDAY }), task("l2"), task(null)],
       NOW,
@@ -70,6 +70,6 @@ describe("anexarTarefasAosNegocios — card task badge", () => {
 
   it("no rows returns SAME list: board does not recreate objects unnecessarily", () => {
     const leads = [lead("l1")];
-    expect(anexarTarefasAosNegocios(leads, [], NOW)).toBe(leads);
+    expect(attachTasksToDeals(leads, [], NOW)).toBe(leads);
   });
 });

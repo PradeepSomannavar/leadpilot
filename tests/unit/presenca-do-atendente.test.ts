@@ -7,7 +7,7 @@ import {
   PRESENCE_EXPIRY_SECONDS,
 } from "@/lib/atendimento/presenca";
 import { estaDePlantao } from "@/lib/routing/eligibility";
-import { podeAssumirAgora } from "@/lib/escalacao/atendentes";
+import { canTakeOverNow } from "@/lib/escalacao/atendentes";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
 
@@ -58,8 +58,8 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
     const withSignNew = { ...base, ultimoSinalEm: signAgo(5), presente: true };
     const withSignWon = { ...base, ultimoSinalEm: signAgo(60 * 60), presente: false };
 
-    expect(podeAssumirAgora(withSignNew, NOW)).toBe(true);
-    expect(podeAssumirAgora(withSignWon, NOW)).toBe(true);
+    expect(canTakeOverNow(withSignNew, NOW)).toBe(true);
+    expect(canTakeOverNow(withSignWon, NOW)).toBe(true);
   });
 
   it("spacing is the cost ceiling: 60s per tab, never 'every few seconds'", () => {

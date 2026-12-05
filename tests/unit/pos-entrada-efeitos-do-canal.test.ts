@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MessageInbound } from "@/lib/channels/pos-entrada";
-import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
+import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
 
 const audit = vi.fn(async () => {});
@@ -13,10 +13,10 @@ const closesRequest = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => closesRequest(...(a as [])),
+  closeRequest: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
+  ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -27,12 +27,12 @@ const matchOriginBySchedule = vi.fn(async (..._a: unknown[]) => {
   sequence.push("origem:horario");
 });
 vi.mock("@/lib/leads/origem-por-horario", () => ({
-  casarOrigemPorHorario: (...a: unknown[]) => matchOriginBySchedule(...a),
+  matchSourceByTime: (...a: unknown[]) => matchOriginBySchedule(...a),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
@@ -230,7 +230,7 @@ beforeEach(() => {
   ensureLeadOfConversation.mockClear();
   ensureLeadOfConversation.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
   vi.mocked(acelerarFollowupDoInbound).mockReset();
-  vi.mocked(drenarEventosDoInbound).mockReset();
+  vi.mocked(drainInboundEvents).mockReset();
 });
 
 describe("the order of the three effects", () => {
@@ -700,7 +700,7 @@ describe("both channels use the same pitch", () => {
     vi.mocked(acelerarFollowupDoInbound).mockImplementation(async () => {
       sequence.push("acelerar-followup");
     });
-    vi.mocked(drenarEventosDoInbound).mockImplementation(async () => {
+    vi.mocked(drainInboundEvents).mockImplementation(async () => {
       sequence.push("drenar-event-log");
     });
     await run();
@@ -709,7 +709,7 @@ describe("both channels use the same pitch", () => {
       "rpc:ai_agent.dispatch_requested",
       "drenar-event-log",
     ]);
-    expect(drenarEventosDoInbound).toHaveBeenCalledWith(
+    expect(drainInboundEvents).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({ organizationId: "org-1", contactId: "contato-1" }),
     );

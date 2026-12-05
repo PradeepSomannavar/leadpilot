@@ -16,26 +16,26 @@ export const ENTIDADES_DO_CATALOGO = {
 
 export type EntidadeDoCatalogo = keyof typeof ENTIDADES_DO_CATALOGO;
 
-export const TIPOS_DE_CONTA = ["cash", "bank", "other"] as const;
+export const ACCOUNT_TYPES = ["cash", "bank", "other"] as const;
 export const DIRECOES = ["in", "out"] as const;
 
 const nameLocal = z.string().trim().min(2, "The name needs at least 2 characters").max(80);
 
 
-export const contaSchema = z.object({
+export const accountSchema = z.object({
   name: nameLocal,
-  kind: z.enum(TIPOS_DE_CONTA).default("cash"),
+  kind: z.enum(ACCOUNT_TYPES).default("cash"),
 
   opening_balance_cents: z.coerce.number().int().default(0),
 });
 
-export const formaDePagamentoSchema = z.object({
+export const paymentMethodSchema = z.object({
   name: nameLocal,
 
   account_id: z.string().uuid().nullish(),
 });
 
-export const planoDeContaSchema = z.object({
+export const chartOfAccountsSchema = z.object({
   name: nameLocal,
 
   direction: z.enum(DIRECOES),
@@ -52,10 +52,10 @@ const hasTarget = (v: { attendant_user_id?: string | null; event_type_id?: strin
   Boolean(v.attendant_user_id) || Boolean(v.event_type_id);
 const WITHOUT_TARGET = { message: "Choose at least one person or one service." };
 
-export const regraDeComissaoSchema = ruleOfCommissionFields.refine(hasTarget, WITHOUT_TARGET);
+export const commissionRuleSchema = ruleOfCommissionFields.refine(hasTarget, WITHOUT_TARGET);
 
 
-export const recorrenciaSchema = z.object({
+export const recurrenceSchema = z.object({
   name: nameLocal,
   account_id: z.string().uuid(),
   account_plan_id: z.string().uuid().nullish(),
@@ -64,34 +64,34 @@ export const recorrenciaSchema = z.object({
   day_of_month: z.number().int().min(1).max(31),
 });
 
-export const SCHEMA_POR_ENTIDADE = {
-  contas: contaSchema,
-  formas_de_pagamento: formaDePagamentoSchema,
-  planos_de_conta: planoDeContaSchema,
-  regras_de_comissao: regraDeComissaoSchema,
-  recorrencias: recorrenciaSchema,
+export const SCHEMA_BY_ENTITY = {
+  contas: accountSchema,
+  formas_de_pagamento: paymentMethodSchema,
+  planos_de_conta: chartOfAccountsSchema,
+  regras_de_comissao: commissionRuleSchema,
+  recorrencias: recurrenceSchema,
 } as const;
 
 
 const ENTITIES_WITH_CURRENCY = new Set<EntidadeDoCatalogo>(["contas", "recorrencias"]);
 
-export function temColunaDeMoeda(type: EntidadeDoCatalogo): boolean {
+export function hasCurrencyColumn(type: EntidadeDoCatalogo): boolean {
   return ENTITIES_WITH_CURRENCY.has(type);
 }
 
 
 const SCHEMA_PARTIAL_BY_ENTITY = {
-  contas: contaSchema.partial(),
-  formas_de_pagamento: formaDePagamentoSchema.partial(),
-  planos_de_conta: planoDeContaSchema.partial(),
+  contas: accountSchema.partial(),
+  formas_de_pagamento: paymentMethodSchema.partial(),
+  planos_de_conta: chartOfAccountsSchema.partial(),
   regras_de_comissao: ruleOfCommissionFields
     .partial()
     .refine((v) => !("attendant_user_id" in v && "event_type_id" in v) || hasTarget(v), WITHOUT_TARGET),
-  recorrencias: recorrenciaSchema.partial(),
+  recorrencias: recurrenceSchema.partial(),
 } as const;
 
 
-export function lerAlteracao(
+export function readChange(
   typeLocal: EntidadeDoCatalogo,
   corpo: Record<string, unknown>,
 ): { ok: true; campos: Record<string, unknown> } | { ok: false; mensagem: string } {
@@ -104,7 +104,7 @@ export function lerAlteracao(
 }
 
 
-export const COLUNAS_POR_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
+export const COLUMNS_BY_ENTITY: Record<EntidadeDoCatalogo, string> = {
   contas: "id, name, kind, opening_balance_cents, currency, is_active, created_at",
   formas_de_pagamento: "id, name, account_id, is_active, created_at",
   planos_de_conta: "id, name, direction, is_active, created_at",
@@ -115,7 +115,7 @@ export const COLUNAS_POR_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
 };
 
 
-export const ROTULO_DA_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
+export const ENTITY_LABEL: Record<EntidadeDoCatalogo, string> = {
   contas: "Account",
   formas_de_pagamento: "Payment method",
   planos_de_conta: "Chart of accounts",

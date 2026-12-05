@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  desativaRecorrenciaDoNegocio,
-  diaDoMesDoNegocio,
-  fimDaRecorrencia,
-  recorrenciaDoNegocio,
+  deactivateDealRecurrence,
+  dealDayOfMonth,
+  recurrenceEnd,
+  dealRecurrence,
 } from "./recorrencia-do-negocio";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -123,7 +123,7 @@ function databaseFake(
   };
 }
 
-const input = (overwrite: Partial<Parameters<typeof recorrenciaDoNegocio>[1]> = {}) => ({
+const input = (overwrite: Partial<Parameters<typeof dealRecurrence>[1]> = {}) => ({
   organizationId: ORG,
   leadId: LEAD,
   pipelineId: PIPELINE,
@@ -136,13 +136,13 @@ const input = (overwrite: Partial<Parameters<typeof recorrenciaDoNegocio>[1]> = 
 describe("diaDoMesDoNegocio", () => {
   it("UTC created_at gives the same day on every server", () => {
 
-    expect(diaDoMesDoNegocio("2026-03-05T23:30:00.000Z")).toBe(5);
-    expect(diaDoMesDoNegocio("2026-01-31T12:00:00.000Z")).toBe(31);
+    expect(dealDayOfMonth("2026-03-05T23:30:00.000Z")).toBe(5);
+    expect(dealDayOfMonth("2026-01-31T12:00:00.000Z")).toBe(31);
   });
 
   it("absent/unreadable dates default to day 1 without crashing wins", () => {
-    expect(diaDoMesDoNegocio(null)).toBe(1);
-    expect(diaDoMesDoNegocio("não é data")).toBe(1);
+    expect(dealDayOfMonth(null)).toBe(1);
+    expect(dealDayOfMonth("não é data")).toBe(1);
   });
 });
 
@@ -150,18 +150,18 @@ describe("fimDaRecorrencia", () => {
   const NOV = new Date("2026-11-20T12:00:00Z");
 
   it("N months produce N periods from winning month on template day", () => {
-    expect(fimDaRecorrencia(1, 5, NOV)).toBe("2026-11-05");
-    expect(fimDaRecorrencia(12, 5, NOV)).toBe("2027-10-05");
+    expect(recurrenceEnd(1, 5, NOV)).toBe("2026-11-05");
+    expect(recurrenceEnd(12, 5, NOV)).toBe("2027-10-05");
   });
 
   it("nonexistent month days clamp to month's final day", () => {
-    expect(fimDaRecorrencia(4, 31, NOV)).toBe("2027-02-28");
+    expect(recurrenceEnd(4, 31, NOV)).toBe("2027-02-28");
   });
 
   it("absent/unreadable term means no end date", () => {
-    expect(fimDaRecorrencia(null, 5, NOV)).toBeNull();
-    expect(fimDaRecorrencia(undefined, 5, NOV)).toBeNull();
-    expect(fimDaRecorrencia(0, 5, NOV)).toBeNull();
+    expect(recurrenceEnd(null, 5, NOV)).toBeNull();
+    expect(recurrenceEnd(undefined, 5, NOV)).toBeNull();
+    expect(recurrenceEnd(0, 5, NOV)).toBeNull();
   });
 });
 
@@ -169,7 +169,7 @@ describe("recorrenciaDoNegocio — doc 312 = A", () => {
   it("disabled default means winning writes nothing", async () => {
     const fake = databaseFake({ opcaoLigada: false });
 
-    const outcome = await recorrenciaDoNegocio(fake.supabase, input());
+    const outcome = await dealRecurrence(fake.supabase, input());
 
     expect(outcome).toEqual({ estado: "ignorado", motivo: "opcao_desligada" });
     expect(fake.escritas).toHaveLength(0);
@@ -178,19 +178,19 @@ describe("recorrenciaDoNegocio — doc 312 = A", () => {
 
   it("recurring_months sets template end; absent term leaves ends_on null", async () => {
     const withDeadline = databaseFake();
-    await recorrenciaDoNegocio(withDeadline.supabase, input({ meses: 12 }));
-    expect(withDeadline.escritas[0]?.dados.ends_on).toBe(fimDaRecorrencia(12, 5));
+    await dealRecurrence(withDeadline.supabase, input({ meses: 12 }));
+    expect(withDeadline.escritas[0]?.dados.ends_on).toBe(recurrenceEnd(12, 5));
     expect(withDeadline.escritas[0]?.dados.ends_on).not.toBeNull();
 
     const withoutDeadline = databaseFake();
-    await recorrenciaDoNegocio(withoutDeadline.supabase, input());
+    await dealRecurrence(withoutDeadline.supabase, input());
     expect(withoutDeadline.escritas[0]?.dados.ends_on).toBeNull();
   });
 
   it("winning again after losing reactivates SAME template without duplication", async () => {
     const fakeLocal = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: false, desativada_pela_perda: true } });
 
-    const outcomeLocal = await recorrenciaDoNegocio(fakeLocal.supabase, input({ meses: 6 }));
+    const outcomeLocal = await dealRecurrence(fakeLocal.supabase, input({ meses: 6 }));
 
     expect(outcomeLocal).toEqual({ estado: "reativado", recorrenciaId: TEMPLATE });
     expect(fakeLocal.escritas).toHaveLength(0);
@@ -201,7 +201,7 @@ describe("recorrenciaDoNegocio — doc 312 = A", () => {
         is_active: true,
         desativada_pela_perda: false,
         amount_cents: 50_000,
-        ends_on: fimDaRecorrencia(6, 5),
+        ends_on: recurrenceEnd(6, 5),
       },
       filtros: { id: TEMPLATE, organization_id: ORG },
     });
@@ -212,7 +212,7 @@ describe("recorrenciaDoNegocio — doc 312 = A", () => {
 
     const fakeLocal2 = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: false, desativada_pela_perda: false } });
 
-    const outcomeLocal2 = await recorrenciaDoNegocio(fakeLocal2.supabase, input({ meses: 6 }));
+    const outcomeLocal2 = await dealRecurrence(fakeLocal2.supabase, input({ meses: 6 }));
 
     expect(outcomeLocal2).toEqual({ estado: "desligado_pela_equipe", recorrenciaId: TEMPLATE });
     expect(fakeLocal2.escritas).toHaveLength(0);
@@ -224,7 +224,7 @@ describe("recorrenciaDoNegocio", () => {
   it("recurring wins create ONE active template with amount, day and deal link", async () => {
     const fakeLocal3 = databaseFake();
 
-    const outcomeLocal3 = await recorrenciaDoNegocio(fakeLocal3.supabase, input());
+    const outcomeLocal3 = await dealRecurrence(fakeLocal3.supabase, input());
 
     expect(outcomeLocal3).toEqual({
       estado: "criado",
@@ -255,7 +255,7 @@ describe("recorrenciaDoNegocio", () => {
   it("repeated wins return existing template without writes", async () => {
     const fakeLocal4 = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: true } });
 
-    const outcomeLocal4 = await recorrenciaDoNegocio(fakeLocal4.supabase, input());
+    const outcomeLocal4 = await dealRecurrence(fakeLocal4.supabase, input());
 
     expect(outcomeLocal4).toEqual({ estado: "ja_existia", recorrenciaId: TEMPLATE });
     expect(fakeLocal4.escritas).toHaveLength(0);
@@ -266,7 +266,7 @@ describe("recorrenciaDoNegocio", () => {
       falhaInsert: { message: "duplicate key value violates unique constraint", code: "23505" },
     });
 
-    await expect(recorrenciaDoNegocio(fakeLocal5.supabase, input())).resolves.toEqual({
+    await expect(dealRecurrence(fakeLocal5.supabase, input())).resolves.toEqual({
       estado: "ja_existia",
       recorrenciaId: null,
     });
@@ -275,7 +275,7 @@ describe("recorrenciaDoNegocio", () => {
   it("undeclared amounts create no template and incur no database read", async () => {
     for (const valueCents of [null, 0, -100, 1.5, "50.000"]) {
       const fakeLocal6 = databaseFake();
-      const outcomeLocal5 = await recorrenciaDoNegocio(fakeLocal6.supabase, input({ valorCents: valueCents }));
+      const outcomeLocal5 = await dealRecurrence(fakeLocal6.supabase, input({ valorCents: valueCents }));
       expect(outcomeLocal5).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
       expect(fakeLocal6.escritas).toHaveLength(0);
     }
@@ -284,7 +284,7 @@ describe("recorrenciaDoNegocio", () => {
   it("missing finance module prevents invisible revenue records", async () => {
     const fakeLocal7 = databaseFake({ moduloLigado: false });
 
-    const outcomeLocal6 = await recorrenciaDoNegocio(fakeLocal7.supabase, input());
+    const outcomeLocal6 = await dealRecurrence(fakeLocal7.supabase, input());
 
     expect(outcomeLocal6).toEqual({
       estado: "ignorado",
@@ -296,7 +296,7 @@ describe("recorrenciaDoNegocio", () => {
   it("no active organization account means ignored, without inventing accounts", async () => {
     const fakeLocal8 = databaseFake({ contas: [] });
 
-    const outcomeLocal7 = await recorrenciaDoNegocio(fakeLocal8.supabase, input());
+    const outcomeLocal7 = await dealRecurrence(fakeLocal8.supabase, input());
 
     expect(outcomeLocal7).toEqual({ estado: "ignorado", motivo: "sem_conta_financeira" });
     expect(fakeLocal8.escritas).toHaveLength(0);
@@ -305,7 +305,7 @@ describe("recorrenciaDoNegocio", () => {
   it("write failures return falhou, never route exceptions", async () => {
     const fakeLocal9 = databaseFake({ falhaInsert: { message: "permissão negada" } });
 
-    const outcomeLocal8 = await recorrenciaDoNegocio(fakeLocal9.supabase, input());
+    const outcomeLocal8 = await dealRecurrence(fakeLocal9.supabase, input());
 
     expect(outcomeLocal8).toMatchObject({ estado: "falhou" });
   });
@@ -315,7 +315,7 @@ describe("desativaRecorrenciaDoNegocio", () => {
   it("disables THAT deal's template with organization filter", async () => {
     const fakeLocal10 = databaseFake({ desativados: [{ id: TEMPLATE }] });
 
-    const outcomeLocal9 = await desativaRecorrenciaDoNegocio(fakeLocal10.supabase, {
+    const outcomeLocal9 = await deactivateDealRecurrence(fakeLocal10.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });
@@ -333,7 +333,7 @@ describe("desativaRecorrenciaDoNegocio", () => {
   it("missing templates and repeated losses are no-ops", async () => {
     const fakeLocal11 = databaseFake({ desativados: [] });
 
-    const outcomeLocal10 = await desativaRecorrenciaDoNegocio(fakeLocal11.supabase, {
+    const outcomeLocal10 = await deactivateDealRecurrence(fakeLocal11.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });
@@ -344,7 +344,7 @@ describe("desativaRecorrenciaDoNegocio", () => {
   it("UPDATE failure returns falhou without throwing", async () => {
     const fakeLocal12 = databaseFake({ falhaUpdate: { message: "conexão caiu" } });
 
-    const outcomeLocal11 = await desativaRecorrenciaDoNegocio(fakeLocal12.supabase, {
+    const outcomeLocal11 = await deactivateDealRecurrence(fakeLocal12.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });

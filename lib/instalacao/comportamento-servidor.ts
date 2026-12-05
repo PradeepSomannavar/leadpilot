@@ -7,17 +7,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 
 import {
-  carregarComportamento,
-  invalidarComportamento,
-  type ComportamentoDaInstalacao,
-  type DivulgacaoDePagamento,
+  loadBehavior,
+  invalidateBehavior,
+  type InstallationBehavior,
+  type PaymentDisclosure,
 } from "./comportamento";
 
 const COLUMNS =
   "orcamento_de_ia, exigir_assinatura_no_webhook, divulgacao_de_pagamento, promessa_semantica";
 
 
-export function pisoDaInstalacao(): ComportamentoDaInstalacao {
+export function installationFallback(): InstallationBehavior {
   return {
     orcamento_de_ia: normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
     exigir_assinatura_no_webhook: webhookSignatureEnforcementFloor(),
@@ -26,13 +26,13 @@ export function pisoDaInstalacao(): ComportamentoDaInstalacao {
   };
 }
 
-function modeOfDisclosureOfEnv(value: string | undefined): DivulgacaoDePagamento {
+function modeOfDisclosureOfEnv(value: string | undefined): PaymentDisclosure {
   return (value ?? "").trim().toLowerCase() === "veto" ? "veto" : "inject";
 }
 
 
-export async function carregarComportamentoDaInstalacao(): Promise<ComportamentoDaInstalacao> {
-  return carregarComportamento(async () => {
+export async function loadInstallationBehavior(): Promise<InstallationBehavior> {
+  return loadBehavior(async () => {
     const { data, error } = await createAdminClient()
       .from("platform_settings")
       .select(COLUMNS)
@@ -48,12 +48,12 @@ export async function carregarComportamentoDaInstalacao(): Promise<Comportamento
 
     if (error) throw new Error(`${error.code ?? "?"}: ${error.message}`);
     return data;
-  }, pisoDaInstalacao());
+  }, installationFallback());
 }
 
 
-export async function gravarComportamentoDaInstalacao(
-  values: ComportamentoDaInstalacao,
+export async function saveInstallationBehavior(
+  values: InstallationBehavior,
   actorUserId: string,
 ): Promise<boolean> {
   try {
@@ -71,7 +71,7 @@ export async function gravarComportamentoDaInstalacao(
       });
       return false;
     }
-    invalidarComportamento();
+    invalidateBehavior();
     return true;
   } catch (error) {
     logger.error("comportamento da instalação: gravação falhou", {

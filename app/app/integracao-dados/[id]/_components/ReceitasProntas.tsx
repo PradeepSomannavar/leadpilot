@@ -16,40 +16,40 @@ import { previewReceita, salvarReceitas, useReceitasDaConexao } from "@/hooks/ex
 import { randomId } from "@/lib/random-id";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
-import { RECEITAS, receitaDe } from "@/lib/external-db/receitas/registro";
+import { RECIPES, receitaDe } from "@/lib/external-db/receitas/registro";
 import {
-  chaveDoRotulo,
-  chaveUnica,
-  MAX_CAMPOS_WORDPRESS,
-  MAX_CATEGORIAS_WORDPRESS,
-  type CategoriaMapeada,
-  type CampoMapeado,
-  type FiltroDeCampo,
-  type FiltroDeCategoria,
-  type TipoDeCampo,
+  labelKey,
+  uniqueKey,
+  MAX_WORDPRESS_FIELDS,
+  MAX_WORDPRESS_CATEGORIES,
+  type MappedCategory,
+  type MappedField,
+  type FieldFilter,
+  type CategoryFilter,
+  type FieldType,
 } from "@/lib/external-db/receitas/wordpress-conteudo";
 // O NÍVEL do termo (qualquer/filho/raiz) mora no módulo da taxonomia: é a
 // hierarquia do WordPress, e não sai pela receita.
-import type { NivelDaTaxonomia } from "@/lib/external-db/receitas/taxonomia";
+import type { TaxonomyLevel } from "@/lib/external-db/receitas/taxonomia";
 import {
-  MODELOS_WORDPRESS,
-  categoriasDoModelo,
-  camposDoModelo,
-  modeloDe,
+  WORDPRESS_TEMPLATES,
+  templateCategories,
+  templateFields,
+  templateFor,
 } from "@/lib/external-db/receitas/modelos-wordpress";
 import {
-  MAX_CAMPOS_TABELA_DIRETA,
-  type CampoMapeadoTabelaDireta,
-  type EsconderQuandoTabelaDireta,
-  type SoMostrarQuandoTabelaDireta,
+  MAX_DIRECT_TABLE_FIELDS,
+  type DirectTableMappedField,
+  type DirectTableHideWhen,
+  type DirectTableShowOnlyWhen,
 } from "@/lib/external-db/receitas/tabela-direta";
 import {
-  MODELOS_TABELA_DIRETA,
-  camposDoModelo as camposDoModeloTabelaDireta,
-  modeloTabelaDiretaDe,
+  DIRECT_TABLE_TEMPLATES,
+  templateFields as camposDoModeloTabelaDireta,
+  directTableTemplateFor,
 } from "@/lib/external-db/receitas/modelos-tabela-direta";
 import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
-import type { DefinicaoDeReceita } from "@/lib/external-db/receitas/tipos";
+import type { RecipeDefinition } from "@/lib/external-db/receitas/tipos";
 
 interface Props {
   connectionId: string;
@@ -84,8 +84,8 @@ interface CampoEditadoTabelaDireta {
   rotulo: string;
   /** O nome da coluna na tabela. */
   coluna: string;
-  tipo: TipoDeCampo;
-  filtro: FiltroDeCampo;
+  tipo: FieldType;
+  filtro: FieldFilter;
 }
 
 interface EditorTabelaDireta {
@@ -118,7 +118,7 @@ function valoresOcultosTabelaDireta(texto: string): string[] {
 function fixosDoEditorTabelaDireta(
   editor: EditorTabelaDireta,
 ): Record<string, unknown> {
-  const campos: CampoMapeadoTabelaDireta[] = editor.campos.map((c) => ({
+  const campos: DirectTableMappedField[] = editor.campos.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo.trim(),
     coluna: c.coluna.trim(),
@@ -154,7 +154,7 @@ function editorDoTabelaDireta(fixos: unknown): EditorTabelaDireta {
     tabela?: string;
     coluna_id?: string;
     coluna_titulo?: string;
-    campos?: CampoMapeadoTabelaDireta[];
+    campos?: DirectTableMappedField[];
     so_mostrar_quando?: { coluna?: string; valor?: string };
     esconder_quando?: { coluna?: string; valores?: string[] };
   };
@@ -254,8 +254,8 @@ interface CampoEditado {
   chaveManual: boolean;
   rotulo: string;
   meta_key: string;
-  tipo: TipoDeCampo;
-  filtro: FiltroDeCampo;
+  tipo: FieldType;
+  filtro: FieldFilter;
 }
 
 interface CategoriaEditada {
@@ -263,8 +263,8 @@ interface CategoriaEditada {
   chaveManual: boolean;
   rotulo: string;
   taxonomia: string;
-  nivel: NivelDaTaxonomia;
-  filtro: FiltroDeCategoria;
+  nivel: TaxonomyLevel;
+  filtro: CategoryFilter;
 }
 
 interface EditorDoWordpress {
@@ -291,14 +291,14 @@ function fixosDoEditor(
   prefixo: string,
   postType: string,
 ): Record<string, unknown> {
-  const campos: CampoMapeado[] = editor.campos.map((c) => ({
+  const campos: MappedField[] = editor.campos.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo.trim(),
     meta_key: c.meta_key.trim(),
     tipo: c.tipo,
     filtro: c.filtro,
   }));
-  const categorias: CategoriaMapeada[] = editor.categorias.map((c) => ({
+  const categorias: MappedCategory[] = editor.categorias.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo.trim(),
     taxonomia: c.taxonomia.trim(),
@@ -320,8 +320,8 @@ function fixosDoEditor(
 /** O editor a partir dos "fixos" gravados (o que a pessoa tinha salvo). */
 function editorDoWordpress(fixos: unknown): EditorDoWordpress {
   const f = (fixos ?? {}) as {
-    campos?: CampoMapeado[];
-    categorias?: CategoriaMapeada[];
+    campos?: MappedField[];
+    categorias?: MappedCategory[];
     esconder?: { meta_key?: string; valores?: string[] };
   };
   return {
@@ -345,7 +345,7 @@ function editorPadraoWordpress(): EditorDoWordpress {
 }
 
 /** O filtro que ainda cabe no tipo escolhido. */
-function filtroQueCabe(tipo: TipoDeCampo, filtro: FiltroDeCampo): FiltroDeCampo {
+function filtroQueCabe(tipo: FieldType, filtro: FieldFilter): FieldFilter {
   if (filtro === "nenhum") return "nenhum";
   if (tipo === "texto")
     return filtro === "contem" || filtro === "igual" ? filtro : "nenhum";
@@ -398,8 +398,8 @@ function problemaDoEditor(
   return null;
 }
 
-function receitasDisponiveis(motor: "mysql" | "postgres"): DefinicaoDeReceita[] {
-  return [...RECEITAS.values()].filter((r) => r.motores.includes(motor));
+function receitasDisponiveis(motor: "mysql" | "postgres"): RecipeDefinition[] {
+  return [...RECIPES.values()].filter((r) => r.motores.includes(motor));
 }
 
 /** O rótulo de cada caminho de erro do Zod, no idioma da tela. */
@@ -574,7 +574,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
       // A chave segue o rótulo — a não ser que a pessoa tenha editado a chave
       // na mão (no "avançado").
       if (!c.chaveManual && mudanca.rotulo !== undefined) {
-        novo.chave = chaveUnica(chaveDoRotulo(mudanca.rotulo), chavesUsadas(indice));
+        novo.chave = uniqueKey(labelKey(mudanca.rotulo), chavesUsadas(indice));
       }
       // O filtro tem de caber no tipo.
       if (mudanca.tipo !== undefined && mudanca.filtro === undefined) {
@@ -595,7 +595,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
           ...editor.campos.map((x) => x.chave),
           ...editor.categorias.filter((_, j) => j !== indice).map((x) => x.chave),
         ];
-        novo.chave = chaveUnica(chaveDoRotulo(mudanca.rotulo), usadas);
+        novo.chave = uniqueKey(labelKey(mudanca.rotulo), usadas);
       }
       return novo;
     });
@@ -604,7 +604,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
 
   const adicionarCampo = () => {
     if (!editor) return;
-    if (editor.campos.length >= MAX_CAMPOS_WORDPRESS) return;
+    if (editor.campos.length >= MAX_WORDPRESS_FIELDS) return;
     const campos = [
       ...editor.campos,
       {
@@ -614,8 +614,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
         chaveManual: false,
         rotulo: "",
         meta_key: "",
-        tipo: "texto" as TipoDeCampo,
-        filtro: "nenhum" as FiltroDeCampo,
+        tipo: "texto" as FieldType,
+        filtro: "nenhum" as FieldFilter,
       },
     ];
     mudarEditor({ ...editor, campos });
@@ -629,7 +629,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
 
   const adicionarCategoria = () => {
     if (!editor) return;
-    if (editor.categorias.length >= MAX_CATEGORIAS_WORDPRESS) return;
+    if (editor.categorias.length >= MAX_WORDPRESS_CATEGORIES) return;
     const categorias = [
       ...editor.categorias,
       {
@@ -637,8 +637,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
         chaveManual: false,
         rotulo: "",
         taxonomia: "",
-        nivel: "qualquer" as NivelDaTaxonomia,
-        filtro: "nenhum" as FiltroDeCategoria,
+        nivel: "qualquer" as TaxonomyLevel,
+        filtro: "nenhum" as CategoryFilter,
       },
     ];
     mudarEditor({ ...editor, categorias });
@@ -656,7 +656,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
       if (i !== indice) return c;
       const novo: CampoEditadoTabelaDireta = { ...c, ...mudanca };
       if (!c.chaveManual && mudanca.rotulo !== undefined) {
-        novo.chave = chaveUnica(chaveDoRotulo(mudanca.rotulo), [
+        novo.chave = uniqueKey(labelKey(mudanca.rotulo), [
           ...editorTabelaDireta.campos.filter((_, j) => j !== indice).map((x) => x.chave),
         ]);
       }
@@ -670,7 +670,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
 
   const adicionarCampoTabelaDireta = () => {
     if (!editorTabelaDireta) return;
-    if (editorTabelaDireta.campos.length >= MAX_CAMPOS_TABELA_DIRETA) return;
+    if (editorTabelaDireta.campos.length >= MAX_DIRECT_TABLE_FIELDS) return;
     const campos = [
       ...editorTabelaDireta.campos,
       {
@@ -678,8 +678,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
         chaveManual: false,
         rotulo: "",
         coluna: "",
-        tipo: "texto" as TipoDeCampo,
-        filtro: "nenhum" as FiltroDeCampo,
+        tipo: "texto" as FieldType,
+        filtro: "nenhum" as FieldFilter,
       },
     ];
     mudarEditorTabelaDireta({ ...editorTabelaDireta, campos });
@@ -697,7 +697,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     // Cada família tem o seu catálogo: o modelo da tabela direta não se
     // mistura com o do WordPress (tipos e campos diferentes de propósito).
     if (ehTabelaDireta) {
-      const modelo = modeloTabelaDiretaDe(id);
+      const modelo = directTableTemplateFor(id);
       if (!modelo) return;
       const jaTemConteudo = temConteudoTabelaDireta(editorTabelaDireta);
       if (jaTemConteudo && confirmandoModelo !== id) {
@@ -734,7 +734,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
       mudarEditorTabelaDireta(novo);
       return;
     }
-    const modelo = modeloDe(id);
+    const modelo = templateFor(id);
     if (!modelo) return;
     const jaTemConteudo = temConteudo(
       editor,
@@ -748,8 +748,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     const postTypeAtual = String(
       (rascunho?.fixos as { post_type?: string } | undefined)?.post_type ?? "",
     );
-    const campos = camposDoModelo(modelo).map((c) => ({ ...c, chaveManual: false }));
-    const categorias = categoriasDoModelo(modelo).map((c) => ({ ...c, chaveManual: false }));
+    const campos = templateFields(modelo).map((c) => ({ ...c, chaveManual: false }));
+    const categorias = templateCategories(modelo).map((c) => ({ ...c, chaveManual: false }));
     const novo: EditorDoWordpress = {
       campos:
         campos.length > 0
@@ -776,7 +776,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
   };
 
   /** Cria a instância da receita escolhida. */
-  const escolherReceita = (receita: DefinicaoDeReceita) => {
+  const escolherReceita = (receita: RecipeDefinition) => {
     const ehWordpress = receita.id === RECEITA_WORDPRESS;
     const ehTabelaDireta = receita.id === RECEITA_TABELA_DIRETA;
     const novoEditor = ehWordpress ? editorPadraoWordpress() : null;
@@ -925,14 +925,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
           // Os fixos: o tipo de post e o mapeamento de meta_key por campo (WordPress)
           // ou a tabela, coluna do id, coluna do título e mapeamento de coluna (tabela direta). …
           const fixosWordpress = ehWordpress
-            ? ((inst.fixos ?? {}) as { post_type?: string; campos?: CampoMapeado[]; categorias?: CategoriaMapeada[] })
+            ? ((inst.fixos ?? {}) as { post_type?: string; campos?: MappedField[]; categorias?: MappedCategory[] })
             : undefined;
           const fixosTabelaDireta = ehTabelaDireta
             ? ((inst.fixos ?? {}) as {
                 tabela?: string;
                 coluna_id?: string;
                 coluna_titulo?: string;
-                campos?: CampoMapeadoTabelaDireta[];
+                campos?: DirectTableMappedField[];
               })
             : undefined;
           const postType = fixosWordpress?.post_type ?? "";
@@ -1041,7 +1041,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         {t("The template only fills in this screen with settings that suit your site.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {MODELOS_WORDPRESS.map((modelo) => (
+                        {WORDPRESS_TEMPLATES.map((modelo) => (
                           <Button
                             key={modelo.id}
                             size="sm"
@@ -1128,7 +1128,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   id={idTipo}
                                   value={campo.tipo}
                                   onChange={(e) =>
-                                    mudarCampo(i, { tipo: e.target.value as TipoDeCampo })
+                                    mudarCampo(i, { tipo: e.target.value as FieldType })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
@@ -1145,7 +1145,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   id={idFiltro}
                                   value={campo.filtro}
                                   onChange={(e) =>
-                                    mudarCampo(i, { filtro: e.target.value as FiltroDeCampo })
+                                    mudarCampo(i, { filtro: e.target.value as FieldFilter })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
@@ -1263,7 +1263,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   value={categoria.nivel}
                                   onChange={(e) =>
                                     mudarCategoria(i, {
-                                      nivel: e.target.value as NivelDaTaxonomia,
+                                      nivel: e.target.value as TaxonomyLevel,
                                     })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
@@ -1281,7 +1281,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   id={idFiltro}
                                   value={categoria.filtro}
                                   onChange={(e) =>
-                                    mudarCategoria(i, { filtro: e.target.value as FiltroDeCategoria })
+                                    mudarCategoria(i, { filtro: e.target.value as CategoryFilter })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
@@ -1387,7 +1387,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         {t("The template only fills in this screen with settings that suit your site.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {MODELOS_TABELA_DIRETA.map((modelo) => (
+                        {DIRECT_TABLE_TEMPLATES.map((modelo) => (
                           <Button
                             key={modelo.id}
                             size="sm"
@@ -1551,7 +1551,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   value={campo.tipo}
                                   onChange={(e) =>
                                     mudarCampoTabelaDireta(i, {
-                                      tipo: e.target.value as TipoDeCampo,
+                                      tipo: e.target.value as FieldType,
                                     })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
@@ -1570,7 +1570,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   value={campo.filtro}
                                   onChange={(e) =>
                                     mudarCampoTabelaDireta(i, {
-                                      filtro: e.target.value as FiltroDeCampo,
+                                      filtro: e.target.value as FieldFilter,
                                     })
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"

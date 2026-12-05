@@ -16,8 +16,8 @@ import {
 } from "@/lib/auth/requirePlatformAdmin";
 import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/cobranca/configuracao";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { gravarPelaTela } from "@/lib/instalacao/config";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { saveFromScreen } from "@/lib/instalacao/config";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -36,14 +36,14 @@ export async function PATCH(req: NextRequest) {
   } catch (err) {
     return platformAdminWriteFailure(err, requestId);
   }
-  if (!(await moduloLigado(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const body = bodySchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: body.error.flatten() });
   }
   const next = body.data.tolerancia_dias;
   const de = await gracePeriodDays();
-  const saved = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
+  const saved = await saveFromScreen("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
   if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
     action: "cobranca.regua_salva",

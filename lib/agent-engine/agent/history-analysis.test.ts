@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../edge/llm/run-model-call", () => ({ runModelCall: mocks.runModelCall }));
 vi.mock("./abertura/checkpoint", () => ({ insertCheckpoint: mocks.insertCheckpoint }));
 vi.mock("./lead-state", () => ({ applyLeadStateUpdate: mocks.applyLeadStateUpdate }));
-vi.mock("@/lib/leads/score-writer", () => ({ recalculaScoreDoLead: mocks.recalculaScoreDoLead }));
+vi.mock("@/lib/leads/score-writer", () => ({ recalculateLeadScore: mocks.recalculaScoreDoLead }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";

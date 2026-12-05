@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { precisaSemear, resolver, type EstadoDaLinha } from "./config-resolve";
+import { needsSeeding, resolver, type RowStatus } from "./config-resolve";
 
-const ofDatabase = (value: string | null, seededOfEnv: boolean): EstadoDaLinha => ({
+const ofDatabase = (value: string | null, seededOfEnv: boolean): RowStatus => ({
   valor: value,
   semeadoDoEnv: seededOfEnv,
 });
@@ -37,33 +37,33 @@ describe("resolver — database versus .env precedence", () => {
 
 describe("precisaSemear — .env promotes but never undoes human choice", () => {
   it("nothing in .env: no seeding", () => {
-    expect(precisaSemear(null, null)).toBe("nao");
-    expect(precisaSemear(null, "  ")).toBe("nao");
+    expect(needsSeeding(null, null)).toBe("nao");
+    expect(needsSeeding(null, "  ")).toBe("nao");
   });
 
   it("missing row with .env: inserts", () => {
-    expect(precisaSemear(null, "sk-do-env")).toBe("inserir");
+    expect(needsSeeding(null, "sk-do-env")).toBe("inserir");
   });
 
   it("PERSON-written row is never reseeded even with changed .env", () => {
-    expect(precisaSemear(ofDatabase("sk-da-tela", false), "sk-do-env")).toBe("nao");
+    expect(needsSeeding(ofDatabase("sk-da-tela", false), "sk-do-env")).toBe("nao");
   });
 
   it("person-written then emptied row stays protected", () => {
 
 
-    expect(precisaSemear(ofDatabase(null, false), "sk-do-env")).toBe("nao");
+    expect(needsSeeding(ofDatabase(null, false), "sk-do-env")).toBe("nao");
   });
 
   it(".env-seeded row follows .env changes", () => {
-    expect(precisaSemear(ofDatabase("sk-antiga", true), "sk-nova")).toBe("atualizar");
+    expect(needsSeeding(ofDatabase("sk-antiga", true), "sk-nova")).toBe("atualizar");
   });
 
   it(".env-seeded row with unchanged value does not write unnecessarily", () => {
-    expect(precisaSemear(ofDatabase("sk-igual", true), "sk-igual")).toBe("nao");
+    expect(needsSeeding(ofDatabase("sk-igual", true), "sk-igual")).toBe("nao");
   });
 
   it("cleared .env does not erase seeded data", () => {
-    expect(precisaSemear(ofDatabase("sk-antiga", true), null)).toBe("nao");
+    expect(needsSeeding(ofDatabase("sk-antiga", true), null)).toBe("nao");
   });
 });

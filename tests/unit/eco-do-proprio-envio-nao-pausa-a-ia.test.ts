@@ -78,7 +78,7 @@ describe("AI pause is the consequence, and it's nested in protection", () => {
   const ingest = fs.readFileSync(path.join(ROOT, "lib/channels/zernio/ingest.ts"), "utf8");
 
   it("pausing only happens INSIDE the non-duplicate branch", () => {
-    const call = ingest.indexOf("await pausarIaPorAtendimentoManual(");
+    const call = ingest.indexOf("await pauseAiForManualCustomerService(");
     expect(call).toBeGreaterThan(-1);
     const stores = ingest.lastIndexOf('if (inseridaNaExistente !== "duplicate") {', call);
     expect(
@@ -89,8 +89,8 @@ describe("AI pause is the consequence, and it's nested in protection", () => {
 
   it("and only for social channel EXIT message", () => {
     const excerpt = ingest.slice(
-      ingest.lastIndexOf("if (input.socialMessage", ingest.indexOf("await pausarIaPorAtendimentoManual(")),
-      ingest.indexOf("await pausarIaPorAtendimentoManual("),
+      ingest.lastIndexOf("if (input.socialMessage", ingest.indexOf("await pauseAiForManualCustomerService(")),
+      ingest.indexOf("await pauseAiForManualCustomerService("),
     );
     expect(excerpt).toMatch(/msg\.direction === "outbound"/);
   });

@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { localeDeData } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
 import { MANIFESTACOES_POR_PAGINA, type ManifestacaoNaLista } from "@/lib/ouvidoria/tela";
@@ -74,7 +74,7 @@ export function TabelaDeManifestacoes({
   /** `true` quando a leitura falhou — a lista vazia seria uma mentira. */
   erro?: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="flex flex-col gap-4">

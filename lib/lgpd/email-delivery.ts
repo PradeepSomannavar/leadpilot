@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
-import { citacaoDaLei, PAIS_PADRAO, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { lawCitation, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 export class EmailNotConfigured extends Error {
   constructor() {
@@ -32,7 +32,7 @@ interface SendArgs {
 
   marca: OutputBranding;
 
-  perfil: PerfilDoPais;
+  perfil: CountryProfile;
 
   signedUrlDados: string;
 
@@ -48,7 +48,7 @@ interface Message {
 export async function sendExportEmail(args: SendArgs): Promise<{ messageId: string }> {
   const shortId = args.requestId.slice(0, 8);
   const { subject, html, text } =
-    args.perfil.codigo === PAIS_PADRAO
+    args.perfil.codigo === DEFAULT_COUNTRY
       ? brazilMessage(args, shortId)
       : outsideBrazilMessage(args, shortId);
 
@@ -123,7 +123,7 @@ ${label}: LGPD Law No. 13,709/2018, Art. 18, II.`;
 
 function outsideBrazilMessage(args: SendArgs, shortId: string): Message {
   const orgName = escapeHtml(args.marca.nome);
-  const citation = citacaoDaLei(args.perfil);
+  const citation = lawCitation(args.perfil);
   const expiresFmt = expiresIn(args.expiresAt, args.fuso);
   const right = citation ? `Right exercised: access to personal data, ${citation}.` : null;
 

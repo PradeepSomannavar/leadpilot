@@ -16,7 +16,7 @@ import {
   metadataWithAiWithOwnerMode,
 } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Conversation } from "@/lib/types/messaging";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = requestBodySchema.safeParse(await req.json().catch(() => null));

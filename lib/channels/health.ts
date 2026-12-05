@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { MESSAGE_PROVIDERS } from "./capabilities";
@@ -34,7 +34,7 @@ export function reasonToWrite(
 }
 
 function noticeOfDefect(defectLocal: NumberDefect, nickname: string, language: Idioma): ConnectionNotice {
-  const t = (text: string) => traduzir(text, language);
+  const t = (text: string) => translate(text, language);
   if (defectLocal.tipo === "nao_recebe") {
     return {
       kind: "channel_number_alert",

@@ -8,17 +8,17 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import {
-  COLUNAS_POR_ENTIDADE,
+  COLUMNS_BY_ENTITY,
   ENTIDADES_DO_CATALOGO,
-  ROTULO_DA_ENTIDADE,
-  SCHEMA_POR_ENTIDADE,
+  ENTITY_LABEL,
+  SCHEMA_BY_ENTITY,
   ehEntidadeDoCatalogo,
-  lerAlteracao,
-  temColunaDeMoeda,
+  readChange,
+  hasCurrencyColumn,
 } from "@/lib/financeiro/catalogo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +36,7 @@ async function entidade(ctx: Ctx, requestId: string) {
     };
   }
   // #1907: `commission_rules` is a table of the `financeiro` module (the tab).
-  if (kind === "regras_de_comissao" && !(await moduloLigado(createAdminClient(), "financeiro"))) {
+  if (kind === "regras_de_comissao" && !(await isModuleEnabled(createAdminClient(), "financeiro"))) {
     return {
       ok: false as const,
       response: fail("not_found", "Unknown catalog.", 404, { requestId }),
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const incluirInativos = new URL(req.url).searchParams.get("inativos") === "1";
   let q = supabase
     .from(e.tabela)
-    .select(COLUNAS_POR_ENTIDADE[e.tipo])
+    .select(COLUMNS_BY_ENTITY[e.tipo])
     .eq("organization_id", authz.org.orgId)
     .order("name", { ascending: true })
     .limit(500);
@@ -80,9 +80,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = SCHEMA_POR_ENTIDADE[e.tipo].safeParse(await req.json().catch(() => ({})));
+  const parsed = SCHEMA_BY_ENTITY[e.tipo].safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return fail("validation_failed", t(parsed.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
@@ -97,18 +97,18 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     ...parsed.data,
     organization_id: authz.org.orgId,
   };
-  if (temColunaDeMoeda(e.tipo)) row.currency = await organizationCurrency(supabase, authz.org.orgId);
+  if (hasCurrencyColumn(e.tipo)) row.currency = await organizationCurrency(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
     .from(e.tabela)
     .insert(row)
-    .select(COLUNAS_POR_ENTIDADE[e.tipo])
+    .select(COLUMNS_BY_ENTITY[e.tipo])
     .single();
 
   if (error) {
     // 23505 is a repeated name among the ACTIVE ones — expected refusal, not an error.
     if (error.code === "23505") {
-      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("that name already exists.")}`, 409, {
+      return fail("conflict", `${t(ENTITY_LABEL[e.tipo])}: ${t("that name already exists.")}`, 409, {
         requestId,
       });
     }
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const body = await req.json().catch(() => ({}));
   const base = updateSchema.safeParse(body);
@@ -158,7 +158,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // Every field is optional: changing one doesn't force resending the others. And only what
   // came in the body is written — see `lerAlteracao`.
   const { id: _id, ...rest } = body as Record<string, unknown>;
-  const parsed = lerAlteracao(e.tipo, rest);
+  const parsed = readChange(e.tipo, rest);
   if (!parsed.ok) return fail("validation_failed", t(parsed.mensagem), 422, { requestId });
   const fields = parsed.campos;
   if (Object.keys(fields).length === 0) {
@@ -171,12 +171,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .update(fields)
     .eq("id", base.data.id)
     .eq("organization_id", authz.org.orgId)
-    .select(COLUNAS_POR_ENTIDADE[e.tipo])
+    .select(COLUMNS_BY_ENTITY[e.tipo])
     .maybeSingle();
 
   if (error) {
     if (error.code === "23505") {
-      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("that name already exists.")}`, 409, {
+      return fail("conflict", `${t(ENTITY_LABEL[e.tipo])}: ${t("that name already exists.")}`, 409, {
         requestId,
       });
     }
@@ -219,7 +219,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = z
     .object({ id: z.string().uuid() })

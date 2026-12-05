@@ -20,7 +20,7 @@ export function maskPhone(phone: string | null | undefined): string | null {
 }
 
 
-export function mascaraCpf(cpf: string | null | undefined): string | null {
+export function maskCpf(cpf: string | null | undefined): string | null {
   const digits = (cpf ?? "").replace(/\D/g, "");
   if (digits.length < 5) return null;
   const seenItems = digits.slice(-4);

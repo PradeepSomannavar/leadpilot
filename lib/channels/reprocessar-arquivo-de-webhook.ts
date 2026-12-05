@@ -1,5 +1,5 @@
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { avisoDeEventoMorto, MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";
+import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { processarEventoWaha } from "@/lib/waha/desfecho-do-webhook";
@@ -57,15 +57,15 @@ async function notifyMessageLost(admin: Admin, rowLocal: RowArchived, attemptsLo
       .eq("organization_id", rowLocal.organization_id)
       .eq("kind", "event_dead")
       .eq("status", "open")
-      .eq("title", MENSAGEM_QUE_NAO_ENTROU.titulo)
+      .eq("title", MESSAGE_NOT_RECEIVED.titulo)
       .limit(1)
       .maybeSingle();
     if (alreadyOpen) return;
-    const { title, body } = avisoDeEventoMorto({
+    const { title, body } = deadEventNotice({
       eventType: "waha.webhook",
       tentativas: attemptsLocal,
       motivo: rowLocal.error_message ?? "transient database failure",
-      efeito: MENSAGEM_QUE_NAO_ENTROU,
+      efeito: MESSAGE_NOT_RECEIVED,
     });
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: rowLocal.organization_id,

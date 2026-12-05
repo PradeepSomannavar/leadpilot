@@ -12,18 +12,18 @@ import { Badge } from "@/components/ui/badge";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import {
-  comandoDaConversa,
-  esperaDaConversa,
-  rotuloDaEspera,
-  ROTULO_DO_COMANDO,
-  STATUS_ENCERRADOS,
+  conversationControl,
+  conversationWait,
+  waitLabel,
+  CONTROL_LABEL,
+  CLOSED_STATUSES,
 } from "@/lib/inbox/comando-da-conversa";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { conversationChannelLabel } from "@/lib/channels/estado";
-import { horaCurta as relativeTime } from "@/lib/i18n/hora-curta";
+import { shortTime as relativeTime } from "@/lib/i18n/hora-curta";
 
 interface Props {
   conversation: ConversationWithContact;
@@ -64,7 +64,7 @@ function waitingLabel(
   conversation: ConversationWithContact,
   t: (text: string) => string = (textLocal) => textLocal, locale: Locale,
 ): string {
-  return rotuloDaEspera(esperaDaConversa(conversation), new Date(), t, locale);
+  return waitLabel(conversationWait(conversation), new Date(), t, locale);
 }
 
 export function ConversationListItem({
@@ -94,13 +94,13 @@ export function ConversationListItem({
   const truncated = preview.length > 60 ? `${preview.slice(0, 60)}…` : preview;
   const inQueue = queuePosition !== undefined;
   const timeOfOrder = inQueue
-    ? esperaDaConversa(conversation)
+    ? conversationWait(conversation)
     : conversation.last_message_at;
   const time = relativeTime(timeOfOrder, localeOfData);
   const unread = conversation.unread_count_for_assignee ?? 0;
 
 
-  const { comando: command } = comandoDaConversa({
+  const { comando: command } = conversationControl({
     status: conversation.status,
     assigned_to_user_id: conversation.assigned_to_user_id,
     assigned_to_user_name: conversation.assigned_to_user_name ?? null,
@@ -116,9 +116,9 @@ export function ConversationListItem({
   const isAi = command.quem === "automatico";
   const dot = COLOR_OF_COMMAND[command.quem] ?? COLOR_OF_COMMAND.ninguem;
   const labelOfCommand = t(
-    STATUS_ENCERRADOS.has(conversation.status)
-      ? ROTULO_DO_COMANDO.encerrada
-      : (ROTULO_DO_COMANDO[command.quem] ?? ROTULO_DO_COMANDO.ninguem),
+    CLOSED_STATUSES.has(conversation.status)
+      ? CONTROL_LABEL.encerrada
+      : (CONTROL_LABEL[command.quem] ?? CONTROL_LABEL.ninguem),
   );
 
   const channelLocal = conversation.channel_sessions ?? null;

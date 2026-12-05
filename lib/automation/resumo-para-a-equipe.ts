@@ -1,11 +1,11 @@
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
+import { firstName } from "@/lib/escalacao/texto-do-aviso";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
-  TETOS_DO_TEXTO_DO_LEAD,
-  sanitizarTextoDoLead,
+  LEAD_TEXT_CAPS,
+  sanitizeLeadText,
 } from "@/lib/escalacao/sanitizar-texto-do-lead";
 import { formatarMoeda } from "@/lib/propostas/moeda";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
@@ -38,7 +38,7 @@ export interface SummaryInput {
 
 
 export function buildTeamSummary(entry: SummaryInput): string {
-  const t = (text: string): string => traduzir(text, entry.idioma);
+  const t = (text: string): string => translate(text, entry.idioma);
   const rows: string[] = [t("Lead summary for the team")];
 
   const rule = entry.regra.trim();
@@ -47,9 +47,9 @@ export function buildTeamSummary(entry: SummaryInput): string {
 
 
 
-  const customer = sanitizarTextoDoLead(
-    primeiroNome(contactName(entry.contato ?? null)),
-    TETOS_DO_TEXTO_DO_LEAD.title,
+  const customer = sanitizeLeadText(
+    firstName(contactName(entry.contato ?? null)),
+    LEAD_TEXT_CAPS.title,
   );
   const phone = entry.contato?.phone_number?.trim() ?? "";
   const value =

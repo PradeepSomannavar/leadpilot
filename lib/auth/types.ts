@@ -1,6 +1,6 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 
 
@@ -119,7 +119,7 @@ export interface ActiveOrg {
 
   cliente_pela_venda?: boolean;
 
-  modulos_ligados?: readonly ModuloOpcional[];
+  modulos_ligados?: readonly OptionalModule[];
 
   capacidades_ligadas?: readonly CapacidadeDaOrganizacao[];
 

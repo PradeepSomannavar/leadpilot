@@ -3,16 +3,16 @@ import { checkDealFields, type CustomField, type RejectedField } from "@/lib/ai/
 import { readJevConfig } from "@/lib/ai/decisao/config";
 import { effectiveTaskState, FIELD_CHECK_TASK } from "@/lib/ai/decisao/tarefas";
 import type { PointDependencies } from "@/lib/ai/decisao/ponto";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineSettings } from "@/lib/leads/campos-exigidos";
 import {
-  defsDoPadraoDoFunil,
-  mensagemDaRecusa,
-  recusasDePadrao,
-  type DefComPadrao,
+  pipelinePatternDefs,
+  rejectionMessage,
+  patternRejections,
+  type DefinitionWithPattern,
   type MotivoDoPadrao,
   type RecusaDePadrao,
 } from "@/lib/leads/padrao-do-campo";
-import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
 import type { McpContext } from "./types";
@@ -90,7 +90,7 @@ export type AlvoDaConferencia = { leadId: string } | { pipelineId: string };
  */
 interface PipelineOfConference {
   rotulos: Map<string, string>;
-  defs: DefComPadrao[];
+  defs: DefinitionWithPattern[];
 }
 
 async function pipelineOfConference(ctx: McpContext, target: AlvoDaConferencia): Promise<PipelineOfConference> {
@@ -114,9 +114,9 @@ async function pipelineOfConference(ctx: McpContext, target: AlvoDaConferencia):
         .eq("id", target.leadId)
         .maybeSingle();
       if (error || !data) return { rotulos: new Map(), defs: [] };
-      settings = await settingsDoFunil(ctx.supabase, (data as { pipeline_id?: string | null }).pipeline_id);
+      settings = await pipelineSettings(ctx.supabase, (data as { pipeline_id?: string | null }).pipeline_id);
     }
-    const defs = defsDoPadraoDoFunil(settings);
+    const defs = pipelinePatternDefs(settings);
     return {
       rotulos: new Map(defs.map((c) => [c.key, c.label ?? c.key])),
       defs,
@@ -163,7 +163,7 @@ function defaultErrorMessage(refusal: RecusaDePadrao): string {
       : "The value doesn't match the field's PATTERN. Don't save it like this: ask the person again, quoting the instruction above, and only save what they answer.";
   // O rótulo entra NA FRASE porque o modelo lê vários campos por vez: sem o
   // nome do campo, duas recusas seguidas viram duas instruções soltas.
-  return `Campo «${refusal.rotulo}»: ${mensagemDaRecusa(refusal)} — ${order}`;
+  return `Campo «${refusal.rotulo}»: ${rejectionMessage(refusal)} — ${order}`;
 }
 
 /** As chaves que sobram depois das recusas de padrão, na ordem original. */
@@ -204,7 +204,7 @@ export async function conferirCamposPersonalizados(
 
   // ── DEGRAU 0 (#2730): o padrão, com ou sem conferência ───────────────────
   const pipeline = await pipelineOfConference(ctx, target);
-  const defaultRejections = recusasDePadrao(pipeline.defs, fields, testaComPrazo);
+  const defaultRejections = patternRejections(pipeline.defs, fields, testWithTimeout);
   const remaining = remainingWithout(fields, defaultRejections);
   if (defaultRejections.length > 0 && Object.keys(remaining).length === 0) {
     // Nada sobrou para perguntar: nem conversa, nem Jev. O motivo de gravar

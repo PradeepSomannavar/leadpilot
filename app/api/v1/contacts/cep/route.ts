@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createBrasilApiClient } from "@/lib/brasil-api/client";
 import { formatCep, normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.user.idioma ?? "pt-BR");
 
   const cep = normalizeCep(req.nextUrl.searchParams.get("cep"));
   if (!cep) {

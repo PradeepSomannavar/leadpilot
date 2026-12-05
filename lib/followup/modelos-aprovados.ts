@@ -5,7 +5,7 @@ import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 import { variableFillableByFlow } from "@/lib/channels/meta/variaveis-do-fluxo";
 
-export interface LinhaDeModeloDoCanal {
+export interface ChannelTemplateRow {
   id: string;
   name: string;
   language: string;
@@ -14,7 +14,7 @@ export interface LinhaDeModeloDoCanal {
   components: unknown;
 }
 
-export interface ModeloAprovadoDoFluxo {
+export interface ApprovedFlowTemplate {
   /** `meta_templates.id` — o que o passo grava em `template_id`/`fallback_template_id`. */
   id: string;
   name: string;
@@ -22,10 +22,10 @@ export interface ModeloAprovadoDoFluxo {
 
   texto: string;
 
-  variaveis: VariavelDoModelo[];
+  variaveis: TemplateVariable[];
 }
 
-export interface VariavelDoModelo {
+export interface TemplateVariable {
 
   chave: string;
 
@@ -36,8 +36,8 @@ export interface VariavelDoModelo {
   noCabecalho: boolean;
 }
 
-export function modelosQueOFluxoEnvia(rows: LinhaDeModeloDoCanal[]): ModeloAprovadoDoFluxo[] {
-  const output: ModeloAprovadoDoFluxo[] = [];
+export function templatesSentByFlow(rows: ChannelTemplateRow[]): ApprovedFlowTemplate[] {
+  const output: ApprovedFlowTemplate[] = [];
   for (const l of rows) {
     if (!isStatusSendable(l.status)) continue;
     const contract = deriveTemplateContract({

@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { EnabledFollowupAgent, FollowupGateDb } from "./agent-followup-gate";
 import {
-  EVENTO_DE_RETORNO,
-  aplicaGatilhoDeRetorno,
-  type EstadoDaConversaDeRetorno,
-  type GatilhoRetornoDb,
+  RETURN_EVENT,
+  applyReturnTrigger,
+  type ReturnConversationStatus,
+  type ReturnTriggerDb,
   type PointerDeRetorno,
 } from "./gatilho-retorno";
 
@@ -36,7 +36,7 @@ interface RecordRow {
 function fakeDb(opts: {
   pointers?: PointerDeRetorno[];
   anterior?: Date | null;
-  estado?: EstadoDaConversaDeRetorno | null;
+  estado?: ReturnConversationStatus | null;
   vivo?: { pointer_id: string } | null;
   noDeGatilho?: string | null;
   pedeAgente?: boolean;
@@ -44,7 +44,7 @@ function fakeDb(opts: {
 
   canal?: string | null;
   registro: RecordRow;
-}): GatilhoRetornoDb {
+}): ReturnTriggerDb {
   return {
     async carregaPointersDeRetorno() {
       return opts.pointers ?? [];
@@ -105,7 +105,7 @@ function eventLocal(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
-    event_type: EVENTO_DE_RETORNO,
+    event_type: RETURN_EVENT,
     entity_kind: "message",
     entity_id: MESSAGE,
     payload: { contact_id: CONTACT, conversation_id: CONVERSATION, message_id: MESSAGE },
@@ -127,7 +127,7 @@ const pointerArmed: PointerDeRetorno = {
 describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
   it("unrelated event types are unrecognized", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([]),
@@ -141,7 +141,7 @@ describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
 
   it("first-ever inbound is not a return", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({
           pointers: [pointerArmed],
@@ -160,7 +160,7 @@ describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
 
   it("below-threshold gaps do not trigger", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({
           pointers: [pointerArmed],
@@ -178,7 +178,7 @@ describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
 
   it("human control prevents triggers", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({
           pointers: [pointerArmed],
@@ -203,7 +203,7 @@ describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
 
   it("another live flow occupies the sole slot", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({
           pointers: [pointerArmed],
@@ -223,7 +223,7 @@ describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
 describe("aplicaGatilhoDeRetorno — triggering cases", () => {
   it("enrolls with provenance and omits next_eval_at", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
@@ -239,7 +239,7 @@ describe("aplicaGatilhoDeRetorno — triggering cases", () => {
 
   it("agentless fixed-text graphs enroll with null agent_id", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }),
         gateDb: fakeGate([]),
@@ -254,7 +254,7 @@ describe("aplicaGatilhoDeRetorno — triggering cases", () => {
 
   it("AI graphs without agents are blocked", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], pedeAgente: true, registro: reg }),
         gateDb: fakeGate([]),
@@ -271,7 +271,7 @@ describe("aplicaGatilhoDeRetorno — triggering cases", () => {
 describe("#3852 — returns belong to ONE number and use its persona", () => {
   it("number B returns pin B's published agent, not lowest UUID", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], canal: NUMBER_B, registro: reg }),
         gateDb: fakeGate([
@@ -288,7 +288,7 @@ describe("#3852 — returns belong to ONE number and use its persona", () => {
 
   it("unarmed-number returns BLOCK instead of borrowing another number's agent", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], canal: NUMBER_B, registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] }]),
@@ -302,7 +302,7 @@ describe("#3852 — returns belong to ONE number and use its persona", () => {
 
   it("channel-unaware adapters retain organization-based decisions", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeRetorno(
+    const s = await applyReturnTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),

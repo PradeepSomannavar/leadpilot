@@ -1,18 +1,18 @@
 
 import { z } from "zod";
 
-import { abrirAcesso } from "@/lib/external-db/acesso";
-import { FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { LeituraInvalidaError } from "@/lib/external-db/leitura";
-import { LIMITE_FILTROS, LIMITE_LINHAS } from "@/lib/external-db/limites";
+import { openAccess } from "@/lib/external-db/acesso";
+import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { InvalidReadError } from "@/lib/external-db/leitura";
+import { FILTER_LIMIT, ROW_LIMIT } from "@/lib/external-db/limites";
 import type {
-  ConexaoExterna,
-  FiltroDeLeitura,
-  OperadorDeFiltro,
-  PedidoDeLeitura,
-  TabelaExterna,
+  ExternalConnection,
+  ReadFilter,
+  FilterOperator,
+  ReadRequest,
+  ExternalTable,
 } from "@/lib/external-db/types";
-import type { TipoDeIdentificador } from "@/lib/external-db/schemas";
+import type { IdentifierType } from "@/lib/external-db/schemas";
 
 import type { McpContext, McpToolDefinition } from "../types";
 
@@ -108,7 +108,7 @@ async function resolveConnection(ctx: McpContext, connectionId?: string): Promis
 async function identifiersOfContact(
   ctx: McpContext,
   contactId: string,
-  type: TipoDeIdentificador,
+  type: IdentifierType,
 ): Promise<string[]> {
   const { data } = await ctx.supabase
     .from("contacts")
@@ -157,7 +157,7 @@ function messageOfAccess(reason: string): string {
 }
 
 
-function withoutSourcesReleased(connection: ConexaoExterna): Record<string, unknown> | null {
+function withoutSourcesReleased(connection: ExternalConnection): Record<string, unknown> | null {
   if (connection.sourceMode !== "list" || connection.fontes.length > 0) return null;
   return {
     erro: "sem_fontes_liberadas",
@@ -167,7 +167,7 @@ function withoutSourcesReleased(connection: ConexaoExterna): Record<string, unkn
 }
 
 
-function tableNotFound(connection: ConexaoExterna): Record<string, unknown> {
+function tableNotFound(connection: ExternalConnection): Record<string, unknown> {
   return connection.sourceMode === "list"
     ? {
         erro: "fonte_nao_liberada",
@@ -204,13 +204,13 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
     const resolution = await resolveConnection(ctx, input.connection_id);
     if (!resolution.ok) return resolution.resposta;
 
-    const access = await abrirAcesso(ctx.supabase, ctx.organizationId, resolution.id);
+    const access = await openAccess(ctx.supabase, ctx.organizationId, resolution.id);
     if (!access.ok) return { erro: "acesso_negado", mensagem: messageOfAccess(access.motivo) };
 
     const withoutSources = withoutSourcesReleased(access.conexao);
     if (withoutSources) return withoutSources;
 
-    let tables: TabelaExterna[];
+    let tables: ExternalTable[];
     try {
       tables = await access.dialeto.listarTabelas();
     } catch {
@@ -288,14 +288,14 @@ const queryInputShape = {
     .describe("The fields to return. Without this, all of them."),
   filtros: z
     .array(filterSchema)
-    .max(LIMITE_FILTROS.maximo)
+    .max(FILTER_LIMIT.maximo)
     .optional()
     .describe("Conditions to restrict the rows. The effective cap is the one set on the connection."),
   ordem: z
     .object({ coluna: z.string().trim().min(1).max(128), desc: z.boolean().optional() })
     .optional()
     .describe("How to sort the rows."),
-  limite: z.number().int().min(1).max(LIMITE_LINHAS.maximo).optional().default(20),
+  limite: z.number().int().min(1).max(ROW_LIMIT.maximo).optional().default(20),
 };
 
 
@@ -325,7 +325,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
     const resolution = await resolveConnection(ctx, input.connection_id);
     if (!resolution.ok) return resolution.resposta;
 
-    const access = await abrirAcesso(ctx.supabase, ctx.organizationId, resolution.id);
+    const access = await openAccess(ctx.supabase, ctx.organizationId, resolution.id);
     if (!access.ok) return { erro: "acesso_negado", mensagem: messageOfAccess(access.motivo) };
 
     const withoutSources = withoutSourcesReleased(access.conexao);
@@ -333,7 +333,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
 
 
 
-    let filterOfCustomer: FiltroDeLeitura | null = null;
+    let filterOfCustomer: ReadFilter | null = null;
     const key = access.conexao.chaveDoCliente;
     if (ctx.contatoDoTurno && key) {
       const values = await identifiersOfContact(ctx, ctx.contatoDoTurno, key.tipo);
@@ -385,7 +385,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
     }
 
     if (!allowed) {
-      let catalog: TabelaExterna[];
+      let catalog: ExternalTable[];
       try {
         catalog = await access.dialeto.listarTabelas();
       } catch {
@@ -398,7 +398,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
       }
 
 
-      const exact = (c: TabelaExterna) => c.nome === input.tabela;
+      const exact = (c: ExternalTable) => c.nome === input.tabela;
       const chosen =
         candidates.find((c) => c.schema === "public" && exact(c)) ??
         candidates.find((c) => c.schema === "public") ??
@@ -427,14 +427,14 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
       };
     }
 
-    const request: PedidoDeLeitura = {
+    const request: ReadRequest = {
       schema: schema!,
       tabela: table,
       colunas: input.colunas ?? [],
       filtros: [
         ...filters.map((f) => ({
           coluna: f.coluna,
-          operador: f.operador as OperadorDeFiltro,
+          operador: f.operador as FilterOperator,
           ...(f.valor !== undefined ? { valor: f.valor } : {}),
         })),
         ...(filterOfCustomer ? [filterOfCustomer] : []),
@@ -451,8 +451,8 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
         limiteMax: access.conexao.maxRows,
       });
     } catch (err) {
-      if (err instanceof FonteNaoLiberadaError) return tableNotFound(access.conexao);
-      if (err instanceof LeituraInvalidaError) {
+      if (err instanceof SourceNotAllowedError) return tableNotFound(access.conexao);
+      if (err instanceof InvalidReadError) {
         return {
           erro: "pedido_invalido",
           mensagem: "some field or operator doesn't exist in that table. Check with crm_describe_external_data.",

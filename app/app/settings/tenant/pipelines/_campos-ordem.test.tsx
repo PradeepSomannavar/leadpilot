@@ -36,7 +36,7 @@ import {
   MENSAGEM_DE_CHAVE_REPETIDA,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { moverCampo, PipelinesClient, type PipelineRow } from "./_client";
 
 /** O caso da issue, reduzido: três campos criados fora de ordem. */
@@ -215,7 +215,7 @@ describe("camposDoFunilPatchSchema — the full list in screen order", () => {
     expect(recebida.success).toBe(true);
     // A ordem não é normalizada no caminho: o que a tela mandou é o que o card
     // desenha depois.
-    expect(camposDoFunil({ fields: recebida.success ? recebida.data : [] })).toEqual([
+    expect(pipelineFields({ fields: recebida.success ? recebida.data : [] })).toEqual([
       SEGURO,
       AEREO,
       HOTEIS,

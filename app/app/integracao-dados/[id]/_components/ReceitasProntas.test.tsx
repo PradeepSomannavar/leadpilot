@@ -49,7 +49,7 @@ const receitasMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/external-db/receitas/registro", () => ({
-  RECEITAS: receitasMock.mapa,
+  RECIPES: receitasMock.mapa,
   receitaDe: (id: string) => receitasMock.mapa.get(id),
 }));
 

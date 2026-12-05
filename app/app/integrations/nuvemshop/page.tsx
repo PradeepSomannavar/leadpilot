@@ -12,8 +12,8 @@ import { EstadoDoCatalogo } from "./_components/EstadoDoCatalogo";
 import { StatusToast } from "./_components/StatusToast";
 import { Suspense } from "react";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 interface IntegrationRow {
   id: string;
@@ -39,7 +39,7 @@ export default async function NuvemshopIntegrationPage() {
   const user = await loadAuthUser();
   const activeOrg = user ? await resolveActiveOrg(user) : null;
   const configured = isConfigured();
-  const language = normalizarIdioma(user?.locale ?? null);
+  const language = normalizeLanguage(user?.locale ?? null);
 
   const integration = activeOrg && configured ? await loadIntegration(activeOrg.orgId) : null;
 
@@ -69,12 +69,12 @@ export default async function NuvemshopIntegrationPage() {
             sent people looking where the product never arrives.
           */}
           <p className="mt-1 text-sm text-muted-foreground">
-            {traduzir(
+            {translate(
               'Syncs orders and customers via OAuth + webhooks. The product catalog goes to AI Agent › Knowledge, in the "Product catalog" source — not to CRM › Products.',
               language,
             )}{" "}
             <Link className="underline" href="/app/ai/knowledge/sources">
-              {traduzir("Open the source in Knowledge", language)}
+              {translate("Open the source in Knowledge", language)}
             </Link>
           </p>
         </div>
@@ -83,22 +83,22 @@ export default async function NuvemshopIntegrationPage() {
       {!configured ? (
         <Card>
           <CardHeader>
-            <CardTitle>{traduzir("Integration not configured", language)}</CardTitle>
+            <CardTitle>{translate("Integration not configured", language)}</CardTitle>
             <CardDescription>
-              {traduzir("Configure", language)}{" "}
+              {translate("Configure", language)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_APP_ID</code>,{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_CLIENT_ID</code>{" "}
-              {traduzir("and", language)}{" "}
+              {translate("and", language)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">
                 NUVEMSHOP_CLIENT_SECRET
               </code>{" "}
-              {traduzir("in", language)}{" "}
+              {translate("in", language)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">.env.local</code>{" "}
-              {traduzir("to activate the integration.", language)}
+              {translate("to activate the integration.", language)}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            {traduzir("Get your credentials at", language)}{" "}
+            {translate("Get your credentials at", language)}{" "}
             <a
               className="underline"
               href="https://partners.tiendanube.com/"
@@ -113,16 +113,16 @@ export default async function NuvemshopIntegrationPage() {
       ) : !integration || integration.status === "disconnected" ? (
         <Card>
           <CardHeader>
-            <CardTitle>{traduzir("Connect Nuvemshop", language)}</CardTitle>
+            <CardTitle>{translate("Connect Nuvemshop", language)}</CardTitle>
             <CardDescription>
-              {traduzir("You'll be redirected to authorize the app in your store.", language)}
+              {translate("You'll be redirected to authorize the app in your store.", language)}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <ConnectButton disabled={!isAdmin} />
             {!isAdmin ? (
               <p className="text-xs text-muted-foreground">
-                {traduzir("Only admins can connect integrations.", language)}
+                {translate("Only admins can connect integrations.", language)}
               </p>
             ) : null}
           </CardContent>
@@ -133,12 +133,12 @@ export default async function NuvemshopIntegrationPage() {
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  {traduzir("Connected", language)}
+                  {translate("Connected", language)}
                   <Badge variant="secondary">{integration.status}</Badge>
                 </CardTitle>
                 <CardDescription>
-                  {traduzir("Store", language)} #{integration.store_metadata?.store_id ?? "—"} ·{" "}
-                  {traduzir("last sync:", language)}{" "}
+                  {translate("Store", language)} #{integration.store_metadata?.store_id ?? "—"} ·{" "}
+                  {translate("last sync:", language)}{" "}
                   {integration.last_sync_at
                     ? new Date(integration.last_sync_at).toLocaleString(tagDeIdioma(language))
                     : "—"}
@@ -148,7 +148,7 @@ export default async function NuvemshopIntegrationPage() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div>
-                <span className="font-medium">{traduzir("Scopes:", language)}</span>{" "}
+                <span className="font-medium">{translate("Scopes:", language)}</span>{" "}
                 {integration.scopes.length > 0 ? (
                   <span className="text-muted-foreground">{integration.scopes.join(", ")}</span>
                 ) : (
@@ -156,7 +156,7 @@ export default async function NuvemshopIntegrationPage() {
                 )}
               </div>
               <div>
-                <span className="font-medium">{traduzir("Registered webhooks:", language)}</span>{" "}
+                <span className="font-medium">{translate("Registered webhooks:", language)}</span>{" "}
                 <span className="text-muted-foreground">
                   {integration.webhook_subscriptions
                     ? Object.entries(integration.webhook_subscriptions).filter(

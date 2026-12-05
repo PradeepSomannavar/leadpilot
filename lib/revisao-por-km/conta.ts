@@ -1,4 +1,4 @@
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 
 export const CONFIG_NO_FUNIL = "revisao_por_km";
 
@@ -81,7 +81,7 @@ export function configuracaoDeRevisaoPorKm(
     return { ok: false, motivo: "chaves_repetidas" };
   }
 
-  const defs = camposDoFunil(settings);
+  const defs = pipelineFields(settings);
   const byKey = new Map(defs.map((definition) => [definition.key, definition]));
   const expectedItems: Array<[string, string, "date" | "number"]> = [
     ["campo_retirada", fieldPickup, "date"],
@@ -97,7 +97,7 @@ export function configuracaoDeRevisaoPorKm(
     if (!definitionLocal) {
       return { ok: false, motivo: "campo_desconhecido_no_funil", detalhe: `${nameLocal}=${keyLocal2}` };
     }
-    if (escopoDoCampo(definitionLocal) !== "negocio") {
+    if (fieldScope(definitionLocal) !== "negocio") {
       return { ok: false, motivo: "campo_do_contato", detalhe: `${nameLocal}=${keyLocal2}` };
     }
     if (definitionLocal.type !== typeLocal) {

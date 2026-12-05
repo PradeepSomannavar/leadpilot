@@ -14,7 +14,7 @@ import {
   campaignConfigSchema,
   readConfig,
 } from "@/lib/campanhas/configuracao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_settings" });
   if (!authz.ok) return authz.response;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const parsed = campaignConfigSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

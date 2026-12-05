@@ -4,7 +4,7 @@
 
 import type pg from "pg";
 
-import { cancelaRetorno } from "@/lib/followup/retorno";
+import { cancelCallback } from "@/lib/followup/retorno";
 import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
 
 import { padraoDoLote, type GastoDoLote } from "./avaliacao-parada-apos-envio";
@@ -50,7 +50,7 @@ export async function cancelarRetornosDoLote(pool: pg.Pool, batchLocal: number, 
   const db = criaRetornoDbPg(pool);
   let canceled = 0;
   for (const r of rows) {
-    const done = await cancelaRetorno(db, { agora: now }, { orgId: r.organization_id, retornoId: r.id }, { motivo: MOTIVO_DO_CANCELAMENTO });
+    const done = await cancelCallback(db, { agora: now }, { orgId: r.organization_id, retornoId: r.id }, { motivo: MOTIVO_DO_CANCELAMENTO });
     if (done.ok) canceled += 1;
   }
   return canceled;

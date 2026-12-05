@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 
-import { criarPorta } from "@/lib/db";
+import { createPort } from "@/lib/db";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
 import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
 import { conferirDemanda } from "@/lib/tarefas/demanda";
@@ -21,7 +21,7 @@ const pool = new Pool({
 });
 
 
-const db = criarPorta(pool);
+const db = createPort(pool);
 
 afterAll(async () => {
   await pool.end();

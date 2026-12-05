@@ -13,7 +13,7 @@ import {
   type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
 import { readDismissedPairs } from "@/lib/contacts/dispensar-par";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -63,7 +63,7 @@ export async function GET(): Promise<Response> {
   if (!activeOrganization.ok) return activeOrganization.response;
   const org = activeOrganization.org;
   if (!org) {
-    const t = (text: string) => traduzir(text, user.idioma);
+    const t = (text: string) => translate(text, user.idioma);
     return fail("forbidden_tenant", t("Active organization not resolved."), 403, { requestId });
   }
 

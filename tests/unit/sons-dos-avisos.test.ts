@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mirrorRejectedNotice, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";
-import { ehAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
+import { isStageNotice, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { farejarAudio, somDoAviso, sonsNovos } from "@/lib/notifications/sons-da-org";
 
@@ -11,7 +11,7 @@ const bytes = (...parts: (string | number[])[]) =>
 const noticeOfStage = (idioma: (typeof IDIOMAS)[number]) => ({
   kind: "other",
   ref_kind: "lead",
-  title: tituloDoAvisoDeEtapa("Pedido confirmado", idioma),
+  title: stageNoticeTitle("Pedido confirmado", idioma),
 });
 
 describe("what sound does each warning ask for", () => {
@@ -25,7 +25,7 @@ describe("what sound does each warning ask for", () => {
   it("the step warning is recognized in every language served", () => {
     expect(IDIOMAS.length).toBeGreaterThan(0);
     for (const idioma of IDIOMAS) {
-      expect(ehAvisoDeEtapa(noticeOfStage(idioma)), idioma).toBe(true);
+      expect(isStageNotice(noticeOfStage(idioma)), idioma).toBe(true);
       expect(somDoAviso(noticeOfStage(idioma)), idioma).toBe("venda");
     }
   });
@@ -47,7 +47,7 @@ describe("what sound does each warning ask for", () => {
       if (!notice) continue;
       medidos += 1;
       const item = { kind: "other", ref_kind: "lead", title: notice.title };
-      expect(ehAvisoDeEtapa(item), notice.title).toBe(false);
+      expect(isStageNotice(item), notice.title).toBe(false);
       expect(somDoAviso(item), notice.title).toBeNull();
     }
 

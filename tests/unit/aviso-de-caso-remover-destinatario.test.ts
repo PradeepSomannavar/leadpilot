@@ -6,7 +6,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
-import { lerEstadoDaTelaDeAviso } from "@/lib/escalacao/tela-do-aviso";
+import { readNoticeScreenStatus } from "@/lib/escalacao/tela-do-aviso";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -17,10 +17,10 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/escalacao/tela-do-aviso", () => ({ lerEstadoDaTelaDeAviso: vi.fn() }));
+vi.mock("@/lib/escalacao/tela-do-aviso", () => ({ readNoticeScreenStatus: vi.fn() }));
 
 const { DELETE } = await import("@/app/api/v1/ai/cases/alerta/route");
-const { ehNumeroInternoDeAviso: isNumberInternalOfNotice, limparCacheDoNumeroInterno: cleanCacheOfNumberInternal } =
+const { isInternalNoticeNumber: isNumberInternalOfNotice, clearInternalNumberCache: cleanCacheOfNumberInternal } =
   await import("@/lib/escalacao/numero-interno-de-aviso");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -177,7 +177,7 @@ beforeEach(() => {
   session();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(isMfaOutstanding).mockResolvedValue(false);
-  vi.mocked(lerEstadoDaTelaDeAviso).mockResolvedValue(STATE_WITHOUT_CONFIG as never);
+  vi.mocked(readNoticeScreenStatus).mockResolvedValue(STATE_WITHOUT_CONFIG as never);
   vi.mocked(createClient).mockResolvedValue(databaseFalse() as never);
   vi.mocked(createAdminClient).mockReturnValue(databaseFalse() as never);
 });
@@ -295,7 +295,7 @@ describe("DELETE — the trail and the answer", () => {
   it("returns the recalculated state — the screen doesn't need to guess or requery", async () => {
     const r = await DELETE(order());
     expect((await r.json()) as unknown).toEqual({ data: STATE_WITHOUT_CONFIG });
-    expect(lerEstadoDaTelaDeAviso).toHaveBeenCalledWith(
+    expect(readNoticeScreenStatus).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG }),
     );
   });

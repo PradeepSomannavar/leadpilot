@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fimDaRecorrencia } from "@/lib/financeiro/recorrencia-do-negocio";
+import { recurrenceEnd } from "@/lib/financeiro/recorrencia-do-negocio";
 
 import { competenciaDoMes, dentroDoPrazo } from "./route";
 
@@ -51,7 +51,7 @@ describe("dentroDoPrazo — the template stops at the contract's last month (#36
   });
 
   it("a 12-month contract won in November generates 12 periods and stops", () => {
-    const end = fimDaRecorrencia(12, 31, new Date("2026-11-20T12:00:00Z"));
+    const end = recurrenceEnd(12, 31, new Date("2026-11-20T12:00:00Z"));
     expect(end).toBe("2027-10-31");
 
     const generated: string[] = [];

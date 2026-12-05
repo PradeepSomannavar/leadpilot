@@ -4,15 +4,15 @@ import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
 import { agendarRecargaDasConversas } from "@/hooks/inbox/recargaDasConversas";
-import { aplicarAtualizacaoNaLista } from "@/lib/inbox/atualizacao-da-lista";
+import { applyListUpdate } from "@/lib/inbox/atualizacao-da-lista";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
+  type LabelMode,
+  selectedMarkers,
 } from "@/lib/inbox/marcador-da-conversa";
 import type { Conversation } from "@/lib/types/messaging";
-import { ehAFila, type ComandoDoBanco } from "@/lib/inbox/comando-da-conversa";
+import { isQueue, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
 
 export interface ContactSummary {
   id: string;
@@ -55,13 +55,13 @@ export interface ConversationsFilters {
   status?: StatusDeConversa | readonly StatusDeConversa[];
   exclude_finished?: boolean;
   assigned_to?: "me" | "unassigned" | string;
-  comando?: readonly ComandoDoBanco[];
+  comando?: readonly DatabaseControl[];
   search?: string;
   unread?: boolean;
   channel_session_id?: string;
   sector_id?: string;
   tag?: string | readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   is_group?: boolean;
 }
 
@@ -76,7 +76,7 @@ export function soMudouOAutomaticoDaFila(
 ): boolean {
   const { comando: _previousCommand, ...previousRest } = previous;
   const { comando: _currentCommand, ...currentRest } = current;
-  return ehAFila(previous) && ehAFila(current) && hashKey([previousRest]) === hashKey([currentRest]);
+  return isQueue(previous) && isQueue(current) && hashKey([previousRest]) === hashKey([currentRest]);
 }
 
 export function useConversationsRealtime(
@@ -107,7 +107,7 @@ export function useConversationsRealtime(
       if (filters.unread) qs.set("unread", "true");
       if (filters.channel_session_id) qs.set("channel_session_id", filters.channel_session_id);
       if (filters.sector_id) qs.set("sector_id", filters.sector_id);
-      for (const marker of marcadoresEscolhidos(
+      for (const marker of selectedMarkers(
         typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
       ))
         qs.append("tag", marker);
@@ -133,7 +133,7 @@ export function useConversationsRealtime(
 
   const onChange = useCallback(
     (payload: unknown) => {
-      if (aplicarAtualizacaoNaLista(qc, queryKey, filters, payload)) return;
+      if (applyListUpdate(qc, queryKey, filters, payload)) return;
       agendarRecargaDasConversas(qc);
     },
     [qc, queryKey, filters],

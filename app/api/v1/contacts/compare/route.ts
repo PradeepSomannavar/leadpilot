@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { comparableContactName } from "@/lib/contacts/duplicados";
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -200,7 +200,7 @@ export async function GET(req: NextRequest): Promise<Response> {
           last_activity_at: profile.last_activity_at,
           conversas: count.conversas,
           negocios: count.negocios,
-          links: linksParaExibir(profile.custom_fields),
+          links: linksToDisplay(profile.custom_fields),
           prospeccao: prospectingFrom(prospectingFindings, profile.id),
         };
       }),
