@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { viewQuery } from "@/lib/catalogo/busca-da-tela";
 import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { formatCents } from "@/lib/money";
-import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
 import { EdicaoDoProduto } from "./_edicao";
 
@@ -62,9 +62,9 @@ function doRascunho(
   r: Rascunho,
   t: (s: string) => string,
 ): Record<string, unknown> | { erro: string } {
-  const preco_cents = precoParaCentavos(r.preco);
+  const preco_cents = priceToCents(r.preco);
   if (preco_cents === null) return { erro: t("Invalid price. Write it like this: 5,499.00") };
-  const custo_cents = r.custo.trim() === "" ? null : precoParaCentavos(r.custo);
+  const custo_cents = r.custo.trim() === "" ? null : priceToCents(r.custo);
   if (r.custo.trim() !== "" && custo_cents === null) return { erro: t("Invalid cost.") };
 
   return {
@@ -85,7 +85,7 @@ function doRascunho(
  * As fotos de UM produto: pôr, tirar e trocar a ordem. A primeira é a capa, e é
  * na ordem daqui que o atendente de IA as manda ao cliente.
  */
-function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<string, string> }) {
+function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<string, string> }) {
   const t = useT();
   const router = useRouter();
   const [ocupado, setOcupado] = React.useState(false);
@@ -229,7 +229,7 @@ export function ProdutosClient({
   textos,
 }: {
   /** A página atual, já filtrada no servidor (ver `lib/catalogo/busca-da-tela.ts`). */
-  inicial: Produto[];
+  inicial: Product[];
   /** Quantos produtos casam com a busca no catálogo INTEIRO, não só nesta página. */
   total: number;
   pagina: number;
@@ -332,7 +332,7 @@ export function ProdutosClient({
     }
   }
 
-  async function alternarAtivo(p: Produto) {
+  async function alternarAtivo(p: Product) {
     try {
       await apiClient.patch(`/api/v1/products/${p.id}`, { ativo: !p.ativo });
       toast.success(t(p.ativo ? "Product disabled" : "Product reactivated"));

@@ -5,7 +5,7 @@ import type { ApiError } from "@/lib/api/types";
 import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
-import { motivoDaRecusaDaCriacao, registrarCaptacao } from "@/lib/webhooks/captacao";
+import { creationRejectionReason, recordLeadCapture } from "@/lib/webhooks/captacao";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { LeadDoFormulario } from "./payload";
 
@@ -203,7 +203,7 @@ export async function entradaDoLeadDoFormulario(
       leadgen_id: lead.leadgenId,
       lead_id: existing.id,
     });
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       organizationId,
       webhookSourceId: source.id,
       sourceName: source.nome,
@@ -273,7 +273,7 @@ export async function entradaDoLeadDoFormulario(
     if (message.includes("uniq_crm_leads_org_source_external")) {
       const winner = await cardByLeadgenId(admin, organizationId, lead.leadgenId);
       if (winner) {
-        await registrarCaptacao(admin, {
+        await recordLeadCapture(admin, {
           organizationId,
           webhookSourceId: source.id,
           sourceName: source.nome,
@@ -296,7 +296,7 @@ export async function entradaDoLeadDoFormulario(
       }
     }
 
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       organizationId,
       webhookSourceId: source.id,
       sourceName: source.nome,
@@ -304,7 +304,7 @@ export async function entradaDoLeadDoFormulario(
       outcome: "recusado",
 
 
-      rejectReason: motivoDaRecusaDaCriacao(error),
+      rejectReason: creationRejectionReason(error),
       capturedName: lead.nome,
       capturedPhone: lead.telefone,
       capturedEmail: lead.email,
@@ -323,7 +323,7 @@ export async function entradaDoLeadDoFormulario(
 
 
 
-  await registrarCaptacao(admin, {
+  await recordLeadCapture(admin, {
     organizationId,
     webhookSourceId: source.id,
     sourceName: source.nome,

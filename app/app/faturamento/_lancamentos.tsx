@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
 export type Lancamento = {
   id: string;
@@ -58,7 +58,7 @@ export function ListaDeLancamentos({
 
   // Entered in the organization's currency, amounts become cents here (#3367): in dollars
   // `1,300` is one thousand three hundred, and in reais it remains one and thirty cents.
-  const cents = parseReaisToCents(value, currency);
+  const cents = parseCurrencyToCents(value, currency);
   const canSubmit = canPost && description.trim().length > 0 && cents !== null && accountId !== "";
 
   return (

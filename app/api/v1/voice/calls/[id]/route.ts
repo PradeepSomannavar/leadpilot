@@ -8,7 +8,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
-import { podeEncerrar, resolveVoiceCall } from "@/lib/wacalls/calls";
+import { canEnd, resolveVoiceCall } from "@/lib/wacalls/calls";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function DELETE(
   if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // ONLY WHOEVER IS ON THE LINE HANGS UP.
-  if (!podeEncerrar(call, user.id)) {
+  if (!canEnd(call, user.id)) {
     return fail(
       "voice_call_not_yours",
       "This call belongs to someone else. Only whoever is on the line can end it.",

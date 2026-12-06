@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { isElementorPayload, mapElementorPayload } from "@/lib/webhooks/elementor";
 import { isRdStationPayload } from "@/lib/webhooks/rdstation";
 import { isRespondiPayload } from "@/lib/webhooks/respondi";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 function sending(over: Record<string, string> = {}): Record<string, string> {
   return {
@@ -187,10 +187,10 @@ describe("Elementor ad keys", () => {
   });
 
   it("Uses the SAME attribution field and extractor as the generic path", () => {
-    const ofElementor = extrairAtribuicaoDoInbound(
+    const ofElementor = extractInboundAttribution(
       mapElementorPayload(elementWithAd("fbclid", "IwAR1abc")).source_metadata,
     );
-    const ofGeneric = extrairAtribuicaoDoInbound(
+    const ofGeneric = extractInboundAttribution(
       mapInboundPayload({ nome: "Maria", fbclid: "IwAR1abc" }).source_metadata,
     );
     expect(ofElementor).not.toBeNull();
@@ -202,7 +202,7 @@ describe("Elementor ad keys", () => {
 
   it("CONTROL: no ad key means no invented attribution", () => {
     const m = mapElementorPayload(sending());
-    expect(extrairAtribuicaoDoInbound(m.source_metadata)).toBeNull();
+    expect(extractInboundAttribution(m.source_metadata)).toBeNull();
     expect(m.custom_fields.servico).toBe("projeto_customizado");
   });
 });

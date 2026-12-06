@@ -1,6 +1,6 @@
 import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
-import { precoParaCentavos } from "@/lib/schemas/produtos";
+import { priceToCents } from "@/lib/schemas/produtos";
 
 
 
@@ -245,7 +245,7 @@ export function readSpreadsheet(
       continue;
     }
 
-    const price_cents = precoParaCentavos(value("preco"));
+    const price_cents = priceToCents(value("preco"));
     if (price_cents === null) {
 
       errors.push({
@@ -257,7 +257,7 @@ export function readSpreadsheet(
     }
 
     const costText = value("custo");
-    const cost_cents = costText === "" ? null : precoParaCentavos(costText);
+    const cost_cents = costText === "" ? null : priceToCents(costText);
     if (costText !== "" && cost_cents === null) {
       errors.push({
         linha: numberInSpreadsheet,

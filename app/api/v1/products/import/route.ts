@@ -14,7 +14,7 @@ import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
+import { PRODUCT_COLUMNS } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

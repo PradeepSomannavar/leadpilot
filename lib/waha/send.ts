@@ -9,7 +9,7 @@ export interface SendWahaInput {
   text: string;
 }
 
-export interface MarcarConversaComoLidaInput {
+export interface MarkConversationAsReadInput {
   organizationId: string;
   sessionName: string;
   chatId: string;
@@ -40,8 +40,8 @@ export async function sendWAHA(input: SendWahaInput): Promise<unknown | null> {
   return client.sendMessage(input.sessionName, input.chatId, input.text);
 }
 
-export async function marcarConversaComoLida(
-  input: MarcarConversaComoLidaInput,
+export async function markConversationAsRead(
+  input: MarkConversationAsReadInput,
 ): Promise<boolean> {
   if (input.chatId.endsWith("@g.us")) return false;
   const client = getWahaClient();

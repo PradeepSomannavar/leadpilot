@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { agendaSettingsSchema } from "@/lib/schemas/settings";
+import { calendarSettingsSchema } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
-import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
+import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
 
 export interface ProtectedAppointment {
   id: string;
@@ -29,7 +29,7 @@ export function calendarProtection(
   settings: unknown,
   now: Date,
 ): CalendarProtection {
-  const config = agendaSettingsSchema.parse(settings);
+  const config = calendarSettingsSchema.parse(settings);
   const nowMs = now.getTime();
   const live = appointmentsLocal.filter((a) => a.status === "pending" || a.status === "confirmed");
   let expired: ProtectedAppointment | undefined;
@@ -78,7 +78,7 @@ function unavailableNotice(context?: Record<string, unknown>): void {
   else logger.warn("[agenda] proteção indisponível; cobrança adiada");
 }
 
-const CONTACTS_PER_BATCH = IDS_POR_LOTE;
+const CONTACTS_PER_BATCH = IDS_PER_BATCH;
 
 const PARALLEL_BATCHES = 4;
 

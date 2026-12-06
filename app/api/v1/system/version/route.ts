@@ -13,13 +13,13 @@ import {
   supportsForcedUpdate,
 } from "@/lib/system/runtime-identity";
 import { extractChangelogRange } from "@/lib/system/changelog";
-import { retratoDoHostVelho } from "@/lib/system/retrato";
+import { isHostSnapshotStale } from "@/lib/system/retrato";
 import {
   isRunStale,
-  rodadaDoBancoDaLinha,
-  rollbackDesmentidoPeloApp,
-  rollbackFoiSuperado,
-  sucessoJaInstalado,
+  databaseRoundFromRow,
+  rollbackContradictedByApp,
+  isRollbackSuperseded,
+  isSuccessfulVersionAlreadyInstalled,
   type RunStatus,
   type RunStep,
 } from "@/lib/system/update-run";
@@ -84,13 +84,13 @@ export async function GET(_req: NextRequest): Promise<Response> {
   // Modern observations require all applicable services, identity and freshness.
   const rollbackSuperseded =
     identity.status === "legacy" &&
-    rollbackFoiSuperado(version?.updated_at, run?.finished_at, current, run);
-  const failureDeniedByApp = rollbackDesmentidoPeloApp(run, process.env.APP_VERSION, identity);
+    isRollbackSuperseded(version?.updated_at, run?.finished_at, current, run);
+  const failureDeniedByApp = rollbackContradictedByApp(run, process.env.APP_VERSION, identity);
   const failureSuperseded =
     (run?.status === "failed_rolled_back" || run?.status === "failed") &&
     (rollbackSuperseded || failureDeniedByApp);
   // The other side of the same silence: the run SUCCEEDED and the host has not checked in yet.
-  const justInstalled = sucessoJaInstalado(version?.updated_at, run?.finished_at, run, now);
+  const justInstalled = isSuccessfulVersionAlreadyInstalled(version?.updated_at, run?.finished_at, run, now);
 
   // Only the host can STATE the installed version, and it alone — `current`. The only
   // run that overrides that is the rollback:
@@ -155,7 +155,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     has_known_release: version?.has_known_release ?? true,
     agent_online: !Number.isNaN(lastSeen) && now.getTime() - lastSeen < AGENT_OFFLINE_AFTER_MS,
     // SNAPSHOT AGE (#3488). `agent_online` alone does not cover it:
-    agent_stale: retratoDoHostVelho(version?.agent_last_seen_at, now),
+    agent_stale: isHostSnapshotStale(version?.agent_last_seen_at, now),
     // Since when the snapshot is what it is — the UI says "no news since 14:45"
     // instead of an ageless "I don't know", which does not help anyone decide whether
     // to wait.
@@ -203,7 +203,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
           superseded: failureSuperseded,
           // What the database round reported — contention, retries, and
           // which pass it closed in.
-          rodada_do_banco: rodadaDoBancoDaLinha(run),
+          rodada_do_banco: databaseRoundFromRow(run),
         }
       : null,
   });

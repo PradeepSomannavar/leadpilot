@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  proximoEstadoAoAlternar,
-  type EdicaoDaTarefa,
-  type NovaTarefa,
-  type Tarefa,
+  nextStatusOnToggle,
+  type TaskEdit,
+  type NewTask,
+  type Task,
 } from "@/lib/tarefas/tipos";
 
 const BASE = "/api/v1/tasks";
@@ -59,7 +59,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, options: OpcoesDeTarefas
     queryKey: [...KEY, qs],
     queryFn: async () => {
       const res = await fetch(qs ? `${BASE}?${qs}` : BASE);
-      return readJson<{ tasks: Tarefa[] }>(res, "Couldn't load the tasks.");
+      return readJson<{ tasks: Task[] }>(res, "Couldn't load the tasks.");
     },
     staleTime: 10_000,
     refetchOnWindowFocus: true,
@@ -74,25 +74,25 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, options: OpcoesDeTarefas
     ]);
 
   const create = useMutation({
-    mutationFn: async (entry: NovaTarefa) => {
+    mutationFn: async (entry: NewTask) => {
       const res = await fetch(BASE, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry),
       });
-      return readJson<{ task: Tarefa }>(res, "Couldn't create the task.");
+      return readJson<{ task: Task }>(res, "Couldn't create the task.");
     },
     onSuccess: invalidate,
   });
 
   const edit = useMutation({
-    mutationFn: async ({ id, entrada: entry }: { id: string; entrada: EdicaoDaTarefa }) => {
+    mutationFn: async ({ id, entrada: entry }: { id: string; entrada: TaskEdit }) => {
       const res = await fetch(`${BASE}/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry),
       });
-      return readJson<{ task: Tarefa }>(res, "Couldn't save the task.");
+      return readJson<{ task: Task }>(res, "Couldn't save the task.");
     },
     onSuccess: invalidate,
   });
@@ -110,13 +110,13 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, options: OpcoesDeTarefas
     carregando: query.isLoading,
     falhou: query.isError,
     recarregar: invalidate,
-    criarTarefa: (entry: NovaTarefa) => create.mutateAsync(entry),
-    editarTarefa: (id: string, entry: EdicaoDaTarefa) => edit.mutateAsync({ id, entrada: entry }),
+    criarTarefa: (entry: NewTask) => create.mutateAsync(entry),
+    editarTarefa: (id: string, entry: TaskEdit) => edit.mutateAsync({ id, entrada: entry }),
     apagarTarefa: (id: string) => remove.mutateAsync(id),
-    alternarConcluida: (task: Tarefa) =>
+    alternarConcluida: (task: Task) =>
       edit.mutateAsync({
         id: task.id,
-        entrada: { status: proximoEstadoAoAlternar(task.status) },
+        entrada: { status: nextStatusOnToggle(task.status) },
       }),
   };
 }

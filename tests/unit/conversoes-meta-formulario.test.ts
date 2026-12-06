@@ -4,7 +4,7 @@ import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";
@@ -38,7 +38,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
 
 
   const entry = mapInboundPayload(payload);
-  const assignment = extrairAtribuicaoDoInbound(payload);
+  const assignment = extractInboundAttribution(payload);
   expect(assignment).not.toBeNull();
 
   const rpc = vi.fn().mockResolvedValue({ error: null });
@@ -137,7 +137,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
   });
 
   it("Google's `gclid` continues on its usual path — it doesn't become a page identity", async () => {
-    const r = extrairAtribuicaoDoInbound({ gclid: "Cj0KCQjw-gclid", utm_source: "google" });
+    const r = extractInboundAttribution({ gclid: "Cj0KCQjw-gclid", utm_source: "google" });
     expect(r).toMatchObject({ plataforma: "google_ads", sourceId: "Cj0KCQjw-gclid" });
 
 

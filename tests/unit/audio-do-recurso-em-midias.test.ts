@@ -23,15 +23,15 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { POST } from "@/app/api/v1/message-templates/[id]/midias/route";
 import {
-  TAMANHO_MAXIMO_DA_MIDIA,
-  TAMANHO_MAXIMO_DO_AUDIO,
-  ehMidiaDeAudio,
-  extensaoDaMidia,
-  farejarTipoDeMidia,
-  midiaDeAudioDe,
-  midiaPertenceAoTemplate,
-  mimeDaMidia,
-  tetoDaMidia,
+  MAX_MEDIA_SIZE,
+  MAX_AUDIO_SIZE,
+  isAudioMedia,
+  mediaExtension,
+  sniffMediaType,
+  audioMediaFrom,
+  doesMediaBelongToTemplate,
+  mediaMime,
+  mediaCap,
 } from "@/lib/templates/midias";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -117,11 +117,11 @@ describe("the sniffer decides on BYTES — and the audio is like `midias`", () =
     ["png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "image/png"],
     ["jpeg", JPEG, "image/jpeg"],
   ])("recognizes %s by signature", (nameLocal, bytes, expected) => {
-    const type = farejarTipoDeMidia(new Uint8Array(bytes as number[]));
+    const type = sniffMediaType(new Uint8Array(bytes as number[]));
     expect(type).toBe(expected);
     if (!type) throw new Error("esperava um tipo");
 
-    expect(mimeDaMidia(`org/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.${extensaoDaMidia(type)}`)).toBe(
+    expect(mediaMime(`org/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.${mediaExtension(type)}`)).toBe(
       expected,
     );
   });
@@ -129,16 +129,16 @@ describe("the sniffer decides on BYTES — and the audio is like `midias`", () =
   it("do not confuse VIDEO with audio: the MP4 container is left out", () => {
 
 
-    expect(farejarTipoDeMidia(new Uint8Array(MP_4))).toBeNull();
-    expect(farejarTipoDeMidia(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]))).toBeNull();
-    expect(farejarTipoDeMidia(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]))).toBeNull();
+    expect(sniffMediaType(new Uint8Array(MP_4))).toBeNull();
+    expect(sniffMediaType(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]))).toBeNull();
+    expect(sniffMediaType(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]))).toBeNull();
   });
 
   it("the audio path passes through the SAME possession conference as the images", () => {
     const ogg = `${ORG}/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.ogg`;
-    expect(midiaPertenceAoTemplate(ogg, ORG, TPL)).toBe(true);
-    expect(midiaPertenceAoTemplate(ogg.replace(ORG, OTHER_ORG), ORG, TPL)).toBe(false);
-    expect(midiaPertenceAoTemplate(`${ORG}/templates/${TPL}/x.ogg`, ORG, TPL)).toBe(false);
+    expect(doesMediaBelongToTemplate(ogg, ORG, TPL)).toBe(true);
+    expect(doesMediaBelongToTemplate(ogg.replace(ORG, OTHER_ORG), ORG, TPL)).toBe(false);
+    expect(doesMediaBelongToTemplate(`${ORG}/templates/${TPL}/x.ogg`, ORG, TPL)).toBe(false);
   });
 
   it("resource type leaves the input PATH of `midias`", () => {
@@ -147,17 +147,17 @@ describe("the sniffer decides on BYTES — and the audio is like `midias`", () =
       media_mime: "image/png",
       media_size_bytes: 10,
     };
-    expect(ehMidiaDeAudio(audio)).toBe(true);
-    expect(midiaDeAudioDe([audio])).toEqual(audio);
-    expect(ehMidiaDeAudio({ storage_path: `${ORG}/templates/${TPL}/x.jpg` })).toBe(false);
+    expect(isAudioMedia(audio)).toBe(true);
+    expect(audioMediaFrom([audio])).toEqual(audio);
+    expect(isAudioMedia({ storage_path: `${ORG}/templates/${TPL}/x.jpg` })).toBe(false);
   });
 
   it("the ceiling is the type that was sniffed", () => {
-    expect(tetoDaMidia("audio/ogg")).toBe(TAMANHO_MAXIMO_DO_AUDIO);
-    expect(tetoDaMidia("audio/mpeg")).toBe(TAMANHO_MAXIMO_DO_AUDIO);
-    expect(tetoDaMidia("image/png")).toBe(TAMANHO_MAXIMO_DA_MIDIA);
-    expect(TAMANHO_MAXIMO_DO_AUDIO).toBe(16 * 1024 * 1024);
-    expect(TAMANHO_MAXIMO_DO_AUDIO).toBeGreaterThan(TAMANHO_MAXIMO_DA_MIDIA);
+    expect(mediaCap("audio/ogg")).toBe(MAX_AUDIO_SIZE);
+    expect(mediaCap("audio/mpeg")).toBe(MAX_AUDIO_SIZE);
+    expect(mediaCap("image/png")).toBe(MAX_MEDIA_SIZE);
+    expect(MAX_AUDIO_SIZE).toBe(16 * 1024 * 1024);
+    expect(MAX_AUDIO_SIZE).toBeGreaterThan(MAX_MEDIA_SIZE);
   });
 });
 
@@ -181,7 +181,7 @@ describe("POST /message-templates/:id/midias — audio", () => {
   it("audio over 16 MB: 413 and nothing goes up", async () => {
     template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    const large = new Uint8Array(TAMANHO_MAXIMO_DO_AUDIO + 1);
+    const large = new Uint8Array(MAX_AUDIO_SIZE + 1);
     large.set(new Uint8Array(OGG), 0);
 
     const r = await POST(await multipart(large, "longo.ogg", "audio/ogg"), params);
@@ -193,7 +193,7 @@ describe("POST /message-templates/:id/midias — audio", () => {
   it("image above 5 MB remains 413, even with the route's audio ceiling", async () => {
     template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    const large = new Uint8Array(TAMANHO_MAXIMO_DA_MIDIA + 1);
+    const large = new Uint8Array(MAX_MEDIA_SIZE + 1);
     large.set(new Uint8Array(JPEG), 0);
 
     const r = await POST(await multipart(large, "foto.jpg", "image/jpeg"), params);

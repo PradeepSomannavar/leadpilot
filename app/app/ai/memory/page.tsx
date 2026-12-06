@@ -7,8 +7,8 @@ import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
 import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { limiteDoPesoDaMemoria } from "@/lib/schemas/settings";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { memoryWeightLimit } from "@/lib/schemas/settings";
 import { OrgMemoryClient, type FalhasDeLeitura } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -102,8 +102,8 @@ export default async function OrgMemoryPage() {
       <OrgMemoryClient
         initialState={initialState}
         falhasDeLeitura={readFailures}
-        hoje={isoDateInTimeZone(new Date(), fusoUtilizavel(activeOrg.timezone))}
-        limiteDoAviso={limiteDoPesoDaMemoria(org?.settings)}
+        hoje={isoDateInTimeZone(new Date(), isUsableTimeZone(activeOrg.timezone))}
+        limiteDoAviso={memoryWeightLimit(org?.settings)}
         podeEditarOLimite={canEditLimit}
       />
     </div>

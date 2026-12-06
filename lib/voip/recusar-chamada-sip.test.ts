@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { END_REASON_RECUSADA, recusarChamadaSip } from "./recusar-chamada-sip";
+import { END_REASON_DECLINED, declineSipCall } from "./recusar-chamada-sip";
 
 type Row = Record<string, unknown>;
 let table: Row[] = [];
@@ -59,42 +59,42 @@ beforeEach(() => {
 describe("Reject SIP calls from the screen", () => {
   it("Ringing calls end as rejected", async () => {
     table = [row("c1")];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
-    expect(table[0]).toMatchObject({ status: "ended", end_reason: END_REASON_RECUSADA, ended_at: NOW.toISOString() });
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
+    expect(table[0]).toMatchObject({ status: "ended", end_reason: END_REASON_DECLINED, ended_at: NOW.toISOString() });
   });
 
   it("starting also counts as ringing", async () => {
     table = [row("c1", { status: "starting" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
   });
 
   it("Already answered calls are not terminated under the conversation", async () => {
     table = [row("c1", { status: "connected" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_atendida");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_atendida");
     expect(table[0]).toMatchObject({ status: "connected", end_reason: null });
   });
 
   it("Calls already ended by another tab, cron or channel remain untouched and report ended", async () => {
     table = [row("c1", { status: "ended", end_reason: "timeout" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_encerrada");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_encerrada");
     expect(table[0]).toMatchObject({ end_reason: "timeout" });
   });
 
   it("Other-organization rows remain untouched", async () => {
     table = [row("c1", { organization_id: "org-b" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
     expect(table[0]).toMatchObject({ status: "ringing" });
   });
 
   it("OUTBOUND calls cannot be rejected through this path", async () => {
     table = [row("c1", { direction: "outbound", status: "starting" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
     expect(table[0]).toMatchObject({ status: "starting" });
   });
 
   it("WaCalls rows are not ended through this path", async () => {
     table = [row("c1", { provider: "wacalls" })];
-    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(await declineSipCall(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
     expect(table[0]).toMatchObject({ status: "ringing" });
   });
 });

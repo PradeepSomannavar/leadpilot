@@ -18,19 +18,19 @@ import { useT } from "@/hooks/i18n/useT";
 import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import {
   profileSchema,
-  SEM_PREFERENCIA_DE_IDIOMA,
+  NO_LANGUAGE_PREFERENCE,
   type Locale,
 } from "@/lib/schemas/settings";
-import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
 
 // A mesma lista de toda tela de fuso — ver `lib/tempo/fusos.ts`.
-const TIMEZONES = FUSOS_OFERECIDOS.map((f) => f.codigo);
+const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 interface Props {
   email: string;
   initialFullName: string | null;
   initialAvatarUrl: string | null;
-  initialLocale: Locale | typeof SEM_PREFERENCIA_DE_IDIOMA;
+  initialLocale: Locale | typeof NO_LANGUAGE_PREFERENCE;
   initialTimezone: string;
 }
 
@@ -43,7 +43,7 @@ export function ProfileForm({
 }: Props) {
   const t = useT();
   const [fullName, setFullName] = useState(initialFullName ?? "");
-  const [locale, setLocale] = useState<Locale | typeof SEM_PREFERENCIA_DE_IDIOMA>(initialLocale);
+  const [locale, setLocale] = useState<Locale | typeof NO_LANGUAGE_PREFERENCE>(initialLocale);
   const [timezone, setTimezone] = useState(initialTimezone);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl ?? "");
   const [isPending, startTransition] = useTransition();
@@ -95,7 +95,7 @@ export function ProfileForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SEM_PREFERENCIA_DE_IDIOMA}>
+                  <SelectItem value={NO_LANGUAGE_PREFERENCE}>
                     {t("Follow the company's language")}
                   </SelectItem>
                   {/* A lista vem do registro, e só com o que o nível deixa

@@ -4,7 +4,7 @@ import {
   openDealForNewConversation,
   AUTOMATIC_ENTRY_SOURCE,
 } from "@/lib/leads/entrada-automatica-no-funil";
-import { entradaAutomaticaNoFunilDeclarada } from "@/lib/schemas/settings";
+import { declaredAutomaticPipelineEntry } from "@/lib/schemas/settings";
 
 const loggerWarn = vi.fn();
 const loggerError = vi.fn();
@@ -393,18 +393,18 @@ describe("the reasons for the birth reach whoever calls", () => {
 describe("reading the organization's jsonb", () => {
   it("missing, empty or crooked is OFF — never launches", () => {
     for (const settings of [null, undefined, {}, { entrada_automatica_no_funil: null }, "lixo", 42]) {
-      expect(entradaAutomaticaNoFunilDeclarada(settings)).toEqual({ ativa: false });
+      expect(declaredAutomaticPipelineEntry(settings)).toEqual({ ativa: false });
     }
   });
 
   it("only the explicit `true` connects", () => {
     expect(
-      entradaAutomaticaNoFunilDeclarada({
+      declaredAutomaticPipelineEntry({
         entrada_automatica_no_funil: { ativa: "true", pipeline_id: PIPELINE },
       }),
     ).toEqual({ ativa: false });
     expect(
-      entradaAutomaticaNoFunilDeclarada({
+      declaredAutomaticPipelineEntry({
         entrada_automatica_no_funil: { ativa: true, pipeline_id: PIPELINE },
       }).ativa,
     ).toBe(true);
@@ -412,7 +412,7 @@ describe("reading the organization's jsonb", () => {
 
   it("funnel and stage from a previous version are ignored: they do not choose destination or disconnect", () => {
     expect(
-      entradaAutomaticaNoFunilDeclarada({
+      declaredAutomaticPipelineEntry({
         entrada_automatica_no_funil: { ativa: true, pipeline_id: PIPELINE, stage_id: "primeira" },
       }),
     ).toEqual({ ativa: true });

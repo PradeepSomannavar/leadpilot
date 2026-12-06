@@ -41,9 +41,9 @@ import {
   type WebhookSourceRow,
 } from "@/hooks/webhooks/useWebhookSources";
 import { usePermission } from "@/hooks/auth/AuthProvider";
-import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
+import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
 import {
-  gerarHtmlDoFormulario,
+  generateFormHtml,
   webhookFormFieldsSchema,
   type WebhookFormField,
 } from "@/lib/webhooks/formulario";
@@ -68,7 +68,7 @@ function publicUrl(pathToken: string): string {
 }
 
 function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto: string) => string): string {
-  return gerarHtmlDoFormulario(url, fields, {
+  return generateFormHtml(url, fields, {
     nome: t("Your name"),
     telefone: t("Your WhatsApp"),
     email: t("Your email"),
@@ -83,7 +83,7 @@ function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto
  */
 function curlSnippet(url: string, comAssinatura: boolean, t: (texto: string) => string): string {
   const assinatura = comAssinatura
-    ? `\\\n  -H '${HEADER_ASSINATURA_DE_ENTRADA}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
+    ? `\\\n  -H '${INBOUND_SIGNATURE_HEADER}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
     : "";
   return `curl -X POST ${url} \\\n  -H 'Content-Type: application/json' ${assinatura}\\\n  -d '{"nome":"...","telefone":"..."}'`;
 }
@@ -543,7 +543,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   contrato de fio (lib/webhooks/assinatura.ts), e a mesma
                   constante é a que a rota de entrada confere. */}
               <code className="rounded-sm bg-muted px-1 py-0.5">
-                {HEADER_ASSINATURA_DE_ENTRADA}
+                {INBOUND_SIGNATURE_HEADER}
               </code>
             </p>
 

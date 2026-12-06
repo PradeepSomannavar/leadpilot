@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { signatureConfig } from "@/lib/messaging/assinatura";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { regrasDeCliente, telefoneDeFichaVaziaLigado, nomeInformadoLigado, duplicadosPorNomeLigado } from "@/lib/schemas/settings";
+import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { AssinaturaForm } from "./_assinatura-form";
 import { ClientePelaVenda } from "./_clientePelaVenda";
 import { ChannelRoutingForm } from "./_channels-form";
@@ -64,13 +64,13 @@ export default async function AtendimentoSettingsPage() {
   };
   // #2593 — a opção lida pela MESMA régua que o servidor aplica
   // (`telefoneDeFichaVaziaLigado`):
-  const telefoneDeFichaVazia = telefoneDeFichaVaziaLigado({ crm: settings.crm });
+  const telefoneDeFichaVazia = isPhoneForEmptyRecordEnabled({ crm: settings.crm });
   // #3644 — as duas chaves da regra da venda, lidas pela MESMA régua que o
   // nascimento do lead aplica (`regrasDeCliente`):
-  const venda = regrasDeCliente({ crm: settings.crm });
+  const venda = customerRules({ crm: settings.crm });
   // #4138 — a sugestão de duplicado pelo nome, lida pela MESMA régua que a rota
   // da varredura aplica (`duplicadosPorNomeLigado`):
-  const duplicadosPorNome = duplicadosPorNomeLigado({ crm: settings.crm });
+  const duplicadosPorNome = isDuplicateDetectionByNameEnabled({ crm: settings.crm });
   // #4023 — a pesquisa lida pela MESMA régua do encerramento
   // (`lerOpcaoDaSatisfacao`), e o resultado pela MESMA função da rota …
   const satisfacao = readSatisfactionOption(data?.settings);
@@ -105,7 +105,7 @@ export default async function AtendimentoSettingsPage() {
       />
       <ChannelRoutingForm initial={channels} />
       <AssinaturaForm initial={assinaturaInicial} />
-      <NomeInformado ligada={nomeInformadoLigado({ crm: settings.crm })} idioma={idioma} podeMudar={canManageCompany(user, activeOrg)} />
+      <NomeInformado ligada={isProvidedNameEnabled({ crm: settings.crm })} idioma={idioma} podeMudar={canManageCompany(user, activeOrg)} />
       <TelefoneDeFichaVazia
         ligada={telefoneDeFichaVazia}
         idioma={idioma}

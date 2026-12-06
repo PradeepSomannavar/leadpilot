@@ -34,16 +34,16 @@ import {
 import { EscolhaQuandoHaCompromisso } from "@/components/agenda/EscolhaQuandoHaCompromisso";
 import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import {
   followupFlowsListQueryKey,
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
-import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
+import type { TaskPlan } from "@/lib/tarefas/plano";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 import {
   GOOGLE_ADS_LABEL_FIELDS,
   GOOGLE_ADS_LABEL_FIELD_NAMES,
@@ -340,7 +340,7 @@ function CreateOrMoveLeadForm({
                       aparece como ele escreveu, em qualquer idioma. O canônico
                       é texto do produto e passa por t(), pelo mesmo rótulo do
                       diálogo de perda (`rotuloDoMotivoDePerda`). */}
-                  {opcao.doFunil ? opcao.valor : t(rotuloDoMotivoDePerda(opcao.valor))}
+                  {opcao.doFunil ? opcao.valor : t(lossReasonLabel(opcao.valor))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -563,7 +563,7 @@ function SendEmailForm({
             <SelectContent>
               {(membros ?? []).map((m) => (
                 <SelectItem key={m.user_id} value={m.user_id}>
-                  {rotuloDoMembro(m, t)}
+                  {memberLabel(m, t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -830,7 +830,7 @@ function FilaDoRodizio({
   const nomeDe = (userId: string) => {
     if (carregandoMembros) return null;
     const membro = members?.find((m) => m.user_id === userId);
-    return membro ? rotuloDoMembro(membro, t) : rotuloDoMembro({ user_id: userId }, t);
+    return membro ? memberLabel(membro, t) : memberLabel({ user_id: userId }, t);
   };
   const aoMudarFila = (nova: FilaDaAtribuicao) => onChange(nova);
   const trocar = (de: number, para: number) => {
@@ -933,7 +933,7 @@ function FilaDoRodizio({
         <SelectContent>
           {foraDaFila.map((m) => (
             <SelectItem key={m.user_id} value={m.user_id}>
-              {rotuloDoMembro(m, t)}
+              {memberLabel(m, t)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -1135,7 +1135,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             <SelectContent>
               {(members ?? []).map((m) => (
                 <SelectItem key={m.user_id} value={m.user_id}>
-                  {rotuloDoMembro(m, t)}
+                  {memberLabel(m, t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1195,7 +1195,7 @@ function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
           <SelectContent>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -1289,7 +1289,7 @@ function CreateTaskForm({
             <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -1494,7 +1494,7 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
     queryKey: ["settings", "task-plans"],
     queryFn: async () =>
       (
-        await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>(
+        await apiClient.get<{ data: { planos: TaskPlan[] } }>(
           "/api/v1/settings/task-plans",
         )
       ).data,

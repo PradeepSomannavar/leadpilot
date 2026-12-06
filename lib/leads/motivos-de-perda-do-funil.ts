@@ -2,10 +2,10 @@
 
 import {
   CANONICAL_LOST_REASONS,
-  CATEGORIAS_DE_PERDA,
-  MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
-  MAX_CATEGORIAS_DE_PERDA,
-  categoriaPadraoDoMotivo,
+  LOSS_CATEGORIES,
+  MAX_LOSS_CATEGORY_CHARACTERS,
+  MAX_LOSS_CATEGORIES,
+  defaultCategoryForReason,
 } from "@/lib/schemas/leads";
 import { pipelineConfigPatchSchema } from "@/lib/schemas/settings";
 import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
@@ -85,10 +85,10 @@ export function declaredPipelineCategories(settings: unknown): string[] | null {
   for (const item of raw) {
     if (typeof item !== "string") continue;
     const text = item.trim();
-    if (!text || text.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) continue;
+    if (!text || text.length > MAX_LOSS_CATEGORY_CHARACTERS) continue;
     if (seenItems.has(text)) continue;
     seenItems.add(text);
-    if (clean.length >= MAX_CATEGORIAS_DE_PERDA) break;
+    if (clean.length >= MAX_LOSS_CATEGORIES) break;
     clean.push(text);
   }
   return clean;
@@ -105,7 +105,7 @@ export function categoriesUsedByReasons(settings: unknown): string[] {
 
 
 export function pipelineCategories(settings: unknown): string[] {
-  const declared = declaredPipelineCategories(settings) ?? [...CATEGORIAS_DE_PERDA];
+  const declared = declaredPipelineCategories(settings) ?? [...LOSS_CATEGORIES];
   const seenItems = new Set<string>();
   const output: string[] = [];
   for (const category of [...declared, ...categoriesUsedByReasons(settings)]) {
@@ -279,13 +279,13 @@ export function categoryReasons(pipelines: readonly { settings: unknown }[], cat
   for (const pipeline of pipelines) {
     for (const reason of categorizedPipelineReasons(pipeline.settings)) {
       if (reason.categoria === target) seenItems.add(reason.valor);
-      else if (!reason.categoria && categoriaPadraoDoMotivo(reason.valor) === target) {
+      else if (!reason.categoria && defaultCategoryForReason(reason.valor) === target) {
         seenItems.add(reason.valor);
       }
     }
   }
   for (const canonical of CANONICAL_LOST_REASONS) {
-    if (categoriaPadraoDoMotivo(canonical) === target) seenItems.add(canonical);
+    if (defaultCategoryForReason(canonical) === target) seenItems.add(canonical);
   }
   return [...seenItems];
 }
@@ -296,7 +296,7 @@ export function reasonCategory(value: string, settings: unknown): string | undef
   for (const reason of categorizedPipelineReasons(settings)) {
     if (reason.categoria && reason.valor.trim() === target) return reason.categoria;
   }
-  return categoriaPadraoDoMotivo(target);
+  return defaultCategoryForReason(target);
 }
 
 export interface ReasonOption {

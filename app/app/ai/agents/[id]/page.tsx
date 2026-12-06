@@ -21,7 +21,7 @@ import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
 import { readEnvironment } from "@/lib/instalacao/ambiente";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 export const dynamic = "force-dynamic";
@@ -210,7 +210,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}
         readOnly={readOnly}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
         mcpPorAgente={await isModuleEnabled(createAdminClient(), "mcp_por_agente")}
       />
     </div>

@@ -2,10 +2,10 @@
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { GrupoDeRespostas } from "@/lib/templates/grupos";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
+import type { ReplyGroup } from "@/lib/templates/grupos";
+import type { TemplateMedia } from "@/lib/templates/midias";
 
-export type { GrupoDeRespostas };
+export type { ReplyGroup };
 
 export interface MessageTemplate {
   id: string;
@@ -13,7 +13,7 @@ export interface MessageTemplate {
   body: string;
   shortcut: string | null;
   owner_user_id: string | null;
-  midias?: MidiaDeTemplate[] | null;
+  midias?: TemplateMedia[] | null;
   mostrar_na_barra?: boolean | null;
   ordem?: number;
   grupo_id?: string | null;
@@ -51,7 +51,7 @@ export function useGruposDeRespostas() {
     enabled: canQuery,
     queryKey: CHAVE_DOS_GRUPOS,
     queryFn: async () =>
-      apiClient.get<{ data: GrupoDeRespostas[] }>("/api/v1/message-template-groups"),
+      apiClient.get<{ data: ReplyGroup[] }>("/api/v1/message-template-groups"),
     staleTime: 60_000,
     select: (res) => res.data,
   });
@@ -61,7 +61,7 @@ export function useMoverGrupo() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, depoisDe: afterCursor }: { id: string; depoisDe: string | null }) =>
-      apiClient.put<{ data: GrupoDeRespostas }>(`/api/v1/message-template-groups/${id}/ordem`, {
+      apiClient.put<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}/ordem`, {
         depois_de: afterCursor,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_DOS_GRUPOS }),

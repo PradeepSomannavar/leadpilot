@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-export const FORMATO_DO_BLUEPRINT = "respostas-rapidas.blueprint";
-export const VERSAO_DO_BLUEPRINT = 1;
-export const TIPO_RESPOSTAS_RAPIDAS = "respostas_rapidas";
+export const BLUEPRINT_FORMAT = "respostas-rapidas.blueprint";
+export const BLUEPRINT_VERSION = 1;
+export const QUICK_REPLIES_TYPE = "respostas_rapidas";
 
-export const TETO_DE_ITENS_DO_BLUEPRINT = 200;
+export const BLUEPRINT_ITEM_CAP = 200;
 
-export const LIMITE_DO_TITULO = 80;
-export const LIMITE_DO_CORPO = 4096;
-export const LIMITE_DO_ATALHO = 40;
+export const TITLE_LIMIT = 80;
+export const BODY_LIMIT = 4096;
+export const SHORTCUT_LIMIT = 40;
 
-export interface LinhaExportavel {
+export interface ExportableRow {
   title: string;
   body: string;
   shortcut: string | null;
@@ -18,26 +18,26 @@ export interface LinhaExportavel {
   midias?: unknown;
 }
 
-export interface ItemDoBlueprint {
+export interface BlueprintItem {
   titulo: string;
   corpo: string;
   atalho: string | null;
   mostrar_na_barra: boolean;
 }
 
-export interface BlueprintDeRespostasRapidas {
-  formato: typeof FORMATO_DO_BLUEPRINT;
-  versao: typeof VERSAO_DO_BLUEPRINT;
-  tipo: typeof TIPO_RESPOSTAS_RAPIDAS;
+export interface QuickReplyBlueprint {
+  formato: typeof BLUEPRINT_FORMAT;
+  versao: typeof BLUEPRINT_VERSION;
+  tipo: typeof QUICK_REPLIES_TYPE;
   gerado_em: string;
-  itens: ItemDoBlueprint[];
+  itens: BlueprintItem[];
 }
 
-export type MotivoDeRecusa = "formato" | "versao" | "tipo" | "itens";
+export type RejectionReason = "formato" | "versao" | "tipo" | "itens";
 
-export type LeituraDoBlueprint =
-  | { ok: true; itens: ItemDoBlueprint[] }
-  | { ok: false; motivo: MotivoDeRecusa; detalhes?: unknown };
+export type BlueprintReadResult =
+  | { ok: true; itens: BlueprintItem[] }
+  | { ok: false; motivo: RejectionReason; detalhes?: unknown };
 
 const headerSchema = z.object({
   formato: z.string(),
@@ -47,29 +47,29 @@ const headerSchema = z.object({
 });
 
 const itemSchema = z.object({
-  titulo: z.string().trim().min(1).max(LIMITE_DO_TITULO),
-  corpo: z.string().trim().max(LIMITE_DO_CORPO).default(""),
+  titulo: z.string().trim().min(1).max(TITLE_LIMIT),
+  corpo: z.string().trim().max(BODY_LIMIT).default(""),
   atalho: z
     .string()
     .trim()
     .min(1)
-    .max(LIMITE_DO_ATALHO)
+    .max(SHORTCUT_LIMIT)
     .nullish()
     .transform((value) => value ?? null),
   mostrar_na_barra: z.boolean().default(true),
 });
 
-const itemsSchema = z.array(itemSchema).min(1).max(TETO_DE_ITENS_DO_BLUEPRINT);
+const itemsSchema = z.array(itemSchema).min(1).max(BLUEPRINT_ITEM_CAP);
 
-export function contarMidias(row: LinhaExportavel): number {
+export function countMedia(row: ExportableRow): number {
   return Array.isArray(row.midias) ? row.midias.length : 0;
 }
 
-export function blueprintDasRespostasRapidas(
-  rows: readonly LinhaExportavel[],
+export function quickReplyBlueprint(
+  rows: readonly ExportableRow[],
   now: Date = new Date(),
-): { blueprint: BlueprintDeRespostasRapidas; midiasNaoExportadas: number } {
-  const items: ItemDoBlueprint[] = rows.map((rowLocal) => ({
+): { blueprint: QuickReplyBlueprint; midiasNaoExportadas: number } {
+  const items: BlueprintItem[] = rows.map((rowLocal) => ({
     titulo: rowLocal.title,
     corpo: rowLocal.body,
     atalho: rowLocal.shortcut,
@@ -78,26 +78,26 @@ export function blueprintDasRespostasRapidas(
 
   return {
     blueprint: {
-      formato: FORMATO_DO_BLUEPRINT,
-      versao: VERSAO_DO_BLUEPRINT,
-      tipo: TIPO_RESPOSTAS_RAPIDAS,
+      formato: BLUEPRINT_FORMAT,
+      versao: BLUEPRINT_VERSION,
+      tipo: QUICK_REPLIES_TYPE,
       gerado_em: now.toISOString(),
       itens: items,
     },
-    midiasNaoExportadas: rows.reduce((total, rowLocal2) => total + contarMidias(rowLocal2), 0),
+    midiasNaoExportadas: rows.reduce((total, rowLocal2) => total + countMedia(rowLocal2), 0),
   };
 }
 
-export function nomeDoArquivo(nowLocal: Date = new Date()): string {
+export function fileName(nowLocal: Date = new Date()): string {
   return `respostas-rapidas-${nowLocal.toISOString().slice(0, 10)}.json`;
 }
 
-export function lerBlueprintDeRespostasRapidas(raw: unknown): LeituraDoBlueprint {
+export function readQuickReplyBlueprint(raw: unknown): BlueprintReadResult {
   const header = headerSchema.safeParse(raw);
   if (!header.success) return { ok: false, motivo: "formato" };
-  if (header.data.formato !== FORMATO_DO_BLUEPRINT) return { ok: false, motivo: "formato" };
-  if (header.data.versao !== VERSAO_DO_BLUEPRINT) return { ok: false, motivo: "versao" };
-  if (header.data.tipo !== TIPO_RESPOSTAS_RAPIDAS) return { ok: false, motivo: "tipo" };
+  if (header.data.formato !== BLUEPRINT_FORMAT) return { ok: false, motivo: "formato" };
+  if (header.data.versao !== BLUEPRINT_VERSION) return { ok: false, motivo: "versao" };
+  if (header.data.tipo !== QUICK_REPLIES_TYPE) return { ok: false, motivo: "tipo" };
 
   const itemsLocal = itemsSchema.safeParse(header.data.itens);
   if (!itemsLocal.success) {

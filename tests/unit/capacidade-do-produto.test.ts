@@ -4,11 +4,11 @@ import { editBody, editDraft } from "@/lib/catalogo/edicao-do-produto";
 import { readSpreadsheet } from "@/lib/catalogo/planilha";
 import { crmSearchProducts } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
-import { produtoCreateSchema, produtoPatchSchema, type Produto } from "@/lib/schemas/produtos";
+import { productCreateSchema, productPatchSchema, type Product } from "@/lib/schemas/produtos";
 
 const BASE = { codigo: "PRD-00001", nome: "iPhone 17 Pro Max", preco_cents: 999900 };
 
-const PRODUCT: Produto = {
+const PRODUCT: Product = {
   id: "11111111-1111-4111-8111-111111111111",
   codigo: "PRD-00001",
   nome: "iPhone 17 Pro Max",
@@ -54,20 +54,20 @@ function ctxWith(products: Array<Record<string, unknown>>, capacityEnabled = tru
 
 describe("capability — API schema", () => {
   it("accepts and trims capacity", () => {
-    const r = produtoCreateSchema.safeParse({ ...BASE, capacidade: " 256GB " });
+    const r = productCreateSchema.safeParse({ ...BASE, capacidade: " 256GB " });
     expect(r.success && r.data.capacidade).toBe("256GB");
   });
 
   it("It is optional: without it the product is the same", () => {
-    const r = produtoCreateSchema.safeParse(BASE);
+    const r = productCreateSchema.safeParse(BASE);
     expect(r.success).toBe(true);
     expect(r.success && "capacidade" in r.data).toBe(false);
   });
 
   it("refuses more than 60 characters, in creation and PATCH", () => {
-    expect(produtoCreateSchema.safeParse({ ...BASE, capacidade: "x".repeat(61) }).success).toBe(false);
-    expect(produtoPatchSchema.safeParse({ capacidade: "x".repeat(61) }).success).toBe(false);
-    expect(produtoPatchSchema.safeParse({ capacidade: "x".repeat(60) }).success).toBe(true);
+    expect(productCreateSchema.safeParse({ ...BASE, capacidade: "x".repeat(61) }).success).toBe(false);
+    expect(productPatchSchema.safeParse({ capacidade: "x".repeat(61) }).success).toBe(false);
+    expect(productPatchSchema.safeParse({ capacidade: "x".repeat(60) }).success).toBe(true);
   });
 });
 

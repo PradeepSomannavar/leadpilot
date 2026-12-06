@@ -19,7 +19,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/url-publica";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       phone_number: active?.phoneNumber ?? null,
       status: active?.status ?? null,
       webhook_url: active?.webhookPathToken
-        ? `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
+        ? `${installationPublicBase(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
         : null,
     },
     { requestId },

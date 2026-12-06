@@ -22,7 +22,7 @@ import {
 } from "@/lib/channels/connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 
@@ -36,7 +36,7 @@ const connectSchema = z.object({
 
 /** Public address of this installation — what the operator pastes into the provider. */
 function urlDoWebhook(req: NextRequest, token: string): string {
-  return `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${token}`;
+  return `${installationPublicBase(req)}/api/v1/webhooks/channel/${token}`;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {

@@ -22,7 +22,7 @@ import {
 } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/auth/types";
 import type { TeamMember } from "@/hooks/team/useTeamMembers";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 export function MemberInterfaceDialog({
   member,
   onClose,
@@ -49,7 +49,7 @@ export function MemberInterfaceDialog({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Interface for")} {rotuloDoMembro(member, t)}</DialogTitle>
+          <DialogTitle>{t("Interface for")} {memberLabel(member, t)}</DialogTitle>
           <DialogDescription>{t("The change applies only to this organization and appears for the member without signing out.")}</DialogDescription>
         </DialogHeader>
         {readInterface(member.interface_settings).needsAdjustment && (

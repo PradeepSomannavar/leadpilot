@@ -10,15 +10,15 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
-  apagarDadosOperacionaisDaOrg,
-  type ContagensApagadas,
+  deleteOrganizationOperationalData,
+  type DeletionCounts,
 } from "@/lib/settings/apagar-dados-operacionais";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ confirmNome: z.string().min(1).max(200) });
 
 export type ApagarDadosOperacionaisResult =
-  | { ok: true; counts: ContagensApagadas }
+  | { ok: true; counts: DeletionCounts }
   | {
       ok: false;
       error:
@@ -71,7 +71,7 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
     return { ok: false, error: "confirmacao_nao_confere" };
   }
 
-  const result = await apagarDadosOperacionaisDaOrg(supabase, activeOrg.orgId);
+  const result = await deleteOrganizationOperationalData(supabase, activeOrg.orgId);
 
   const hdrs = await headers();
   await audit({

@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/midias";
 
 const h = vi.hoisted(() => ({
-  midias: [] as MidiaDeTemplate[],
+  midias: [] as TemplateMedia[],
   ordem: [] as string[],
   patch: vi.fn(),
   upload: vi.fn(),
@@ -41,7 +41,7 @@ import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";
-const media = (n: number, audio = false): MidiaDeTemplate => ({
+const media = (n: number, audio = false): TemplateMedia => ({
   storage_path: `${ORG}/templates/${TPL}/0000000${n}-0000-4000-8000-000000000000.${audio ? "ogg" : "jpg"}`,
   media_mime: audio ? "audio/ogg" : "image/jpeg",
   media_size_bytes: 3,
@@ -49,7 +49,7 @@ const media = (n: number, audio = false): MidiaDeTemplate => ({
 const images = [1, 2, 3, 4].map((n) => media(n));
 const old = media(6, true);
 const newValue = media(7, true);
-const copy = (list: MidiaDeTemplate[]) => list.map((m) => ({ ...m }));
+const copy = (list: TemplateMedia[]) => list.map((m) => ({ ...m }));
 
 function openLocal(list = [...images, old], body = "Mensagem útil") {
   h.midias = copy(list);
@@ -76,7 +76,7 @@ beforeEach(() => {
   h.falharUpload = false;
   h.patch.mockReset();
   h.upload.mockReset();
-  h.patch.mockImplementation(async (urlLocal: string, bodyLocal: { midias?: MidiaDeTemplate[] }) => {
+  h.patch.mockImplementation(async (urlLocal: string, bodyLocal: { midias?: TemplateMedia[] }) => {
     if (bodyLocal.midias) h.midias = copy(bodyLocal.midias);
     return { data: { id: TPL, midias: copy(h.midias) } };
   });

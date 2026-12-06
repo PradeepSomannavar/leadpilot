@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
-import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
 const closesRequest = vi.fn(async (..._a: unknown[]) => ({ lead: {}, jaEstava: false }) as never);
@@ -20,7 +20,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 const createTaskInternal = vi.fn(async (..._a: unknown[]) => ({ ok: true, tarefa_id: "tarefa-1", assigned_to: "vendedor-1" }));
 vi.mock("@/lib/tarefas/criar-tarefa", () => ({
-  criarTarefaInterna: (...a: unknown[]) => createTaskInternal(...a),
+  createInternalTask: (...a: unknown[]) => createTaskInternal(...a),
 }));
 
 const queriesOfPort: Array<{ sql: string; parametros: readonly unknown[] }> = [];
@@ -463,7 +463,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
       contactId: "contato-1",
       leadId: "lead-prospeccao",
       atribuirA: { usuario_id: "vendedor-1" },
-      origem: ORIGEM_ADIAMENTO_DA_PROSPECCAO,
+      origem: PROSPECTING_DEFERRAL_SOURCE,
       venceEmDias: deadline,
     });
   });

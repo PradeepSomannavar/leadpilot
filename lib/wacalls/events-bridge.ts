@@ -2,7 +2,7 @@ import type pg from 'pg';
 
 import { phoneLookupVariants } from '@/lib/channels/phone-variants';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
-import { motivoDaChamadaEmPortugues } from '@/lib/wacalls/motivo-da-chamada';
+import { callReasonInPortuguese } from '@/lib/wacalls/motivo-da-chamada';
 
 import type { Logger } from '../agent-engine/obs/logger';
 
@@ -304,7 +304,7 @@ async function handleCallEnded(
       [
         sess.organizationId,
         `Missed call from ${row.peer_phone}`,
-        motivoDaChamadaEmPortugues(ev.reason),
+        callReasonInPortuguese(ev.reason),
         row.contact_id ? 'contact' : null,
         row.contact_id,
       ],
@@ -331,8 +331,8 @@ async function handleCallEnded(
       reason: served
         ? 'Voice call answered'
         : received
-          ? `Missed voice call — ${motivoDaChamadaEmPortugues(ev.reason)}`
-          : `Voice call unanswered — ${motivoDaChamadaEmPortugues(ev.reason)}`,
+          ? `Missed voice call — ${callReasonInPortuguese(ev.reason)}`
+          : `Voice call unanswered — ${callReasonInPortuguese(ev.reason)}`,
       sourceModule: 'voice_calls',
       sourceId: row.id,
       usuarioId: row.owner_user_id,
@@ -347,7 +347,7 @@ async function handleCallEnded(
   }
 }
 
-export async function despacharEventoWacalls(
+export async function dispatchWacallsEvent(
   pool: pg.Pool,
   cache: Map<string, WacallsSessionMap>,
   raw: string,
@@ -485,7 +485,7 @@ async function pumpSse(
         const payload = line.slice(5).trim();
         if (!payload) continue;
         try {
-          await despacharEventoWacalls(pool, cache, payload, log);
+          await dispatchWacallsEvent(pool, cache, payload, log);
         } catch (err) {
           log.error('wacalls: evento falhou ao processar', {
             error: (err instanceof Error ? err.message : String(err)).slice(0, 300),

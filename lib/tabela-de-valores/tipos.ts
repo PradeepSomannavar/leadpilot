@@ -1,5 +1,5 @@
 
-export const MOTIVOS_DE_RECUSA = [
+export const REJECTION_REASONS = [
   "sem_codigo",
   "sem_descricao",
   "sem_valor",
@@ -10,13 +10,13 @@ export const MOTIVOS_DE_RECUSA = [
   "ja_existe_na_tabela",
 ] as const;
 
-export type MotivoDeRecusa = (typeof MOTIVOS_DE_RECUSA)[number];
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
 /**
  * O motivo em português — é a CHAVE do dicionário (`lib/i18n/tabela-de-valores`),
  * não um `catch` no meio do caminho: a tela traduz esta frase.
  */
-export const TEXTO_DO_MOTIVO: Record<MotivoDeRecusa, string> = {
+export const REASON_TEXT: Record<RejectionReason, string> = {
   sem_codigo: "Missing the procedure code.",
   sem_descricao: "Missing the procedure description.",
   sem_valor: "No starting value in US or in reais.",
@@ -27,7 +27,7 @@ export const TEXTO_DO_MOTIVO: Record<MotivoDeRecusa, string> = {
   ja_existe_na_tabela: "This procedure is already in the table.",
 };
 
-export interface ItemDaTabela {
+export interface TableItem {
   codigo: string;
   descricao: string;
   valor_us_partida_cents: number | null;
@@ -38,44 +38,44 @@ export interface ItemDaTabela {
   observacao: string | null;
 }
 
-export interface LinhaDaTabela {
+export interface TableRow {
   linha: number;
-  item: ItemDaTabela;
+  item: TableItem;
 }
 
-export interface LinhaRecusada {
+export interface RejectedRow {
   linha: number;
-  codigo: MotivoDeRecusa;
+  codigo: RejectionReason;
   motivo: string;
   codigo_do_procedimento?: string;
   detalhe?: string;
 }
 
-export interface LeituraDaTabelaDeValores {
-  itens: LinhaDaTabela[];
-  fora: LinhaRecusada[];
+export interface PriceTableReadResult {
+  itens: TableRow[];
+  fora: RejectedRow[];
   colunasIgnoradas: string[];
 }
 
-export interface PreviaDaTabela {
-  entram: LinhaDaTabela[];
-  fora: LinhaRecusada[];
-  resumo: Record<MotivoDeRecusa, number>;
+export interface TablePreview {
+  entram: TableRow[];
+  fora: RejectedRow[];
+  resumo: Record<RejectionReason, number>;
   total_linhas: number;
   chave_do_arquivo: string;
 }
 
-export function resumoVazio(): Record<MotivoDeRecusa, number> {
-  return MOTIVOS_DE_RECUSA.reduce(
+export function emptySummary(): Record<RejectionReason, number> {
+  return REJECTION_REASONS.reduce(
     (acc, m) => ({ ...acc, [m]: 0 }),
-    {} as Record<MotivoDeRecusa, number>,
+    {} as Record<RejectionReason, number>,
   );
 }
 
-export function motivosDe(rows: readonly LinhaRecusada[]): Record<MotivoDeRecusa, number> {
-  const summary = resumoVazio();
+export function countReasons(rows: readonly RejectedRow[]): Record<RejectionReason, number> {
+  const summary = emptySummary();
   for (const l of rows) summary[l.codigo] += 1;
   return summary;
 }
 
-export const TABELA_MAX_LINHAS = 2_000;
+export const TABLE_MAX_ROWS = 2_000;

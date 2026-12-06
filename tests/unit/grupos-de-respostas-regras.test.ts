@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { filtrarRespostas } from "@/components/inbox/composer/TemplateMenu";
-import { grupoDaResposta, secoesDeRespostas } from "@/lib/templates/grupos";
+import { replyGroup, replySections } from "@/lib/templates/grupos";
 
 const GROUPS = [
   { id: "g2", name: "Objeção", ordem: 2000 },
@@ -19,13 +19,13 @@ const RESPONSES = [
 
 describe("#3245 — secoesDeRespostas", () => {
   it("without any group returns `null` — the instruction to draw today's list", () => {
-    expect(secoesDeRespostas(RESPONSES, [])).toBeNull();
-    expect(secoesDeRespostas(RESPONSES, null)).toBeNull();
-    expect(secoesDeRespostas(RESPONSES, undefined)).toBeNull();
+    expect(replySections(RESPONSES, [])).toBeNull();
+    expect(replySections(RESPONSES, null)).toBeNull();
+    expect(replySections(RESPONSES, undefined)).toBeNull();
   });
 
   it("the sections follow the group's `ordem`, not the list's order of arrival", () => {
-    const sections = secoesDeRespostas(RESPONSES, GROUPS)!;
+    const sections = replySections(RESPONSES, GROUPS)!;
     expect(sections.map((section) => section.grupo?.id ?? null)).toEqual(["g1", "g2", "g3", null]);
   });
 
@@ -35,22 +35,22 @@ describe("#3245 — secoesDeRespostas", () => {
       { id: "b", grupo_id: "g1" },
       { id: "c", grupo_id: "g1" },
     ];
-    const [section] = secoesDeRespostas(responses, [{ id: "g1", name: "Abordagem", ordem: 0 }])!;
+    const [section] = replySections(responses, [{ id: "g1", name: "Abordagem", ordem: 0 }])!;
     expect(section!.respostas.map((answer) => answer.id)).toEqual(["a", "b", "c"]);
   });
 
   it("'No group' is the LAST section, and only exists when there is an answer without a group", () => {
-    const withWithoutGroup = secoesDeRespostas(RESPONSES, GROUPS)!;
+    const withWithoutGroup = replySections(RESPONSES, GROUPS)!;
     expect(withWithoutGroup.at(-1)!.grupo).toBeNull();
     expect(withWithoutGroup.at(-1)!.respostas.map((answer) => answer.id)).toEqual(["r3", "r5"]);
 
     const allWithGroup = RESPONSES.filter((answer) => answer.grupo_id && answer.grupo_id !== "g-nao-existe");
-    const sections = secoesDeRespostas(allWithGroup, GROUPS)!;
+    const sections = replySections(allWithGroup, GROUPS)!;
     expect(sections.some((section) => section.grupo === null)).toBe(false);
   });
 
   it("EMPTY group appears (this is where the first answer will be released)", () => {
-    const sections = secoesDeRespostas([], GROUPS)!;
+    const sections = replySections([], GROUPS)!;
     expect(sections).toHaveLength(3);
     expect(sections.every((section) => section.respostas.length === 0)).toBe(true);
 
@@ -58,7 +58,7 @@ describe("#3245 — secoesDeRespostas", () => {
   });
 
   it("link with a group that the list does not know drops to 'No group' — the answer does not disappear", () => {
-    const sections = secoesDeRespostas(RESPONSES, GROUPS)!;
+    const sections = replySections(RESPONSES, GROUPS)!;
     const withoutGroup = sections.at(-1)!;
     expect(withoutGroup.respostas.map((answer) => answer.id)).toContain("r5");
   });
@@ -68,14 +68,14 @@ describe("#3245 — secoesDeRespostas", () => {
       { id: "gb", name: "B", ordem: 1000 },
       { id: "ga", name: "A", ordem: 1000 },
     ];
-    expect(secoesDeRespostas([], tied)!.map((section) => section.grupo!.id)).toEqual(["ga", "gb"]);
+    expect(replySections([], tied)!.map((section) => section.grupo!.id)).toEqual(["ga", "gb"]);
   });
 
   it("`grupoDaResposta` returns the group only when it is in the list", () => {
-    expect(grupoDaResposta({ id: "x", grupo_id: "g2" }, GROUPS)!.name).toBe("Objeção");
-    expect(grupoDaResposta({ id: "x", grupo_id: "g-nao-existe" }, GROUPS)).toBeNull();
-    expect(grupoDaResposta({ id: "x", grupo_id: null }, GROUPS)).toBeNull();
-    expect(grupoDaResposta({ id: "x" }, GROUPS)).toBeNull();
+    expect(replyGroup({ id: "x", grupo_id: "g2" }, GROUPS)!.name).toBe("Objeção");
+    expect(replyGroup({ id: "x", grupo_id: "g-nao-existe" }, GROUPS)).toBeNull();
+    expect(replyGroup({ id: "x", grupo_id: null }, GROUPS)).toBeNull();
+    expect(replyGroup({ id: "x" }, GROUPS)).toBeNull();
   });
 });
 

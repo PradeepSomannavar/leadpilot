@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { scheduleWindowSchema, type ScheduleWindow } from "@/lib/schemas/routing";
-import { rotuloLocal } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/tempo/agora";
 
 import { localDayOfWeek, partsInTimeZone } from "./fuso";
 
@@ -184,8 +184,8 @@ export function offerText(
   service: WaitlistService,
   expiresAt: Date,
 ): string {
-  const when = rotuloLocal(slot.startsAt, slot.timeZone);
-  const limit = rotuloLocal(expiresAt, slot.timeZone);
+  const when = localLabel(slot.startsAt, slot.timeZone);
+  const limit = localLabel(expiresAt, slot.timeZone);
   const until = limit.slice(-5);
   return (
     `${when} opened up for ${service.nome} (${service.duracaoMinutos} min). Do you want this time? Reply YES by ${until} — if I don't get a reply by then, it goes to the next person on the list.`

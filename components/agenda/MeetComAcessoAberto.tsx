@@ -7,7 +7,7 @@ import {
   type ErroMeetAberto,
 } from "@/app/actions/settings/definirMeetAberto";
 import { Switch } from "@/components/ui/switch";
-import { AVISO_MEET_ABERTO } from "@/lib/schemas/settings";
+import { OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
@@ -19,7 +19,7 @@ import { useT } from "@/hooks/i18n/useT";
  * O AVISO DE RISCO (#2063). Mora em `lib/schemas/settings.ts`, ao lado da
  * leitura da opção, e é reexportado aqui porque é ele que se procura na tela.
  */
-export { AVISO_MEET_ABERTO };
+export { OPEN_MEET_NOTICE };
 
 /**
  * A MEIA BOCA DO SELF-HOST (#2063, item 4). No self-host quem conecta o Google
@@ -98,7 +98,7 @@ export function MeetComAcessoAberto({
         className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
         data-testid="meet-acesso-aberto-aviso"
       >
-        {t(AVISO_MEET_ABERTO)}
+        {t(OPEN_MEET_NOTICE)}
       </p>
 
       <p className="text-sm text-text-muted" data-testid="meet-acesso-aberto-self-host">

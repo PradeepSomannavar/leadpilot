@@ -22,7 +22,7 @@ import {
   type RawDeal,
   type CommercialReportResponse,
 } from "@/lib/relatorios/comercial";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // ─── QUERY 1: wins in the date range (with embedded contact) ──────────────
-  const leitura = await lerPaginado<DealWithContact>(async (start, end, includeCount) => {
+  const leitura = await readPaginated<DealWithContact>(async (start, end, includeCount) => {
     const { data, error, count } = await supabase
       .from("crm_leads")
       .select(DEALS_SELECT, includeCount ? { count: "exact" } : undefined)

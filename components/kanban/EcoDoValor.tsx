@@ -2,7 +2,7 @@
 
 import { useWatch, type Control, type FieldValues, type Path } from "react-hook-form";
 
-import { formatValorDoNegocio, parseReaisToCents } from "@/lib/money";
+import { formatDealValue, parseCurrencyToCents } from "@/lib/money";
 
 export function EcoDoValor<T extends FieldValues>({
   control,
@@ -14,7 +14,7 @@ export function EcoDoValor<T extends FieldValues>({
   campo?: Path<T>;
 }) {
   const typed = useWatch({ control, name: field }) as unknown as string | undefined;
-  const cents = parseReaisToCents(typed ?? "", currency);
+  const cents = parseCurrencyToCents(typed ?? "", currency);
   if (cents === null) return null;
-  return <p className="text-xs text-muted-foreground">= {formatValorDoNegocio(cents, currency)}</p>;
+  return <p className="text-xs text-muted-foreground">= {formatDealValue(cents, currency)}</p>;
 }

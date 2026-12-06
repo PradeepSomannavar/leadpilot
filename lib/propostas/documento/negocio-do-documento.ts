@@ -5,9 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
 import { withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 import { FIXED_DEAL_KEYS, dealLabels } from "./rotulos-das-variaveis";
 
@@ -55,7 +55,7 @@ function dayMonthYear(value: string): string | null {
 
 
 function currencyOfText(value: string, currency: string): string | null {
-  const cents = parseReaisToCents(withoutCurrency(value, currency), currency);
+  const cents = parseCurrencyToCents(withoutCurrency(value, currency), currency);
   return cents === null ? null : formatCents(cents, currency);
 }
 
@@ -249,7 +249,7 @@ export async function readDocumentDeal(
     const [settings, stage, names, phone] = await Promise.all([
       settingsOfPipeline(db, organizationId, pipelineId),
       stageName(db, organizationId, stageId),
-      userId ? nomesDosAtendentesCom(db, organizationId, [userId]) : Promise.resolve(new Map<string, string | null>()),
+      userId ? agentNamesWith(db, organizationId, [userId]) : Promise.resolve(new Map<string, string | null>()),
       whatsappOfAssignee(db, organizationId, userId),
     ]);
 

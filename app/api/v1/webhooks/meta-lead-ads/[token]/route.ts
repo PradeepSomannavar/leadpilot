@@ -14,7 +14,7 @@ import { metaApp } from "@/lib/channels/meta/app";
 import { verificationChallenge } from "@/lib/channels/meta/webhook";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { registrarCaptacao, type MotivoDaRecusa } from "@/lib/webhooks/captacao";
+import { recordLeadCapture, type RejectionReason } from "@/lib/webhooks/captacao";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { META_SIGNATURE_HEADER, isMetaSignatureValid, signalAge } from "@/lib/leads/lead-ads/assinatura";
 import { entradaDoLeadDoFormulario, type LeadAdsSource } from "@/lib/leads/lead-ads/entrada";
@@ -49,7 +49,7 @@ const DELIVERIES_PER_MINUTE = 300;
  * The reason an ignored lead appears in the "Leads received" screen. Only the
  * ignored ones that HAVE a owning source get in there:
  */
-const REASON_ON_SCREEN: Partial<Record<string, MotivoDaRecusa>> = {
+const REASON_ON_SCREEN: Partial<Record<string, RejectionReason>> = {
   sem_field_data: "lead_ads_sem_respostas",
   sem_respostas_na_meta: "lead_ads_busca_falhou",
   pagina_desligada: "lead_ads_fonte_pausada",
@@ -305,7 +305,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   for (const { lead, fonte: source, ignorado: ignoredLead } of withOwner) {
     // Whoever operates the source sees the lead the platform announced and that did not come in, with the
     // reason, in the "Leads received" screen — without opening a server log.
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       organizationId: source.organizationId,
       webhookSourceId: source.id,
       sourceName: source.nome,

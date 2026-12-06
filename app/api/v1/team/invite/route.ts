@@ -1,7 +1,7 @@
 import type { EmailDeliveryError } from "@/lib/email/roteador";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { issueInvite } from "@/lib/auth/issue-invite";
-import { emitirConvite } from "@/lib/team/convites";
+import { issueInvitation } from "@/lib/team/convites";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { readPlanLimit, limitMessage } from "@/lib/cobranca/limites";
 import { logger } from "@/lib/logger";
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     if (admin) {
-      const { convite: invite, accept_url, email_dispatched, email_error } = await emitirConvite(admin, {
+      const { convite: invite, accept_url, email_dispatched, email_error } = await issueInvitation(admin, {
         email,
         role: inv.role,
         interfaceSettings: inv.interface_settings,

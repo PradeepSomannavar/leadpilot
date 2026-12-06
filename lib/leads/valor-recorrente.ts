@@ -1,5 +1,5 @@
 
-import { MOEDA_PADRAO, formatValorDoNegocio, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatDealValue, parseCurrencyToCents } from "@/lib/money";
 
 
 export const DEFAULT_FREQUENCY = "monthly";
@@ -55,12 +55,12 @@ export type LeituraDoFormulario =
 export function readFormRecurrence(
   amounts: string,
   months: string,
-  currency: string = MOEDA_PADRAO,
+  currency: string = DEFAULT_CURRENCY,
 ): LeituraDoFormulario {
   const textOfValue = amounts.trim();
   let cents: number | null = null;
   if (textOfValue.length > 0) {
-    cents = parseReaisToCents(textOfValue, currency);
+    cents = parseCurrencyToCents(textOfValue, currency);
     if (cents === null) return { ok: false, campo: "valor", motivo: "valor_invalido" };
   }
 
@@ -89,7 +89,7 @@ export function readFormRecurrence(
 export function recurrenceLabel(
   recurringValueCents: number | null | undefined,
   frequency: string | null | undefined,
-  currency: string = MOEDA_PADRAO,
+  currency: string = DEFAULT_CURRENCY,
   options: { semCentavos?: boolean; sufixo?: string } = {},
 ): string | null {
   if (recurringValueCents === null || recurringValueCents === undefined) return null;
@@ -97,5 +97,5 @@ export function recurrenceLabel(
     options.sufixo ??
     FREQUENCY_LABEL[frequency ?? DEFAULT_FREQUENCY] ??
     FREQUENCY_LABEL[DEFAULT_FREQUENCY]!;
-  return `${formatValorDoNegocio(recurringValueCents, currency, { semCentavos: options.semCentavos })}${suffix}`;
+  return `${formatDealValue(recurringValueCents, currency, { semCentavos: options.semCentavos })}${suffix}`;
 }

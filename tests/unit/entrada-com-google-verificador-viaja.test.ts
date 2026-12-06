@@ -12,9 +12,9 @@ const SOURCE_CALLBACK = readFileSync("app/auth/callback/route.ts", "utf8");
 describe("input PKCE checker with Google travel back", () => {
   it("the outbound client writes with sameSite Lax — Strict does not travel on the way back from Google", () => {
 
-    expect(SOURCE_CUSTOMER).toMatch(/export async function createClientDeEntradaComGoogle/);
+    expect(SOURCE_CUSTOMER).toMatch(/export async function createGoogleSignInClient/);
     const body = SOURCE_CUSTOMER.slice(
-      SOURCE_CUSTOMER.indexOf("export async function createClientDeEntradaComGoogle"),
+      SOURCE_CUSTOMER.indexOf("export async function createGoogleSignInClient"),
     );
     expect(body, "o cliente da entrada com Google precisa gravar com `lax`").toMatch(
       /clienteDeServidor\(\s*"lax"\s*\)/,
@@ -27,7 +27,7 @@ describe("input PKCE checker with Google travel back", () => {
   });
 
   it("the ida action uses this client — not the session one", () => {
-    expect(SOURCE_OF_ACTION).toMatch(/await createClientDeEntradaComGoogle\(\)/);
+    expect(SOURCE_OF_ACTION).toMatch(/await createGoogleSignInClient\(\)/);
     expect(
       SOURCE_OF_ACTION,
       "a ida com o `createClient` de sempre grava o verificador em cookie Strict e a volta falha sempre",

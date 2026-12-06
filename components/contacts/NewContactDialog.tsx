@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
-import { contactCreateSchemaDoPais, type ContactCreate } from "@/lib/schemas/contacts";
+import { contactCreateSchemaForCountry, type ContactCreate } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
@@ -132,7 +132,7 @@ export function NewContactDialog({
       if (valueLocal) payload[field] = valueLocal;
     }
 
-    const parsed = contactCreateSchemaDoPais(profile).safeParse(payload);
+    const parsed = contactCreateSchemaForCountry(profile).safeParse(payload);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       setServerError(first?.message ?? t("Invalid data"));

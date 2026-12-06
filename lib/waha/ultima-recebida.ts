@@ -6,7 +6,7 @@ import { chatIdFromWaMessageId } from "@/lib/waha/message-id";
 
 const SUFFIXES_INDIVIDUAL = ["@c.us", "@s.whatsapp.net", "@lid"] as const;
 
-export function chatIndividualDaMensagem(chat: string | null): string | null {
+export function messageIndividualChat(chat: string | null): string | null {
   if (!chat) return null;
   const suffix = SUFFIXES_INDIVIDUAL.find((s) => chat.endsWith(s));
   if (!suffix) return null;
@@ -14,7 +14,7 @@ export function chatIndividualDaMensagem(chat: string | null): string | null {
   return /^[0-9]+$/.test(core) ? chat : null;
 }
 
-export function chatSegueNaFicha(
+export function doesChatStillBelongToRecord(
   chat: string,
   numbersOfRecord: ReadonlyArray<string | null | undefined>,
 ): boolean {
@@ -22,7 +22,7 @@ export function chatSegueNaFicha(
   return samePhoneInList(numbersOfRecord, `+${chat.slice(0, chat.indexOf("@"))}`) !== undefined;
 }
 
-export async function chatIdDaUltimaRecebida(
+export async function lastReceivedChatId(
   admin: SupabaseClient,
   args: { organizationId: string; conversationId: string; contactId: string | null },
 ): Promise<string | null> {
@@ -49,9 +49,9 @@ export async function chatIdDaUltimaRecebida(
 
     const externalId = (receivedItems?.[0] as { external_id?: unknown } | undefined)?.external_id;
     if (typeof externalId !== "string") return null;
-    const chat = chatIndividualDaMensagem(chatIdFromWaMessageId(externalId));
+    const chat = messageIndividualChat(chatIdFromWaMessageId(externalId));
     if (!chat) return null;
-    if (chatSegueNaFicha(chat, extras.map((e) => e.phone_number))) return chat;
+    if (doesChatStillBelongToRecord(chat, extras.map((e) => e.phone_number))) return chat;
 
     const { data: record, error: errorRecord } = await admin
       .from("contacts")
@@ -60,7 +60,7 @@ export async function chatIdDaUltimaRecebida(
       .eq("id", args.contactId)
       .maybeSingle();
     if (errorRecord) throw errorRecord;
-    return chatSegueNaFicha(chat, [record?.phone_number]) ? chat : null;
+    return doesChatStillBelongToRecord(chat, [record?.phone_number]) ? chat : null;
   } catch (errorLocal) {
     // Só a organização no log: o chat e o contato carregam telefone.
     logger.warn("waha: endereço da última mensagem recebida indisponível; segue pela regra de hoje", {

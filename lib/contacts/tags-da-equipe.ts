@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { tagsDaEquipeDaOrg } from "@/lib/schemas/settings";
+import { organizationTeamTags } from "@/lib/schemas/settings";
 
 import { normalizeTags } from "./tag-normalizada";
 
@@ -33,5 +33,5 @@ export async function readTeamTags(
     return [];
   }
   if (!data) return [];
-  return tagsDaEquipeDaOrg((data as { settings?: unknown }).settings);
+  return organizationTeamTags((data as { settings?: unknown }).settings);
 }

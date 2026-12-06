@@ -1,44 +1,44 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { despareaVoz } from "@/lib/voice/desparear";
+import { unpairVoice } from "@/lib/voice/desparear";
 import type { WacallsClient } from "@/lib/wacalls/client";
 import {
-  chamadaDeVozLigada,
-  estadoDaVoz,
-  instalacaoOfereceVoz,
+  isVoiceCallingEnabled,
+  voiceState,
+  doesInstallationOfferVoice,
 } from "@/lib/voice/opt-in";
 
 describe("VoicecallOn — capacity AND consent, never one or the other", () => {
   it("without the organization's choice, it remains OFF even when the service is standing", () => {
-    expect(chamadaDeVozLigada(null, true)).toBe(false);
+    expect(isVoiceCallingEnabled(null, true)).toBe(false);
   });
 
   it("the organization does not care what the facility does not offer", () => {
 
 
-    expect(chamadaDeVozLigada(true, false)).toBe(false);
+    expect(isVoiceCallingEnabled(true, false)).toBe(false);
   });
 
   it("connected requires BOTH ends", () => {
-    expect(chamadaDeVozLigada(true, true)).toBe(true);
+    expect(isVoiceCallingEnabled(true, true)).toBe(true);
   });
 
   it("Explicitly turning off is not to be confused with never having chosen", () => {
-    expect(estadoDaVoz(false, true).motivo).toBe("organizacao_nao_ligou");
-    expect(estadoDaVoz(null, true).motivo).toBe("organizacao_nao_ligou");
-    expect(estadoDaVoz(true, false).motivo).toBe("instalacao_nao_oferece");
-    expect(estadoDaVoz(true, true).motivo).toBe("ligada");
+    expect(voiceState(false, true).motivo).toBe("organizacao_nao_ligou");
+    expect(voiceState(null, true).motivo).toBe("organizacao_nao_ligou");
+    expect(voiceState(true, false).motivo).toBe("instalacao_nao_oferece");
+    expect(voiceState(true, true).motivo).toBe("ligada");
   });
 
   it("installation without service wins reason reading", () => {
-    expect(estadoDaVoz(null, false).motivo).toBe("instalacao_nao_oferece");
+    expect(voiceState(null, false).motivo).toBe("instalacao_nao_oferece");
   });
 
   it("`.env` without the key, empty or with just a space does not offer the feature", () => {
-    expect(instalacaoOfereceVoz(undefined)).toBe(false);
-    expect(instalacaoOfereceVoz("")).toBe(false);
-    expect(instalacaoOfereceVoz("   ")).toBe(false);
-    expect(instalacaoOfereceVoz("http://wacalls:8080")).toBe(true);
+    expect(doesInstallationOfferVoice(undefined)).toBe(false);
+    expect(doesInstallationOfferVoice("")).toBe(false);
+    expect(doesInstallationOfferVoice("   ")).toBe(false);
+    expect(doesInstallationOfferVoice("http://wacalls:8080")).toBe(true);
   });
 });
 
@@ -80,7 +80,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
     const { cliente: customer, passos: steps } = wacallsFalse();
 
-    const r = await despareaVoz(db, customer, "org-1");
+    const r = await unpairVoice(db, customer, "org-1");
 
 
 
@@ -98,7 +98,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
     const { cliente: customer } = wacallsFalse("logout");
 
-    await expect(despareaVoz(db, customer, "org-1")).rejects.toThrow();
+    await expect(unpairVoice(db, customer, "org-1")).rejects.toThrow();
     expect(writes, "arquivou a linha mesmo com o aparelho vinculado").toEqual([]);
   });
 
@@ -108,7 +108,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
     const { cliente: customer } = wacallsFalse("delete");
 
-    await expect(despareaVoz(db, customer, "org-1")).rejects.toThrow();
+    await expect(unpairVoice(db, customer, "org-1")).rejects.toThrow();
     expect(writes).toEqual([]);
   });
 
@@ -116,7 +116,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
     const { cliente: customer, passos: steps } = wacallsFalse("logout", 'wacalls_404: {"error":"no session wa-1"}');
 
-    const r = await despareaVoz(db, customer, "org-1");
+    const r = await unpairVoice(db, customer, "org-1");
 
     expect(r.desapareado).toBe(true);
     expect(steps).toEqual(["logout", "delete"]);
@@ -127,7 +127,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     for (const error of ["wacalls_409: conflito", "wacalls_401: credencial", "wacalls_500: boom"]) {
       const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
       const { cliente: customer } = wacallsFalse("delete", error);
-      await expect(despareaVoz(db, customer, "org-1"), error).rejects.toThrow();
+      await expect(unpairVoice(db, customer, "org-1"), error).rejects.toThrow();
       expect(writes, error).toEqual([]);
     }
   });
@@ -136,7 +136,7 @@ describe("despareaVoz — turning off is not hiding", () => {
     const { db, escritas: writes } = supabaseFalse(null);
     const { cliente: customer, passos: steps } = wacallsFalse();
 
-    const r = await despareaVoz(db, customer, "org-1");
+    const r = await unpairVoice(db, customer, "org-1");
 
     expect(r).toEqual({ desapareado: false, channelSessionId: null });
     expect(steps, "falou com o serviço sem ter o que desparear").toEqual([]);

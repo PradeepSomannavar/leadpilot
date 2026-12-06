@@ -13,11 +13,11 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
-import { conferirDemanda } from "@/lib/tarefas/demanda";
-import { normalizarRegra, regraDeRecorrenciaSchema, regraParaGravar } from "@/lib/tarefas/recorrencia";
-import { conferirResponsavel } from "@/lib/tarefas/responsavel";
-import { PRIORIDADES_DA_TAREFA, SITUACOES_DA_TAREFA, type Tarefa } from "@/lib/tarefas/tipos";
+import { recordTaskActivity } from "@/lib/tarefas/atividade";
+import { checkRequest } from "@/lib/tarefas/demanda";
+import { normalizeRule, recurrenceRuleSchema, ruleToSave } from "@/lib/tarefas/recorrencia";
+import { checkAssignee } from "@/lib/tarefas/responsavel";
+import { TASK_PRIORITIES, TASK_STATUSES, type Task } from "@/lib/tarefas/tipos";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +29,8 @@ const editSchema = z
     title: z.string().trim().min(1).max(255).optional(),
     description: z.string().max(5000).nullable().optional(),
     due_date: z.string().datetime({ offset: true }).nullable().optional(),
-    priority: z.enum(PRIORIDADES_DA_TAREFA).optional(),
-    status: z.enum(SITUACOES_DA_TAREFA).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    status: z.enum(TASK_STATUSES).optional(),
     lead_id: z.string().uuid().nullable().optional(),
     contact_id: z.string().uuid().nullable().optional(),
     /** Link (`<uuid>`) and unlink (`null`) the request of the conversation (#2818). */
@@ -40,7 +40,7 @@ const editSchema = z
      * The SERIES (#4595). `null` TURNS OFF the repetition — the series stops generating and the
      * occurrences already born stay in the list, as history.
      */
-    recurrence: regraDeRecorrenciaSchema.nullable().optional(),
+    recurrence: recurrenceRuleSchema.nullable().optional(),
   })
   // An empty PATCH would save only the `updated_at` and return 200: the UI would say
   // "saved" about an edit that never happened.
@@ -72,7 +72,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   if (parsed.data.assigned_to) {
     // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
     // another organization (or from someone who left the team) would save without error.
-    const verdict = await conferirResponsavel(
+    const verdict = await checkAssignee(
       applicationPort(),
       authz.org.orgId,
       parsed.data.assigned_to,
@@ -92,7 +92,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   if (parsed.data.demanda_id) {
     // The foreign key does not go through RLS: without this check, a request from
     // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
-    const verdict = await conferirDemanda(
+    const verdict = await checkRequest(
       applicationPort(),
       authz.org.orgId,
       parsed.data.demanda_id,
@@ -130,13 +130,13 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     if (parsed.data.recurrence === null) {
       patch.recurrence = null;
     } else {
-      const rule = normalizarRegra(parsed.data.recurrence);
+      const rule = normalizeRule(parsed.data.recurrence);
       if (!rule) {
         return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
           requestId,
         });
       }
-      patch.recurrence = regraParaGravar(rule);
+      patch.recurrence = ruleToSave(rule);
     }
   }
 
@@ -160,7 +160,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  const task = data as unknown as Tarefa;
+  const task = data as unknown as Task;
 
   /* The TRANSITION, when there was one (#4028). */
   const transition =
@@ -181,7 +181,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   const closedNow =
     task.status === "done" && (previous as { status?: string } | null)?.status !== "done";
   if (closedNow) {
-    await registraAtividadeDaTarefa(applicationPort(), {
+    await recordTaskActivity(applicationPort(), {
       organizationId: authz.org.orgId,
       tarefa: task,
       tipo: "task_completed",

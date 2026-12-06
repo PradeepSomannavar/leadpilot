@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-import { BUCKET_DAS_MIDIAS, TAMANHO_MAXIMO_DA_MIDIA } from "@/lib/templates/midias";
+import { MEDIA_BUCKET, MAX_MEDIA_SIZE } from "@/lib/templates/midias";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
-export const CAMPAIGN_MEDIA_BUCKET = BUCKET_DAS_MIDIAS;
+export const CAMPAIGN_MEDIA_BUCKET = MEDIA_BUCKET;
 
 export const MAX_VIDEO_SIZE = 16 * 1024 * 1024;
 
@@ -39,9 +39,9 @@ export interface OutreachMedia {
 }
 
 const RULES: Record<string, { tipo: OutreachMediaType; teto: number }> = {
-  "image/jpeg": { tipo: "image", teto: TAMANHO_MAXIMO_DA_MIDIA },
-  "image/png": { tipo: "image", teto: TAMANHO_MAXIMO_DA_MIDIA },
-  "image/webp": { tipo: "image", teto: TAMANHO_MAXIMO_DA_MIDIA },
+  "image/jpeg": { tipo: "image", teto: MAX_MEDIA_SIZE },
+  "image/png": { tipo: "image", teto: MAX_MEDIA_SIZE },
+  "image/webp": { tipo: "image", teto: MAX_MEDIA_SIZE },
   "video/mp4": { tipo: "video", teto: MAX_VIDEO_SIZE },
   "video/3gpp": { tipo: "video", teto: MAX_VIDEO_SIZE },
   "video/quicktime": { tipo: "video", teto: MAX_VIDEO_SIZE },

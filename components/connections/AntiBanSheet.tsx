@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -502,7 +502,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
               <option value="">
                 {t("Use the default")} ({eff.timezone})
               </option>
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {t(f.rotulo)} — {f.codigo}
                 </option>

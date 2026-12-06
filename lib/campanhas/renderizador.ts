@@ -1,14 +1,14 @@
 
 
-import { variavelDoCatalogo, variaveisDe } from "@/lib/variaveis/catalogo";
+import { catalogVariable, variablesFor } from "@/lib/variaveis/catalogo";
 import {
-  MARCACAO_DE_VARIAVEL,
-  resolverVariaveis,
-  saudacaoDaHora,
+  VARIABLE_MARKUP,
+  resolveVariables,
+  timeBasedGreeting,
 } from "@/lib/variaveis/resolvedor";
 
 
-export const CAMPAIGN_VARIABLES: readonly string[] = variaveisDe("campanha");
+export const CAMPAIGN_VARIABLES: readonly string[] = variablesFor("campanha");
 
 export type CampaignVariable = string;
 
@@ -17,7 +17,7 @@ export const FIELD_ROOTS = ["lead", "contato"] as const;
 
 
 export const VARIABLE_DESCRIPTION: Readonly<Record<string, string>> = Object.fromEntries(
-  CAMPAIGN_VARIABLES.map((name) => [name, variavelDoCatalogo(name)?.descricao ?? name]),
+  CAMPAIGN_VARIABLES.map((name) => [name, catalogVariable(name)?.descricao ?? name]),
 );
 
 
@@ -33,7 +33,7 @@ export interface RecipientValues {
 }
 
 
-const CAMPAIGN_TOKEN = MARCACAO_DE_VARIAVEL;
+const CAMPAIGN_TOKEN = VARIABLE_MARKUP;
 
 export interface RenderedText {
   texto: string;
@@ -49,7 +49,7 @@ export function render(
   values: RecipientValues,
   when?: { agora: Date; fuso: string },
 ): RenderedText {
-  const resolved = resolverVariaveis(
+  const resolved = resolveVariables(
     template,
     {
       nome: values.nome,
@@ -106,4 +106,4 @@ export function fieldsUsedInText(template: string): { lead: boolean; contato: bo
   return { lead, contato: contact };
 }
 
-export { saudacaoDaHora };
+export { timeBasedGreeting };

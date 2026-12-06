@@ -51,7 +51,7 @@ import { togglePainelDoContato } from "@/app/actions/inbox/togglePainelDoContato
 import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
 import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
 import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
-import { useAlturaVisivel } from "@/lib/ui/altura-visivel";
+import { useVisibleHeight } from "@/lib/ui/altura-visivel";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
   RECORD_LIMITS,
@@ -316,7 +316,7 @@ export function InboxLayout({
 
   const columns = colunasDoCelular(Boolean(selectedId));
   const conversationRef = useRef<HTMLDivElement | null>(null);
-  const keyboardOpen = useAlturaVisivel(conversationRef, Boolean(selectedId));
+  const keyboardOpen = useVisibleHeight(conversationRef, Boolean(selectedId));
   const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (selectedId) soltarFocoEscondido(listRef.current);

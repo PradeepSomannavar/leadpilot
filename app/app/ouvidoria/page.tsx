@@ -5,7 +5,7 @@ import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-m
 import { translate } from "@/lib/i18n/dicionario";
 import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
 import { requestedStatus } from "@/lib/ouvidoria/tela";
-import { ouvidoriaLigada } from "@/lib/schemas/settings";
+import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
 import { EntradaDaOuvidoria } from "./_entrada";
@@ -48,7 +48,7 @@ export default async function OuvidoriaPage({
           {t("Submissions received by the company. Only those the organization authorizes can read the account.")}
         </p>
         <div className="mt-3">
-          <EntradaDaOuvidoria ligada={ouvidoriaLigada(organizacao?.settings)} />
+          <EntradaDaOuvidoria ligada={isOmbudsmanEnabled(organizacao?.settings)} />
         </div>
       </header>
 

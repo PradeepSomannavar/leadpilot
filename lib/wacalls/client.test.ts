@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { WacallsClient, wacallsFriendlyError, wacallsSemConexao } from "./client";
+import { WacallsClient, wacallsFriendlyError, isWacallsDisconnected } from "./client";
 
 const DISCONNECTED_SOCKET = new Error(
   'wacalls_500: {"error":"usync devices: failed to send usync query: websocket not connected"}\n',
@@ -8,13 +8,13 @@ const DISCONNECTED_SOCKET = new Error(
 
 describe("WaCalls disconnected", () => {
   it("Recognizes disconnected sockets from whatsmeow text", () => {
-    expect(wacallsSemConexao(DISCONNECTED_SOCKET)).toBe(true);
+    expect(isWacallsDisconnected(DISCONNECTED_SOCKET)).toBe(true);
   });
 
   it("Does not confuse other upstream rejections", () => {
-    expect(wacallsSemConexao(new Error("wacalls_503: not paired"))).toBe(false);
-    expect(wacallsSemConexao(new Error("wacalls_409: operator already on a call"))).toBe(false);
-    expect(wacallsSemConexao(new Error("network timeout"))).toBe(false);
+    expect(isWacallsDisconnected(new Error("wacalls_503: not paired"))).toBe(false);
+    expect(isWacallsDisconnected(new Error("wacalls_409: operator already on a call"))).toBe(false);
+    expect(isWacallsDisconnected(new Error("network timeout"))).toBe(false);
   });
 });
 

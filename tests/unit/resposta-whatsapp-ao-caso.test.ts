@@ -5,7 +5,7 @@ import {
   consumeSupportReplyOnWhatsApp,
 } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
-import { identidadeDoRemetente, parseChatId, type WahaPayload } from "@/lib/waha/ingest";
+import { senderIdentity, parseChatId, type WahaPayload } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESSION = "22222222-2222-4222-8222-222222222222";
@@ -193,7 +193,7 @@ describe("command confirmations via WhatsApp", () => {
       },
     };
   }
-  const identityOf = (p: WahaPayload) => identidadeDoRemetente(p, parseChatId(p.from ?? ""));
+  const identityOf = (p: WahaPayload) => senderIdentity(p, parseChatId(p.from ?? ""));
 
   it("number in privacy mode (@lid) responds to remoteJidAlt's phone", async () => {
     const lid = db({ jid: "5531998966398@c.us" });

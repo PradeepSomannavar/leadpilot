@@ -15,15 +15,15 @@ import {
   isXlsxFilename,
   parseImportFile,
 } from "@/lib/planilha/ler-arquivo";
-import { chaveDoArquivo } from "@/lib/tabela-de-valores/importacao";
-import { lerPlanilhaDaTabelaDeValores } from "@/lib/tabela-de-valores/planilha";
+import { fileKey } from "@/lib/tabela-de-valores/importacao";
+import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
 import {
-  arquivoJaImportado,
-  buscarTabelaDeValores,
-  importarTabelaDeValores,
-  previaDaPlanilha,
+  hasFileBeenImported,
+  fetchPriceTable,
+  importPriceTable,
+  spreadsheetPreview,
 } from "@/lib/tabela-de-valores/store";
-import { TABELA_MAX_LINHAS } from "@/lib/tabela-de-valores/tipos";
+import { TABLE_MAX_ROWS } from "@/lib/tabela-de-valores/tipos";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id: tableId } = await ctx.params;
   const org = authz.organizationId;
   const pool = getRequestPool();
-  const table = await buscarTabelaDeValores(pool, org, tableId);
+  const table = await fetchPriceTable(pool, org, tableId);
   if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
   const body = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
@@ -92,15 +92,15 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const buffer = await uploadedFile.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-  const readValue = await parseImportFile(buffer, uploadedFile.name, { maxLinhas: TABELA_MAX_LINHAS });
+  const readValue = await parseImportFile(buffer, uploadedFile.name, { maxLinhas: TABLE_MAX_ROWS });
   if (!readValue.ok) return fail("validation_failed", t(readValue.error), 422, { requestId, headers });
-  const readResult = lerPlanilhaDaTabelaDeValores(readValue.sheet);
+  const readResult = readPriceTableSpreadsheet(readValue.sheet);
   if ("erro" in readResult) return fail("validation_failed", t(readResult.erro), 422, { requestId, headers });
 
-  const key = chaveDoArquivo(bytes);
+  const key = fileKey(bytes);
   // CLASSIFY BEFORE ANY WRITE; preview and
   // confirmation use the same classification.
-  const preview = await previaDaPlanilha(pool, org, tableId, readResult, key);
+  const preview = await spreadsheetPreview(pool, org, tableId, readResult, key);
   const rejected = preview.fora.slice(0, MAX_REJECTED_IN_RESPONSE);
   const previewOnly = form.get("somente_previa") === "true";
 
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // Same spreadsheet again: no rows are added (they all exist already), but the
   // correct outcome is `repetida:
-  if (preview.entram.length === 0 && !(await arquivoJaImportado(pool, org, tableId, key)))
+  if (preview.entram.length === 0 && !(await hasFileBeenImported(pool, org, tableId, key)))
     return fail(
       "validation_failed",
       t("No row of the spreadsheet can be imported: check the reason for each rejected row."),
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
 
   try {
-    const result = await importarTabelaDeValores(
+    const result = await importPriceTable(
       pool,
       org,
       tableId,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RUN_STALE_AFTER_MS, sucessoJaInstalado } from "@/lib/system/update-run";
+import { RUN_STALE_AFTER_MS, isSuccessfulVersionAlreadyInstalled } from "@/lib/system/update-run";
 
 const END = "2026-09-01T12:00:00.000Z";
 
@@ -18,31 +18,31 @@ const PAST_VALIDITY = new Date(Date.parse(END) + RUN_STALE_AFTER_MS + 1_000);
 
 describe("the screen does not state as installed a version that the host has not confirmed", () => {
   it("host silent beyond the deadline: the run version stops speaking for the on-air version", () => {
-    expect(sucessoJaInstalado(HOST_CONFIRMED_BY_LAST, END, RUN, PAST_VALIDITY)).toBe(false);
+    expect(isSuccessfulVersionAlreadyInstalled(HOST_CONFIRMED_BY_LAST, END, RUN, PAST_VALIDITY)).toBe(false);
   });
 
   it("silent host, but within the deadline: the screen knows it is finished — without stating the new version", () => {
 
 
-    expect(sucessoJaInstalado(HOST_CONFIRMED_BY_LAST, END, RUN, INSIDE_OF_VALIDITY)).toBe(true);
+    expect(isSuccessfulVersionAlreadyInstalled(HOST_CONFIRMED_BY_LAST, END, RUN, INSIDE_OF_VALIDITY)).toBe(true);
   });
 
   it("the border is closed: at the last moment of validity the run still meets", () => {
     const limit = new Date(Date.parse(END) + RUN_STALE_AFTER_MS);
-    expect(sucessoJaInstalado(HOST_CONFIRMED_BY_LAST, END, RUN, limit)).toBe(true);
+    expect(isSuccessfulVersionAlreadyInstalled(HOST_CONFIRMED_BY_LAST, END, RUN, limit)).toBe(true);
   });
 
   it("host confirmed run's `to_version`: the affirmed version becomes his", () => {
-    expect(sucessoJaInstalado("2026-09-01T12:05:00.000Z", END, RUN, INSIDE_OF_VALIDITY)).toBe(false);
+    expect(isSuccessfulVersionAlreadyInstalled("2026-09-01T12:05:00.000Z", END, RUN, INSIDE_OF_VALIDITY)).toBe(false);
   });
 
   it("host confirmed, but ANOTHER version (the container was in the old one) also expires", () => {
 
 
-    expect(sucessoJaInstalado("2026-09-01T12:05:00.000Z", END, RUN, PAST_VALIDITY)).toBe(false);
+    expect(isSuccessfulVersionAlreadyInstalled("2026-09-01T12:05:00.000Z", END, RUN, PAST_VALIDITY)).toBe(false);
   });
 
   it("no heartbeat ever: absence of confirmation is not confirmation", () => {
-    expect(sucessoJaInstalado(null, END, RUN, PAST_VALIDITY)).toBe(false);
+    expect(isSuccessfulVersionAlreadyInstalled(null, END, RUN, PAST_VALIDITY)).toBe(false);
   });
 });

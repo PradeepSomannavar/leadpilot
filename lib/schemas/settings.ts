@@ -15,13 +15,13 @@ import {
   MAX_LABEL_LENGTH,
 } from "@/lib/leads/atalhos-do-card";
 import {
-  MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
-  MAX_CATEGORIAS_DE_PERDA,
+  MAX_LOSS_CATEGORY_CHARACTERS,
+  MAX_LOSS_CATEGORIES,
 } from "@/lib/schemas/leads";
-import { MOEDAS_SERVIDAS } from "@/lib/money";
+import { SUPPORTED_CURRENCIES } from "@/lib/money";
 
 import { conversationTagSchema } from "./messaging";
-import { mostrarQuandoSchema } from "./mostrar-quando";
+import { showWhenSchema } from "./mostrar-quando";
 
 const LOCALES = IDIOMAS;
 
@@ -38,11 +38,11 @@ export const canonicalConversationTagsSchema = z
 export type CanonicalConversationTags = z.infer<typeof canonicalConversationTagsSchema>;
 export type Locale = (typeof LOCALES)[number];
 
-export const SEM_PREFERENCIA_DE_IDIOMA = "auto";
+export const NO_LANGUAGE_PREFERENCE = "auto";
 
 export const profileSchema = z.object({
   full_name: z.string().min(1).max(120).nullable().optional(),
-  locale: z.enum([...LOCALES, SEM_PREFERENCIA_DE_IDIOMA]),
+  locale: z.enum([...LOCALES, NO_LANGUAGE_PREFERENCE]),
   timezone: z.string().min(1).max(64),
   avatar_url: z
     .string()
@@ -54,7 +54,7 @@ export const profileSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 
-const CURRENCIES = MOEDAS_SERVIDAS;
+const CURRENCIES = SUPPORTED_CURRENCIES;
 
 export const tenantSchema = z.object({
   display_name: z.string().min(1).max(120),
@@ -112,14 +112,14 @@ export const notificationPrefsSchema = z.object({
 });
 export type NotificationPrefsInput = z.infer<typeof notificationPrefsSchema>;
 
-export const chaveDeCampoDoFunilSchema = z
+export const pipelineFieldKeySchema = z
   .string()
   .min(1)
   .max(40)
   .regex(/^[a-z][a-z0-9_]*$/i, "Use letters, numbers and underscore");
 
 export const customFieldSchema = z.object({
-  key: chaveDeCampoDoFunilSchema,
+  key: pipelineFieldKeySchema,
   label: z.string().min(1).max(80),
   type: z.enum([
     "text",
@@ -154,7 +154,7 @@ export const customFieldSchema = z.object({
       }),
     )
     .optional(),
-  mostrar_quando: mostrarQuandoSchema.optional(),
+  mostrar_quando: showWhenSchema.optional(),
   padrao: z.string().optional(),
   mensagem_padrao: z.string().optional(),
   allow_new: z.boolean().optional(),
@@ -163,34 +163,34 @@ export const customFieldSchema = z.object({
 });
 export type CustomFieldDef = z.infer<typeof customFieldSchema>;
 
-export const MAX_CAMPOS_DO_NEGOCIO = 50;
+export const MAX_DEAL_FIELDS = 50;
 
-export const MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO = `The pipeline accepts at most ${MAX_CAMPOS_DO_NEGOCIO} deal fields. Contact fields don't count toward this.`;
+export const DEAL_FIELD_CAP_MESSAGE = `The pipeline accepts at most ${MAX_DEAL_FIELDS} deal fields. Contact fields don't count toward this.`;
 
-export const MENSAGEM_DE_CHAVE_REPETIDA = (keyLocal: string) =>
+export const DUPLICATE_KEY_MESSAGE = (keyLocal: string) =>
   `The key "${keyLocal}" appears more than once in this pipeline's fields. Each field needs its own key.`;
 
-export const camposDoFunilPatchSchema = z
+export const pipelineFieldsPatchSchema = z
   .array(customFieldSchema)
   .superRefine((fieldsLocal, ctx) => {
     const ofDeal = fieldsLocal.filter((field) => field.escopo !== "contato").length;
-    if (ofDeal > MAX_CAMPOS_DO_NEGOCIO) {
+    if (ofDeal > MAX_DEAL_FIELDS) {
       ctx.addIssue({
         code: "custom",
-        message: `${MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO} Received ${ofDeal}.`,
+        message: `${DEAL_FIELD_CAP_MESSAGE} Received ${ofDeal}.`,
       });
     }
     const seenItems = new Set<string>();
     for (const fieldLocal of fieldsLocal) {
       if (seenItems.has(fieldLocal.key)) {
-        ctx.addIssue({ code: "custom", message: MENSAGEM_DE_CHAVE_REPETIDA(fieldLocal.key) });
+        ctx.addIssue({ code: "custom", message: DUPLICATE_KEY_MESSAGE(fieldLocal.key) });
         return;
       }
       seenItems.add(fieldLocal.key);
     }
   });
 
-export const CAMPOS_COPIAVEIS_NA_RETOMADA = [
+export const RESUMABLE_COPY_FIELDS = [
   "custom_fields",
   "tags",
   "description",
@@ -210,7 +210,7 @@ export const pipelineConfigPatchSchema = z.object({
       lost: z.string().min(1).max(40).optional(),
     })
     .optional(),
-  fields: camposDoFunilPatchSchema.optional(),
+  fields: pipelineFieldsPatchSchema.optional(),
   lost_reasons: z
     .array(
       z.union([
@@ -224,14 +224,14 @@ export const pipelineConfigPatchSchema = z.object({
     .max(50)
     .optional(),
   lost_reason_categories: z
-    .array(z.string().min(1).max(MAX_CARACTERES_DA_CATEGORIA_DE_PERDA))
-    .max(MAX_CATEGORIAS_DE_PERDA)
+    .array(z.string().min(1).max(MAX_LOSS_CATEGORY_CHARACTERS))
+    .max(MAX_LOSS_CATEGORIES)
     .optional(),
   won_reasons: z.array(z.string().min(1).max(80)).max(50).optional(),
   won_reason_required: z.boolean().optional(),
   comanda_no_ganho: z.boolean().optional(),
   reabertura: z.enum(["mesmo_registro", "novo_negocio"]).optional(),
-  reabertura_campos: z.array(z.enum(CAMPOS_COPIAVEIS_NA_RETOMADA)).max(8).optional(),
+  reabertura_campos: z.array(z.enum(RESUMABLE_COPY_FIELDS)).max(8).optional(),
   entrada_do_inbox: z
     .object({
       ativa: z.boolean(),
@@ -276,7 +276,7 @@ export const platformBrandingSchema = z.object({
 });
 export type PlatformBrandingInput = z.infer<typeof platformBrandingSchema>;
 
-export const marcaDaOrganizacaoSchema = z.object({
+export const organizationBrandingSchema = z.object({
   app_name: z.string().trim().min(1).max(120).nullable(),
   accent_hex: z
     .string()
@@ -298,9 +298,9 @@ export const marcaDaOrganizacaoSchema = z.object({
     })
     .nullable(),
 });
-export type MarcaDaOrganizacaoInput = z.infer<typeof marcaDaOrganizacaoSchema>;
+export type OrganizationBrandingInput = z.infer<typeof organizationBrandingSchema>;
 
-export const contaResendDaOrganizacaoSchema = z.object({
+export const organizationResendAccountSchema = z.object({
   api_key: z.string().trim().min(10, "Paste the key from your Resend account.").max(200),
   from_email: z
     .string()
@@ -310,14 +310,14 @@ export const contaResendDaOrganizacaoSchema = z.object({
       message: "Use an email address like contact@yourcompany.com",
     }),
 });
-export type ContaResendDaOrganizacaoInput = z.infer<typeof contaResendDaOrganizacaoSchema>;
+export type OrganizationResendAccountInput = z.infer<typeof organizationResendAccountSchema>;
 
-export const agendaSettingsWriteSchema = z.strictObject({
+export const calendarSettingsWriteSchema = z.strictObject({
   confirmation_delay_minutes: z.number().int().min(1).max(10080),
   unknown_protection_minutes: z.number().int().min(1).max(10080),
   pending_expires_after_minutes: z.number().int().min(15).max(10080).default(1440),
 }).refine(v => v.unknown_protection_minutes >= v.confirmation_delay_minutes, {message:"The protection deadline must be longer than the confirmation deadline."});
-export const agendaSettingsSchema = agendaSettingsWriteSchema.catch({confirmation_delay_minutes:10,unknown_protection_minutes:1440,pending_expires_after_minutes:1440});
+export const calendarSettingsSchema = calendarSettingsWriteSchema.catch({confirmation_delay_minutes:10,unknown_protection_minutes:1440,pending_expires_after_minutes:1440});
 
 export const internalContactTagsSchema = z.array(z.string()).catch([]);
 
@@ -347,27 +347,27 @@ export const crmSettingsSchema = z
     duplicados_por_nome: false,
   });
 
-export const CONTEUDOS_NA_TELA_BLOQUEADA = ["oculto", "nome", "nome_e_previa"] as const;
-export type ConteudoNaTelaBloqueada = (typeof CONTEUDOS_NA_TELA_BLOQUEADA)[number];
-export const CONTEUDO_NA_TELA_BLOQUEADA_PADRAO: ConteudoNaTelaBloqueada = "nome";
+export const LOCK_SCREEN_CONTENT_OPTIONS = ["oculto", "nome", "nome_e_previa"] as const;
+export type LockScreenContent = (typeof LOCK_SCREEN_CONTENT_OPTIONS)[number];
+export const DEFAULT_LOCK_SCREEN_CONTENT: LockScreenContent = "nome";
 
-export const conteudoNaTelaBloqueadaWriteSchema = z.enum(CONTEUDOS_NA_TELA_BLOQUEADA);
+export const lockScreenContentWriteSchema = z.enum(LOCK_SCREEN_CONTENT_OPTIONS);
 
-export const notificacoesSettingsSchema = z
+export const notificationSettingsSchema = z
   .object({
-    conteudo_na_tela_bloqueada: conteudoNaTelaBloqueadaWriteSchema.catch(CONTEUDO_NA_TELA_BLOQUEADA_PADRAO),
+    conteudo_na_tela_bloqueada: lockScreenContentWriteSchema.catch(DEFAULT_LOCK_SCREEN_CONTENT),
   })
-  .catch({ conteudo_na_tela_bloqueada: CONTEUDO_NA_TELA_BLOQUEADA_PADRAO });
+  .catch({ conteudo_na_tela_bloqueada: DEFAULT_LOCK_SCREEN_CONTENT });
 
-export function conteudoNaTelaBloqueada(settings: unknown): ConteudoNaTelaBloqueada {
+export function lockScreenContent(settings: unknown): LockScreenContent {
   const notifications =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).notificacoes
       : undefined;
-  return notificacoesSettingsSchema.parse(notifications ?? {}).conteudo_na_tela_bloqueada;
+  return notificationSettingsSchema.parse(notifications ?? {}).conteudo_na_tela_bloqueada;
 }
 
-export function clientePelaAgendaLigado(settings: unknown): boolean {
+export function isCustomerByCalendarEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -375,7 +375,7 @@ export function clientePelaAgendaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).cliente_pela_agenda === true;
 }
 
-export function tagsInternasDaOrg(settings: unknown): string[] {
+export function organizationInternalTags(settings: unknown): string[] {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -383,7 +383,7 @@ export function tagsInternasDaOrg(settings: unknown): string[] {
   return normalizeTags(crmSettingsSchema.parse(crm ?? {}).internal_contact_tags);
 }
 
-export function tagsDaEquipeDaOrg(settings: unknown): string[] {
+export function organizationTeamTags(settings: unknown): string[] {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -391,7 +391,7 @@ export function tagsDaEquipeDaOrg(settings: unknown): string[] {
   return normalizeTags(crmSettingsSchema.parse(crm ?? {}).team_contact_tags);
 }
 
-export function telefoneDeFichaVaziaLigado(settings: unknown): boolean {
+export function isPhoneForEmptyRecordEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -399,13 +399,13 @@ export function telefoneDeFichaVaziaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).telefone_de_ficha_vazia === true;
 }
 
-export interface RegrasDeCliente {
+export interface CustomerRules {
   pelaAgenda: boolean;
   pelaVenda: boolean;
   posVendaDias: number;
 }
 
-export function regrasDeCliente(settings: unknown): RegrasDeCliente {
+export function customerRules(settings: unknown): CustomerRules {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -418,11 +418,11 @@ export function regrasDeCliente(settings: unknown): RegrasDeCliente {
   };
 }
 
-export function clientePelaVendaLigado(settings: unknown): boolean {
-  return regrasDeCliente(settings).pelaVenda;
+export function isCustomerBySaleEnabled(settings: unknown): boolean {
+  return customerRules(settings).pelaVenda;
 }
 
-export function duplicadosPorNomeLigado(settings: unknown): boolean {
+export function isDuplicateDetectionByNameEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -430,7 +430,7 @@ export function duplicadosPorNomeLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).duplicados_por_nome === true;
 }
 
-export function colegasPodemMexerNaAgendaLigado(settings: unknown): boolean {
+export function isCalendarEditingByTeammatesEnabled(settings: unknown): boolean {
   const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
@@ -438,10 +438,10 @@ export function colegasPodemMexerNaAgendaLigado(settings: unknown): boolean {
   return root?.colegas_podem_mexer_na_agenda !== false;
 }
 
-export const AVISO_MEET_ABERTO =
+export const OPEN_MEET_NOTICE =
   "⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them. The link is the door: do not publish it where it circulates freely.";
 
-export function meetAbertoLigado(settings: unknown): boolean {
+export function isOpenMeetEnabled(settings: unknown): boolean {
   const rootLocal =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
@@ -449,7 +449,7 @@ export function meetAbertoLigado(settings: unknown): boolean {
   return rootLocal?.google_meet_acesso_aberto === true;
 }
 
-export function nomeInformadoLigado(settings: unknown): boolean {
+export function isProvidedNameEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -457,7 +457,7 @@ export function nomeInformadoLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).nome_informado_no_atendimento === true;
 }
 
-export function avisoDeTransferenciaLigado(settings: unknown): boolean {
+export function isTransferNoticeEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -465,17 +465,17 @@ export function avisoDeTransferenciaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).avisar_transferencia_no_whatsapp;
 }
 
-export const LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA = 1_500;
-export const LIMITE_MINIMO_DO_PESO_DA_MEMORIA = 100;
-export const LIMITE_MAXIMO_DO_PESO_DA_MEMORIA = 50_000;
+export const RECOMMENDED_MEMORY_WEIGHT_LIMIT = 1_500;
+export const MIN_MEMORY_WEIGHT_LIMIT = 100;
+export const MAX_MEMORY_WEIGHT_LIMIT = 50_000;
 
-export const limiteDoPesoDaMemoriaWriteSchema = z
+export const memoryWeightLimitWriteSchema = z
   .number()
   .int()
-  .min(LIMITE_MINIMO_DO_PESO_DA_MEMORIA)
-  .max(LIMITE_MAXIMO_DO_PESO_DA_MEMORIA);
+  .min(MIN_MEMORY_WEIGHT_LIMIT)
+  .max(MAX_MEMORY_WEIGHT_LIMIT);
 
-export function limiteDoPesoDaMemoria(settings: unknown): number {
+export function memoryWeightLimit(settings: unknown): number {
   const rootLocal2 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
@@ -485,32 +485,32 @@ export function limiteDoPesoDaMemoria(settings: unknown): number {
     block && typeof block === "object" && !Array.isArray(block)
       ? (block as Record<string, unknown>).limite_do_aviso_tokens
       : undefined;
-  return limiteDoPesoDaMemoriaWriteSchema.catch(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA).parse(valueLocal3);
+  return memoryWeightLimitWriteSchema.catch(RECOMMENDED_MEMORY_WEIGHT_LIMIT).parse(valueLocal3);
 }
 
-export const OUVIDORIA_CHAVE = "ouvidoria";
+export const OMBUDSMAN_KEY = "ouvidoria";
 
-export const ouvidoriaSchema = z
+export const ombudsmanSchema = z
   .object({
     ativa: z.boolean().catch(false),
   })
   .catch({ ativa: false });
 
-export type OuvidoriaDaOrganizacao = z.infer<typeof ouvidoriaSchema>;
+export type OrganizationOmbudsman = z.infer<typeof ombudsmanSchema>;
 
-export function ouvidoriaDeclarada(settings: unknown): OuvidoriaDaOrganizacao {
+export function declaredOmbudsman(settings: unknown): OrganizationOmbudsman {
   const rootLocal3 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return ouvidoriaSchema.parse(rootLocal3?.[OUVIDORIA_CHAVE] ?? {});
+  return ombudsmanSchema.parse(rootLocal3?.[OMBUDSMAN_KEY] ?? {});
 }
 
-export function ouvidoriaLigada(settings: unknown): boolean {
-  return ouvidoriaDeclarada(settings).ativa === true;
+export function isOmbudsmanEnabled(settings: unknown): boolean {
+  return declaredOmbudsman(settings).ativa === true;
 }
 
-export function recorrenciaNoGanhoLigada(settings: unknown): boolean {
+export function isRecurrenceOnWinEnabled(settings: unknown): boolean {
   const rootLocal4 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
@@ -523,18 +523,18 @@ export function recorrenciaNoGanhoLigada(settings: unknown): boolean {
   );
 }
 
-export const ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE = "entrada_automatica_no_funil";
+export const AUTOMATIC_PIPELINE_ENTRY_KEY = "entrada_automatica_no_funil";
 
-export const entradaAutomaticaNoFunilSchema = z
+export const automaticPipelineEntrySchema = z
   .object({ ativa: z.boolean().catch(false) })
   .catch({ ativa: false });
 
-export type EntradaAutomaticaNoFunil = z.infer<typeof entradaAutomaticaNoFunilSchema>;
+export type AutomaticPipelineEntry = z.infer<typeof automaticPipelineEntrySchema>;
 
-export function entradaAutomaticaNoFunilDeclarada(settings: unknown): EntradaAutomaticaNoFunil {
+export function declaredAutomaticPipelineEntry(settings: unknown): AutomaticPipelineEntry {
   const rootLocal5 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return entradaAutomaticaNoFunilSchema.parse(rootLocal5?.[ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE] ?? {});
+  return automaticPipelineEntrySchema.parse(rootLocal5?.[AUTOMATIC_PIPELINE_ENTRY_KEY] ?? {});
 }

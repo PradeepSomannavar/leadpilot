@@ -1,6 +1,6 @@
 import type { CardFieldAttachments } from "@/lib/kanban/anexos-no-card";
 import type { ScoreBand } from "@/lib/kanban/score-band";
-import type { ResumoDasTarefas } from "@/lib/tarefas/tipos";
+import type { TaskSummary } from "@/lib/tarefas/tipos";
 
 /**
  * Canonical Lead shape returned by the `/api/v1/leads/*` endpoints.
@@ -67,7 +67,7 @@ export interface Lead {
   contact_email?: string;
   contact_links?: Array<{ tipo: string; href: string }>;
   conversation_tags?: string[];
-  tarefas?: ResumoDasTarefas;
+  tarefas?: TaskSummary;
   anexos?: CardFieldAttachments[];
   created_at: string;
   updated_at: string;

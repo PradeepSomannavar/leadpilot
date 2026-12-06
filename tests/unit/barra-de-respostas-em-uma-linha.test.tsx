@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
 import type { Feature } from "@/lib/inbox/recursos";
-import type { GrupoDeRespostas } from "@/lib/templates/grupos";
+import type { ReplyGroup } from "@/lib/templates/grupos";
 
-const GROUPS: GrupoDeRespostas[] = [
+const GROUPS: ReplyGroup[] = [
   { id: "g-abordagem", name: "Abordagem", ordem: 1000 },
   { id: "g-fechamento", name: "Fechamento", ordem: 2000 },
 
@@ -21,7 +21,7 @@ const RESOURCES = [
   { id: "r4", title: "Resposta avulsa", body: "Só um instante.", grupo_id: null },
 ] as unknown as Feature[];
 
-function bar(groups: GrupoDeRespostas[] | null = GROUPS) {
+function bar(groups: ReplyGroup[] | null = GROUPS) {
   const choose = vi.fn();
   const utils = render(
     <BarraDeRecursos

@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail, noContent, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { updateGrupoSchema } from "@/lib/schemas/templates";
+import { updateGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const { user, org } = authz;
   const { id } = await params;
 
-  const parsed = updateGrupoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = updateGroupSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,

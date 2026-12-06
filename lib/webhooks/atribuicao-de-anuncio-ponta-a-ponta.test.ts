@@ -141,7 +141,7 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
 }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrarCaptacao,
+  recordLeadCapture: h.registrarCaptacao,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   createLeadHandler: h.criarLead,

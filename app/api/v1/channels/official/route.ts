@@ -28,7 +28,7 @@ import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
+import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/cobranca/limites";
 
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     () => queryRows().maybeSingle(),
   );
 
-  const base = basePublicaDoWebhookMeta(req);
+  const base = metaWebhookPublicBase(req);
   const outcome = data?.id ? await readWebhookOutcome(admin, orgId, data.id) : null;
   // In a SEPARATE query, for the same reason as the outcome: a database predating 9328
   // would reject the entire select when it saw the origin column.
@@ -299,7 +299,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           wabaId: waba_id,
           tokenCifrado: encrypted,
           webhookPathToken,
-          base: basePublicaDoWebhookMeta(req),
+          base: metaWebhookPublicBase(req),
           requestId,
         })
       : null;

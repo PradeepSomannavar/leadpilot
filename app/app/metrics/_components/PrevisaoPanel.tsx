@@ -2,7 +2,7 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { usePrevisaoFunil } from "@/hooks/metrics/usePrevisaoFunil";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** Painel "Previsão" de `/app/metrics` (issue #1535) — mês × moeda. */
@@ -41,7 +41,7 @@ export function PrevisaoPanel() {
     data.sem_data.length === 0 &&
     data.sem_probabilidade.length === 0;
 
-  const dinheiro = (centavos: number, moeda: string) => formatValorDoNegocio(centavos, moeda);
+  const dinheiro = (centavos: number, moeda: string) => formatDealValue(centavos, moeda);
 
   return (
     <Card>

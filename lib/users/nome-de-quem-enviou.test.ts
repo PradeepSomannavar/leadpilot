@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { nomesDosAtendentes } from "./nome-do-atendente";
-import { comNomeDeQuemEnviou } from "./nome-de-quem-enviou";
+import { agentNames } from "./nome-do-atendente";
+import { withSenderName } from "./nome-de-quem-enviou";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SentVia } from "@/lib/types/messaging";
 
-vi.mock("./nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
+vi.mock("./nome-do-atendente", () => ({ agentNames: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-const namedItems = vi.mocked(nomesDosAtendentes);
+const namedItems = vi.mocked(agentNames);
 
 const MEMBERS: Record<string, string[]> = { "org-1": ["u-andreia", "u-thamyres", "u-removido"] };
 const filtersOfOrg: string[] = [];
@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe("#4031 — sender name in page payload", () => {
   it("Two team members on one page have distinct names", async () => {
-    const page = await comNomeDeQuemEnviou([
+    const page = await withSenderName([
       row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
       row({ id: "m2", sent_via: "user", sent_by_user_id: "u-thamyres" }),
       row({ id: "m3", sent_via: "crm", sent_by_user_id: "u-andreia" }),
@@ -77,7 +77,7 @@ describe("#4031 — sender name in page payload", () => {
   });
 
   it("ONE read per page with DISTINCT IDs, never one per message", async () => {
-    await comNomeDeQuemEnviou([
+    await withSenderName([
       row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
       row({ id: "m2", sent_via: "user", sent_by_user_id: "u-andreia" }),
       row({ id: "m3", sent_via: "user", sent_by_user_id: "u-thamyres" }),
@@ -91,7 +91,7 @@ describe("#4031 — sender name in page payload", () => {
   });
 
   it("AI, automation, system and mobile skip lookups and return null", async () => {
-    const pageLocal = await comNomeDeQuemEnviou([
+    const pageLocal = await withSenderName([
       row({ id: "ia", sent_via: "ai", sent_by_user_id: null }),
       row({ id: "auto", sent_via: "automation", sent_by_user_id: null }),
       row({ id: "sis", sent_via: "system", sent_by_user_id: null }),
@@ -103,7 +103,7 @@ describe("#4031 — sender name in page payload", () => {
   });
 
   it("INBOUND customer messages do not become attendant names", async () => {
-    const pageLocal2 = await comNomeDeQuemEnviou([
+    const pageLocal2 = await withSenderName([
       row({ id: "in", sent_via: "user", sent_by_user_id: "u-andreia", direction: "inbound" }),
     ], "org-1");
 
@@ -112,13 +112,13 @@ describe("#4031 — sender name in page payload", () => {
   });
 
   it("Pages without human messages perform no reads", async () => {
-    expect(await comNomeDeQuemEnviou([], "org-1")).toEqual([]);
+    expect(await withSenderName([], "org-1")).toEqual([]);
     expect(namedItems).not.toHaveBeenCalled();
   });
 
   it("Unresolved lookup names return null without crashing the page", async () => {
     namedItems.mockResolvedValue(new Map());
-    const pageLocal3 = await comNomeDeQuemEnviou([
+    const pageLocal3 = await withSenderName([
       row({ id: "m1", sent_via: "user", sent_by_user_id: "u-removido" }),
     ], "org-1");
     expect(pageLocal3[0]!.sent_by_user_name).toBeNull();
@@ -126,13 +126,13 @@ describe("#4031 — sender name in page payload", () => {
 
   it("Does not mutate the handler array shared with MCP and invariants", async () => {
     const original = row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" });
-    const pageLocal4 = await comNomeDeQuemEnviou([original], "org-1");
+    const pageLocal4 = await withSenderName([original], "org-1");
     expect(original).not.toHaveProperty("sent_by_user_name");
     expect(pageLocal4[0]).not.toBe(original);
   });
 
   it("Nonmember IDs have no names and never reach lookup", async () => {
-    const pageLocal5 = await comNomeDeQuemEnviou(
+    const pageLocal5 = await withSenderName(
       [
         row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
         row({ id: "m2", sent_via: "user", sent_by_user_id: "u-de-fora" }),
@@ -150,7 +150,7 @@ describe("#4031 — sender name in page payload", () => {
   });
 
   it("Uses the supplied organization; another organization's members have no name", async () => {
-    const pageLocal6 = await comNomeDeQuemEnviou(
+    const pageLocal6 = await withSenderName(
       [row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
       "org-2",
     );
@@ -162,7 +162,7 @@ describe("#4031 — sender name in page payload", () => {
 
   it("Without service role, performs no reads and falls back to attendant label", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(false);
-    const pageLocal7 = await comNomeDeQuemEnviou(
+    const pageLocal7 = await withSenderName(
       [row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
       "org-1",
     );

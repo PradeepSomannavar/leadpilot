@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: async () => ({}) }));
 vi.mock("@/lib/schemas", () => ({
-  contactCreateSchemaDoPais: vi.fn(),
+  contactCreateSchemaForCountry: vi.fn(),
   validateRequest: async () => ({ name: "Sintético", phone_number: "+5511999999999" }),
 }));
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: m.handler }));

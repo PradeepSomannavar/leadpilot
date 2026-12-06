@@ -15,7 +15,7 @@ import {
   knownTags,
   tagSuggestions,
 } from "@/lib/contacts/etiquetas";
-import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 import { Plus, X } from "@/lib/ui/icons";
 
@@ -79,7 +79,7 @@ export function EtiquetasDoContato({
   const textNew = typed && !existing && !alreadySelected;
   const inLimit = value.length >= MAXIMUM_OF_TAGS;
 
-  const colorOf = (tag: string): string | null => colors[chaveDaEtiqueta(tag)] ?? null;
+  const colorOf = (tag: string): string | null => colors[tagKey(tag)] ?? null;
 
   function targetOfTyped(textLocal: string): string | null {
     if (disabled || inLimit) return null;

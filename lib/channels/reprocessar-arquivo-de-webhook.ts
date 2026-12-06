@@ -2,9 +2,9 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { processarEventoWaha } from "@/lib/waha/desfecho-do-webhook";
-import { conferirContratoWaha, type WahaRoteamento } from "@/lib/waha/envelope";
-import { PREFIXO_TRANSITORIA } from "@/lib/waha/falha-transitoria";
+import { processWahaEvent } from "@/lib/waha/desfecho-do-webhook";
+import { checkWahaContract, type WahaRouting } from "@/lib/waha/envelope";
+import { TRANSIENT_PREFIX } from "@/lib/waha/falha-transitoria";
 
 import { markWebhookArchiveDead } from "./arquivo-de-webhook";
 
@@ -99,7 +99,7 @@ export async function replayWebhookArchive(
     .select("id, organization_id, channel_session_id, payload_parsed, attempts, error_message")
     .eq("provider", "waha")
     .eq("status", "error")
-    .like("error_message", `${PREFIXO_TRANSITORIA}%`)
+    .like("error_message", `${TRANSIENT_PREFIX}%`)
     .lt("received_at", cutoff)
     .order("received_at", { ascending: true })
     .limit(BATCH);
@@ -113,7 +113,7 @@ export async function replayWebhookArchive(
     if (failuresConsecutive >= FAILURES_CONSECUTIVE_TO_STOP) break;
 
     const contract = rowLocal2.payload_parsed
-      ? conferirContratoWaha(rowLocal2.payload_parsed as WahaRoteamento)
+      ? checkWahaContract(rowLocal2.payload_parsed as WahaRouting)
       : null;
     if (!contract || !contract.ok) {
       await giveUp(admin, rowLocal2, r, {
@@ -150,7 +150,7 @@ export async function replayWebhookArchive(
       continue;
     }
 
-    const outcomeLocal = await processarEventoWaha(admin, session, contract.envelope, requestId, rowLocal2.id);
+    const outcomeLocal = await processWahaEvent(admin, session, contract.envelope, requestId, rowLocal2.id);
     if (outcomeLocal === "tentar_de_novo") {
       failuresConsecutive += 1;
       const attemptsLocal2 = rowLocal2.attempts + 1;

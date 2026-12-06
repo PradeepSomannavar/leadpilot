@@ -4,7 +4,7 @@ import type { Actor } from "@/lib/api/handlers/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { logger } from "@/lib/logger";
-import { telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
+import { isPhoneForEmptyRecordEnabled } from "@/lib/schemas/settings";
 
 
 export async function readPhoneFromEmptyRecord(
@@ -25,7 +25,7 @@ export async function readPhoneFromEmptyRecord(
     return false;
   }
   if (!data) return false;
-  return telefoneDeFichaVaziaLigado((data as { settings?: unknown }).settings);
+  return isPhoneForEmptyRecordEnabled((data as { settings?: unknown }).settings);
 }
 
 const MODULE = "crm.contatos";

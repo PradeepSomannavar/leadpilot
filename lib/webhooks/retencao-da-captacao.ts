@@ -7,19 +7,19 @@ import {
   MIN_LEAD_CAPTURE_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
-export const LOTE_PADRAO_DA_CAPTACAO = 500;
+export const DEFAULT_LEAD_CAPTURE_BATCH_SIZE = 500;
 
-export interface ResultadoDaPodaDeCaptacao {
+export interface LeadCapturePruneResult {
   apagadas: number;
   temMais: boolean;
   diasAplicados: number;
 }
 
-export async function podarHistoricoDeCaptacao(
+export async function pruneLeadCaptureHistory(
   admin: SupabaseClient,
   options: { diasBrutos: string | undefined; lote?: number },
-): Promise<ResultadoDaPodaDeCaptacao> {
-  const batch = options.lote ?? LOTE_PADRAO_DA_CAPTACAO;
+): Promise<LeadCapturePruneResult> {
+  const batch = options.lote ?? DEFAULT_LEAD_CAPTURE_BATCH_SIZE;
   const policy = parseRetention(options.diasBrutos, {
     chave: "LEAD_CAPTURE_RETENTION_DAYS",
     padrao: DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,

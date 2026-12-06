@@ -5,7 +5,7 @@ import { renderTemplate } from "@/lib/automation/template";
 import { render } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { sourceValue } from "@/lib/channels/meta/variaveis-do-fluxo";
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 const CONTACT = {
   id: "c1",
@@ -95,23 +95,23 @@ describe("the same sentence, the same contact, the four screens", () => {
 
 describe("the unique resolver: what each source does with what has no value", () => {
   it("`quandoVazio: vazio` returns empty string (automation)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "automacao", quandoVazio: "vazio" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "automacao", quandoVazio: "vazio" });
     expect(r).toEqual({ texto: "Olá, !", vazias: ["nome"], desconhecidas: [], pular: false });
   });
 
   it("`quandoVazio: literal` holds the token (Inbox)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "inbox", quandoVazio: "literal" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "inbox", quandoVazio: "literal" });
     expect(r.texto).toBe("Olá, {{nome}}!");
     expect(r.vazias).toEqual(["nome"]);
   });
 
   it("`quandoVazio: remover` removes the marking and the neighboring space (follow-up)", () => {
-    const r = resolverVariaveis("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
+    const r = resolveVariables("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
     expect(r.texto).toBe("Oi!");
   });
 
   it("`quandoVazio: pular` keeps the token and tags the person (campaign)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "campanha", quandoVazio: "pular" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "campanha", quandoVazio: "pular" });
     expect(r).toEqual({ texto: "Olá, {{nome}}!", vazias: ["nome"], desconhecidas: [], pular: true });
   });
 });

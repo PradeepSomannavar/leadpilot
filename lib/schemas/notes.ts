@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const anexoDeNotaSchema = z.object({
+export const noteAttachmentSchema = z.object({
   storage_path: z.string().min(1).max(512),
   media_mime: z.string().min(1).max(255),
   media_size_bytes: z.number().int().nonnegative(),
@@ -9,7 +9,7 @@ export const anexoDeNotaSchema = z.object({
 export const createNoteSchema = z
   .object({
     body: z.string().trim().max(4096),
-    anexo: anexoDeNotaSchema.optional(),
+    anexo: noteAttachmentSchema.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.anexo) return;

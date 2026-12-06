@@ -1,7 +1,7 @@
 /** O transporte de conversões da plataforma de anúncios da Meta. */
 import { createHash } from "node:crypto";
 
-import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 import { logger } from "@/lib/logger";
 
 import { adsGraphBase } from "./graph-base";
@@ -16,7 +16,7 @@ import type {
  * Fixada no código, e não em env nova (item 9 do DoD pede env em dois lugares e
  * este eixo não deve herdar a variável do canal de mensagem — são credenciais e …
  */
-const VERSION_OF_API = VERSAO_PADRAO_DA_GRAPH;
+const VERSION_OF_API = DEFAULT_GRAPH_VERSION;
 
 /** O teto da plataforma. Evento mais velho que isto é recusado. */
 const AGE_MAXIMUM_MS = 7 * 24 * 60 * 60 * 1000;

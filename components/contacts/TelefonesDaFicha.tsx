@@ -22,12 +22,12 @@ import { ApiError } from "@/lib/api/types";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import type {
   Contact,
-  TelefoneExtra,
-  TipoDeTelefone,
-  WhatsappDoTelefone,
+  ExtraPhone,
+  PhoneType,
+  PhoneWhatsApp,
 } from "@/lib/types/contacts";
 
-export type TelefoneExtraDaFicha = TelefoneExtra & { id: string };
+export type TelefoneExtraDaFicha = ExtraPhone & { id: string };
 
 export function textoDoTipoDoTelefone(
   typeLocal: string | null | undefined,
@@ -67,8 +67,8 @@ type Editing = { modo: "adicionar" } | { modo: "principal" } | { modo: "extra"; 
 
 interface Draft {
   numero: string;
-  tipo: TipoDeTelefone;
-  whatsapp: WhatsappDoTelefone;
+  tipo: PhoneType;
+  whatsapp: PhoneWhatsApp;
   rotulo: string;
 }
 
@@ -80,12 +80,12 @@ function SelectorOfType({
   onChange,
 }: {
   id: string;
-  valor: TipoDeTelefone;
-  onChange: (v: TipoDeTelefone) => void;
+  valor: PhoneType;
+  onChange: (v: PhoneType) => void;
 }) {
   const t = useT();
   return (
-    <Select value={valueLocal} onValueChange={(v) => onChange(v as TipoDeTelefone)}>
+    <Select value={valueLocal} onValueChange={(v) => onChange(v as PhoneType)}>
       <SelectTrigger id={id} aria-label={t("Type")} className="w-full sm:w-36">
         <SelectValue />
       </SelectTrigger>
@@ -104,12 +104,12 @@ function SelectorOfWhatsapp({
   onChange,
 }: {
   id: string;
-  valor: WhatsappDoTelefone;
-  onChange: (v: WhatsappDoTelefone) => void;
+  valor: PhoneWhatsApp;
+  onChange: (v: PhoneWhatsApp) => void;
 }) {
   const t = useT();
   return (
-    <Select value={valueLocal2} onValueChange={(v) => onChange(v as WhatsappDoTelefone)}>
+    <Select value={valueLocal2} onValueChange={(v) => onChange(v as PhoneWhatsApp)}>
       <SelectTrigger id={id} aria-label={t("WhatsApp")} className="w-full sm:w-52">
         <SelectValue />
       </SelectTrigger>
@@ -167,8 +167,8 @@ export function TelefonesDaFicha({
     setError(null);
     setDraft({
       numero: "",
-      tipo: (contact.phone_type ?? "celular") as TipoDeTelefone,
-      whatsapp: (contact.phone_whatsapp ?? "nao_sei") as WhatsappDoTelefone,
+      tipo: (contact.phone_type ?? "celular") as PhoneType,
+      whatsapp: (contact.phone_whatsapp ?? "nao_sei") as PhoneWhatsApp,
       rotulo: "",
     });
     setEditing({ modo: "principal" });

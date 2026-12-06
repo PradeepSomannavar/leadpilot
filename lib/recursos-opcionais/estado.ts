@@ -11,8 +11,8 @@ import { isVapidReady } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";
 import { isGoogleAdsConfigured } from "@/lib/plataformas-de-anuncio/google/config";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
-import { resolveServidorDeVideo } from "@/lib/video/jitsi";
+import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
+import { resolveVideoServer } from "@/lib/video/jitsi";
 
 import type { StateSources } from "./catalogo";
 
@@ -38,7 +38,7 @@ export async function detectServer(): Promise<Record<string, boolean | null>> {
     }),
     detect("graph_parceiro", () => graphPartnerChannelEnabled()),
     detect("voz_whatsapp", () => getWacallsClient() !== null),
-    detect("videochamada_jitsi", () => resolveServidorDeVideo(env.JITSI_SERVER_URL) !== null),
+    detect("videochamada_jitsi", () => resolveVideoServer(env.JITSI_SERVER_URL) !== null),
     detect("nuvemshop", nuvemshopConfigurada),
     detect("google_ads", () => isGoogleAdsConfigured()),
     detect("web_push", isVapidReady),
@@ -64,7 +64,7 @@ export async function companySources(db: SupabaseClient, organizationId: string)
         return null;
       }
     })(),
-    telefoniaEmUso(db, organizationId),
+    isTelephonyInUse(db, organizationId),
   ]);
   return { modulos: modules, settings, telefonia: telephony, servidor: {} };
 }

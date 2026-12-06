@@ -92,7 +92,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
         order: { organizationId: string; atribuirA: unknown; contactId: string | null; origem: string },
       ) => ({ ok: true as const, tarefa_id: "tarefa-1", assigned_to: "u-a" }),
     );
-    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna: createTaskInternal }));
+    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
 
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
@@ -127,7 +127,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
 describe("#2591 — slice 2: owner who left the team does not receive notice (rule 5)", () => {
   it("with the owner revoked, the handler does not create a task", async () => {
     const createTaskInternal = vi.fn(async () => ({ ok: true as const, tarefa_id: "t", assigned_to: "u-a" }));
-    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna: createTaskInternal }));
+    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
       conversations: [{ id: "conv-1", organization_id: "org-1", assigned_to_user_id: "u-b" }],

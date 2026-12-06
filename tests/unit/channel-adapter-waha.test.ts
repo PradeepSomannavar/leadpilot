@@ -3,8 +3,8 @@ import { getAdapter } from '@/lib/channels';
 import { REJECTED_CREDENTIAL_DETAIL } from '@/lib/channels/health';
 import { wahaErrorHttpStatus } from '@/lib/channels/adapters/waha';
 import {
-  limparMemoCheckExists,
-  TTL_DO_MEMO_CHECK_EXISTS_MS,
+  clearCheckExistsCache,
+  CHECK_EXISTS_CACHE_TTL_MS,
 } from '@/lib/waha/resolve-contact-whatsapp-id';
 
 
@@ -39,7 +39,7 @@ function sendTextBody(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 afterEach(() => {
-  limparMemoCheckExists();
+  clearCheckExistsCache();
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -243,7 +243,7 @@ describe('adapter WAHA', () => {
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } });
 
       await send('5532984793302@c.us');
-      vi.setSystemTime(Date.now() + TTL_DO_MEMO_CHECK_EXISTS_MS - 1);
+      vi.setSystemTime(Date.now() + CHECK_EXISTS_CACHE_TTL_MS - 1);
       await send('5532984793302@c.us');
       expect(checks(fetchMock)).toBe(1);
 

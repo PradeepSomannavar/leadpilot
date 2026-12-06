@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowsClockwise, Copy, DotsThree, Warning } from "@/lib/ui/icons";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { StatusConvite } from "@/lib/team/convite-status";
+import type { InvitationStatus } from "@/lib/team/convite-status";
 import { roleLabel } from "@/lib/auth/types";
 
 interface Props {
@@ -42,7 +42,7 @@ interface Props {
   canManage: boolean;
 }
 
-const BADGE_VARIANT: Record<StatusConvite, "default" | "outline" | "secondary" | "destructive"> = {
+const BADGE_VARIANT: Record<InvitationStatus, "default" | "outline" | "secondary" | "destructive"> = {
   aceito: "default",
   pendente: "outline",
   expirado: "secondary",
@@ -58,7 +58,7 @@ export function TeamInvitesClient({ canManage }: Props) {
 
   const [revokeDialog, setRevokeDialog] = useState<TeamInvite | null>(null);
 
-  const STATUS_LABEL: Record<StatusConvite, string> = {
+  const STATUS_LABEL: Record<InvitationStatus, string> = {
     aceito: t("Accepted"),
     pendente: t("Pending"),
     expirado: t("Expired"),

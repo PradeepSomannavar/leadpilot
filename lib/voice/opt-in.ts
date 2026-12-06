@@ -1,25 +1,25 @@
 
-export type EscolhaDeVoz = boolean | null;
+export type VoiceSelection = boolean | null;
 
-export function chamadaDeVozLigada(
-  choiceOfOrg: EscolhaDeVoz,
+export function isVoiceCallingEnabled(
+  choiceOfOrg: VoiceSelection,
   installationOffers: boolean,
 ): boolean {
   return installationOffers && (choiceOfOrg ?? false);
 }
 
-export type EstadoDaVoz = {
+export type VoiceState = {
   ligada: boolean;
   instalacaoOferece: boolean;
-  escolhaDaOrg: EscolhaDeVoz;
+  escolhaDaOrg: VoiceSelection;
   motivo: "ligada" | "instalacao_nao_oferece" | "organizacao_nao_ligou";
 };
 
-export function estadoDaVoz(
-  choiceOfOrgLocal: EscolhaDeVoz,
+export function voiceState(
+  choiceOfOrgLocal: VoiceSelection,
   installationOffersLocal: boolean,
-): EstadoDaVoz {
-  const enabled = chamadaDeVozLigada(choiceOfOrgLocal, installationOffersLocal);
+): VoiceState {
+  const enabled = isVoiceCallingEnabled(choiceOfOrgLocal, installationOffersLocal);
   const reason = enabled
     ? "ligada"
     : !installationOffersLocal
@@ -28,6 +28,6 @@ export function estadoDaVoz(
   return { ligada: enabled, instalacaoOferece: installationOffersLocal, escolhaDaOrg: choiceOfOrgLocal, motivo: reason };
 }
 
-export function instalacaoOfereceVoz(baseUrl: string | undefined | null): boolean {
+export function doesInstallationOfferVoice(baseUrl: string | undefined | null): boolean {
   return (baseUrl ?? "").trim() !== "";
 }

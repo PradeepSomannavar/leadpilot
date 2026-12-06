@@ -11,12 +11,12 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import type { Sector } from "@/hooks/team/useSectors";
 import { COR_DA_PRIORIDADE, ESTILO_DA_URGENCIA } from "./estilo-da-prioridade";
 import {
-  agrupaPorPrazo,
-  calcularUrgenciaDoPrazo,
-  estaEncerrada,
-  type FaixaDePrazo,
-  type PrioridadeDaTarefa,
-  type Tarefa,
+  groupByDueDate,
+  calculateDueDateUrgency,
+  isClosed,
+  type DueDateBucket,
+  type TaskPriority,
+  type Task,
 } from "@/lib/tarefas/tipos";
 import { Check, Kanban, PencilSimple, Trash, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -24,11 +24,11 @@ import { cn } from "@/lib/utils";
 const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
 
 interface Props {
-  tarefas: Tarefa[];
+  tarefas: Task[];
   podeEditar: boolean;
-  aoAlternarConcluida: (tarefa: Tarefa) => Promise<unknown>;
-  aoEditar: (tarefa: Tarefa) => void;
-  aoApagar: (tarefa: Tarefa) => Promise<unknown>;
+  aoAlternarConcluida: (tarefa: Task) => Promise<unknown>;
+  aoEditar: (tarefa: Task) => void;
+  aoApagar: (tarefa: Task) => Promise<unknown>;
   /**
    * Mostrar de qual negócio é cada tarefa, com o atalho para ele. A tela de
    * Tarefas mostra;
@@ -51,11 +51,11 @@ function Linha({
   nomeDoResponsavel,
   setor,
 }: {
-  tarefa: Tarefa;
+  tarefa: Task;
   podeEditar: boolean;
-  aoAlternarConcluida: (t: Tarefa) => Promise<unknown>;
-  aoEditar: (t: Tarefa) => void;
-  aoApagar: (t: Tarefa) => Promise<unknown>;
+  aoAlternarConcluida: (t: Task) => Promise<unknown>;
+  aoEditar: (t: Task) => void;
+  aoApagar: (t: Task) => Promise<unknown>;
   mostrarNegocio: boolean;
   /** Já resolvido por quem monta a lista; `null` = sem responsável conhecido. */
   nomeDoResponsavel: string | null;
@@ -66,11 +66,11 @@ function Linha({
   const [ocupada, setOcupada] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
 
-  const encerrada = estaEncerrada(tarefa);
-  const urgencia = calcularUrgenciaDoPrazo(tarefa);
+  const encerrada = isClosed(tarefa);
+  const urgencia = calculateDueDateUrgency(tarefa);
   const estiloUrgencia = ESTILO_DA_URGENCIA[urgencia];
 
-  const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
+  const rotuloDaPrioridade: Record<TaskPriority, string> = {
     low: t("Low"),
     medium: t("Medium"),
     high: t("High"),
@@ -240,20 +240,20 @@ export function ListaDeTarefas({
 }: Props) {
   const t = useT();
   const usuario = useUser();
-  const grupos = agrupaPorPrazo(tarefas);
+  const grupos = groupByDueDate(tarefas);
   // Os nomes vêm da lista de responsáveis, que é `agent`+ na rota: para quem só
   // lê, a consulta nem sai e a linha fica sem o nome — nunca com um id cru.
   const membros = useAssignableMembers(podeEditar);
   const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
 
 
-  function nomeDoResponsavel(tarefa: Tarefa): string | null {
+  function nomeDoResponsavel(tarefa: Task): string | null {
     if (!tarefa.assigned_to) return null;
     if (tarefa.assigned_to === usuario.id) return t("Me");
     return nomes.get(tarefa.assigned_to) ?? null;
   }
 
-  const rotuloDaFaixa: Record<FaixaDePrazo, string> = {
+  const rotuloDaFaixa: Record<DueDateBucket, string> = {
     atrasada: t("Overdue"),
     hoje: t("Today"),
     esta_semana: t("This week"),

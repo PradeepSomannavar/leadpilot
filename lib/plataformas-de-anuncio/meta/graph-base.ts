@@ -1,7 +1,7 @@
 /** O HOST DA GRAPH DO EIXO DE ANÚNCIO — um lugar só, dentro da SUA fronteira. */
 import { isIPv4, isIPv6 } from "node:net";
 
-import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 
 /** O host real da Meta para o eixo de anúncio. */
 export const DEFAULT_ADS_GRAPH_HOST = "https://graph.facebook.com";
@@ -11,7 +11,7 @@ const KEY = "META_ADS_GRAPH_BASE_URL";
 
 /** A base com a versão — `https://graph.facebook.com/v22.0`. */
 export function adsGraphBase(): string {
-  return `${adsGraphHost()}/${VERSAO_PADRAO_DA_GRAPH}`;
+  return `${adsGraphHost()}/${DEFAULT_GRAPH_VERSION}`;
 }
 
 /** Só o host, para quem monta a URL com `new URL` e não quer caminho dentro. */

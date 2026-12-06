@@ -9,7 +9,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { tenantSchema } from "@/lib/schemas/settings";
-import { gravarDadosCadastrais } from "@/lib/tenants/dados-cadastrais";
+import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -219,7 +219,7 @@ export async function PATCH(
   if (orgError) return fail("internal_error", orgError.message, 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
-  const savedData = await gravarDadosCadastrais(admin, id, parsed.data);
+  const savedData = await saveRegistrationData(admin, id, parsed.data);
   if (!savedData.ok) {
     if (savedData.erro === "cnpj_em_uso") {
       return fail("state_conflict", "This company registration number already belongs to another organization.", 409, { requestId });

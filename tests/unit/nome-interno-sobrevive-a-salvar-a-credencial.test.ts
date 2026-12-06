@@ -22,8 +22,8 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => null),
 }));
 vi.mock("@/lib/webhooks/url-publica", () => ({
-  basePublicaDaInstalacao: () => "https://crm.test",
-  basePublicaDoWebhookMeta: () => "https://crm.test",
+  installationPublicBase: () => "https://crm.test",
+  metaWebhookPublicBase: () => "https://crm.test",
 }));
 vi.mock("@/lib/channels/meta/validate-credentials", () => ({
   validateMetaCredentials: h.validarOficial,

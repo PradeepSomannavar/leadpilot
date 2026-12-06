@@ -30,7 +30,7 @@ vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
   }),
 }));
 vi.mock("@/lib/wacalls/client", () => ({ getWacallsClient: () => null }));
-vi.mock("@/lib/voice/desparear", () => ({ desligarSessaoDeVozNoTransporte: vi.fn(async () => undefined) }));
+vi.mock("@/lib/voice/desparear", () => ({ disconnectVoiceSessionOnTransport: vi.fn(async () => undefined) }));
 vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
@@ -48,7 +48,7 @@ vi.mock("@/lib/cobranca/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 import { logger } from "@/lib/logger";
 
-import { excluirOrganizacao } from "./exclusao";
+import { deleteOrganization } from "./exclusao";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
 const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";
@@ -188,7 +188,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     expect(m.linha!.assinaturas_vivas).toBe(0);
     h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 1 }));
 
-    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
+    await expect(deleteOrganization(admin() as never, entry)).rejects.toMatchObject({
       codigo: "exclusao_com_assinatura_viva",
     });
 
@@ -206,7 +206,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     m.linha = { ...STORED, assinaturas_vivas: 1, cancela_no_fim: false };
     h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 0, existe: false, cancelada: true, statusBruto: "canceled" }));
 
-    const r = await excluirOrganizacao(admin() as never, entry);
+    const r = await deleteOrganization(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
     expect(h.viuNaTrava).toMatchObject({ assinaturas_vivas: 0 });
@@ -223,7 +223,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     m.linha = { ...STORED, assinaturas_vivas: liveItems, cancela_no_fim: false };
     h.ler.mockRejectedValue(new ProviderError(503, "stripe_5xx", true));
 
-    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
+    await expect(deleteOrganization(admin() as never, entry)).rejects.toMatchObject({
       codigo: "provedor_indisponivel",
     });
 
@@ -238,7 +238,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
   it("Without billing rows, skips provider calls and preserves deletion order", async () => {
     m.linha = null;
 
-    const r = await excluirOrganizacao(admin() as never, entry);
+    const r = await deleteOrganization(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
     expect(h.ler).not.toHaveBeenCalled();

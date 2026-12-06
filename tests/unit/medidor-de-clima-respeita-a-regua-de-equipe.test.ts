@@ -202,7 +202,7 @@ describe("weather meter × team ruler (#3534)", () => {
 
     const gate = withoutComments(source("lib", "ai", "elegibilidade", "gate.ts"));
     expect(gate).toMatch(
-      /contatoInterno:\s*isInternalContact\(raw\.contactTags,\s*tagsInternasDaOrg\(raw\.orgSettings\)\)/,
+      /contatoInterno:\s*isInternalContact\(raw\.contactTags,\s*organizationInternalTags\(raw\.orgSettings\)\)/,
     );
     expect(gate).toMatch(/if \(e\.contatoInterno\)/);
     expect(gate).toMatch(/motivo:\s*"contato_interno"/);

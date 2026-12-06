@@ -31,7 +31,7 @@ function callsStores(relativo: string): boolean {
     if (
       ts.isCallExpression(inValue) &&
       ts.isIdentifier(inValue.expression) &&
-      inValue.expression.text === "exigirVozLigada"
+      inValue.expression.text === "requireVoiceEnabled"
     ) {
       found = true;
     }
@@ -75,7 +75,7 @@ describe("voice call consent is required where the exposure arises", () => {
 
   it("the guard never becomes an orphan again — someone in `app/` calls her", () => {
     const callers = arquivosDeCodigo(["app"]).filter((a) =>
-      readFileSync(a, "utf8").includes("exigirVozLigada("),
+      readFileSync(a, "utf8").includes("requireVoiceEnabled("),
     );
     expect(
       callers.map(caminhoRelativo).sort(),

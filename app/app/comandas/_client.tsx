@@ -7,7 +7,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
 import { AtendimentosSemComanda, type Pendente } from "./_pendentes";
 
@@ -323,7 +323,7 @@ function ItemForm({
 
   // The price is entered in the tab's currency and converted HERE. `parseReaisToCents`
   // reads the separator according to that currency (#3367) and returns null for anything that is not …
-  const cents = parseReaisToCents(price, currency);
+  const cents = parseCurrencyToCents(price, currency);
   const canAdd = description.trim().length > 0 && cents !== null && !pending;
 
   return (

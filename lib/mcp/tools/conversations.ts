@@ -19,8 +19,8 @@ import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/rasc
 import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
-import { nomesDeQuemEnviouCom } from "@/lib/users/nome-de-quem-enviou";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { senderNamesWith } from "@/lib/users/nome-de-quem-enviou";
 import type { McpToolDefinition } from "../types";
 
 /**
@@ -127,7 +127,7 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
     // organização — com `last_message_preview` junto, que é texto do lado de
     // lá indo para o WhatsApp do cliente A, encaminhável, sem volta.
     // Nomes (dedupe) e posições de fila (1 query cada) — sem N+1 na listagem.
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       conversations.map((c) => c.assigned_to_user_id),
@@ -220,7 +220,7 @@ export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
           "this conversation is with another person — the conversation of a customer who isn't this conversation's isn't yours to read; carry on the conversation with whoever is talking.",
       };
     }
-    const names = await nomesDosAtendentesCom(ctx.supabase, ctx.organizationId, [conv.assigned_to_user_id]);
+    const names = await agentNamesWith(ctx.supabase, ctx.organizationId, [conv.assigned_to_user_id]);
     const queue_position = isInQueue(conv)
       ? ((await getQueuePositions(ctx.supabase, ctx.organizationId)).get(conv.id) ?? null)
       : null;
@@ -427,7 +427,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // o `sent_by_user_id` continua sendo a verdade. Nada aqui amplia o conjunto
     // de conversas que o chamador já podia ler — é projeção sobre a página que
     // veio do handler, depois da RLS/escopo dele.
-    const authors = await nomesDeQuemEnviouCom(ctx.supabase, ctx.organizationId, result.messages);
+    const authors = await senderNamesWith(ctx.supabase, ctx.organizationId, result.messages);
     return {
       messages: result.messages.map((m) => ({
         id: m.id,

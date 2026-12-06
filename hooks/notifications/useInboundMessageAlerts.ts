@@ -11,7 +11,7 @@ import { deliverNotice } from "@/lib/notifications/deliver";
 import { shouldNotifyInbound } from "@/lib/notifications/policy";
 import { messageNoticeBody } from "@/lib/notifications/push_payload";
 import { syncPushSubscription } from "@/lib/notifications/push_client";
-import { conteudoNaTelaBloqueadaWriteSchema, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContentWriteSchema, type LockScreenContent } from "@/lib/schemas/settings";
 
 function tabFocused(): boolean {
   if (typeof document === "undefined") return false;
@@ -85,7 +85,7 @@ async function contactIdFromRow(
 
 async function noticeDecision(
   conversationId: string | null,
-): Promise<{ avisar: boolean; conteudo: ConteudoNaTelaBloqueada; canal: string }> {
+): Promise<{ avisar: boolean; conteudo: LockScreenContent; canal: string }> {
   const withoutResponse = { avisar: true, conteudo: "oculto" as const, canal: "unknown" };
   if (!conversationId) return withoutResponse;
   try {
@@ -96,7 +96,7 @@ async function noticeDecision(
     const json = (await r.json()) as {
       data?: { avisar?: unknown; conteudo?: unknown; canal?: unknown } | null;
     };
-    const content = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
+    const content = lockScreenContentWriteSchema.safeParse(json.data?.conteudo);
     return {
       avisar: json.data?.avisar !== false,
       conteudo: content.success ? content.data : "oculto",

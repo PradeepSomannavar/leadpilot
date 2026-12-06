@@ -1,6 +1,6 @@
 
 import { instantFor, type WallTime } from "@/lib/agenda/fuso";
-import { fusoValido } from "@/lib/tempo/fusos";
+import { validTimeZone } from "@/lib/tempo/fusos";
 
 const ONLY_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -23,7 +23,7 @@ export function firstInstantOfDay(dateYmd: string, timezone: string): Date | nul
     return null;
   }
 
-  if (!fusoValido(timezone)) return null;
+  if (!validTimeZone(timezone)) return null;
 
   return instantFor({ ano: year, mes: month, dia: day, hora: 0, minuto: 0, segundo: 0 }, timezone);
 }
@@ -46,7 +46,7 @@ export function wallTimeInstant(wallTime: WallTime, timezone: string): Date | nu
   ) {
     return null;
   }
-  if (!fusoValido(timezone)) return null;
+  if (!validTimeZone(timezone)) return null;
 
   return instantFor({ ano: year, mes: month, dia: day, hora: time, minuto: minute, segundo: second }, timezone);
 }

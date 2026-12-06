@@ -8,7 +8,7 @@ import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { evaluateConditions } from "@/lib/automation/conditions";
 import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
@@ -353,7 +353,7 @@ describe("on — the transition", () => {
     );
     expect(rows, "exatamente um evento por virada").toHaveLength(1);
     const event = rows[0]!;
-    expect(event.entity_kind).toBe(ENTIDADE_ESPERADA_POR_GATILHO["contact.tag_added"]);
+    expect(event.entity_kind).toBe(EXPECTED_ENTITY_BY_TRIGGER["contact.tag_added"]);
     expect(event.payload.added_tags).toEqual([CUSTOMER_TAG]);
     expect(event.payload.tags).toContain(CUSTOMER_TAG);
 

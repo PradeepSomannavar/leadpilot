@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { preferenciaPadraoDeLembrete } from "@/lib/tarefas/preferencia-de-lembrete";
+import { defaultReminderPreference } from "@/lib/tarefas/preferencia-de-lembrete";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import {
   avisoDaCentral,
@@ -17,8 +17,8 @@ import {
 const NOW = new Date("2026-10-13T12:00:00.000Z");
 const MIN = 60_000;
 
-function pref(override: Partial<ReturnType<typeof preferenciaPadraoDeLembrete>> = {}) {
-  return { ...preferenciaPadraoDeLembrete(), ...override };
+function pref(override: Partial<ReturnType<typeof defaultReminderPreference>> = {}) {
+  return { ...defaultReminderPreference(), ...override };
 }
 
 function task(override: Partial<TarefaLida> = {}): TarefaLida {
@@ -203,7 +203,7 @@ describe("the route writes into the TASK'S ORGANIZATION, and with the pair the l
   });
 
   it("tapping the push opens the assignee's tasks", () => {
-    expect(source).toContain("href: HREF_MINHAS_TAREFAS");
+    expect(source).toContain("href: MY_TASKS_HREF");
   });
 
   it("audit only when there was an effect", () => {
@@ -244,7 +244,7 @@ describe("the WhatsApp door is decided BEFORE any query", () => {
   });
 
   it("the decision goes through `decidirWhatsappDoLembrete` — the rule lives in the pure module", () => {
-    expect(source).toContain("decidirWhatsappDoLembrete(");
+    expect(source).toContain("decideReminderWhatsApp(");
   });
 
   it("the WhatsApp skip is recorded, never silent", () => {

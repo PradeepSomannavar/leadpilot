@@ -1,5 +1,5 @@
 import type { MappedLead } from "@/lib/webhooks/inbound";
-import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
+import { isAdKey, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -124,7 +124,7 @@ function keysOfAd(
   const metadata: Record<string, string> = {};
   for (const source of sources) {
     for (const [key, raw] of Object.entries(source)) {
-      if (!ehChaveDeAnuncio(key)) continue;
+      if (!isAdKey(key)) continue;
       const value =
         str(raw) ?? (typeof raw === "number" ? String(raw) : null);
       if (value !== null) metadata[key.trim().toLowerCase()] = value;

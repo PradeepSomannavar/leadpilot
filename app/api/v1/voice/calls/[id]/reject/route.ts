@@ -8,7 +8,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 import { resolveVoiceCall } from "@/lib/wacalls/calls";
-import { recusarChamadaSip } from "@/lib/voip/recusar-chamada-sip";
+import { declineSipCall } from "@/lib/voip/recusar-chamada-sip";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function POST(
   if ((row as { provider: string }).provider === "sip") {
     let result;
     try {
-      result = await recusarChamadaSip(supabase, activeOrg.orgId, id, new Date());
+      result = await declineSipCall(supabase, activeOrg.orgId, id, new Date());
     } catch (err) {
       return fail("internal_error", err instanceof Error ? err.message : "recusa_falhou", 500, { requestId });
     }

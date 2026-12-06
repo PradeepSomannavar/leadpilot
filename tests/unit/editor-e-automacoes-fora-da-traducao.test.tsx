@@ -17,7 +17,7 @@ import { ActionConfigForm, defaultActionConfig } from "@/app/app/webhooks/_compo
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { SeletorDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
-import { RESOLVEDORES } from "@/lib/variaveis/catalogo";
+import { RESOLVERS } from "@/lib/variaveis/catalogo";
 
 afterEach(cleanup);
 
@@ -119,7 +119,7 @@ describe("the actions of an automation", () => {
 
   it("no insertable item from the selector has `*`, in any source: the token would come out literal", async () => {
     const user = userEvent.setup();
-    for (const source of RESOLVEDORES) {
+    for (const source of RESOLVERS) {
       render(inIdioma("en", <SeletorDeVariavel fonte={source} onInserir={() => {}} />));
       await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
       const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });

@@ -4,7 +4,7 @@ vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: mocks.configured }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { info: mocks.info, warn: mocks.warn } }));
 import { calendarOwnerLabels } from "./rotulos-dos-responsaveis";
-import { sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
 beforeEach(() => {
   vi.resetAllMocks(); mocks.configured.mockReturnValue(true);
   mocks.admin.mockReturnValue({ auth: { admin: { getUserById: mocks.get } } });
@@ -24,12 +24,12 @@ describe("leitura mínima dos IDs previamente autorizados", () => {
   it("sem service role conserva cada ID com estado explícito", async () => {
     mocks.configured.mockReturnValue(false);
     const r = await calendarOwnerLabels(["a", "b"]);
-    expect(r.get("a")?.display_label).toBe(`Identity unavailable · ${sufixoDoMembro("a")}`);
-    expect(r.get("b")?.display_label).toBe(`Identity unavailable · ${sufixoDoMembro("b")}`); expect(mocks.get).not.toHaveBeenCalled();
+    expect(r.get("a")?.display_label).toBe(`Identity unavailable · ${memberSuffix("a")}`);
+    expect(r.get("b")?.display_label).toBe(`Identity unavailable · ${memberSuffix("b")}`); expect(mocks.get).not.toHaveBeenCalled();
   });
   it("falha ao inicializar admin não derruba a página", async () => {
     mocks.admin.mockImplementation(() => { throw Error("private@example.test"); });
-    expect((await calendarOwnerLabels(["a"])).get("a")?.display_label).toBe(`Identity unavailable · ${sufixoDoMembro("a")}`);
+    expect((await calendarOwnerLabels(["a"])).get("a")?.display_label).toBe(`Identity unavailable · ${memberSuffix("a")}`);
     expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain("private@example.test");
   });
   it.each(["error", "throw", "missing", "wrong-id"])("falha %s não vira identidade vazia nem atribui outro usuário", async (kind) => {
@@ -39,7 +39,7 @@ describe("leitura mínima dos IDs previamente autorizados", () => {
       return { data: { user: kind === "missing" ? null : { id: kind === "wrong-id" ? "foreign" : id, email: "secret@example.test" } }, error: kind === "error" ? { message: "secret@example.test" } : null };
     });
     const r = await calendarOwnerLabels(["a", "b"]);
-    expect(r.get("a")).toEqual({ full_name: null, display_label: `Identity unavailable · ${sufixoDoMembro("a")}` });
+    expect(r.get("a")).toEqual({ full_name: null, display_label: `Identity unavailable · ${memberSuffix("a")}` });
     expect(r.get("b")).toEqual({ full_name: "Bruno", display_label: "Bruno" });
     expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain("secret@example.test");
   });

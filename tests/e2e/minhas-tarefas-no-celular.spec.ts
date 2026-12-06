@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Locator, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { HREF_MINHAS_TAREFAS } from "../../lib/tarefas/tipos";
+import { MY_TASKS_HREF } from "../../lib/tarefas/tipos";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -101,7 +101,7 @@ test.describe("My tasks on my phone — what the reminder opens", () => {
     page,
   }) => {
     await login(page, creds.users.agent!.email, creds.password);
-    await page.goto(HREF_MINHAS_TAREFAS);
+    await page.goto(MY_TASKS_HREF);
     const screen = page.getByRole("main");
 
     await expect(screen.getByText(MY, { exact: true })).toBeVisible({ timeout: 30_000 });

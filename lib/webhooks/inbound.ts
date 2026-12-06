@@ -22,7 +22,7 @@ const DEFAULT_FIELD_MAP: Required<FieldMap> = {
   email: ["email", "e-mail", "mail"],
 };
 
-export const CHAVES_DE_PLATAFORMA = new Set([
+export const PLATFORM_KEYS = new Set([
   "__refer",
   "__form_id",
   "__is_ajax",
@@ -36,7 +36,7 @@ export const CHAVES_DE_PLATAFORMA = new Set([
   "_jfb_current_render_states[]",
 ]);
 
-export const CHAVES_DE_ANUNCIO: ReadonlySet<string> = new Set([
+export const AD_KEYS: ReadonlySet<string> = new Set([
   "fbclid",
   "fbc",
   "fbp",
@@ -54,8 +54,8 @@ export interface MappedLead {
   source_metadata: Record<string, string>;
 }
 
-export function ehChaveDeAnuncio(keyLocal: string): boolean {
-  return CHAVES_DE_ANUNCIO.has(keyLocal.trim().toLowerCase());
+export function isAdKey(keyLocal: string): boolean {
+  return AD_KEYS.has(keyLocal.trim().toLowerCase());
 }
 
 export { normalizePhoneBR };
@@ -90,12 +90,12 @@ export function mapInboundPayload(
   const custom_fields: Record<string, string> = {};
   const source_metadata: Record<string, string> = {};
   for (const [key, value] of Object.entries(payload)) {
-    if (consumed.has(key) || CHAVES_DE_PLATAFORMA.has(key)) continue;
+    if (consumed.has(key) || PLATFORM_KEYS.has(key)) continue;
     const str =
       typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : null;
     if (str === null) continue;
     const keyLocal2 = key.toLowerCase();
-    if (keyLocal2.startsWith("utm_") || CHAVES_DE_ANUNCIO.has(keyLocal2)) source_metadata[keyLocal2] = str;
+    if (keyLocal2.startsWith("utm_") || AD_KEYS.has(keyLocal2)) source_metadata[keyLocal2] = str;
     else custom_fields[key] = str;
   }
 
@@ -108,7 +108,7 @@ export function mapInboundPayload(
   };
 }
 
-export function fbcAPartirDoFbclid(fbclid: string, capturedInMs: number): string {
+export function fbcFromFbclid(fbclid: string, capturedInMs: number): string {
   return `fb.1.${capturedInMs}.${fbclid}`;
 }
 
@@ -118,13 +118,13 @@ function keyOfAd(valueLocal: unknown): string | null {
   return null;
 }
 
-export function extrairAtribuicaoDoInbound(
+export function extractInboundAttribution(
   sources: Record<string, unknown>,
 ): AdAttribution | null {
   const keysLocal: Record<string, string> = {};
   for (const [key, value] of Object.entries(sources)) {
     const k = key.trim().toLowerCase();
-    if (!CHAVES_DE_ANUNCIO.has(k)) continue;
+    if (!AD_KEYS.has(k)) continue;
     const v = keyOfAd(value);
     if (v !== null) keysLocal[k] = v;
   }
@@ -149,7 +149,7 @@ export function extrairAtribuicaoDoInbound(
     ...(platform === "meta_ads"
       ? {
           identidadeDoNavegador: {
-            fbc: fbc ?? (fbclid ? fbcAPartirDoFbclid(fbclid, Date.now()) : null),
+            fbc: fbc ?? (fbclid ? fbcFromFbclid(fbclid, Date.now()) : null),
             fbp: keysLocal.fbp ?? null,
           },
         }

@@ -9,7 +9,7 @@ import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { gerarOcorrencias } from "@/lib/tarefas/recorrencia";
+import { generateOccurrences } from "@/lib/tarefas/recorrencia";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // A stopped organization (suspended, redacted, archived) neither spends nor speaks —
     // its series stays stored and goes back to generating when the org returns.
     const stopped = new Set(await inactiveOrgIds(createAdminClient()));
-    const result = await gerarOcorrencias(applicationPort(), new Date(), stopped);
+    const result = await generateOccurrences(applicationPort(), new Date(), stopped);
     if (result.criadas > 0) {
       logger.info("[task-recurrence] ocorrências geradas", {
         ...result,

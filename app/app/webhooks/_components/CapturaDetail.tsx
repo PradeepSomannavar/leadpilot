@@ -14,7 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ArrowSquareOut, Clock, Globe, IdentificationCard } from "@/lib/ui/icons";
-import { MOTIVO_DA_RECUSA_LABEL, type MotivoDaRecusa } from "@/lib/webhooks/captacao";
+import { REJECTION_REASON_LABEL, type RejectionReason } from "@/lib/webhooks/captacao";
 import type { LeadCaptureRow } from "@/hooks/webhooks/useLeadCaptures";
 import { DESFECHO_LABEL } from "./CapturasTab";
 import { useT } from "@/hooks/i18n/useT";
@@ -73,7 +73,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
   const campos = Object.entries(captura.fields ?? {});
   const utms = Object.entries(captura.utm ?? {});
   const motivo = captura.reject_reason
-    ? t(MOTIVO_DA_RECUSA_LABEL[captura.reject_reason as MotivoDaRecusa] ?? captura.reject_reason)
+    ? t(REJECTION_REASON_LABEL[captura.reject_reason as RejectionReason] ?? captura.reject_reason)
     : null;
 
   return (

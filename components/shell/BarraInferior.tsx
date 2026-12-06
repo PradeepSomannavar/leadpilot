@@ -9,11 +9,11 @@ import { GavetaDeNavegacao } from "@/components/shell/MobileSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { sidebarGroups, type NavDestination } from "@/lib/navigation/registry";
-import { usePecaDoRodape, type PecaDoRodape } from "@/lib/ui/rodape-ocupado";
+import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
 import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
 import { cn } from "@/lib/utils";
 
-export const BARRA_INFERIOR: PecaDoRodape = {
+export const BARRA_INFERIOR: FooterElement = {
   dono: "components/shell/BarraInferior.tsx",
   distancia: 0,
   altura: 0,
@@ -35,7 +35,7 @@ export function BarraInferior() {
   const t = useT();
   const pathname = usePathname();
   const { user, activeOrg } = useAuth();
-  const anchor = usePecaDoRodape(BARRA_INFERIOR);
+  const anchor = useFooterElement(BARRA_INFERIOR);
 
   const visibleItems = new Map<string, NavDestination>();
   for (const { items } of sidebarGroups(

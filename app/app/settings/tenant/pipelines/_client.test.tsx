@@ -33,7 +33,7 @@ globalThis.ResizeObserver = class {
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { importCsvOptions } from "@/lib/leads/campos-pesquisaveis";
-import { ROTULOS_DO_TIPO } from "@/lib/schemas/rotulos-do-campo";
+import { TYPE_LABELS } from "@/lib/schemas/rotulos-do-campo";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {
   PipelinesClient,
@@ -130,10 +130,10 @@ describe("field types offered by the pipeline screen", () => {
 describe("field-type labels (#3037)", () => {
   it("the map covers EVERY schema type, and no label is the technical name", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();
-    expect(Object.keys(ROTULOS_DO_TIPO).sort()).toEqual(doSchema);
+    expect(Object.keys(TYPE_LABELS).sort()).toEqual(doSchema);
 
     for (const tipo of doSchema) {
-      const rotulo = ROTULOS_DO_TIPO[tipo];
+      const rotulo = TYPE_LABELS[tipo];
       expect(rotulo.trim().length, `rótulo vazio para ${tipo}`).toBeGreaterThan(0);
       expect(rotulo, `${tipo} continua com nome técnico`).not.toBe(tipo);
     }
@@ -582,7 +582,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
       normalizaMostrarQuando,
       removeCondicaoNoIndice,
     } = await import("./_client");
-    const { modoDeclarado } = await import("@/lib/schemas/mostrar-quando");
+    const { declaredMode: modoDeclarado } = await import("@/lib/schemas/mostrar-quando");
 
     const comBranco = escreveModoMostrarQuando(adicionaCondicao(AEREO), "todas");
     expect(modoDeclarado(comBranco)).toBe("todas");

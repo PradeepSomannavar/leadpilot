@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  LIMITE_MAXIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_MINIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
-  limiteDoPesoDaMemoria,
+  MAX_MEMORY_WEIGHT_LIMIT,
+  MIN_MEMORY_WEIGHT_LIMIT,
+  RECOMMENDED_MEMORY_WEIGHT_LIMIT,
+  memoryWeightLimit,
 } from "@/lib/schemas/settings";
 
 const mocks = vi.hoisted(() => ({
@@ -79,29 +79,29 @@ beforeEach(() => {
 
 describe("limiteDoPesoDaMemoria — reading", () => {
   it("missing, malformed, or out of range returns the recommendation (1,500)", () => {
-    expect(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA).toBe(1_500);
+    expect(RECOMMENDED_MEMORY_WEIGHT_LIMIT).toBe(1_500);
     for (const settings of [
       null,
       {},
       { memoria_da_ia: null },
       { memoria_da_ia: { limite_do_aviso_tokens: "3000" } },
       { memoria_da_ia: { limite_do_aviso_tokens: 2.5 } },
-      { memoria_da_ia: { limite_do_aviso_tokens: LIMITE_MINIMO_DO_PESO_DA_MEMORIA - 1 } },
-      { memoria_da_ia: { limite_do_aviso_tokens: LIMITE_MAXIMO_DO_PESO_DA_MEMORIA + 1 } },
+      { memoria_da_ia: { limite_do_aviso_tokens: MIN_MEMORY_WEIGHT_LIMIT - 1 } },
+      { memoria_da_ia: { limite_do_aviso_tokens: MAX_MEMORY_WEIGHT_LIMIT + 1 } },
     ]) {
-      expect(limiteDoPesoDaMemoria(settings)).toBe(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA);
+      expect(memoryWeightLimit(settings)).toBe(RECOMMENDED_MEMORY_WEIGHT_LIMIT);
     }
   });
 
   it("uses the number selected by the organization", () => {
-    expect(limiteDoPesoDaMemoria({ memoria_da_ia: { limite_do_aviso_tokens: 4_000 } })).toBe(4_000);
+    expect(memoryWeightLimit({ memoria_da_ia: { limite_do_aviso_tokens: 4_000 } })).toBe(4_000);
   });
 });
 
 describe("definirLimiteDoPesoDaMemoria", () => {
   it.each([
-    LIMITE_MINIMO_DO_PESO_DA_MEMORIA - 1,
-    LIMITE_MAXIMO_DO_PESO_DA_MEMORIA + 1,
+    MIN_MEMORY_WEIGHT_LIMIT - 1,
+    MAX_MEMORY_WEIGHT_LIMIT + 1,
     2_000.5,
     Number.NaN,
     "3000",
@@ -138,9 +138,9 @@ describe("definirLimiteDoPesoDaMemoria", () => {
   });
 
   it("a company that never chose gets the recommendation without a write or audit", async () => {
-    expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
+    expect(await definirLimiteDoPesoDaMemoria(RECOMMENDED_MEMORY_WEIGHT_LIMIT)).toEqual({
       ok: true,
-      valor: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+      valor: RECOMMENDED_MEMORY_WEIGHT_LIMIT,
       mudou: false,
     });
     expect(fake.gravado.updates).toEqual([]);
@@ -169,7 +169,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
         organizationId: ORG,
         resourceType: "organization",
         resourceId: ORG,
-        metadata: { anterior: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA, novo: 3_000 },
+        metadata: { anterior: RECOMMENDED_MEMORY_WEIGHT_LIMIT, novo: 3_000 },
       }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/ai/memory");
@@ -178,13 +178,13 @@ describe("definirLimiteDoPesoDaMemoria", () => {
   it("switching back to the recommendation after another choice saves and audits", async () => {
     fake = adminThatWrites({ memoria_da_ia: { limite_do_aviso_tokens: 3_000 } });
     mocks.createAdminClient.mockReturnValue(fake.admin);
-    expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
+    expect(await definirLimiteDoPesoDaMemoria(RECOMMENDED_MEMORY_WEIGHT_LIMIT)).toEqual({
       ok: true,
-      valor: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+      valor: RECOMMENDED_MEMORY_WEIGHT_LIMIT,
       mudou: true,
     });
     expect(mocks.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { anterior: 3_000, novo: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA } }),
+      expect.objectContaining({ metadata: { anterior: 3_000, novo: RECOMMENDED_MEMORY_WEIGHT_LIMIT } }),
     );
   });
 });

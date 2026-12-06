@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { limitarCampos } from "@/lib/webhooks/captacao";
+import { limitFields } from "@/lib/webhooks/captacao";
 import { authorizationTtlMs } from "./gate";
 import { authorizeLeadCaptureForAi, leadCaptureFields, formAuthorizationFields } from "./formulario";
 const input = {
@@ -36,7 +36,7 @@ describe("form authorization adapter", () => {
   // que não acontece; consentimento cortado = autorização que não acontece.
   it.each([true, false])("keeps ai_service_consent=%s through the 60-field cap", (consent) => {
     const ownItems = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`campo_${i}`, "x"]));
-    const stored = limitarCampos(
+    const stored = limitFields(
       leadCaptureFields(
         ownItems,
         { ai_service_consent: consent, submission_status: "completed", ai_service_consent_version: "v1" },

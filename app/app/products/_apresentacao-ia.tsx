@@ -17,7 +17,7 @@ import {
   prepareCatalogPresentationPayloads,
   type PreparedCatalogPresentationPayload,
 } from "@/lib/catalogo/preparo-de-apresentacao";
-import type { Produto } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/produtos";
 
 type Envelope<T> = { data: T };
 
@@ -42,7 +42,7 @@ export function CatalogProductAiPresentation({
   product,
   photoUrls,
 }: {
-  product: Produto;
+  product: Product;
   photoUrls: Record<string, string>;
 }) {
   const t = useT();

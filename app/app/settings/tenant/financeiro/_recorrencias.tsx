@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { MOEDA_PADRAO, formatCents, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatCents, parseCurrencyToCents } from "@/lib/money";
 
 export type Recorrencia = {
   id: string;
@@ -57,8 +57,8 @@ export function Recorrencias({
 
   // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
   // é mil e trezentos.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
-  const cents = parseReaisToCents(valor, moeda);
+  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const cents = parseCurrencyToCents(valor, moeda);
   const diaNumero = Number(dia);
   const diaValido = Number.isInteger(diaNumero) && diaNumero >= 1 && diaNumero <= 31;
   const pode = nome.trim().length >= 2 && cents !== null && cents > 0 && diaValido && contaId !== "";

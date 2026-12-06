@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
+import { IGNORED_CONVERSATIONS, WahaClient } from "@/lib/waha/client";
 
 interface Call {
   metodo: string;
@@ -90,7 +90,7 @@ describe("creating the WhatsApp session", () => {
 
     const creation = calls.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
     expect(creation?.corpo?.config).toEqual({
-      ignore: CONVERSAS_IGNORADAS,
+      ignore: IGNORED_CONVERSATIONS,
       noweb: ACERVO,
     });
   });
@@ -101,7 +101,7 @@ describe("creating the WhatsApp session", () => {
     await CUSTOMER().startSession("s1");
 
     const creation = calls.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
-    expect(creation?.corpo?.config).toEqual({ ignore: CONVERSAS_IGNORADAS });
+    expect(creation?.corpo?.config).toEqual({ ignore: IGNORED_CONVERSATIONS });
     expect(JSON.stringify(creation?.corpo)).not.toContain("noweb");
   });
 
@@ -121,7 +121,7 @@ describe("turn on (and off) later, without disconnecting", () => {
       name: "s1",
       status: "WORKING",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS, webhooks: WEBHOOKS },
+      config: { ignore: IGNORED_CONVERSATIONS, webhooks: WEBHOOKS },
     });
 
     const aplicou = await CUSTOMER().convergirConfigDaSessao("s1", { guardarHistorico: true });
@@ -129,7 +129,7 @@ describe("turn on (and off) later, without disconnecting", () => {
     expect(aplicou).toBe(true);
     const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
-      ignore: CONVERSAS_IGNORADAS,
+      ignore: IGNORED_CONVERSATIONS,
       noweb: ACERVO,
       webhooks: WEBHOOKS,
     });
@@ -140,7 +140,7 @@ describe("turn on (and off) later, without disconnecting", () => {
       name: "s1",
       status: "WORKING",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO, webhooks: WEBHOOKS },
+      config: { ignore: IGNORED_CONVERSATIONS, noweb: ACERVO, webhooks: WEBHOOKS },
     });
 
     const aplicou = await CUSTOMER().convergirConfigDaSessao("s1", { guardarHistorico: false });
@@ -148,7 +148,7 @@ describe("turn on (and off) later, without disconnecting", () => {
     expect(aplicou).toBe(true);
     const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
-      ignore: CONVERSAS_IGNORADAS,
+      ignore: IGNORED_CONVERSATIONS,
       noweb: ACERVO_DISABLED,
       webhooks: WEBHOOKS,
     });
@@ -159,7 +159,7 @@ describe("turn on (and off) later, without disconnecting", () => {
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO },
+      config: { ignore: IGNORED_CONVERSATIONS, noweb: ACERVO },
     });
 
     const result = await CUSTOMER().startSession("s1", { guardarHistorico: true });
@@ -173,7 +173,7 @@ describe("turn on (and off) later, without disconnecting", () => {
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS },
+      config: { ignore: IGNORED_CONVERSATIONS },
     });
 
     const result = await CUSTOMER().startSession("s1");
@@ -187,7 +187,7 @@ describe("turn on (and off) later, without disconnecting", () => {
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS, webhooks: WEBHOOKS },
+      config: { ignore: IGNORED_CONVERSATIONS, webhooks: WEBHOOKS },
     });
 
     const result = await CUSTOMER().startSession("s1", { guardarHistorico: true });
@@ -195,7 +195,7 @@ describe("turn on (and off) later, without disconnecting", () => {
     expect(result.status).toBe("WORKING");
     const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
-      ignore: CONVERSAS_IGNORADAS,
+      ignore: IGNORED_CONVERSATIONS,
       noweb: ACERVO,
       webhooks: WEBHOOKS,
     });
@@ -208,7 +208,7 @@ describe("without the option, the store remains as the channel found it", () => 
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
-      config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO },
+      config: { ignore: IGNORED_CONVERSATIONS, noweb: ACERVO },
     });
 
     const result = await CUSTOMER().startSession("s1");
@@ -228,6 +228,6 @@ describe("without the option, the store remains as the channel found it", () => 
     await CUSTOMER().startSession("s1");
 
     const put = calls.find((c) => c.metodo === "PUT");
-    expect(put?.corpo?.config).toEqual({ ignore: CONVERSAS_IGNORADAS, noweb: ACERVO, webhooks: WEBHOOKS });
+    expect(put?.corpo?.config).toEqual({ ignore: IGNORED_CONVERSATIONS, noweb: ACERVO, webhooks: WEBHOOKS });
   });
 });

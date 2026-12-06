@@ -15,7 +15,7 @@ import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
 import { crmSetConversationSector } from "@/lib/mcp/tools/governance";
 import type { McpContext } from "@/lib/mcp/types";
-import { ENTIDADE_ESPERADA_POR_GATILHO, actionSchema } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER, actionSchema } from "@/lib/schemas/webhooks";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
@@ -595,7 +595,7 @@ describe("automation action: define_sector", () => {
   });
 
   it("Changing the sector is not an automation trigger", () => {
-    const triggers = Object.keys(ENTIDADE_ESPERADA_POR_GATILHO);
+    const triggers = Object.keys(EXPECTED_ENTITY_BY_TRIGGER);
     expect(triggers.filter((trigger) => trigger.startsWith("conversation."))).toEqual([]);
     expect(triggers).not.toContain("conversation.sector_changed");
   });

@@ -34,7 +34,7 @@ import { activityLabel, actorLabel, actorShape } from "@/lib/leads/activity-voca
 import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import { readCurrencyField, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
-import { MOEDA_PADRAO, formatValorDoNegocio, simboloDaMoeda } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatDealValue, currencySymbol } from "@/lib/money";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { ContactTagsEditor } from "./ContactTagsEditor";
 import { TarefasDaDemanda } from "./TarefasDaDemanda";
@@ -474,7 +474,7 @@ function ValueOfDeal({
   return (
     <div className="space-y-1" data-testid="inbox-valor-do-negocio">
       <label className="block text-xs font-medium text-text" htmlFor={`valor-${lead.id}`}>
-        {t("Deal value")} ({simboloDaMoeda(currencyLocal)})
+        {t("Deal value")} ({currencySymbol(currencyLocal)})
       </label>
       <div className="flex items-center gap-1">
         <Input
@@ -509,7 +509,7 @@ function ValueOfDeal({
         </Button>
       </div>
       {understood !== null && (
-        <p className="text-[10px] text-muted-foreground">= {formatValorDoNegocio(understood, currencyLocal)}</p>
+        <p className="text-[10px] text-muted-foreground">= {formatDealValue(understood, currencyLocal)}</p>
       )}
       {errorLocal2 && <p className="text-[10px] text-error-fg">{errorLocal2}</p>}
     </div>
@@ -1106,7 +1106,7 @@ export function CRMSidePanel({
             onSalvo={reload}
             podeLevarParaOutroFunil={canMoveToOtherPipelineLocal}
             podeEditarValor={canEditValueLocal}
-            moedaDaOrg={activeOrg?.currency ?? MOEDA_PADRAO}
+            moedaDaOrg={activeOrg?.currency ?? DEFAULT_CURRENCY}
             onTrocouDeNegocio={onSwitchOfDeal}
           /></fieldset>
         ) : (

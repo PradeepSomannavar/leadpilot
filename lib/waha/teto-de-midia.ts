@@ -1,1 +1,1 @@
-export const TETO_DE_MIDIA_MS = 180_000;
+export const MEDIA_TIMEOUT_CAP_MS = 180_000;

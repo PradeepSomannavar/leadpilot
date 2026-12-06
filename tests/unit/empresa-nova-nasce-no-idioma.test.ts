@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newCompanyProfile, signupHintsToStore } from "@/lib/auth/perfil-da-empresa-nova";
 import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
-import { MOEDAS_SERVIDAS } from "@/lib/money";
-import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
+import { SUPPORTED_CURRENCIES } from "@/lib/money";
+import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
 
 const TIMEZONES_BRAZIL = [
   "America/Sao_Paulo",
@@ -81,11 +81,11 @@ describe("NewCompanyprofile — the rule", () => {
   it("every currency in the table is served, and every time zone in the table is offered", () => {
 
 
-    for (const code of FUSOS_OFERECIDOS.map((f) => f.codigo)) {
+    for (const code of OFFERED_TIME_ZONES.map((f) => f.codigo)) {
       if (code === "UTC" || TIMEZONES_BRAZIL.includes(code)) continue;
       const perfil = newCompanyProfile({ idioma: "es", fuso: code });
       expect(perfil.timezone, code).toBe(code);
-      if (perfil.currency) expect(MOEDAS_SERVIDAS as readonly string[], code).toContain(perfil.currency);
+      if (perfil.currency) expect(SUPPORTED_CURRENCIES as readonly string[], code).toContain(perfil.currency);
     }
   });
 

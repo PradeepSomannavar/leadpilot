@@ -1,30 +1,30 @@
 import { z } from "zod";
 
-export const OPERADORES_DE_MOSTRA = ["igual", "contem", "maior_que"] as const;
-export type OperadorDeMostra = (typeof OPERADORES_DE_MOSTRA)[number];
+export const VISIBILITY_OPERATORS = ["igual", "contem", "maior_que"] as const;
+export type VisibilityOperator = (typeof VISIBILITY_OPERATORS)[number];
 
-export const MODOS_DE_CONDICAO = ["qualquer", "todas"] as const;
-export type ModoDeCondicao = (typeof MODOS_DE_CONDICAO)[number];
+export const CONDITION_MODES = ["qualquer", "todas"] as const;
+export type ConditionMode = (typeof CONDITION_MODES)[number];
 
-export const MAXIMO_DE_CONDICOES = 20;
+export const MAX_CONDITIONS = 20;
 
-export type ValorDaCondicao = string | number | boolean;
+export type ConditionValue = string | number | boolean;
 
-export interface CondicaoDeMostra {
+export interface VisibilityCondition {
   campo: string;
-  operador?: OperadorDeMostra;
-  valor?: ValorDaCondicao;
-  igual?: ValorDaCondicao;
-  contem?: ValorDaCondicao;
-  maior_que?: ValorDaCondicao;
+  operador?: VisibilityOperator;
+  valor?: ConditionValue;
+  igual?: ConditionValue;
+  contem?: ConditionValue;
+  maior_que?: ConditionValue;
 }
 
-export interface ListaDeCondicoes {
-  modo?: ModoDeCondicao;
-  condicoes: CondicaoDeMostra[];
+export interface ConditionList {
+  modo?: ConditionMode;
+  condicoes: VisibilityCondition[];
 }
 
-export type MostrarQuando = CondicaoDeMostra | ListaDeCondicoes;
+export type ShowWhen = VisibilityCondition | ConditionList;
 
 const valueOfCondition = z.union([
   z
@@ -35,17 +35,17 @@ const valueOfCondition = z.union([
   z.boolean(),
 ]);
 
-export const condicaoDeMostraSchema = z
+export const visibilityConditionSchema = z
   .object({
     campo: z.string().min(1).max(80),
-    operador: z.enum(OPERADORES_DE_MOSTRA).optional(),
+    operador: z.enum(VISIBILITY_OPERATORS).optional(),
     valor: valueOfCondition.optional(),
     igual: valueOfCondition.optional(),
     contem: valueOfCondition.optional(),
     maior_que: valueOfCondition.optional(),
   })
   .superRefine((condition, ctx) => {
-    const inKey = OPERADORES_DE_MOSTRA.filter((op) => condition[op] !== undefined);
+    const inKey = VISIBILITY_OPERATORS.filter((op) => condition[op] !== undefined);
     if (condition.operador !== undefined && condition.valor === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -63,26 +63,26 @@ export const condicaoDeMostraSchema = z
     }
   });
 
-export const listaDeCondicoesSchema = z.object({
-  modo: z.enum(MODOS_DE_CONDICAO).optional(),
-  condicoes: z.array(condicaoDeMostraSchema).min(1).max(MAXIMO_DE_CONDICOES),
+export const conditionListSchema = z.object({
+  modo: z.enum(CONDITION_MODES).optional(),
+  condicoes: z.array(visibilityConditionSchema).min(1).max(MAX_CONDITIONS),
 });
 
-export const mostrarQuandoSchema: z.ZodType<MostrarQuando> = z.union([
-  condicaoDeMostraSchema,
-  listaDeCondicoesSchema,
+export const showWhenSchema: z.ZodType<ShowWhen> = z.union([
+  visibilityConditionSchema,
+  conditionListSchema,
 ]);
 
 type Values = Record<string, unknown> | null | undefined;
 
 interface ConditionRead {
   campo: string;
-  operador: OperadorDeMostra;
+  operador: VisibilityOperator;
   valor: unknown;
 }
 
 interface ListRead {
-  modo: ModoDeCondicao;
+  modo: ConditionMode;
   condicoes: ConditionRead[];
 }
 
@@ -119,13 +119,13 @@ function conditionOf(raw: unknown): ConditionRead | null {
 
   if (
     typeof rawLocal.operador === "string" &&
-    (OPERADORES_DE_MOSTRA as readonly string[]).includes(rawLocal.operador) &&
+    (VISIBILITY_OPERATORS as readonly string[]).includes(rawLocal.operador) &&
     present(rawLocal.valor)
   ) {
-    return { campo: field, operador: rawLocal.operador as OperadorDeMostra, valor: rawLocal.valor };
+    return { campo: field, operador: rawLocal.operador as VisibilityOperator, valor: rawLocal.valor };
   }
 
-  for (const operator of OPERADORES_DE_MOSTRA) {
+  for (const operator of VISIBILITY_OPERATORS) {
     const valueLocal3 = rawLocal[operator];
     if (present(valueLocal3)) return { campo: field, operador: operator, valor: valueLocal3 };
   }
@@ -183,7 +183,7 @@ function matches(conditionLocal2: ConditionRead, values: Values): boolean {
   return checks(conditionLocal2, storedLocal);
 }
 
-export function condicaoCasa(rawLocal4: unknown, valuesLocal: Values): boolean {
+export function matchesCondition(rawLocal4: unknown, valuesLocal: Values): boolean {
   const readLocal = readOf(rawLocal4);
   if (!readLocal) return false;
   return readLocal.modo === "todas"
@@ -191,28 +191,28 @@ export function condicaoCasa(rawLocal4: unknown, valuesLocal: Values): boolean {
     : readLocal.condicoes.some((conditionLocal4) => matches(conditionLocal4, valuesLocal));
 }
 
-export function campoVisivel(rawLocal5: unknown, valuesLocal2: Values): boolean {
+export function isFieldVisible(rawLocal5: unknown, valuesLocal2: Values): boolean {
   if (!readOf(rawLocal5)) return true;
-  return condicaoCasa(rawLocal5, valuesLocal2);
+  return matchesCondition(rawLocal5, valuesLocal2);
 }
 
-export function condicoesDeclaradas(rawLocal6: unknown): CondicaoDeMostra[] {
+export function declaredConditions(rawLocal6: unknown): VisibilityCondition[] {
   if (!rawLocal6 || typeof rawLocal6 !== "object" || Array.isArray(rawLocal6)) return [];
   const rawLocal7 = rawLocal6 as Record<string, unknown>;
   const items = Array.isArray(rawLocal7.condicoes) ? rawLocal7.condicoes : [rawLocal6];
   const ofList = Array.isArray(rawLocal7.condicoes);
-  const rows: CondicaoDeMostra[] = [];
+  const rows: VisibilityCondition[] = [];
 
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const declared = item as Record<string, unknown>;
     const fieldLocal = typeof declared.campo === "string" ? declared.campo.trim() : "";
-    const inKeyLocal = OPERADORES_DE_MOSTRA.find((op) => declared[op] !== undefined);
+    const inKeyLocal = VISIBILITY_OPERATORS.find((op) => declared[op] !== undefined);
     if (!ofList && fieldLocal.length === 0 && !inKeyLocal && declared.operador === undefined) continue;
-    const operatorLocal2: OperadorDeMostra = (OPERADORES_DE_MOSTRA as readonly string[]).includes(
+    const operatorLocal2: VisibilityOperator = (VISIBILITY_OPERATORS as readonly string[]).includes(
       String(declared.operador),
     )
-      ? (declared.operador as OperadorDeMostra)
+      ? (declared.operador as VisibilityOperator)
       : (inKeyLocal ?? "igual");
     const rawLocal8 = declared.operador !== undefined ? declared.valor : declared[operatorLocal2];
     const valueLocal5 =
@@ -225,12 +225,12 @@ export function condicoesDeclaradas(rawLocal6: unknown): CondicaoDeMostra[] {
   return rows;
 }
 
-export function modoDeclarado(rawLocal9: unknown): ModoDeCondicao {
+export function declaredMode(rawLocal9: unknown): ConditionMode {
   if (!rawLocal9 || typeof rawLocal9 !== "object" || Array.isArray(rawLocal9)) return "qualquer";
   return (rawLocal9 as Record<string, unknown>).modo === "todas" ? "todas" : "qualquer";
 }
 
-export function camposVisiveis<T extends { key: string; mostrar_quando?: unknown }>(
+export function visibleFields<T extends { key: string; mostrar_quando?: unknown }>(
   fields: readonly T[],
   valuesLocal3: Values,
 ): T[] {

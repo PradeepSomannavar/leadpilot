@@ -1,5 +1,5 @@
 import { audit as auditReal } from "@/lib/audit";
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { askDeletedBatchDataSubjects, type BatchResponse } from "@/lib/channels/meta/titular-apagado";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -37,7 +37,7 @@ interface Candidate {
 }
 
 export interface AddressBookDependencies {
-  listarPagina(session: string, page: { limit: number; offset: number }): Promise<ContatoDoAparelho[]>;
+  listarPagina(session: string, page: { limit: number; offset: number }): Promise<DeviceContact[]>;
   telefonesExistentes(organizationId: string, variants: string[]): Promise<Set<string>>;
   upsertContato(e: { organizationId: string; telefone: string; chatId: string; notify: string | null }): Promise<string | null>;
   titularesApagados(organizationId: string, phones: string[]): Promise<BatchResponse>;
@@ -49,13 +49,13 @@ export interface AddressBookDependencies {
 
 const SUFFIXES_OF_PERSON = ["@c.us", "@s.whatsapp.net"];
 
-function savedInCalendar(c: ContatoDoAparelho): boolean {
+function savedInCalendar(c: DeviceContact): boolean {
   if (c.isMyContact === true) return true;
   if (c.isMyContact === false) return false;
   return (c.name ?? "").trim() !== "";
 }
 
-export function addressBookCandidate(c: ContatoDoAparelho): { telefone: string } | { ignorado: string } {
+export function addressBookCandidate(c: DeviceContact): { telefone: string } | { ignorado: string } {
   if (!savedInCalendar(c)) return { ignorado: "nao_salvo_na_agenda" };
   if (c.isMe === true) return { ignorado: "numero_do_operador" };
   if (c.isWAContact === false) return { ignorado: "sem_whatsapp" };

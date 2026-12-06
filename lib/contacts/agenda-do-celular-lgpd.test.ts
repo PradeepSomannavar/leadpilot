@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
 import { synchronizePhoneAddressBook, type AddressBookDependencies } from "./agenda-do-celular";
@@ -10,7 +10,7 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const PHONE_OF_CALENDAR = "+553188887777";
 const PHONE_CANONICAL = canonicalPhoneBR(PHONE_OF_CALENDAR);
 
-function contactOfCalendar(): ContatoDoAparelho {
+function contactOfCalendar(): DeviceContact {
   return {
     id: `${PHONE_OF_CALENDAR.slice(1)}@c.us`,
     name: "Ana Souza",

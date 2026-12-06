@@ -8,8 +8,8 @@ import type * as Ssr from "@supabase/ssr";
 import type * as McpClient from "@/lib/agent-engine/edge/crm/mcp-client";
 
 import {
-  __resetAvisoDaUrlDoServidor,
-  urlDoSupabaseNoServidor,
+  __resetServerUrlNotice,
+  serverSupabaseUrl,
 } from "@/lib/supabase/url-do-servidor";
 
 const PUBLIC = "https://abcxyz.supabase.co";
@@ -31,7 +31,7 @@ function mockDoEnv(over: Record<string, string | undefined>) {
 
 beforeEach(() => {
   vi.resetModules();
-  __resetAvisoDaUrlDoServidor();
+  __resetServerUrlNotice();
 });
 
 const MOCKADOS = [
@@ -52,15 +52,15 @@ afterEach(() => {
 
 describe("urlDoSupabaseNoServidor — AUSENTE returns the public URL, as before", () => {
   it('empty (what the .env of every installation generates) returns the public', () => {
-    expect(urlDoSupabaseNoServidor("", PUBLIC)).toBe(PUBLIC);
+    expect(serverSupabaseUrl("", PUBLIC)).toBe(PUBLIC);
   });
 
   it("undefined returns public — partial mock of `env` in tests", () => {
-    expect(urlDoSupabaseNoServidor(undefined, PUBLIC)).toBe(PUBLIC);
+    expect(serverSupabaseUrl(undefined, PUBLIC)).toBe(PUBLIC);
   });
 
   it("only spaces are missing: it is `.env` written by hand with excess", () => {
-    expect(urlDoSupabaseNoServidor("   ", PUBLIC)).toBe(PUBLIC);
+    expect(serverSupabaseUrl("   ", PUBLIC)).toBe(PUBLIC);
   });
 
 
@@ -74,7 +74,7 @@ describe("urlDoSupabaseNoServidor — AUSENTE returns the public URL, as before"
 
 describe("urlDoSupabaseNoServidor — PRESENT points the server to the new URL", () => {
   it("present: returns the server URL, not the public one", () => {
-    expect(urlDoSupabaseNoServidor(PRIVADA, PUBLIC)).toBe(PRIVADA);
+    expect(serverSupabaseUrl(PRIVADA, PUBLIC)).toBe(PRIVADA);
   });
 
   it("present: the server client asks for the server URL and remains public", async () => {
@@ -219,7 +219,7 @@ describe("urlDoSupabaseNoServidor — PRESENT points the server to the new URL",
     expect(env.SUPABASE_SERVER_URL).toBe(PRIVADA);
 
 
-    expect(urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PRIVADA);
+    expect(serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PRIVADA);
   });
 
   it("absent in the worker: its contract does not require the variable", async () => {
@@ -234,7 +234,7 @@ describe("urlDoSupabaseNoServidor — PRESENT points the server to the new URL",
     });
 
     expect(env.SUPABASE_SERVER_URL).toBeUndefined();
-    expect(urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PUBLIC);
+    expect(serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PUBLIC);
   });
 });
 
@@ -242,19 +242,19 @@ describe("urlDoSupabaseNoServidor — PRESENT points the server to the new URL",
 
 describe("urlDoSupabaseNoServidor — the spelling of `.env` does not become a different host", () => {
   it("trailing slash comes out: `http://kong:8000/` and `http://kong:8000` are the same route", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA}/`, PUBLIC)).toBe(PRIVADA);
+    expect(serverSupabaseUrl(`${PRIVADA}/`, PUBLIC)).toBe(PRIVADA);
   });
 
   it("repeated trailing bars all come out", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA}///`, PUBLIC)).toBe(PRIVADA);
+    expect(serverSupabaseUrl(`${PRIVADA}///`, PUBLIC)).toBe(PRIVADA);
   });
 
   it("trailing space comes out — Zod does NOT decline this case", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA} `, PUBLIC)).toBe(PRIVADA);
+    expect(serverSupabaseUrl(`${PRIVADA} `, PUBLIC)).toBe(PRIVADA);
   });
 
   it("https in an installation with reverse Kong is valid, and trailing slash also comes out", () => {
-    expect(urlDoSupabaseNoServidor("https://sb-interno.exemplo.com.br///", PUBLIC)).toBe(
+    expect(serverSupabaseUrl("https://sb-interno.exemplo.com.br///", PUBLIC)).toBe(
       "https://sb-interno.exemplo.com.br",
     );
   });
@@ -264,17 +264,17 @@ describe("urlDoSupabaseNoServidor — the spelling of `.env` does not become a d
 
 describe("urlDoSupabaseNoServidor — what is not an address degrades, does not take down", () => {
   it("address without a scheme is rejected and goes public", () => {
-    expect(urlDoSupabaseNoServidor("kong:8000", PUBLIC)).toBe(PUBLIC);
+    expect(serverSupabaseUrl("kong:8000", PUBLIC)).toBe(PUBLIC);
   });
 
   it("non-http(s) scheme is refused", () => {
-    expect(urlDoSupabaseNoServidor("file:///etc/passwd", PUBLIC)).toBe(PUBLIC);
+    expect(serverSupabaseUrl("file:///etc/passwd", PUBLIC)).toBe(PUBLIC);
   });
 
   it("the rejected value warns ONCE in the log, and the warning does not take the value", () => {
     const record = vi.spyOn(console, "warn").mockImplementation(() => {});
-    urlDoSupabaseNoServidor("kong:8000", PUBLIC);
-    urlDoSupabaseNoServidor("outro-valor-invalido", PUBLIC);
+    serverSupabaseUrl("kong:8000", PUBLIC);
+    serverSupabaseUrl("outro-valor-invalido", PUBLIC);
 
 
 
@@ -322,7 +322,7 @@ describe("the variable is read at the three server points, and nowhere less", ()
     for (const file of pointsOfReading) {
       const source = readFileSync(file, "utf8");
       expect(source, `${file} não resolve a URL do servidor`).toContain(
-        "urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
+        "serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
       );
     }
   });
@@ -337,7 +337,7 @@ describe("the variable is read at the three server points, and nowhere less", ()
       ...EXTRA,
     ];
     for (const file of all) {
-      expect(readFileSync(file, "utf8"), file).toContain("urlDoSupabaseNoServidor");
+      expect(readFileSync(file, "utf8"), file).toContain("serverSupabaseUrl");
     }
   });
 });

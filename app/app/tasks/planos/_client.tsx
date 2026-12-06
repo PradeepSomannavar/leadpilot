@@ -23,11 +23,11 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
-import type { PassoDePlano, PlanoDeTarefas } from "@/lib/tarefas/plano";
-import { explicarRecusaDoPlano, frasePrazoDoPasso } from "@/lib/tarefas/recusa-do-plano";
-import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
+import type { PlanStep, TaskPlan } from "@/lib/tarefas/plano";
+import { explainPlanRejection, stepDueDatePhrase } from "@/lib/tarefas/recusa-do-plano";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 const CHAVE_DA_CONSULTA = ["settings", "task-plans"] as const;
 
@@ -38,11 +38,11 @@ function rotuloDaPrioridade(t: (s: string) => string, p: string): string {
   return t("Medium");
 }
 
-function novoPlano(): PlanoDeTarefas {
+function novoPlano(): TaskPlan {
   return { id: randomId(), nome: "", descricao: null, passos: [novoPasso()] };
 }
 
-function novoPasso(): PassoDePlano {
+function novoPasso(): PlanStep {
   return {
     ordem: 1,
     titulo: "",
@@ -56,21 +56,21 @@ function novoPasso(): PassoDePlano {
 export function PlanosDeTarefa() {
   const t = useT();
   const qc = useQueryClient();
-  const [rascunho, setRascunho] = useState<PlanoDeTarefas | null>(null);
+  const [rascunho, setRascunho] = useState<TaskPlan | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: CHAVE_DA_CONSULTA,
     queryFn: async () =>
-      (await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>(
+      (await apiClient.get<{ data: { planos: TaskPlan[] } }>(
         "/api/v1/settings/task-plans",
       )).data,
   });
 
   const salvar = useMutation({
-    mutationFn: async (planos: PlanoDeTarefas[]) =>
+    mutationFn: async (planos: TaskPlan[]) =>
       (
-        await apiClient.patch<{ data: { planos: PlanoDeTarefas[] } }>(
+        await apiClient.patch<{ data: { planos: TaskPlan[] } }>(
           "/api/v1/settings/task-plans",
           { planos },
         )
@@ -85,7 +85,7 @@ export function PlanosDeTarefa() {
     // O 422 diz QUAL campo passou do teto; "Dados inválidos." sozinho não
     // deixava a pessoa saber o que corrigir.
     onError: (e: Error) =>
-      setErro((e instanceof ApiError ? explicarRecusaDoPlano(e.details, t) : null) ?? e.message),
+      setErro((e instanceof ApiError ? explainPlanRejection(e.details, t) : null) ?? e.message),
   });
 
   // O PATCH substitui a lista INTEIRA. Sem a lista lida (carregando ou com erro),
@@ -112,13 +112,13 @@ export function PlanosDeTarefa() {
       (p) =>
         !Number.isInteger(p.vence_em_dias) ||
         p.vence_em_dias < 0 ||
-        p.vence_em_dias > LIMITES_DO_PLANO.venceEmDias,
+        p.vence_em_dias > PLAN_LIMITS.venceEmDias,
     );
     if (prazoTorto >= 0) {
-      setErro(frasePrazoDoPasso(t, prazoTorto + 1));
+      setErro(stepDueDatePhrase(t, prazoTorto + 1));
       return;
     }
-    const pronto: PlanoDeTarefas = {
+    const pronto: TaskPlan = {
       ...rascunho,
       nome,
       descricao: rascunho.descricao?.trim() ? rascunho.descricao.trim() : null,
@@ -128,7 +128,7 @@ export function PlanosDeTarefa() {
     salvar.mutate(outraVez ? planos.map((p) => (p.id === pronto.id ? pronto : p)) : [...planos, pronto]);
   }
 
-  function excluir(plano: PlanoDeTarefas) {
+  function excluir(plano: TaskPlan) {
     if (!listaLida) return;
     salvar.mutate(planos.filter((p) => p.id !== plano.id));
   }
@@ -251,8 +251,8 @@ function Editor({
   onGuardar,
   ocupado,
 }: {
-  plano: PlanoDeTarefas;
-  onChange: (p: PlanoDeTarefas) => void;
+  plano: TaskPlan;
+  onChange: (p: TaskPlan) => void;
   onCancelar: () => void;
   onGuardar: () => void;
   ocupado: boolean;
@@ -260,7 +260,7 @@ function Editor({
   const t = useT();
   const { data: members } = useAssignableMembers(true);
 
-  function mudarPasso(indice: number, campo: Partial<PassoDePlano>) {
+  function mudarPasso(indice: number, campo: Partial<PlanStep>) {
     onChange({
       ...plano,
       passos: plano.passos.map((p, i) => (i === indice ? { ...p, ...campo } : p)),
@@ -276,7 +276,7 @@ function Editor({
           value={plano.nome}
           onChange={(e) => onChange({ ...plano, nome: e.target.value })}
           placeholder={t("Sent proposal")}
-          maxLength={LIMITES_DO_PLANO.nome}
+          maxLength={PLAN_LIMITS.nome}
         />
       </div>
 
@@ -286,11 +286,11 @@ function Editor({
           id="plano-descricao"
           value={plano.descricao ?? ""}
           onChange={(e) => onChange({ ...plano, descricao: e.target.value })}
-          maxLength={LIMITES_DO_PLANO.descricao}
+          maxLength={PLAN_LIMITS.descricao}
           aria-describedby="plano-descricao-contador"
         />
         <p id="plano-descricao-contador" className="text-right text-xs text-muted-foreground">
-          {(plano.descricao ?? "").length}/{LIMITES_DO_PLANO.descricao}
+          {(plano.descricao ?? "").length}/{PLAN_LIMITS.descricao}
         </p>
       </div>
 
@@ -320,7 +320,7 @@ function Editor({
                 value={passo.titulo}
                 onChange={(e) => mudarPasso(indice, { titulo: e.target.value })}
                 placeholder={t("Call {{contact.name}} about {{lead.title}}")}
-                maxLength={LIMITES_DO_PLANO.tituloDoPasso}
+                maxLength={PLAN_LIMITS.tituloDoPasso}
               />
             </div>
 
@@ -331,7 +331,7 @@ function Editor({
                   id={`passo-prazo-${indice}`}
                   type="number"
                   min={0}
-                  max={LIMITES_DO_PLANO.venceEmDias}
+                  max={PLAN_LIMITS.venceEmDias}
                   step={1}
                   value={passo.vence_em_dias}
                   onChange={(e) => mudarPasso(indice, { vence_em_dias: Number(e.target.value) })}
@@ -342,13 +342,13 @@ function Editor({
                 <Label>{t("Priority")}</Label>
                 <Select
                   value={passo.prioridade}
-                  onValueChange={(v) => mudarPasso(indice, { prioridade: v as PrioridadeDaTarefa })}
+                  onValueChange={(v) => mudarPasso(indice, { prioridade: v as TaskPriority })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder={rotuloDaPrioridade(t, passo.prioridade)} />
                   </SelectTrigger>
                   <SelectContent>
-                    {PRIORIDADES_DA_TAREFA.map((p) => (
+                    {TASK_PRIORITIES.map((p) => (
                       <SelectItem key={p} value={p}>
                         {rotuloDaPrioridade(t, p)}
                       </SelectItem>
@@ -376,7 +376,7 @@ function Editor({
                     <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
                     {(members ?? []).map((m) => (
                       <SelectItem key={m.user_id} value={m.user_id}>
-                        {rotuloDoMembro(m, t)}
+                        {memberLabel(m, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -389,7 +389,7 @@ function Editor({
         <Button
           type="button"
           variant="outline"
-          disabled={plano.passos.length >= LIMITES_DO_PLANO.passos}
+          disabled={plano.passos.length >= PLAN_LIMITS.passos}
           onClick={() => onChange({ ...plano, passos: [...plano.passos, novoPasso()] })}
         >
           {t("Add step")}

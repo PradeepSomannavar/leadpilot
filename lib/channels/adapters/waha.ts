@@ -3,7 +3,7 @@ import { fetchWahaMedia } from "@/lib/messaging/media/waha-source";
 import { getWahaClient } from "@/lib/waha/client";
 import { wahaSendPlanFor } from "@/lib/waha/media-send";
 import {
-  numeroTemContaNoWhatsapp,
+  hasWhatsAppAccount,
   resolveCanonicalCusChatId,
   resolvePhoneJidDigitsForCall,
   resolveWhatsappIdForContactCard,
@@ -16,7 +16,7 @@ import {
   wahaEchoExternalIds,
 } from "@/lib/waha/message-id";
 import { lookUpAddressBookName } from "@/lib/contacts/nome-da-agenda";
-import { marcarConversaComoLida, resolveWahaChatId } from "@/lib/waha/send";
+import { markConversationAsRead, resolveWahaChatId } from "@/lib/waha/send";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 import { REJECTED_CREDENTIAL_DETAIL } from "../health";
 import type { ChannelAdapter, ChannelHealth, OutboundEnvelope, PublishStatusInput, RecipientInput } from "../types";
@@ -91,7 +91,7 @@ export const wahaAdapter: ChannelAdapter = {
   async numeroTemConta(input: { sessionRef: string; phone: string }): Promise<boolean | null> {
     const client = getWahaClient();
     if (!client) return null;
-    return numeroTemContaNoWhatsapp(client, input.sessionRef, input.phone);
+    return hasWhatsAppAccount(client, input.sessionRef, input.phone);
   },
 
   async resolveAddressBookName(input: {
@@ -254,7 +254,7 @@ export const wahaAdapter: ChannelAdapter = {
       );
     }
 
-    void marcarConversaComoLida({
+    void markConversationAsRead({
       organizationId: envelope.organizationId,
       sessionName: envelope.sessionRef,
       chatId: to,

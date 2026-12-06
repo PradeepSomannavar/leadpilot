@@ -4,15 +4,15 @@ import { z } from "zod";
 import { ApiErrorCodes } from "@/lib/api/errors";
 import { dayOf } from "@/lib/kanban/calendario-do-funil";
 
-import { chaveDeCampoDoFunilSchema } from "./settings";
+import { pipelineFieldKeySchema } from "./settings";
 
-export const CODIGO_DATA_DE_CALENDARIO_INVALIDA = ApiErrorCodes.data_de_calendario_invalida;
+export const INVALID_CALENDAR_DATE_CODE = ApiErrorCodes.data_de_calendario_invalida;
 
 const shapeOfDaySchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use AAAA-MM-DD");
 
 const keyOfFieldOfQuerySchema = z.preprocess(
   (value) => (typeof value === "string" ? value.trim() : value),
-  chaveDeCampoDoFunilSchema,
+  pipelineFieldKeySchema,
 );
 
 const keyOfFieldOptionalOfQuerySchema = z.preprocess(
@@ -21,14 +21,14 @@ const keyOfFieldOptionalOfQuerySchema = z.preprocess(
     const clean = valueLocal.trim();
     return clean === "" ? undefined : clean;
   },
-  chaveDeCampoDoFunilSchema.optional(),
+  pipelineFieldKeySchema.optional(),
 );
 
 function isDayOfCalendar(day: string): boolean {
   return dayOf(day) === day;
 }
 
-export const datasDosNegociosQuerySchema = z
+export const dealDatesQuerySchema = z
   .object({
     pipeline_id: z.string().trim().uuid("Enter the pipeline."),
     campo: keyOfFieldOfQuerySchema,
@@ -44,7 +44,7 @@ export const datasDosNegociosQuerySchema = z
           code: "custom",
           path: [sideLocal],
           message: "Invalid calendar date.",
-          params: { codigo: CODIGO_DATA_DE_CALENDARIO_INVALIDA },
+          params: { codigo: INVALID_CALENDAR_DATE_CODE },
         });
       }
       return;
@@ -58,20 +58,20 @@ export const datasDosNegociosQuerySchema = z
     }
   });
 
-export type DatasDosNegociosQuery = z.infer<typeof datasDosNegociosQuerySchema>;
+export type DealDatesQuery = z.infer<typeof dealDatesQuerySchema>;
 
-export const escolhaDaCamadaSchema = z.object({
+export const layerSelectionSchema = z.object({
   ligada: z.boolean(),
   funilId: z.string().trim().uuid("Enter the pipeline.").nullable(),
-  campo: chaveDeCampoDoFunilSchema.nullable(),
-  campoFim: chaveDeCampoDoFunilSchema.nullable(),
+  campo: pipelineFieldKeySchema.nullable(),
+  campoFim: pipelineFieldKeySchema.nullable(),
 });
 
-export type EscolhaDaCamadaInput = z.infer<typeof escolhaDaCamadaSchema>;
+export type LayerSelectionInput = z.infer<typeof layerSelectionSchema>;
 
-export function recusaDeCalendario(error: z.ZodError): boolean {
+export function calendarRejection(error: z.ZodError): boolean {
   return error.issues.some((issue) => {
     const params = (issue as { params?: Record<string, unknown> }).params;
-    return params?.codigo === CODIGO_DATA_DE_CALENDARIO_INVALIDA;
+    return params?.codigo === INVALID_CALENDAR_DATE_CODE;
   });
 }

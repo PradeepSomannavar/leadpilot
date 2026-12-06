@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { gravarDadosCadastrais } from "@/lib/tenants/dados-cadastrais";
+import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
 
 export type UpdateTenantResult =
   | { ok: true }
@@ -43,7 +43,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   // Country validation, unique CNPJ, and the column list: the write lives in
   // `lib/tenants/dados-cadastrais.ts`, shared with platform tenant management …
   invalidateOrganization(activeOrg.orgId);
-  const saved = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
+  const saved = await saveRegistrationData(supabase, activeOrg.orgId, parsed.data);
   if (!saved.ok) {
     if (saved.erro === "cnpj_em_uso") {
       return { ok: false, error: "This company registration number already belongs to another organization." };

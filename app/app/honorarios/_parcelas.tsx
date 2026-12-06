@@ -9,7 +9,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { MOEDA_PADRAO, formatCents, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatCents, parseCurrencyToCents } from "@/lib/money";
 import { randomId } from "@/lib/random-id";
 
 type Parcela = {
@@ -177,8 +177,8 @@ function InstallmentForm({
 
   // The organization's currency governs the entered amount (#3367): in dollars, `1,300`
   // is one thousand three hundred.
-  const currency = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
-  const cents = parseReaisToCents(amount, currency);
+  const currency = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const cents = parseCurrencyToCents(amount, currency);
   const canSubmit = !creating && Number(number) > 0 && dueDate !== "" && cents !== null;
 
   return (

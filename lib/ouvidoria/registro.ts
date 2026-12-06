@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { ouvidoriaLigada } from "@/lib/schemas/settings";
+import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 
 
 export const OMBUDSMAN_CHANNELS = [
@@ -100,7 +100,7 @@ async function moduleAcceptsRegistration(
     return { aceita: false, falhou: true };
   }
 
-  return { aceita: ouvidoriaLigada(object(data)?.settings), falhou: false };
+  return { aceita: isOmbudsmanEnabled(object(data)?.settings), falhou: false };
 }
 
 /** O contato, se veio, tem de ser DESTA organização. */

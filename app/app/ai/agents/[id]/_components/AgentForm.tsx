@@ -39,7 +39,7 @@ import {
   DRAFT_SAVED_NAME_UNCHANGED,
 } from "@/lib/ai/agents/nome-repetido";
 import { ToolPicker, useCatalogoDeFerramentas } from "./ToolPicker";
-import { RolagemDeChegada, type Chegada } from "@/lib/ui/rolagem-de-chegada";
+import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
 import { HandoffKeywordsInput } from "./HandoffKeywordsInput";
 import { LimiarDeSentimento } from "./LimiarDeSentimento";
@@ -407,7 +407,7 @@ export function AgentForm(props: Props) {
   const [publishing, setPublishing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   /** Arrival via the "Open agent" link on the Cases screen (`#cases_enabled`, #3975). */
-  const [chegada, setChegada] = React.useState<Chegada | null>(null);
+  const [chegada, setChegada] = React.useState<ScrollArrival | null>(null);
   React.useEffect(() => {
     if (window.location.hash === "#cases_enabled") {
       setChegada({ ancora: "cases_enabled", scrollY: window.scrollY });
@@ -1723,7 +1723,7 @@ export function AgentForm(props: Props) {
       </div>
 
       {chegada && (
-        <RolagemDeChegada {...chegada} esperando={catalogLoading} aoTerminar={finishArrival} />
+        <ArrivalScroll {...chegada} esperando={catalogLoading} aoTerminar={finishArrival} />
       )}
 
       {/* Publish dialog */}

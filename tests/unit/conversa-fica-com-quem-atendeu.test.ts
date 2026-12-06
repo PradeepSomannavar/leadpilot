@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  atendimentoConfigPatchSchema,
-  conversaFicaComQuemAtendeu,
-  mesclarSettingsDeAtendimento,
+  customerServiceConfigPatchSchema,
+  shouldKeepConversationWithHandlingAgent,
+  mergeCustomerServiceSettings,
   routingConfigSchema,
 } from "@/lib/schemas/routing";
 
@@ -16,12 +16,12 @@ describe("conversaFicaComQuemAtendeu", () => {
     ["texto \"true\"", { routing: { conversation_stays_with_attendant: "true" } }],
     ["1", { routing: { conversation_stays_with_attendant: 1 } }],
   ])("turned off with %s", (name, settings) => {
-    expect(conversaFicaComQuemAtendeu(settings)).toBe(false);
+    expect(shouldKeepConversationWithHandlingAgent(settings)).toBe(false);
   });
 
   it("only connects with the boolean true in settings.routing", () => {
     expect(
-      conversaFicaComQuemAtendeu({ routing: { conversation_stays_with_attendant: true } }),
+      shouldKeepConversationWithHandlingAgent({ routing: { conversation_stays_with_attendant: true } }),
     ).toBe(true);
   });
 
@@ -34,29 +34,29 @@ describe("mergeAtendimentoSettings preserves the setting", () => {
   const enabled = { routing: { ...routingConfigSchema.parse({}), conversation_stays_with_attendant: true } };
 
   it("old customer who does not send the key does not turn off the default setting", () => {
-    const input = atendimentoConfigPatchSchema.parse({ mode: "round_robin" });
-    const { settings } = mesclarSettingsDeAtendimento(enabled, input);
-    expect(conversaFicaComQuemAtendeu(settings)).toBe(true);
+    const input = customerServiceConfigPatchSchema.parse({ mode: "round_robin" });
+    const { settings } = mergeCustomerServiceSettings(enabled, input);
+    expect(shouldKeepConversationWithHandlingAgent(settings)).toBe(true);
   });
 
   it("sending false turns it off, sending true turns it on", () => {
-    const off = mesclarSettingsDeAtendimento(
+    const off = mergeCustomerServiceSettings(
       enabled,
-      atendimentoConfigPatchSchema.parse({ mode: "manual", conversation_stays_with_attendant: false }),
+      customerServiceConfigPatchSchema.parse({ mode: "manual", conversation_stays_with_attendant: false }),
     );
-    expect(conversaFicaComQuemAtendeu(off.settings)).toBe(false);
-    const on = mesclarSettingsDeAtendimento(
+    expect(shouldKeepConversationWithHandlingAgent(off.settings)).toBe(false);
+    const on = mergeCustomerServiceSettings(
       {},
-      atendimentoConfigPatchSchema.parse({ mode: "manual", conversation_stays_with_attendant: true }),
+      customerServiceConfigPatchSchema.parse({ mode: "manual", conversation_stays_with_attendant: true }),
     );
-    expect(conversaFicaComQuemAtendeu(on.settings)).toBe(true);
+    expect(shouldKeepConversationWithHandlingAgent(on.settings)).toBe(true);
   });
 
   it("company that never changed remains offline after saving something else", () => {
-    const { settings } = mesclarSettingsDeAtendimento(
+    const { settings } = mergeCustomerServiceSettings(
       {},
-      atendimentoConfigPatchSchema.parse({ mode: "manual" }),
+      customerServiceConfigPatchSchema.parse({ mode: "manual" }),
     );
-    expect(conversaFicaComQuemAtendeu(settings)).toBe(false);
+    expect(shouldKeepConversationWithHandlingAgent(settings)).toBe(false);
   });
 });

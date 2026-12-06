@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { buildContext } from "@/lib/automation/engine";
 import { evaluateConditions, resolveField } from "@/lib/automation/conditions";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -113,7 +113,7 @@ describe("birthday trigger does not offer decorative condition", () => {
 
 
     expect(
-      ENTIDADE_ESPERADA_POR_GATILHO["contact.birthday"],
+      EXPECTED_ENTITY_BY_TRIGGER["contact.birthday"],
       "o gatilho espera uma entidade diferente da que o cron `contact-birthdays` emite: a regra é salva, o aniversário chega, e o motor descarta o evento calado",
     ).toBe(eventOfAnniversary().entity_kind);
   });

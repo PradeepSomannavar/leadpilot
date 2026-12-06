@@ -5,7 +5,7 @@ import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { readJevConfig } from "@/lib/ai/decisao/config";
 import { enabledCapabilities, type OrganizationCapability } from "@/lib/organizacao/capacidades";
-import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
+import { shouldKeepConversationWithHandlingAgent } from "@/lib/schemas/routing";
 import { signatureConfig } from "@/lib/messaging/assinatura";
 
 export type FeatureLevel = "instalacao" | "organizacao" | "agente" | "servidor";
@@ -372,7 +372,7 @@ const OF_COMPANY: OptionalFeature[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: bySettings((s) => conversaFicaComQuemAtendeu(s)),
+    ler: bySettings((s) => shouldKeepConversationWithHandlingAgent(s)),
   },
   {
     id: "ia_volta_sozinha",

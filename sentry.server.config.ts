@@ -2,7 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, DEFAULT_SENTRY_DSN } from "./lib/sentry/dsn";
-import { opcoesDePrivacidade } from "./lib/sentry/privacidade";
+import { privacyOptions } from "./lib/sentry/privacidade";
 
 const sentryDsn = resolveSentryDsn(process.env.SENTRY_DSN);
 const community = isCommunityDsn(sentryDsn);
@@ -14,7 +14,7 @@ Sentry.init({
   tracesSampleRate: community ? 0 : 1,
 
 
-  ...opcoesDePrivacidade,
+  ...privacyOptions,
 });
 
 

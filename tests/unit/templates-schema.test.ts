@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { camposDoUploadDeTemplateSchema, createTemplateSchema, updateTemplateSchema } from "@/lib/schemas/templates";
+import { templateUploadFieldsSchema, createTemplateSchema, updateTemplateSchema } from "@/lib/schemas/templates";
 
 describe("createTemplateSchema", () => {
   it("accepts personal valid template", () => {
@@ -38,8 +38,8 @@ describe("expected snapshot of the media list", () => {
   });
 
   it("[] is a valid precondition; null is not a list", () => {
-    expect(camposDoUploadDeTemplateSchema.safeParse({ midias_esperadas: [] }).success).toBe(true);
-    expect(camposDoUploadDeTemplateSchema.safeParse({ midias_esperadas: null }).success).toBe(false);
+    expect(templateUploadFieldsSchema.safeParse({ midias_esperadas: [] }).success).toBe(true);
+    expect(templateUploadFieldsSchema.safeParse({ midias_esperadas: null }).success).toBe(false);
     expect(updateTemplateSchema.safeParse({ title: "Title", midias_esperadas: null }).success).toBe(false);
   });
 

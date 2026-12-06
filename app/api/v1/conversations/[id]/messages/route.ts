@@ -12,7 +12,7 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { listMessagesQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { comNomeDeQuemEnviou } from "@/lib/users/nome-de-quem-enviou";
+import { withSenderName } from "@/lib/users/nome-de-quem-enviou";
 
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
       qsParsed.data,
     );
     // #4031 — Include the name of the team member who sent each message in the payload.
-    const messagesWithSenderName = await comNomeDeQuemEnviou(messages, activeOrg.orgId);
+    const messagesWithSenderName = await withSenderName(messages, activeOrg.orgId);
     return ok(messagesWithSenderName, { requestId, meta: { cursor, has_more } });
   } catch (error) {
     if (error instanceof ApiError) {

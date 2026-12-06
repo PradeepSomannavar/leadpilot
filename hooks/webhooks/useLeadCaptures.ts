@@ -3,9 +3,9 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { DESFECHOS_DA_CAPTACAO } from "@/lib/schemas/lead-captures";
+import type { LEAD_CAPTURE_OUTCOMES } from "@/lib/schemas/lead-captures";
 
-export type DesfechoDaCaptacao = (typeof DESFECHOS_DA_CAPTACAO)[number];
+export type DesfechoDaCaptacao = (typeof LEAD_CAPTURE_OUTCOMES)[number];
 
 export interface LeadCaptureRow {
   id: string;

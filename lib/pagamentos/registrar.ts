@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 
 import { newNoticeToken } from "./assinatura";
 import { MAX_VALUE_CENTS, type ReceiptProvider, type ReceiptStatus } from "./vocabulario";
@@ -57,7 +57,7 @@ export async function registerReceipt(
   admin: SupabaseClient,
   entry: RegistrationInput,
 ): Promise<RegistrationResult> {
-  const currency = (entry.moeda ?? MOEDA_PADRAO).toUpperCase();
+  const currency = (entry.moeda ?? DEFAULT_CURRENCY).toUpperCase();
   if (!Number.isInteger(entry.valorCents) || entry.valorCents <= 0 || entry.valorCents > MAX_VALUE_CENTS) {
     return refusal("validation_failed", 422, "The amount must be greater than zero and within the limit.", {
       campo: "valor_cents",

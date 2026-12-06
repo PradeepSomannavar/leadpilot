@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { recorrenciaNoGanhoLigada } from "@/lib/schemas/settings";
+import { isRecurrenceOnWinEnabled } from "@/lib/schemas/settings";
 
 
 export const DEAL_RECURRENCE_DIRECTION = "in" as const;
@@ -97,7 +97,7 @@ export async function dealRecurrence(
     .select("settings")
     .eq("id", input.organizationId)
     .maybeSingle();
-  if (!recorrenciaNoGanhoLigada((org as { settings?: unknown } | null)?.settings)) {
+  if (!isRecurrenceOnWinEnabled((org as { settings?: unknown } | null)?.settings)) {
     return { estado: "ignorado", motivo: "opcao_desligada" };
   }
 

@@ -96,10 +96,10 @@ vi.mock("@/lib/waha/ingest", async (original) => {
       despachos += 1;
       const step = script.shift() ?? "ok";
       if (step === "transitoria") {
-        throw new ft.FalhaTransitoriaDeIngestao("messages.insert inbound", { code: "57014", message: "timeout" });
+        throw new ft.TransientIngestionFailure("messages.insert inbound", { code: "57014", message: "timeout" });
       }
       if (step === "permanente") {
-        throw new ft.FalhaPermanenteDeIngestao("messages.insert inbound", { code: "23502", message: "not null" });
+        throw new ft.PermanentIngestionFailure("messages.insert inbound", { code: "23502", message: "not null" });
       }
     },
   };
@@ -108,7 +108,7 @@ vi.mock("@/lib/waha/ingest", async (original) => {
 import { logger } from "@/lib/logger";
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 import { MAX_ATTEMPTS, replayWebhookArchive } from "@/lib/channels/reprocessar-arquivo-de-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
@@ -134,7 +134,7 @@ const outcomesRecorded = () =>
 
 beforeEach(() => {
 
-  limparMemoriaDeSessoes();
+  clearSessionCache();
   ops.length = 0;
   script = [];
   despachos = 0;

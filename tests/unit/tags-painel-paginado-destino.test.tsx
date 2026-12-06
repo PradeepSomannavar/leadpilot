@@ -2,14 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyRow } from "@/lib/schemas/tags";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { PainelDeTags } from "@/app/app/settings/tags/_painel";
 
-const row = (tag: string): LinhaDeVocabulario => ({
+const row = (tag: string): VocabularyRow => ({
   tag,
   uso_em_contatos: 1,
   uso_em_leads: 0,

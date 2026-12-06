@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
 import { currencyFieldExample, readCurrencyField } from "@/lib/leads/campo-de-moeda";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +63,7 @@ export function CamposObrigatoriosDialog({
   isPending = false,
 }: FieldsRequiredDialogProps) {
   const t = useT();
-  const currency = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const currency = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
   const [valuesLocal, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {

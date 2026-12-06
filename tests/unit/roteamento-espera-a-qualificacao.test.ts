@@ -11,8 +11,8 @@ import {
 } from "@/lib/routing/qualificacao-da-ia";
 import {
   channelRoutingPatchSchema,
-  ESPERA_PELA_IA_MAX_MINUTOS,
-  ESPERA_PELA_IA_MIN_MINUTOS,
+  MAX_AI_WAIT_MINUTES,
+  MIN_AI_WAIT_MINUTES,
   routingConfigSchema,
 } from "@/lib/schemas/routing";
 
@@ -134,10 +134,10 @@ describe("the edge: the waiting period in the body of the number rule", () => {
 
   it("null turns off; within the league range; out of range is refused", () => {
     expect(channelRoutingPatchSchema.parse({ ...body, ai_wait_minutes: null }).ai_wait_minutes).toBeNull();
-    for (const ok of [ESPERA_PELA_IA_MIN_MINUTOS, 1440, ESPERA_PELA_IA_MAX_MINUTOS]) {
+    for (const ok of [MIN_AI_WAIT_MINUTES, 1440, MAX_AI_WAIT_MINUTES]) {
       expect(channelRoutingPatchSchema.parse({ ...body, ai_wait_minutes: ok }).ai_wait_minutes).toBe(ok);
     }
-    for (const bad of [0, ESPERA_PELA_IA_MIN_MINUTOS - 1, ESPERA_PELA_IA_MAX_MINUTOS + 1, 60.5, "60"]) {
+    for (const bad of [0, MIN_AI_WAIT_MINUTES - 1, MAX_AI_WAIT_MINUTES + 1, 60.5, "60"]) {
       expect(channelRoutingPatchSchema.safeParse({ ...body, ai_wait_minutes: bad }).success).toBe(false);
     }
   });

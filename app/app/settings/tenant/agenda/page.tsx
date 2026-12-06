@@ -6,7 +6,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { clientePelaAgendaLigado, colegasPodemMexerNaAgendaLigado, meetAbertoLigado } from "@/lib/schemas/settings";
+import { isCustomerByCalendarEnabled, isCalendarEditingByTeammatesEnabled, isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { channelStateLabel } from "@/lib/channels/estado";
 import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
@@ -107,10 +107,10 @@ export default async function TiposDeAgendamentoPage() {
         usuarioAtualId={user.id}
         podeConfigurarGoogle={ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent}
         podeEditar={podeEditar}
-        clientePelaAgendaLigado={clientePelaAgendaLigado(org?.settings)}
+        clientePelaAgendaLigado={isCustomerByCalendarEnabled(org?.settings)}
         // A OPÇÃO DA AGENDA (migration 0343, issue #978): LIGADA por padrão, e a
         // régua de "ligado" é a ausência da chave — quem já instalou está no …
-        colegasPodemMexerNaAgendaLigado={colegasPodemMexerNaAgendaLigado(org?.settings)}
+        colegasPodemMexerNaAgendaLigado={isCalendarEditingByTeammatesEnabled(org?.settings)}
         // `manager` aqui, e não o `admin` de clientes: esta é regra da AGENDA, a
         // mesma tela dos prazos, e não reescreve dado nenhum. A RPC cobra de novo.
         podeMudarAgendaDosColegas={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager}
@@ -119,7 +119,7 @@ export default async function TiposDeAgendamentoPage() {
         podeLigarClientePelaAgenda={ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin}
         // A opção da issue #2063 (migration 0648): DESLIGADA por padrão, e
         // só o `true` explícito liga — a mesma régua de `meetAbertoLigado`.
-        meetAbertoLigado={meetAbertoLigado(org?.settings)}
+        meetAbertoLigado={isOpenMeetEnabled(org?.settings)}
         // `manager` como a irmã ao lado: é regra da AGENDA e não reescreve
         // dado nenhum. A RPC cobra de novo.
         podeMudarMeetAberto={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager}

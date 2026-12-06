@@ -53,7 +53,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: ORG, name: "Business", role: "admin" }),
 }));
 vi.mock("@/lib/team/convites", () => ({
-  emitirConvite: async () => {
+  issueInvitation: async () => {
     state.emitidos += 1;
     return { email_dispatched: true, accept_url: "https://exemplo.invalid/aceite" };
   },
@@ -115,7 +115,7 @@ const WRITES_OF_CREDENTIAL: Record<string, readonly string[]> = {
   contato_mcp_credenciais: ["insert", "upsert"],
 };
 
-const EMISSORES = new Set(["emitirConvite", "reenviarConvite", "issueInvite", "applyInvitation"]);
+const EMISSORES = new Set(["issueInvitation", "resendInvitation", "issueInvite", "applyInvitation"]);
 
 const RULE = "permanentAccessError";
 const CONTEXTS_THAT_APPLY_RULE: Record<string, string> = {
@@ -194,7 +194,7 @@ export async function plantar() {
     .from("api_tokens")
     .insert({ organization_id: "x" });
   await admin.from("user_organizations").update({ role: "admin" }).eq("user_id", "y");
-  await emitirConvite(admin, {});
+  await issueInvitation(admin, {});
 }
 export async function revogar() {
   await createAdminClient().from("api_tokens").update({ revoked_at: "agora" });
@@ -202,7 +202,7 @@ export async function revogar() {
     expect(withoutStores("app/actions/falsa.ts", falseValue)).toEqual([
       "app/actions/falsa.ts:4 api_tokens.insert",
       "app/actions/falsa.ts:7 user_organizations.update",
-      "app/actions/falsa.ts:8 emitirConvite()",
+      "app/actions/falsa.ts:8 issueInvitation()",
     ]);
     const saved = falseValue.replace(
       "const admin = createAdminClient();",

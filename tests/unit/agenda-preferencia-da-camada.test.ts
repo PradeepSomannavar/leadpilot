@@ -5,7 +5,7 @@ import {
   readLayerChoice,
   defaultLayerChoice,
 } from "@/lib/agenda/preferencia-da-camada";
-import { escolhaDaCamadaSchema } from "@/lib/schemas/agenda";
+import { layerSelectionSchema } from "@/lib/schemas/agenda";
 import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 const PIPELINES: PipelineWithDates[] = [
@@ -174,26 +174,26 @@ describe("choseFromLayerSchema — what the action accepts", () => {
       campo: "data_inicio",
       campoFim: null,
     };
-    expect(escolhaDaCamadaSchema.safeParse(complete).success).toBe(true);
-    expect(escolhaDaCamadaSchema.safeParse(defaultLayerChoice()).success).toBe(true);
+    expect(layerSelectionSchema.safeParse(complete).success).toBe(true);
+    expect(layerSelectionSchema.safeParse(defaultLayerChoice()).success).toBe(true);
   });
 
   it("wrong type refusal, funnelId that is not an id and field key outside the funnel ruler", () => {
-    expect(escolhaDaCamadaSchema.safeParse({ ligada: "true" }).success).toBe(false);
+    expect(layerSelectionSchema.safeParse({ ligada: "true" }).success).toBe(false);
 
 
     expect(
-      escolhaDaCamadaSchema.safeParse({ ligada: true, funilId: "", campo: null, campoFim: null })
+      layerSelectionSchema.safeParse({ ligada: true, funilId: "", campo: null, campoFim: null })
         .success,
     ).toBe(false);
     expect(
-      escolhaDaCamadaSchema.safeParse({
+      layerSelectionSchema.safeParse({
         ligada: true,
         funilId: "3f1c2a9e-7b1d-4a55-9c2f-6e8b0d1a2c34",
         campo: "data inicio",
         campoFim: null,
       }).success,
     ).toBe(false);
-    expect(escolhaDaCamadaSchema.safeParse(null).success).toBe(false);
+    expect(layerSelectionSchema.safeParse(null).success).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ export interface VoiceCallWithSession {
   createdBy: string | null;
 }
 
-export function podeEncerrar(call: VoiceCallWithSession, userId: string): boolean {
+export function canEnd(call: VoiceCallWithSession, userId: string): boolean {
   if (call.ownerUserId) return call.ownerUserId === userId;
   return call.createdBy !== null && call.createdBy === userId;
 }

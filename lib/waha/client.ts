@@ -5,21 +5,21 @@ import { describeWahaServer, type WahaServerCapabilities } from "@/lib/channels/
 import { logger } from "@/lib/logger";
 import { wahaPayloadSchema, type WahaPayload } from "@/lib/waha/envelope";
 import { classifyReachabilityFailure, explainReachabilityFailure } from "@/lib/net/alcance";
-import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
 
-export const CONVERSAS_IGNORADAS = {
+export const IGNORED_CONVERSATIONS = {
   status: true,
   broadcast: true,
   channels: true,
   groups: true,
 } as const;
 
-export const ACERVO_DO_HISTORICO = {
+export const HISTORY_ARCHIVE = {
   enabled: true,
   fullSync: true,
 } as const;
 
-export interface OpcoesDeAcervo {
+export interface ArchiveOptions {
   guardarHistorico?: boolean;
 }
 
@@ -43,17 +43,17 @@ function applyArchiveInConfig(config: Record<string, unknown>, storeLocal2: bool
   const noweb = current && typeof current === "object" && !Array.isArray(current)
     ? { ...(current as Record<string, unknown>) }
     : {};
-  noweb.store = storeLocal2 ? ACERVO_DO_HISTORICO : { enabled: false, fullSync: false };
+  noweb.store = storeLocal2 ? HISTORY_ARCHIVE : { enabled: false, fullSync: false };
   config.noweb = noweb;
 }
 
-export const CHAVES_DO_FILTRO_FIXAS = Object.fromEntries(
-  Object.entries(CONVERSAS_IGNORADAS).filter(([k]) => k !== "groups"),
-) as Omit<typeof CONVERSAS_IGNORADAS, "groups">;
+export const FIXED_FILTER_KEYS = Object.fromEntries(
+  Object.entries(IGNORED_CONVERSATIONS).filter(([k]) => k !== "groups"),
+) as Omit<typeof IGNORED_CONVERSATIONS, "groups">;
 
-export const TETO_PADRAO_MS = 15_000;
+export const DEFAULT_TIMEOUT_MS = 15_000;
 
-export { TETO_DE_MIDIA_MS };
+export { MEDIA_TIMEOUT_CAP_MS };
 
 export interface WahaClientOpts {
   tetoMs?: number;
@@ -71,7 +71,7 @@ const sessionSnapshotSchema = z.object({
 export type WahaSessionSnapshot = z.infer<typeof sessionSnapshotSchema>;
 type SessionOperation = "create" | "start" | "stop" | "logout" | "delete";
 
-export interface ContatoDoAparelho {
+export interface DeviceContact {
   id: string;
   name: string | null;
   pushname: string | null;
@@ -123,7 +123,7 @@ export class WahaClient {
     private readonly apiKey: string,
     opts: WahaClientOpts = {},
   ) {
-    this.tetoMs = opts.tetoMs ?? TETO_PADRAO_MS;
+    this.tetoMs = opts.tetoMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   private async fetchComTeto(
@@ -175,13 +175,13 @@ export class WahaClient {
     const ignore = session.config.ignore;
     if (ignore === undefined) return true;
     if (!ignore || typeof ignore !== "object" || Array.isArray(ignore)) return false;
-    return Object.entries(CHAVES_DO_FILTRO_FIXAS).every(([key, value]) =>
+    return Object.entries(FIXED_FILTER_KEYS).every(([key, value]) =>
       !(key in ignore) || (ignore as Record<string, unknown>)[key] === value);
   }
 
-  async createSession(name: string, options: OpcoesDeAcervo = {}): Promise<{ created: boolean; session: WahaSessionSnapshot }> {
-    const config: Record<string, unknown> = { ignore: CONVERSAS_IGNORADAS };
-    if (options.guardarHistorico) config.noweb = { store: ACERVO_DO_HISTORICO };
+  async createSession(name: string, options: ArchiveOptions = {}): Promise<{ created: boolean; session: WahaSessionSnapshot }> {
+    const config: Record<string, unknown> = { ignore: IGNORED_CONVERSATIONS };
+    if (options.guardarHistorico) config.noweb = { store: HISTORY_ARCHIVE };
     const res = await this.fetchComTeto(`${this.baseUrl}/api/sessions`, {
       method: "POST",
       headers: { "X-Api-Key": this.apiKey, "Content-Type": "application/json" },
@@ -196,10 +196,10 @@ export class WahaClient {
     return { created: res.ok, session };
   }
 
-  async startSession(name: string, optionsLocal: OpcoesDeAcervo = {}): Promise<{ qr?: string; status: string }> {
+  async startSession(name: string, optionsLocal: ArchiveOptions = {}): Promise<{ qr?: string; status: string }> {
     const creation = await this.createSession(name, optionsLocal);
     const ignore = creation.session.config?.ignore;
-    const filtersCurrent = ignore && typeof ignore === "object" && Object.entries(CHAVES_DO_FILTRO_FIXAS)
+    const filtersCurrent = ignore && typeof ignore === "object" && Object.entries(FIXED_FILTER_KEYS)
       .every(([key, value]) => (ignore as Record<string, unknown>)[key] === value);
     const archiveMissing = !archiveThisChecked(creation.session.config, optionsLocal.guardarHistorico);
     if (!creation.created && (!filtersCurrent || archiveMissing)) await this.convergirConfigDaSessao(name, optionsLocal);
@@ -247,7 +247,7 @@ export class WahaClient {
     return this.finishSession(name, "logout");
   }
 
-  async convergirConfigDaSessao(name: string, optionsLocal2: OpcoesDeAcervo = {}): Promise<boolean> {
+  async convergirConfigDaSessao(name: string, optionsLocal2: ArchiveOptions = {}): Promise<boolean> {
     const url = `${this.baseUrl}/api/sessions/${encodeURIComponent(name)}`;
     try {
       const currentLocal = await this.fetchComTeto(url, { headers: { "X-Api-Key": this.apiKey } });
@@ -275,11 +275,11 @@ export class WahaClient {
       const ignoreCurrent = (typeof sessionLocal.config.ignore === "object" && sessionLocal.config.ignore !== null
         ? sessionLocal.config.ignore
         : {}) as Record<string, unknown>;
-      const groupsCurrent = typeof ignoreCurrent.groups === "boolean" ? ignoreCurrent.groups : CONVERSAS_IGNORADAS.groups;
+      const groupsCurrent = typeof ignoreCurrent.groups === "boolean" ? ignoreCurrent.groups : IGNORED_CONVERSATIONS.groups;
       const storeHistory = optionsLocal2.guardarHistorico;
-      const filterChecked = Object.entries(CHAVES_DO_FILTRO_FIXAS).every(([k, v]) => ignoreCurrent[k] === v);
+      const filterChecked = Object.entries(FIXED_FILTER_KEYS).every(([k, v]) => ignoreCurrent[k] === v);
       if (filterChecked && archiveThisChecked(sessionLocal.config, storeHistory)) return true;
-      const config: Record<string, unknown> = { ...sessionLocal.config, ignore: { ...CHAVES_DO_FILTRO_FIXAS, groups: groupsCurrent } };
+      const config: Record<string, unknown> = { ...sessionLocal.config, ignore: { ...FIXED_FILTER_KEYS, groups: groupsCurrent } };
       applyArchiveInConfig(config, storeHistory);
 
       const res = await this.fetchComTeto(url, {
@@ -453,7 +453,7 @@ export class WahaClient {
     if (ignoreCurrentLocal && ignoreCurrentLocal.groups === !receive) return true;
     const ignore = {
       ...((typeof currentLocal2.config.ignore === "object" && currentLocal2.config.ignore) || {}),
-      ...CHAVES_DO_FILTRO_FIXAS,
+      ...FIXED_FILTER_KEYS,
       groups: !receive,
     };
     const put = await this.fetchComTeto(url, {
@@ -642,7 +642,7 @@ export class WahaClient {
   async listarAgendaDoAparelho(
     session: string,
     page: { limit: number; offset: number },
-  ): Promise<ContatoDoAparelho[]> {
+  ): Promise<DeviceContact[]> {
     const url = new URL(`${this.baseUrl}/api/contacts/all`);
     url.searchParams.set("session", session);
     url.searchParams.set("limit", String(page.limit));
@@ -655,7 +655,7 @@ export class WahaClient {
     if (!res.ok) throw new Error(`waha_contacts_all_${res.status}`);
     const rawLocal4: unknown = await res.json().catch(() => null);
     if (!Array.isArray(rawLocal4)) return [];
-    const contactsLocal: ContatoDoAparelho[] = [];
+    const contactsLocal: DeviceContact[] = [];
     for (const item of rawLocal4) {
       const parsed = contactOfDeviceSchema.safeParse(item);
       if (!parsed.success) continue;
@@ -705,7 +705,7 @@ export class WahaClient {
       method: "POST",
       headers: { "X-Api-Key": this.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({ session, chatId, ...plan.payload }),
-    }, TETO_DE_MIDIA_MS);
+    }, MEDIA_TIMEOUT_CAP_MS);
     if (!res.ok) {
       throw new Error(`waha_${res.status}`);
     }
@@ -727,7 +727,7 @@ export class WahaClient {
           ...(image.contacts?.length ? { contacts: image.contacts } : {}),
         }),
       },
-      TETO_DE_MIDIA_MS,
+      MEDIA_TIMEOUT_CAP_MS,
     );
     if (!res.ok) {
       throw new Error(`waha_status_${res.status}`);

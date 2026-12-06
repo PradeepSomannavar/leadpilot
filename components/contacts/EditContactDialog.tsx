@@ -31,8 +31,8 @@ import {
 } from "@/lib/contacts/endereco-por-cep";
 import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
 import {
-  contactPatchSchemaDoPais,
-  CONTACT_TIPOS,
+  contactPatchSchemaForCountry,
+  CONTACT_TYPES,
   type ContactPatch,
   type ContactType,
 } from "@/lib/schemas/contacts";
@@ -195,7 +195,7 @@ export function EditContactDialog({
     payload.tags = tags;
     payload.custom_fields = values.custom_fields ?? {};
 
-    const parsed = contactPatchSchemaDoPais(profile).safeParse(payload);
+    const parsed = contactPatchSchemaForCountry(profile).safeParse(payload);
     if (!parsed.success) {
       setServerError(parsed.error.issues[0]?.message ?? t("Invalid data"));
       return;
@@ -257,7 +257,7 @@ export function EditContactDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CONTACT_TIPOS.map((typeLocal) => (
+                {CONTACT_TYPES.map((typeLocal) => (
                   <SelectItem key={typeLocal} value={typeLocal}>
                     {t(LABEL_OF_TYPE[typeLocal])}
                   </SelectItem>

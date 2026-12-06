@@ -18,9 +18,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PencilSimple, Trash, DragHandle } from "@/lib/ui/icons";
-import type { MessageTemplate, GrupoDeRespostas } from "@/hooks/inbox/useMessageTemplates";
+import type { MessageTemplate, ReplyGroup } from "@/hooks/inbox/useMessageTemplates";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
-import { secoesDeRespostas } from "@/lib/templates/grupos";
+import { replySections } from "@/lib/templates/grupos";
 
 /** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
 export interface PropsDeLista {
@@ -190,17 +190,17 @@ export function ListaPlana({ templates, podeMover, onEditar, onExcluir, aoSoltar
 }
 
 /** O `droppableId` de uma seção — o mesmo vocabulário que o pai lê no `DropResult`. */
-export function chaveDaSecao(grupo: GrupoDeRespostas | null): string {
+export function chaveDaSecao(grupo: ReplyGroup | null): string {
   return grupo ? `grupo:${grupo.id}` : "sem-grupo";
 }
 
 interface PropsAgrupada extends PropsDeLista {
-  grupos: GrupoDeRespostas[];
+  grupos: ReplyGroup[];
   /** Só `manager+` vê renomear/excluir/reordenar — a mesma régua da policy. */
   podeGerirGrupos: boolean;
-  onRenomearGrupo: (grupo: GrupoDeRespostas) => void;
-  onExcluirGrupo: (grupo: GrupoDeRespostas) => void;
-  onMoverGrupo: (grupo: GrupoDeRespostas, direcao: -1 | 1) => void;
+  onRenomearGrupo: (grupo: ReplyGroup) => void;
+  onExcluirGrupo: (grupo: ReplyGroup) => void;
+  onMoverGrupo: (grupo: ReplyGroup, direcao: -1 | 1) => void;
 }
 
 /**
@@ -220,7 +220,7 @@ export function ListaAgrupada({
   onMoverGrupo,
 }: PropsAgrupada) {
   const t = useT();
-  const secoes = secoesDeRespostas(templates, grupos);
+  const secoes = replySections(templates, grupos);
   // Defesa: quem chama já conferiu que há grupo. Sem grupo, a lista de hoje.
   if (!secoes) return <ListaPlana {...{ templates, podeMover, onEditar, onExcluir, aoSoltar }} />;
 
@@ -325,13 +325,13 @@ export function ListaDeRespostas({
   grupos,
   ...props
 }: PropsDeLista & {
-  grupos?: GrupoDeRespostas[] | null;
+  grupos?: ReplyGroup[] | null;
   podeGerirGrupos?: boolean;
-  onRenomearGrupo?: (grupo: GrupoDeRespostas) => void;
-  onExcluirGrupo?: (grupo: GrupoDeRespostas) => void;
-  onMoverGrupo?: (grupo: GrupoDeRespostas, direcao: -1 | 1) => void;
+  onRenomearGrupo?: (grupo: ReplyGroup) => void;
+  onExcluirGrupo?: (grupo: ReplyGroup) => void;
+  onMoverGrupo?: (grupo: ReplyGroup, direcao: -1 | 1) => void;
 }) {
-  const secoes = secoesDeRespostas(props.templates, grupos);
+  const secoes = replySections(props.templates, grupos);
   if (!secoes) return <ListaPlana {...props} />;
   return (
     <ListaAgrupada

@@ -11,7 +11,7 @@ import { evaluateConditions } from "@/lib/automation/conditions";
 import { buildContext } from "@/lib/automation/engine";
 import type { ActionCtx } from "@/lib/automation/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { createAutomationRuleSchema, ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { createAutomationRuleSchema, EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
 import {
   historicoDeDemonstracao,
@@ -54,7 +54,7 @@ function eventOfMessage(body: string): EventRow {
     id: "87500000-1111-4000-8000-000000000001",
     organization_id: ORG,
     event_type: "message.received",
-    entity_kind: ENTIDADE_ESPERADA_POR_GATILHO["message.received"],
+    entity_kind: EXPECTED_ENTITY_BY_TRIGGER["message.received"],
     entity_id: "87500000-1111-4000-8000-000000000002",
     payload: { contact_id: CONTACT, direction: "inbound", type: "text", body_preview: body },
     metadata: {},
@@ -68,7 +68,7 @@ function eventOfLeadCreated(): EventRow {
     id: "87500000-1111-4000-8000-000000000003",
     organization_id: ORG,
     event_type: "lead.created",
-    entity_kind: ENTIDADE_ESPERADA_POR_GATILHO["lead.created"],
+    entity_kind: EXPECTED_ENTITY_BY_TRIGGER["lead.created"],
     entity_id: LEAD,
     payload: { lead_id: LEAD },
     metadata: {},

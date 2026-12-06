@@ -6,7 +6,7 @@ import {
   strongIdentityConflicts,
   type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
-import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
+import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 
 function contact(id: string, fields: Partial<ContactForDeduplication> = {}): ContactForDeduplication {
   return {
@@ -32,14 +32,14 @@ describe("#4138 · the company option", () => {
   it("1. missing, false, the string \"true\" and garbage are OFF; only the boolean true turns on", () => {
 
 
-    expect(duplicadosPorNomeLigado(undefined)).toBe(false);
-    expect(duplicadosPorNomeLigado({})).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: {} })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: false } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: "true" } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: 1 } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: [] })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: true } })).toBe(true);
+    expect(isDuplicateDetectionByNameEnabled(undefined)).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({})).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: {} })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: false } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: "true" } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: 1 } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: [] })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: true } })).toBe(true);
   });
 
   it("2. the option coexists with other CRM rules without deleting any", () => {
@@ -48,8 +48,8 @@ describe("#4138 · the company option", () => {
     const settings = {
       crm: { cliente_pela_agenda: true, duplicados_por_nome: true, pos_venda_dias: 7 },
     };
-    expect(duplicadosPorNomeLigado(settings)).toBe(true);
-    expect(duplicadosPorNomeLigado({ crm: { ...settings.crm, duplicados_por_nome: false } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled(settings)).toBe(true);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { ...settings.crm, duplicados_por_nome: false } })).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import { logger } from "@/lib/logger";
-import { camposVisiveis } from "@/lib/schemas/mostrar-quando";
+import { visibleFields } from "@/lib/schemas/mostrar-quando";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
@@ -138,7 +138,7 @@ export function validateRequiredFields(entry: FieldsInput): FieldVerdict {
   };
 
   const fields = pipelineFields(settings);
-  const visibleItems = new Set(camposVisiveis(fields, values).map((field) => field.key));
+  const visibleItems = new Set(visibleFields(fields, values).map((field) => field.key));
 
 
 

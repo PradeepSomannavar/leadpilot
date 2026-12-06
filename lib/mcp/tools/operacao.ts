@@ -19,7 +19,7 @@ import {
   type OperationsDeps,
 } from "@/lib/operacao/entradas-automaticas";
 import { listMarkers, listTeam } from "@/lib/operacao/marcadores-e-time";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 import {
   MAX_VALUE_KEY,
   MAX_VARIABLE_VALUE,
@@ -444,7 +444,7 @@ export const crmListTeamMembers: McpToolDefinition<typeof listTeamShape> = {
     const time = await listTeam(deps(ctx));
 
 
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       time.map((p) => p.user_id),

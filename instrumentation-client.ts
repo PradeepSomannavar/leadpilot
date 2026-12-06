@@ -1,9 +1,9 @@
 // This file configures the initialization of Sentry on the client.
 
 import * as Sentry from "@sentry/nextjs";
-import { resolveSentryDsn, isCommunityDsn, integracoesDoCliente } from "./lib/sentry/dsn";
-import { opcoesDePrivacidade } from "./lib/sentry/privacidade";
-import { integracoesDeReplay, pararReplayEmRotaComCredencial } from "./lib/sentry/replay";
+import { resolveSentryDsn, isCommunityDsn, clientIntegrations } from "./lib/sentry/dsn";
+import { privacyOptions } from "./lib/sentry/privacidade";
+import { replayIntegrations, stopReplayOnCredentialRoute } from "./lib/sentry/replay";
 
 const sentryDsn = resolveSentryDsn(
   typeof window !== "undefined" ? window.__PUBLIC_ENV__?.SENTRY_DSN : undefined,
@@ -16,10 +16,10 @@ Sentry.init({
 
 
   integrations: (padraoDoSdk) => [
-    ...integracoesDoCliente(padraoDoSdk, community),
+    ...clientIntegrations(padraoDoSdk, community),
 
 
-    ...integracoesDeReplay(
+    ...replayIntegrations(
       typeof window !== "undefined" ? window.location.href : "",
       Sentry.replayIntegration,
     ),
@@ -33,10 +33,10 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
 
 
-  ...opcoesDePrivacidade,
+  ...privacyOptions,
 });
 
 export function onRouterTransitionStart(href: string, navigationType: string): void {
-  pararReplayEmRotaComCredencial(href, Sentry.getReplay());
+  stopReplayOnCredentialRoute(href, Sentry.getReplay());
   Sentry.captureRouterTransitionStart(href, navigationType);
 }

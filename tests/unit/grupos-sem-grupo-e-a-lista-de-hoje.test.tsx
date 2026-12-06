@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ListaDeRespostas } from "@/app/app/templates/_components/ListaDeRespostas";
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
-import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
+import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 
 const TEMPLATES = [
   { id: "1", title: "Meu Pessoal", body: "Oi {{primeiro_nome}}", shortcut: "oi", owner_user_id: "u1" },
@@ -31,7 +31,7 @@ const TEMPLATES = [
 const canMove = (template: MessageTemplate) =>
   template.owner_user_id === "u1" || template.owner_user_id === null;
 
-function list(groups: GrupoDeRespostas[] | null | undefined) {
+function list(groups: ReplyGroup[] | null | undefined) {
   return render(
     <ListaDeRespostas
       templates={TEMPLATES}
@@ -50,7 +50,7 @@ const RESOURCES = [
   { id: "3", title: "Pessoal do Outro", body: "Segredo", mostrar_na_barra: true },
 ];
 
-const GROUPS: GrupoDeRespostas[] = [
+const GROUPS: ReplyGroup[] = [
   { id: "g-fechamento", name: "Fechamento", ordem: 3000 },
   { id: "g-abordagem", name: "Abordagem", ordem: 1000 },
   { id: "g-objecao", name: "Objeção", ordem: 2000 },

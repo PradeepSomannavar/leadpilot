@@ -46,13 +46,13 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
   },
 }));
 
-import { conferirContratoWaha, lerRoteamentoWaha } from "@/lib/waha/envelope";
+import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
 import { parseChatId } from "@/lib/waha/ingest";
 import { POST } from "@/app/api/v1/webhooks/waha/route";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 
-beforeEach(() => limparMemoriaDeSessoes());
+beforeEach(() => clearSessionCache());
 
 const REAL = {
   event: "message.any",
@@ -80,8 +80,8 @@ const REAL = {
 };
 
 const readEnvelopeWaha = (rawBody: string) => {
-  const r = lerRoteamentoWaha(rawBody);
-  return r.ok ? conferirContratoWaha(r.envelope) : r;
+  const r = readWahaRouting(rawBody);
+  return r.ok ? checkWahaContract(r.envelope) : r;
 };
 
 const order = (body: unknown) =>
@@ -155,7 +155,7 @@ describe("the payload outside the contract is rejected, and the field is named",
   it("stage 1 refuses what it reads itself — the session and id that go to the file", () => {
 
 
-    const r = lerRoteamentoWaha(JSON.stringify({ session: 1, payload: { id: 2 } }));
+    const r = readWahaRouting(JSON.stringify({ session: 1, payload: { id: 2 } }));
     if (r.ok) throw new Error("o estágio de roteamento ACEITOU o que devia recusar");
     expect([...r.campos].sort()).toEqual(["payload.id", "session"]);
   });

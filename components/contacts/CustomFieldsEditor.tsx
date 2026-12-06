@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import { Input } from "@/components/ui/input";
 import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { searchOptions, canonicalValue } from "@/lib/leads/campos-pesquisaveis";
 import { cn } from "@/lib/utils";
-import { camposVisiveis, type MostrarQuando } from "@/lib/schemas/mostrar-quando";
+import { visibleFields, type ShowWhen } from "@/lib/schemas/mostrar-quando";
 import { fieldMessage } from "@/lib/leads/padrao-do-campo";
 
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
@@ -44,7 +44,7 @@ export interface CustomFieldDef {
   type: CustomFieldType;
   required?: boolean;
   options?: Array<{ value: string; label: string; aliases?: string[] }>;
-  mostrar_quando?: MostrarQuando;
+  mostrar_quando?: ShowWhen;
   padrao?: string;
   mensagem_padrao?: string;
   allow_new?: boolean;
@@ -81,7 +81,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
   }, [baseId, searchOpen, highlighted, draftsOfSearch]);
   const org = useActiveOrg();
   const phoneExample = countryProfile(org?.country).telefoneExemplo;
-  const currencyOfField = org?.currency ?? MOEDA_PADRAO;
+  const currencyOfField = org?.currency ?? DEFAULT_CURRENCY;
   function set(key: string, v: unknown) {
     onChange({ ...value, [key]: v });
   }
@@ -100,7 +100,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
     });
   }
 
-  const visibleItems = camposVisiveis(fields, value);
+  const visibleItems = visibleFields(fields, value);
 
   return (
     <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", className)}>

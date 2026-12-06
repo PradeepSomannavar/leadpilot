@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 
-import { createClientDeEntradaComGoogle } from "@/lib/supabase/server";
+import { createGoogleSignInClient } from "@/lib/supabase/server";
 import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
 import { googleProviderState } from "@/lib/auth/provedor-google";
 import { audit } from "@/lib/audit";
@@ -31,7 +31,7 @@ export async function signInWithGoogle(
     return { ok: false, error: "google_indisponivel" };
   }
 
-  const supabase = await createClientDeEntradaComGoogle();
+  const supabase = await createGoogleSignInClient();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",

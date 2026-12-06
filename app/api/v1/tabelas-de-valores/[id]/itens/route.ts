@@ -7,9 +7,9 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  buscarTabelaDeValores,
-  lerItemPorCodigo,
-  listarItensDaTabela,
+  fetchPriceTable,
+  readItemByCode,
+  listTableItems,
 } from "@/lib/tabela-de-valores/store";
 
 export const dynamic = "force-dynamic";
@@ -45,11 +45,11 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const pool = getRequestPool();
   const org = authz.org.orgId;
-  const table = await buscarTabelaDeValores(pool, org, tableId);
+  const table = await fetchPriceTable(pool, org, tableId);
   if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
   if (filter.data.codigo) {
-    const item = await lerItemPorCodigo(pool, org, tableId, filter.data.codigo);
+    const item = await readItemByCode(pool, org, tableId, filter.data.codigo);
     if (!item)
       return fail("not_found", t("Procedure not found in this table."), 404, {
         requestId,
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok({ tabela: table.nome, item }, { requestId, headers });
   }
 
-  const items = await listarItensDaTabela(pool, org, tableId, {
+  const items = await listTableItems(pool, org, tableId, {
     limite: filter.data.limite,
     busca: filter.data.busca ?? null,
   });

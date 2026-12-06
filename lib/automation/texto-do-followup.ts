@@ -5,17 +5,17 @@ import { attachPipelineFields } from "./campos-do-render";
 import { attachRenderOptions } from "./opcoes-do-render";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { organizationTimeZone } from "./cron-de-data";
-import { resolverVariaveis, saudacaoDaHora, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import { resolveVariables, timeBasedGreeting, type SendInstant } from "@/lib/variaveis/resolvedor";
 
 
 export function renderFollowupText(
   text: string,
   context: Record<string, unknown>,
-  now?: InstanteDoEnvio,
+  now?: SendInstant,
 ): string {
 
 
-  return resolverVariaveis(text, context, {
+  return resolveVariables(text, context, {
     fonte: "automacao",
     quandoVazio: "remover",
     agora: now,
@@ -54,7 +54,7 @@ export async function contactContext(
 
 
 
-  context.saudacao = saudacaoDaHora(
+  context.saudacao = timeBasedGreeting(
     new Date(),
     organizationTimeZone(organization.rows[0]?.timezone),
   );

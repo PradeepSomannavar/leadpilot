@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { instanteDoBanco } from '@/lib/tempo/agora';
+import { databaseInstant } from '@/lib/tempo/agora';
 
 import { insertInboxItem } from '../db/repository';
 import type { Logger } from '../obs/logger';
@@ -85,7 +85,7 @@ export async function countAutomaticReplies(
     const raw = row?.mais_antiga ?? null;
 
 
-    const moreOldest = instanteDoBanco(raw);
+    const moreOldest = databaseInstant(raw);
     return {
       naJanela: row?.na_janela ?? 0,
       maisAntigaEm: moreOldest === null ? null : new Date(moreOldest),

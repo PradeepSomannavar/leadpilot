@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { avisoDeTransferenciaLigado } from "@/lib/schemas/settings";
+import { isTransferNoticeEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
 import { AvisoDeTransferencia } from "./_components/AvisoDeTransferencia";
@@ -27,7 +27,7 @@ export default async function AvisoDeCasoPage() {
   // Same rule as the handoff and handler: missing means enabled.
   const supabase = await createClient();
   const { data } = await supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle();
-  const handoffs = avisoDeTransferenciaLigado(data?.settings);
+  const handoffs = isTransferNoticeEnabled(data?.settings);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">

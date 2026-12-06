@@ -15,8 +15,8 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { createTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { grupoDaOrganizacao } from "@/lib/templates/grupo-da-resposta";
-import { posicaoEntre } from "@/lib/templates/ordem";
+import { organizationGroup } from "@/lib/templates/grupo-da-resposta";
+import { positionBetween } from "@/lib/templates/ordem";
 
 export const dynamic = "force-dynamic";
 const COLS =
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // The GROUP (#3245) must belong to the active organization. `null` is always valid —
   // it means "no group". The database's composite FK is the second barrier;
   try {
-    if (!(await grupoDaOrganizacao(supabase, org.orgId, groupId))) {
+    if (!(await organizationGroup(supabase, org.orgId, groupId))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (firstError) throw new Error("Error creating template.");
     const lowest = (first as { ordem: number } | null)?.ordem ?? null;
     // `posicaoEntre(null, x)` is never `null`: only a tie between TWO neighbors is.
-    const position = posicaoEntre(null, lowest)!;
+    const position = positionBetween(null, lowest)!;
 
     const { data, error } = await supabase
       .from("message_templates")

@@ -17,14 +17,14 @@ import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { useSectors } from "@/hooks/team/useSectors";
-import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
+import type { TaskPlan } from "@/lib/tarefas/plano";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
 import { valorDaCondicaoNaTela } from "@/app/app/webhooks/_components/CondicaoDoContato";
 import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
 import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
 
 import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao } from "./visual";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
@@ -54,7 +54,7 @@ export function DescricaoDoAtendente({ config }: { config: Record<string, unknow
   const { data: membros } = useAssignableMembers(true);
   const nomeDe = (userId: unknown) => {
     const membro = membros?.find((m) => m.user_id === userId);
-    return membro ? rotuloDoMembro(membro, t) : null;
+    return membro ? memberLabel(membro, t) : null;
   };
   // #2041 — no rodízio, a caixa mostra a fila na ordem em vez de uma pessoa só.
   if (config.modo === "rodizio") {
@@ -111,7 +111,7 @@ function DescricaoDoPlano({ config }: { config: Record<string, unknown> }) {
   const { data } = useQuery({
     queryKey: ["settings", "task-plans"],
     queryFn: async () =>
-      (await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>("/api/v1/settings/task-plans")).data,
+      (await apiClient.get<{ data: { planos: TaskPlan[] } }>("/api/v1/settings/task-plans")).data,
   });
   const plano = data?.planos.find((p) => p.id === config.plano_id);
   return <>{plano ? plano.nome : t("Choose the task plan")}</>;

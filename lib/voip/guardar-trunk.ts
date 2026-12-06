@@ -2,15 +2,15 @@ import { audit } from "@/lib/audit";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export function nomeDoEndpoint(organizationId: string): string {
+export function endpointName(organizationId: string): string {
   return `org-${organizationId}-trunk-endpoint`;
 }
 
-export type ResultadoDeGuardarTrunk =
+export type SaveTrunkResult =
   | { ok: true }
   | { ok: false; motivo: "senha_obrigatoria_na_criacao" | "cifragem" | "banco"; detalhe?: string };
 
-export interface PedidoDeGuardarTrunk {
+export interface SaveTrunkRequest {
   admin: ReturnType<typeof createAdminClient>;
   orgId: string;
   userId: string;
@@ -22,7 +22,7 @@ export interface PedidoDeGuardarTrunk {
   isActive: boolean;
 }
 
-export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDeGuardarTrunk> {
+export async function saveTrunk(p: SaveTrunkRequest): Promise<SaveTrunkResult> {
   const { data: existing, error: fetchErr } = await p.admin
     .from("voip_trunk_settings")
     .select("organization_id")
@@ -43,7 +43,7 @@ export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDe
     port: p.port,
     username: p.username,
     from_domain: p.fromDomain,
-    endpoint_name: nomeDoEndpoint(p.orgId),
+    endpoint_name: endpointName(p.orgId),
     is_active: p.isActive,
     updated_by: p.userId,
   };

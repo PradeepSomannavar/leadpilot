@@ -1,5 +1,5 @@
 import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/agenda/protecao-followup";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -186,7 +186,7 @@ export async function loadRiskRadar(
 
 
     const [followups, convs, contacts] = await Promise.all([
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("cron_jobs")
           .select("contact_id, next_run_at")
@@ -196,14 +196,14 @@ export async function loadRiskRadar(
           .gt("next_run_at", nowIso)
           .in("contact_id", batch),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("conversations")
           .select("id, contact_id, assignee_kind")
           .eq("organization_id", organizationId)
           .in("contact_id", batch),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("contacts")
           .select("id, name, display_name")

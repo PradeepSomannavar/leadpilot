@@ -1,13 +1,13 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { TipoDeTelefone, WhatsappDoTelefone } from "@/lib/types/contacts";
+import type { PhoneType, PhoneWhatsApp } from "@/lib/types/contacts";
 import { invalidarFichaDoTelefone } from "@/hooks/contacts/invalidarFichaDoTelefone";
 
 export interface AdicionarTelefoneInput {
   phone_number: string;
-  type?: TipoDeTelefone;
-  whatsapp?: WhatsappDoTelefone;
+  type?: PhoneType;
+  whatsapp?: PhoneWhatsApp;
   label?: string;
 }
 

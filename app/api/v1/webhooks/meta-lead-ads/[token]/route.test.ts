@@ -35,7 +35,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(),
 }));
 vi.mock("@/lib/webhooks/captacao", () => ({
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
   registrarCaptacaoRecusada: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({

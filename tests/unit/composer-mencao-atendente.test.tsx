@@ -55,7 +55,7 @@ window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-import { rotuloDoAtendente } from "@/lib/users/rotulo-do-atendente";
+import { agentLabel } from "@/lib/users/rotulo-do-atendente";
 
 import { Composer } from "@/components/inbox/Composer";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
@@ -243,12 +243,12 @@ describe("the nameless attendant's label, in one place (#3023)", () => {
 
   it("the helper is the source: registered name passes; empty, blank or null falls into the single label", () => {
     const t = (key: string) => key;
-    expect(rotuloDoAtendente("Ana Lima", t)).toBe("Ana Lima");
-    expect(rotuloDoAtendente(null, t)).toBe("Agent with no name");
-    expect(rotuloDoAtendente(undefined, t)).toBe("Agent with no name");
+    expect(agentLabel("Ana Lima", t)).toBe("Ana Lima");
+    expect(agentLabel(null, t)).toBe("Agent with no name");
+    expect(agentLabel(undefined, t)).toBe("Agent with no name");
 
-    expect(rotuloDoAtendente("   ", t)).toBe("Agent with no name");
+    expect(agentLabel("   ", t)).toBe("Agent with no name");
 
-    expect(rotuloDoAtendente(null, t)).not.toMatch(/sem-nome-0004/);
+    expect(agentLabel(null, t)).not.toMatch(/sem-nome-0004/);
   });
 });

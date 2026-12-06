@@ -10,8 +10,8 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { normalizeHex } from "@/lib/branding/rampa";
 import {
-  marcaDaOrganizacaoSchema,
-  type MarcaDaOrganizacaoInput,
+  organizationBrandingSchema,
+  type OrganizationBrandingInput,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -32,9 +32,9 @@ export type UpdateMarcaDaOrganizacaoResult =
 
 /** Changes the name and color the ORGANIZATION displays in the product. */
 export async function updateMarcaDaOrganizacao(
-  input: MarcaDaOrganizacaoInput,
+  input: OrganizationBrandingInput,
 ): Promise<UpdateMarcaDaOrganizacaoResult> {
-  const parsed = marcaDaOrganizacaoSchema.safeParse(input);
+  const parsed = organizationBrandingSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }

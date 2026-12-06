@@ -13,7 +13,7 @@ import { readTicket, listTickets, type VisibleConversations } from "@/lib/escala
 import { readHumanContinuity } from "@/lib/escalacao/continuidade";
 import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import type { McpContext, McpToolDefinition } from "../types";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 
 function actorAudit(ctx: McpContext): {
@@ -47,7 +47,7 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof attendantsInpu
     const roster = await loadCustomerServiceRoster(ctx.supabase, ctx.organizationId, now);
 
 
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       roster.map((a) => a.userId),

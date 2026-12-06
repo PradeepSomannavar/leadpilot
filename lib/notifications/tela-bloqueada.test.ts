@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import type { LockScreenContent } from "@/lib/schemas/settings";
 
 import type { PushPayload } from "./push_payload";
 import { readLockScreen, redactForLockScreen } from "./tela-bloqueada";
@@ -52,7 +52,7 @@ describe("redigirParaATelaBloqueada", () => {
   });
 
   it("modo desconhecido cai no oculto", () => {
-    expect(redactForLockScreen(complete, "tudo" as ConteudoNaTelaBloqueada, "en")).toStrictEqual(
+    expect(redactForLockScreen(complete, "tudo" as LockScreenContent, "en")).toStrictEqual(
       redactForLockScreen(complete, "oculto", "en"),
     );
   });

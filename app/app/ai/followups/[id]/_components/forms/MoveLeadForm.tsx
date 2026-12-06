@@ -14,7 +14,7 @@ import { etapasPorFunil, nomeDaEtapa } from "@/hooks/followup/useEtapasDeGatilho
 import { useT } from "@/hooks/i18n/useT";
 import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 
 import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import type { ConfigOf } from "./shared";
@@ -91,7 +91,7 @@ export function MoveLeadForm({
             <SelectContent>
               {options.map((option) => (
                 <SelectItem key={option.valor} value={option.valor}>
-                  {option.doFunil ? option.valor : t(rotuloDoMotivoDePerda(option.valor))}
+                  {option.doFunil ? option.valor : t(lossReasonLabel(option.valor))}
                 </SelectItem>
               ))}
             </SelectContent>

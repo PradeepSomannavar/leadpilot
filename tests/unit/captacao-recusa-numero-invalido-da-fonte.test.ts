@@ -42,7 +42,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: h.criarLead }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));

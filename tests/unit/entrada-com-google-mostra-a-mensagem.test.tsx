@@ -5,14 +5,14 @@ import userEvent from "@testing-library/user-event";
 import { redirect } from "next/navigation";
 import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
 import { audit } from "@/lib/audit";
-import { createClientDeEntradaComGoogle } from "@/lib/supabase/server";
+import { createGoogleSignInClient } from "@/lib/supabase/server";
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => null })),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/supabase/server", () => ({ createClientDeEntradaComGoogle: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createGoogleSignInClient: vi.fn() }));
 
 const signInWithAuth = vi.fn();
 const URL_GOOGLE = "https://accounts.google.com/o/oauth2/v2/auth?client_id=x";
@@ -40,7 +40,7 @@ beforeEach(() => {
   assign.mockReset();
 
   Object.defineProperty(window, "location", { configurable: true, value: { ...original, assign } });
-  vi.mocked(createClientDeEntradaComGoogle).mockResolvedValue({
+  vi.mocked(createGoogleSignInClient).mockResolvedValue({
     auth: { signInWithOAuth: signInWithAuth },
   } as never);
 });

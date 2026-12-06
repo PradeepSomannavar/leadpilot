@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
-import { usePecaDoRodape, type PecaDoRodape } from "@/lib/ui/rodape-ocupado";
+import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
 import { useContact } from "@/hooks/contacts/useContact";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
@@ -17,7 +17,7 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export const PAINEL_DE_CHAMADA: PecaDoRodape = {
+export const PAINEL_DE_CHAMADA: FooterElement = {
   dono: "components/voice/ActiveCallPanel.tsx",
   distancia: 16,
   altura: 64,
@@ -38,7 +38,7 @@ export function ActiveCallPanel() {
   const contactQuery = useContact(call?.contact_id ?? "");
   const [duration, setDuration] = useState(0);
   const t = useT();
-  const anchor = usePecaDoRodape(PAINEL_DE_CHAMADA);
+  const anchor = useFooterElement(PAINEL_DE_CHAMADA);
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
   const name = contact ? contactLabel(contact) : phoneForDisplay(call?.peer_phone ?? "");

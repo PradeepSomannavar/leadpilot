@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Database } from "@/lib/database.types";
-import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
@@ -441,7 +441,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
       for await (const chunk of req) chunks.push(Buffer.from(chunk));
       const raw = Buffer.concat(chunks);
       const path = new URL(req.url ?? "/", GRAPH_BASE).pathname;
-      const expectedPath = `/${VERSAO_PADRAO_DA_GRAPH}/${DATASET_ID}/events`;
+      const expectedPath = `/${DEFAULT_GRAPH_VERSION}/${DATASET_ID}/events`;
       const valid = req.method === "POST" && path === expectedPath && raw.length <= 1_000_000;
       let body: unknown = null;
       try {
@@ -573,7 +573,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
     });
     for (const capture of recentes) {
       expect(capture.method).toBe("POST");
-      expect(capture.path).toBe(`/${VERSAO_PADRAO_DA_GRAPH}/${DATASET_ID}/events`);
+      expect(capture.path).toBe(`/${DEFAULT_GRAPH_VERSION}/${DATASET_ID}/events`);
       expect(capture.bearerValido, "somente o bearer sintético chega ao receptor").toBe(true);
       expect(capture.status === 200 || capture.status === 503).toBe(true);
       const body = capture.body as {
@@ -654,7 +654,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
     const [post] = posts(eventId);
     expect(post).toMatchObject({
       method: "POST",
-      path: `/${VERSAO_PADRAO_DA_GRAPH}/${DATASET_ID}/events`,
+      path: `/${DEFAULT_GRAPH_VERSION}/${DATASET_ID}/events`,
       bearerValido: true,
       status: 200,
     });

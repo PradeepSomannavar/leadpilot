@@ -16,7 +16,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { installationProvider } from "@/lib/cobranca/configuracao";
 import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(req: NextRequest) {
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
-  const body = novoPlanoSchema.safeParse(await req.json().catch(() => null));
+  const body = newPlanSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return fail("validation_failed", "Invalid plan", 400, { requestId, details: body.error.flatten() });
   }
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   const { data: plano, error } = await admin
     .from("cobranca_planos")
     .insert({ ...body.data, updated_by: adminCtx.user.id })
-    .select(COLUNAS_DO_PLANO)
+    .select(PLAN_COLUMNS)
     .single();
   if (error?.code === "23505") {
     return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });

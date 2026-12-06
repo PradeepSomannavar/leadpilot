@@ -125,7 +125,7 @@ const PAIRS: Array<{
     tabela: "webhook_lead_captures",
     coluna: "outcome",
     arquivo: "lib/schemas/lead-captures.ts",
-    simbolo: "DESFECHOS_DA_CAPTACAO",
+    simbolo: "LEAD_CAPTURE_OUTCOMES",
   },
   {
     tabela: "automation_rule_runs",
@@ -137,14 +137,14 @@ const PAIRS: Array<{
     tabela: "crm_tasks",
     coluna: "priority",
     arquivo: "lib/tarefas/tipos.ts",
-    simbolo: "PRIORIDADES_DA_TAREFA",
+    simbolo: "TASK_PRIORITIES",
   },
   {
     tabela: "crm_tasks",
     coluna: "status",
     // lib/tarefas/tipos.ts → SITUACOES_DA_TAREFA.
     arquivo: "lib/tarefas/tipos.ts",
-    simbolo: "SITUACOES_DA_TAREFA",
+    simbolo: "TASK_STATUSES",
   },
 
 

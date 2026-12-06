@@ -13,7 +13,7 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { resolveProposalItems } from "@/lib/propostas/itens";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { resolveProposalDefaults } from "@/lib/propostas/padroes-da-organizacao";
-import { propostaCreateSchema } from "@/lib/schemas/propostas";
+import { proposalCreateSchema } from "@/lib/schemas/propostas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (disabledResponse) return disabledResponse;
   const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = propostaCreateSchema.safeParse(await req.json().catch(() => null));
+  const parsed = proposalCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: parsed.error.flatten() });
   }

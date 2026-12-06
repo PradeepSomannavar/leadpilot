@@ -13,24 +13,24 @@ import {
 import { synchronize } from "@/lib/cobranca/sincronizar";
 import { logger } from "@/lib/logger";
 import { NuvemshopApiClient } from "@/lib/nuvemshop/api-client";
-import { desligarSessaoDeVozNoTransporte } from "@/lib/voice/desparear";
+import { disconnectVoiceSessionOnTransport } from "@/lib/voice/desparear";
 import { getWacallsClient } from "@/lib/wacalls/client";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export type DesfechoExterno = "ok" | "falhou" | "nao_se_aplica";
+export type ExternalOutcome = "ok" | "falhou" | "nao_se_aplica";
 
-export interface ResultadoDaExclusao {
+export interface DeletionResult {
   organizacao: string;
   slug: string;
   contagens: Record<string, number>;
-  canais: Array<{ id: string; provedor: string; desfecho: DesfechoExterno; motivo?: string }>;
-  voz: DesfechoExterno;
-  nuvemshop: DesfechoExterno;
+  canais: Array<{ id: string; provedor: string; desfecho: ExternalOutcome; motivo?: string }>;
+  voz: ExternalOutcome;
+  nuvemshop: ExternalOutcome;
   arquivos: { encontrados: number; removidos: number; falhas: number };
   usuarios: { removidos: string[]; mantidos: Array<{ id: string; motivo: string }> };
 }
 
-export class ExclusaoRecusada extends Error {
+export class RejectedDeletion extends Error {
   constructor(
     public readonly codigo:
       | "not_found"
@@ -47,7 +47,7 @@ export class ExclusaoRecusada extends Error {
   }
 }
 
-export class ExclusaoInterrompida extends Error {
+export class InterruptedDeletion extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ExclusaoInterrompida";
@@ -88,11 +88,11 @@ const MESSAGE_OF_PROVIDER_UNAVAILABLE =
 const MESSAGE_OF_SUBSCRIPTION_LIVE =
   "This company still has an active subscription with the billing provider. Cancel the subscription before deleting: deleting it now would leave the provider charging with nobody here to cancel.";
 
-async function disableVoice(orgId: string, sessionOfVoice: string | null): Promise<DesfechoExterno> {
+async function disableVoice(orgId: string, sessionOfVoice: string | null): Promise<ExternalOutcome> {
   const wacalls = getWacallsClient();
   if (!wacalls || !sessionOfVoice) return "nao_se_aplica";
   try {
-    await desligarSessaoDeVozNoTransporte(wacalls, sessionOfVoice);
+    await disconnectVoiceSessionOnTransport(wacalls, sessionOfVoice);
     return "ok";
   } catch (err) {
     logger.warn("[exclusao] falha ao desligar a voz", {
@@ -144,7 +144,7 @@ async function inventoryNuvemshop(
 async function disableNuvemshop(
   orgId: string,
   store: StoreInventoried | null,
-): Promise<DesfechoExterno> {
+): Promise<ExternalOutcome> {
   if (!store) return "nao_se_aplica";
   if (!store.accessToken) return "falhou";
   const client = new NuvemshopApiClient({ storeId: store.storeId, accessToken: store.accessToken });
@@ -166,7 +166,7 @@ async function disableNuvemshop(
 async function clearFiles(
   admin: SupabaseClient,
   orgId: string,
-): Promise<ResultadoDaExclusao["arquivos"]> {
+): Promise<DeletionResult["arquivos"]> {
   let foundItems = 0;
   let removedItems = 0;
   let failures = 0;
@@ -208,7 +208,7 @@ async function clearFiles(
 async function removeLogins(
   admin: SupabaseClient,
   candidates: string[],
-): Promise<ResultadoDaExclusao["usuarios"]> {
+): Promise<DeletionResult["usuarios"]> {
   const removedItemsLocal: string[] = [];
   const retainedItems: Array<{ id: string; motivo: string }> = [];
   for (const id of candidates) {
@@ -223,13 +223,13 @@ async function removeLogins(
   return { removidos: removedItemsLocal, mantidos: retainedItems };
 }
 
-export async function excluirOrganizacao(
+export async function deleteOrganization(
   admin: SupabaseClient,
   entry: Entry,
-): Promise<ResultadoDaExclusao> {
+): Promise<DeletionResult> {
   const reason = entry.motivo.trim();
   if (reason.length < 10) {
-    throw new ExclusaoRecusada(
+    throw new RejectedDeletion(
       "motivo_curto",
       "Enter the reason for the deletion (at least 10 characters).",
     );
@@ -243,16 +243,16 @@ export async function excluirOrganizacao(
   if (orgErr) throw new Error(`exclusao_leitura: ${orgErr.message}`);
   if (!org) return resume(admin, entry);
   if (!isSuspended(org.status)) {
-    throw new ExclusaoRecusada(
+    throw new RejectedDeletion(
       "state_conflict",
       "Only a suspended organization can be deleted. Suspend it first.",
     );
   }
   if (org.suspended_kind === "cobranca") {
-    throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
+    throw new RejectedDeletion("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
   }
   if (entry.confirmacao !== org.slug) {
-    throw new ExclusaoRecusada(
+    throw new RejectedDeletion(
       "confirmacao_divergente",
       "The confirmation doesn't match the organization's identifier.",
     );
@@ -260,7 +260,7 @@ export async function excluirOrganizacao(
 
   const reread = await synchronize(admin, entry.orgId);
   if (reread.tipo === "falhou") {
-    throw new ExclusaoRecusada("provedor_indisponivel", MESSAGE_OF_PROVIDER_UNAVAILABLE);
+    throw new RejectedDeletion("provedor_indisponivel", MESSAGE_OF_PROVIDER_UNAVAILABLE);
   }
 
   const inventory = await inventoryOrganizationChannels(admin, entry.orgId);
@@ -276,19 +276,19 @@ export async function excluirOrganizacao(
       p_request_id: entry.requestId,
     });
   } catch (err) {
-    throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${messageOf(err)}`);
+    throw new InterruptedDeletion(`exclusao_banco_sem_resposta: ${messageOf(err)}`);
   }
   const rpcErr = rpc.error;
   if (rpcErr) {
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_cobranca_pendente")
-      throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
+      throw new RejectedDeletion("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_assinatura_viva")
-      throw new ExclusaoRecusada("exclusao_com_assinatura_viva", MESSAGE_OF_SUBSCRIPTION_LIVE);
+      throw new RejectedDeletion("exclusao_com_assinatura_viva", MESSAGE_OF_SUBSCRIPTION_LIVE);
     if (rpcErr.code === "PT409")
-      throw new ExclusaoRecusada("state_conflict", "The organization is no longer suspended.");
+      throw new RejectedDeletion("state_conflict", "The organization is no longer suspended.");
     if (rpcErr.code === "PT404")
-      throw new ExclusaoRecusada("not_found", "Organization not found.");
-    if (!rpcErr.code) throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${rpcErr.message}`);
+      throw new RejectedDeletion("not_found", "Organization not found.");
+    if (!rpcErr.code) throw new InterruptedDeletion(`exclusao_banco_sem_resposta: ${rpcErr.message}`);
     throw new Error(`exclusao_banco: ${rpcErr.message}`);
   }
   const database = rpc.data as {
@@ -307,21 +307,21 @@ export async function excluirOrganizacao(
   });
 }
 
-async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<ResultadoDaExclusao> {
+async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<DeletionResult> {
   const { data, error } = await admin
     .from("api_audit_log")
     .select("action, metadata")
     .eq("resource_type", "organization")
     .eq("resource_id", entryLocal.orgId)
     .in("action", ["organization.deleted", "organization.deletion_completed"]);
-  if (error) throw new ExclusaoInterrompida(`exclusao_retomada_leitura: ${error.message}`);
+  if (error) throw new InterruptedDeletion(`exclusao_retomada_leitura: ${error.message}`);
   const rows = (data ?? []) as Array<{ action: string; metadata: TombstoneOfDeletion }>;
   const tombstone = rows.find((l) => l.action === "organization.deleted")?.metadata;
   if (!tombstone || rows.some((l) => l.action === "organization.deletion_completed")) {
-    throw new ExclusaoRecusada("not_found", "Organization not found.");
+    throw new RejectedDeletion("not_found", "Organization not found.");
   }
   if (entryLocal.confirmacao !== tombstone.slug) {
-    throw new ExclusaoRecusada(
+    throw new RejectedDeletion(
       "confirmacao_divergente",
       "The confirmation doesn't match the organization's identifier.",
     );
@@ -330,7 +330,7 @@ async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<Resulta
   const { data: removableItems, error: logErr } = await admin.rpc("fn_logins_sem_vinculo", {
     p_users: tombstone.membros ?? [],
   });
-  if (logErr) throw new ExclusaoInterrompida(`exclusao_retomada_logins: ${logErr.message}`);
+  if (logErr) throw new InterruptedDeletion(`exclusao_retomada_logins: ${logErr.message}`);
 
   const storeId = tombstone.inventario_externo?.nuvemshop_store_id;
   return completeAfterOfCommit(admin, entryLocal, {
@@ -354,7 +354,7 @@ async function completeAfterOfCommit(
     removiveis: string[];
     retomada: boolean;
   },
-): Promise<ResultadoDaExclusao> {
+): Promise<DeletionResult> {
   try {
     invalidateOrganization(entryLocal2.orgId);
 
@@ -366,7 +366,7 @@ async function completeAfterOfCommit(
     const users = await removeLogins(admin, after.removiveis);
     invalidateUser(...users.removidos);
 
-    const output: ResultadoDaExclusao = {
+    const output: DeletionResult = {
       organizacao: entryLocal2.orgId,
       slug: after.slug,
       contagens: after.contagens,
@@ -400,6 +400,6 @@ async function completeAfterOfCommit(
 
     return output;
   } catch (err) {
-    throw new ExclusaoInterrompida(`exclusao_depois_do_commit: ${messageOf(err)}`);
+    throw new InterruptedDeletion(`exclusao_depois_do_commit: ${messageOf(err)}`);
   }
 }

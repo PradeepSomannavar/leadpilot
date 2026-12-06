@@ -25,21 +25,21 @@ import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import type {
-  NovaTarefa,
-  PrioridadeDaTarefa,
-  SituacaoDaTarefa,
-  Tarefa,
+  NewTask,
+  TaskPriority,
+  TaskStatus,
+  Task,
 } from "@/lib/tarefas/tipos";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
   aberto: boolean;
   aoMudarAbertura: (aberto: boolean) => void;
   /** `null` = criar. */
-  tarefa?: Tarefa | null;
+  tarefa?: Task | null;
   /** `YYYY-MM-DD` vindo do clique numa célula do calendário. */
   prazoSugerido?: string;
-  aoSalvar: (entrada: NovaTarefa) => Promise<unknown>;
+  aoSalvar: (entrada: NewTask) => Promise<unknown>;
   leadId?: string | null;
   contactId?: string | null;
   /**
@@ -116,8 +116,8 @@ export function FormularioDeTarefa({
   const [descricao, setDescricao] = useState(tarefa?.description ?? "");
   const [dia, setDia] = useState(tarefa?.due_date ? prazo.dia : (prazoSugerido ?? ""));
   const [hora, setHora] = useState(tarefa?.due_date ? prazo.hora : "09:00");
-  const [prioridade, setPrioridade] = useState<PrioridadeDaTarefa>(tarefa?.priority ?? "medium");
-  const [situacao, setSituacao] = useState<SituacaoDaTarefa>(tarefa?.status ?? "pending");
+  const [prioridade, setPrioridade] = useState<TaskPriority>(tarefa?.priority ?? "medium");
+  const [situacao, setSituacao] = useState<TaskStatus>(tarefa?.status ?? "pending");
   const responsavelInicial = (editando ? tarefa?.assigned_to : responsavelPadrao) ?? NINGUEM;
   const [responsavel, setResponsavel] = useState<string>(responsavelInicial);
   const [salvando, setSalvando] = useState(false);
@@ -272,7 +272,7 @@ export function FormularioDeTarefa({
               <Label htmlFor="tarefa-prioridade">{t("Priority")}</Label>
               <Select
                 value={prioridade}
-                onValueChange={(v) => setPrioridade(v as PrioridadeDaTarefa)}
+                onValueChange={(v) => setPrioridade(v as TaskPriority)}
               >
                 <SelectTrigger id="tarefa-prioridade">
                   <SelectValue />
@@ -288,7 +288,7 @@ export function FormularioDeTarefa({
 
             <div className="space-y-1.5">
               <Label htmlFor="tarefa-situacao">{t("Status")}</Label>
-              <Select value={situacao} onValueChange={(v) => setSituacao(v as SituacaoDaTarefa)}>
+              <Select value={situacao} onValueChange={(v) => setSituacao(v as TaskStatus)}>
                 <SelectTrigger id="tarefa-situacao">
                   <SelectValue />
                 </SelectTrigger>
@@ -314,7 +314,7 @@ export function FormularioDeTarefa({
                   <SelectItem key={membro.user_id} value={membro.user_id}>
                     {membro.user_id === usuario.id
                       ? t("Me")
-                      : rotuloDoMembro(membro, t)}
+                      : memberLabel(membro, t)}
                   </SelectItem>
                 ))}
                 {/* O responsável de hoje pode não estar mais na lista (saiu da

@@ -11,7 +11,7 @@ import {
   workingHoursSummary,
   DAY_LABELS,
 } from "@/lib/agenda/editor-de-jornada";
-import { FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
 import type { AvailabilitySchedule, ScheduleWindow } from "@/lib/schemas/routing";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +52,7 @@ export function HorarioDoSetorDialog({
 }) {
   const t = useT();
   const inicial = setor.schedule;
-  const fusoPadrao = fusoOferecidoOuPadrao(organizationTimezone);
+  const fusoPadrao = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(inicial?.timezone || fusoPadrao);
   const [windows, setWindows] = useState<ScheduleWindow[]>(inicial?.windows ?? []);
   const [gravado, setGravado] = useState<{
@@ -104,7 +104,7 @@ export function HorarioDoSetorDialog({
               onChange={(e) => setTimezone(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             >
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {f.rotulo} — {f.codigo}
                 </option>

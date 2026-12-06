@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
-import { chatIndividualDaMensagem, chatSegueNaFicha } from '@/lib/waha/ultima-recebida';
+import { messageIndividualChat, doesChatStillBelongToRecord } from '@/lib/waha/ultima-recebida';
 import { readTestNumbers, canNumberTest, isPreGoLiveActive } from '@/lib/ai/elegibilidade/pre-go-live';
 import { channelDisabled } from '@/lib/channels/desativado';
 
@@ -183,9 +183,9 @@ async function lastContactInbound(
     );
     const externalId = receivedItems[0]?.external_id;
     if (!externalId) return null;
-    const chat = chatIndividualDaMensagem(chatIdFromWaMessageId(externalId));
+    const chat = messageIndividualChat(chatIdFromWaMessageId(externalId));
     if (!chat) return null;
-    return chatSegueNaFicha(chat, [m.phone_number, ...extras.map((e) => e.phone_number)]) ? chat : null;
+    return doesChatStillBelongToRecord(chat, [m.phone_number, ...extras.map((e) => e.phone_number)]) ? chat : null;
   } catch (err) {
 
     log.warn('watchdog: endereço da última recebida indisponível; segue pela regra de hoje', {

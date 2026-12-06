@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { tagsInternasDaOrg } from "@/lib/schemas/settings";
+import { organizationInternalTags } from "@/lib/schemas/settings";
 
 import { normalizeTags } from "./tag-normalizada";
 
@@ -49,5 +49,5 @@ export async function readInternalTags(
     return [];
   }
   if (!data) return [];
-  return tagsInternasDaOrg((data as { settings?: unknown }).settings);
+  return organizationInternalTags((data as { settings?: unknown }).settings);
 }

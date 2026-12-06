@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
-import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
+import { shouldKeepConversationWithHandlingAgent } from "@/lib/schemas/routing";
 
 export interface TakeOverConversationAfterSendParams {
   supabase: SupabaseClient;
@@ -33,7 +33,7 @@ export async function takeOverConversationAfterSend(
       .eq("id", p.organizationId)
       .maybeSingle();
     if (orgError) throw orgError;
-    if (!conversaFicaComQuemAtendeu(org?.settings)) return;
+    if (!shouldKeepConversationWithHandlingAgent(org?.settings)) return;
 
     const { data: claimed, error: claimError } = await p.supabase.rpc("fn_conversation_assign", {
       p_organization_id: p.organizationId,

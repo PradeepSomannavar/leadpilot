@@ -34,7 +34,7 @@ import {
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { classifyGoogleError, type GoogleOperation } from "./erros";
 import { shouldCreateOpenSpace } from "./oauth";
-import { meetAbertoLigado } from "@/lib/schemas/settings";
+import { isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
 import { emitChangeFromGoogle } from "./mudanca-vinda-do-google";
 
@@ -144,7 +144,7 @@ export async function decideOpenSpace(
         .maybeSingle(),
     ]);
     if (organizationError || connectionError) return false;
-    const enabled = meetAbertoLigado((orgRow as { settings?: unknown } | null)?.settings);
+    const enabled = isOpenMeetEnabled((orgRow as { settings?: unknown } | null)?.settings);
     const scopes = (connRow as { scopes?: string[] | null } | null)?.scopes ?? [];
     return shouldCreateOpenSpace({ ligada: enabled }, scopes);
   } catch {

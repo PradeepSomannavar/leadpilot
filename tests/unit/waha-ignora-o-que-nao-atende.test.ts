@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
+import { IGNORED_CONVERSATIONS, WahaClient } from "@/lib/waha/client";
 
 const fetchOriginal = globalThis.fetch;
 let calls: { url: string; metodo: string; corpo: unknown }[] = [];
@@ -15,7 +15,7 @@ function espionar(responses: Record<string, number>) {
     return {
       ok: status >= 200 && status < 300,
       status,
-      json: async () => ({ name: "s1", status: "SCAN_QR_CODE", config: { ignore: CONVERSAS_IGNORADAS }, engine: { engine: "NOWEB" } }),
+      json: async () => ({ name: "s1", status: "SCAN_QR_CODE", config: { ignore: IGNORED_CONVERSATIONS }, engine: { engine: "NOWEB" } }),
       text: async (): Promise<string> => "",
     };
   }) as unknown as typeof fetch;
@@ -37,7 +37,7 @@ describe("the session is born ignoring what the CRM does not address", () => {
   it("states are the category that weighs the most — they cannot leave the list", () => {
 
 
-    expect(CONVERSAS_IGNORADAS.status, "os estados voltaram a ser recebidos").toBe(true);
+    expect(IGNORED_CONVERSATIONS.status, "os estados voltaram a ser recebidos").toBe(true);
   });
 });
 
@@ -69,13 +69,13 @@ describe("session that ALREADY exists is corrected — without taking the config
     const put = seen.find((v) => v.metodo === "PUT");
     const cfg = (put?.corpo as { config?: Record<string, unknown> })?.config;
     expect(cfg?.webhooks, "o PUT apagou os webhooks da sessão").toEqual(WEBHOOKS);
-    expect(cfg?.ignore).toEqual(CONVERSAS_IGNORADAS);
+    expect(cfg?.ignore).toEqual(IGNORED_CONVERSATIONS);
   });
 
   it("Don't rewrite it when it's already the way we want it", async () => {
 
 
-    const seen = withSession({ webhooks: WEBHOOKS, ignore: { ...CONVERSAS_IGNORADAS } });
+    const seen = withSession({ webhooks: WEBHOOKS, ignore: { ...IGNORED_CONVERSATIONS } });
     await new WahaClient("http://w", "k").startSession("s1");
     expect(seen.some((v) => v.metodo === "PUT"), "reiniciou a sessão à toa").toBe(false);
   });

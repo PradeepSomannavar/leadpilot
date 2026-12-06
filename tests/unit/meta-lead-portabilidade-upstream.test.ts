@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
+import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
 import { buildClonePayload } from "@/lib/leads/clonar-para-funil";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -49,7 +49,7 @@ describe("Feature The gateway to the official main", () => {
     });
     expect(
       messageCtwaAnchor(
-        extrairAtribuicaoWaha(
+        extractWahaAttribution(
           message({
             sourceType: "ad",
             sourceId: "anuncio-1",
@@ -60,7 +60,7 @@ describe("Feature The gateway to the official main", () => {
     ).toEqual({ meta_ctwa_message_v1: proof });
     expect(
       messageCtwaAnchor(
-        extrairAtribuicaoWaha(
+        extractWahaAttribution(
           message({
             sourceType: "ad",
             sourceId: "anuncio-1",

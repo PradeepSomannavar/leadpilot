@@ -2,7 +2,7 @@
 import type { Queryable } from '../../queue/queue';
 import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
-import { isoLocalComOffset } from '@/lib/tempo/agora';
+import { localIsoWithOffset } from '@/lib/tempo/agora';
 import { logger } from '@/lib/logger';
 import { contactName } from '@/lib/contacts/rotulo-do-contato';
 import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
@@ -445,7 +445,7 @@ function fitToBudget(
       body,
 
 
-      sent_at: isoLocalComOffset(m.sent_at, timezone),
+      sent_at: localIsoWithOffset(m.sent_at, timezone),
       ...(sender !== null &&
       (sender.name !== null || sender.phone !== null)
         ? { sender: { name: sender.name, phone: sender.phone } }

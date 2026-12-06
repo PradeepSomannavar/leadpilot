@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CANONICAL_LOST_REASONS,
-  categoriaPadraoDoMotivo,
-  rotuloDoMotivoDePerda,
+  defaultCategoryForReason,
+  lossReasonLabel,
 } from "@/lib/schemas/leads";
 import { translate } from "@/lib/i18n/dicionario";
 

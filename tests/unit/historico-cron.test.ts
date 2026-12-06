@@ -159,7 +159,7 @@ describe("history import cron (#999)", () => {
   });
 
   it("the margin for a call is the WAHA customer's standard ceiling, and it is up to the download", async () => {
-    const { TETO_PADRAO_MS: CEILING_PATTERN_MS } = await vi.importActual<typeof ClienteWaha>("@/lib/waha/client");
+    const { DEFAULT_TIMEOUT_MS: CEILING_PATTERN_MS } = await vi.importActual<typeof ClienteWaha>("@/lib/waha/client");
     const { MAX_DOWNLOAD_MS: CEILING_DOWNLOAD_MS } = await import("@/lib/channels/historico/prazo");
     expect(MARGEM_TO_CALL_MS).toBe(CEILING_PATTERN_MS);
     expect(CEILING_DOWNLOAD_MS).toBeLessThanOrEqual(MARGEM_TO_CALL_MS);

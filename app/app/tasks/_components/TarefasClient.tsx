@@ -18,17 +18,17 @@ import { useTasks } from "@/hooks/tasks/useTasks";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAttendants } from "@/hooks/team/useAttendants";
 import { useSectors, type Sector } from "@/hooks/team/useSectors";
-import { responsavelDoFiltro, type FiltroDeResponsavel } from "@/lib/tarefas/filtro-de-responsavel";
-import type { NovaTarefa, SituacaoDaTarefa, Tarefa } from "@/lib/tarefas/tipos";
+import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tarefas/filtro-de-responsavel";
+import type { NewTask, TaskStatus, Task } from "@/lib/tarefas/tipos";
 
 import { CalendarioDeTarefas } from "./CalendarioDeTarefas";
 import { FormularioDeTarefa } from "./FormularioDeTarefa";
 import { ListaDeTarefas } from "./ListaDeTarefas";
 import { QuadroDeTarefas } from "./QuadroDeTarefas";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /** "aberto" não é uma situação do banco: é o filtro que a tela abre por padrão. */
-type FiltroDeSituacao = "aberto" | SituacaoDaTarefa;
+type FiltroDeSituacao = "aberto" | TaskStatus;
 
 /** Um funil do seletor. A lista vem da página (servidor): `GET /api/v1/pipelines` exige manager. */
 export interface FunilDoFiltro {
@@ -52,7 +52,7 @@ export function TarefasClient({
   const usuario = useUser();
   const [modo, setModo] = useState<"lista" | "calendario" | "quadro">("lista");
   const [situacao, setSituacao] = useState<FiltroDeSituacao>("aberto");
-  const [responsavel, setResponsavel] = useState<FiltroDeResponsavel>(minhasDeInicio ? "eu" : "todos");
+  const [responsavel, setResponsavel] = useState<AssigneeFilter>(minhasDeInicio ? "eu" : "todos");
   // Setor de atendimento (Fiscal, Contábil, DP, TI, etc.). "todos" = sem filtro.
   const [setor, setSetor] = useState<string>("todos");
   // Setores é módulo opcional (doc 213): desligado, as rotas respondem 404 e o
@@ -90,7 +90,7 @@ export function TarefasClient({
 
   // "todos" = sem filtro (a tela abre assim). Qualquer outro valor é o id de um funil.
   const [funil, setFunil] = useState<string>("todos");
-  const [emEdicao, setEmEdicao] = useState<Tarefa | null>(null);
+  const [emEdicao, setEmEdicao] = useState<Task | null>(null);
   const [formAberto, setFormAberto] = useState(false);
   const [prazoSugerido, setPrazoSugerido] = useState<string | undefined>();
   // A CHAVE DE REMONTAGEM do formulário. Ele lê o estado inicial das props
@@ -109,7 +109,7 @@ export function TarefasClient({
   } = useTasks(
     {
       ...(situacao === "aberto" ? { aberto: true } : { status: situacao }),
-      assigned_to: responsavelDoFiltro(responsavel),
+      assigned_to: assigneeFromFilter(responsavel),
       pipeline_id: funil === "todos" ? undefined : funil,
       sector_id: setor === "todos" ? undefined : setor,
     },
@@ -127,14 +127,14 @@ export function TarefasClient({
     setFormAberto(true);
   }
 
-  function abrirEdicao(tarefa: Tarefa) {
+  function abrirEdicao(tarefa: Task) {
     setEmEdicao(tarefa);
     setPrazoSugerido(undefined);
     setAberturas((n) => n + 1);
     setFormAberto(true);
   }
 
-  async function salvar(entrada: NovaTarefa) {
+  async function salvar(entrada: NewTask) {
     if (emEdicao) await editarTarefa(emEdicao.id, entrada);
     else await criarTarefa(entrada);
   }
@@ -213,7 +213,7 @@ export function TarefasClient({
             </Select>
           )}
 
-          <Select value={responsavel} onValueChange={(v) => setResponsavel(v as FiltroDeResponsavel)}>
+          <Select value={responsavel} onValueChange={(v) => setResponsavel(v as AssigneeFilter)}>
             <SelectTrigger aria-label={t("Owner")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-responsavel">
               <SelectValue />
             </SelectTrigger>
@@ -224,7 +224,7 @@ export function TarefasClient({
                 .filter((m) => m.user_id !== usuario.id)
                 .map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </SelectItem>
                 ))}
               <SelectItem value="ninguem">{t("No owner")}</SelectItem>
@@ -346,7 +346,7 @@ export function TarefasClient({
                 podeEditar={podeEditar}
                 // A situação NÃO vai: no quadro as colunas são as situações.
                 filtros={{
-                  assigned_to: responsavelDoFiltro(responsavel),
+                  assigned_to: assigneeFromFilter(responsavel),
                   pipeline_id: funil === "todos" ? undefined : funil,
                   sector_id: setor === "todos" ? undefined : setor,
                 }}

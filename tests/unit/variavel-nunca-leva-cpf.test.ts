@@ -6,11 +6,11 @@ import { describe, expect, it } from "vitest";
 import { CONTACT_CPF_COLUMNS } from "@/lib/automation/conditions";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
-import { RESOLVEDORES } from "@/lib/variaveis/catalogo";
-import { resolverVariaveis, type QuandoVazio } from "@/lib/variaveis/resolvedor";
+import { RESOLVERS } from "@/lib/variaveis/catalogo";
+import { resolveVariables, type WhenEmpty } from "@/lib/variaveis/resolvedor";
 
 const SECRET = "52998224725";
-const POLICIES: readonly QuandoVazio[] = ["vazio", "literal", "remover", "pular"];
+const POLICIES: readonly WhenEmpty[] = ["vazio", "literal", "remover", "pular"];
 
 
 function contextWithDocument(): Record<string, unknown> {
@@ -74,9 +74,9 @@ describe("the resolver never puts the document in the text", () => {
     const context = contextWithDocument();
     for (const path of CONTACT_CPF_COLUMNS) {
       for (const shape of formsOfAsk(path)) {
-        for (const source of RESOLVEDORES) {
+        for (const source of RESOLVERS) {
           for (const whenEmpty of POLICIES) {
-            const { texto: text } = resolverVariaveis(`[${shape}]`, context, { fonte: source, quandoVazio: whenEmpty });
+            const { texto: text } = resolveVariables(`[${shape}]`, context, { fonte: source, quandoVazio: whenEmpty });
             expect(text, `${shape} · ${source} · ${whenEmpty}`).not.toContain(SECRET);
           }
         }

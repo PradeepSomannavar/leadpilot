@@ -22,7 +22,7 @@ import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
 import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulario";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { eCuringa, variavelDoCatalogo, variaveisDe } from "@/lib/variaveis/catalogo";
+import { isWildcard, catalogVariable, variablesFor } from "@/lib/variaveis/catalogo";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import { useModelosAprovadosDoFluxo } from "@/hooks/followup/useModelosAprovadosDoFluxo";
@@ -146,7 +146,7 @@ const SOURCE_VARIABLE = "__variavel__";
  * The CLOSED set of variables the flow can fill (`nome`, `primeiro_nome`).
  * `lead.*` is intentionally excluded:
  */
-const SYSTEM_VARIABLES = variaveisDe("fluxo").filter((name) => !eCuringa(name));
+const SYSTEM_VARIABLES = variablesFor("fluxo").filter((name) => !isWildcard(name));
 
 /** Belongs to this ACTION, not the CRM: the follow-up loop counts attempts. */
 const FOLLOWUP_SHORTCUTS = [
@@ -247,7 +247,7 @@ function VariableMap({
                 <SelectContent>
                   {SYSTEM_VARIABLES.map((name) => (
                     <SelectItem key={name} value={name}>
-                      {`{{${name}}}`} — {t(variavelDoCatalogo(name)?.descricao ?? name)}
+                      {`{{${name}}}`} — {t(catalogVariable(name)?.descricao ?? name)}
                     </SelectItem>
                   ))}
                 </SelectContent>

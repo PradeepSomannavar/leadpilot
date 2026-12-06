@@ -15,7 +15,7 @@ import {
   listFilterParams,
 } from "@/lib/kanban/filtros-da-lista";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
@@ -80,7 +80,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
   const valueUnique = (l: Lead): string | null =>
     l.value_cents === null || l.value_cents === undefined
       ? null
-      : formatValorDoNegocio(l.value_cents, l.currency ?? "BRL", { semCentavos: true });
+      : formatDealValue(l.value_cents, l.currency ?? "BRL", { semCentavos: true });
 
   const recurring = (l: Lead): string | null =>
     recurrenceLabel(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {

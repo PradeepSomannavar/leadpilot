@@ -1,5 +1,5 @@
 
-import { fusoValido } from '@/lib/tempo/fusos';
+import { validTimeZone } from '@/lib/tempo/fusos';
 
 import type { Logger } from '../obs/logger';
 import type { Queryable } from '../queue/queue';
@@ -40,7 +40,7 @@ export function windowTimeZone(
 ): string {
   if (fromChannel) return fromChannel;
   const tz = fromOrganization?.trim() ?? '';
-  return tz !== '' && fusoValido(tz) ? tz : PACING_DEFAULTS.timezone;
+  return tz !== '' && validTimeZone(tz) ? tz : PACING_DEFAULTS.timezone;
 }
 
 

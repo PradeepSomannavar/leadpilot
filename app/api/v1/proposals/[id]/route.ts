@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { resolveProposalItems } from "@/lib/propostas/itens";
-import { propostaItemSchema } from "@/lib/schemas/propostas";
+import { proposalItemSchema } from "@/lib/schemas/propostas";
 import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
 import { createClient } from "@/lib/supabase/server";
 import { ifProposalsDisabled } from "@/lib/propostas/porta";
@@ -23,7 +23,7 @@ const patchSchema = z.object({
   valid_until: z.string().date().nullable().optional(),
   prazo_dias_uteis: z.number().int().min(1).max(365).nullable().optional(),
   pagamento: z.string().trim().max(500).nullable().optional(),
-  itens: z.array(propostaItemSchema),
+  itens: z.array(proposalItemSchema),
 });
 
 type Ctx = { params: Promise<{ id: string }> };

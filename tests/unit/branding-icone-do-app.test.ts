@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: "https://storage.example" } }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
-vi.mock("@/lib/branding", () => ({ marcaEhADoProduto: () => false }));
+vi.mock("@/lib/branding", () => ({ isProductBranding: () => false }));
 vi.mock("@/lib/branding/saida", () => ({ OUTPUT_NEUTRALS: { fundo: "#ffffff" } }));
 
 import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";

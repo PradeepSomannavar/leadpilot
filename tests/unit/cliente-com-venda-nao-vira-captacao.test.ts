@@ -21,10 +21,10 @@ import {
   type PreviousSale,
 } from "@/lib/leads/cliente-pela-venda";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { formatValorDoNegocio } from "@/lib/money";
-import { regrasDeCliente } from "@/lib/schemas/settings";
+import { formatDealValue } from "@/lib/money";
+import { customerRules } from "@/lib/schemas/settings";
 
-const VALUE = formatValorDoNegocio(120_000, "BRL");
+const VALUE = formatDealValue(120_000, "BRL");
 
 const ORG = "org-1";
 const CONTACT = "contato-1";
@@ -294,13 +294,13 @@ describe("#3644 · the pure rule", () => {
   });
 
   it("crooked configuration becomes default: string key and window outside 0–365", () => {
-    const read = regrasDeCliente({
+    const read = customerRules({
       crm: { cliente_pela_venda: "true", pos_venda_dias: 9999 },
     });
     expect(read).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
 
 
-    expect(regrasDeCliente("lixo")).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
+    expect(customerRules("lixo")).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
   });
 });
 

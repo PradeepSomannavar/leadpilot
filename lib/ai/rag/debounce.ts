@@ -2,7 +2,7 @@
 
 import { Redis } from "@upstash/redis";
 import { env } from "@/lib/env";
-import { validarConfigRedisRest } from "@/lib/redis-config";
+import { validateRedisRestConfig } from "@/lib/redis-config";
 
 // Redis client — lazy singleton
 
@@ -20,7 +20,7 @@ function getRedis(): Redis | null {
 
 
 
-  const config = validarConfigRedisRest(url, token);
+  const config = validateRedisRestConfig(url, token);
   if (!config.ok) {
     if (!_fallbackWarned) {
       console.warn(

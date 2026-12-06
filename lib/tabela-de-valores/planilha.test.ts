@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { translate } from "@/lib/i18n/dicionario";
 import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 import {
-  campoDoCabecalho,
-  centavosDe,
-  lerPlanilhaDaTabelaDeValores,
+  fieldFromHeader,
+  centsFrom,
+  readPriceTableSpreadsheet,
 } from "@/lib/tabela-de-valores/planilha";
 
 function spreadsheet(headers: string[], rows: string[][], rowNumbers?: number[]): SheetMatrix {
@@ -14,76 +14,76 @@ function spreadsheet(headers: string[], rows: string[][], rowNumbers?: number[])
 
 describe("Parse cents — the price entered by the company", () => {
   it("Accepts both Excel conventions and currency symbols", () => {
-    expect(centavosDe("R$ 120,00")).toBe(12_000);
-    expect(centavosDe("1.234,56")).toBe(123_456);
-    expect(centavosDe("1,234.56")).toBe(123_456);
-    expect(centavosDe("45,5")).toBe(4_550);
-    expect(centavosDe("30")).toBe(3_000);
-    expect(centavosDe("US$ 36,00")).toBe(3_600);
-    expect(centavosDe(" 10 USD ")).toBe(1_000);
-    expect(centavosDe("\u00a0R$ 8,90\u00a0")).toBe(890);
+    expect(centsFrom("R$ 120,00")).toBe(12_000);
+    expect(centsFrom("1.234,56")).toBe(123_456);
+    expect(centsFrom("1,234.56")).toBe(123_456);
+    expect(centsFrom("45,5")).toBe(4_550);
+    expect(centsFrom("30")).toBe(3_000);
+    expect(centsFrom("US$ 36,00")).toBe(3_600);
+    expect(centsFrom(" 10 USD ")).toBe(1_000);
+    expect(centsFrom("\u00a0R$ 8,90\u00a0")).toBe(890);
   });
 
   it("A dot followed by exactly three digits is thousands, not decimal", () => {
-    expect(centavosDe("1.234")).toBe(123_400);
-    expect(centavosDe("1.23")).toBe(123);
+    expect(centsFrom("1.234")).toBe(123_400);
+    expect(centsFrom("1.23")).toBe(123);
   });
 
   it("Rounds the fourth decimal place to the nearest cent", () => {
-    expect(centavosDe("30,0049")).toBe(3_000);
-    expect(centavosDe("30,0050")).toBe(3_001);
+    expect(centsFrom("30,0049")).toBe(3_000);
+    expect(centsFrom("30,0050")).toBe(3_001);
   });
 
   it("Rejects nonnumbers rather than inventing prices", () => {
-    expect(centavosDe("a combinar")).toBeNull();
-    expect(centavosDe("")).toBeNull();
-    expect(centavosDe("-10,00")).toBeNull();
-    expect(centavosDe("1.2.3")).toBeNull();
-    expect(centavosDe("R$")).toBeNull();
+    expect(centsFrom("a combinar")).toBeNull();
+    expect(centsFrom("")).toBeNull();
+    expect(centsFrom("-10,00")).toBeNull();
+    expect(centsFrom("1.2.3")).toBeNull();
+    expect(centsFrom("R$")).toBeNull();
   });
 });
 
 describe("Header field — the spreadsheet belongs to the company", () => {
   it("Recognizes code, description and observation regardless of accents/case", () => {
-    expect(campoDoCabecalho("Code")).toBe("codigo");
-    expect(campoDoCabecalho("COD")).toBe("codigo");
-    expect(campoDoCabecalho("Description")).toBe("descricao");
-    expect(campoDoCabecalho("Descripción")).toBe("descricao");
-    expect(campoDoCabecalho("Notes")).toBe("observacao");
-    expect(campoDoCabecalho("Unit")).toBe("unidade");
+    expect(fieldFromHeader("Code")).toBe("codigo");
+    expect(fieldFromHeader("COD")).toBe("codigo");
+    expect(fieldFromHeader("Description")).toBe("descricao");
+    expect(fieldFromHeader("Descripción")).toBe("descricao");
+    expect(fieldFromHeader("Notes")).toBe("observacao");
+    expect(fieldFromHeader("Unit")).toBe("unidade");
   });
 
   it("Combines currency and endpoint; absent currency means reais", () => {
-    expect(campoDoCabecalho("Valor de partida (R$)")).toBe("brl_partida");
-    expect(campoDoCabecalho("Valor limite (R$)")).toBe("brl_limite");
-    expect(campoDoCabecalho("Valor de partida (US$)")).toBe("us_partida");
-    expect(campoDoCabecalho("Valor limite US$")).toBe("us_limite");
-    expect(campoDoCabecalho("valor partida")).toBe("brl_partida");
-    expect(campoDoCabecalho("Preço máximo")).toBe("brl_limite");
+    expect(fieldFromHeader("Valor de partida (R$)")).toBe("brl_partida");
+    expect(fieldFromHeader("Valor limite (R$)")).toBe("brl_limite");
+    expect(fieldFromHeader("Valor de partida (US$)")).toBe("us_partida");
+    expect(fieldFromHeader("Valor limite US$")).toBe("us_limite");
+    expect(fieldFromHeader("valor partida")).toBe("brl_partida");
+    expect(fieldFromHeader("Preço máximo")).toBe("brl_limite");
   });
 
   it("Unknown headers return null and become ignored columns", () => {
-    expect(campoDoCabecalho("Size")).toBeNull();
-    expect(campoDoCabecalho("Value")).toBeNull();
-    expect(campoDoCabecalho("")).toBeNull();
+    expect(fieldFromHeader("Size")).toBeNull();
+    expect(fieldFromHeader("Value")).toBeNull();
+    expect(fieldFromHeader("")).toBeNull();
   });
 });
 
 describe("Read price-table spreadsheet", () => {
   it("Structural error: missing code column invalidates the whole file", () => {
-    const r = lerPlanilhaDaTabelaDeValores(
+    const r = readPriceTableSpreadsheet(
       spreadsheet(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
     );
     expect("erro" in r && r.erro).toMatch(/procedure's CODE/);
   });
 
   it("Structural error: missing value column also invalidates the file", () => {
-    const r = lerPlanilhaDaTabelaDeValores(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
+    const r = readPriceTableSpreadsheet(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
     expect("erro" in r && r.erro).toMatch(/The spreadsheet has no value column\./);
   });
 
   it("Rejects individual rows with reasons and row numbers without stopping reading", () => {
-    const r = lerPlanilhaDaTabelaDeValores(
+    const r = readPriceTableSpreadsheet(
       spreadsheet(
         ["codigo", "descricao", "valor de partida", "valor limite"],
         [
@@ -115,7 +115,7 @@ describe("Read price-table spreadsheet", () => {
   });
 
   it("Both currencies can coexist; missing values are null, not zero", () => {
-    const r = lerPlanilhaDaTabelaDeValores(
+    const r = readPriceTableSpreadsheet(
       spreadsheet(
         ["codigo", "descricao", "valor de partida (R$)", "valor limite (R$)", "valor de partida (US$)", "valor limite (US$)"],
         [["1010", "Consultation", "R$ 120,00", "R$ 180,00", "30,00", "36,00"]],
@@ -135,7 +135,7 @@ describe("Read price-table spreadsheet", () => {
   });
 
   it("Unknown columns return in colunasIgnoradas without crashing reading", () => {
-    const r = lerPlanilhaDaTabelaDeValores(
+    const r = readPriceTableSpreadsheet(
       spreadsheet(
         ["codigo", "descricao", "valor de partida", "valor limite", "Porte da empresa"],
         [["1010", "Consultation", "120,00", "180,00", "grande"]],
@@ -149,7 +149,7 @@ describe("Read price-table spreadsheet", () => {
 
 describe("Spreadsheet rejection messages translated by the route have Spanish translations", () => {
   it("keeps the English validation message when passed through the dictionary", () => {
-    const r = lerPlanilhaDaTabelaDeValores(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
+    const r = readPriceTableSpreadsheet(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
     if (!("erro" in r)) throw new Error("Expected the missing value column to be rejected");
     expect(translate(r.erro, "en")).toContain("The spreadsheet has no value column.");
   });

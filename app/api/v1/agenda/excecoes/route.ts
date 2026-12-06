@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +99,7 @@ async function personTimezones(
       .in("user_id", ids),
     supabase.from("organizations").select("timezone").eq("id", orgId).maybeSingle(),
   ]);
-  const organizationTimezone = fusoUtilizavel(
+  const organizationTimezone = isUsableTimeZone(
     (organization.data as { timezone?: string | null } | null)?.timezone,
   );
   const daPessoa = new Map<string, string>();

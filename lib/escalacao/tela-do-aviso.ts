@@ -7,7 +7,7 @@ import { readPacingState } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
 import { logger } from "@/lib/logger";
 
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 import { mask } from "./aviso-ao-suporte";
 import { noticeDestinationMode } from "./destino-do-aviso";
@@ -185,7 +185,7 @@ async function readTeam(
   }
   const rows = (data ?? []) as Array<{ user_id: string; whatsapp_e164: string | null }>;
   if (rows.length === 0) return [];
-  const names = await nomesDosAtendentes(orgId, rows.map((l) => l.user_id));
+  const names = await agentNames(orgId, rows.map((l) => l.user_id));
   return rows.map((l) => ({
     user_id: l.user_id,
     nome: names.get(l.user_id) ?? null,

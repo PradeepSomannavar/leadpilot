@@ -16,8 +16,8 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  assinaturaObrigatoriaAusente,
-  opcaoSemAssinatura,
+  isRequiredSignatureMissing,
+  optionWithoutSignature,
 } from "@/lib/webhooks/assinatura-autorizacao";
 
 
@@ -60,19 +60,19 @@ const ENCRYPTED = "cifrado";
 describe("the option to update the card through integration requires a subscription (#2316)", () => {
   it("⭐ call without signature at source: decline by pointing to the right option", () => {
     expect(
-      opcaoSemAssinatura(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
+      optionWithoutSignature(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
     ).toBe("update_lead");
   });
 
   it("source that already has a subscription: calls without asking for anything", () => {
     expect(
-      opcaoSemAssinatura(WITH_SECRET, { update_existing_lead_on_capture: true }),
+      optionWithoutSignature(WITH_SECRET, { update_existing_lead_on_capture: true }),
     ).toBeNull();
   });
 
   it("subscription defined in the SAME patch: connect together", () => {
     expect(
-      opcaoSemAssinatura(WITHOUT_SECRET, {
+      optionWithoutSignature(WITHOUT_SECRET, {
         update_existing_lead_on_capture: true,
         secret: ENCRYPTED,
       }),
@@ -81,7 +81,7 @@ describe("the option to update the card through integration requires a subscript
 
   it("remove subscription with ON option: decline — turn off first", () => {
     expect(
-      opcaoSemAssinatura(
+      optionWithoutSignature(
         { authorize_ai_on_capture: false, secret_encrypted: ENCRYPTED },
         { update_existing_lead_on_capture: true, secret: null },
       ),
@@ -90,20 +90,20 @@ describe("the option to update the card through integration requires a subscript
 
   it("Turn OFF the option never asks for subscription", () => {
     expect(
-      opcaoSemAssinatura(WITH_SECRET, { update_existing_lead_on_capture: false }),
+      optionWithoutSignature(WITH_SECRET, { update_existing_lead_on_capture: false }),
     ).toBeNull();
-    expect(opcaoSemAssinatura(WITHOUT_SECRET, { update_existing_lead_on_capture: false })).toBeNull();
+    expect(optionWithoutSignature(WITHOUT_SECRET, { update_existing_lead_on_capture: false })).toBeNull();
   });
 });
 
 describe("the AI authorization rule remains the same", () => {
   it("turn on AI without signature: decline pointing to AI", () => {
-    expect(opcaoSemAssinatura(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe("ai");
+    expect(optionWithoutSignature(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe("ai");
   });
 
   it("both linked at once without signature: AI is the first response", () => {
     expect(
-      opcaoSemAssinatura(WITHOUT_SECRET, {
+      optionWithoutSignature(WITHOUT_SECRET, {
         authorize_ai_on_capture: true,
         update_existing_lead_on_capture: true,
       }),
@@ -111,14 +111,14 @@ describe("the AI authorization rule remains the same", () => {
   });
 
   it("the historical boolean still responds the same", () => {
-    expect(assinaturaObrigatoriaAusente(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe(true);
+    expect(isRequiredSignatureMissing(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe(true);
     expect(
-      assinaturaObrigatoriaAusente(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
+      isRequiredSignatureMissing(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
     ).toBe(true);
-    expect(assinaturaObrigatoriaAusente(WITH_SECRET, { authorize_ai_on_capture: true })).toBe(false);
+    expect(isRequiredSignatureMissing(WITH_SECRET, { authorize_ai_on_capture: true })).toBe(false);
 
 
-    expect(assinaturaObrigatoriaAusente(WITHOUT_SECRET, { secret: ENCRYPTED })).toBe(false);
+    expect(isRequiredSignatureMissing(WITHOUT_SECRET, { secret: ENCRYPTED })).toBe(false);
   });
 });
 
@@ -149,7 +149,7 @@ describe("reusing a contact's open card requires signature (#3101)", () => {
 
   it("remove subscription with reuse ON: decline — turn off first", () => {
     expect(
-      opcaoSemAssinatura(
+      optionWithoutSignature(
         { authorize_ai_on_capture: false, reuse_open_lead_on_capture: true, secret_encrypted: ENCRYPTED },
         { secret: null },
       ),
@@ -157,7 +157,7 @@ describe("reusing a contact's open card requires signature (#3101)", () => {
   });
 
   it("font with signature links reuse; turning off never asks for subscription", () => {
-    expect(opcaoSemAssinatura(WITH_SECRET, { reuse_open_lead_on_capture: true })).toBeNull();
-    expect(opcaoSemAssinatura(WITHOUT_SECRET, { reuse_open_lead_on_capture: false })).toBeNull();
+    expect(optionWithoutSignature(WITH_SECRET, { reuse_open_lead_on_capture: true })).toBeNull();
+    expect(optionWithoutSignature(WITHOUT_SECRET, { reuse_open_lead_on_capture: false })).toBeNull();
   });
 });

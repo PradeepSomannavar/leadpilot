@@ -1,4 +1,4 @@
-import { scrubUrl, sentryScrubHooks, urlComCredencial } from "./scrub";
+import { scrubUrl, sentryScrubHooks, urlWithCredential } from "./scrub";
 
 type RecordingEventLike = {
   data?: { tag?: unknown; payload?: unknown };
@@ -7,7 +7,7 @@ type PerformanceSpanPayload = { description?: unknown; data?: { previous?: unkno
 type BreadcrumbPayload = Parameters<typeof sentryScrubHooks.beforeBreadcrumb>[0];
 
 /** `beforeAddRecordingEvent` do `replayIntegration`. */
-export function limparEventoDeGravacao<T extends RecordingEventLike>(event: T): T {
+export function scrubRecordingEvent<T extends RecordingEventLike>(event: T): T {
   const payload = event.data?.payload;
   if (!payload || typeof payload !== "object") return event;
   if (event.data?.tag === "breadcrumb") {
@@ -27,7 +27,7 @@ type ReplayEventLike = Parameters<typeof sentryScrubHooks.beforeSend>[0] & {
   urls?: unknown;
 };
 
-export const replayEventSemUrlCrua = {
+export const replayEventWithoutRawUrl = {
   name: "ReplayEventSemUrlCrua",
   processEvent<T extends ReplayEventLike>(event: T): T {
     if (event.type !== "replay_event") return event;
@@ -39,27 +39,27 @@ export const replayEventSemUrlCrua = {
   },
 };
 
-type OptionsOfReplay = { beforeAddRecordingEvent: typeof limparEventoDeGravacao };
+type OptionsOfReplay = { beforeAddRecordingEvent: typeof scrubRecordingEvent };
 
 /**
  * As integrações de Replay para a página carregada em `urlDaPagina`: nenhuma
  * quando a URL carrega credencial (ver item 3 do cabeçalho).
  */
-export function integracoesDeReplay<R>(
+export function replayIntegrations<R>(
   urlOfPage: string,
   createReplay: (options: OptionsOfReplay) => R,
-): Array<R | typeof replayEventSemUrlCrua> {
-  if (urlComCredencial(urlOfPage)) return [];
-  return [createReplay({ beforeAddRecordingEvent: limparEventoDeGravacao }), replayEventSemUrlCrua];
+): Array<R | typeof replayEventWithoutRawUrl> {
+  if (urlWithCredential(urlOfPage)) return [];
+  return [createReplay({ beforeAddRecordingEvent: scrubRecordingEvent }), replayEventWithoutRawUrl];
 }
 
 /**
  * Na navegação do lado do cliente PARA uma página com credencial, o Replay para.
  * ponytail:
  */
-export function pararReplayEmRotaComCredencial(
+export function stopReplayOnCredentialRoute(
   href: string,
   replay: { stop(): Promise<void> } | undefined,
 ): void {
-  if (replay && urlComCredencial(href)) void replay.stop();
+  if (replay && urlWithCredential(href)) void replay.stop();
 }

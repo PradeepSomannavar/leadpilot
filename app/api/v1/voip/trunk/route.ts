@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { guardarTrunk } from "@/lib/voip/guardar-trunk";
+import { saveTrunk } from "@/lib/voip/guardar-trunk";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +68,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
   const input = parsed.data;
 
-  const stored = await guardarTrunk({
+  const stored = await saveTrunk({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,
     userId: authUser.id,

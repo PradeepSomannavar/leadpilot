@@ -1,7 +1,7 @@
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
-import { VARIAVEIS_DE_NOME_DO_CONTATO } from "@/lib/variaveis/catalogo";
-import { resolverVariaveis, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import type { TemplateMedia } from "@/lib/templates/midias";
+import { CONTACT_NAME_VARIABLES } from "@/lib/variaveis/catalogo";
+import { resolveVariables, type SendInstant } from "@/lib/variaveis/resolvedor";
 
 
 export interface TemplateContact {
@@ -11,7 +11,7 @@ export interface TemplateContact {
 }
 
 
-const VARIABLES_OF_NAME = VARIAVEIS_DE_NOME_DO_CONTATO;
+const VARIABLES_OF_NAME = CONTACT_NAME_VARIABLES;
 
 
 function nameResolved(contact: TemplateContact): string {
@@ -21,7 +21,7 @@ function nameResolved(contact: TemplateContact): string {
 
 export function isContactNameMissing(body: string, contact: TemplateContact): boolean {
   if (nameResolved(contact) !== "") return false;
-  const { vazias: empty } = resolverVariaveis(
+  const { vazias: empty } = resolveVariables(
     body,
     {
       nome: null,
@@ -50,15 +50,15 @@ export interface QuickReply {
   id?: string;
   body: string;
 
-  midias?: readonly MidiaDeTemplate[] | null;
+  midias?: readonly TemplateMedia[] | null;
 }
 
 
 export function usagePayload(
   template: QuickReply,
   contact: TemplateContact,
-  now?: InstanteDoEnvio,
-): { texto: string; midias: MidiaDeTemplate[] } {
+  now?: SendInstant,
+): { texto: string; midias: TemplateMedia[] } {
   return {
     texto: interpolateTemplate(template.body, contact, now),
     midias: [...(template.midias ?? [])],
@@ -69,9 +69,9 @@ export function usagePayload(
 export function interpolateTemplate(
   body: string,
   contact: TemplateContact,
-  now?: InstanteDoEnvio,
+  now?: SendInstant,
 ): string {
-  return resolverVariaveis(
+  return resolveVariables(
     body,
     {
       nome: nameResolved(contact) || null,

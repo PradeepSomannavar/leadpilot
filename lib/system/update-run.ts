@@ -18,7 +18,7 @@ export function isRunStale(dispatchedAt: string, now: Date): boolean {
   return now.getTime() - started > RUN_STALE_AFTER_MS;
 }
 
-export function rollbackFoiSuperado(
+export function isRollbackSuperseded(
   versionUpdatedAt: string | null | undefined,
   runFinishedAt: string | null | undefined,
   versionReportedByHost?: string | null | undefined,
@@ -35,7 +35,7 @@ export function rollbackFoiSuperado(
   return !describedByRun.includes(versionReportedByHost);
 }
 
-export function sucessoJaInstalado(
+export function isSuccessfulVersionAlreadyInstalled(
   versionUpdatedAt: string | null | undefined,
   runFinishedAt: string | null | undefined,
   run?: { status?: string | null; to_version?: string | null } | null,
@@ -53,13 +53,13 @@ export function sucessoJaInstalado(
   return storedLocal <= finishedLocal;
 }
 
-export type RodadaDoBanco = {
+export type DatabaseRound = {
   disputa: boolean;
   retentativas: number;
   passada: number;
 };
 
-export function rodadaDoBancoDaLinha(
+export function databaseRoundFromRow(
   row:
     | {
         disputa_de_banco?: boolean | null;
@@ -68,7 +68,7 @@ export function rodadaDoBancoDaLinha(
       }
     | null
     | undefined,
-): RodadaDoBanco | null {
+): DatabaseRound | null {
   if (!row) return null;
   if (typeof row.disputa_de_banco !== "boolean") return null;
   if (typeof row.retentativas_do_banco !== "number") return null;
@@ -88,7 +88,7 @@ function retriesByExpanded(retries: number): string {
   return retries === 1 ? "one retry" : `${retries} retries`;
 }
 
-export function textoDaRodadaDoBanco(round: RodadaDoBanco | null | undefined): string | null {
+export function databaseRoundText(round: DatabaseRound | null | undefined): string | null {
   if (!round) return null;
 
   const { disputa: race, retentativas: retriesLocal, passada: previousLocal } = round;
@@ -116,12 +116,12 @@ function withoutPrefixV(version: string): string {
   return version.trim().replace(/^v/i, "");
 }
 
-export function ehVersaoPublicada(versionLocal: string | null | undefined): boolean {
+export function isPublishedVersion(versionLocal: string | null | undefined): boolean {
   return /^\d+\.\d+\.\d+$/.test(withoutPrefixV(versionLocal ?? ""));
 }
 
 /** APP_VERSION corroborates a later host observation; it never replaces it. */
-export function rollbackDesmentidoPeloApp(
+export function rollbackContradictedByApp(
   run:
     | {
         status?: string | null;

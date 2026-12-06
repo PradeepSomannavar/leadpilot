@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { APPOINTMENT_LOCATIONS } from "@/lib/agenda/tipos";
 import { locationLabel } from "@/lib/agenda/locais";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/tempo/agora";
 
 
 export const SCHEDULING_WRITES: ReadonlySet<string> = new Set([
@@ -17,13 +17,13 @@ export const SCHEDULING_WRITES: ReadonlySet<string> = new Set([
 
 
 function sameInstant(a: unknown, b: unknown): boolean {
-  const instant = instanteDoBanco(a);
-  return instant !== null && instant === instanteDoBanco(b);
+  const instant = databaseInstant(a);
+  return instant !== null && instant === databaseInstant(b);
 }
 
 function endsAfter(start: unknown, end: unknown): boolean {
-  const fromValue = instanteDoBanco(start);
-  const until = instanteDoBanco(end);
+  const fromValue = databaseInstant(start);
+  const until = databaseInstant(end);
   return fromValue !== null && until !== null && until > fromValue; // ISO em UTC ordena como texto
 }
 

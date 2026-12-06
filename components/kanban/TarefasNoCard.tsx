@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import type { ResumoDasTarefas } from "@/lib/tarefas/tipos";
+import type { TaskSummary } from "@/lib/tarefas/tipos";
 import { ListChecks, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-export function TarefasNoCard({ tarefas: tasks }: { tarefas?: ResumoDasTarefas }) {
+export function TarefasNoCard({ tarefas: tasks }: { tarefas?: TaskSummary }) {
   const t = useT();
   if (!tasks || tasks.abertas === 0) return null;
 

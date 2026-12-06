@@ -12,7 +12,7 @@ import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { offerRejectionStatus } from "@/lib/lgpd/sem-interesse";
 
 export const dynamic = "force-dynamic";
@@ -188,7 +188,7 @@ export async function GET(
     performed_by_user_id?: string | null;
     [k: string]: unknown;
   }>;
-  const names = await nomesDosAtendentes(
+  const names = await agentNames(
     contactScope.organization_id,
     activityRows.map((a) => a.performed_by_user_id ?? null),
   );

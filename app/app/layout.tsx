@@ -9,7 +9,7 @@ import {
   resolveActiveOrg,
 } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
-import { clientePelaAgendaLigado, clientePelaVendaLigado } from "@/lib/schemas/settings";
+import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 import { AppShell } from "./_components/AppShell";
@@ -25,7 +25,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enabledModules } from "@/lib/instalacao/modulos";
 import { enabledCapabilities } from "@/lib/organizacao/capacidades";
-import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
+import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
 import { isOperating } from "@/lib/organizacao/operante";
 import {
   ImpersonateBanner,
@@ -38,7 +38,7 @@ import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
-import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
+import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
 import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -97,7 +97,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       enabledModules(admin),
       // Da ORGANIZAÇÃO (#1290): a telefonia não tem chave de instalação que o app
       // leia — o que se mede é o tronco SIP que esta empresa salvou.
-      telefoniaEmUso(admin, activeOrg.orgId),
+      isTelephonyInUse(admin, activeOrg.orgId),
     ]);
 
     const orgRow = orgRes.data;
@@ -122,10 +122,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ...activeOrg,
       visibility_mode: mode ?? DEFAULT_VISIBILITY_MODE,
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
-      cliente_pela_agenda: clientePelaAgendaLigado(orgRow?.settings),
+      cliente_pela_agenda: isCustomerByCalendarEnabled(orgRow?.settings),
       // #3644 — a regra da venda também decide se o funil de clientes está em
       // uso:
-      cliente_pela_venda: clientePelaVendaLigado(orgRow?.settings),
+      cliente_pela_venda: isCustomerBySaleEnabled(orgRow?.settings),
       modulos_ligados: modulos,
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       capacidades_ligadas: enabledCapabilities(orgRow?.settings, modulos, telefonia),
@@ -203,7 +203,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // O CONTRATO DE OCUPAÇÃO DO RODAPÉ (issue #1305) envolve a casca E as peças de
   // voz.
   const shell = (
-    <ProvedorDaOcupacaoDoRodape>
+    <FooterOccupancyProvider>
       <VoiceCallProvider>
         <AppShell
           sidebarCollapsed={collapsed}
@@ -212,7 +212,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </AppShell>
       </VoiceCallProvider>
-    </ProvedorDaOcupacaoDoRodape>
+    </FooterOccupancyProvider>
   );
 
   return (

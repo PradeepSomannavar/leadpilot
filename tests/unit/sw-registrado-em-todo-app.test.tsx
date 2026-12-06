@@ -14,17 +14,17 @@ vi.mock("@/hooks/calls/useInboundCallAlerts", () => ({ useInboundCallAlerts: () 
 vi.mock("@/lib/notifications/notify_open", () => ({ useNotifyOpenFromServiceWorker: () => {} }));
 
 import { AppShell } from "@/app/app/_components/AppShell";
-import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
+import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
 
 describe("service worker across /app", () => {
   it("logs when assembling the shell, without waiting for warnings permission", () => {
     expect(typeof Notification === "undefined" || Notification.permission !== "granted").toBe(true);
     render(
-      <ProvedorDaOcupacaoDoRodape>
+      <FooterOccupancyProvider>
         <AppShell sidebarCollapsed={false} podeAtender={false}>
           <p>conteúdo</p>
         </AppShell>
-      </ProvedorDaOcupacaoDoRodape>,
+      </FooterOccupancyProvider>,
     );
     expect(record).toHaveBeenCalledTimes(1);
   });

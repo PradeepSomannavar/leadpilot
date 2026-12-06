@@ -17,12 +17,12 @@ import {
   editDraft,
   syncedFromSource,
 } from "@/lib/catalogo/edicao-do-produto";
-import type { Produto } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/produtos";
 import { toast } from "sonner";
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
-function product(over: Partial<Produto> = {}): Produto {
+function product(over: Partial<Product> = {}): Product {
   return {
     capacidade: null,
     id: "11111111-1111-4111-8111-111111111111",
@@ -45,7 +45,7 @@ function product(over: Partial<Produto> = {}): Produto {
   };
 }
 
-function screenLocal(products: Produto[], canEdit = true, capacityEnabled = false) {
+function screenLocal(products: Product[], canEdit = true, capacityEnabled = false) {
   return render(
     <ProdutosClient
       inicial={products}

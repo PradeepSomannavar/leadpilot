@@ -1,5 +1,5 @@
 import type { MappedLead } from "@/lib/webhooks/inbound";
-import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
+import { isAdKey, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -109,7 +109,7 @@ export function mapElementorPayload(payload: unknown): ElementorMapped {
   for (const c of fieldsLocal3) {
     if (usedItems.has(c.id) || c.value === null) continue;
     const id = c.id.toLowerCase();
-    if (id.startsWith("utm_") || ehChaveDeAnuncio(id)) source_metadata[id] = c.value;
+    if (id.startsWith("utm_") || isAdKey(id)) source_metadata[id] = c.value;
     else custom_fields[c.id] = c.value;
   }
   if (sending.formId) custom_fields.elementor_form_id = sending.formId;

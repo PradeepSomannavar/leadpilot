@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
@@ -56,7 +56,7 @@ function monthsAsText(months: number | null | undefined): string {
 export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCancel, controle: controlLocal, descricaoAlta: descriptionHigh = false }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const currencyOfValue = lead.currency ?? org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = lead.currency ?? org?.currency ?? DEFAULT_CURRENCY;
   const edit = useEditLead(pipelineId);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>(lead.custom_fields ?? {});
   const [fieldsLoaded, setFieldsLoaded] = useState<Record<string, unknown>>(
@@ -101,7 +101,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      valueCents = parseReaisToCents(reais, currencyOfValue);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
         return;
@@ -176,7 +176,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(currencyOfValue)})</Label>
+            <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
             <Input
               id="valueReais"
               inputMode="decimal"
@@ -203,7 +203,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="valorRecorrenteReais">
-              {t("Recurring value (monthly)")} ({simboloDaMoeda(currencyOfValue)})
+              {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
             </Label>
             <Input
               id="valorRecorrenteReais"

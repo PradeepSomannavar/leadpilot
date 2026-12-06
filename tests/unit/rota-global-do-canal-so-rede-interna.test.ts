@@ -49,7 +49,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { cameThroughEdge } from "@/lib/http/ip-do-cliente";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 const EVENT = {
   event: "message",
@@ -87,7 +87,7 @@ const BY_BORDER: Record<string, Record<string, string>> = {
 };
 
 beforeEach(() => {
-  limparMemoriaDeSessoes();
+  clearSessionCache();
   customersCreated = 0;
   archived.length = 0;
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { localDayISO, localDayOfWeek, instantFor } from "../fuso";
-import { fusoValido } from "@/lib/tempo/fusos";
+import { validTimeZone } from "@/lib/tempo/fusos";
 
 export const BOOKING_MODES = ["individual", "collective_limited", "collective_unlimited"] as const;
 export const CAPACITY_RULES = ["inherit", "limited", "unlimited"] as const;
@@ -37,7 +37,7 @@ export const serviceConfigSchema = z.object({
   requires_confirmation: z.boolean().optional(),
   booking_mode: z.enum(BOOKING_MODES),
   service_capacity: integer(1, 100_000).nullish(),
-  service_timezone: z.string().refine(fusoValido, "Choose a valid time zone."),
+  service_timezone: z.string().refine(validTimeZone, "Choose a valid time zone."),
   destination_calendar_id: uuid.nullish(),
   service_publication_mode: z.enum(["none", "service", "professional"]).default("none"),
   professionals: z.array(uuid).max(100).refine((v) => new Set(v).size === v.length),
@@ -125,7 +125,7 @@ export function effectiveServiceHours(
 export function serviceCandidates(
   service: ServiceRule, rows: readonly ServiceHours[], from: Date, until: Date,
 ): ServiceCandidate[] {
-  if (!fusoValido(service.service_timezone) || !(until > from) || until.getTime() - from.getTime() > 62 * 86_400_000)
+  if (!validTimeZone(service.service_timezone) || !(until > from) || until.getTime() - from.getTime() > 62 * 86_400_000)
     throw new Error("Invalid period or time zone.");
   const result = new Map<string, ServiceCandidate>();
   const firstDate = localDayISO(from, service.service_timezone);

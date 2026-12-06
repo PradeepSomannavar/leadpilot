@@ -20,7 +20,7 @@ import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { COLUNAS_DO_PRODUTO, produtoCreateSchema } from "@/lib/schemas/produtos";
+import { PRODUCT_COLUMNS, productCreateSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   let q = supabase
     .from("catalog_products")
-    .select(COLUNAS_DO_PRODUTO, paginado ? { count: "exact" } : undefined)
+    .select(PRODUCT_COLUMNS, paginado ? { count: "exact" } : undefined)
     .eq("organization_id", authz.org.orgId);
 
   // Search-term sanitization (commas, parentheses, `%`, punctuation-only terms)
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = produtoCreateSchema.safeParse(await req.json().catch(() => null));
+  const parsed = productCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       organization_id: authz.org.orgId,
       origem: "manual",
     })
-    .select(COLUNAS_DO_PRODUTO)
+    .select(PRODUCT_COLUMNS)
     .single();
 
   if (error) {

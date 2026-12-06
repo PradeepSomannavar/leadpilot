@@ -13,7 +13,7 @@ import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-b
 import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { COLUNAS_DO_PRODUTO, produtoPatchSchema } from "@/lib/schemas/produtos";
+import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -32,7 +32,7 @@ export async function PATCH(
   const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await params;
 
-  const parsed = produtoPatchSchema.safeParse(await req.json().catch(() => null));
+  const parsed = productPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -87,7 +87,7 @@ export async function PATCH(
     .update({ ...fields, ...(caminhos ? { fotos: caminhos } : {}) })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .select(COLUNAS_DO_PRODUTO)
+    .select(PRODUCT_COLUMNS)
     .maybeSingle();
 
   if (error) {

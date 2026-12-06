@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { randomId } from "@/lib/random-id";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Message } from "@/lib/types/messaging";
-import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
 
 interface SendArgs {
   conversation_id: string;
@@ -32,7 +32,7 @@ const sendingIdentity = (input: SendArgs) => JSON.stringify(input);
 
 const KEY_REUSE_MS = 2 * 60 * 1000;
 
-export const PRAZO_DO_ENVIO_DE_MIDIA_MS = TETO_DE_MIDIA_MS + 30_000;
+export const PRAZO_DO_ENVIO_DE_MIDIA_MS = MEDIA_TIMEOUT_CAP_MS + 30_000;
 
 export function useSendMessage() {
   const qc = useQueryClient();

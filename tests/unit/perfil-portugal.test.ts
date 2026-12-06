@@ -16,7 +16,7 @@ import {
   portugalHolidaysForYear,
 } from "@/lib/lgpd/holidays-pt";
 import { computeDueAt } from "@/lib/lgpd/sla";
-import { contactCreateSchemaDoPais } from "@/lib/schemas/contacts";
+import { contactCreateSchemaForCountry } from "@/lib/schemas/contacts";
 
 describe("profile of Portugal (issue #1946)", () => {
   it("Portugal is in the registry AND in the selector, with the revised law (doc 88)", () => {
@@ -62,7 +62,7 @@ describe("profile of Portugal (issue #1946)", () => {
 
 
     for (const perfil of Object.values(COUNTRY_PROFILES)) {
-      const r = contactCreateSchemaDoPais(perfil).safeParse({
+      const r = contactCreateSchemaForCountry(perfil).safeParse({
         phone_number: perfil.telefoneExemplo,
       });
       expect(r.success, `${perfil.codigo}: ${perfil.telefoneExemplo}`).toBe(true);

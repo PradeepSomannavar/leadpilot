@@ -50,7 +50,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { continuationNotice } from "@/lib/channels/numero-do-atendente";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { mimeDaMidia, type MidiaDeTemplate } from "@/lib/templates/midias";
+import { mediaMime, type TemplateMedia } from "@/lib/templates/midias";
 import {
   embedMentions,
   pruneMentions,
@@ -346,14 +346,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   async function fileOfMedia(
     templateId: string,
-    media: MidiaDeTemplate,
+    media: TemplateMedia,
     index: number,
   ): Promise<File> {
     const res = await fetch(`/api/v1/message-templates/${templateId}/midias/${index}`);
     if (!res.ok) throw new ApiError(res.status, "midia_indisponivel", undefined, "", "");
     const blob = await res.blob();
     const nameLocal2 = media.storage_path.split("/").pop() ?? `imagem-${index + 1}`;
-    return new File([blob], nameLocal2, { type: mimeDaMidia(media.storage_path) });
+    return new File([blob], nameLocal2, { type: mediaMime(media.storage_path) });
   }
 
   async function applyTemplate(template: Feature) {

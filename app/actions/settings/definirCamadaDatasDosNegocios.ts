@@ -4,7 +4,7 @@
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/agenda/preferencia-da-camada";
-import { escolhaDaCamadaSchema } from "@/lib/schemas/agenda";
+import { layerSelectionSchema } from "@/lib/schemas/agenda";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -22,7 +22,7 @@ export async function definirCamadaDatasDosNegocios(
   entrada: LayerChoice,
 ): Promise<RespostaDaEscolhaDaCamada> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
-  const parsed = escolhaDaCamadaSchema.safeParse(entrada);
+  const parsed = layerSelectionSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
   const user = await loadAuthUser();

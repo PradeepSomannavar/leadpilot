@@ -10,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { type DealWithValue, splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // After the loop on purpose: the FIRST read of `crm_leads` in this route
   // is still the `head` count:
-  const valuesRead = await lerPaginado<DealWithValue>((start, end, count) =>
+  const valuesRead = await readPaginated<DealWithValue>((start, end, count) =>
     supabase
       .from("crm_leads")
       .select(

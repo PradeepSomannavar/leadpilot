@@ -35,7 +35,7 @@ import { MoveToOtherPipelineDialog } from "./MoveToOtherPipelineDialog";
 import { EditLeadDialog } from "./EditLeadDialog";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 import { stagesToMove } from "@/lib/kanban/ordem-das-etapas";
 
 interface KanbanCardActionsProps {
@@ -125,7 +125,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas: stages, onMoverPar
                     disabled={editMutation.isPending || m.user_id === lead.owner_user_id}
                     onSelect={() => reassignToUser(m.user_id)}
                   >
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </DropdownMenuItem>
                 ))}
                 {(agents ?? []).length > 0 && <DropdownMenuSeparator />}

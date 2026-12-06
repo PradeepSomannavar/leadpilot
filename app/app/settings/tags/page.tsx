@@ -12,8 +12,8 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
-import type { LinhaDeVocabulario } from "@/lib/schemas/tags";
+import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
+import type { VocabularyRow } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
 
 import { PainelDeTags } from "./_painel";
@@ -53,12 +53,12 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const tagsInternas = tagsInternasDaOrg(
+  const tagsInternas = organizationInternalTags(
     (linhaDaOrganizacao as { settings?: unknown } | null)?.settings,
   );
   // #3534: a lista da equipe sai da MESMA leitura de `settings`, com a mesma
   // régua de normalização — só muda a chave lida.
-  const tagsDaEquipe = tagsDaEquipeDaOrg(
+  const tagsDaEquipe = organizationTeamTags(
     (linhaDaOrganizacao as { settings?: unknown } | null)?.settings,
   );
 
@@ -94,7 +94,7 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
             {pageNumber < pageCount && <Link className="underline" href={pageUrl(pageNumber+1)}>{t("Next")}</Link>}
           </div>
           {total === 0 ? <p>{t("No tags found.")}</p> :
-            <PainelDeTags key={pageNumber+":"+search} tags={result.data.items as LinhaDeVocabulario[]} idioma={idioma} paginado />}
+            <PainelDeTags key={pageNumber+":"+search} tags={result.data.items as VocabularyRow[]} idioma={idioma} paginado />}
         </>
       )}
 

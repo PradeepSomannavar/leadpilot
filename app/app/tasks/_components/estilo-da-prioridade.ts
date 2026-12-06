@@ -1,7 +1,7 @@
 /** A APARÊNCIA DA PRIORIDADE, num lugar só. */
-import type { PrioridadeDaTarefa, UrgenciaDoPrazo } from "@/lib/tarefas/tipos";
+import type { TaskPriority, DueDateUrgency } from "@/lib/tarefas/tipos";
 
-export const COR_DA_PRIORIDADE: Record<PrioridadeDaTarefa, string> = {
+export const COR_DA_PRIORIDADE: Record<TaskPriority, string> = {
   low: "bg-muted text-muted-foreground",
   medium: "bg-primary/10 text-primary",
   high: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
@@ -25,7 +25,7 @@ export const COR_DA_SITUACAO: Record<string, string> = {
  * Destaques visuais para os cartões de tarefa conforme as faixas de SLA.
  */
 export const ESTILO_DA_URGENCIA: Record<
-  UrgenciaDoPrazo,
+  DueDateUrgency,
   {
     bordaCartao: string;
     fundoCartao: string;

@@ -3,7 +3,7 @@ import { Draggable } from "@hello-pangea/dnd";
 import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
+import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
 import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
@@ -38,7 +38,7 @@ interface KanbanCardProps {
 
 function formatValue(cents: number | null, currency: string | null): string | null {
   if (cents == null) return null;
-  return formatValorDoNegocio(cents, currency ?? MOEDA_PADRAO, { semCentavos: true });
+  return formatDealValue(cents, currency ?? DEFAULT_CURRENCY, { semCentavos: true });
 }
 
 export function KanbanCard({
@@ -61,7 +61,7 @@ export function KanbanCard({
   const recurring = recurrenceLabel(
     card.recurringValueCents,
     card.recurringPeriod,
-    card.currency ?? MOEDA_PADRAO,
+    card.currency ?? DEFAULT_CURRENCY,
     { semCentavos: true, sufixo: t("/month") },
   );
   const state = resolveCardState(card, t);

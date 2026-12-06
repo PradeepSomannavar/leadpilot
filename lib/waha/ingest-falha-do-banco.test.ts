@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import {
-  ehFalhaTransitoria,
-  FalhaPermanenteDeIngestao,
-  FalhaTransitoriaDeIngestao,
+  isTransientFailure,
+  PermanentIngestionFailure,
+  TransientIngestionFailure,
 } from "@/lib/waha/falha-transitoria";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
@@ -86,42 +86,42 @@ describe("Transient versus permanent rules", () => {
     ["P0001", false],
     ["PGRST116", false],
   ])("Code %s → transient=%s", (code, expected) => {
-    expect(ehFalhaTransitoria({ code, message: "x" })).toBe(expected);
+    expect(isTransientFailure({ code, message: "x" })).toBe(expected);
   });
 
   it("Errors without code are transient; uncertainty requests redelivery", () => {
-    expect(ehFalhaTransitoria({ message: "TypeError: fetch failed" })).toBe(true);
+    expect(isTransientFailure({ message: "TypeError: fetch failed" })).toBe(true);
   });
 });
 
 describe("Ingestion throws instead of swallowing", () => {
   it("Inbound-message INSERT timeout → FalhaTransitoriaDeIngestao", async () => {
     await expect(dispatches(database({ insert: TIMEOUT }), received)).rejects.toBeInstanceOf(
-      FalhaTransitoriaDeIngestao,
+      TransientIngestionFailure,
     );
   });
 
   it("Contact-upsert timeout → FalhaTransitoriaDeIngestao", async () => {
     await expect(dispatches(database({ contato: TIMEOUT }), received)).rejects.toBeInstanceOf(
-      FalhaTransitoriaDeIngestao,
+      TransientIngestionFailure,
     );
   });
 
   it("PostgREST without database during conversation upsert → FalhaTransitoriaDeIngestao", async () => {
     await expect(
       dispatches(database({ conversa: { code: "PGRST000", message: "could not connect" } }), received),
-    ).rejects.toBeInstanceOf(FalhaTransitoriaDeIngestao);
+    ).rejects.toBeInstanceOf(TransientIngestionFailure);
   });
 
   it("Mobile-outbound INSERT timeout → FalhaTransitoriaDeIngestao", async () => {
     await expect(dispatches(database({ insert: TIMEOUT }), ofMobile)).rejects.toBeInstanceOf(
-      FalhaTransitoriaDeIngestao,
+      TransientIngestionFailure,
     );
   });
 
   it("INSERT data errors → FalhaPermanenteDeIngestao without route redelivery", async () => {
     await expect(dispatches(database({ insert: NOT_NULL }), received)).rejects.toBeInstanceOf(
-      FalhaPermanenteDeIngestao,
+      PermanentIngestionFailure,
     );
   });
 

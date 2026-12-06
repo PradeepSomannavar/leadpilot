@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TarefasDoNegocio } from "@/components/kanban/TarefasDoNegocio";
 import { TarefasNoCard } from "@/components/kanban/TarefasNoCard";
-import type { Tarefa } from "@/lib/tarefas/tipos";
+import type { Task } from "@/lib/tarefas/tipos";
 
 const EU = "u-eu";
 
 const tasksHook = vi.hoisted(() => ({
-  tarefas: [] as Tarefa[],
+  tarefas: [] as Task[],
   criarTarefa: vi.fn(async () => ({})),
   editarTarefa: vi.fn(async () => ({})),
   apagarTarefa: vi.fn(async () => ({})),
@@ -52,7 +52,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-function task(rest: Partial<Tarefa> = {}): Tarefa {
+function task(rest: Partial<Task> = {}): Task {
   return {
     id: "t-1",
     organization_id: "org-1",

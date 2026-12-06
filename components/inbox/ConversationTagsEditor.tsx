@@ -6,7 +6,7 @@ import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
 import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
 import { DialogoDeNovaEtiqueta } from "@/components/tags/DialogoDeNovaEtiqueta";
 import { useCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
-import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
                 </button>
               </ChipDeEtiqueta>
               <SeletorDeCorDaEtiqueta
-                cor={colors[chaveDaEtiqueta(tag)] ?? null}
+                cor={colors[tagKey(tag)] ?? null}
                 onChange={(tone) => void setColorLocal(tag, tone)}
                 tag={tag}
                 rotulo={`${t("Tag color")} ${tag}`}
@@ -153,7 +153,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
               type="button"
               onClick={() =>
                 canSetColor
-                  ? setSuggestion({ tag, corInicial: colors[chaveDaEtiqueta(tag)] ?? null })
+                  ? setSuggestion({ tag, corInicial: colors[tagKey(tag)] ?? null })
                   : add(tag)
               }
               disabled={mutation.isPending || tags.length >= 20}

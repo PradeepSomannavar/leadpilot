@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
+import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
 import {
   signupSchema,
   signupWithInvitationSchema,
@@ -81,7 +81,7 @@ export function SignupForm({
           password_confirm: values.password_confirm,
         }
       : { ...values, continuar_pagamento: planSelected?.trial_dias === 0 };
-    void send(() => signUp(entry, invitation?.token, { idioma: language, fuso: fusoDoNavegador() }), (res) => {
+    void send(() => signUp(entry, invitation?.token, { idioma: language, fuso: browserTimeZone() }), (res) => {
       if (res.ok) {
         if (res.sessao_ativa) {
           router.replace(invitation ? `/team/accept-invite/${invitation.token}` : "/get-started");

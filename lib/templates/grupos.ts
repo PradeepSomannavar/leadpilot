@@ -1,24 +1,24 @@
 
-export interface GrupoDeRespostas {
+export interface ReplyGroup {
   id: string;
   name: string;
   ordem?: number;
 }
 
-export interface RespostaAgrupavel {
+export interface GroupableReply {
   id: string;
   grupo_id?: string | null;
 }
 
-export interface SecaoDeRespostas<T> {
-  grupo: GrupoDeRespostas | null;
+export interface ReplySection<T> {
+  grupo: ReplyGroup | null;
   respostas: T[];
 }
 
-export function secoesDeRespostas<T extends RespostaAgrupavel>(
+export function replySections<T extends GroupableReply>(
   responses: readonly T[],
-  groups: readonly GrupoDeRespostas[] | null | undefined,
-): SecaoDeRespostas<T>[] | null {
+  groups: readonly ReplyGroup[] | null | undefined,
+): ReplySection<T>[] | null {
   if (!groups || groups.length === 0) return null;
 
   const sorted = [...groups].sort(
@@ -39,7 +39,7 @@ export function secoesDeRespostas<T extends RespostaAgrupavel>(
     }
   }
 
-  const sections: SecaoDeRespostas<T>[] = sorted.map((groupLocal) => ({
+  const sections: ReplySection<T>[] = sorted.map((groupLocal) => ({
     grupo: groupLocal,
     respostas: byGroup.get(groupLocal.id) ?? [],
   }));
@@ -47,10 +47,10 @@ export function secoesDeRespostas<T extends RespostaAgrupavel>(
   return sections;
 }
 
-export function grupoDaResposta(
-  responseLocal: RespostaAgrupavel,
-  groupsLocal: readonly GrupoDeRespostas[] | null | undefined,
-): GrupoDeRespostas | null {
+export function replyGroup(
+  responseLocal: GroupableReply,
+  groupsLocal: readonly ReplyGroup[] | null | undefined,
+): ReplyGroup | null {
   if (!responseLocal.grupo_id || !groupsLocal?.length) return null;
   return groupsLocal.find((groupLocal2) => groupLocal2.id === responseLocal.grupo_id) ?? null;
 }

@@ -47,11 +47,11 @@ const PHONE_BR =
 const PHONE_BR_BEFORE_OF_2418 =
   /(^|[^\w-])(?:\+?55\s?)?(?:\(?\d{2}\)?[-.\s]?)?(?:9[-.\s]?\d{4}|\d{4,5})[-.\s]?\d{4}(?![\w-])/g;
 
-export interface OpcoesDoScrub {
+export interface ScrubOptions {
   perfisDePais?: boolean;
 }
 
-export function scrubMessage(input: string, { perfisDePais: profilesOfCountry = true }: OpcoesDoScrub = {}): string {
+export function scrubMessage(input: string, { perfisDePais: profilesOfCountry = true }: ScrubOptions = {}): string {
   return input
     .replace(/apikey_[A-Za-z0-9_]{16,}/g, "[CHAVE]")
     // Chaves dos provedores de cobrança (spec da cobrança do revendedor §6):
@@ -91,7 +91,7 @@ const CREDENTIAL_PARAM = /token|code|secret|password|otp|^sig$/i;
  * A URL carrega credencial: no path (as rotas acima) ou num parâmetro com nome de
  * credencial.
  */
-export function urlComCredencial(input: string): boolean {
+export function urlWithCredential(input: string): boolean {
   if (input.search(CREDENTIAL_PATH) >= 0) return true;
   let url: URL;
   try {

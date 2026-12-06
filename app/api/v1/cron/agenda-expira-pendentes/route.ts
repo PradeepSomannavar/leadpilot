@@ -6,7 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { expirationPatch } from "@/lib/agenda/patch-de-expiracao";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { agendaSettingsSchema } from "@/lib/schemas/settings";
+import { calendarSettingsSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { afterSlotReleased, sweepExpiredOffers } from "@/lib/agenda/encaixe-supabase";
 import { authorizeCron } from "@/lib/auth/cron-auth";
@@ -62,7 +62,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const deadlineByOrg = new Map<string, number>();
   for (const o of configs ?? []) {
     const s = (o.settings as { agenda?: unknown } | null)?.agenda;
-    deadlineByOrg.set(o.id, agendaSettingsSchema.parse(s ?? {}).pending_expires_after_minutes);
+    deadlineByOrg.set(o.id, calendarSettingsSchema.parse(s ?? {}).pending_expires_after_minutes);
   }
 
   const expired: string[] = [];

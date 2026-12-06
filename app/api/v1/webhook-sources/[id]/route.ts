@@ -13,7 +13,7 @@ import { changeAuthorship } from "@/lib/operacao/autoria";
 import { updateWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { opcaoSemAssinatura } from "@/lib/webhooks/assinatura-autorizacao";
+import { optionWithoutSignature } from "@/lib/webhooks/assinatura-autorizacao";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { pageForToken } from "@/lib/leads/lead-ads/respostas-na-meta";
 import { translate } from "@/lib/i18n/dicionario";
@@ -83,7 +83,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   // Options requiring proof of origin (#2316, #3101) are rejected in the same
   // place, each with its own message:
-  const optionRequiringSignature = opcaoSemAssinatura(existing, parsed.data);
+  const optionRequiringSignature = optionWithoutSignature(existing, parsed.data);
   if (optionRequiringSignature) {
     return fail(
       "signature_required",

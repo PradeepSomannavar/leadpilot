@@ -15,23 +15,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FUSO_PADRAO, FUSOS_DO_ONBOARDING } from "@/lib/tempo/fusos";
-import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
+import { DEFAULT_TIME_ZONE, ONBOARDING_TIME_ZONES } from "@/lib/tempo/fusos";
+import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
 
 export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string; orgId: string }) {
   const t = useT();
   const [displayName, setDisplayName] = useState(defaultOrgName);
   const [oQueFaz, setOQueFaz] = useState("");
-  const [timezone, setTimezone] = useState(FUSO_PADRAO);
+  const [timezone, setTimezone] = useState(DEFAULT_TIME_ZONE);
 
   // O fuso do NAVEGADOR (se for um oferecido) vem marcado no lugar de São
   // Paulo:
   useEffect(() => {
-    const doNavegador = fusoDoNavegador();
+    const doNavegador = browserTimeZone();
     // Uma leitura só, depois da hidratação, de um valor que só o navegador
     // tem: não há prop nem estado anterior de onde derivar no render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (doNavegador && FUSOS_DO_ONBOARDING.some((f) => f.id === doNavegador))
+    if (doNavegador && ONBOARDING_TIME_ZONES.some((f) => f.id === doNavegador))
       setTimezone(doNavegador);
   }, []);
   const [accepted, setAccepted] = useState(false);
@@ -106,7 +106,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {FUSOS_DO_ONBOARDING.map((f) => (
+            {ONBOARDING_TIME_ZONES.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {t(f.cidade)}
               </SelectItem>

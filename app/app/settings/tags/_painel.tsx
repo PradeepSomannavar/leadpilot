@@ -16,10 +16,10 @@ import { Label } from "@/components/ui/label";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 import { cn } from "@/lib/utils";
-import { PALETA_DE_ETIQUETAS, NOME_DO_TOM, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { TAG_PALETTE, SHADE_NAME, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { AcaoDeVocabulario, LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyAction, VocabularyRow } from "@/lib/schemas/tags";
 
 /** O TETO DA LISTA, e por que ele é declarado aqui. */
 const TETO_DA_LISTA = 500;
@@ -56,12 +56,12 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   destino_inexistente: DESTINO_INEXISTENTE,
 };
 
-export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDeVocabulario[]; idioma: Idioma; paginado?: boolean }) {
+export function PainelDeTags({ tags, idioma, paginado = false }: { tags: VocabularyRow[]; idioma: Idioma; paginado?: boolean }) {
   const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [alvo, setAlvo] = useState<LinhaDeVocabulario | null>(null);
-  const [acao, setAcao] = useState<AcaoDeVocabulario>("renomear");
+  const [alvo, setAlvo] = useState<VocabularyRow | null>(null);
+  const [acao, setAcao] = useState<VocabularyAction>("renomear");
   const [destino, setDestino] = useState("");
   const [cor, setCor] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -79,16 +79,16 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
     queryKey: ["tags-vocabulario-busca", nomeDigitado],
     enabled: paginado && nomeDigitado.length > 0 && (acao === "renomear" || acao === "juntar"),
     staleTime: 30_000,
-    queryFn: async ({ signal }): Promise<LinhaDeVocabulario[]> => {
+    queryFn: async ({ signal }): Promise<VocabularyRow[]> => {
       const resposta = await fetch(
         "/api/v1/tags/vocabulario?busca=" + encodeURIComponent(destino.trim()),
         { signal },
       );
       if (!resposta.ok) throw new Error(`busca_do_destino_${resposta.status}`);
-      return ((await resposta.json()) as { data?: LinhaDeVocabulario[] }).data ?? [];
+      return ((await resposta.json()) as { data?: VocabularyRow[] }).data ?? [];
     },
   });
-  const outraEtiqueta = (linha: LinhaDeVocabulario) =>
+  const outraEtiqueta = (linha: VocabularyRow) =>
     linha.tag.toLowerCase() === nomeDigitado && linha.tag.toLowerCase() !== alvo?.tag.toLowerCase();
   const nomeJaExiste =
     nomeDigitado.length > 0 &&
@@ -99,13 +99,13 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
   const destinoDaJuncaoInexistente =
     paginado && acao === "juntar" && achadasNoServidor !== undefined && nomeDigitado.length > 0 && !nomeJaExiste;
 
-  function abrir(linha: LinhaDeVocabulario, qual: AcaoDeVocabulario) {
+  function abrir(linha: VocabularyRow, qual: VocabularyAction) {
     setAlvo(linha);
     setAcao(qual);
     setDestino("");
     // A cor já vem do servidor (`linha.cor`): a fileira abre com a escolha atual
     // marcada.
-    setCor(qual === "definir_cor" ? normalizarCorDeEtiqueta(linha.cor) : null);
+    setCor(qual === "definir_cor" ? normalizeTagColor(linha.cor) : null);
   }
 
   async function enviar() {
@@ -333,14 +333,14 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
             <div className="flex flex-col gap-3">
               <Label>{t("Tag color")}</Label>
               <div className="flex flex-wrap items-center gap-2">
-                {PALETA_DE_ETIQUETAS.map((tom) => (
+                {TAG_PALETTE.map((tom) => (
                   <button
                     key={tom}
                     type="button"
                     onClick={() => setCor(tom)}
                     aria-pressed={cor === tom}
                     // O nome do tom é o rótulo acessível; a cor é reforço.
-                    aria-label={t(NOME_DO_TOM[tom] ?? tom)}
+                    aria-label={t(SHADE_NAME[tom] ?? tom)}
                     title={tom}
                     className={cn(
                       "size-7 rounded-full border-2 transition-transform",

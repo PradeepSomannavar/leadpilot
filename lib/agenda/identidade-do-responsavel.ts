@@ -1,4 +1,4 @@
-import { sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
 
 export function identityText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -17,7 +17,7 @@ export function ownerIdentity(
   t: TranslateIdentity = (text) => text,
 ): CalendarIdentity {
   if (unavailable || !user) {
-    return { full_name: null, display_label: `${t("Identity unavailable")} · ${sufixoDoMembro(id)}` };
+    return { full_name: null, display_label: `${t("Identity unavailable")} · ${memberSuffix(id)}` };
   }
   const metadata = user.user_metadata;
   const name = identityText(
@@ -28,7 +28,7 @@ export function ownerIdentity(
   const email = identityText(user.email);
   return {
     full_name: name,
-    display_label: name ?? email ?? `${t("No name or email")} · ${sufixoDoMembro(id)}`,
+    display_label: name ?? email ?? `${t("No name or email")} · ${memberSuffix(id)}`,
   };
 }
 
@@ -39,5 +39,5 @@ export function ownerLabel(
   t: TranslateIdentity = (text) => text,
 ): string {
   return identityText(name) ?? identityText(label)
-    ?? `${t("Identity unavailable")} · ${sufixoDoMembro(id)}`;
+    ?? `${t("Identity unavailable")} · ${memberSuffix(id)}`;
 }

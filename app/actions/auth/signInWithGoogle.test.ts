@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
-import { createClientDeEntradaComGoogle } from "@/lib/supabase/server";
+import { createGoogleSignInClient } from "@/lib/supabase/server";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/supabase/server", () => ({ createClientDeEntradaComGoogle: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createGoogleSignInClient: vi.fn() }));
 
 const signInWithOAuth = vi.fn();
 const URL_GOOGLE = "https://accounts.google.com/o/oauth2/v2/auth?client_id=x";
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(redirect).mockClear();
   vi.mocked(audit).mockClear();
   vi.mocked(headers).mockResolvedValue({ get: () => null } as never);
-  vi.mocked(createClientDeEntradaComGoogle).mockResolvedValue({
+  vi.mocked(createGoogleSignInClient).mockResolvedValue({
     auth: { signInWithOAuth },
   } as never);
 });

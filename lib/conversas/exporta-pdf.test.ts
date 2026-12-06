@@ -7,11 +7,11 @@ import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
+vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
@@ -262,7 +262,7 @@ async function route() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map(namesOfUsers));
+  vi.mocked(agentNames).mockResolvedValue(new Map(namesOfUsers));
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 5, window_sec: 60 });
 });
 

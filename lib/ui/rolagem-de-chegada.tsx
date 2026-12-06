@@ -1,14 +1,14 @@
 "use client";
 import { useEffect } from "react";
 
-export type Chegada = { ancora: string; scrollY: number };
+export type ScrollArrival = { ancora: string; scrollY: number };
 
-export function RolagemDeChegada({
+export function ArrivalScroll({
   ancora: anchor,
   scrollY,
   esperando: waiting,
   aoTerminar: onFinish,
-}: Chegada & { esperando: boolean; aoTerminar: () => void }) {
+}: ScrollArrival & { esperando: boolean; aoTerminar: () => void }) {
   useEffect(() => {
     if (waiting) return;
     const move = () => {

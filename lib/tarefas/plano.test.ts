@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lePlanosDoSettings } from "./plano";
+import { readPlansFromSettings } from "./plano";
 
 const PLAN = "plano-proposta-enviada";
 const OTHER = "77777777-0000-4000-8000-000000000007";
@@ -36,7 +36,7 @@ const PLAN_3_STEPS = {
 
 describe("Read plans from settings", () => {
   it("Reads organizations.settings.task_plans and ignores malformed entries", () => {
-    const plans = lePlanosDoSettings({
+    const plans = readPlansFromSettings({
       task_plans: [
         PLAN_3_STEPS,
         { nome: "Sem id", passos: [] },
@@ -51,8 +51,8 @@ describe("Read plans from settings", () => {
   });
 
   it("Missing or invalid settings return an empty list without throwing", () => {
-    expect(lePlanosDoSettings(undefined)).toEqual([]);
-    expect(lePlanosDoSettings({ task_plans: "lixo" })).toEqual([]);
-    expect(lePlanosDoSettings(null)).toEqual([]);
+    expect(readPlansFromSettings(undefined)).toEqual([]);
+    expect(readPlansFromSettings({ task_plans: "lixo" })).toEqual([]);
+    expect(readPlansFromSettings(null)).toEqual([]);
   });
 });

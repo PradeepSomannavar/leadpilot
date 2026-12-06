@@ -12,7 +12,7 @@ import { ok, fail, noContent } from "@/lib/api/wrappers";
 import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { contactPatchSchemaDoPais, validateRequest } from "@/lib/schemas";
+import { contactPatchSchemaForCountry, validateRequest } from "@/lib/schemas";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { createClient } from "@/lib/supabase/server";
 
@@ -145,7 +145,7 @@ export async function PATCH(
 
   let input;
   try {
-    input = await validateRequest(contactPatchSchemaDoPais(profile), req);
+    input = await validateRequest(contactPatchSchemaForCountry(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

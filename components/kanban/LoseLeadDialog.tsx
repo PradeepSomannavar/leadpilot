@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useLoseLead } from "@/hooks/kanban/useUpdateLead";
 import { useMotivosDePerdaDoFunil } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import {
   OTHER,
   isLossReasonAccepted,
@@ -114,7 +114,7 @@ export function LoseLeadDialog({
                   checked={reasonCode === option.valor}
                   onChange={(e) => setReasonCode(e.target.value)}
                 />
-                <span>{option.doFunil ? option.valor : t(rotuloDoMotivoDePerda(option.valor))}</span>
+                <span>{option.doFunil ? option.valor : t(lossReasonLabel(option.valor))}</span>
               </label>
             ))}
           </div>

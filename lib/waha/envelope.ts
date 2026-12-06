@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { conferirEnvelope, lerEnvelope, type LeituraDeEnvelope } from "@/lib/webhooks/contrato";
+import { checkEnvelope, readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contrato";
 
 const text = z.string().nullish();
 const numberLocal = z.number().nullish();
@@ -57,29 +57,29 @@ export const wahaEnvelopeSchema = z.looseObject({
 export type WahaPayload = z.infer<typeof wahaPayloadSchema>;
 export type WahaEnvelope = z.infer<typeof wahaEnvelopeSchema>;
 
-export const wahaRoteamentoPorTokenSchema = z.looseObject({
+export const wahaRoutingByTokenSchema = z.looseObject({
   event: text,
   payload: z.looseObject({ id: text }).nullish(),
 });
 
-export const wahaRoteamentoSchema = z.looseObject({
-  ...wahaRoteamentoPorTokenSchema.shape,
+export const wahaRoutingSchema = z.looseObject({
+  ...wahaRoutingByTokenSchema.shape,
   session: text,
 });
 
-export type WahaRoteamentoPorToken = z.infer<typeof wahaRoteamentoPorTokenSchema>;
-export type WahaRoteamento = z.infer<typeof wahaRoteamentoSchema>;
+export type WahaRoutingByToken = z.infer<typeof wahaRoutingByTokenSchema>;
+export type WahaRouting = z.infer<typeof wahaRoutingSchema>;
 
-export function lerRoteamentoWaha(rawBody: string): LeituraDeEnvelope<WahaRoteamento> {
-  return lerEnvelope(rawBody, wahaRoteamentoSchema);
+export function readWahaRouting(rawBody: string): EnvelopeReadResult<WahaRouting> {
+  return readEnvelope(rawBody, wahaRoutingSchema);
 }
 
-export function lerRoteamentoWahaPorToken(rawBody: string): LeituraDeEnvelope<WahaRoteamentoPorToken> {
-  return lerEnvelope(rawBody, wahaRoteamentoPorTokenSchema);
+export function readWahaRoutingByToken(rawBody: string): EnvelopeReadResult<WahaRoutingByToken> {
+  return readEnvelope(rawBody, wahaRoutingByTokenSchema);
 }
 
-export function conferirContratoWaha(
-  routed: WahaRoteamento | WahaRoteamentoPorToken,
-): LeituraDeEnvelope<WahaEnvelope> {
-  return conferirEnvelope(routed, wahaEnvelopeSchema);
+export function checkWahaContract(
+  routed: WahaRouting | WahaRoutingByToken,
+): EnvelopeReadResult<WahaEnvelope> {
+  return checkEnvelope(routed, wahaEnvelopeSchema);
 }

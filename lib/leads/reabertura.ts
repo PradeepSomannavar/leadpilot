@@ -1,6 +1,6 @@
 
 import { translate } from "@/lib/i18n/dicionario";
-import { CAMPOS_COPIAVEIS_NA_RETOMADA, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
+import { RESUMABLE_COPY_FIELDS, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
 
 
 export type ModoReabertura = "mesmo_registro" | "novo_negocio";
@@ -41,7 +41,7 @@ export function modoDeReabertura(settings: unknown): ModoReabertura {
 }
 
 
-export const COPYABLE_FIELDS = CAMPOS_COPIAVEIS_NA_RETOMADA;
+export const COPYABLE_FIELDS = RESUMABLE_COPY_FIELDS;
 
 export type CopyableField = (typeof COPYABLE_FIELDS)[number];
 

@@ -17,7 +17,7 @@ import {
   newerOfficialRelease,
   supportsForcedUpdate,
 } from "@/lib/system/runtime-identity";
-import { ehVersaoPublicada, isRunStale } from "@/lib/system/update-run";
+import { isPublishedVersion, isRunStale } from "@/lib/system/update-run";
 
 export const dynamic = "force-dynamic";
 
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // The SAME criteria as the UI's `comandoDeVolta`: a named rollback only exists
     // when the version we left is a published version.
-    if (!ehVersaoPublicada(de)) {
+    if (!isPublishedVersion(de)) {
       return fail(
         "state_conflict",
         "I don't know which version to go back to: the last update came from an installation with no published version. Whoever has access to the server can run the command the screen shows.",
@@ -189,7 +189,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Literal mirror of `UpdatePanel.comandoDeVolta`, including its normalization
     // limit:
     const previousVersion = (lastAttempt?.from_version ?? "").replace(/^v/i, "");
-    const isPublished = ehVersaoPublicada(previousVersion);
+    const isPublished = isPublishedVersion(previousVersion);
     forceCommand = isPublished
       ? `bash hostgator-setup-kit/update.sh --to v${previousVersion} --force`
       : "bash hostgator-setup-kit/update.sh --force";

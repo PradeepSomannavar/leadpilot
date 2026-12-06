@@ -23,10 +23,10 @@ import { changeAuthorship } from "@/lib/operacao/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";
 import {
-  acoesQueFechamLaco,
-  condicoesQueSoExistemNoNegocioAlterado,
-  MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO,
-  MENSAGEM_DO_LACO_DE_LEAD,
+  actionsThatCloseLoop,
+  conditionsExclusiveToDealUpdated,
+  CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE,
+  LEAD_LOOP_MESSAGE,
 } from "@/lib/schemas/webhooks";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -93,12 +93,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const existingRule = existing as { trigger_event: string; actions: { type: string }[] | null };
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.actions !== undefined) &&
-    acoesQueFechamLaco(
+    actionsThatCloseLoop(
       parsed.data.trigger_event ?? existingRule.trigger_event,
       parsed.data.actions ?? existingRule.actions ?? [],
     ).length
   ) {
-    return fail("invalid_request", t(MENSAGEM_DO_LACO_DE_LEAD), 400, { requestId });
+    return fail("invalid_request", t(LEAD_LOOP_MESSAGE), 400, { requestId });
   }
 
   // Same check as POST, and only when the PATCH INCLUDES actions: a legacy rule pointing
@@ -122,12 +122,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const savedConditions = (existing as { conditions?: Conditions | null }).conditions ?? undefined;
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.conditions !== undefined) &&
-    condicoesQueSoExistemNoNegocioAlterado(
+    conditionsExclusiveToDealUpdated(
       parsed.data.trigger_event ?? existingRule.trigger_event,
       parsed.data.conditions ?? savedConditions,
     ).length
   ) {
-    return fail("invalid_request", t(MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO), 400, { requestId });
+    return fail("invalid_request", t(CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE), 400, { requestId });
   }
 
   // A date trigger on a contact field (#2791) never fires: a rule arriving this way —

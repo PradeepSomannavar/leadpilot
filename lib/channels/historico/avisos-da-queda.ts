@@ -9,7 +9,7 @@ import {
 import { logger } from "@/lib/logger";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 
 export type SummaryReason = RecoverySummaryReason;
 
@@ -25,7 +25,7 @@ function formatMoment(iso: string): string {
   return new Intl.DateTimeFormat(tagDeIdioma(LANGUAGE_OF_NOTICE), {
     dateStyle: "short",
     timeStyle: "short",
-    timeZone: FUSO_PADRAO,
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(new Date(iso));
 }
 

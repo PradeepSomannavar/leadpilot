@@ -10,7 +10,7 @@ import { wahaAdapter } from "@/lib/channels/adapters/waha";
 import type { ChannelAdapter } from "@/lib/channels";
 import type { WahaClient } from "@/lib/waha/client";
 import { phoneJidDigitsFromCheckResult } from "@/lib/waha/resolve-contact-whatsapp-id";
-import { resolverNumeroDiscavel } from "@/lib/voice/numero-discavel";
+import { resolveDialableNumber } from "@/lib/voice/numero-discavel";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ANSWER_MEASUREMENT = { numberExists: true, chatId: "553198966398@c.us" };
@@ -81,7 +81,7 @@ describe("resolveNumberDiscavel — via the channel port", () => {
     const { db, filtros: filters } = supabaseWith([SESSION_OF_MESSAGE]);
     const { adapter, perguntas: questions } = channel(async () => "553198966398");
 
-    const r = await resolverNumeroDiscavel(db, ORG, "+5531998966398", { adapterDe: () => adapter });
+    const r = await resolveDialableNumber(db, ORG, "+5531998966398", { adapterDe: () => adapter });
 
     expect(r).toEqual({ digitos: "553198966398", fonte: "whatsapp" });
 
@@ -104,7 +104,7 @@ describe("resolveNumberDiscavel — via the channel port", () => {
     ]);
     const mudo = channel();
     const sabe = channel(async () => "553198966398");
-    const r = await resolverNumeroDiscavel(db, ORG, "+5531998966398", {
+    const r = await resolveDialableNumber(db, ORG, "+5531998966398", {
       adapterDe: (provider) => (provider === "meta_cloud" ? mudo.adapter : sabe.adapter),
     });
     expect(r.digitos).toBe("553198966398");
@@ -113,7 +113,7 @@ describe("resolveNumberDiscavel — via the channel port", () => {
   it("No standing messaging session, dial registration without asking anyone", async () => {
     const { db } = supabaseWith([]);
     const { adapter, perguntas: questions } = channel(async () => "553198966398");
-    const r = await resolverNumeroDiscavel(db, ORG, "+5531998966398", { adapterDe: () => adapter });
+    const r = await resolveDialableNumber(db, ORG, "+5531998966398", { adapterDe: () => adapter });
     expect(r).toEqual({ digitos: "5531998966398", fonte: "cadastro" });
     expect(questions).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe("resolveNumberDiscavel — via the channel port", () => {
       }),
       channel(async () => null),
     ]) {
-      expect(await resolverNumeroDiscavel(db, ORG, "+5531998966398", { adapterDe: () => adapter })).toEqual({
+      expect(await resolveDialableNumber(db, ORG, "+5531998966398", { adapterDe: () => adapter })).toEqual({
         digitos: "5531998966398",
         fonte: "cadastro",
       });
@@ -140,7 +140,7 @@ describe("resolveNumberDiscavel — via the channel port", () => {
     const { db } = supabaseWith([SESSION_OF_MESSAGE]);
     const { adapter } = channel(() => new Promise(() => undefined));
     const start = Date.now();
-    const r = await resolverNumeroDiscavel(db, ORG, "+5531998966398", { adapterDe: () => adapter, prazoMs: 50 });
+    const r = await resolveDialableNumber(db, ORG, "+5531998966398", { adapterDe: () => adapter, prazoMs: 50 });
     expect(r).toEqual({ digitos: "5531998966398", fonte: "cadastro" });
     expect(Date.now() - start).toBeLessThan(2_000);
   });

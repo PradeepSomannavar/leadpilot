@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  gerarHtmlDoFormulario,
-  normalizarCamposNumericos,
-  normalizarMoedaBRLDeFormulario,
-  normalizarNumeroDeFormulario,
+  generateFormHtml,
+  normalizeNumericFields,
+  normalizeFormBRLCurrency,
+  normalizeFormNumber,
   webhookFormFieldsSchema,
 } from "@/lib/webhooks/formulario";
 
@@ -19,7 +19,7 @@ describe("Numeric webhook form fields", () => {
   });
 
   it("Generates numeric input without text and BRL currency input with decimal keyboard", () => {
-    const html = gerarHtmlDoFormulario(
+    const html = generateFormHtml(
       "https://crm.example/api/v1/webhooks/in/token",
       [
         { key: "quantidade", label: "Quantity", type: "number", required: true },
@@ -38,7 +38,7 @@ describe("Numeric webhook form fields", () => {
     ["3.25", "3.25"],
     ["12abc", "12"],
   ])("Generated numeric HTML reads decimal commas: %s becomes %s", (typed, sent) => {
-    const html = gerarHtmlDoFormulario(
+    const html = generateFormHtml(
       "https://crm.example/api/v1/webhooks/in/token",
       [{ key: "quantidade", label: "Quantity", type: "number", required: false }],
       { nome: "Name", telefone: "Phone", email: "Email", enviar: "Send", selecione: "Selecione" },
@@ -56,7 +56,7 @@ describe("Numeric webhook form fields", () => {
     ["12abc", { ok: false }],
     ["1,5", { ok: false }],
   ])("Validates simple number %s", (input, expected) => {
-    expect(normalizarNumeroDeFormulario(input)).toEqual(expected);
+    expect(normalizeFormNumber(input)).toEqual(expected);
   });
 
   it.each([
@@ -65,7 +65,7 @@ describe("Numeric webhook form fields", () => {
     ["1250", { ok: true, value: 1250 }],
     ["R$ 1.2x0,00", { ok: false }],
   ])("Normalizes BRL currency %s", (input, expected) => {
-    expect(normalizarMoedaBRLDeFormulario(input)).toEqual(expected);
+    expect(normalizeFormBRLCurrency(input)).toEqual(expected);
   });
 
   it("Normalizes typed fields by key and rejects letters", () => {
@@ -73,11 +73,11 @@ describe("Numeric webhook form fields", () => {
       { key: "quantidade", label: "Quantity", type: "number" as const, required: false },
       { key: "faturamento", label: "Revenue", type: "currency" as const, required: false },
     ];
-    expect(normalizarCamposNumericos({ quantidade: "12", faturamento: "R$ 1.250,00" }, fields)).toEqual({
+    expect(normalizeNumericFields({ quantidade: "12", faturamento: "R$ 1.250,00" }, fields)).toEqual({
       values: { quantidade: 12, faturamento: 1250 },
       invalidKeys: [],
     });
-    expect(normalizarCamposNumericos({ quantidade: "12x" }, fields)).toEqual({
+    expect(normalizeNumericFields({ quantidade: "12x" }, fields)).toEqual({
       values: {},
       invalidKeys: ["quantidade"],
     });

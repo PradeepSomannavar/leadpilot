@@ -328,7 +328,7 @@ import { organizationFacts } from './fatos-da-organizacao';
 import { organizationTimeZone } from './fuso-da-org';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';
 import { localizedBlocks, languageDirective, localizedTools } from './idioma-do-turno';
-import { renderAgora } from '@/lib/tempo/agora';
+import { renderNow } from '@/lib/tempo/agora';
 import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import {
   noteLastSeenInbound,
@@ -5038,7 +5038,7 @@ async function executarTurnoDoAgente(
         : null;
     const caseAwaitingLeadBlock = caseAwaitingCustomerBlock(caseAwaitingLead);
 
-    const nowBlock = renderAgora(clock(), timeZoneFromOrg);
+    const nowBlock = renderNow(clock(), timeZoneFromOrg);
 
 
     const holidayContextBlock = holidayBlock(

@@ -5,10 +5,10 @@ import {
   buildLeadActivityRow,
   type EmitLeadActivityInput,
 } from "@/lib/leads/activity-emitter";
-import type { Tarefa } from "@/lib/tarefas/tipos";
+import type { Task } from "@/lib/tarefas/tipos";
 
 
-export async function insereAtividadeDoLead(
+export async function insertLeadActivity(
   db: Db,
   input: EmitLeadActivityInput,
 ): Promise<{ ok: boolean; error?: string }> {
@@ -42,18 +42,18 @@ export async function insereAtividadeDoLead(
   }
 }
 
-export async function registraAtividadeDaTarefa(
+export async function recordTaskActivity(
   db: Db,
   args: {
     organizationId: string;
-    tarefa: Pick<Tarefa, "id" | "title" | "due_date" | "priority" | "lead_id" | "contact_id">;
+    tarefa: Pick<Task, "id" | "title" | "due_date" | "priority" | "lead_id" | "contact_id">;
     tipo: "task_created" | "task_completed";
     actor: Actor;
   },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!args.tarefa.lead_id) return { ok: true };
 
-  return insereAtividadeDoLead(db, {
+  return insertLeadActivity(db, {
     organizationId: args.organizationId,
     leadId: args.tarefa.lead_id,
     contactId: args.tarefa.contact_id,

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RAIZES_DO_APAGAMENTO } from "@/lib/settings/apagar-dados-operacionais";
+import { DELETION_ROOTS } from "@/lib/settings/apagar-dados-operacionais";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
@@ -130,7 +130,7 @@ describe("danger zone: erasure does not leave the organization itself", () => {
 
     expect(r.ok).toBe(true);
 
-    expect(deletions.length).toBe(RAIZES_DO_APAGAMENTO.length);
+    expect(deletions.length).toBe(DELETION_ROOTS.length);
     expect(deletions.length).toBeGreaterThan(0);
 
     const withoutFilter = deletions.filter((d) => d.filtros.organization_id !== ORG);
@@ -212,7 +212,7 @@ describe("danger zone: who can pull the trigger", () => {
     isPlatformAdmin = true;
     const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
     expect(r.ok).toBe(true);
-    expect(deletions.length).toBe(RAIZES_DO_APAGAMENTO.length);
+    expect(deletions.length).toBe(DELETION_ROOTS.length);
   });
 
   it("platform admin READ ONLY who is a viewer in the company does not delete anything", async () => {

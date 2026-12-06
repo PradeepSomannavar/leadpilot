@@ -1,12 +1,12 @@
 import type { Db } from "@/lib/db";
 
-export type VereditoDaDemanda = "aceita" | "encerrada" | "fora_da_organizacao" | "falha_na_consulta";
+export type RequestVerdict = "aceita" | "encerrada" | "fora_da_organizacao" | "falha_na_consulta";
 
-export async function conferirDemanda(
+export async function checkRequest(
   db: Db,
   organizationId: string,
   requestId: string,
-): Promise<VereditoDaDemanda> {
+): Promise<RequestVerdict> {
   try {
     const request = await db.queryOne<{ id: string; fechada_em: string | Date | null }>(
       `select id, fechada_em

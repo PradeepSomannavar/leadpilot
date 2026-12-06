@@ -43,7 +43,7 @@ import {
   useUpdateAutomationRule,
   type AutomationRuleRow,
 } from "@/hooks/webhooks/useAutomationRules";
-import { acoesQueFechamLaco, MENSAGEM_DO_LACO_DE_LEAD } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE } from "@/lib/schemas/webhooks";
 import {
   ID_DAS_CONDICOES,
   MAX_ACTIONS,
@@ -225,8 +225,8 @@ export function CanvasDaAutomacao({ regra }: Props) {
         toast.info(t("Conditions go in a single box. Add the new condition to it."));
         return;
       }
-      if (tipo !== "condicoes" && acoesQueFechamLaco(evento, [{ type: tipo }]).length > 0) {
-        toast.error(t(MENSAGEM_DO_LACO_DE_LEAD));
+      if (tipo !== "condicoes" && actionsThatCloseLoop(evento, [{ type: tipo }]).length > 0) {
+        toast.error(t(LEAD_LOOP_MESSAGE));
         return;
       }
       if (tipo !== "condicoes" && !posicao && percurso.acoes.length >= MAX_ACTIONS) {

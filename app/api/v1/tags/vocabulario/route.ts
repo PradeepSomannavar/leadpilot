@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { vocabularioDeTagsSchema, type LinhaDeVocabulario } from "@/lib/schemas/tags";
+import { tagVocabularySchema, type VocabularyRow } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (error) return fail("internal_error", "Couldn't load the tags.", 500, { requestId });
 
-  const tags = (data ?? []) as LinhaDeVocabulario[];
+  const tags = (data ?? []) as VocabularyRow[];
   return ok(tags, {
     requestId,
     meta: {
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (await isMfaOutstanding())
     return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
-  const parsed = vocabularioDeTagsSchema.safeParse(await req.json().catch(() => null));
+  const parsed = tagVocabularySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", "Check the tag, the new name, and the color.", 422, {
       requestId,

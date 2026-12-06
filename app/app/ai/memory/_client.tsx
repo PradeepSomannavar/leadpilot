@@ -41,9 +41,9 @@ import {
   type ErroLimiteDoPeso,
 } from "@/app/actions/settings/definirLimiteDoPesoDaMemoria";
 import {
-  LIMITE_MAXIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_MINIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+  MAX_MEMORY_WEIGHT_LIMIT,
+  MIN_MEMORY_WEIGHT_LIMIT,
+  RECOMMENDED_MEMORY_WEIGHT_LIMIT,
 } from "@/lib/schemas/settings";
 
 /** Which page reads failed, as opposed to returning empty results. */
@@ -154,7 +154,7 @@ export function LimiteDoAviso({
   const recommendation = (
     <>
       <p className="text-xs text-muted-foreground">
-        {t("Recommended:")} {LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
+        {t("Recommended:")} {RECOMMENDED_MEMORY_WEIGHT_LIMIT.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
         {t("The memory goes in full into every reply from every agent; the warning only informs, nothing is cut.")}
       </p>
       <p className="text-xs text-muted-foreground">
@@ -198,8 +198,8 @@ export function LimiteDoAviso({
           id="memoria-limite-tokens"
           type="number"
           inputMode="numeric"
-          min={LIMITE_MINIMO_DO_PESO_DA_MEMORIA}
-          max={LIMITE_MAXIMO_DO_PESO_DA_MEMORIA}
+          min={MIN_MEMORY_WEIGHT_LIMIT}
+          max={MAX_MEMORY_WEIGHT_LIMIT}
           step={1}
           required
           value={text}

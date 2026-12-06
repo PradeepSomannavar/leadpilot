@@ -5,8 +5,8 @@ import {
   createAutomationRuleSchema,
   updateAutomationRuleSchema,
   conditionSchema,
-  condicoesQueSoExistemNoNegocioAlterado,
-  MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO,
+  conditionsExclusiveToDealUpdated,
+  CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE,
 } from "./webhooks";
 import {
   conditionsSchema,
@@ -399,17 +399,17 @@ describe("#1749: changed-field condition and deal-updated trigger", () => {
     ]) {
       const r = ruleLocal2("lead.created", conditions);
       expect(r.success).toBe(false);
-      expect(r.error?.issues.map((i) => i.message)).toContain(MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO);
+      expect(r.error?.issues.map((i) => i.message)).toContain(CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE);
     }
   });
 
   it("Merged PATCH rejects changing the trigger with an existing incompatible condition", () => {
     const storedItems = { all: [changed("expected_close_date")] };
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", storedItems)).toHaveLength(1);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", [changed("title")])).toHaveLength(1);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.updated", storedItems)).toEqual([]);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", [{ field: "lead.title", op: "eq", value: "x" }])).toEqual([]);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", undefined)).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", storedItems)).toHaveLength(1);
+    expect(conditionsExclusiveToDealUpdated("lead.created", [changed("title")])).toHaveLength(1);
+    expect(conditionsExclusiveToDealUpdated("lead.updated", storedItems)).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", [{ field: "lead.title", op: "eq", value: "x" }])).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", undefined)).toEqual([]);
   });
 
   it("Value must be a closed-list deal field, never free text", () => {

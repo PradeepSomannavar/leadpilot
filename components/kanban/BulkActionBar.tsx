@@ -30,7 +30,7 @@ import { resolveVocabulary } from "@/lib/kanban/vocabulary";
 import { filterLabels } from "@/lib/kanban/filtrar-etiquetas";
 import type { PipelineVocabulary, Stage } from "@/lib/kanban/types";
 import { LoseLeadDialog } from "./LoseLeadDialog";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface BulkActionBarProps {
   selectedIds: string[];
@@ -216,7 +216,7 @@ export function BulkActionBar({
                 .filter((m) => m.user_id !== user.id)
                 .map((m) => (
                   <DropdownMenuItem key={m.user_id} onClick={() => runAssign(m.user_id)}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </DropdownMenuItem>
                 ))}
               <DropdownMenuSeparator />

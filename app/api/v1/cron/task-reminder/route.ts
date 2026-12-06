@@ -18,21 +18,21 @@ import { sendPushToUser } from "@/lib/notifications/web_push";
 import { inactiveOrgIds, InactiveOrgError } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  ANTCEDENCIAS_DE_TAREFA_MIN,
-  TIPOS_DE_AVISO_DE_TAREFA,
-  decidirLembreteDeTarefa,
-  decidirWhatsappDoLembrete,
-  lerPreferenciaDeLembrete,
-  textoDoAvisoDeTarefa,
-  type PreferenciaDeLembrete,
-  type TipoDeAvisoDeTarefa,
+  TASK_REMINDER_LEAD_TIMES_MIN,
+  TASK_NOTICE_TYPES,
+  decideTaskReminder,
+  decideReminderWhatsApp,
+  readReminderPreference,
+  taskNoticeText,
+  type ReminderPreference,
+  type TaskNoticeType,
 } from "@/lib/tarefas/preferencia-de-lembrete";
-import { HREF_MINHAS_TAREFAS } from "@/lib/tarefas/tipos";
+import { MY_TASKS_HREF } from "@/lib/tarefas/tipos";
 
 export const dynamic = "force-dynamic";
 
 /** Maximum lead time offered by the UI: nothing beyond it is a candidate. */
-const MAXIMUM_WINDOW_MIN = Math.max(...ANTCEDENCIAS_DE_TAREFA_MIN);
+const MAXIMUM_WINDOW_MIN = Math.max(...TASK_REMINDER_LEAD_TIMES_MIN);
 
 /** Maximum tasks examined per run. */
 const SCAN_LIMIT = 200;
@@ -61,12 +61,12 @@ export interface TarefaLida {
 
 export interface LembreteDecidido {
   tarefa: TarefaLida;
-  categoria: TipoDeAvisoDeTarefa;
+  categoria: TaskNoticeType;
 }
 
 /** The NOTICE OCCASION (#3639) — the lock's identity. */
 export interface OcasiaoDoAviso {
-  categoria: TipoDeAvisoDeTarefa;
+  categoria: TaskNoticeType;
   tarefaId: string;
     /** Recipient — the same `para_user_id` stored on the Central item. */
   responsavel: string | null;
@@ -90,7 +90,7 @@ export function prazoDaOcasiao(deadline: string | null | undefined): string | nu
 }
 
 /** Occasion the TASK requests NOW — the decision side. */
-export function ocasiaoDaTarefa(task: TarefaLida, category: TipoDeAvisoDeTarefa): OcasiaoDoAviso {
+export function ocasiaoDaTarefa(task: TarefaLida, category: TaskNoticeType): OcasiaoDoAviso {
   return {
     categoria: category,
     tarefaId: task.id,
@@ -105,7 +105,7 @@ export function ocasiaoDoAvisoSalvo(notice: AvisoGravado): OcasiaoDoAviso | null
     // function is public): with no task, there's no occasion to compare.
   if (!notice.ref_id) return null;
   return {
-    categoria: notice.kind as TipoDeAvisoDeTarefa,
+    categoria: notice.kind as TaskNoticeType,
     tarefaId: notice.ref_id,
     responsavel: notice.para_user_id,
     prazo: prazoDaOcasiao(notice.task_reminder_due_at),
@@ -133,7 +133,7 @@ export function lembretesDaRodada(
   input: {
     tarefas: readonly TarefaLida[];
         /** Prefer the ASSIGNEE (`assigned_to`), from each task's metadata. */
-    preferencias: ReadonlyMap<string, PreferenciaDeLembrete>;
+    preferencias: ReadonlyMap<string, ReminderPreference>;
         /** `${categoria}:${tarefaId}` pairs already represented by a Central item. */
     jaAvisados: ReadonlySet<string>;
         /** `${organization_id}:${user_id}` pairs with ACTIVE membership (`revoked_at` is null). */
@@ -149,8 +149,8 @@ export function lembretesDaRodada(
         // Revoking a member doesn't clear `assigned_to`: only someone still on the team of the TASK's
         // ORGANIZATION receives it — same rule as `send_email` (#2794) and …
     if (!input.membrosAtivos.has(`${task.organization_id}:${task.assigned_to}`)) continue;
-    const preference = input.preferencias.get(task.assigned_to) ?? lerPreferenciaDeLembrete(undefined);
-    const category = decidirLembreteDeTarefa(task, now, preference);
+    const preference = input.preferencias.get(task.assigned_to) ?? readReminderPreference(undefined);
+    const category = decideTaskReminder(task, now, preference);
     if (!category) continue;
         // The lock is for the OCCASION (#3639): a new assignee or deadline is a new notice;
         // the same occasion isn't repeated — even after being resolved in Central (#2529).
@@ -167,7 +167,7 @@ export function avisoDaCentral({ tarefa: task, categoria: category }: LembreteDe
     para_user_id: task.assigned_to,
     kind: category,
     severity: "warn",
-    title: textoDoAvisoDeTarefa(category, task).corpo,
+    title: taskNoticeText(category, task).corpo,
     ref_kind: "task",
     ref_id: task.id,
     task_reminder_due_at: prazoDaOcasiao(task.due_date),
@@ -214,7 +214,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     // Metadata comes from `auth.users`, and this cron spans all organizations: the
     // same assignee with tasks across N rows costs ONE lookup.
   const assignees = [...new Set(rows.map((t) => t.assigned_to as string))];
-  const preferences = new Map<string, PreferenciaDeLembrete>();
+  const preferences = new Map<string, ReminderPreference>();
   for (const assignee of assignees) {
     let metadata: unknown = undefined;
     try {
@@ -228,7 +228,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         requestId,
       });
     }
-    preferences.set(assignee, lerPreferenciaDeLembrete(metadata));
+    preferences.set(assignee, readReminderPreference(metadata));
   }
 
     // A query that didn't return isn't "nobody left": fail the whole run and notify
@@ -248,7 +248,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     .from("agent_inbox_items")
     .select("kind, ref_id, para_user_id, task_reminder_due_at")
     .in("ref_id", rows.map((t) => t.id))
-    .in("kind", [...TIPOS_DE_AVISO_DE_TAREFA]);
+    .in("kind", [...TASK_NOTICE_TYPES]);
   if (noticesError) throw new Error(`query_avisos_failed: ${noticesError.message}`);
   const alreadyNotified = chavesJaAvisadas((notices ?? []) as AvisoGravado[]);
 
@@ -257,7 +257,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
   for (const { tarefa: task, categoria: category } of decided) {
     const assignee = task.assigned_to as string;
-    const text = textoDoAvisoDeTarefa(category, task);
+    const text = taskNoticeText(category, task);
 
         // IN-APP: the ASSIGNEE's Central item (`para_user_id`, 0689).
     const { error: inboxError } = await admin
@@ -285,7 +285,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         title: text.titulo,
         body: truncate(text.corpo),
         tag: `task:${task.id}`,
-        href: HREF_MINHAS_TAREFAS,
+        href: MY_TASKS_HREF,
       });
     } catch (err) {
       logger.warn("[task-reminder] push falhou", {
@@ -297,7 +297,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     }
 
         // WHATSAPP: optional channel, and the order of channels is the order of cost.
-    const pref = preferences.get(assignee) ?? lerPreferenciaDeLembrete(undefined);
+    const pref = preferences.get(assignee) ?? readReminderPreference(undefined);
     if (pref.whatsapp) {
             // THIS RUN'S DESTINATION IS A PHONE NUMBER (#3358) — the number the person
             // provided, matched below against `contacts.phone_number`.
@@ -329,7 +329,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         }
       }
 
-      const decision = decidirWhatsappDoLembrete({
+      const decision = decideReminderWhatsApp({
         pref,
         temCanal: Boolean(channelId),
         temTelefone: Boolean(phone),

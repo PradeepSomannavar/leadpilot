@@ -2,53 +2,53 @@ import { z } from "zod";
 
 import type { Db } from "@/lib/db";
 import {
-  criarTarefaInterna,
-  recusaDeConfiguracao,
-  type AtribuicaoDaTarefa,
-  type ContatoDoPedido,
-  type LeadDoPedido,
+  createInternalTask,
+  configRejection,
+  type TaskAssignment,
+  type RequestContact,
+  type RequestLead,
 } from "@/lib/tarefas/criar-tarefa";
-import { insereAtividadeDoLead } from "@/lib/tarefas/atividade";
-import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
-import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import { insertLeadActivity } from "@/lib/tarefas/atividade";
+import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
 
-export interface PassoDePlano {
+export interface PlanStep {
   ordem: number;
   titulo: string;
   descricao: string | null;
   vence_em_dias: number;
-  prioridade: PrioridadeDaTarefa;
-  atribuir_a: AtribuicaoDaTarefa;
+  prioridade: TaskPriority;
+  atribuir_a: TaskAssignment;
 }
 
-export interface PlanoDeTarefas {
+export interface TaskPlan {
   id: string;
   nome: string;
   descricao: string | null;
-  passos: PassoDePlano[];
+  passos: PlanStep[];
 }
 
 const stepSchema = z.object({
   ordem: z.number().int().min(1).max(500).optional(),
-  titulo: z.string().trim().min(1).max(LIMITES_DO_PLANO.tituloDoPasso),
-  descricao: z.string().max(LIMITES_DO_PLANO.descricaoDoPasso).nullish(),
-  vence_em_dias: z.number().int().min(0).max(LIMITES_DO_PLANO.venceEmDias),
-  prioridade: z.enum(PRIORIDADES_DA_TAREFA).default("medium"),
+  titulo: z.string().trim().min(1).max(PLAN_LIMITS.tituloDoPasso),
+  descricao: z.string().max(PLAN_LIMITS.descricaoDoPasso).nullish(),
+  vence_em_dias: z.number().int().min(0).max(PLAN_LIMITS.venceEmDias),
+  prioridade: z.enum(TASK_PRIORITIES).default("medium"),
   atribuir_a: z
     .union([z.literal("dono_do_lead"), z.object({ usuario_id: z.string().uuid() })])
     .default("dono_do_lead"),
 });
 
-export const planoSchema = z.object({
+export const planSchema = z.object({
   id: z.string().trim().min(1).max(64),
-  nome: z.string().trim().min(1).max(LIMITES_DO_PLANO.nome),
-  descricao: z.string().max(LIMITES_DO_PLANO.descricao).nullish(),
-  passos: z.array(stepSchema).min(1).max(LIMITES_DO_PLANO.passos),
+  nome: z.string().trim().min(1).max(PLAN_LIMITS.nome),
+  descricao: z.string().max(PLAN_LIMITS.descricao).nullish(),
+  passos: z.array(stepSchema).min(1).max(PLAN_LIMITS.passos),
 });
 
-export const planosSchema = z.array(planoSchema).max(LIMITES_DO_PLANO.planos);
+export const plansSchema = z.array(planSchema).max(PLAN_LIMITS.planos);
 
-export function lePlanosDoSettings(settings: unknown): PlanoDeTarefas[] {
+export function readPlansFromSettings(settings: unknown): TaskPlan[] {
   const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as { task_plans?: unknown })
@@ -57,7 +57,7 @@ export function lePlanosDoSettings(settings: unknown): PlanoDeTarefas[] {
   if (!Array.isArray(raw)) return [];
 
   return raw.flatMap((item) => {
-    const plan = planoSchema.safeParse(item);
+    const plan = planSchema.safeParse(item);
     if (!plan.success) return [];
 
     const sorted = plan.data.passos
@@ -83,18 +83,18 @@ export function lePlanosDoSettings(settings: unknown): PlanoDeTarefas[] {
   });
 }
 
-export type CodigoDaAplicacao =
+export type ApplicationCode =
   | "plano_nao_encontrado"
   | "sem_alvo"
   | "sem_dono"
   | "titulo_vazio"
   | "falha";
 
-export type ResultadoDaAplicacao =
+export type ApplyResult =
   | { ok: true; ja_aplicado: boolean; tarefa_ids: string[] }
-  | { ok: false; codigo: CodigoDaAplicacao; erro?: string };
+  | { ok: false; codigo: ApplicationCode; erro?: string };
 
-export interface PedidoDeAplicacao {
+export interface ApplicationRequest {
   organizationId: string;
   leadId: string | null;
   /** `task_plans[].id`. */
@@ -104,10 +104,10 @@ export interface PedidoDeAplicacao {
   agora?: Date;
 }
 
-export async function aplicarPlanoDeTarefas(
+export async function applyTaskPlan(
   db: Db,
-  request: PedidoDeAplicacao,
-): Promise<ResultadoDaAplicacao> {
+  request: ApplicationRequest,
+): Promise<ApplyResult> {
   const { organizationId, leadId, planoId: planId, origem: source, requestId, agora: now } = request;
   if (!leadId) return { ok: false, codigo: "sem_alvo" };
 
@@ -124,7 +124,7 @@ export async function aplicarPlanoDeTarefas(
     return { ok: false, codigo: "falha", erro: messageOfError(err) };
   }
 
-  const planLocal = lePlanosDoSettings((organization as { settings?: unknown } | null)?.settings).find(
+  const planLocal = readPlansFromSettings((organization as { settings?: unknown } | null)?.settings).find(
     (p) => p.id === planId,
   );
   if (!planLocal) return { ok: false, codigo: "plano_nao_encontrado" };
@@ -144,13 +144,13 @@ export async function aplicarPlanoDeTarefas(
     : null;
 
   for (const stepLocal3 of planLocal.passos) {
-    const rejection = recusaDeConfiguracao(stepLocal3.atribuir_a, stepLocal3.titulo, { lead, contact: contactLocal });
+    const rejection = configRejection(stepLocal3.atribuir_a, stepLocal3.titulo, { lead, contact: contactLocal });
     if (rejection) return { ok: false, codigo: rejection };
   }
 
   const taskIds: string[] = [];
   for (const stepLocal4 of planLocal.passos) {
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId,
       titulo: stepLocal4.titulo,
       descricao: stepLocal4.descricao,
@@ -166,7 +166,7 @@ export async function aplicarPlanoDeTarefas(
     taskIds.push(result.tarefa_id);
   }
 
-  const stored = await insereAtividadeDoLead(db, {
+  const stored = await insertLeadActivity(db, {
     organizationId,
     leadId,
     type: "task_plan_applied",
@@ -219,9 +219,9 @@ async function readDealOfPlan(
   db: Db,
   organizationId: string,
   leadId: string,
-): Promise<{ lead: LeadDoPedido | null; erro?: string }> {
+): Promise<{ lead: RequestLead | null; erro?: string }> {
   try {
-    const lead = await db.queryOne<LeadDoPedido>(
+    const lead = await db.queryOne<RequestLead>(
       `select id, title, contact_id, owner_user_id
          from crm_leads
         where id = $1
@@ -239,9 +239,9 @@ async function readContactOfPlan(
   db: Db,
   organizationId: string,
   contactId: string,
-): Promise<ContatoDoPedido | null> {
+): Promise<RequestContact | null> {
   try {
-    return await db.queryOne<ContatoDoPedido>(
+    return await db.queryOne<RequestContact>(
       `select id, name, display_name
          from contacts
         where id = $1

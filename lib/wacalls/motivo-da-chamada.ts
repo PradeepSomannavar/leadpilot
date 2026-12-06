@@ -11,7 +11,7 @@ const REASONS: Record<string, string> = {
   unknown: 'The call ended without WhatsApp reporting the reason.',
 };
 
-export function motivoDaChamadaEmPortugues(reason: string | null | undefined): string {
+export function callReasonInPortuguese(reason: string | null | undefined): string {
   const raw = (reason ?? '').trim();
   if (!raw) return REASONS['unknown']!;
   const known = REASONS[raw.toLowerCase()];

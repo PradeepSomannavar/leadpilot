@@ -1,6 +1,6 @@
 
 import type { z } from "zod";
-import type { PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import type { TaskPriority } from "@/lib/tarefas/tipos";
 
 import type { TriggerConfig } from "./api-schemas";
 import { conditionLabel } from "./edge-condition-options";
@@ -500,7 +500,7 @@ export const ACTION_MODES: Record<ActionMode, string> = {
 
 
 
-export const TASK_PRIORITIES: Record<PrioridadeDaTarefa, string> = {
+export const TASK_PRIORITIES: Record<TaskPriority, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",

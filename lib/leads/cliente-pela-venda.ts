@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 
 
 export interface PreviousSale {
@@ -57,7 +57,7 @@ export function motivoDaVolta(sale: PreviousSale, days: number | null): string {
   if (sale.pipelineNome) parts.push(sale.pipelineNome);
   const value =
     typeof sale.valorCents === "number"
-      ? formatValorDoNegocio(sale.valorCents, sale.moeda || "BRL")
+      ? formatDealValue(sale.valorCents, sale.moeda || "BRL")
       : null;
   if (value) parts.push(value);
 

@@ -14,7 +14,7 @@ import { montarAgendaDaVoz } from "./agenda-da-voz";
 import { idsDaLinhaDoCanal, uuidDoAudioSocketDeEntrada } from "./canal-de-entrada";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveVoiceAgent } from "@/lib/ai/agents";
-import { resolveOrCreateCallerContact, type ContatoDaChamada } from "@/lib/voip/resolve-caller";
+import { resolveOrCreateCallerContact, type CallContact } from "@/lib/voip/resolve-caller";
 import {
   deveRecusarChamada,
   deveRecusarChamadaPessoal,
@@ -26,7 +26,7 @@ import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowl
 import { isOperating } from "@/lib/organizacao/operante";
 import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
-import { publicarLigacaoPerdida } from "@/lib/voip/evento-de-ligacao-perdida";
+import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
 import { linhaDaLigacao } from "./uso-da-sessao";
 
 const supabaseAdmin = createAdminClient();
@@ -56,7 +56,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  let contatoDeQuemLiga: ContatoDaChamada | null = null;
+  let contatoDeQuemLiga: CallContact | null = null;
   try {
     contatoDeQuemLiga = await resolveOrCreateCallerContact(
       supabaseAdmin,
@@ -477,7 +477,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
 
 
   if (data.direction !== "inbound") return;
-  await publicarLigacaoPerdida(supabaseAdmin, {
+  await publishMissedCall(supabaseAdmin, {
     organizationId: data.organization_id as string,
     callId: data.id as string,
     contactId: (data.contact_id as string | null) ?? null,

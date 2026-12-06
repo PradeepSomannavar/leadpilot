@@ -12,7 +12,7 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
-import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ export function encontrarPropostasVencidas(
 ): ProposalToCheck[] {
   return proposals.filter((p) => {
     if (p.status !== "enviada" || p.valid_until === null) return false;
-    const timezone = timezoneByOrganization.get(p.organization_id) ?? FUSO_PADRAO;
+    const timezone = timezoneByOrganization.get(p.organization_id) ?? DEFAULT_TIME_ZONE;
     const today = isoDateInTimeZone(now, timezone);
     return p.valid_until < today;
   });
@@ -52,7 +52,7 @@ async function runExpiry(
   if (orgIds.length > 0) {
     const { data: orgs } = await admin.from("organizations").select("id, timezone").in("id", orgIds);
     for (const o of (orgs ?? []) as Array<{ id: string; timezone: string | null }>) {
-      timezoneByOrganization.set(o.id, fusoUtilizavel(o.timezone));
+      timezoneByOrganization.set(o.id, isUsableTimeZone(o.timezone));
     }
   }
   const expired = encontrarPropostasVencidas(candidates ?? [], new Date(), timezoneByOrganization);

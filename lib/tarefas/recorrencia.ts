@@ -3,17 +3,17 @@ import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
-import type { RegraDeRecorrencia } from "@/lib/tarefas/tipos";
+import type { RecurrenceRule } from "@/lib/tarefas/tipos";
 
-export const DIAS_DA_SEMANA = [0, 1, 2, 3, 4, 5, 6] as const;
+export const DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
 
-export const regraDeRecorrenciaSchema = z.object({
+export const recurrenceRuleSchema = z.object({
   dias: z.array(z.number().int().min(0).max(6)).min(1).max(7),
   hora: z.number().int().min(0).max(23),
   ativa: z.boolean().optional(),
 });
 
-export function regraParaGravar(rule: RegraDeRecorrencia): {
+export function ruleToSave(rule: RecurrenceRule): {
   dias: number[];
   hora: number;
   ativa: boolean;
@@ -25,7 +25,7 @@ function numberWhole(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
-export function normalizarRegra(raw: unknown): RegraDeRecorrencia | null {
+export function normalizeRule(raw: unknown): RecurrenceRule | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const objectLocal = raw as Record<string, unknown>;
 
@@ -47,8 +47,8 @@ export function normalizarRegra(raw: unknown): RegraDeRecorrencia | null {
   return { dias: days, hora: time, ativa: active };
 }
 
-export function proximaOcorrencia(
-  ruleLocal: RegraDeRecorrencia,
+export function nextOccurrence(
+  ruleLocal: RecurrenceRule,
   now: Date,
   timezoneLocal: string,
 ): Date | null {
@@ -68,31 +68,31 @@ export function proximaOcorrencia(
   return null;
 }
 
-export interface SerieDoBanco {
+export interface DatabaseSeries {
   id: string;
   organization_id: string;
   timezone: string | null;
   recurrence: unknown;
 }
 
-export interface OcorrenciaAResolver {
-  serie: SerieDoBanco;
+export interface OccurrenceToResolve {
+  serie: DatabaseSeries;
   quando: Date;
 }
 
-export function ocorrenciasAResolver(
-  series: readonly SerieDoBanco[],
+export function occurrencesToResolve(
+  series: readonly DatabaseSeries[],
   nowLocal: Date,
   timezoneOf: (timezone: string | null) => string = organizationTimeZone,
-): OcorrenciaAResolver[] {
-  const resolvedItems: OcorrenciaAResolver[] = [];
+): OccurrenceToResolve[] {
+  const resolvedItems: OccurrenceToResolve[] = [];
   for (const seriesLocal of series) {
-    const ruleLocal2 = normalizarRegra(seriesLocal.recurrence);
+    const ruleLocal2 = normalizeRule(seriesLocal.recurrence);
     if (!ruleLocal2 || !ruleLocal2.ativa) continue;
 
     let when: Date | null = null;
     try {
-      when = proximaOcorrencia(ruleLocal2, nowLocal, timezoneOf(seriesLocal.timezone));
+      when = nextOccurrence(ruleLocal2, nowLocal, timezoneOf(seriesLocal.timezone));
     } catch {
       continue;
     }
@@ -101,10 +101,10 @@ export function ocorrenciasAResolver(
   return resolvedItems;
 }
 
-export const TAMANHO_DO_LOTE = 200;
+export const BATCH_SIZE = 200;
 
-async function readSeries(entry: Db, nowLocal2: Date): Promise<SerieDoBanco[]> {
-  return entry.query<SerieDoBanco>(
+async function readSeries(entry: Db, nowLocal2: Date): Promise<DatabaseSeries[]> {
+  return entry.query<DatabaseSeries>(
     `select t.id, t.organization_id, o.timezone, t.recurrence
        from public.crm_tasks t
        join public.organizations o on o.id = t.organization_id
@@ -118,7 +118,7 @@ async function readSeries(entry: Db, nowLocal2: Date): Promise<SerieDoBanco[]> {
         )
       order by t.created_at
       limit $2`,
-    [nowLocal2.toISOString(), TAMANHO_DO_LOTE],
+    [nowLocal2.toISOString(), BATCH_SIZE],
   );
 }
 
@@ -138,17 +138,17 @@ const INSERT_OCCURRENCE = `
   returning id
 `;
 
-export interface ResultadoDaGeracao {
+export interface GenerationResult {
   series: number;
   criadas: number;
   ja_existiam: number;
 }
 
-export async function gerarOcorrencias(
+export async function generateOccurrences(
   entryLocal: Db,
   nowLocal3: Date = new Date(),
   inactiveOrganizations: ReadonlySet<string> = new Set(),
-): Promise<ResultadoDaGeracao> {
+): Promise<GenerationResult> {
   const series = await readSeries(entryLocal, nowLocal3);
 
   let createdItems = 0;
@@ -156,7 +156,7 @@ export async function gerarOcorrencias(
   for (const seriesLocal2 of series) {
     if (inactiveOrganizations.has(seriesLocal2.organization_id)) continue;
 
-    const [resolved] = ocorrenciasAResolver([seriesLocal2], nowLocal3);
+    const [resolved] = occurrencesToResolve([seriesLocal2], nowLocal3);
     if (!resolved) continue;
 
     const rows = await entryLocal.query<{ id: string }>(INSERT_OCCURRENCE, [

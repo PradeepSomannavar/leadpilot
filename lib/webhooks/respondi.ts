@@ -1,5 +1,5 @@
 import type { MappedLead } from "@/lib/webhooks/inbound";
-import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
+import { isAdKey, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
 interface RespondiRawAnswer {
   answer: unknown;
@@ -160,7 +160,7 @@ export function mapRespondiPayload(payload: RespondiPayload): RespondiMapped {
     if (matchedTitles.has(title)) continue;
     if (typeof value !== "string" || !value.trim()) continue;
     const key = title.toLowerCase();
-    if (key.startsWith("utm_") || ehChaveDeAnuncio(key)) {
+    if (key.startsWith("utm_") || isAdKey(key)) {
       source_metadata[key] = value.trim();
     } else {
       custom_fields[`respondi_q_${slugifyQuestion(title)}`] = value.trim();

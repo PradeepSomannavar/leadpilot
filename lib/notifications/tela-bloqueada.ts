@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
-import { conteudoNaTelaBloqueada, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContent, type LockScreenContent } from "@/lib/schemas/settings";
 
 import type { PushPayload } from "./push_payload";
 
@@ -20,7 +20,7 @@ export type OnScreenNotice = { title: string; body: string; tag?: string; href?:
  */
 export function redactForLockScreen(
   p: PushPayload,
-  mode: ConteudoNaTelaBloqueada,
+  mode: LockScreenContent,
   language: Idioma,
 ): OnScreenNotice {
   const output: OnScreenNotice =
@@ -42,10 +42,10 @@ export function redactForLockScreen(
 export async function readLockScreen(
   db: Pick<SupabaseClient, "from">,
   orgId: string,
-): Promise<{ modo: ConteudoNaTelaBloqueada; idioma: Idioma }> {
+): Promise<{ modo: LockScreenContent; idioma: Idioma }> {
   const { data, error } = await db.from("organizations").select("settings, locale").eq("id", orgId).maybeSingle();
   const row = data as { settings?: unknown; locale?: string | null } | null;
   const language = normalizeLanguage(row?.locale ?? null);
   if (error || !row) return { modo: "oculto", idioma: language };
-  return { modo: conteudoNaTelaBloqueada(row.settings), idioma: language };
+  return { modo: lockScreenContent(row.settings), idioma: language };
 }

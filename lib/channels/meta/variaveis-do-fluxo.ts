@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 import { slotKey } from "./build-components";
 import type { ParamSlot, TemplateContract } from "./template-contract";
@@ -62,7 +62,7 @@ export function sourceValue(source: VariableSource, data: VariableData): string 
       return null;
     }
     case "variavel": {
-      const resolved = resolverVariaveis(
+      const resolved = resolveVariables(
         `{{${source.chave}}}`,
         {
           nome: nameToGreet(data.nomeDoContato),

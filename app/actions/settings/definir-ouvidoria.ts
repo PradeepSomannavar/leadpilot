@@ -10,7 +10,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { OUVIDORIA_CHAVE } from "@/lib/schemas/settings";
+import { OMBUDSMAN_KEY } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const activationSchema = z.strictObject({ ativa: z.boolean() });
@@ -57,7 +57,7 @@ export async function definirOuvidoriaDaEmpresa(
   >;
   const next = {
     ...settings,
-    [OUVIDORIA_CHAVE]: { ativa: parsed.data.ativa },
+    [OMBUDSMAN_KEY]: { ativa: parsed.data.ativa },
   };
 
   const { error } = await admin

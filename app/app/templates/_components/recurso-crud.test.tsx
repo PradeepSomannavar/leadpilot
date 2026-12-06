@@ -116,7 +116,7 @@ import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 import { barFeatures, type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import { usagePayload } from "@/lib/inbox/template-vars";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/midias";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
 const OUTRA_ORG = "b7c30000-0000-4000-8000-0000000000ff";
@@ -129,7 +129,7 @@ interface Linha {
   title: string;
   body: string;
   shortcut: string | null;
-  midias: MidiaDeTemplate[];
+  midias: TemplateMedia[];
   mostrar_na_barra: boolean;
   created_by_user_id: string | null;
   created_at: string;

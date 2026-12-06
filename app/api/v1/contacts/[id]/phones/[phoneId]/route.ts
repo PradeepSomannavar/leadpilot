@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/types";
 import { fail, noContent, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { telefoneExtraPatchSchema, validateRequest } from "@/lib/schemas";
+import { extraPhonePatchSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 import { editarTelefoneExtra, ehUuid, removerTelefoneExtra } from "../_handler";
@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, ctx: Context): Promise<Response> {
 
   let input;
   try {
-    input = await validateRequest(telefoneExtraPatchSchema, req);
+    input = await validateRequest(extraPhonePatchSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

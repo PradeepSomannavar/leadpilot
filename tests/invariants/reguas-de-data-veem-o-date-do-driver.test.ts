@@ -125,7 +125,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
     expect(new Set(names).size).toBe(names.length);
 
 
-    expect(names).toContain("instanteDoBanco");
+    expect(names).toContain("databaseInstant");
   });
 
   it.each(REGUAS.map((r) => [r.nome, r] as const))(

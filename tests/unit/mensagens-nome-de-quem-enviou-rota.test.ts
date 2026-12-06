@@ -5,7 +5,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { GET } from "@/app/api/v1/conversations/[id]/messages/route";
 import type { Message } from "@/lib/types/messaging";
@@ -13,7 +13,7 @@ import type { Message } from "@/lib/types/messaging";
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
+vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ listMessagesHandler: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -61,7 +61,7 @@ const run = () =>
   });
 
 beforeEach(() => {
-  vi.mocked(nomesDosAtendentes).mockReset();
+  vi.mocked(agentNames).mockReset();
   vi.mocked(listMessagesHandler).mockReset();
   vi.mocked(createClient).mockResolvedValue({
     auth: { getUser: async () => ({ data: { user: { id: "u-eu" } }, error: null }) },
@@ -86,7 +86,7 @@ beforeEach(() => {
     }),
   } as never);
   latestOrgsChecked = orgsChecked;
-  vi.mocked(nomesDosAtendentes).mockResolvedValue(
+  vi.mocked(agentNames).mockResolvedValue(
     new Map([
       ["u-andreia", "Andreia Cristina de Souza"],
       ["u-thamyres", "Thamyres Lima"],
@@ -137,8 +137,8 @@ describe("#4031 — the history gives the name of the sender", () => {
     const body = (await (await run()).json()) as { data: Message[] };
 
     expect(body.data).toHaveLength(50);
-    expect(vi.mocked(nomesDosAtendentes)).toHaveBeenCalledOnce();
-    expect(vi.mocked(nomesDosAtendentes).mock.calls[0]![1]).toEqual(["u-andreia", "u-thamyres"]);
+    expect(vi.mocked(agentNames)).toHaveBeenCalledOnce();
+    expect(vi.mocked(agentNames).mock.calls[0]![1]).toEqual(["u-andreia", "u-thamyres"]);
 
     expect(latestOrgsChecked).toEqual(["org-1"]);
   });
@@ -152,6 +152,6 @@ describe("#4031 — the history gives the name of the sender", () => {
 
     await run();
 
-    expect(vi.mocked(nomesDosAtendentes)).not.toHaveBeenCalled();
+    expect(vi.mocked(agentNames)).not.toHaveBeenCalled();
   });
 });

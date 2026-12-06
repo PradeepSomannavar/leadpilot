@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { chooseCanonicalContact } from "@/lib/channels/contato-por-telefone";
 import { chatIdentity } from "@/lib/channels/historico/mapear";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { parseChatId, telefoneAlternativoDe, type WahaPayload } from "@/lib/waha/ingest";
+import { parseChatId, alternatePhoneFrom, type WahaPayload } from "@/lib/waha/ingest";
 
 export type ImportScope = "todos" | "so_crm";
 
@@ -64,7 +64,7 @@ export function chatPhonesForRecord(
   sum(parseChatId(chatId).phone);
   sum(phoneResolved);
   for (const p of messages) {
-    sum(telefoneAlternativoDe(p));
+    sum(alternatePhoneFrom(p));
     sum(chatIdentity(p).phone);
   }
   return [...phonesLocal];

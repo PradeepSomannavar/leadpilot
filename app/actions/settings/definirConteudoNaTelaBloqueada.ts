@@ -10,9 +10,9 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
-  conteudoNaTelaBloqueada,
-  conteudoNaTelaBloqueadaWriteSchema,
-  type ConteudoNaTelaBloqueada,
+  lockScreenContent,
+  lockScreenContentWriteSchema,
+  type LockScreenContent,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,12 +27,12 @@ export type ErroTelaBloqueada =
   | "falha";
 
 export type RespostaTelaBloqueada =
-  | { ok: true; valor: ConteudoNaTelaBloqueada; mudou: boolean }
+  | { ok: true; valor: LockScreenContent; mudou: boolean }
   | { ok: false; erro: ErroTelaBloqueada };
 
-export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloqueada): Promise<RespostaTelaBloqueada> {
+export async function definirConteudoNaTelaBloqueada(value: LockScreenContent): Promise<RespostaTelaBloqueada> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
-  const entrada = conteudoNaTelaBloqueadaWriteSchema.safeParse(value);
+  const entrada = lockScreenContentWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };
 
   const user = await loadAuthUser();
@@ -52,7 +52,7 @@ export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloque
   if (readError) return { ok: false, erro: "falha" };
 
   const settings = (current?.settings ?? {}) as Record<string, unknown>;
-  const previous = conteudoNaTelaBloqueada(settings);
+  const previous = lockScreenContent(settings);
   if (previous === entrada.data) return { ok: true, valor: previous, mudou: false };
 
   const notifications = (settings.notificacoes ?? {}) as Record<string, unknown>;

@@ -10,16 +10,16 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail, ok, noContent } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { snapshotDeMidiasSchema, updateTemplateSchema } from "@/lib/schemas/templates";
+import { mediaSnapshotSchema, updateTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { grupoDaOrganizacao } from "@/lib/templates/grupo-da-resposta";
-import { apagarMidiasDoTemplate } from "@/lib/templates/midias-no-bucket";
+import { organizationGroup } from "@/lib/templates/grupo-da-resposta";
+import { deleteTemplateMedia } from "@/lib/templates/midias-no-bucket";
 import {
-  conferirMidias,
-  midiaPertenceAoTemplate,
-  type MidiaDeTemplate,
+  checkMedia,
+  doesMediaBelongToTemplate,
+  type TemplateMedia,
 } from "@/lib/templates/midias";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   // to the flat list); an id is only valid if it's a group of the active organization.
   if (parsed.data.grupo_id !== undefined) {
     try {
-      if (!(await grupoDaOrganizacao(supabase, org.orgId, parsed.data.grupo_id))) {
+      if (!(await organizationGroup(supabase, org.orgId, parsed.data.grupo_id))) {
         return fail("validation_failed", t("Invalid data."), 422, {
           requestId,
           details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
@@ -82,22 +82,22 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   }
   if (!row) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const currentMedia = (row as { midias: MidiaDeTemplate[] }).midias;
+  const currentMedia = (row as { midias: TemplateMedia[] }).midias;
   const { midias_esperadas: expectedMedia, ...fields } = parsed.data;
-  if (!snapshotDeMidiasSchema.safeParse(currentMedia).success || (expectedMedia !== undefined && !isDeepStrictEqual(currentMedia, expectedMedia))) {
+  if (!mediaSnapshotSchema.safeParse(currentMedia).success || (expectedMedia !== undefined && !isDeepStrictEqual(currentMedia, expectedMedia))) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const newMedia = fields.midias;
   let removed: string[] = [];
-  let kept: MidiaDeTemplate[] | undefined;
+  let kept: TemplateMedia[] | undefined;
   if (newMedia !== undefined) {
-    if (newMedia.some((m) => !midiaPertenceAoTemplate(m.storage_path, org.orgId, id))) {
+    if (newMedia.some((m) => !doesMediaBelongToTemplate(m.storage_path, org.orgId, id))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { midias: ["Image that doesn't belong to this template."] },
       });
     }
-    const checked = conferirMidias(currentMedia, newMedia);
+    const checked = checkMedia(currentMedia, newMedia);
     if (!checked.ok) {
       // The screen is behind the row (another tab changed it) or the body was forged.
       return fail("conflict", t("The images changed. Reload the page."), 409, { requestId });
@@ -129,8 +129,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
 
   // Only after the row is saved, and it never brings the PATCH down: the operator's request
   // (remove the image) was already served, the log is what's missing for the cleanup.
-  const deletable = removed.filter((path) => midiaPertenceAoTemplate(path, org.orgId, id));
-  if (deletable.length) await apagarMidiasDoTemplate(deletable, requestId);
+  const deletable = removed.filter((path) => doesMediaBelongToTemplate(path, org.orgId, id));
+  if (deletable.length) await deleteTemplateMedia(deletable, requestId);
 
   void audit({
     action: "template.updated",
@@ -167,12 +167,12 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   if (error) return fail("internal_error", "Error deleting template.", 500, { requestId });
   if (!deleted) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const paths = (((deleted as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[])
+  const paths = (((deleted as { midias: TemplateMedia[] | null }).midias ?? []) as TemplateMedia[])
     .map((m) => m.storage_path)
     // The check is the same as the PATCH's: the read is by service role and the
     // deletion is irreversible, so only what belongs to THIS template leaves here.
-    .filter((path) => midiaPertenceAoTemplate(path, org.orgId, id));
-  await apagarMidiasDoTemplate(paths, requestId);
+    .filter((path) => doesMediaBelongToTemplate(path, org.orgId, id));
+  await deleteTemplateMedia(paths, requestId);
 
   void audit({
     action: "template.deleted",

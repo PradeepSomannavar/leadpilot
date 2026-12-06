@@ -10,10 +10,10 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import {
-  CHAVE_DA_PREFERENCIA,
-  lerPreferenciaDeLembrete,
-  preferenciaDeLembreteSchema,
-  type PreferenciaDeLembrete,
+  PREFERENCE_KEY,
+  readReminderPreference,
+  reminderPreferenceSchema,
+  type ReminderPreference,
 } from "@/lib/tarefas/preferencia-de-lembrete";
 
 /**
@@ -27,15 +27,15 @@ export type ErroDaPreferenciaDeLembrete =
   | "falha";
 
 export type RespostaDaPreferenciaDeLembrete =
-  | { ok: true; preferencia: PreferenciaDeLembrete }
+  | { ok: true; preferencia: ReminderPreference }
   | { ok: false; erro: ErroDaPreferenciaDeLembrete };
 
 export async function updateTaskReminderPrefs(
-  input: PreferenciaDeLembrete,
+  input: ReminderPreference,
 ): Promise<RespostaDaPreferenciaDeLembrete> {
   // A Server Action is a public endpoint: the parameter type does not reach the
   // server, and the WhatsApp number is text that will be used to send a message.
-  const parsed = preferenciaDeLembreteSchema.safeParse(input);
+  const parsed = reminderPreferenceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
   const authUser = await loadAuthUser();
@@ -44,7 +44,7 @@ export async function updateTaskReminderPrefs(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
-    data: { [CHAVE_DA_PREFERENCIA]: parsed.data },
+    data: { [PREFERENCE_KEY]: parsed.data },
   });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
   invalidateUser(authUser.id);
@@ -81,14 +81,14 @@ export async function updateTaskReminderPrefs(
 /** What the screen shows on open — the saved preference, already normalized. */
 export async function carregarTaskReminderPrefs(): Promise<{
   ok: boolean;
-  preferencia: ReturnType<typeof lerPreferenciaDeLembrete>;
+  preferencia: ReturnType<typeof readReminderPreference>;
 }> {
   const authUser = await loadAuthUser();
-  if (!authUser) return { ok: false, preferencia: lerPreferenciaDeLembrete(undefined) };
+  if (!authUser) return { ok: false, preferencia: readReminderPreference(undefined) };
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return {
     ok: true,
-    preferencia: lerPreferenciaDeLembrete(data.user?.user_metadata ?? undefined),
+    preferencia: readReminderPreference(data.user?.user_metadata ?? undefined),
   };
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
+import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
 import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/actions/auth/signInWithGoogle";
 import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
@@ -18,7 +18,7 @@ export function EntrarComGoogle({ next, convite: invitation }: { next?: string; 
 
   const onClick = () => {
     setError(null);
-    void send(() => signInWithGoogle({ next, convite: invitation, idioma: language, fuso: fusoDoNavegador() }), (res) => {
+    void send(() => signInWithGoogle({ next, convite: invitation, idioma: language, fuso: browserTimeZone() }), (res) => {
       if (res.ok) {
         setLeaving(true);
         window.location.assign(res.url);

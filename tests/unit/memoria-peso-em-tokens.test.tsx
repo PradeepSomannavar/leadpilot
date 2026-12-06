@@ -17,13 +17,13 @@ import {
   PesoDaMemoria,
   pesoDaMemoriaEmTokens,
 } from "@/app/app/ai/memory/_client";
-import { LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA } from "@/lib/schemas/settings";
+import { RECOMMENDED_MEMORY_WEIGHT_LIMIT } from "@/lib/schemas/settings";
 import type { OrgMemoryEntryRow } from "@/hooks/ai/useOrgMemory";
 import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
 import { renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 
 const TODAY = "2026-10-31";
-const LIMIT = LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA;
+const LIMIT = RECOMMENDED_MEMORY_WEIGHT_LIMIT;
 
 beforeEach(() => vi.clearAllMocks());
 

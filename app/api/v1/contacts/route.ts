@@ -15,7 +15,7 @@ import { extractBearer, validateBearerToken, ensureRole, ensureScope, McpAuthErr
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  contactCreateSchemaDoPais,
+  contactCreateSchemaForCountry,
   contactListQuerySchema,
   validateRequest,
   type ContactCreate,
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let input;
   try {
-    input = await validateRequest(contactCreateSchemaDoPais(profile), req);
+    input = await validateRequest(contactCreateSchemaForCountry(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

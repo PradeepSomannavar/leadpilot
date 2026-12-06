@@ -10,7 +10,7 @@ import { ConfiguracaoDoServico } from "@/components/agenda/ConfiguracaoDoServico
 
 import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { MOEDA_PADRAO, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents } from "@/lib/money";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -445,7 +445,7 @@ export function TiposDeAgendamentoClient({
   const t = useT();
   const router = useRouter();
   // A moeda da organização é a régua do preço padrão digitado aqui (#3367).
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
   const [criando, setCriando] = React.useState(false);
   const [serviceDraft, setServiceDraft] = React.useState(false);
   /** O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO. */
@@ -762,7 +762,7 @@ export function TiposDeAgendamentoClient({
                           const bruto = String(dados.get("default_price_cents") ?? "").trim();
                           if (bruto === "") return null;
                           // Lido pela régua da moeda da organização (#3367):
-                          const cents = parseReaisToCents(bruto, moeda);
+                          const cents = parseCurrencyToCents(bruto, moeda);
                           return cents === null ? null : cents;
                         })(),
                         reminder_enabled: dados.get("reminder_enabled") === "on",

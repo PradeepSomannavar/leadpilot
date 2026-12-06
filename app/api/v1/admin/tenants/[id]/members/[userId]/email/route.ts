@@ -21,7 +21,7 @@ import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
 
 const bodySchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email").max(254),
@@ -36,7 +36,7 @@ function noticeDisplayName(metadata: Record<string, unknown> | undefined): strin
 }
 
 function dateInTimezone(idioma: string, localeTimezone: string | null | undefined): string {
-  const timeZone = localeTimezone && fusoValido(localeTimezone) ? localeTimezone : FUSO_PADRAO;
+  const timeZone = localeTimezone && validTimeZone(localeTimezone) ? localeTimezone : DEFAULT_TIME_ZONE;
   return new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeZone }).format(new Date());
 }
 

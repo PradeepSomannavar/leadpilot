@@ -10,7 +10,7 @@ import {
   type PruneResult,
   pruneWebhookArchive,
 } from "@/lib/channels/retencao-do-arquivo";
-import { podarHistoricoDeCaptacao } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,9 +61,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The CAPTURE HISTORY (`webhook_lead_captures`) runs on the SAME tick, and
   // not in a new cron:
-  let capture: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
+  let capture: Awaited<ReturnType<typeof pruneLeadCaptureHistory>>;
   try {
-    capture = await podarHistoricoDeCaptacao(admin, {
+    capture = await pruneLeadCaptureHistory(admin, {
       // The RAW STRING, and not an already-coerced number: whoever interprets it is
       // `lib/retencao/politica.ts`, which knows how to resolve garbage to the safe side AND …
       diasBrutos: env.LEAD_CAPTURE_RETENTION_DAYS,

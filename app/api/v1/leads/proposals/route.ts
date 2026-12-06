@@ -10,7 +10,7 @@ import { requireAuth } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { translate } from "@/lib/i18n/dicionario";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -138,7 +138,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const userIds = [
     ...new Set(rows.map((d) => d.performed_by_user_id).filter((u): u is string => !!u)),
   ];
-  const names = await nomesDosAtendentes(orgId, userIds);
+  const names = await agentNames(orgId, userIds);
 
   const history: DecisaoPassada[] = rows.map((d) => ({
     activity_id: d.id,

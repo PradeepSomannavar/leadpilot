@@ -13,7 +13,7 @@ import {
   type KnownNames,
   type RawReport,
 } from "@/lib/reports/atividades";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +118,7 @@ async function resolveNames(
   const agentIds = [...new Set(bruto.by_actor.map((a) => a.agent_id).filter(ehId))];
 
   // Only organization members get a name, and only the name: no fallback email.
-  const userNames = await nomesDosAtendentes(orgId, userIds);
+  const userNames = await agentNames(orgId, userIds);
   for (const id of userIds) users[id] = userNames.get(id) ?? null;
 
   if (agentIds.length > 0) {

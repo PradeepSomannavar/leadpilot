@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -129,7 +129,7 @@ describe("the number erased upon request does not return through either door", (
   });
 
   it("cell phone calendar port: ignores, and does not create record", async () => {
-    const contactOfDevice: ContatoDoAparelho = {
+    const contactOfDevice: DeviceContact = {
       id: `${PHONE_DELIVERED}@c.us`,
       name: "Ana Souza",
       pushname: null,

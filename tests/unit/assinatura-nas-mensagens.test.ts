@@ -6,9 +6,9 @@ import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/users/nome-do-atendente", () => ({
-  nomesDosAtendentes: vi.fn(async () => new Map()),
+  agentNames: vi.fn(async () => new Map()),
 }));
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 
 
@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-const mockedNames = vi.mocked(nomesDosAtendentes);
+const mockedNames = vi.mocked(agentNames);
 const mockedNameOfAgent = vi.mocked(aiAgentName);
 const AGENT = "77777777-7777-4777-8777-777777777777";
 

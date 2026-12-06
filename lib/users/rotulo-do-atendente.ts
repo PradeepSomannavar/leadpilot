@@ -1,11 +1,11 @@
 
-export const ROTULO_ATENDENTE_SEM_NOME = "Agent with no name";
+export const UNNAMED_AGENT_LABEL = "Agent with no name";
 
-export const ROTULO_ATENDENTE = "Agent";
+export const AGENT_LABEL = "Agent";
 
-export type Tradutor = (text: string) => string;
+export type Translator = (text: string) => string;
 
-export interface MembroRotulavel {
+export interface LabelableMember {
   full_name?: string | null;
   email?: string | null;
   user_id?: string | null;
@@ -16,7 +16,7 @@ function withContent(value: string | null | undefined): string | null {
   return clean ? clean : null;
 }
 
-export function sufixoDoMembro(user_id: string | null | undefined): string | null {
+export function memberSuffix(user_id: string | null | undefined): string | null {
   const id = withContent(user_id);
   if (!id) return null;
   let hash = 0x811c9dc5;
@@ -27,9 +27,9 @@ export function sufixoDoMembro(user_id: string | null | undefined): string | nul
   return hash.toString(36).toUpperCase().padStart(4, "0").slice(-4);
 }
 
-export function rotuloDoMembro(
-  member: MembroRotulavel,
-  t: Tradutor = (textLocal) => textLocal,
+export function memberLabel(
+  member: LabelableMember,
+  t: Translator = (textLocal) => textLocal,
 ): string {
   const name = withContent(member.full_name);
   if (name) return name;
@@ -37,15 +37,15 @@ export function rotuloDoMembro(
   const email = withContent(member.email);
   if (email) return email;
 
-  const suffix = sufixoDoMembro(member.user_id);
-  if (suffix) return `${t(ROTULO_ATENDENTE)} ${suffix}`;
+  const suffix = memberSuffix(member.user_id);
+  if (suffix) return `${t(AGENT_LABEL)} ${suffix}`;
 
-  return t(ROTULO_ATENDENTE_SEM_NOME);
+  return t(UNNAMED_AGENT_LABEL);
 }
 
-export function rotuloDoAtendente(
+export function agentLabel(
   full_name: string | null | undefined,
-  t: Tradutor,
+  t: Translator,
 ): string {
-  return rotuloDoMembro({ full_name }, t);
+  return memberLabel({ full_name }, t);
 }

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
+import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
 
 /**
  * `telefonia` entrou pela issue #1290: a tela Chamadas (`/app/calls`) aparecia no
@@ -68,7 +68,7 @@ export async function organizationCapabilities(
     const [{ data, error }, modules, telephony] = await Promise.all([
       db.from("organizations").select("settings").eq("id", organizationId).maybeSingle(),
       enabledModules(db),
-      telefoniaEmUso(db, organizationId),
+      isTelephonyInUse(db, organizationId),
     ]);
     if (error) {
       logger.warn("capacidades da organização: leitura recusada — tratando todas como desligadas", {

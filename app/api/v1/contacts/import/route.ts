@@ -18,7 +18,7 @@ import {
   mapRow,
   parseCsv,
 } from "@/lib/contacts/csv";
-import { contactCreateSchemaDoPais } from "@/lib/schemas";
+import { contactCreateSchemaForCountry } from "@/lib/schemas";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // These determine the allowed header, normalization, and validation.
   const profile = await organizationProfile(supabase, orgId);
   const doc = profile.documento;
-  const countrySchema = contactCreateSchemaDoPais(profile);
+  const countrySchema = contactCreateSchemaForCountry(profile);
 
   // Allow 64 KB for the multipart envelope; file.size below checks the CSV itself.
   const cappedBody = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {

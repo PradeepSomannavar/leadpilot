@@ -12,7 +12,7 @@ import {
   useUpdateSector,
   type Sector,
 } from "@/hooks/team/useSectors";
-import { SETOR_DESCRICAO_MAX, SETOR_NOME_MAX, type AvailabilitySchedule } from "@/lib/schemas/routing";
+import { SECTOR_DESCRIPTION_MAX, SECTOR_NAME_MAX, type AvailabilitySchedule } from "@/lib/schemas/routing";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,7 +41,7 @@ import { Clock, PencilSimple, Trash, X } from "@/lib/ui/icons";
 import { HorarioDoSetorDialog } from "@/app/app/team/_components/HorarioDoSetor";
 import { workingHoursSummary } from "@/lib/agenda/editor-de-jornada";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 
 /** Cadastro de setores de atendimento (migration 0801). */
@@ -95,7 +95,7 @@ function SectorForm({
         <Input
           id={initial ? "setor-nome-edicao" : "setor-nome"}
           value={name}
-          maxLength={SETOR_NOME_MAX}
+          maxLength={SECTOR_NAME_MAX}
           placeholder={t("E.g.: Sales, Support, Finance")}
           onChange={(e) => setName(e.target.value)}
         />
@@ -107,7 +107,7 @@ function SectorForm({
         <Textarea
           id={initial ? "setor-descricao-edicao" : "setor-descricao"}
           value={description}
-          maxLength={SETOR_DESCRICAO_MAX}
+          maxLength={SECTOR_DESCRIPTION_MAX}
           rows={2}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -123,12 +123,12 @@ function SectorForm({
             o único portador de significado.
           */}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Department color")}>
-            {PALETA_DE_ETIQUETAS.map((tom) => (
+            {TAG_PALETTE.map((tom) => (
               <button
                 key={tom}
                 type="button"
                 aria-pressed={color === tom}
-                aria-label={t(NOME_DO_TOM[tom] ?? tom)}
+                aria-label={t(SHADE_NAME[tom] ?? tom)}
                 title={tom}
                 onClick={() => setColor(tom)}
                 className={cn(

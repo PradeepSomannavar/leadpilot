@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 export type Regra = {
   id: string;
@@ -59,7 +59,7 @@ export function RegrasDeComissao({
 
   const nomeDaPessoa = (id: string) => {
     const p = pessoas.find((x) => x.user_id === id);
-    return p ? rotuloDoMembro(p, t) : t("someone");
+    return p ? memberLabel(p, t) : t("someone");
   };
   const nomeDoServico = (id: string) => servicos.find((x) => x.id === id)?.name ?? t("a service");
 
@@ -103,7 +103,7 @@ export function RegrasDeComissao({
             <option value="">{t("Any person")}</option>
             {pessoas.map((p) => (
               <option key={p.user_id} value={p.user_id}>
-                {rotuloDoMembro(p, t)}
+                {memberLabel(p, t)}
               </option>
             ))}
           </select>

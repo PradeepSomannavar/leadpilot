@@ -1,24 +1,24 @@
 import { sniffType as farejarLogo, type LogoType } from "@/lib/branding/logo-arquivo";
 
-export const BUCKET_DAS_MIDIAS = "whatsapp-media";
+export const MEDIA_BUCKET = "whatsapp-media";
 
-export const MAXIMO_DE_MIDIAS = 5;
+export const MAX_MEDIA = 5;
 
-export const TAMANHO_MAXIMO_DA_MIDIA = 5 * 1024 * 1024;
+export const MAX_MEDIA_SIZE = 5 * 1024 * 1024;
 
-export const TAMANHO_MAXIMO_DO_AUDIO = 16 * 1024 * 1024;
+export const MAX_AUDIO_SIZE = 16 * 1024 * 1024;
 
-export type TipoDeAudio = "audio/ogg" | "audio/mpeg" | "audio/aac" | "audio/amr" | "audio/wav";
+export type AudioType = "audio/ogg" | "audio/mpeg" | "audio/aac" | "audio/amr" | "audio/wav";
 
-export type TipoDeMidia = LogoType | TipoDeAudio;
+export type MediaType = LogoType | AudioType;
 
-export interface MidiaDeTemplate {
+export interface TemplateMedia {
   storage_path: string;
   media_mime: string;
   media_size_bytes: number;
 }
 
-const EXTENSION_OF: Record<TipoDeMidia, string> = {
+const EXTENSION_OF: Record<MediaType, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "audio/ogg": "ogg",
@@ -28,7 +28,7 @@ const EXTENSION_OF: Record<TipoDeMidia, string> = {
   "audio/wav": "wav",
 };
 
-const MIME_OF_EXTENSION: Record<string, TipoDeMidia> = {
+const MIME_OF_EXTENSION: Record<string, MediaType> = {
   png: "image/png",
   jpg: "image/jpeg",
   ogg: "audio/ogg",
@@ -57,7 +57,7 @@ function startsWithLocal(bytes: Uint8Array, subscription: readonly number[]): bo
   return subscription.every((b, i) => bytes[i] === b);
 }
 
-function detectAudio(bytes: Uint8Array): TipoDeAudio | null {
+function detectAudio(bytes: Uint8Array): AudioType | null {
   const window = bytes.subarray(0, BYTES_TO_DETECT);
   if (startsWithLocal(window, OGG)) return "audio/ogg";
   if (startsWithLocal(window, AMR)) return "audio/amr";
@@ -76,51 +76,51 @@ function detectAudio(bytes: Uint8Array): TipoDeAudio | null {
   return null;
 }
 
-export function farejarTipoDeMidia(bytes: Uint8Array): TipoDeMidia | null {
+export function sniffMediaType(bytes: Uint8Array): MediaType | null {
   return farejarLogo(bytes) ?? detectAudio(bytes);
 }
 
-export function extensaoDaMidia(type: TipoDeMidia): string {
+export function mediaExtension(type: MediaType): string {
   return EXTENSION_OF[type];
 }
 
-export function tetoDaMidia(typeLocal: TipoDeMidia): number {
-  return typeLocal.startsWith("audio/") ? TAMANHO_MAXIMO_DO_AUDIO : TAMANHO_MAXIMO_DA_MIDIA;
+export function mediaCap(typeLocal: MediaType): number {
+  return typeLocal.startsWith("audio/") ? MAX_AUDIO_SIZE : MAX_MEDIA_SIZE;
 }
 
-export function prefixoDoTemplate(orgId: string, templateId: string): string {
+export function templatePrefix(orgId: string, templateId: string): string {
   return `${orgId}/templates/${templateId}/`;
 }
 
-export function midiaPertenceAoTemplate(
+export function doesMediaBelongToTemplate(
   path: string,
   orgId: string,
   templateId: string,
 ): boolean {
-  const prefix = prefixoDoTemplate(orgId, templateId);
+  const prefix = templatePrefix(orgId, templateId);
   return path.startsWith(prefix) && SHAPE_OF_FILE.test(path.slice(prefix.length));
 }
 
-export function mimeDaMidia(pathLocal: string): TipoDeMidia {
+export function mediaMime(pathLocal: string): MediaType {
   const extension = pathLocal.split(".").pop()?.toLowerCase() ?? "";
   return MIME_OF_EXTENSION[extension] ?? "image/jpeg";
 }
 
-export function ehMidiaDeAudio(media: { storage_path: string }): boolean {
-  return mimeDaMidia(media.storage_path).startsWith("audio/");
+export function isAudioMedia(media: { storage_path: string }): boolean {
+  return mediaMime(media.storage_path).startsWith("audio/");
 }
 
-export function midiaDeAudioDe(
+export function audioMediaFrom(
   mediaLocal: readonly { storage_path: string }[] | null | undefined,
-): MidiaDeTemplate | undefined {
-  return (mediaLocal ?? []).find(ehMidiaDeAudio) as MidiaDeTemplate | undefined;
+): TemplateMedia | undefined {
+  return (mediaLocal ?? []).find(isAudioMedia) as TemplateMedia | undefined;
 }
 
-export function conferirMidias(
-  current: readonly MidiaDeTemplate[],
-  newLocal: readonly MidiaDeTemplate[],
-): { ok: true; mantidas: MidiaDeTemplate[]; removidas: string[] } | { ok: false } {
-  if (newLocal.length > MAXIMO_DE_MIDIAS) return { ok: false };
+export function checkMedia(
+  current: readonly TemplateMedia[],
+  newLocal: readonly TemplateMedia[],
+): { ok: true; mantidas: TemplateMedia[]; removidas: string[] } | { ok: false } {
+  if (newLocal.length > MAX_MEDIA) return { ok: false };
   const paths = newLocal.map((m) => m.storage_path);
   if (new Set(paths).size !== paths.length) return { ok: false };
   if (paths.some((c) => !current.some((a) => a.storage_path === c))) return { ok: false };

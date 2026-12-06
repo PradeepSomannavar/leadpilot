@@ -26,12 +26,12 @@ export function sendChatIdFromCheckResult(r: WahaCheckExistsResult): string | nu
   return id ? `${id}@c.us` : null;
 }
 
-export const TTL_DO_MEMO_CHECK_EXISTS_MS = 10 * 60_000;
-export const TETO_DO_MEMO_CHECK_EXISTS = 5000;
+export const CHECK_EXISTS_CACHE_TTL_MS = 10 * 60_000;
+export const CHECK_EXISTS_CACHE_CAP = 5000;
 
 const _memoCheckExists = new Map<string, { at: number; r: WahaCheckExistsResult }>();
 
-export function limparMemoCheckExists(): void {
+export function clearCheckExistsCache(): void {
   _memoCheckExists.clear();
 }
 
@@ -42,12 +42,12 @@ async function firstExistingOnWhatsapp(
 ): Promise<WahaCheckExistsResult | null> {
   const key = `${session}\u0000${phone.replace(/\D/g, "")}`;
   const memo = _memoCheckExists.get(key);
-  if (memo && Date.now() - memo.at < TTL_DO_MEMO_CHECK_EXISTS_MS) return memo.r;
+  if (memo && Date.now() - memo.at < CHECK_EXISTS_CACHE_TTL_MS) return memo.r;
 
   const r = await queryVariants(client, session, phone);
   _memoCheckExists.delete(key);
   if (r) {
-    if (_memoCheckExists.size >= TETO_DO_MEMO_CHECK_EXISTS) {
+    if (_memoCheckExists.size >= CHECK_EXISTS_CACHE_CAP) {
       _memoCheckExists.delete(_memoCheckExists.keys().next().value!);
     }
     _memoCheckExists.set(key, { at: Date.now(), r });
@@ -98,7 +98,7 @@ export async function resolvePhoneJidDigitsForCall(
   return r ? phoneJidDigitsFromCheckResult(r) : null;
 }
 
-export async function numeroTemContaNoWhatsapp(
+export async function hasWhatsAppAccount(
   client: WahaClient,
   session: string,
   phone: string,

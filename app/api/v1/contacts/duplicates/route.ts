@@ -14,7 +14,7 @@ import {
 } from "@/lib/contacts/duplicados";
 import { readDismissedPairs } from "@/lib/contacts/dispensar-par";
 import { translate } from "@/lib/i18n/dicionario";
-import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
+import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -111,7 +111,7 @@ export async function GET(): Promise<Response> {
       .eq("id", org.orgId)
       .maybeSingle();
     if (organizationError) throw new Error(organizationError.message);
-    suggestByName = duplicadosPorNomeLigado(organization?.settings);
+    suggestByName = isDuplicateDetectionByNameEnabled(organization?.settings);
     dismissedPairs = suggestByName ? await readDismissedPairs(admin, org.orgId) : new Set<string>();
     scannedContacts = await withCpfHashes(admin, org.orgId, rows.slice(0, SCAN_LIMIT));
   } catch {

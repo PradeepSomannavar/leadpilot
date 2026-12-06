@@ -8,7 +8,7 @@ import { Pool, type PoolClient } from "pg";
 import { test, expect, esperarARevelacao } from "./helpers/test";
 import { finalizarProvaComEvidencia } from "./helpers/finalizar-prova-com-evidencia";
 import { destinoEhLocal } from "../../scripts/lib/env-de-teste";
-import { midiaPertenceAoTemplate, type MidiaDeTemplate } from "../../lib/templates/midias";
+import { doesMediaBelongToTemplate, type TemplateMedia } from "../../lib/templates/midias";
 import { isMediaPathInOrganization, isMediaPathOwnedBy } from "../../lib/messaging/media/upload-validation";
 
 test.use({ trace: "off", video: "off", viewport: { width: 1280, height: 960 } });
@@ -29,7 +29,7 @@ function audioSintetico(frequency = 440): Buffer {
 
 interface Template {
   id: string; organization_id: string; title: string; body: string;
-  midias: MidiaDeTemplate[]; updated_at: string;
+  midias: TemplateMedia[]; updated_at: string;
 }
 const COMBINATIONS = [
   { tipo: "texto", texto: true, imagem: false, audio: false },
@@ -232,7 +232,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
       legal_name: "Outra empresa sintética", created_by: user, status: "active" });
     const otherId = randomUUID();
     const otherPath = `${otherOrg}/templates/${otherId}/${randomUUID()}.wav`;
-    expect(midiaPertenceAoTemplate(otherPath, otherOrg, otherId)).toBe(true);
+    expect(doesMediaBelongToTemplate(otherPath, otherOrg, otherId)).toBe(true);
     const otherAverage = { storage_path: otherPath, media_mime: "audio/wav", media_size_bytes: wav.length };
     await insert("message_templates", { id: otherId, organization_id: otherOrg, owner_user_id: null,
       title: "Resposta sintética isolada", body: "", midias: [otherAverage], created_by_user_id: user });
@@ -554,7 +554,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
             if (!r || r.status() !== 204) receipt.falhasDeLimpeza++;
           }
           await clean(() => admin.from("message_templates").delete().eq("id", id).eq("organization_id", owner));
-          await cleanObjetos(`${owner}/templates/${id}`, (c) => midiaPertenceAoTemplate(c, owner, id));
+          await cleanObjetos(`${owner}/templates/${id}`, (c) => doesMediaBelongToTemplate(c, owner, id));
         }
         if (conversation) {
           await clean(() => admin.from("conversations").delete().eq("id", conversation).eq("organization_id", org));

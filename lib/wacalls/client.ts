@@ -136,14 +136,14 @@ export function getWacallsClient(): WacallsClient | null {
   return new WacallsClient(url, token);
 }
 
-export function wacallsSemConexao(err: unknown): boolean {
+export function isWacallsDisconnected(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("websocket not connected");
 }
 
 export function wacallsFriendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (wacallsSemConexao(err)) {
+  if (isWacallsDisconnected(err)) {
     return "The voice number is disconnected from WhatsApp right now. Wait a few seconds and try again; if it continues, disconnect the number and pair it again in Settings › Channels.";
   }
   if (msg.includes("wacalls_401") || msg.includes("wacalls_403")) {

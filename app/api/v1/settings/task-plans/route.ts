@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lePlanosDoSettings, planosSchema } from "@/lib/tarefas/plano";
+import { readPlansFromSettings, plansSchema } from "@/lib/tarefas/plano";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   return ok(
-    { planos: lePlanosDoSettings((data as OrganizationRow)?.settings) },
+    { planos: readPlansFromSettings((data as OrganizationRow)?.settings) },
     { requestId },
   );
 }
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const body = await req.json().catch(() => null);
-  const parsed = planosSchema.safeParse(
+  const parsed = plansSchema.safeParse(
     body && typeof body === "object" && !Array.isArray(body)
       ? (body as { planos?: unknown }).planos
       : undefined,

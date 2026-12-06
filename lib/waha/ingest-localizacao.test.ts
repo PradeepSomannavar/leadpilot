@@ -5,7 +5,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 import {
   bodyOf,
   dispatchWahaEvent,
-  localizacaoDoPayload,
+  payloadLocation,
   resolveMessageType,
   type WahaEnvelope,
   type WahaPayload,
@@ -197,7 +197,7 @@ describe("Read location pin", () => {
       body: "",
       _data: { message: { locationMessage: { degreesLatitude: -23.5, degreesLongitude: -46.6, name: "Casa" } } },
     };
-    expect(localizacaoDoPayload(p)).toEqual({ latitude: -23.5, longitude: -46.6, nome: "Casa" });
+    expect(payloadLocation(p)).toEqual({ latitude: -23.5, longitude: -46.6, nome: "Casa" });
     expect(resolveMessageType(p)).toBe("location");
   });
 
@@ -208,8 +208,8 @@ describe("Read location pin", () => {
   });
 
   it("Out-of-Earth coordinates or (0,0) are not pins and ordinary messages remain unchanged", async () => {
-    expect(localizacaoDoPayload({ id: "x", location: { latitude: 120, longitude: 10 } })).toBeNull();
-    expect(localizacaoDoPayload({ id: "x", location: { latitude: 0, longitude: 0 } })).toBeNull();
+    expect(payloadLocation({ id: "x", location: { latitude: 120, longitude: 10 } })).toBeNull();
+    expect(payloadLocation({ id: "x", location: { latitude: 0, longitude: 0 } })).toBeNull();
     const common: WahaPayload = { id: "x", body: "oi", location: null };
     expect(resolveMessageType(common)).toBe("text");
     expect(bodyOf(common)).toBe("oi");

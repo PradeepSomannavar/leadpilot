@@ -16,17 +16,17 @@ import {
   shouldCreateOpenSpace,
   hasOpenSpaceScope,
 } from "@/lib/agenda/google/oauth";
-import { meetAbertoLigado, AVISO_MEET_ABERTO } from "@/lib/schemas/settings";
+import { isOpenMeetEnabled, OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 
 
 describe("meet open — off state (default)", () => {
   it("no key in settings, the option is off (default)", () => {
-    expect(meetAbertoLigado(undefined)).toBe(false);
-    expect(meetAbertoLigado(null)).toBe(false);
-    expect(meetAbertoLigado({})).toBe(false);
-    expect(meetAbertoLigado({ google_meet_acesso_aberto: false })).toBe(false);
+    expect(isOpenMeetEnabled(undefined)).toBe(false);
+    expect(isOpenMeetEnabled(null)).toBe(false);
+    expect(isOpenMeetEnabled({})).toBe(false);
+    expect(isOpenMeetEnabled({ google_meet_acesso_aberto: false })).toBe(false);
 
-    expect(meetAbertoLigado({ google_meet_acesso_aberto: "true" })).toBe(false);
+    expect(isOpenMeetEnabled({ google_meet_acesso_aberto: "true" })).toBe(false);
   });
 
   it("the gate is closed even with scope, when the option is off", () => {
@@ -43,7 +43,7 @@ describe("meet open — off state (default)", () => {
 
 describe("meet open — on state (option + scope)", () => {
   it("only the explicit `true` turns on the option", () => {
-    expect(meetAbertoLigado({ google_meet_acesso_aberto: true })).toBe(true);
+    expect(isOpenMeetEnabled({ google_meet_acesso_aberto: true })).toBe(true);
   });
 
   it("option on + scope granted opens the gate", () => {
@@ -58,7 +58,7 @@ describe("meet open — on state (option + scope)", () => {
   });
 
   it("the risk warning accompanies the option", () => {
-    expect(AVISO_MEET_ABERTO).toContain("⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them.");
+    expect(OPEN_MEET_NOTICE).toContain("⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them.");
   });
 });
 

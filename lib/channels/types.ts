@@ -2,10 +2,10 @@ import type { SendMessageInput } from "@/lib/schemas";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 import type { OutboundMedia } from "@/lib/waha/media-send";
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";
-import type { ContatoDoAparelho } from "@/lib/waha/client";
+import type { DeviceContact } from "@/lib/waha/client";
 import type { NumberDefect } from "./defeito-do-numero";
 
-export type { OutboundMedia, ContatoDoAparelho };
+export type { OutboundMedia, DeviceContact };
 
 export type ChannelProvider =
   | "waha"
@@ -184,7 +184,7 @@ export interface ChannelAdapter {
     sessionRef: string;
     limit: number;
     offset: number;
-  }): Promise<ContatoDoAparelho[]>;
+  }): Promise<DeviceContact[]>;
 
   listGroups?(input: { sessionRef: string }): Promise<ChannelGroup[]>;
 

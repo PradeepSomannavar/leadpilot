@@ -1,4 +1,4 @@
-import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
 
 
@@ -37,7 +37,7 @@ export function centsToText(cents: number | null): string {
 }
 
 
-export function editDraft(product: Produto): EditDraft {
+export function editDraft(product: Product): EditDraft {
   return {
     codigo: product.codigo,
     nome: product.nome,
@@ -64,14 +64,14 @@ type Translator = (text: string) => string;
 
 export function editBody(
   draft: EditDraft,
-  product: Produto,
+  product: Product,
   t: Translator,
 ): EditResult {
 
 
-  const price = precoParaCentavos(draft.preco);
+  const price = priceToCents(draft.preco);
   if (price === null) return { corpo: {}, erro: t("Invalid price. Write it like this: 5,499.00") };
-  const cost = draft.custo.trim() === "" ? null : precoParaCentavos(draft.custo);
+  const cost = draft.custo.trim() === "" ? null : priceToCents(draft.custo);
   if (draft.custo.trim() !== "" && cost === null) {
     return { corpo: {}, erro: t("Invalid cost.") };
   }

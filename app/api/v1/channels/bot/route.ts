@@ -13,7 +13,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/url-publica";
 
 /**
  * GET  /api/v1/channels/bot — bot connection status.
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       status: active?.status ?? null,
       has_token: Boolean(active?.hasToken),
       webhook_url: active?.webhookPathToken
-        ? `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
+        ? `${installationPublicBase(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
         : null,
     },
     { requestId },
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     organizationId: orgId,
     token: parsed.data.token,
     existente: existing,
-    webhookUrlBase: basePublicaDaInstalacao(req),
+    webhookUrlBase: installationPublicBase(req),
     userId: authz.user.id,
     requestId,
   });

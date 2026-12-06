@@ -14,7 +14,7 @@ import {
   syncedFromSource,
   type EditDraft,
 } from "@/lib/catalogo/edicao-do-produto";
-import type { Produto } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/produtos";
 
 import { CatalogProductAiPresentation } from "./_apresentacao-ia";
 
@@ -26,7 +26,7 @@ export function EdicaoDoProduto({
   capacidadeLigada = false,
   aoFechar,
 }: {
-  produto: Produto;
+  produto: Product;
   urlsDasFotos: Record<string, string>;
   apresentacaoLigada?: boolean;
   capacidadeLigada?: boolean;

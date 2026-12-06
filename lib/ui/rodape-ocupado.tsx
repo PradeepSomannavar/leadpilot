@@ -12,28 +12,28 @@ import {
   type RefObject,
 } from "react";
 
-export const PISO_DO_RODAPE = 24;
+export const FOOTER_MINIMUM = 24;
 
-export const VARIAVEL_DA_OCUPACAO = "--rodape-ocupado";
+export const OCCUPANCY_VARIABLE = "--rodape-ocupado";
 
-export interface PecaDoRodape {
+export interface FooterElement {
   dono: string;
   distancia: number;
   altura: number;
 }
 
-export function ocupacaoDaPeca(component: PecaDoRodape, heightMeasurement = 0): number {
+export function elementOccupancy(component: FooterElement, heightMeasurement = 0): number {
   return Math.round(component.distancia + Math.max(component.altura, heightMeasurement));
 }
 
-export function reservaDoRodape(occupancies: readonly number[]): number {
+export function footerReservedSpace(occupancies: readonly number[]): number {
   return occupancies.reduce((largest, occupancy) => Math.max(largest, occupancy), 0);
 }
 
-export function estiloDaReserva(reserva: number): { paddingBottom: string } | undefined {
+export function reservedSpaceStyle(reserva: number): { paddingBottom: string } | undefined {
   if (reserva <= 0) return undefined;
   return {
-    paddingBottom: `max(${PISO_DO_RODAPE}px, env(safe-area-inset-bottom, 0px), var(${VARIAVEL_DA_OCUPACAO}, 0px))`,
+    paddingBottom: `max(${FOOTER_MINIMUM}px, env(safe-area-inset-bottom, 0px), var(${OCCUPANCY_VARIABLE}, 0px))`,
   };
 }
 
@@ -44,7 +44,7 @@ interface ContractOfFooter {
 
 const ContractCtx = createContext<ContractOfFooter | null>(null);
 
-export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }) {
+export function FooterOccupancyProvider({ children }: { children: ReactNode }) {
   const [occupanciesLocal, setOccupancies] = useState<Record<string, number>>({});
 
   const register = useCallback((ownerLocal: string, occupancyLocal2: number) => {
@@ -59,15 +59,15 @@ export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }
     };
   }, []);
 
-  const occupancyLocal3 = useMemo(() => reservaDoRodape(Object.values(occupanciesLocal)), [occupanciesLocal]);
+  const occupancyLocal3 = useMemo(() => footerReservedSpace(Object.values(occupanciesLocal)), [occupanciesLocal]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty(VARIAVEL_DA_OCUPACAO, `${occupancyLocal3}px`);
+    document.documentElement.style.setProperty(OCCUPANCY_VARIABLE, `${occupancyLocal3}px`);
   }, [occupancyLocal3]);
 
   useEffect(
     () => () => {
-      document.documentElement.style.removeProperty(VARIAVEL_DA_OCUPACAO);
+      document.documentElement.style.removeProperty(OCCUPANCY_VARIABLE);
     },
     [],
   );
@@ -76,7 +76,7 @@ export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }
   return <ContractCtx.Provider value={valueLocal}>{children}</ContractCtx.Provider>;
 }
 
-export function useOcupacaoDoRodape(): number {
+export function useFooterOccupancy(): number {
   const contract = useContext(ContractCtx);
   if (!contract) {
     throw new Error("useOcupacaoDoRodape must be inside <ProvedorDaOcupacaoDoRodape>");
@@ -89,7 +89,7 @@ function leftOfView(element: HTMLElement): boolean {
   return getComputedStyle(element).display === "none";
 }
 
-export function usePecaDoRodape(componentLocal: PecaDoRodape): RefObject<HTMLDivElement | null> {
+export function useFooterElement(componentLocal: FooterElement): RefObject<HTMLDivElement | null> {
   const contractLocal = useContext(ContractCtx);
   const ref = useRef<HTMLDivElement | null>(null);
   const [heightMeasurementLocal, setHeightMeasurement] = useState(0);
@@ -112,7 +112,7 @@ export function usePecaDoRodape(componentLocal: PecaDoRodape): RefObject<HTMLDiv
     return () => observer.disconnect();
   }, []);
 
-  const occupancyLocal4 = ocupacaoDaPeca(componentLocal, heightMeasurementLocal);
+  const occupancyLocal4 = elementOccupancy(componentLocal, heightMeasurementLocal);
   const registerLocal = contractLocal?.registrar;
   useEffect(() => {
     if (!registerLocal) return;

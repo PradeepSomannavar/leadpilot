@@ -32,8 +32,8 @@ import { toast } from "sonner";
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import {
-  camposDoFunilPatchSchema,
-  MENSAGEM_DE_CHAVE_REPETIDA,
+  pipelineFieldsPatchSchema,
+  DUPLICATE_KEY_MESSAGE,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
@@ -178,7 +178,7 @@ describe("the pipeline editor reorders fields (#4043)", () => {
     });
     await salvar();
 
-    expect(toast.error).toHaveBeenCalledWith(MENSAGEM_DE_CHAVE_REPETIDA("aereo"));
+    expect(toast.error).toHaveBeenCalledWith(DUPLICATE_KEY_MESSAGE("aereo"));
     expect(updatePipelineConfig).not.toHaveBeenCalled();
   });
 
@@ -211,7 +211,7 @@ describe("the pipeline editor reorders fields (#4043)", () => {
 
 describe("camposDoFunilPatchSchema — the full list in screen order", () => {
   it("accepts the reordered list and reads it in the received order", () => {
-    const recebida = camposDoFunilPatchSchema.safeParse([SEGURO, AEREO, HOTEIS]);
+    const recebida = pipelineFieldsPatchSchema.safeParse([SEGURO, AEREO, HOTEIS]);
     expect(recebida.success).toBe(true);
     // A ordem não é normalizada no caminho: o que a tela mandou é o que o card
     // desenha depois.
@@ -223,13 +223,13 @@ describe("camposDoFunilPatchSchema — the full list in screen order", () => {
   });
 
   it("rejects a duplicate key — only one issue, even with three copies", () => {
-    const r = camposDoFunilPatchSchema.safeParse([AEREO, SEGURO, AEREO, AEREO]);
+    const r = pipelineFieldsPatchSchema.safeParse([AEREO, SEGURO, AEREO, AEREO]);
     expect(r.success).toBe(false);
     expect(r.error?.issues).toHaveLength(1);
-    expect(r.error?.issues[0]?.message).toBe(MENSAGEM_DE_CHAVE_REPETIDA("aereo"));
+    expect(r.error?.issues[0]?.message).toBe(DUPLICATE_KEY_MESSAGE("aereo"));
   });
 
   it("accepts an empty list: removing the last field is a legitimate decision", () => {
-    expect(camposDoFunilPatchSchema.safeParse([]).success).toBe(true);
+    expect(pipelineFieldsPatchSchema.safeParse([]).success).toBe(true);
   });
 });

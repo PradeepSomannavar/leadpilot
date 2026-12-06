@@ -13,7 +13,7 @@ import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
@@ -115,7 +115,7 @@ export function ContactTagsEditor(props: Props) {
                 </button>
               </ChipDeEtiqueta>
               <SeletorDeCorDaEtiqueta
-                cor={colors[chaveDaEtiqueta(tag)] ?? null}
+                cor={colors[tagKey(tag)] ?? null}
                 onChange={(tone) => void setColorLocal(tag, tone)}
                 tag={tag}
                 rotulo={`${t("Tag color")} ${tag}`}
@@ -172,7 +172,7 @@ export function ContactTagsEditor(props: Props) {
               type="button"
               onClick={() =>
                 canSetColor
-                  ? setSuggestion({ tag, corInicial: colors[chaveDaEtiqueta(tag)] ?? null })
+                  ? setSuggestion({ tag, corInicial: colors[tagKey(tag)] ?? null })
                   : add(tag)
               }
               disabled={pending || tags.length >= 20}

@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
 import { isInternalContact, internalContactSql } from "@/lib/contacts/tags-internas";
-import { tagsInternasDaOrg } from "@/lib/schemas/settings";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { organizationInternalTags } from "@/lib/schemas/settings";
+import { databaseInstant } from "@/lib/tempo/agora";
 
 
 export interface ControlStatus {
@@ -162,7 +162,7 @@ export async function readControlStatusViaSupabase(
     if (until === null || conversation.assigned_to_user_id !== null) continue;
 
 
-    const end = instanteDoBanco(until);
+    const end = databaseInstant(until);
     if (until === "infinity" || (end !== null && new Date(end).getTime() > nowLocal)) conversationMutedWithoutOwner = true;
   }
 
@@ -171,7 +171,7 @@ export async function readControlStatusViaSupabase(
       rowLocal.force_human === true ||
       rowLocal.ai_opt_out === true ||
       rowLocal.is_blocked === true ||
-      isInternalContact(rowLocal.tags, tagsInternasDaOrg(rowLocal.organizations?.settings)),
+      isInternalContact(rowLocal.tags, organizationInternalTags(rowLocal.organizations?.settings)),
     conversaComDono: conversationWithOwner,
     conversaSilenciadaSemDono: conversationMutedWithoutOwner,
   };

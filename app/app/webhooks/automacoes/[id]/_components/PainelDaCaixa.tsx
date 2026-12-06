@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useCapacidadesLigadas } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { acoesQueFechamLaco, MENSAGEM_DO_LACO_DE_LEAD, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import {
   CHANGEABLE_DEAL_FIELDS,
   CONTACT_CONDITIONS,
@@ -290,8 +290,8 @@ export function PainelDoGatilho({
         </div>
       ) : null}
 
-      {acoesQueFechamLaco(evento, [{ type: "assign_owner" }]).length > 0 ? (
-        <p className="rounded-md border border-border bg-muted p-3 text-xs text-text-muted">{t(MENSAGEM_DO_LACO_DE_LEAD)}</p>
+      {actionsThatCloseLoop(evento, [{ type: "assign_owner" }]).length > 0 ? (
+        <p className="rounded-md border border-border bg-muted p-3 text-xs text-text-muted">{t(LEAD_LOOP_MESSAGE)}</p>
       ) : null}
     </div>
   );
@@ -578,9 +578,9 @@ export function PainelDaAcao({
         etapa={etapa}
       />
       <Problemas lista={problemas} />
-      {acoesQueFechamLaco(evento, [acao]).length > 0 ? (
+      {actionsThatCloseLoop(evento, [acao]).length > 0 ? (
         <p role="alert" className="rounded-md border border-error/40 bg-error-bg p-3 text-sm text-error-fg">
-          {t(MENSAGEM_DO_LACO_DE_LEAD)}
+          {t(LEAD_LOOP_MESSAGE)}
         </p>
       ) : null}
       {conhecida ? (

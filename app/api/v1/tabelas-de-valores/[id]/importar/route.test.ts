@@ -29,19 +29,19 @@ vi.mock("@/lib/planilha/ler-arquivo", () => ({
   parseImportFile: async () => ({ ok: true, sheet: {} }),
 }));
 vi.mock("@/lib/tabela-de-valores/planilha", () => ({
-  lerPlanilhaDaTabelaDeValores: () => ({ colunasIgnoradas: [] }),
+  readPriceTableSpreadsheet: () => ({ colunasIgnoradas: [] }),
 }));
 vi.mock("@/lib/tabela-de-valores/store", () => ({
-  buscarTabelaDeValores: async () => ({ id: "tabela-1" }),
+  fetchPriceTable: async () => ({ id: "tabela-1" }),
   // Preview of an already imported spreadsheet: no new rows.
-  previaDaPlanilha: async () => ({
+  spreadsheetPreview: async () => ({
     entram: [],
     fora: [{ linha: 2, codigo: "P1", motivo: "ja_existe_na_tabela" }],
     resumo: { ja_existe_na_tabela: 1 },
     total_linhas: 1,
   }),
-  arquivoJaImportado: async () => currentState.jaImportado,
-  importarTabelaDeValores: currentState.importar,
+  hasFileBeenImported: async () => currentState.jaImportado,
+  importPriceTable: currentState.importar,
 }));
 
 import { POST } from "./route";

@@ -31,7 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowRight, Archive, Check, Pause, Robot, X } from "@/lib/ui/icons";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
   quantidade: number;
@@ -184,7 +184,7 @@ export function BarraDeAcoesEmLote({
                 <SelectContent>
                   {list.map((m) => (
                     <SelectItem key={m.user_id} value={m.user_id}>
-                      {rotuloDoMembro(m, t)}
+                      {memberLabel(m, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>

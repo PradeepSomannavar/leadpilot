@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { preferenciaPadraoDeLembrete } from "@/lib/tarefas/preferencia-de-lembrete";
+import { defaultReminderPreference } from "@/lib/tarefas/preferencia-de-lembrete";
 import {
   avisoDaCentral,
   chavesJaAvisadas,
@@ -22,8 +22,8 @@ const MIN = 60_000;
 const DUE_TODAY = "2026-10-28T15:30:00Z";
 const DUE_TOMORROW = "2026-10-29T15:30:00Z";
 
-function pref(override: Partial<ReturnType<typeof preferenciaPadraoDeLembrete>> = {}) {
-  return { ...preferenciaPadraoDeLembrete(), ...override };
+function pref(override: Partial<ReturnType<typeof defaultReminderPreference>> = {}) {
+  return { ...defaultReminderPreference(), ...override };
 }
 
 function task(override: Partial<TarefaLida> = {}): TarefaLida {

@@ -14,21 +14,21 @@ import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { camposDoUploadDeTemplateSchema, snapshotDeMidiasSchema } from "@/lib/schemas/templates";
+import { templateUploadFieldsSchema, mediaSnapshotSchema } from "@/lib/schemas/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { apagarMidiasDoTemplate } from "@/lib/templates/midias-no-bucket";
+import { deleteTemplateMedia } from "@/lib/templates/midias-no-bucket";
 import {
-  BUCKET_DAS_MIDIAS,
-  MAXIMO_DE_MIDIAS,
-  TAMANHO_MAXIMO_DO_AUDIO,
-  type MidiaDeTemplate,
-  extensaoDaMidia,
-  ehMidiaDeAudio,
-  farejarTipoDeMidia,
-  midiaPertenceAoTemplate,
-  prefixoDoTemplate,
-  tetoDaMidia,
+  MEDIA_BUCKET,
+  MAX_MEDIA,
+  MAX_AUDIO_SIZE,
+  type TemplateMedia,
+  mediaExtension,
+  isAudioMedia,
+  sniffMediaType,
+  doesMediaBelongToTemplate,
+  templatePrefix,
+  mediaCap,
 } from "@/lib/templates/midias";
 
 export const dynamic = "force-dynamic";
@@ -65,21 +65,21 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
 
   const { owner_user_id: owner, midias: storedMedia } = row as {
     owner_user_id: string | null;
-    midias: MidiaDeTemplate[] | null;
+    midias: TemplateMedia[] | null;
   };
   // The current schema requires a non-null array. Data outside that contract can't
   // become an empty list and authorize an upload over another version.
-  if (!snapshotDeMidiasSchema.safeParse(storedMedia).success) {
+  if (!mediaSnapshotSchema.safeParse(storedMedia).success) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const currentMedia = storedMedia as MidiaDeTemplate[];
+  const currentMedia = storedMedia as TemplateMedia[];
   // The SAME rule as the creation POST: shared only by manager+. RLS
   // would block it anyway; this gives the clear error BEFORE uploading the file.
   if (owner === null && !roleAtLeast(org.role, "manager")) {
     return fail("forbidden", t("Only manager+ can change the shared template."), 403, { requestId });
   }
   // The ceiling here is the LARGER of the two (audio, 16 MB) plus the multipart slack:
-  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await readSizeLimitedBody(req, MAX_AUDIO_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The media exceeded the maximum accepted size."),
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     }
   }
   const replaceAudio = form?.get("substituir_audio");
-  const fields = camposDoUploadDeTemplateSchema.safeParse({
+  const fields = templateUploadFieldsSchema.safeParse({
     ...(replaceAudio === null || replaceAudio === undefined ? {} : { substituir_audio: replaceAudio }),
     ...(expected === undefined ? {} : { midias_esperadas: expected }),
   });
@@ -115,14 +115,14 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const previous = index < 0 ? undefined : currentMedia[index];
-  if (previous && (!midiaPertenceAoTemplate(previous.storage_path, org.orgId, id) || !ehMidiaDeAudio(previous))) {
+  if (previous && (!doesMediaBelongToTemplate(previous.storage_path, org.orgId, id) || !isAudioMedia(previous))) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
-  if (!previous && currentMedia.length >= MAXIMO_DE_MIDIAS) {
+  if (!previous && currentMedia.length >= MAX_MEDIA) {
     return fail("validation_failed", t("Each quick reply has at most 5 media items."), 422, { requestId });
   }
   const uploadedBytes = new Uint8Array(await file.arrayBuffer());
-  const mediaType = farejarTipoDeMidia(uploadedBytes);
+  const mediaType = sniffMediaType(uploadedBytes);
   if (!mediaType) {
     return fail(
       "unsupported_media_type",
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   // The ceiling belongs to the ALREADY sniffed TYPE: 5 MB for image, 16 MB for audio — the image
   // ceiling doesn't apply to audio, and that's where the difference bites.
-  if (file.size > tetoDaMidia(mediaType)) {
+  if (file.size > mediaCap(mediaType)) {
     return fail(
       "payload_too_large",
       mediaType.startsWith("audio/")
@@ -150,10 +150,10 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     );
   }
 
-  const path = `${prefixoDoTemplate(org.orgId, id)}${randomUUID()}.${extensaoDaMidia(mediaType)}`;
+  const path = `${templatePrefix(org.orgId, id)}${randomUUID()}.${mediaExtension(mediaType)}`;
   const admin = createAdminClient();
   const { error: uploadError } = await admin.storage
-    .from(BUCKET_DAS_MIDIAS)
+    .from(MEDIA_BUCKET)
     .upload(path, uploadedBytes, { contentType: mediaType, upsert: false })
     .catch(() => ({ error: { message: "upload_failed" } }));
   if (uploadError) {
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail("internal_error", "Error uploading the media.", 500, { requestId });
   }
 
-  const newMedia: MidiaDeTemplate = {
+  const newMedia: TemplateMedia = {
     storage_path: path,
     media_mime: mediaType,
     media_size_bytes: file.size,
@@ -187,12 +187,12 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!saved) {
     // Only zero rows confirmed by PostgREST allows cleaning up our own upload.
-    await apagarMidiasDoTemplate([path], requestId);
+    await deleteTemplateMedia([path], requestId);
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
 
   // The previous file stays available until the new reference persists.
-  if (previous) await apagarMidiasDoTemplate([previous.storage_path], requestId);
+  if (previous) await deleteTemplateMedia([previous.storage_path], requestId);
 
   void audit({
     action: "template.media_added",
@@ -201,8 +201,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     resourceType: "message_template",
     resourceId: id,
     requestId,
-    metadata: { total: ((saved as { midias: MidiaDeTemplate[] }).midias ?? []).length, substituida: !!previous },
+    metadata: { total: ((saved as { midias: TemplateMedia[] }).midias ?? []).length, substituida: !!previous },
   });
 
-  return ok({ midias: (saved as { midias: MidiaDeTemplate[] }).midias ?? [] }, { requestId });
+  return ok({ midias: (saved as { midias: TemplateMedia[] }).midias ?? [] }, { requestId });
 }

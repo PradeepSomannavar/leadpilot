@@ -9,9 +9,9 @@ import {
 } from "@/app/actions/settings/definirConteudoNaTelaBloqueada";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { CONTEUDOS_NA_TELA_BLOQUEADA, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { LOCK_SCREEN_CONTENT_OPTIONS, type LockScreenContent } from "@/lib/schemas/settings";
 
-const OPCOES: Record<ConteudoNaTelaBloqueada, { titulo: string; explicacao: string }> = {
+const OPCOES: Record<LockScreenContent, { titulo: string; explicacao: string }> = {
   oculto: {
     titulo: "Hide everything",
     explicacao: "The alert only says something arrived. Neither the customer's name nor the message appears.",
@@ -40,14 +40,14 @@ export function EscolhaDaTelaBloqueada({
   valorInicial,
   podeEditar,
 }: {
-  valorInicial: ConteudoNaTelaBloqueada;
+  valorInicial: LockScreenContent;
   podeEditar: boolean;
 }) {
   const t = useT();
   const [valor, setValor] = React.useState(valorInicial);
   const [salvando, startTransition] = React.useTransition();
 
-  function escolher(novo: ConteudoNaTelaBloqueada) {
+  function escolher(novo: LockScreenContent) {
     const anterior = valor;
     setValor(novo);
     startTransition(async () => {
@@ -71,7 +71,7 @@ export function EscolhaDaTelaBloqueada({
       </p>
       <fieldset className="space-y-3" disabled={!podeEditar || salvando}>
         <legend className="sr-only">{t("What alerts show outside the app")}</legend>
-        {CONTEUDOS_NA_TELA_BLOQUEADA.map((opcao) => (
+        {LOCK_SCREEN_CONTENT_OPTIONS.map((opcao) => (
           <label key={opcao} className="flex cursor-pointer items-start gap-3 text-sm">
             <input
               type="radio"

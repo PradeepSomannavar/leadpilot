@@ -56,7 +56,7 @@
     { "id": "e14", "from": "funis", "to": "sources", "label": "quais formulários apontam para cá" },
     { "id": "e15", "from": "funis", "to": "rules", "label": "lê TODAS e filtra em JS (jsonb sem schema)" },
     { "id": "e16", "from": "post", "to": "regras", "label": "validatePipelineName · pipelineSlug · INITIAL_STAGES" },
-    { "id": "e17", "from": "patch", "to": "regras", "label": "validatePipelineName · posicaoEntre" },
+    { "id": "e17", "from": "patch", "to": "regras", "label": "validatePipelineName · positionBetween" },
     { "id": "e18", "from": "delete", "to": "regras", "label": "validateArchiving · canDeletePermanently" },
     { "id": "e19", "from": "regras", "to": "slug", "label": "reusa a chave de nome e a conta de slug — sem segunda cópia" },
     { "id": "e20", "from": "patch", "to": "padrao", "label": "dois UPDATEs, em sequência" },

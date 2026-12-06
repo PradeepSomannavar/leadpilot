@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import { getWahaClient } from "@/lib/waha/client";
 import {
   bodyOf,
-  ehReacao,
+  isReaction,
   notifyNameOf,
   parseChatId,
   resolveMessageType,
@@ -392,7 +392,7 @@ export async function runRound(
           }
 
           if (!cursor.conferida) {
-            const pendingCheck = messagesLocal.filter((p) => p.id && !ehReacao(p));
+            const pendingCheck = messagesLocal.filter((p) => p.id && !isReaction(p));
             if (pendingCheck.length > 0 && (await holderDeletedInPage(admin, imp, conversationLocal.chatId, phoneOfChat, pendingCheck, checked))) {
               thisLocal.ignoradas += cursor.offsetMensagens + readItems;
               break;
@@ -408,7 +408,7 @@ export async function runRound(
           thisLocal.ignoradas += readItems - messagesLocal.length;
           const validItems: WahaPayload[] = [];
           for (const p of messagesLocal) {
-            if (!p.id || ehReacao(p)) thisLocal.ignoradas += 1;
+            if (!p.id || isReaction(p)) thisLocal.ignoradas += 1;
             else if (!insideOfEnd(p)) thisLocal.ignoradas += 1;
             else validItems.push(p);
           }
@@ -576,7 +576,7 @@ async function saveMessages(
   account: { gravadas: number; existentes: number },
 ): Promise<RoundSavedMessage[]> {
   const candidates = messagesLocal4.map(externalIdCandidates);
-  const { data: found, error: errorOfQuery } = await buscaEmLotes(
+  const { data: found, error: errorOfQuery } = await fetchInBatches(
     [...new Set(candidates.flat())],
     (batch) =>
       admin
@@ -683,7 +683,7 @@ async function resolveMedia(
   }
   if (idInChannel.size === 0) return true;
 
-  const { data, error } = await buscaEmLotes(
+  const { data, error } = await fetchInBatches(
     [...idInChannel.keys()],
     (batchLocal) =>
       admin

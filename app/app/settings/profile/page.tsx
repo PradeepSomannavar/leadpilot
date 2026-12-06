@@ -2,7 +2,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { SEM_PREFERENCIA_DE_IDIOMA } from "@/lib/schemas/settings";
+import { NO_LANGUAGE_PREFERENCE } from "@/lib/schemas/settings";
 import { ProfileForm } from "./_form";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export default async function ProfilePage() {
         email={user.email}
         initialFullName={meta.full_name}
         initialAvatarUrl={meta.avatar_url}
-        initialLocale={user.locale ? normalizeLanguage(user.locale) : SEM_PREFERENCIA_DE_IDIOMA}
+        initialLocale={user.locale ? normalizeLanguage(user.locale) : NO_LANGUAGE_PREFERENCE}
         initialTimezone={meta.timezone ?? "America/Sao_Paulo"}
       />
     </div>

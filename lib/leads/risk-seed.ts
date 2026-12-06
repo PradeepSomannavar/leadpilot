@@ -1,7 +1,7 @@
 import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 
 import { classifyRisk, resolveStageWindow, type RiskBucket } from "@/lib/leads/risk-radar";
 import { sinceDoBucket } from "@/lib/leads/risk-since";
@@ -77,7 +77,7 @@ async function collectEClassify(
   if (contactIds.length > 0) {
 
 
-    const { data: jobs, error: jobsErr } = await buscaEmLotes(contactIds, (batch) =>
+    const { data: jobs, error: jobsErr } = await fetchInBatches(contactIds, (batch) =>
       admin
         .from("cron_jobs")
         .select("contact_id")

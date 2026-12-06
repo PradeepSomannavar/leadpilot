@@ -18,7 +18,7 @@ import { windowState } from "@/lib/channels/janela";
 import { copyToClipboard } from "@/lib/clipboard";
 import { closedWindowReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import { ArrowSquareOut, VideoCamera } from "@/lib/ui/icons";
-import { novaSala, servidorDeVideo, urlDaSala } from "@/lib/video/jitsi";
+import { newRoom, videoServer, roomUrl } from "@/lib/video/jitsi";
 
 interface Props {
   conversationId: string;
@@ -38,7 +38,7 @@ export function VideoCallButton({
   comoItemDeMenu: asItemOfMenu = false,
 }: Props) {
   const t = useT();
-  const server = useMemo(() => servidorDeVideo(), []);
+  const server = useMemo(() => videoServer(), []);
   const [openLocal, setOpen] = useState(false);
   const [room, setRoom] = useState<string | null>(null);
 
@@ -48,7 +48,7 @@ export function VideoCallButton({
   const sendingReleased = !lock && !windowClosed && !closed;
 
   const openLocal2 = (willOpen: boolean) => {
-    if (willOpen) setRoom(novaSala());
+    if (willOpen) setRoom(newRoom());
     setOpen(willOpen);
   };
 
@@ -110,7 +110,7 @@ function DialogVideo({
 }) {
   const t = useT();
   const send = useSendMessage();
-  const url = urlDaSala(servidorDeVideo(), roomLocal);
+  const url = roomUrl(videoServer(), roomLocal);
 
   const copy = useCallback(async () => {
     if (!url) return;

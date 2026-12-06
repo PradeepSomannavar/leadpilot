@@ -6,7 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { CLASSES_DE_COR, LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { DEFAULT_APP_NAME, marcaEhADoProduto, type Branding } from "@/lib/branding";
+import { DEFAULT_APP_NAME, isProductBranding, type Branding } from "@/lib/branding";
 import { InstallationBrandingProvider } from "@/lib/branding/contexto";
 import { BRAND_COLORS } from "@/lib/branding/desenho";
 
@@ -56,15 +56,15 @@ afterEach(() => {
 
 describe("marcaEhADoProduto", () => {
   it("It's true only without the logo AND with the default name", () => {
-    expect(marcaEhADoProduto(PATTERN)).toBe(true);
+    expect(isProductBranding(PATTERN)).toBe(true);
   });
 
   it("Those who changed their name DO NOT receive a logo that spells out another name", () => {
-    expect(marcaEhADoProduto({ name: "Acme CRM", logoUrl: null })).toBe(false);
+    expect(isProductBranding({ name: "Acme CRM", logoUrl: null })).toBe(false);
   });
 
   it("whoever went up soon already has theirs", () => {
-    expect(marcaEhADoProduto({ name: DEFAULT_APP_NAME, logoUrl: "https://cdn.x/logo.png" })).toBe(
+    expect(isProductBranding({ name: DEFAULT_APP_NAME, logoUrl: "https://cdn.x/logo.png" })).toBe(
       false,
     );
   });
@@ -137,7 +137,7 @@ describe("the favicon follows the same rule", () => {
   const icon = fs.readFileSync(path.join(process.cwd(), "app/icon.tsx"), "utf8");
 
   it("draws the symbol when the brand is that of the product, and the initial when it is not", () => {
-    expect(icon).toMatch(/marcaEhADoProduto\(\{ name: marca\.nome, logoUrl: marca\.logoUrl \}\)/);
+    expect(icon).toMatch(/isProductBranding\(\{ name: marca\.nome, logoUrl: marca\.logoUrl \}\)/);
     expect(icon).toMatch(/<path d=\{SYMBOL\.d\}/);
     expect(icon).toMatch(/iconLetter\(marca\.nome\)/);
   });
@@ -148,7 +148,7 @@ describe("the onboarding header follows the same rule as the favicon", () => {
 
   it("the default brand follows the SVG that accompanies the theme, and the <img> is only valid for your own brand", () => {
     expect(layout).toMatch(
-      /iconeUrl === DRAWN_ICON &&\s*marcaEhADoProduto\(\{ name: marcaDoIcone\.nome, logoUrl: marcaDoIcone\.logoUrl \}\)/,
+      /iconeUrl === DRAWN_ICON &&\s*isProductBranding\(\{ name: marcaDoIcone\.nome, logoUrl: marcaDoIcone\.logoUrl \}\)/,
     );
     expect(layout).toMatch(/simboloDoProduto \? \(\s*<SimboloDoProduto[^>]*decorativo/);
   });

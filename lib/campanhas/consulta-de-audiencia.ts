@@ -5,7 +5,7 @@ import { LIVE_CAMPAIGNS, silenceLimit, usesDeal, type AudienceFilter } from "./a
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { optedOutOfMarketing, type AudienceCandidate } from "./elegibilidade";
 import { fieldsUsedInText, type CustomFields } from "./renderizador";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 
 
 const POSTGREST_PAGE = 1000;
@@ -172,7 +172,7 @@ export async function findCandidates(
   if (idsByDeal) {
 
 
-    const { data, error } = await buscaEmLotes<ContactRow>(idsByDeal, async (batch) => {
+    const { data, error } = await fetchInBatches<ContactRow>(idsByDeal, async (batch) => {
       const { data: page, error: errorLocal } = await queryOfContacts().in("id", batch);
       return { data: (page ?? null) as unknown as ContactRow[] | null, error: errorLocal };
     });
@@ -213,7 +213,7 @@ export async function findCandidates(
   const missing = [...new Set(filter.incluir_contatos)].filter((id) => !alreadyHas.has(id));
   if (missing.length > 0) {
 
-    const { data: extras, error: errorExtras } = await buscaEmLotes<ContactRow>(
+    const { data: extras, error: errorExtras } = await fetchInBatches<ContactRow>(
       missing,
       async (batch) => {
         const { data: page, error: errorLocal } = await admin
@@ -288,7 +288,7 @@ async function mostRecentLeads(
 ): Promise<Map<string, CustomFields | null>> {
   const map = new Map<string, CustomFields | null>();
   if (contactIds.length === 0) return map;
-  const { data, error } = await buscaEmLotes(contactIds, async (batch) => {
+  const { data, error } = await fetchInBatches(contactIds, async (batch) => {
     const rows: Array<{
       contact_id: string;
       custom_fields: unknown;

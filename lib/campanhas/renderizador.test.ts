@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fieldsUsedInText, render, saudacaoDaHora, usedVariables } from "./renderizador";
+import { fieldsUsedInText, render, timeBasedGreeting, usedVariables } from "./renderizador";
 
 const TIMEZONE = "America/Sao_Paulo";
 
@@ -57,12 +57,12 @@ describe("campaign renderer", () => {
   });
 
   it("greeting boundaries follow spoken Portuguese in the requested timezone", () => {
-    expect(saudacaoDaHora(new Date("2026-09-18T14:59:00.000Z"), TIMEZONE)).toBe("Good morning");
-    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), TIMEZONE)).toBe("Good afternoon");
-    expect(saudacaoDaHora(new Date("2026-09-18T21:00:00.000Z"), TIMEZONE)).toBe("Good evening");
+    expect(timeBasedGreeting(new Date("2026-09-18T14:59:00.000Z"), TIMEZONE)).toBe("Good morning");
+    expect(timeBasedGreeting(new Date("2026-09-18T15:00:00.000Z"), TIMEZONE)).toBe("Good afternoon");
+    expect(timeBasedGreeting(new Date("2026-09-18T21:00:00.000Z"), TIMEZONE)).toBe("Good evening");
 
-    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), "UTC")).toBe("Good afternoon");
-    expect(saudacaoDaHora(new Date("2026-09-18T11:00:00.000Z"), "UTC")).toBe("Good morning");
+    expect(timeBasedGreeting(new Date("2026-09-18T15:00:00.000Z"), "UTC")).toBe("Good afternoon");
+    expect(timeBasedGreeting(new Date("2026-09-18T11:00:00.000Z"), "UTC")).toBe("Good morning");
   });
 
   it("lists used variables without duplicates or inventions", () => {

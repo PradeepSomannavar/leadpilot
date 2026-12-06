@@ -2,7 +2,7 @@ import { channelDisabled } from "@/lib/channels/desativado";
 import { channelName } from "@/lib/channels/estado";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 
 export const PAUSED_CHANNEL_KIND = "canal_pausado" as const;
 
@@ -46,7 +46,7 @@ export function pauseTime(now: Date, language?: Idioma): string {
   return new Intl.DateTimeFormat(tagDeIdioma(language ?? "en"), {
     dateStyle: "short",
     timeStyle: "short",
-    timeZone: FUSO_PADRAO,
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(now);
 }
 

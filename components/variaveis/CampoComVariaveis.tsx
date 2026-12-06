@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
 import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
-import type { Resolvedor } from "@/lib/variaveis/catalogo";
+import type { Resolver } from "@/lib/variaveis/catalogo";
 
 export function CampoComVariaveis({
   id,
@@ -23,7 +23,7 @@ export function CampoComVariaveis({
 }: {
   id?: string;
   rotulo: string;
-  fonte: Resolvedor;
+  fonte: Resolver;
   valor: string;
   onChange: (text: string) => void;
   placeholder?: string;

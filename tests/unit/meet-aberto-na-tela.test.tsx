@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AVISO_MEET_ABERTO, MeetComAcessoAberto } from "@/components/agenda/MeetComAcessoAberto";
+import { OPEN_MEET_NOTICE, MeetComAcessoAberto } from "@/components/agenda/MeetComAcessoAberto";
 
 
 const setValue = vi.hoisted(() => vi.fn());
@@ -44,7 +44,7 @@ describe("the 'Google Meet with open access' option in the settings screen", () 
     render(<MeetComAcessoAberto ligadoInicial={false} podeMudar />);
 
     const notice = screen.getByTestId("meet-acesso-aberto-aviso");
-    expect(notice).toHaveTextContent(AVISO_MEET_ABERTO);
+    expect(notice).toHaveTextContent(OPEN_MEET_NOTICE);
 
 
 
@@ -86,7 +86,7 @@ describe("the 'Google Meet with open access' option in the settings screen", () 
       "utf8",
     );
     expect(page, "page.tsx deixou de ler a chave do banco").toContain(
-      "meetAbertoLigado={meetAbertoLigado(org?.settings)}",
+      "meetAbertoLigado={isOpenMeetEnabled(org?.settings)}",
     );
   });
 

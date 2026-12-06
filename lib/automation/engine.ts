@@ -14,9 +14,9 @@ import type { ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
 import { eventRule } from "@/lib/automation/gatilho-de-data-do-funil";
 import {
-  acoesQueFechamLaco,
-  ENTIDADE_ESPERADA_POR_GATILHO,
-  GATILHOS_DO_TRIGGER_DE_LEAD,
+  actionsThatCloseLoop,
+  EXPECTED_ENTITY_BY_TRIGGER,
+  LEAD_TRIGGER_EVENTS,
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
 import { readSendChoice } from "@/lib/agenda/escolha-no-envio";
@@ -24,10 +24,10 @@ import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 
-const EXPECTED_ENTITY_KIND: Record<string, string> = ENTIDADE_ESPERADA_POR_GATILHO;
+const EXPECTED_ENTITY_KIND: Record<string, string> = EXPECTED_ENTITY_BY_TRIGGER;
 
 
-const TRIGGERS_OF_TRIGGER = new Set<string>(GATILHOS_DO_TRIGGER_DE_LEAD);
+const TRIGGERS_OF_TRIGGER = new Set<string>(LEAD_TRIGGER_EVENTS);
 
 
 function entityOfEvent(row: Pick<EventRow, "event_type" | "entity_kind">): string {
@@ -635,7 +635,7 @@ export async function runAutomationForEvent(
       }
 
 
-      if (acoesQueFechamLaco(row.event_type, [action]).length) {
+      if (actionsThatCloseLoop(row.event_type, [action]).length) {
         results.push({ type: action.type, status: "skipped", error: "acao_fecharia_laco" });
         continue;
       }

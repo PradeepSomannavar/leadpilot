@@ -11,9 +11,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 import { carregarTaskReminderPrefs, updateTaskReminderPrefs } from "@/app/actions/settings/updateTaskReminderPrefs";
 import {
-  ehAntecedenciaValida,
-  preferenciaPadraoDeLembrete,
-  type PreferenciaDeLembrete,
+  isValidLeadTime,
+  defaultReminderPreference,
+  type ReminderPreference,
 } from "@/lib/tarefas/preferencia-de-lembrete";
 
 /** As três antecedências que a tela oferece, na ordem em que se leem. */
@@ -26,7 +26,7 @@ const ANTCEDENCIAS: ReadonlyArray<{ min: 15 | 60 | 1440; rotulo: string }> = [
 export function TaskReminderPrefs() {
   const t = useT();
   const telefoneExemplo = useTelefoneExemplo();
-  const [pref, setPref] = useState<PreferenciaDeLembrete>(() => preferenciaPadraoDeLembrete());
+  const [pref, setPref] = useState<ReminderPreference>(() => defaultReminderPreference());
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -40,7 +40,7 @@ export function TaskReminderPrefs() {
     };
   }, []);
 
-  async function salvar(proxima: PreferenciaDeLembrete) {
+  async function salvar(proxima: ReminderPreference) {
     setPref(proxima);
     setSalvando(true);
     setErro(null);
@@ -90,7 +90,7 @@ export function TaskReminderPrefs() {
             onChange={(e) => {
               // O `<select>` só oferece as três antecedências válidas;
               const min = Number(e.target.value);
-              if (ehAntecedenciaValida(min)) void salvar({ ...pref, antecedencia_min: min });
+              if (isValidLeadTime(min)) void salvar({ ...pref, antecedencia_min: min });
             }}
             data-testid="lembrete-antecedencia"
           >

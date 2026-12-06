@@ -6,10 +6,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import {
-  conviteEstaEmAberto,
-  linkDeAceite,
-  statusConvite,
-  type ConviteDeTime,
+  isInvitationOpen,
+  acceptanceLink,
+  invitationStatus,
+  type TeamInvitation,
 } from "@/lib/team/convites";
 
 export const dynamic = "force-dynamic";
@@ -32,12 +32,12 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   const now = Date.now();
-  const invites = ((rows ?? []) as ConviteDeTime[]).map((row) => {
-    const status = statusConvite(row, now);
+  const invites = ((rows ?? []) as TeamInvitation[]).map((row) => {
+    const status = invitationStatus(row, now);
     return {
       ...row,
       status,
-      accept_url: conviteEstaEmAberto(row, now) ? linkDeAceite(row) : null,
+      accept_url: isInvitationOpen(row, now) ? acceptanceLink(row) : null,
     };
   });
 

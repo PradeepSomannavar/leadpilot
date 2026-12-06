@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
 import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
-import { rotuloDoMembro, type Tradutor } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel, type Translator } from "@/lib/users/rotulo-do-atendente";
 import { cn } from "@/lib/utils";
 
 export interface MembroDeMencao {
@@ -25,13 +25,13 @@ export function resolverMencao(text: string, caret: number): { start: number; qu
 export function opcoesDeMencao(
   members: readonly MembroDeMencao[],
   query: string,
-  t: Tradutor,
+  t: Translator,
 ): OpcaoDeMencao[] {
   const q = termWithoutAccents(query.trim());
   return members
     .map((member) => ({
       membro: member,
-      rotulo: rotuloDoMembro(member, t),
+      rotulo: memberLabel(member, t),
     }))
     .filter((option) => termWithoutAccents(option.rotulo).includes(q));
 }

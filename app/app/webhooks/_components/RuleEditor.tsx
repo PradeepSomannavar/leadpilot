@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Plus, Trash, CaretUp, CaretDown } from "@/lib/ui/icons";
-import { acoesQueFechamLaco, createAutomationRuleSchema, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, createAutomationRuleSchema, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import {
   MAX_DAYS,
   MIN_DAYS,
@@ -1101,7 +1101,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 {/* Os gatilhos de ganho/perda/reabertura/responsável não oferecem
                     as ações que regravam o lead: fechariam laço (#1528). */}
                 {(Object.keys(ACTION_LABELS) as ActionType[])
-                  .filter((actionType) => !acoesQueFechamLaco(triggerEvent, [{ type: actionType }]).length)
+                  .filter((actionType) => !actionsThatCloseLoop(triggerEvent, [{ type: actionType }]).length)
                   .filter((actionType) => acaoOferecida(actionType, modulosLigados))
                   .map((actionType) => (
                     <SelectItem key={actionType} value={actionType}>

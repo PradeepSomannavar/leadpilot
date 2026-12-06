@@ -265,7 +265,7 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
 
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: vi.fn(async () => undefined),
+  recordLeadCapture: vi.fn(async () => undefined),
 }));
 
 

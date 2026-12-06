@@ -1,4 +1,4 @@
-export function parseReaisToCents(input: string, currencyLocal: string = MOEDA_PADRAO): number | null {
+export function parseCurrencyToCents(input: string, currencyLocal: string = DEFAULT_CURRENCY): number | null {
   const raw = input.trim();
   if (raw.length === 0) return null;
   if (!/^[\d.,\s]+$/.test(raw)) return null;
@@ -120,7 +120,7 @@ function separatorsOfCurrency(currencyLocal6: string): { decimal: string; grupo:
       decimal: parts.find((p) => p.type === "decimal")?.value ?? (group === "," ? "." : ","),
     };
   } catch {
-    pair = currencyLocal6 === MOEDA_PADRAO ? { decimal: ",", grupo: "." } : separatorsOfCurrency(MOEDA_PADRAO);
+    pair = currencyLocal6 === DEFAULT_CURRENCY ? { decimal: ",", grupo: "." } : separatorsOfCurrency(DEFAULT_CURRENCY);
   }
   separatorsByCurrency.set(currencyLocal6, pair);
   return pair;
@@ -137,7 +137,7 @@ export function formatCents(cents: number, currencyLocal7: string): string {
   }
 }
 
-export function formatValorDoNegocio(
+export function formatDealValue(
   valueCents: number,
   currencyLocal8: string,
   options: { semCentavos?: boolean } = {},
@@ -151,7 +151,7 @@ export function formatValorDoNegocio(
   }
 }
 
-export function somaPorMoeda<T>(
+export function sumByCurrency<T>(
   items: readonly T[],
   cents: (item: T) => number | null | undefined,
   currencyLocal9: (item: T) => string,
@@ -166,7 +166,7 @@ export function somaPorMoeda<T>(
   return sum;
 }
 
-export function formatSomaPorMoeda(
+export function formatSumByCurrency(
   sumLocal: ReadonlyMap<string, number>,
   formatLocal: (cents: number, currencyLocal10: string) => string,
   optionsLocal: { primeira?: string } = {},
@@ -176,7 +176,7 @@ export function formatSomaPorMoeda(
   );
   const symbol = (currencyLocal11: string) => {
     try {
-      return simboloDaMoeda(currencyLocal11);
+      return currencySymbol(currencyLocal11);
     } catch {
       return currencyLocal11;
     }
@@ -192,18 +192,18 @@ export function formatSomaPorMoeda(
     .join(" + ");
 }
 
-export const MOEDAS_SERVIDAS = ["AOA", "BRL", "EUR", "MXN", "USD"] as const;
-export type MoedaServida = (typeof MOEDAS_SERVIDAS)[number];
+export const SUPPORTED_CURRENCIES = ["AOA", "BRL", "EUR", "MXN", "USD"] as const;
+export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
-export const MOEDA_PADRAO: MoedaServida = "BRL";
+export const DEFAULT_CURRENCY: SupportedCurrency = "BRL";
 
-export function moedaServidaOu(rawLocal: string | null | undefined): MoedaServida {
-  return (MOEDAS_SERVIDAS as readonly string[]).includes(rawLocal ?? "")
-    ? (rawLocal as MoedaServida)
-    : MOEDA_PADRAO;
+export function supportedCurrencyOr(rawLocal: string | null | undefined): SupportedCurrency {
+  return (SUPPORTED_CURRENCIES as readonly string[]).includes(rawLocal ?? "")
+    ? (rawLocal as SupportedCurrency)
+    : DEFAULT_CURRENCY;
 }
 
-export function simboloDaMoeda(currencyLocal13: string): string {
+export function currencySymbol(currencyLocal13: string): string {
   const partsLocal = formatterOf(currencyLocal13).formatToParts(0);
   return partsLocal.find((p) => p.type === "currency")?.value ?? currencyLocal13;
 }

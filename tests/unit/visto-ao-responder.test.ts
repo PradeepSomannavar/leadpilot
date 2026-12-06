@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAdapter } from "@/lib/channels";
 import type { OutboundEnvelope } from "@/lib/channels/types";
 import { logger } from "@/lib/logger";
-import { limparMemoCheckExists } from "@/lib/waha/resolve-contact-whatsapp-id";
+import { clearCheckExistsCache } from "@/lib/waha/resolve-contact-whatsapp-id";
 
 const ORG = "00000000-0000-4000-8000-000000002981";
 const WAHA_BASE = "http://localhost:3030";
@@ -58,7 +58,7 @@ const visaLocal = (orders: Order[]) => orders.filter((p) => p.url.includes("/api
 const doText = (orders: Order[]) => orders.filter((p) => p.url.includes("/api/sendText"));
 
 afterEach(() => {
-  limparMemoCheckExists();
+  clearCheckExistsCache();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

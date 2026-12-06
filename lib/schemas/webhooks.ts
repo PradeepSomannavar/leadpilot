@@ -18,7 +18,7 @@ import {
   silenceConfig,
 } from "@/lib/automation/gatilhos-de-tempo";
 
-export const ENTIDADE_ESPERADA_POR_GATILHO = {
+export const EXPECTED_ENTITY_BY_TRIGGER = {
   "lead.created": "crm_lead",
   "lead.stage_changed": "crm_lead",
   "lead.won": "crm_lead",
@@ -44,18 +44,18 @@ export const ENTIDADE_ESPERADA_POR_GATILHO = {
   "voice_call.missed": "contact",
 } as const;
 
-export type GatilhoDeAutomacao = keyof typeof ENTIDADE_ESPERADA_POR_GATILHO;
+export type AutomationTrigger = keyof typeof EXPECTED_ENTITY_BY_TRIGGER;
 
-export const GATILHOS_DO_TRIGGER_DE_LEAD = [
+export const LEAD_TRIGGER_EVENTS = [
   "lead.won",
   "lead.lost",
   "lead.reopened",
   "lead.assigned",
-] as const satisfies readonly GatilhoDeAutomacao[];
+] as const satisfies readonly AutomationTrigger[];
 
-export const ACOES_QUE_REGRAVAM_O_LEAD = ["assign_owner", "create_or_move_lead"] as const;
+export const LEAD_REWRITE_ACTIONS = ["assign_owner", "create_or_move_lead"] as const;
 
-export const MENSAGEM_DO_LACO_DE_LEAD =
+export const LEAD_LOOP_MESSAGE =
   "With this trigger the automation can't assign an owner or move the lead: the change itself would fire the automation again, endlessly.";
 
 function typesOfAction(actions: readonly { type: string; config?: Record<string, unknown> }[] | undefined): string[] {
@@ -74,16 +74,16 @@ function typesOfAction(actions: readonly { type: string; config?: Record<string,
   return types;
 }
 
-export function acoesQueFechamLaco(
+export function actionsThatCloseLoop(
   triggerEvent: string | undefined,
   actions: readonly { type: string; config?: Record<string, unknown> }[] | undefined,
 ): string[] {
-  if (!triggerEvent || !(GATILHOS_DO_TRIGGER_DE_LEAD as readonly string[]).includes(triggerEvent)) return [];
+  if (!triggerEvent || !(LEAD_TRIGGER_EVENTS as readonly string[]).includes(triggerEvent)) return [];
   const close: string[] = [];
   for (const action of actions ?? []) {
     const isContinuationOfWon = action.type === "create_or_move_lead" && triggerEvent === "lead.won";
     for (const typeLocal of typesOfAction([action])) {
-      if (!(ACOES_QUE_REGRAVAM_O_LEAD as readonly string[]).includes(typeLocal)) continue;
+      if (!(LEAD_REWRITE_ACTIONS as readonly string[]).includes(typeLocal)) continue;
       if (isContinuationOfWon && typeLocal === "create_or_move_lead") continue;
       close.push(typeLocal);
     }
@@ -95,40 +95,40 @@ function rejectLoopOfLead(
   rule: { trigger_event?: string; actions?: readonly { type: string }[] },
   ctx: z.RefinementCtx,
 ): void {
-  if (!acoesQueFechamLaco(rule.trigger_event, rule.actions).length) return;
-  ctx.addIssue({ code: "custom", path: ["actions"], message: MENSAGEM_DO_LACO_DE_LEAD });
+  if (!actionsThatCloseLoop(rule.trigger_event, rule.actions).length) return;
+  ctx.addIssue({ code: "custom", path: ["actions"], message: LEAD_LOOP_MESSAGE });
 }
 
-export const GATILHO_DO_NEGOCIO_ALTERADO = "lead.updated" satisfies GatilhoDeAutomacao;
+export const DEAL_UPDATED_TRIGGER = "lead.updated" satisfies AutomationTrigger;
 
-export const MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO =
+export const CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE =
   "The “was changed” condition only exists in the “deal changed” trigger (when a deal is edited): change the trigger or choose another operator.";
 
-export function condicoesQueSoExistemNoNegocioAlterado(
+export function conditionsExclusiveToDealUpdated(
   triggerEvent: string | undefined,
   conditions: Conditions | undefined,
 ): RuleCondition[] {
   if (!conditions) return [];
   const ofFieldChanged = fieldConditions(conditions).filter((c) => c.op === "campo_alterado");
   if (!ofFieldChanged.length) return [];
-  return triggerEvent === GATILHO_DO_NEGOCIO_ALTERADO ? [] : ofFieldChanged;
+  return triggerEvent === DEAL_UPDATED_TRIGGER ? [] : ofFieldChanged;
 }
 
 function rejectFieldChangedOutsideOfTrigger(
   ruleLocal: { trigger_event?: string; conditions?: Conditions },
   ctx: z.RefinementCtx,
 ): void {
-  if (!condicoesQueSoExistemNoNegocioAlterado(ruleLocal.trigger_event, ruleLocal.conditions).length) return;
+  if (!conditionsExclusiveToDealUpdated(ruleLocal.trigger_event, ruleLocal.conditions).length) return;
   ctx.addIssue({
     code: "custom",
     path: ["conditions"],
-    message: MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO,
+    message: CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE,
   });
 }
 
-export const TRIGGER_EVENTS = Object.keys(ENTIDADE_ESPERADA_POR_GATILHO) as [
-  GatilhoDeAutomacao,
-  ...GatilhoDeAutomacao[],
+export const TRIGGER_EVENTS = Object.keys(EXPECTED_ENTITY_BY_TRIGGER) as [
+  AutomationTrigger,
+  ...AutomationTrigger[],
 ];
 
 export { conditionSchema } from "@/lib/automation/conditions";
@@ -151,9 +151,9 @@ const queueOfRoundRobinSchema = z
     }
   });
 
-export const DESTINOS_DO_ATRIBUTO = ["responsavel_do_negocio", "dono_da_carteira"] as const;
+export const ATTRIBUTE_TARGETS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
 
-export const configDoAtribuirSchema = z.discriminatedUnion("modo", [
+export const assignmentConfigSchema = z.discriminatedUnion("modo", [
   z.object({
     modo: z.literal("fixo").optional(),
     user_id: z.string().uuid(),
@@ -167,9 +167,9 @@ export const configDoAtribuirSchema = z.discriminatedUnion("modo", [
   z.object({
     modo: z.literal("destino"),
     destinos: z
-      .array(z.enum(DESTINOS_DO_ATRIBUTO))
+      .array(z.enum(ATTRIBUTE_TARGETS))
       .min(1)
-      .max(DESTINOS_DO_ATRIBUTO.length)
+      .max(ATTRIBUTE_TARGETS.length)
       .superRefine((destinations, ctx) => {
         if (new Set(destinations).size !== destinations.length) {
           ctx.addIssue({
@@ -193,7 +193,7 @@ const isRoundRobin = (actionLocal: { type: string; config?: unknown }) => {
   return config?.modo === "rodizio" || config?.fallback?.modo === "rodizio";
 };
 
-export const MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR =
+export const MISPLACED_ROUND_ROBIN_MESSAGE =
   "An automation has at most one agent rotation, as a direct action: each person's turn is counted per automation.";
 
 function oneRoundRobinByRule(
@@ -209,14 +209,14 @@ function oneRoundRobinByRule(
           ctx.addIssue({
             code: "custom",
             path: [indexLocal, "config", "opcoes", k, "acao", "config", "modo"],
-            message: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR,
+            message: MISPLACED_ROUND_ROBIN_MESSAGE,
           });
         }
       }
       continue;
     }
     if (isRoundRobin(actionLocal2) && ++roundRobins > 1) {
-      ctx.addIssue({ code: "custom", path: [indexLocal, "config", "modo"], message: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR });
+      ctx.addIssue({ code: "custom", path: [indexLocal, "config", "modo"], message: MISPLACED_ROUND_ROBIN_MESSAGE });
     }
   }
 }
@@ -298,7 +298,7 @@ const actionsFixed = [
       destino: z.enum(["card", "contato"]).optional(),
     }),
   }),
-  z.object({ type: z.literal("assign_owner"), config: configDoAtribuirSchema }),
+  z.object({ type: z.literal("assign_owner"), config: assignmentConfigSchema }),
   z.object({
     type: z.literal("define_sector"),
     config: z.object({
@@ -365,12 +365,12 @@ const actionsFixed = [
   }),
 ] as const;
 
-export const acaoAlvoSchema = z.discriminatedUnion("type", [...actionsFixed]);
+export const targetActionSchema = z.discriminatedUnion("type", [...actionsFixed]);
 
-export const opcaoDoAiDecideSchema = z.object({
+export const aiDecideOptionSchema = z.object({
   id: z.string().min(1).max(60),
   rotulo: z.string().min(1).max(120),
-  acao: acaoAlvoSchema,
+  acao: targetActionSchema,
 });
 
 export const aiDecideSchema = z.object({
@@ -379,7 +379,7 @@ export const aiDecideSchema = z.object({
     custo_de_token: z.literal(true),
     instrucao: z.string().min(1).max(1000),
     opcoes: z
-      .array(opcaoDoAiDecideSchema)
+      .array(aiDecideOptionSchema)
       .min(2)
       .max(6)
       .superRefine((optionsLocal2, ctx) => {

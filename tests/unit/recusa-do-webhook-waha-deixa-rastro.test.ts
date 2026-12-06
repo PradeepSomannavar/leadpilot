@@ -55,7 +55,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { logger } from "@/lib/logger";
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 const order = (body: unknown) =>
   ({
@@ -101,7 +101,7 @@ const levelsStage = (stage: "roteamento" | "conteudo"): string[] => {
 
 beforeEach(() => {
 
-  limparMemoriaDeSessoes();
+  clearSessionCache();
   archived.length = 0;
   despachados.length = 0;
   authentication = { ok: true, signatureVerified: true };

@@ -15,15 +15,15 @@ import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { translate } from "@/lib/i18n/dicionario";
 import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
-import { conferirDemanda } from "@/lib/tarefas/demanda";
-import { normalizarRegra, proximaOcorrencia, regraDeRecorrenciaSchema, regraParaGravar } from "@/lib/tarefas/recorrencia";
-import { conferirResponsavel } from "@/lib/tarefas/responsavel";
+import { recordTaskActivity } from "@/lib/tarefas/atividade";
+import { checkRequest } from "@/lib/tarefas/demanda";
+import { normalizeRule, nextOccurrence, recurrenceRuleSchema, ruleToSave } from "@/lib/tarefas/recorrencia";
+import { checkAssignee } from "@/lib/tarefas/responsavel";
 import {
-  PRIORIDADES_DA_TAREFA,
-  SITUACOES_ABERTAS_DA_TAREFA,
-  SITUACOES_DA_TAREFA,
-  type Tarefa,
+  TASK_PRIORITIES,
+  OPEN_TASK_STATUSES,
+  TASK_STATUSES,
+  type Task,
 } from "@/lib/tarefas/tipos";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +48,8 @@ const creationSchema = z.object({
   title: z.string().trim().min(1).max(255),
   description: z.string().max(5000).nullable().optional(),
   due_date: z.string().datetime({ offset: true }).nullable().optional(),
-  priority: z.enum(PRIORIDADES_DA_TAREFA).default("medium"),
-  status: z.enum(SITUACOES_DA_TAREFA).default("pending"),
+  priority: z.enum(TASK_PRIORITIES).default("medium"),
+  status: z.enum(TASK_STATUSES).default("pending"),
   lead_id: z.string().uuid().nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
   // The link to the request's SUBJECT (#2818): it is what makes a task
@@ -60,12 +60,12 @@ const creationSchema = z.object({
    * The SERIES (#4595). Absent/null = a one-off task, exactly as before.
    * `dias` is the weekday in the ORGANIZATION's timezone and `hora` is wall-clock time.
    */
-  recurrence: regraDeRecorrenciaSchema.nullable().optional(),
+  recurrence: recurrenceRuleSchema.nullable().optional(),
 });
 
 const listSchema = z.object({
-  status: z.enum(SITUACOES_DA_TAREFA).optional(),
-  priority: z.enum(PRIORIDADES_DA_TAREFA).optional(),
+  status: z.enum(TASK_STATUSES).optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
   lead_id: z.string().uuid().optional(),
   contact_id: z.string().uuid().optional(),
   /** The tasks of ONE request — the inbox's "Tasks of this request" section. */
@@ -130,7 +130,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (filters.demanda_id) query = query.eq("demanda_id", filters.demanda_id);
   if (filters.due_from) query = query.gte("due_date", filters.due_from);
   if (filters.due_to) query = query.lte("due_date", filters.due_to);
-  if (filters.aberto === "true") query = query.in("status", [...SITUACOES_ABERTAS_DA_TAREFA]);
+  if (filters.aberto === "true") query = query.in("status", [...OPEN_TASK_STATUSES]);
   if (filters.assigned_to === "me") query = query.eq("assigned_to", authz.user.id);
   else if (filters.assigned_to === "ninguem") query = query.is("assigned_to", null);
   else if (filters.assigned_to) query = query.eq("assigned_to", filters.assigned_to);
@@ -151,7 +151,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
     const ids = (sectorMembers ?? []).map((m: { user_id: string }) => m.user_id);
     // Sector with nobody in it: no task belongs to it.
-    if (ids.length === 0) return ok({ tasks: [] as Tarefa[] }, { requestId });
+    if (ids.length === 0) return ok({ tasks: [] as Task[] }, { requestId });
     query = query.in("assigned_to", ids);
   }
 
@@ -160,7 +160,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error listing the tasks."), 500, { requestId });
   }
 
-  return ok({ tasks: (data ?? []) as unknown as Tarefa[] }, { requestId });
+  return ok({ tasks: (data ?? []) as unknown as Task[] }, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (parsed.data.assigned_to) {
     // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
     // another organization (or from someone who left the team) would save without error.
-    const verdict = await conferirResponsavel(
+    const verdict = await checkAssignee(
       applicationPort(),
       authz.org.orgId,
       parsed.data.assigned_to,
@@ -205,7 +205,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (parsed.data.demanda_id) {
     // The foreign key does not go through RLS: without this check, a request from
     // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
-    const verdict = await conferirDemanda(
+    const verdict = await checkRequest(
       applicationPort(),
       authz.org.orgId,
       parsed.data.demanda_id,
@@ -226,22 +226,22 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // ═══ THE REPEATING SERIES (#4595) ═══
-  let recurrence: ReturnType<typeof regraParaGravar> | null = null;
+  let recurrence: ReturnType<typeof ruleToSave> | null = null;
   let dueDate = parsed.data.due_date ?? null;
   if (parsed.data.recurrence) {
-    const rule = normalizarRegra(parsed.data.recurrence);
+    const rule = normalizeRule(parsed.data.recurrence);
     if (!rule) {
       return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
         requestId,
       });
     }
-    recurrence = regraParaGravar(rule);
+    recurrence = ruleToSave(rule);
     if (!dueDate) {
       const [organization] = await applicationPort().query<{ timezone: string | null }>(
         "select timezone from organizations where id = $1 limit 1",
         [authz.org.orgId],
       );
-      const next = proximaOcorrencia(rule, new Date(), organizationTimeZone(organization?.timezone));
+      const next = nextOccurrence(rule, new Date(), organizationTimeZone(organization?.timezone));
       dueDate = next ? next.toISOString() : null;
     }
   }
@@ -269,7 +269,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  const task = data as unknown as Tarefa;
+  const task = data as unknown as Task;
 
   await audit({
     organizationId: authz.org.orgId,
@@ -282,7 +282,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   // The return loop: a task attached to a deal shows up on its timeline.
-  await registraAtividadeDaTarefa(applicationPort(), {
+  await recordTaskActivity(applicationPort(), {
     organizationId: authz.org.orgId,
     tarefa: task,
     tipo: "task_created",

@@ -6,10 +6,10 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn() },
 }));
 vi.mock("@/lib/tarefas/plano", () => ({
-  aplicarPlanoDeTarefas: vi.fn(async () => ({ ok: true, ja_aplicado: false, tarefa_ids: ["t1"] })),
+  applyTaskPlan: vi.fn(async () => ({ ok: true, ja_aplicado: false, tarefa_ids: ["t1"] })),
 }));
 
-import { aplicarPlanoDeTarefas, type PedidoDeAplicacao } from "@/lib/tarefas/plano";
+import { applyTaskPlan, type ApplicationRequest } from "@/lib/tarefas/plano";
 import { apiClient } from "@/lib/api/client";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
@@ -153,7 +153,7 @@ describe("ActionConfigForm: the selector of registered plans", () => {
 });
 
 describe("apply_task_plan applies the plan", () => {
-  beforeEach(() => vi.mocked(aplicarPlanoDeTarefas).mockClear());
+  beforeEach(() => vi.mocked(applyTaskPlan).mockClear());
 
   it("the registered action calls the engine with the chosen plan and returns the result", async () => {
     const actionLocal = getAction("apply_task_plan");
@@ -161,8 +161,8 @@ describe("apply_task_plan applies the plan", () => {
 
     const result = await actionLocal!.execute(ctx(), { plano_id: "proposta-enviada" });
 
-    expect(aplicarPlanoDeTarefas).toHaveBeenCalledTimes(1);
-    const order = vi.mocked(aplicarPlanoDeTarefas).mock.calls[0]![1] as PedidoDeAplicacao;
+    expect(applyTaskPlan).toHaveBeenCalledTimes(1);
+    const order = vi.mocked(applyTaskPlan).mock.calls[0]![1] as ApplicationRequest;
     expect(order).toMatchObject({
       organizationId: "org-1",
       leadId: "lead-1",

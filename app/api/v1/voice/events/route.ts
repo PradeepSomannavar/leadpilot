@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { resolveWacallsSession } from "@/lib/wacalls/session";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
 import { env } from "@/lib/env";
 import { withRequestId } from "@/lib/api/wrappers";
 
@@ -40,7 +40,7 @@ export async function GET(): Promise<Response> {
   // No session yet is not an error: it is the first pairing, and the stream must
   // be open before the session exists. The name closes the gap.
   const ours = new Set<string>(session ? [session.wacallsSessionId] : []);
-  const sessionName = nomeDaSessaoDeVoz(activeOrg.orgId);
+  const sessionName = voiceSessionName(activeOrg.orgId);
   // The session whose QR is on screen now. "Expired" only applies to IT:
   let qrSessionOnScreen: string | null = null;
 

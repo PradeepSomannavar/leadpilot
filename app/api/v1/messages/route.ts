@@ -22,10 +22,10 @@ import {
   type HeldSend,
 } from "@/lib/messaging/ritmo-do-envio-por-token";
 import {
-  sendMessagePorTelefoneSchema,
+  sendMessageByPhoneSchema,
   validateRequest,
   type SendMessageInput,
-  type SendMessagePorTelefoneInput,
+  type SendMessageByPhoneInput,
 } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Message } from "@/lib/types/messaging";
@@ -121,9 +121,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The body accepts ONE OF TWO identifiers (#4513): `conversation_id`, as
   // always, or `phone_number` — what the DeskVoice connector sends.
-  let parsedInput: SendMessagePorTelefoneInput;
+  let parsedInput: SendMessageByPhoneInput;
   try {
-    parsedInput = await validateRequest(sendMessagePorTelefoneSchema, req);
+    parsedInput = await validateRequest(sendMessageByPhoneSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

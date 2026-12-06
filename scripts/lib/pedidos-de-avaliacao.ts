@@ -10,7 +10,7 @@ import { corpusSchema } from "@/lib/agent-engine/agent/abertura/comparar-fechame
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { getToolByName } from "@/lib/mcp/tools";
-import { renderAgora } from "@/lib/tempo/agora";
+import { renderNow } from "@/lib/tempo/agora";
 
 import { AGORA, checkpointAnterior, contextoDaConversa, FUSO, NATIVAS_DO_TURNO, PERSONAS, type Conversa, type PersonaId } from "./corpus-de-avaliacao";
 
@@ -18,7 +18,7 @@ import { AGORA, checkpointAnterior, contextoDaConversa, FUSO, NATIVAS_DO_TURNO, 
 export function abertura(c: Conversa, format: HistoryFormat): string {
 
   const text = buildOpeningMessage(checkpointAnterior(c), null, contextoDaConversa(c).context, "", false, [], "", undefined, undefined, "", format);
-  return `${text}\n\n${renderAgora(new Date(AGORA), FUSO)}`;
+  return `${text}\n\n${renderNow(new Date(AGORA), FUSO)}`;
 }
 
 

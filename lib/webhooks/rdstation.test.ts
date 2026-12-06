@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { isRdStationPayload, mapRdStationPayload } from "@/lib/webhooks/rdstation";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 import { isRespondiPayload } from "@/lib/webhooks/respondi";
 
 function rdEnvelope(overrides?: {
@@ -234,7 +234,7 @@ describe("RD Station envelope ad keys", () => {
       expect(m.source_metadata.fbclid).toBe("IwAR1abc");
       expect(m.custom_fields.fbclid).toBeUndefined();
 
-      const assignment = extrairAtribuicaoDoInbound(m.source_metadata);
+      const assignment = extractInboundAttribution(m.source_metadata);
       expect(assignment?.plataforma).toBe("meta_ads");
       expect(assignment?.sourceId).toBe("IwAR1abc");
     },
@@ -243,6 +243,6 @@ describe("RD Station envelope ad keys", () => {
   it("CONTROL: envelopes without ad keys invent no attribution", () => {
     const m = mapRdStationPayload(rdEnvelope());
     expect(m.source_metadata).toEqual({});
-    expect(extrairAtribuicaoDoInbound(m.source_metadata)).toBeNull();
+    expect(extractInboundAttribution(m.source_metadata)).toBeNull();
   });
 });

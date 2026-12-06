@@ -12,20 +12,20 @@ import { sourceValue, type VariableSource } from "@/lib/channels/meta/variaveis-
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { replaceVariables } from "@/lib/propostas/documento/variaveis";
 import {
-  ARQUIVOS_DOS_RESOLVEDORES,
-  LACUNAS_CONHECIDAS,
-  RAIZES_DE_CAMPO,
-  RESOLVEDORES,
-  SENTIDOS_DIVERGENTES,
-  SUFIXO_DE_CURINGA,
-  VARIAVEIS_DO_CATALOGO,
-  VOCABULARIOS_ABERTOS,
-  eCuringa,
-  exclusivasDe,
-  nomesDoCatalogo,
-  normalizarToken,
-  variavelDoCatalogo,
-  variaveisDe,
+  RESOLVER_FILES,
+  KNOWN_GAPS,
+  VARIABLE_FIELD_ROOTS,
+  RESOLVERS,
+  DIVERGENT_MEANINGS,
+  WILDCARD_SUFFIX,
+  CATALOG_VARIABLES,
+  OPEN_VOCABULARIES,
+  isWildcard,
+  exclusiveEntriesFor,
+  catalogNames,
+  normalizeToken,
+  catalogVariable,
+  variablesFor,
 } from "@/lib/variaveis/catalogo";
 
 const ROOT = join(__dirname, "..", "..");
@@ -125,7 +125,7 @@ describe("the catalog describes what Inbox and the campaign do, variable by vari
       const resolveram = (["inbox", "campanha"] as const).filter((r) =>
         r === "inbox" ? inbox !== caseValue.token : campaign.texto !== caseValue.token,
       );
-      const entry = variavelDoCatalogo(caseValue.token);
+      const entry = catalogVariable(caseValue.token);
       expect(entry, `${caseValue.token} não está no catálogo`).not.toBeNull();
       for (const r of resolveram) {
         expect(entry!.disponivelEm, `${caseValue.token} resolve em ${r} e o catálogo não diz`).toContain(
@@ -163,14 +163,14 @@ describe("the catalog describes what the automation does, variable by variable",
 
 describe("every variable that a source knows is in the catalog", () => {
   it(`Inbox (${INBOX}): resolves the entire catalog there and nothing else`, () => {
-    for (const name of variaveisDe("inbox")) {
+    for (const name of variablesFor("inbox")) {
       const token = TOKEN_OF_EXEMPLO[name]!;
       expect(
         interpolateTemplate(token, CONTACT, NOW_INBOX),
         `${name} está catalogada no Inbox (${INBOX}) e não resolve lá`,
       ).not.toBe(token);
     }
-    for (const v of VARIAVEIS_DO_CATALOGO.filter((v) => !v.disponivelEm.includes("inbox"))) {
+    for (const v of CATALOG_VARIABLES.filter((v) => !v.disponivelEm.includes("inbox"))) {
       const token = TOKEN_OF_EXEMPLO[v.nome]!;
       expect(
         interpolateTemplate(token, CONTACT, NOW_INBOX),
@@ -183,9 +183,9 @@ describe("every variable that a source knows is in the catalog", () => {
 
 
     for (const root of RAIZES_DA_CAMPANHA) {
-      expect(RAIZES_DE_CAMPO as readonly string[]).toContain(root);
+      expect(VARIABLE_FIELD_ROOTS as readonly string[]).toContain(root);
     }
-    for (const name of variaveisDe("campanha")) {
+    for (const name of variablesFor("campanha")) {
       const token = TOKEN_OF_EXEMPLO[name]!;
       const r = render(token, VALUES, WHEN);
       expect(r.desconhecidas, `${name} está catalogada na campanha e saiu desconhecida`).toEqual([]);
@@ -193,8 +193,8 @@ describe("every variable that a source knows is in the catalog", () => {
         token,
       );
     }
-    const catalog = new Set(variaveisDe("campanha"));
-    for (const v of VARIAVEIS_DO_CATALOGO.filter((v) => !v.disponivelEm.includes("campanha"))) {
+    const catalog = new Set(variablesFor("campanha"));
+    for (const v of CATALOG_VARIABLES.filter((v) => !v.disponivelEm.includes("campanha"))) {
       expect(catalog.has(v.nome), `${v.nome} sai da campanha e o catálogo diz que sim`).toBe(
         false,
       );
@@ -206,7 +206,7 @@ describe("every variable that a source knows is in the catalog", () => {
     expect(ALIASES_OF_AUTOMATION.length).toBeGreaterThan(0);
     for (const key of ALIASES_OF_AUTOMATION) {
       const token = `{{${key}}}`;
-      const entry = variavelDoCatalogo(token);
+      const entry = catalogVariable(token);
       expect(
         entry,
         `${key} resolve em ${AUTOMATION} (ALIASES) e não está no catálogo`,
@@ -253,7 +253,7 @@ describe("every variable that a source knows is in the catalog", () => {
 
     for (const origin of ORIGENS_DO_FLOW) {
       const token = tokenOfOrigin[origin]!;
-      const entry = variavelDoCatalogo(token);
+      const entry = catalogVariable(token);
       expect(
         entry,
         `a origem "${origin}" de ${FLOW} preenche ${token}, que não está no catálogo`,
@@ -305,7 +305,7 @@ describe("every variable that a source knows is in the catalog", () => {
   it("every item that the selector offers comes from the catalog and really solves", () => {
 
     for (const screen of SCREENS_WITH_SELECTOR) {
-      for (const name of variaveisDe(screen.fonte as Parameters<typeof variaveisDe>[0])) {
+      for (const name of variablesFor(screen.fonte as Parameters<typeof variablesFor>[0])) {
         const token = TOKEN_OF_EXEMPLO[name]!;
         const resolvido =
           screen.fonte === "campanha"
@@ -324,10 +324,10 @@ describe("every variable that a source knows is in the catalog", () => {
 
 describe("the divergence between sources is not hidden", () => {
   it("the gaps are EXACTLY what the catalog states", () => {
-    const derivadas = VARIAVEIS_DO_CATALOGO.flatMap((v) =>
-      RESOLVEDORES.filter((r) => !v.disponivelEm.includes(r)).map((r) => `${v.nome}@${r}`),
+    const derivadas = CATALOG_VARIABLES.flatMap((v) =>
+      RESOLVERS.filter((r) => !v.disponivelEm.includes(r)).map((r) => `${v.nome}@${r}`),
     ).sort();
-    const writes = LACUNAS_CONHECIDAS.map((l) => `${l.variavel}@${l.fonte}`).sort();
+    const writes = KNOWN_GAPS.map((l) => `${l.variavel}@${l.fonte}`).sort();
 
 
 
@@ -335,8 +335,8 @@ describe("the divergence between sources is not hidden", () => {
   });
 
   it("each gap names the effect on the operator and the variable exists in the catalog", () => {
-    for (const gap of LACUNAS_CONHECIDAS) {
-      expect(variavelDoCatalogo(TOKEN_OF_EXEMPLO[gap.variavel] ?? ""), gap.variavel).not.toBeNull();
+    for (const gap of KNOWN_GAPS) {
+      expect(catalogVariable(TOKEN_OF_EXEMPLO[gap.variavel] ?? ""), gap.variavel).not.toBeNull();
       expect(gap.efeito.trim(), `${gap.variavel}@${gap.fonte} sem efeito escrito`).not.toBe(
         "",
       );
@@ -344,7 +344,7 @@ describe("the divergence between sources is not hidden", () => {
   });
 
   it("in Inbox, EVERY gap there leaves literally — the token reaches the customer", () => {
-    const doInbox = LACUNAS_CONHECIDAS.filter((l) => l.fonte === "inbox");
+    const doInbox = KNOWN_GAPS.filter((l) => l.fonte === "inbox");
     expect(doInbox.map((l) => l.variavel).sort()).toEqual(
       ["contact.*", "contato.*", "email", "lead.*", "telefone"].sort(),
     );
@@ -361,7 +361,7 @@ describe("the divergence between sources is not hidden", () => {
 
 
     expect(
-      LACUNAS_CONHECIDAS.some((l) => l.variavel === "saudacao" && l.fonte === "automacao"),
+      KNOWN_GAPS.some((l) => l.variavel === "saudacao" && l.fonte === "automacao"),
     ).toBe(false);
     expect(renderTemplate("Bom dia, {{primeiro_nome}}! {{saudacao}}", CONTEXT)).toBe(
       "Bom dia, Ana! {{saudacao}}",
@@ -379,14 +379,14 @@ describe("the divergence between sources is not hidden", () => {
   });
 
   it("paths with MORE THAN ONE direction are declared in SENTIDOS_DIVERGENTES", () => {
-    const curingasWithManySources = VARIAVEIS_DO_CATALOGO.filter(
-      (v) => eCuringa(v.nome) && v.disponivelEm.length > 1,
+    const curingasWithManySources = CATALOG_VARIABLES.filter(
+      (v) => isWildcard(v.nome) && v.disponivelEm.length > 1,
     ).map((v) => v.nome);
-    expect(SENTIDOS_DIVERGENTES.map((s) => s.variavel).sort()).toEqual(curingasWithManySources.sort());
+    expect(DIVERGENT_MEANINGS.map((s) => s.variavel).sort()).toEqual(curingasWithManySources.sort());
   });
 
   it("`{{lead.title}}` is the most misleading divergence: same token, different values", () => {
-    const declarada = SENTIDOS_DIVERGENTES.find((s) => s.variavel === "lead.*");
+    const declarada = DIVERGENT_MEANINGS.find((s) => s.variavel === "lead.*");
     expect(declarada, "lead.* tem mais de um sentido e não está declarado").toBeDefined();
     expect(Object.keys(declarada!.sentidoPorFonte).sort()).toEqual(["automacao", "campanha", "fluxo"]);
 
@@ -403,16 +403,16 @@ describe("what does not have a closed list is declared, not pretended", () => {
       valor: 10,
     });
     expect(document.textoRenderizado).toBe("Ana — 10");
-    expect(variavelDoCatalogo("{{cliente.nome}}")).toBeNull();
+    expect(catalogVariable("{{cliente.nome}}")).toBeNull();
 
-    const declarada = VOCABULARIOS_ABERTOS.find((v) => v.arquivo === PROPOSAL);
+    const declarada = OPEN_VOCABULARIES.find((v) => v.arquivo === PROPOSAL);
     expect(declarada, `${PROPOSAL} resolve variáveis e não está declarado`).toBeDefined();
     expect(declarada!.motivo.trim()).not.toBe("");
   });
 
   it("every declared open vocabulary points to a file that exists and explains why", () => {
-    expect(VOCABULARIOS_ABERTOS.length).toBeGreaterThan(0);
-    for (const open of VOCABULARIOS_ABERTOS) {
+    expect(OPEN_VOCABULARIES.length).toBeGreaterThan(0);
+    for (const open of OPEN_VOCABULARIES) {
       expect(open.dialeto.trim()).not.toBe("");
       expect(open.motivo.trim()).not.toBe("");
       expect(() => source(open.arquivo), `${open.arquivo} não existe`).not.toThrow();
@@ -424,8 +424,8 @@ describe("what does not have a closed list is declared, not pretended", () => {
 
     const conhecidas = [INBOX, CAMPAIGN, AUTOMATION, FLOW, SELECTOR, PROPOSAL];
     const declared = [
-      ...Object.values(ARQUIVOS_DOS_RESOLVEDORES),
-      ...VOCABULARIOS_ABERTOS.map((v) => v.arquivo),
+      ...Object.values(RESOLVER_FILES),
+      ...OPEN_VOCABULARIES.map((v) => v.arquivo),
     ];
     for (const file of conhecidas) {
       expect(() => source(file), `${file} sumiu do repositório`).not.toThrow();
@@ -440,25 +440,25 @@ describe("what does not have a closed list is declared, not pretended", () => {
 describe("the field roots", () => {
   it("each catalog root is accepted by the source that uses it", () => {
     expect(RAIZES_DA_CAMPANHA).toEqual(["lead", "contato"]);
-    for (const root of RAIZES_DE_CAMPO) {
-      const entry = variavelDoCatalogo(`{{${root}.campo}}`);
+    for (const root of VARIABLE_FIELD_ROOTS) {
+      const entry = catalogVariable(`{{${root}.campo}}`);
       expect(entry, `{{${root}.campo}} não está no catálogo`).not.toBeNull();
-      expect(entry!.nome).toBe(`${root}${SUFIXO_DE_CURINGA}`);
+      expect(entry!.nome).toBe(`${root}${WILDCARD_SUFFIX}`);
     }
 
     expect(render("{{lead}}", VALUES, WHEN).desconhecidas).toEqual(["lead"]);
-    expect(variavelDoCatalogo("{{lead}}")).toBeNull();
+    expect(catalogVariable("{{lead}}")).toBeNull();
   });
 
   it("`contact.*` is just for automation, `contato.*` is just for the campaign — and the catalog says", () => {
-    expect(variavelDoCatalogo("{{contact.phone_number}}")!.disponivelEm).toEqual(["automacao"]);
-    expect(variavelDoCatalogo("{{contato.gancho}}")!.disponivelEm).toEqual(["campanha"]);
+    expect(catalogVariable("{{contact.phone_number}}")!.disponivelEm).toEqual(["automacao"]);
+    expect(catalogVariable("{{contato.gancho}}")!.disponivelEm).toEqual(["campanha"]);
   });
 });
 
 describe("the form of the catalog", () => {
   it("every entry has name, description, example and origin — no empty fields", () => {
-    for (const v of VARIAVEIS_DO_CATALOGO) {
+    for (const v of CATALOG_VARIABLES) {
       expect(v.nome).not.toBe("");
       expect(v.descricao.trim()).not.toBe("");
       expect(v.exemplo.trim()).not.toBe("");
@@ -469,13 +469,13 @@ describe("the form of the catalog", () => {
   });
 
   it("unique name, wildcard only in known roots, closed key in [a-z_]", () => {
-    const names = VARIAVEIS_DO_CATALOGO.map((v) => v.nome);
+    const names = CATALOG_VARIABLES.map((v) => v.nome);
     expect(new Set(names).size).toBe(names.length);
 
-    for (const v of VARIAVEIS_DO_CATALOGO) {
-      if (eCuringa(v.nome)) {
-        expect(RAIZES_DE_CAMPO as readonly string[]).toContain(
-          v.nome.slice(0, -SUFIXO_DE_CURINGA.length),
+    for (const v of CATALOG_VARIABLES) {
+      if (isWildcard(v.nome)) {
+        expect(VARIABLE_FIELD_ROOTS as readonly string[]).toContain(
+          v.nome.slice(0, -WILDCARD_SUFFIX.length),
         );
       } else {
         expect(v.nome).toMatch(/^[a-z][a-z_]*$/);
@@ -484,7 +484,7 @@ describe("the form of the catalog", () => {
   });
 
   it("every name in the catalog has an example of a token (otherwise the tests above check less)", () => {
-    expect(Object.keys(TOKEN_OF_EXEMPLO).sort()).toEqual([...nomesDoCatalogo()].sort());
+    expect(Object.keys(TOKEN_OF_EXEMPLO).sort()).toEqual([...catalogNames()].sort());
   });
 
   it("the catalog is pure data: no imports, no React, no resolvers", () => {
@@ -496,17 +496,17 @@ describe("the form of the catalog", () => {
 
 
   it("every root of every source is cataloged and every source in the catalog is known", () => {
-    expect([...RESOLVEDORES].sort()).toEqual(["automacao", "campanha", "fluxo", "inbox"]);
-    const sourcesUsed = new Set(VARIAVEIS_DO_CATALOGO.flatMap((v) => v.disponivelEm));
-    expect([...sourcesUsed].sort()).toEqual([...RESOLVEDORES].sort());
+    expect([...RESOLVERS].sort()).toEqual(["automacao", "campanha", "fluxo", "inbox"]);
+    const sourcesUsed = new Set(CATALOG_VARIABLES.flatMap((v) => v.disponivelEm));
+    expect([...sourcesUsed].sort()).toEqual([...RESOLVERS].sort());
   });
 
   it("normalizes token as the operator writes and as the engine reads", () => {
-    expect(normalizarToken("{{ NOME }}")).toBe("nome");
-    expect(normalizarToken('{{nome|"aluno"}}')).toBe("nome");
-    expect(normalizarToken("{{lead.custom_fields.gancho}}")).toBe("lead.*");
-    expect(normalizarToken("{{contact.custom_fields.gancho}}")).toBe("contact.*");
-    expect(variavelDoCatalogo("{{ Primeiro_Nome }}")?.nome).toBe("primeiro_nome");
+    expect(normalizeToken("{{ NOME }}")).toBe("nome");
+    expect(normalizeToken('{{nome|"aluno"}}')).toBe("nome");
+    expect(normalizeToken("{{lead.custom_fields.gancho}}")).toBe("lead.*");
+    expect(normalizeToken("{{contact.custom_fields.gancho}}")).toBe("contact.*");
+    expect(catalogVariable("{{ Primeiro_Nome }}")?.nome).toBe("primeiro_nome");
   });
 });
 
@@ -514,24 +514,24 @@ describe("the variables unique to each source", () => {
   it("Inbox only has the greeting outside of four — and it is the only", () => {
 
 
-    expect(exclusivasDe("inbox")).toEqual(["saudacao"]);
+    expect(exclusiveEntriesFor("inbox")).toEqual(["saudacao"]);
   });
 
   it("campaign, automation and flow have theirs, and these are", () => {
-    expect([...exclusivasDe("campanha")].sort()).toEqual(
+    expect([...exclusiveEntriesFor("campanha")].sort()).toEqual(
       ["contato.*", "lead.*", "saudacao"].sort(),
     );
-    expect([...exclusivasDe("automacao")].sort()).toEqual(
+    expect([...exclusiveEntriesFor("automacao")].sort()).toEqual(
       ["contact.*", "email", "lead.*", "saudacao", "telefone"].sort(),
     );
-    expect([...exclusivasDe("fluxo")].sort()).toEqual(["lead.*"].sort());
+    expect([...exclusiveEntriesFor("fluxo")].sort()).toEqual(["lead.*"].sort());
   });
 
   it("`saudacao` is the only closed key in the campaign besides the universal one — and now it is one of the three", () => {
-    expect(exclusivasDe("campanha").filter((v) => !eCuringa(v))).toEqual(["saudacao"]);
+    expect(exclusiveEntriesFor("campanha").filter((v) => !isWildcard(v))).toEqual(["saudacao"]);
 
 
-    expect([...variavelDoCatalogo("{{saudacao}}")!.disponivelEm].sort()).toEqual([
+    expect([...catalogVariable("{{saudacao}}")!.disponivelEm].sort()).toEqual([
       "automacao",
       "campanha",
       "inbox",

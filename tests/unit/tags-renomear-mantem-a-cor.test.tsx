@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import type { LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyRow } from "@/lib/schemas/tags";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -25,7 +25,7 @@ import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas
 import { CHAVES_COM_NOME_DE_ETIQUETA, PainelDeTags } from "@/app/app/settings/tags/_painel";
 import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
 
-const WORK: LinhaDeVocabulario = {
+const WORK: VocabularyRow = {
   tag: "obra",
   uso_em_contatos: 3,
   uso_em_leads: 0,
@@ -75,7 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function build(tags: LinhaDeVocabulario[] = [WORK]) {
+function build(tags: VocabularyRow[] = [WORK]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   invalidadas = vi.spyOn(client, "invalidateQueries");
   render(
@@ -175,7 +175,7 @@ describe("color trigger in the editor", () => {
 describe("the join warning before click (#2801)", () => {
   const NOTICE =
     "This name already exists in the vocabulary — confirming will merge the two tags into one.";
-  const VIP: LinhaDeVocabulario = { ...WORK, tag: "vip", cor: null };
+  const VIP: VocabularyRow = { ...WORK, tag: "vip", cor: null };
 
   it("changing just the box on the label itself DOES NOT warn of the junction; the name of ANOTHER warns", () => {
     build([WORK, VIP]);

@@ -18,7 +18,7 @@ import {
 } from "@/lib/conversas/exporta-pdf";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   // One read per DISTINCT user ID (the helper deduplicates). Sender names are
   // not stored on the message row, and "Agent" in the sample PDF is the …
-  const userNames = await nomesDosAtendentes(
+  const userNames = await agentNames(
     authz.org.orgId,
     messages.map((message) => message.sent_by_user_id),
   );

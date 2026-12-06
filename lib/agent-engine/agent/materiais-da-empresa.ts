@@ -12,7 +12,7 @@ import {
   type MaterialType,
 } from '@/lib/materiais/materiais';
 import type { CopyMaterial } from '@/lib/materiais/copiar-no-storage';
-import { instanteDoBanco } from '@/lib/tempo/agora';
+import { databaseInstant } from '@/lib/tempo/agora';
 
 
 export const MAX_MATERIALS_IN_DESCRIPTION = 20;
@@ -166,7 +166,7 @@ export async function materialHistory(
   const rowLocal = rows[0];
 
 
-  const lastIso = instanteDoBanco(rowLocal?.ultimo ?? null);
+  const lastIso = databaseInstant(rowLocal?.ultimo ?? null);
   return {
     nasUltimas24h: Number(rowLocal?.nas_ultimas_24h ?? 0),
     ultimo: lastIso === null ? null : new Date(lastIso),

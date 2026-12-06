@@ -1,6 +1,6 @@
 import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
-import { precoParaCentavos } from "@/lib/schemas/produtos";
+import { priceToCents } from "@/lib/schemas/produtos";
 
 
 
@@ -367,7 +367,7 @@ export function planRound(records: readonly unknown[], options: PlanOptions): Ro
     }
 
     const rawPrice = textNormalized(fields.get("preco"));
-    const price_cents = precoParaCentavos(rawPrice);
+    const price_cents = priceToCents(rawPrice);
     if (price_cents === null) {
       plan.errosPorItem.push({
         referencia: externalId,

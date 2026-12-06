@@ -3,10 +3,10 @@ import { z } from "zod";
 import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 
 
-export const ORIGENS_DO_PRODUTO = ["manual", "planilha", "nuvemshop"] as const;
-export type OrigemDoProduto = (typeof ORIGENS_DO_PRODUTO)[number];
+export const PRODUCT_SOURCES = ["manual", "planilha", "nuvemshop"] as const;
+export type ProductSource = (typeof PRODUCT_SOURCES)[number];
 
-export function precoParaCentavos(entry: string): number | null {
+export function priceToCents(entry: string): number | null {
   const withoutNoise = entry.replace(/\u00A0/g, " ").replace(/R\$/gi, " ").trim();
   if (!/^\d[\d.,]*$/.test(withoutNoise)) return null;
   const clean = withoutNoise;
@@ -65,7 +65,7 @@ const photos = z
     });
   });
 
-export const produtoCreateSchema = z.object({
+export const productCreateSchema = z.object({
   codigo: codeLocal,
   nome: name,
   descricao: z.string().trim().max(2000).optional(),
@@ -82,16 +82,16 @@ export const produtoCreateSchema = z.object({
     fotos: photos.optional(),
 });
 
-export const produtoPatchSchema = produtoCreateSchema.partial().extend({
+export const productPatchSchema = productCreateSchema.partial().extend({
   controla_estoque: z.boolean().optional(),
   quantidade: z.number().int().min(0).optional(),
   ativo: z.boolean().optional(),
 });
 
-export type ProdutoCreate = z.infer<typeof produtoCreateSchema>;
-export type ProdutoPatch = z.infer<typeof produtoPatchSchema>;
+export type ProductCreate = z.infer<typeof productCreateSchema>;
+export type ProductPatch = z.infer<typeof productPatchSchema>;
 
-export interface Produto {
+export interface Product {
   id: string;
   codigo: string;
   nome: string;
@@ -111,6 +111,6 @@ export interface Produto {
   updated_at: string;
 }
 
-export const COLUNAS_DO_PRODUTO =
+export const PRODUCT_COLUMNS =
   "id, codigo, nome, descricao, marca, categoria, capacidade, preco_cents, moeda, custo_cents, " +
   "controla_estoque, quantidade, ativo, origem, imagem_url, fotos, updated_at";

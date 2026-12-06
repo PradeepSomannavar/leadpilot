@@ -6,7 +6,7 @@ import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/users/nome-do-atendente", () => ({
-  nomesDosAtendentes: vi.fn(async () => new Map()),
+  agentNames: vi.fn(async () => new Map()),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

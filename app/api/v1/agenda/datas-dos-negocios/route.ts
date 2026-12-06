@@ -9,9 +9,9 @@ import { translate } from "@/lib/i18n/dicionario";
 import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";
 import {
-  CODIGO_DATA_DE_CALENDARIO_INVALIDA,
-  datasDosNegociosQuerySchema,
-  recusaDeCalendario,
+  INVALID_CALENDAR_DATE_CODE,
+  dealDatesQuerySchema,
+  calendarRejection,
 } from "@/lib/schemas/agenda";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const t = (text: string) => translate(text, authz.user.idioma);
 
   const params = req.nextUrl.searchParams;
-  const query = datasDosNegociosQuerySchema.safeParse({
+  const query = dealDatesQuerySchema.safeParse({
     pipeline_id: params.get("pipeline_id") ?? undefined,
     campo: params.get("campo") ?? undefined,
     campo_fim: params.get("campo_fim") ?? undefined,
@@ -49,8 +49,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!query.success) {
     // A calendar day that does not exist has its own rejection, not
     // `validation_error`:
-    if (recusaDeCalendario(query.error)) {
-      return fail(CODIGO_DATA_DE_CALENDARIO_INVALIDA, t("Invalid calendar date."), 422, {
+    if (calendarRejection(query.error)) {
+      return fail(INVALID_CALENDAR_DATE_CODE, t("Invalid calendar date."), 422, {
         requestId,
         details: query.error.flatten().fieldErrors as Record<string, unknown>,
       });

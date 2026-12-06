@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 
 export interface BusinessHoursValue {
   timezone: string;
@@ -294,7 +294,7 @@ const WEEKDAYS = [
 
 export function TriggerEditor({ value, onChange, disabled, organizationTimezone, funis: pipelines }: Props) {
   const t = useT();
-  const defaultTimezone = organizationTimezone ?? FUSO_PADRAO;
+  const defaultTimezone = organizationTimezone ?? DEFAULT_TIME_ZONE;
 
   function patchFilters(p: Partial<TriggerValue["filters"]>) {
     onChange({ ...value, filters: { ...value.filters, ...p } });

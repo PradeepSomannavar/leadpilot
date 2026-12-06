@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeTag } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
-import { membrosDaOrganizacao } from "@/lib/users/nome-do-atendente";
+import { organizationMembers } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const names = new Map<string, { name: string | null; email: string | null }>();
   if (isServiceRoleConfigured() && metrics.attendants.length > 0) {
     const admin = createAdminClient();
-    const members = await membrosDaOrganizacao(
+    const members = await organizationMembers(
       admin,
       activeOrg.orgId,
       metrics.attendants.map((a) => a.user_id),

@@ -40,10 +40,10 @@ import {
   useMessageTemplates,
   useMoverGrupo,
   useMoverTemplate,
-  type GrupoDeRespostas,
+  type ReplyGroup,
   type MessageTemplate,
 } from "@/hooks/inbox/useMessageTemplates";
-import { secoesDeRespostas } from "@/lib/templates/grupos";
+import { replySections } from "@/lib/templates/grupos";
 import { TemplateFormDialog } from "./TemplateFormDialog";
 import { ExportarRespostasButton, ImportarRespostasDialog } from "./BlueprintDeRespostas";
 import { ListaDeRespostas, chaveDaSecao } from "./ListaDeRespostas";
@@ -99,7 +99,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   const lista = React.useMemo(() => {
     const base = templates ?? [];
     if (!ordemOtimista) return base;
-    const secoes = secoesDeRespostas(base, grupos);
+    const secoes = replySections(base, grupos);
     if (!secoes) {
       const porId = new Map(base.map((template) => [template.id, template]));
       const ordenada = ordemOtimista.ids.flatMap((id) => {
@@ -148,10 +148,10 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   const salvarGrupo = useMutation({
     mutationFn: async ({ id, nome }: { id: string | null; nome: string }) =>
       id === null
-        ? apiClient.post<{ data: GrupoDeRespostas }>("/api/v1/message-template-groups", {
+        ? apiClient.post<{ data: ReplyGroup }>("/api/v1/message-template-groups", {
             name: nome,
           })
-        : apiClient.patch<{ data: GrupoDeRespostas }>(`/api/v1/message-template-groups/${id}`, {
+        : apiClient.patch<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}`, {
             name: nome,
           }),
     onError: showApiError,
@@ -184,7 +184,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     const mesmaSecao = destination.droppableId === source.droppableId;
     if (mesmaSecao && destination.index === source.index) return;
 
-    const secoes = secoesDeRespostas(templates ?? [], grupos);
+    const secoes = replySections(templates ?? [], grupos);
     if (!secoes) {
       // Lista plana: o caminho de antes dos grupos, sem nenhuma seção.
       const ids = (templates ?? []).map((template) => template.id);
@@ -252,7 +252,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   };
 
   /** Sobe (-1) ou desce (+1) um grupo na ordem — a mesma rota do arrasto. */
-  const moverGrupoNaLista = (grupo: GrupoDeRespostas, direcao: -1 | 1) => {
+  const moverGrupoNaLista = (grupo: ReplyGroup, direcao: -1 | 1) => {
     const ordenados = [...(grupos ?? [])].sort(
       (a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || a.name.localeCompare(b.name),
     );

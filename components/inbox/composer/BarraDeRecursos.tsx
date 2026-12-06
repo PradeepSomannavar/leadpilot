@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { barFeatures, type Feature } from "@/lib/inbox/recursos";
-import { secoesDeRespostas, type GrupoDeRespostas } from "@/lib/templates/grupos";
+import { replySections, type ReplyGroup } from "@/lib/templates/grupos";
 import {
   readSavedQuickReply,
   type QuickReplyContent,
@@ -26,7 +26,7 @@ interface Props {
   dica?: string;
   usuarioId?: string | null;
   storage?: LightweightStorage | null;
-  grupos?: GrupoDeRespostas[] | null;
+  grupos?: ReplyGroup[] | null;
 }
 
 const ICON_OF_CONTENT: Record<Exclude<QuickReplyContent, "texto">, string> = {
@@ -75,7 +75,7 @@ export function BarraDeRecursos({
     saveBarOpen(guard, keyLocal, next);
   }
 
-  const sections = secoesDeRespostas(visibleItems, groups);
+  const sections = replySections(visibleItems, groups);
   const controls = (
     <>
       {remainingItems > 0 && (
@@ -166,7 +166,7 @@ function GroupInPopup({
   dica: hintLocal,
   onEscolher: onChooseLocal,
 }: {
-  grupo: GrupoDeRespostas;
+  grupo: ReplyGroup;
   respostas: Feature[];
   disabled: boolean;
   dica?: string;

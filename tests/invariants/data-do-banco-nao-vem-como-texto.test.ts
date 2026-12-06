@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/tempo/agora";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -40,10 +40,10 @@ const REGUAS: ReadonlyArray<{
     },
   },
   {
-    nome: "instanteDoBanco",
+    nome: "databaseInstant",
 
 
-    exercitar: (valueRaw) => instanteDoBanco(valueRaw) === ARRIVAL,
+    exercitar: (valueRaw) => databaseInstant(valueRaw) === ARRIVAL,
   },
 ];
 

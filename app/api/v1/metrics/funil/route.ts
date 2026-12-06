@@ -14,7 +14,7 @@ import {
   buildPipelineReport,
 } from "@/lib/metrics/funil";
 import { splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +129,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     pipelinesRes,
     atritoRes,
   ] = await Promise.all([
-    lerPaginado<RawActivity>((offset, limit, withCount) =>
+    readPaginated<RawActivity>((offset, limit, withCount) =>
       supabase
         .from("crm_lead_activities")
         .select("lead_id, payload, performed_at", withCount ? { count: "exact" } : undefined)
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         .order("id", { ascending: false })
         .range(offset, limit),
     ),
-    lerPaginado<RawLead>((offset, limit, withCount) =>
+    readPaginated<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         .order("id", { ascending: false })
         .range(offset, limit),
     ),
-    lerPaginado<RawLead>((offset, limit, withCount) =>
+    readPaginated<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(

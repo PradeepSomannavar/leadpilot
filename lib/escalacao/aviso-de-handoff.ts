@@ -1,7 +1,7 @@
 import type { EventRow, HandlerResult } from '@/lib/event-log/dispatcher';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NoticeDb, NoticePacing, NoticeTransport } from './aviso-ao-suporte';
-import { avisoDeTransferenciaLigado } from '@/lib/schemas/settings';
+import { isTransferNoticeEnabled } from '@/lib/schemas/settings';
 
 
 export const HANDOFF_NOTICE_EVENT = 'ai.handoff_aviso_solicitado';
@@ -222,7 +222,7 @@ export function createHandoffNoticePersistence(admin: Admin): Pick<HandoffNotice
       const { data, error } = await admin.from('organizations').select('settings')
         .eq('id', org).maybeSingle();
       if (error || !data) throw new Error('aviso_handoff_opcao_indisponivel');
-      return avisoDeTransferenciaLigado((data as { settings?: unknown }).settings);
+      return isTransferNoticeEnabled((data as { settings?: unknown }).settings);
     },
     async reservar(row, inValueLocal) {
       const previousLocal2 = await metadataOfEvent(row);

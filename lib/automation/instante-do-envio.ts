@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
-import type { InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import type { SendInstant } from "@/lib/variaveis/resolvedor";
 
 
 export function usesGreeting(text: string): boolean {
@@ -14,7 +14,7 @@ export async function sendInstant(
   admin: SupabaseClient,
   organizationId: string,
   ...texts: string[]
-): Promise<InstanteDoEnvio | undefined> {
+): Promise<SendInstant | undefined> {
   if (!texts.some(usesGreeting)) return undefined;
   const { data } = await admin
     .from("organizations")

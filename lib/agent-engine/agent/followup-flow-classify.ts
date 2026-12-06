@@ -7,7 +7,7 @@ import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { LeadContext } from '../edge/crm/get-lead-context';
 import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import { organizationTimeZone } from './fuso-da-org';
-import { renderAgora } from '@/lib/tempo/agora';
+import { renderNow } from '@/lib/tempo/agora';
 
 const CLASSIFY_INSTRUCTION =
   "You're an auxiliary follow-up classifier (you DON'T reply to the lead). Classify the lead's LAST message below into ONE of the listed classes. Reply ONLY with JSON, without explanation: {\"class\": \"<one of the classes, exactly as listed>\"}.";
@@ -94,7 +94,7 @@ function buildPlanMessage(
     '',
 
 
-    renderAgora(now, timeZone),
+    renderNow(now, timeZone),
     '',
     '## Flow waits, in order',
     ...waits.map((e, i) =>

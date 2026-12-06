@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 
 import { organizationCurrency } from "./moeda-da-org";
 
@@ -32,7 +32,7 @@ describe("moedaDaOrganizacao", () => {
 
     const currency = await organizationCurrency(supabaseWith(null), "org-1");
 
-    expect(currency).toBe(MOEDA_PADRAO);
+    expect(currency).toBe(DEFAULT_CURRENCY);
     expect(spy).toHaveBeenCalledOnce();
     expect(spy.mock.calls[0]![0]).toContain("moeda-da-org");
   });
@@ -45,7 +45,7 @@ describe("moedaDaOrganizacao", () => {
       "org-1",
     );
 
-    expect(currency).toBe(MOEDA_PADRAO);
+    expect(currency).toBe(DEFAULT_CURRENCY);
     expect(spy).toHaveBeenCalledOnce();
   });
 });

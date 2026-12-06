@@ -6,7 +6,7 @@ import {
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 import { isInternalContact } from "@/lib/contacts/tags-internas";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
-import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
+import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 import { ProspectingError } from "./provider";
 
 export interface ProspectingDelivery {
@@ -59,7 +59,7 @@ export function contactMayBeProspected(
 }
 
 function tagsOfOrganization(settings: unknown): BlockingTags {
-  return { internas: tagsInternasDaOrg(settings), daEquipe: tagsDaEquipeDaOrg(settings) };
+  return { internas: organizationInternalTags(settings), daEquipe: organizationTeamTags(settings) };
 }
 
 const COLUMNS_OF_CONTACT = "is_blocked,force_human,is_anonymized,source,consent,is_personal,ai_opt_out,tags";

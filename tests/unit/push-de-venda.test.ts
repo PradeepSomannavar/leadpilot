@@ -16,7 +16,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { translate } from "@/lib/i18n/dicionario";
 import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import {
   todaysEntries,
@@ -111,9 +111,9 @@ describe("the parts of the text", () => {
 
   it("the title gains value after it, in the currency of the deal — and without value it remains as it was", () => {
     expect(titleWithValue("Negócio entrou em «Pago»", { cents: 125_000, moeda: "BRL" })).toBe(
-      `Negócio entrou em «Pago» · ${formatValorDoNegocio(125_000, "BRL")}`,
+      `Negócio entrou em «Pago» · ${formatDealValue(125_000, "BRL")}`,
     );
-    expect(plan(formatValorDoNegocio(125_000, "BRL"))).toBe("R$ 1.250,00");
+    expect(plan(formatDealValue(125_000, "BRL"))).toBe("R$ 1.250,00");
     expect(titleWithValue("Negócio entrou em «Pago»", null)).toBe("Negócio entrou em «Pago»");
   });
 

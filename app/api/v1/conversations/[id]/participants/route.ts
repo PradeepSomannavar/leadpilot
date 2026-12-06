@@ -11,8 +11,8 @@ import { requireRole, apiActiveOrganization } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  convidarParticipanteSchema,
-  removerParticipanteSchema,
+  inviteParticipantSchema,
+  removeParticipantSchema,
   validateRequest,
 } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   let input;
   try {
-    input = await validateRequest(convidarParticipanteSchema, req);
+    input = await validateRequest(inviteParticipantSchema, req);
   } catch (error) {
     if (error instanceof ApiError) {
       return fail(error.code, error.message, error.status, {
@@ -200,7 +200,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext): Promise<Respo
 
   let input;
   try {
-    input = await validateRequest(removerParticipanteSchema, req);
+    input = await validateRequest(removeParticipantSchema, req);
   } catch (error) {
     if (error instanceof ApiError) {
       return fail(error.code, error.message, error.status, {

@@ -5,10 +5,10 @@
  * onde o negócio saiu, em quantidade e em valor POR MOEDA.
  */
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/perdas";
 import { usePerdasMetrics } from "@/hooks/metrics/usePerdasMetrics";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -21,7 +21,7 @@ import {
 
 function formataMoeda(moeda: string, cents: number): string {
   if (!/^[A-Z]{3}$/.test(moeda)) return "—";
-  return formatValorDoNegocio(cents, moeda);
+  return formatDealValue(cents, moeda);
 }
 
 /** Os rótulos que o SERVIDOR põe no lugar da ausência: texto do produto, traduzível. */
@@ -93,7 +93,7 @@ export function PerdasPanel() {
           linhas={relatorio.porMotivo}
           coluna="Reason"
           rotulo={(motivo) => {
-            const canonico = rotuloDoMotivoDePerda(motivo);
+            const canonico = lossReasonLabel(motivo);
             return canonico === motivo ? motivo : t(canonico);
           }}
         />

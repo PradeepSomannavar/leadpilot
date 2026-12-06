@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { findContactByPhoneWithBlock } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
-export interface ContatoDaChamada {
+export interface CallContact {
   id: string;
   /** Só `true` positivo recusa (fail-open: `false`/`null` segue como hoje). */
   is_blocked: boolean;
@@ -14,7 +14,7 @@ export async function resolveOrCreateCallerContact(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
-): Promise<ContatoDaChamada | null> {
+): Promise<CallContact | null> {
   const canonical = canonicalPhoneBR(rawPhone);
   if (!canonical || canonical === "unknown") return null;
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 
-export const propostaItemSchema = z.object({
+export const proposalItemSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid().nullable(),
   descricao: z.string().trim().min(1).max(500),
@@ -11,11 +11,11 @@ export const propostaItemSchema = z.object({
   position: z.number(),
 });
 
-export const propostaCreateSchema = z.object({
+export const proposalCreateSchema = z.object({
   lead_id: z.string().uuid(),
   titulo: z.string().trim().min(1).max(200),
   condicoes: z.string().max(4000).nullable().optional(),
   valid_until: z.string().date().nullable().optional(),
-  itens: z.array(propostaItemSchema).default([]),
+  itens: z.array(proposalItemSchema).default([]),
 });
-export type PropostaCreateInput = z.infer<typeof propostaCreateSchema>;
+export type ProposalCreateInput = z.infer<typeof proposalCreateSchema>;

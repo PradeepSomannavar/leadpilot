@@ -30,7 +30,7 @@ import { EtapaNoDossie } from "./EtapaNoDossie";
 import { SecaoDoDossie, useSecoesRecolhidas } from "./SecaoDoDossie";
 import { resolveLeadOwner } from "@/lib/kanban/owner";
 import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
-import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
+import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
 import type { CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 
 interface Props {
@@ -51,7 +51,7 @@ interface Props {
 
 function formatValue(cents: number | null, currency: string | null): string {
   if (cents === null) return "—";
-  return formatValorDoNegocio(cents, currency ?? MOEDA_PADRAO, { semCentavos: true });
+  return formatDealValue(cents, currency ?? DEFAULT_CURRENCY, { semCentavos: true });
 }
 
 

@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 
 
 export type GoTruePublicConfig = {
@@ -16,7 +16,7 @@ export async function readGoTruePublicConfig(): Promise<GoTruePublicConfig | nul
   try {
 
 
-    const base = urlDoSupabaseNoServidor(
+    const base = serverSupabaseUrl(
       env.SUPABASE_SERVER_URL,
       env.NEXT_PUBLIC_SUPABASE_URL,
     ).replace(/\/+$/, "");

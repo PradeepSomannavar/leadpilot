@@ -11,7 +11,7 @@ import {
   contrastRatio,
 } from "@/lib/branding/contraste";
 import { deltaEOklab } from "@/lib/branding/rampa";
-import { NOME_DO_TOM, PALETA_DE_ETIQUETAS, estiloDoChip } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE, chipStyle } from "@/lib/tags/cor-da-etiqueta";
 
 const root = process.cwd();
 
@@ -21,7 +21,7 @@ const COLORS_OF_CAPTURE_OF_ISSUE = ["#4b60d8", "#6f6f6f", "#1aa494", "#fcb540", 
 
 
 function namesOfTones(): Record<string, string> {
-  return NOME_DO_TOM;
+  return SHADE_NAME;
 }
 
 function filesOf(folder: string, extension: string): string[] {
@@ -53,7 +53,7 @@ function scanOfSrgb(): string[] {
 
 
 function tonesReproduction(names: Record<string, string>): string[] {
-  return PALETA_DE_ETIQUETAS.filter(
+  return TAG_PALETTE.filter(
     (tone) => /^verde/i.test(names[tone] ?? "") || /^vermelh/i.test(names[tone] ?? ""),
   );
 }
@@ -70,7 +70,7 @@ describe("the front of the chip text (issue #2373)", () => {
     const out: string[] = [];
     for (const tone of alvos) {
       const name = names[tone] ?? tone;
-      const front = estiloDoChip(tone)?.color;
+      const front = chipStyle(tone)?.color;
       const reason = contrastRatio(front ?? "#000000", tone);
       if (front !== "#ffffff") {
         out.push(`${name} (${tone}): chip saiu com frente ${front ?? "ausente"}, esperado #ffffff`);
@@ -85,14 +85,14 @@ describe("the front of the chip text (issue #2373)", () => {
   it("⭐ each tone has a NAME, and the front of the chip comes out of the ruler with contrast >= 4.5", () => {
     const names = namesOfTones();
 
-    expect(Object.keys(names).sort(), "NOME_DO_TOM saiu da paleta").toEqual([...PALETA_DE_ETIQUETAS].sort());
+    expect(Object.keys(names).sort(), "NOME_DO_TOM saiu da paleta").toEqual([...TAG_PALETTE].sort());
 
 
 
     const forasDoFloor: string[] = [];
-    for (const tone of PALETA_DE_ETIQUETAS) {
+    for (const tone of TAG_PALETTE) {
       const name = names[tone] ?? tone;
-      const style = estiloDoChip(tone);
+      const style = chipStyle(tone);
       const front = style?.color;
       if (front !== bestForegroundOver(tone)) {
         forasDoFloor.push(`${name} (${tone}): frente ${front ?? "ausente"} não é a da régua (${bestForegroundOver(tone)})`);
@@ -114,7 +114,7 @@ describe("the front of the chip text (issue #2373)", () => {
     const out: string[] = [];
     for (const tone of reproduction) {
       const name = names[tone]!;
-      const front = estiloDoChip(tone)!.color!;
+      const front = chipStyle(tone)!.color!;
       const reason = contrastRatio(front, tone);
       if (reason < FLOORS.texto) {
         out.push(`${name} (${tone}): frente ${front} dá contraste ${reason.toFixed(3)}, abaixo do piso ${FLOORS.texto}`);
@@ -126,7 +126,7 @@ describe("the front of the chip text (issue #2373)", () => {
   it("⭐ label engraved with the OLD tone (#12a594/#e54d2e) also comes out with the front #ffffff", () => {
     const out: string[] = [];
     for (const [old, newValue] of [["#12a594", "#00655a"], ["#E54D2E", "#cf3716"]] as const) {
-      const style = estiloDoChip(old);
+      const style = chipStyle(old);
       if (style?.backgroundColor !== newValue || style.color !== "#ffffff") {
         out.push(`${old}: fundo ${String(style?.backgroundColor)}, frente ${String(style?.color)} (esperado ${newValue} + #ffffff)`);
       }
@@ -140,7 +140,7 @@ describe("the front of the chip text (issue #2373)", () => {
     let worse = Infinity;
     let worseColor = "";
     for (const color of amostras) {
-      const front = estiloDoChip(color)?.color;
+      const front = chipStyle(color)?.color;
       if (!front) {
         out.push(`${color}: o chip não pintou frente`);
         continue;
@@ -165,10 +165,10 @@ describe("the front of the chip text (issue #2373)", () => {
     let worseDichromacy = Infinity;
     let pairNormal: [string, string] = ["", ""];
     let pairDichromacy: [string, string] = ["", ""];
-    for (let i = 0; i < PALETA_DE_ETIQUETAS.length; i++) {
-      for (let j = i + 1; j < PALETA_DE_ETIQUETAS.length; j++) {
-        const a = PALETA_DE_ETIQUETAS[i]!;
-        const b = PALETA_DE_ETIQUETAS[j]!;
+    for (let i = 0; i < TAG_PALETTE.length; i++) {
+      for (let j = i + 1; j < TAG_PALETTE.length; j++) {
+        const a = TAG_PALETTE[i]!;
+        const b = TAG_PALETTE[j]!;
         const normal = deltaEOklab(a, b);
         const dichromacy = simulatedDeltaE(a, b);
         if (normal < worseNormal) {
@@ -218,7 +218,7 @@ describe("the chip's unique rendering path", () => {
     const importadores: string[] = [];
     for (const file of filesOfUi()) {
       const text = readFileSync(join(root, file), "utf8");
-      if (text.includes("estiloDoChip")) importadores.push(file);
+      if (text.includes("chipStyle")) importadores.push(file);
     }
     expect(importadores.sort()).toEqual(["components/tags/ChipDeEtiqueta.tsx"]);
   });

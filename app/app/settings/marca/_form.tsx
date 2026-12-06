@@ -33,7 +33,7 @@ import {
   resolveLayeredBranding,
   type InstallationRow,
 } from "@/lib/branding/resolve";
-import { marcaDaOrganizacaoSchema } from "@/lib/schemas/settings";
+import { organizationBrandingSchema } from "@/lib/schemas/settings";
 import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -264,7 +264,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
 
     // Os campos vazios = "volte ao que vem do sistema". A action traduz esse
     // par de `null` em apagar a chave inteira, e não em gravar um envelope vazio.
-    const lido = marcaDaOrganizacaoSchema.safeParse({
+    const lido = organizationBrandingSchema.safeParse({
       app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
       accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
       accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { DEFAULT_FREQUENCY } from "@/lib/leads/valor-recorrente";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { readPaginated } from "@/lib/supabase/pagina";
 
 export type ProbabilitySource = "etapa" | "ia_quando_houver";
 
@@ -299,7 +299,7 @@ export async function loadForecast(
       .eq("pipeline_id", pipelineId)
       .eq("is_archived", false)
       .order("position", { ascending: true }),
-    lerPaginado<LeadDaPrevisao>((start, end, count) =>
+    readPaginated<LeadDaPrevisao>((start, end, count) =>
       supabase
         .from("crm_leads")
         .select<string, LeadDaPrevisao>(
@@ -316,7 +316,7 @@ export async function loadForecast(
 
 
     source === "ia_quando_houver"
-      ? lerPaginado<{ lead_id: string; ai_probability: number | null }>((start, end, count) =>
+      ? readPaginated<{ lead_id: string; ai_probability: number | null }>((start, end, count) =>
           supabase
             .from("crm_lead_scores")
             .select<string, { lead_id: string; ai_probability: number | null }>(

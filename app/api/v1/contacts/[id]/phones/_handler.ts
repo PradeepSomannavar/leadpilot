@@ -10,10 +10,10 @@ import { ApiError } from "@/lib/api/types";
 import { canonicalPhoneBR, normalizePhoneBR } from "@/lib/channels/phone-variants";
 import { DEFAULT_COUNTRY, organizationProfile } from "@/lib/legal/perfil-do-pais";
 import {
-  mensagemDoTelefone,
+  phoneMessage,
   PHONE_REGEX,
-  type TelefoneExtraCreate,
-  type TelefoneExtraPatch,
+  type ExtraPhoneCreate,
+  type ExtraPhonePatch,
 } from "@/lib/schemas/contacts";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -135,7 +135,7 @@ async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
       ctx.requestId,
       isBrazilian
         ? translate("Invalid phone. Enter area code and number.", language(ctx))
-        : mensagemDoTelefone(profile, language(ctx)),
+        : phoneMessage(profile, language(ctx)),
     );
   }
   return e164;
@@ -180,7 +180,7 @@ async function auditPhoneChange(
  */
 export async function adicionarTelefone(
   ctx: TelefoneCtx,
-  input: TelefoneExtraCreate,
+  input: ExtraPhoneCreate,
 ): Promise<{ became_primary: true } | TelefoneExtraApi> {
   const contact = await loadActiveContact(ctx);
   const phoneNumber = await normalizePhone(ctx, input.phone_number);
@@ -237,7 +237,7 @@ export async function adicionarTelefone(
 async function insertAdditionalPhone(
   ctx: TelefoneCtx,
   phoneNumber: string,
-  input: TelefoneExtraCreate,
+  input: ExtraPhoneCreate,
 ): Promise<TelefoneExtraApi> {
   const row: Record<string, unknown> = {
     organization_id: ctx.organizationId,
@@ -272,7 +272,7 @@ async function insertAdditionalPhone(
 export async function editarTelefoneExtra(
   ctx: TelefoneCtx,
   phoneId: string,
-  input: TelefoneExtraPatch,
+  input: ExtraPhonePatch,
 ): Promise<TelefoneExtraApi> {
   await loadActiveContact(ctx);
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };

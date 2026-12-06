@@ -3,13 +3,13 @@ import { offeredCountries } from "@/lib/legal/perfil-do-pais";
 import type { TenantInput } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDaGravacao = { ok: true } | { ok: false; erro: string };
+export type SaveResult = { ok: true } | { ok: false; erro: string };
 
-export async function gravarDadosCadastrais(
+export async function saveRegistrationData(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   data: TenantInput,
-): Promise<ResultadoDaGravacao> {
+): Promise<SaveResult> {
   const countryLocal = data.country ?? null;
   if (countryLocal !== null && !offeredCountries().some((p) => p.codigo === countryLocal)) {
     return { ok: false, erro: `Country without a reviewed profile: ${countryLocal}` };

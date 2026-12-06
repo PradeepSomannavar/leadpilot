@@ -1,5 +1,5 @@
 
-import { ehMidiaDeAudio, type MidiaDeTemplate } from "@/lib/templates/midias";
+import { isAudioMedia, type TemplateMedia } from "@/lib/templates/midias";
 
 
 export const QUICK_REPLY_CONTENTS = ["texto", "imagem", "audio"] as const;
@@ -79,10 +79,10 @@ export function readQuickReply(content: ResolvedQuickReplyContent): QuickReplyRe
 
 export function quickReplyContent(feature: {
   body?: string | null;
-  midias?: readonly MidiaDeTemplate[] | null;
+  midias?: readonly TemplateMedia[] | null;
 }): ResolvedQuickReplyContent {
   const media = feature.midias ?? [];
-  const audio = media.filter(ehMidiaDeAudio).length;
+  const audio = media.filter(isAudioMedia).length;
   return {
     texto: feature.body ?? "",
     imagens: media.length - audio,
@@ -93,7 +93,7 @@ export function quickReplyContent(feature: {
 
 export function readSavedQuickReply(feature: {
   body?: string | null;
-  midias?: readonly MidiaDeTemplate[] | null;
+  midias?: readonly TemplateMedia[] | null;
 }): QuickReplyRead {
   return readQuickReply(quickReplyContent(feature));
 }

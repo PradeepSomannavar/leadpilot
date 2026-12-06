@@ -77,7 +77,7 @@ import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
 import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
 import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import type { Message } from "@/lib/types/messaging";
@@ -632,7 +632,7 @@ export async function sendMessageHandler(
     if (coberta) {
       let attendantName: string | null = null;
       if (origemDoEmissor === "user" && ctx.actor.type === "user") {
-        attendantName = (await nomesDosAtendentes(ctx.organization_id, [ctx.actor.id])).get(ctx.actor.id) ?? null;
+        attendantName = (await agentNames(ctx.organization_id, [ctx.actor.id])).get(ctx.actor.id) ?? null;
       }
       // #3310: with `por_agente` enabled, AI signs with the name of the AGENT WHO
       // SENT (`ai_agents.name`) — with two agents on the same number, the customer …

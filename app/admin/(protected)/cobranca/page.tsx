@@ -10,7 +10,7 @@ import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { AbasDaCobranca } from "./_abas";
@@ -55,7 +55,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
   const initialTab: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === requestedTab) ?? "visao-geral";
 
   const [plansResult, clientsResult, overview, graceDays] = await Promise.all([
-    admin.from("cobranca_planos").select(COLUNAS_DO_PLANO).order("nome"),
+    admin.from("cobranca_planos").select(PLAN_COLUMNS).order("nome"),
     admin
       .from("organizations")
       .select(

@@ -20,8 +20,8 @@ import { dealFileFields } from "@/lib/leads/campos-do-funil";
 import { cutoffDays, filterOutOldClosedDeals } from "@/lib/kanban/recorte-de-encerrados";
 import { attachTasksToDeals, type BoardTaskRow } from "@/lib/kanban/tarefas-no-quadro";
 import { withOwnerUserNames } from "@/lib/kanban/nome-do-dono";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
-import { lerPaginado, lerPaginadoEmLotes } from "@/lib/supabase/pagina";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { readPaginated, readPaginatedInBatches } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
@@ -111,7 +111,7 @@ async function notifyAmbiguousProposals(
 ): Promise<void> {
   if (ambiguousProposals.length === 0) return;
 
-  const { data: alreadyOpen } = await buscaEmLotes(
+  const { data: alreadyOpen } = await fetchInBatches(
     ambiguousProposals.map((a) => a.contact_id),
     (batch) =>
       supabase
@@ -151,7 +151,7 @@ async function withScores(
 ): Promise<{ leads: Lead[]; error: string | null }> {
   if (leads.length === 0) return { leads, error: null };
 
-  const { data, error } = await buscaEmLotes(
+  const { data, error } = await fetchInBatches(
     leads.map((l) => l.id),
     (batch) =>
       supabase
@@ -208,7 +208,7 @@ async function withConversations(
 
   // Batch the reads; ordering still matters: every conversation for a contact
   // lands in the same batch, and "first seen wins" applies WITHIN each contact.
-  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
+  const { data, error } = await fetchInBatches(contactIds, (batch) =>
     supabase
       .from("conversations")
       .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags")
@@ -273,7 +273,7 @@ async function withContactMarkers(
   ];
   if (contactIds.length === 0) return { leads: boardDeals, error: null };
 
-  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
+  const { data, error } = await fetchInBatches(contactIds, (batch) =>
     supabase
       .from("contacts")
       .select("id, tags, phone_number, email, custom_fields, is_anonymized")
@@ -314,7 +314,7 @@ async function withNextActions(
 
   const [{ data: contactStates, error: contactStatesError }, { data: candidates, error: candErr }] =
     await Promise.all([
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         supabase
           .from("lead_state")
           .select("contact_id, next_action, next_action_seq, updated_at")
@@ -322,7 +322,7 @@ async function withNextActions(
           .in("contact_id", batch)
           .not("next_action", "is", null),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         supabase
           .from("crm_leads")
           .select(
@@ -369,7 +369,7 @@ async function withTasks(
 
   // PAGINATED (#4321): `buscaEmLotes` alone splits `.in()` into batches of 100
   // IDs, but each batch was ONE query without `.range()`, so PostgREST truncated it.
-  const { linhas: taskRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<BoardTaskRow>(
+  const { linhas: taskRows, truncado: truncated, erro: readError } = await readPaginatedInBatches<BoardTaskRow>(
     leadIds,
     (batch, start, end, includeCount) =>
       supabase
@@ -404,7 +404,7 @@ async function withAttachments(
 
   // Paginated for the same reason as tasks (#4321): 100 deals can have many
   // attachments, and these were also truncated at 1,000 per batch.
-  const { linhas: attachmentRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<BoardAttachmentRow>(
+  const { linhas: attachmentRows, truncado: truncated, erro: readError } = await readPaginatedInBatches<BoardAttachmentRow>(
     leadIds,
     (batch, start, end, includeCount) =>
       supabase
@@ -497,7 +497,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .order("position"),
     // PostgREST truncates EVERY response at `max_rows` (1000, `supabase/config.toml`)
     // without an error:
-    lerPaginado<Lead>((start, end, includeCount) =>
+    readPaginated<Lead>((start, end, includeCount) =>
       supabase
         .from("crm_leads")
         // The explicit generic (`<string, Lead>`) is needed because the column list

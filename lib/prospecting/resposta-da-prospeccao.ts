@@ -4,8 +4,8 @@ import type { Db } from "@/lib/db";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { normalizeText } from "@/lib/opt-out/deteccao";
-import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
-import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
+import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
 
 export const LAST_OUTREACH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -118,7 +118,7 @@ export async function createResumptionTask(db: Db, request: ResumptionRequest): 
       "select locale from organizations where id = $1",
       [request.organizationId],
     );
-    const r = await criarTarefaInterna(db, {
+    const r = await createInternalTask(db, {
       organizationId: request.organizationId,
       titulo: translate(RESUMPTION_TITLE, normalizeLanguage(org?.locale)),
       venceEmDias: resumptionDeadlineInDays(request.texto),
@@ -126,7 +126,7 @@ export async function createResumptionTask(db: Db, request: ResumptionRequest): 
       prioridade: "medium",
       leadId: request.negocio?.id ?? null,
       contactId: request.contactId,
-      origem: ORIGEM_ADIAMENTO_DA_PROSPECCAO,
+      origem: PROSPECTING_DEFERRAL_SOURCE,
       requestId: request.requestId,
     });
     if (r.ok) return { criada: true, tarefaId: r.tarefa_id };

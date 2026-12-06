@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { DEFAULT_VISIBILITY_MODE, VISIBILITY_MODES, type VisibilityMode } from "@/lib/auth/types";
-import { formatValorDoNegocio } from "@/lib/money";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { formatDealValue } from "@/lib/money";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export type DealValue = { readonly cents: number; readonly moeda: string };
 
@@ -67,7 +67,7 @@ export function dealValue(row: RowOfValue | null | undefined): DealValue | null 
 
 
 export function titleWithValue(title: string, value: DealValue | null): string {
-  return value ? `${title} · ${formatValorDoNegocio(value.cents, value.moeda)}` : title;
+  return value ? `${title} · ${formatDealValue(value.cents, value.moeda)}` : title;
 }
 
 
@@ -75,12 +75,12 @@ export function dayRow(sentence: string, today: DailySummary | null, currency: s
   if (!today || today.quantidade <= 0) return null;
   const count = sentence.replace("{quantidade}", String(today.quantidade));
   if (!currency || today.totalCents <= 0) return count;
-  return `${count} (${formatValorDoNegocio(today.totalCents, currency)})`;
+  return `${count} (${formatDealValue(today.totalCents, currency)})`;
 }
 
 /** Meia-noite de hoje, no fuso da organização (fuso inválido cai no padrão). */
 export function startOfDay(now: Date, timezone: string | null | undefined): Date {
-  const tz = fusoUtilizavel(timezone);
+  const tz = isUsableTimeZone(timezone);
   const p = partsInTimeZone(now, tz);
   return instantFor({ ano: p.ano, mes: p.mes, dia: p.dia, hora: 0, minuto: 0, segundo: 0 }, tz);
 }

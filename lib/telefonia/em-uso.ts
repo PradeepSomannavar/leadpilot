@@ -30,7 +30,7 @@ async function hasRow(
   }
 }
 
-export async function telefoniaEmUso(db: SupabaseClient, organizationId: string): Promise<boolean> {
+export async function isTelephonyInUse(db: SupabaseClient, organizationId: string): Promise<boolean> {
   if ((process.env.VOIP_TRUNK_ENDPOINT ?? "").trim() !== "") return true;
   const sources = await Promise.all([
     hasRow(

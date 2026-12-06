@@ -29,7 +29,7 @@ import {
   useParticipantesDaConversa,
   useRemoverParticipante,
 } from "@/hooks/inbox/useParticipantesDaConversa";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
   conversationId: string;
@@ -113,7 +113,7 @@ export function DialogoDeConvite({ conversationId, aberto: openLocal2, onAbertoC
                 const alreadyParticipates = idsThatParticipate.has(m.user_id);
                 return (
                   <SelectItem key={m.user_id} value={m.user_id} disabled={alreadyParticipates}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                     {alreadyParticipates && (
                       <span className="ml-1 text-muted-foreground">· {t("Already participating")}</span>
                     )}
@@ -187,7 +187,7 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar: canInvit
           aria-label={t("Who is participating in this conversation")}
         >
           {list.map((p) => {
-            const nameLocal = nameOf(p.user_id) ?? rotuloDoMembro({ user_id: p.user_id }, t);
+            const nameLocal = nameOf(p.user_id) ?? memberLabel({ user_id: p.user_id }, t);
             const avatar = (
               <Avatar
                 key={p.id}

@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
 
 import {
   useAttendants,
@@ -68,7 +68,7 @@ import {
   workingHoursSummary,
   DAY_LABELS,
 } from "@/lib/agenda/editor-de-jornada";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
@@ -257,7 +257,7 @@ export function ScheduleDialog({
 }) {
   const t = useT();
   const initial = attendant.availability?.schedule;
-  const defaultTimezone = fusoOferecidoOuPadrao(organizationTimezone);
+  const defaultTimezone = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(initial?.timezone || defaultTimezone);
   const [windows, setWindows] = useState<ScheduleWindow[]>(initial?.windows ?? []);
   /**
@@ -312,7 +312,7 @@ export function ScheduleDialog({
               onChange={(e) => setTimezone(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             >
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {f.rotulo} — {f.codigo}
                 </option>
@@ -594,7 +594,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
     () =>
       (avail.data?.data ?? []).map((a) => ({
         userId: a.user_id,
-        name: rotuloDoMembro({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
+        name: memberLabel({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
         email: a.email,
         availability: a,
         sectorIds: a.sector_ids ?? [],

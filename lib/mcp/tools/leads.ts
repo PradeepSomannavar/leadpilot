@@ -13,7 +13,7 @@ import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
 import { checkCustomFields } from "../conferencia-de-campos";
 import { proposeDealFields } from "@/lib/leads/proposta-de-campos-por-documento";
 import { audit } from "@/lib/audit";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 import type { McpContext, McpToolDefinition } from "../types";
 import { ApiError } from "@/lib/api/types";
 
@@ -95,7 +95,7 @@ async function enrichLeads(
 ): Promise<Array<Record<string, unknown>>> {
   if (leads.length === 0) return leads;
 
-  const names = await nomesDosAtendentesCom(
+  const names = await agentNamesWith(
     ctx.supabase,
     ctx.organizationId,
     leads.map((l) => l.owner_user_id as string | null),

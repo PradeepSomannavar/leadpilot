@@ -14,9 +14,9 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import {
-  TETO_DE_ITENS_DO_BLUEPRINT,
-  lerBlueprintDeRespostasRapidas,
-  type MotivoDeRecusa,
+  BLUEPRINT_ITEM_CAP,
+  readQuickReplyBlueprint,
+  type RejectionReason,
 } from "@/lib/templates/blueprint";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ interface ApplyResult {
 }
 
 /** Each refusal reason has its own message: "invalid" teaches nobody anything. */
-function messageForReason(reason: MotivoDeRecusa): string {
+function messageForReason(reason: RejectionReason): string {
   switch (reason) {
     case "formato":
       return "This file isn't a {marca} blueprint.";
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
-  const parsed = lerBlueprintDeRespostasRapidas(raw);
+  const parsed = readQuickReplyBlueprint(raw);
   if (!parsed.ok) {
     // The brand is resolved only when the refusal cites it (format):
     const brand = parsed.motivo === "formato" ? (await outputBranding(authz.org.orgId)).nome : "";
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // What was left out FOR HAVING NO TEXT: the loss has to be in the trail,
       // not only in the response body the screen may not show.
       sem_texto: withoutText,
-      teto: TETO_DE_ITENS_DO_BLUEPRINT,
+      teto: BLUEPRINT_ITEM_CAP,
     },
   });
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { channelName } from "@/lib/channels/estado";
-import { ESPERA_PELA_IA_MAX_MINUTOS, ESPERA_PELA_IA_MIN_MINUTOS, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
+import { MAX_AI_WAIT_MINUTES, MIN_AI_WAIT_MINUTES, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import type { ChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { MODO_COPY } from "./_form";
 
@@ -75,7 +75,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
       <div className="space-y-1">
         <label className="block text-sm font-medium" htmlFor={`espera-ia-${channel.id}`}>{t("Wait for the AI to qualify before distributing (minutes)")}</label>
         <input id={`espera-ia-${channel.id}`} data-testid={`espera-pela-ia-${channel.id}`} type="number" inputMode="numeric"
-          min={ESPERA_PELA_IA_MIN_MINUTOS} max={ESPERA_PELA_IA_MAX_MINUTOS} step={1} placeholder={t("Off")}
+          min={MIN_AI_WAIT_MINUTES} max={MAX_AI_WAIT_MINUTES} step={1} placeholder={t("Off")}
           className="w-full rounded-md border bg-background p-2 text-sm sm:w-48"
           value={channel.ai_wait_minutes ?? ""} onChange={(e) => trocarEspera(channel.id, e.target.value)} />
         <p className="text-xs text-muted-foreground">{t("When empty, the usual rule applies: a new conversation is distributed right away. With a deadline, between 15 minutes and 7 days, this number's conversation stays with the AI until it hands it to a person. If the deadline passes without the AI handing off, the conversation enters distribution and the Center gives an alert. Only applies to round robin or lowest load, and doesn't apply when the number has a default destination agent.")}</p>

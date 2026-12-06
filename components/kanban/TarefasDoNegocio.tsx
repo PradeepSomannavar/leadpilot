@@ -7,7 +7,7 @@ import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { resumoDasTarefas, type NovaTarefa, type Tarefa } from "@/lib/tarefas/tipos";
+import { taskSummary, type NewTask, type Task } from "@/lib/tarefas/tipos";
 import { Plus } from "@/lib/ui/icons";
 
 interface Props {
@@ -21,13 +21,13 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
   const t = useT();
   const user = useUser();
   const [formOpen, setFormOpen] = useState(false);
-  const [inEditing, setInEditing] = useState<Tarefa | null>(null);
+  const [inEditing, setInEditing] = useState<Task | null>(null);
   const [openings, setOpenings] = useState(0);
 
   const { tarefas: tasks, carregando: loading, falhou: failed, criarTarefa: createTask, editarTarefa: editTask, apagarTarefa: deleteTask, alternarConcluida: toggleCompleted } =
     useTasks({ lead_id: leadId }, { enabled: open });
 
-  const summary = resumoDasTarefas(tasks);
+  const summary = taskSummary(tasks);
 
   function openNew() {
     setInEditing(null);
@@ -35,13 +35,13 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
     setFormOpen(true);
   }
 
-  function openEditing(task: Tarefa) {
+  function openEditing(task: Task) {
     setInEditing(task);
     setOpenings((n) => n + 1);
     setFormOpen(true);
   }
 
-  async function save(entry: NovaTarefa) {
+  async function save(entry: NewTask) {
     if (inEditing) await editTask(inEditing.id, entry);
     else await createTask(entry);
   }

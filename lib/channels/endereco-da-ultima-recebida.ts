@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { chatIdDaUltimaRecebida } from "@/lib/waha/ultima-recebida";
+import { lastReceivedChatId } from "@/lib/waha/ultima-recebida";
 
 export function replyViaLastReceived(provider: string | null | undefined): boolean {
   return provider === "waha";
@@ -17,7 +17,7 @@ export async function lastReceivedAddress(
   },
 ): Promise<string | null> {
   if (args.provider !== "waha" || args.isGroup) return null;
-  return chatIdDaUltimaRecebida(client, {
+  return lastReceivedChatId(client, {
     organizationId: args.organizationId,
     conversationId: args.conversationId,
     contactId: args.contactId ?? null,

@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 
 interface Root {
-  readonly tabela: TabelaOperacional;
+  readonly tabela: OperationalTable;
   readonly porque: string;
 }
 
-export type TabelaOperacional =
+export type OperationalTable =
   | "messages"
   | "conversations"
   | "calendar_appointments"
@@ -15,7 +15,7 @@ export type TabelaOperacional =
   | "crm_leads"
   | "contacts";
 
-export const RAIZES_DO_APAGAMENTO: readonly Root[] = [
+export const DELETION_ROOTS: readonly Root[] = [
   { tabela: "messages", porque: "FK RESTRICT to contacts" },
   { tabela: "conversations", porque: "FK RESTRICT to contacts" },
   { tabela: "calendar_appointments", porque: "FK RESTRICT to contacts" },
@@ -25,18 +25,18 @@ export const RAIZES_DO_APAGAMENTO: readonly Root[] = [
   { tabela: "contacts", porque: "the root of the graph — always last" },
 ] as const;
 
-export type ContagensApagadas = Record<TabelaOperacional, number>;
+export type DeletionCounts = Record<OperationalTable, number>;
 
-export interface FalhaAoApagar {
-  readonly tabela: TabelaOperacional;
+export interface DeletionFailure {
+  readonly tabela: OperationalTable;
   readonly mensagem: string;
 }
 
-export type ResultadoDoApagamento =
-  | { readonly ok: true; readonly counts: ContagensApagadas; readonly pdfsRemovidos: number }
-  | { readonly ok: false; readonly falha: FalhaAoApagar; readonly counts: ContagensApagadas; readonly pdfsRemovidos: number };
+export type DeletionResult =
+  | { readonly ok: true; readonly counts: DeletionCounts; readonly pdfsRemovidos: number }
+  | { readonly ok: false; readonly falha: DeletionFailure; readonly counts: DeletionCounts; readonly pdfsRemovidos: number };
 
-function countsZeroed(): ContagensApagadas {
+function countsZeroed(): DeletionCounts {
   return {
     messages: 0,
     conversations: 0,
@@ -48,13 +48,13 @@ function countsZeroed(): ContagensApagadas {
   };
 }
 
-export async function apagarDadosOperacionaisDaOrg(
+export async function deleteOrganizationOperationalData(
   client: SupabaseClient,
   organizationId: string,
-): Promise<ResultadoDoApagamento> {
+): Promise<DeletionResult> {
   const counts = countsZeroed();
 
-  for (const { tabela: table } of RAIZES_DO_APAGAMENTO) {
+  for (const { tabela: table } of DELETION_ROOTS) {
     const { count, error } = await client
       .from(table)
       .delete({ count: "exact" })

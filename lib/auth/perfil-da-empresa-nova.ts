@@ -1,8 +1,8 @@
 
 import { offeredCountries } from "@/lib/legal/perfil-do-pais";
 import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
-import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
-import { FUSOS_OFERECIDOS, fusoValido } from "@/lib/tempo/fusos";
+import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/money";
+import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/tempo/fusos";
 
 /** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
 export interface SignupHints {
@@ -18,7 +18,7 @@ export interface SignupHints {
 export interface NewCompanyProfile {
   locale: Idioma;
   timezone?: string;
-  currency?: MoedaServida;
+  currency?: SupportedCurrency;
   country?: string;
 }
 
@@ -59,7 +59,7 @@ const COUNTRY_TIMEZONE: Record<string, string> = {
 };
 
 
-const COUNTRY_CURRENCY: Record<string, MoedaServida> = {
+const COUNTRY_CURRENCY: Record<string, SupportedCurrency> = {
   MX: "MXN",
   EC: "USD",
   US: "USD",
@@ -90,7 +90,7 @@ export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 
 
   const browserTimezone =
-    rawTimezone !== "" && fusoValido(rawTimezone) && FUSOS_OFERECIDOS.some((f) => f.codigo === rawTimezone)
+    rawTimezone !== "" && validTimeZone(rawTimezone) && OFFERED_TIME_ZONES.some((f) => f.codigo === rawTimezone)
       ? rawTimezone
       : null;
 
@@ -101,7 +101,7 @@ export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 
   const timezone = browserTimezone ?? (countryLocal ? COUNTRY_TIMEZONE[countryLocal] : undefined);
   const currencyLocal = countryLocal ? COUNTRY_CURRENCY[countryLocal] : undefined;
-  const currency = currencyLocal && (MOEDAS_SERVIDAS as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
+  const currency = currencyLocal && (SUPPORTED_CURRENCIES as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
   const country = countryLocal && offeredCountries().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
 
   return {
@@ -126,6 +126,6 @@ export function signupHintsToStore(raw: { idioma?: unknown; fuso?: unknown }): {
       ? (raw.idioma as Idioma)
       : undefined;
   const timezone =
-    typeof raw.fuso === "string" && raw.fuso.length <= 64 && fusoValido(raw.fuso) ? raw.fuso : undefined;
+    typeof raw.fuso === "string" && raw.fuso.length <= 64 && validTimeZone(raw.fuso) ? raw.fuso : undefined;
   return { ...(language ? { idioma: language } : {}), ...(timezone ? { fuso: timezone } : {}) };
 }

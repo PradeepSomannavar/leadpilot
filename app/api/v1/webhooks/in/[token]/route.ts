@@ -15,8 +15,8 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/leads/classificacao-inicial";
 import type { CreateLeadInput } from "@/lib/schemas";
-import { mapInboundPayload, extrairAtribuicaoDoInbound, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
-import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
+import { mapInboundPayload, extractInboundAttribution, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
+import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
 import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
 import {
   buildContactConsentGrant,
@@ -33,10 +33,10 @@ import {
 } from "@/lib/webhooks/rdstation";
 import { isElementorPayload, mapElementorPayload, type ElementorMapped } from "@/lib/webhooks/elementor";
 import {
-  motivoDaRecusaDaCriacao,
-  origemDaPagina,
-  registrarCaptacao,
-  type MotivoDaRecusa,
+  creationRejectionReason,
+  pageOrigin,
+  recordLeadCapture,
+  type RejectionReason,
 } from "@/lib/webhooks/captacao";
 import { clientIpForInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -46,7 +46,7 @@ import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/elegibili
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import {
-  normalizarCamposNumericos,
+  normalizeNumericFields,
   webhookFormFieldsSchema,
 } from "@/lib/webhooks/formulario";
 
@@ -175,7 +175,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   const captureOrigin = {
     remoteIp: clientIpForInet(req.headers),
     userAgent: req.headers.get("user-agent"),
-    origin: origemDaPagina(req.headers),
+    origin: pageOrigin(req.headers),
     requestId,
   };
   const captureSource = {
@@ -184,11 +184,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     sourceName: (source.name as string) ?? "Unnamed source",
   };
 
-  const sigHeader = req.headers.get(HEADER_ASSINATURA_DE_ENTRADA);
+  const sigHeader = req.headers.get(INBOUND_SIGNATURE_HEADER);
   // secret encrypted at rest (migration 0041). The source that HAS a secret requires
   // a signature;
   let sourceSecret: string | null = null;
-  let recusa: MotivoDaRecusa | null = null;
+  let recusa: RejectionReason | null = null;
   if (source.secret_encrypted) {
     sourceSecret = await decryptWebhookSecret(admin, source.secret_encrypted as unknown as string);
     if (sourceSecret === null) {
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       requestId,
       metadata: { reason: recusa },
     });
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       ...captureSource,
       ...captureOrigin,
       outcome: "recusado",
@@ -357,9 +357,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   const configuredFields = webhookFormFieldsSchema.safeParse(source.form_fields ?? []);
-  const tipagem = normalizarCamposNumericos(payload, configuredFields.success ? configuredFields.data : []);
+  const tipagem = normalizeNumericFields(payload, configuredFields.success ? configuredFields.data : []);
   if (tipagem.invalidKeys.length > 0) {
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       ...captureSource,
       ...captureOrigin,
       capturedName: mapped.name,
@@ -402,7 +402,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   ): Promise<NextResponse> => {
     /** The usual resend: nothing changes on the card, 200 with the existing lead. */
     const closeAsResend = async (): Promise<NextResponse> => {
-      await registrarCaptacao(admin, {
+      await recordLeadCapture(admin, {
         ...captureSource,
         ...captureOrigin,
         ...captureData,
@@ -480,7 +480,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       });
     }
 
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       ...captureSource,
       ...captureOrigin,
       ...captureData,
@@ -499,7 +499,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   if (!mapped.name && !mapped.phone && !mapped.email) {
     // The most important outcome to record: whoever pasted the address into a
     // form with field names we do not recognize gets 400 and, until …
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       ...captureSource,
       ...captureOrigin,
       // The RAW payload, and not `mapped.custom_fields`: what whoever debugs needs
@@ -715,7 +715,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   /** THE AD ATTRIBUTION of the form lead (issues #2317 and #3149). */
   if (contactId) {
-    const attribution = extrairAtribuicaoDoInbound(mapped.source_metadata);
+    const attribution = extractInboundAttribution(mapped.source_metadata);
     if (attribution) {
       await stampContactAttribution(admin, source.organization_id, contactId, attribution);
     }
@@ -849,7 +849,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       ...captureSource,
       ...captureOrigin,
       ...captureData,
@@ -907,14 +907,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           return closeResend(vencedor, contactId ?? null);
         }
       }
-      await registrarCaptacao(admin, {
+      await recordLeadCapture(admin, {
         ...captureSource,
         ...captureOrigin,
         ...captureData,
         contactId: contactId ?? null,
         outcome: "recusado",
         // The label says what REALLY failed (#2297, path 4):
-        rejectReason: motivoDaRecusaDaCriacao(err),
+        rejectReason: creationRejectionReason(err),
       });
       return fail(err.code, err.message ?? "erro", err.status, { requestId });
     }
@@ -991,7 +991,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       });
     }
   }
-  await registrarCaptacao(admin, {
+  await recordLeadCapture(admin, {
     ...captureSource,
     ...captureOrigin,
     ...captureData,

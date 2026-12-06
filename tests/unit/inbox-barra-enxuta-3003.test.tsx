@@ -53,9 +53,9 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn() }),
 }));
 vi.mock("@/lib/video/jitsi", () => ({
-  servidorDeVideo: () => state.servidorDeVideo,
-  novaSala: () => "sala-de-teste",
-  urlDaSala: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
+  videoServer: () => state.servidorDeVideo,
+  newRoom: () => "sala-de-teste",
+  roomUrl: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
 }));
 
 vi.mock("@/hooks/inbox/useParticipantesDaConversa", () => ({

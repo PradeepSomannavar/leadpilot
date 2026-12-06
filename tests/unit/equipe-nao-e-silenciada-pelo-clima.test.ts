@@ -228,7 +228,7 @@ describe("#3534 · the team ruler", () => {
 
     const gate = source("lib/ai/elegibilidade/gate.ts");
     expect(gate).toMatch(
-      /contatoDaEquipe:\s*isTeamContact\(raw\.contactTags,\s*tagsDaEquipeDaOrg\(raw\.orgSettings\)\)/,
+      /contatoDaEquipe:\s*isTeamContact\(raw\.contactTags,\s*organizationTeamTags\(raw\.orgSettings\)\)/,
     );
 
     expect(gate).not.toMatch(/if \(e\.contatoDaEquipe\)/);

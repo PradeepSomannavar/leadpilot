@@ -41,7 +41,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     return { from: () => q };
   },
 }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: async () => new Map() }));
+vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: async () => new Map() }));
 import { GET } from "@/app/api/v1/contacts/[id]/crm-summary/route";
 const prospect = {
   name: "Clínica exemplo",

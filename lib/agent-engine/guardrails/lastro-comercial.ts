@@ -1,5 +1,5 @@
 
-import { formatCents, parseReaisToCents } from '@/lib/money';
+import { formatCents, parseCurrencyToCents } from '@/lib/money';
 import type { LeadContext } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import { extractPromises } from './promise/engine';
 import type { PromiseTable } from './promise/table';
@@ -76,11 +76,11 @@ function values(text: string, fromCompany = false): Set<string> {
   if (fromCompany) {
     for (const m of text.matchAll(STANDALONE_PRICE)) {
       const currency = m[1] === '€' ? 'EUR' : 'BRL';
-      const cents = parseReaisToCents(m[2] ?? '', currency);
+      const cents = parseCurrencyToCents(m[2] ?? '', currency);
       if (cents !== null) out.add(`price:${currency}:${m[3] ? cents * 1000 : cents}`);
     }
     for (const m of text.matchAll(DECIMAL_WITHOUT_CURRENCY)) {
-      const cents = parseReaisToCents(m[0], 'BRL');
+      const cents = parseCurrencyToCents(m[0], 'BRL');
       if (cents !== null) for (const currency of ['BRL', 'EUR']) out.add(`price:${currency}:${cents}`);
     }
   }

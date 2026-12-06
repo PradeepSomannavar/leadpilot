@@ -5,7 +5,7 @@ import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { qualifiedOwner } from "@/lib/carteira/dono";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
 
 export const PORTFOLIO_NOTICE_KEY = "carteira.aviso-ao-dono";
 
@@ -119,7 +119,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .maybeSingle();
   const language: Idioma = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
 
-  const created = await criarTarefaInterna(applicationPort(), {
+  const created = await createInternalTask(applicationPort(), {
     organizationId: row.organization_id,
     titulo: translate(NOTICE_TITLE, language),
     venceEmDias: 0,

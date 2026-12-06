@@ -46,7 +46,7 @@ export type {
   ChannelAdapter,
   ChannelCapabilities,
   ChannelProvider,
-  ContatoDoAparelho,
+  DeviceContact,
   MessageProvider,
   OutboundEnvelope,
   OutboundKind,

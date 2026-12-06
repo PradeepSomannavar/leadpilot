@@ -5,17 +5,17 @@ import { logger } from "@/lib/logger";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { truncate } from "@/lib/notifications/push_payload";
 import { sendPushToUser } from "@/lib/notifications/web_push";
-import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
-import { HREF_MINHAS_TAREFAS, PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import { recordTaskActivity } from "@/lib/tarefas/atividade";
+import { MY_TASKS_HREF, TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
 
-export type AtribuicaoDaTarefa = "dono_do_lead" | { usuario_id: string };
+export type TaskAssignment = "dono_do_lead" | { usuario_id: string };
 
-export interface PedidoDeTarefa {
+export interface TaskRequest {
   organizationId: string;
   titulo: string;
   venceEmDias: number;
-  atribuirA: AtribuicaoDaTarefa;
-  prioridade: PrioridadeDaTarefa;
+  atribuirA: TaskAssignment;
+  prioridade: TaskPriority;
   leadId?: string | null;
   contactId?: string | null;
   descricao?: string | null;
@@ -24,26 +24,26 @@ export interface PedidoDeTarefa {
   agora?: Date;
 }
 
-export type ResultadoDaTarefa =
+export type TaskResult =
   | { ok: true; tarefa_id: string; assigned_to: string | null }
   | { ok: false; codigo: "sem_alvo" | "sem_dono" | "titulo_vazio" | "falha"; erro?: string };
 
-export type LeadDoPedido = {
+export type RequestLead = {
   id: string;
   title?: string | null;
   contact_id?: string | null;
   owner_user_id?: string | null;
 };
 
-export type ContatoDoPedido = {
+export type RequestContact = {
   id: string;
   name?: string | null;
   display_name?: string | null;
 };
 
-export function interpolarTitulo(
+export function interpolateTitle(
   titleLocal: string,
-  values: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
+  values: { lead?: RequestLead | null; contact?: RequestContact | null },
 ): string {
   const leadTitle = values.lead?.title?.trim() ?? "";
   const contactNameValue = contactName(values.contact) ?? "";
@@ -53,15 +53,15 @@ export function interpolarTitulo(
     .trim();
 }
 
-export function recusaDeConfiguracao(
-  assignA: AtribuicaoDaTarefa,
+export function configRejection(
+  assignA: TaskAssignment,
   titleLocal2: string,
-  valuesLocal: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
+  valuesLocal: { lead?: RequestLead | null; contact?: RequestContact | null },
 ): "sem_dono" | "titulo_vazio" | null {
   const assigned =
     typeof assignA === "object" ? assignA.usuario_id : (valuesLocal.lead?.owner_user_id ?? null);
   if (!assigned) return "sem_dono";
-  if (!interpolarTitulo(titleLocal2, valuesLocal)) return "titulo_vazio";
+  if (!interpolateTitle(titleLocal2, valuesLocal)) return "titulo_vazio";
   return null;
 }
 
@@ -81,14 +81,14 @@ function messageOfError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export async function criarTarefaInterna(
+export async function createInternalTask(
   db: Db,
-  request: PedidoDeTarefa,
-): Promise<ResultadoDaTarefa> {
+  request: TaskRequest,
+): Promise<TaskResult> {
   const now = request.agora ?? new Date();
 
   const lead = request.leadId
-    ? await readRow<LeadDoPedido>(
+    ? await readRow<RequestLead>(
         db,
         `select id, title, contact_id, owner_user_id
            from crm_leads
@@ -101,7 +101,7 @@ export async function criarTarefaInterna(
 
   const contactId = request.contactId ?? lead?.contact_id ?? null;
   const contact = contactId
-    ? await readRow<ContatoDoPedido>(
+    ? await readRow<RequestContact>(
         db,
         `select id, name, display_name
            from contacts
@@ -116,12 +116,12 @@ export async function criarTarefaInterna(
     return { ok: false, codigo: "sem_alvo" };
   }
 
-  const rejection = recusaDeConfiguracao(request.atribuirA, request.titulo, { lead, contact });
+  const rejection = configRejection(request.atribuirA, request.titulo, { lead, contact });
   if (rejection) return { ok: false, codigo: rejection };
 
   const assignedTo =
     typeof request.atribuirA === "object" ? request.atribuirA.usuario_id : (lead?.owner_user_id ?? null);
-  const titleLocal3 = interpolarTitulo(request.titulo, { lead, contact });
+  const titleLocal3 = interpolateTitle(request.titulo, { lead, contact });
 
   const dueDate = new Date(now.getTime() + request.venceEmDias * 86_400_000).toISOString();
 
@@ -170,7 +170,7 @@ export async function criarTarefaInterna(
     ...(request.requestId ? { requestId: request.requestId } : {}),
   });
 
-  await registraAtividadeDaTarefa(db, {
+  await recordTaskActivity(db, {
     organizationId: request.organizationId,
     tarefa: {
       id: taskId,
@@ -190,7 +190,7 @@ export async function criarTarefaInterna(
         title: "New task",
         body: truncate(titleLocal3),
         tag: `task:${taskId}`,
-        href: HREF_MINHAS_TAREFAS,
+        href: MY_TASKS_HREF,
       });
     } catch (err) {
       logger.warn("task_push_failed", {
@@ -204,10 +204,10 @@ export async function criarTarefaInterna(
   return { ok: true, tarefa_id: taskId, assigned_to: assignedTo };
 }
 
-export function motivoDoResultado(result: ResultadoDaTarefa): string | null {
+export function resultReason(result: TaskResult): string | null {
   return result.ok ? null : result.codigo;
 }
 
-export function prioridadeValida(v: unknown): v is PrioridadeDaTarefa {
-  return typeof v === "string" && (PRIORIDADES_DA_TAREFA as readonly string[]).includes(v);
+export function isValidPriority(v: unknown): v is TaskPriority {
+  return typeof v === "string" && (TASK_PRIORITIES as readonly string[]).includes(v);
 }

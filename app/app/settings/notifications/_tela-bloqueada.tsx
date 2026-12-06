@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { conteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContent } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
 import { EscolhaDaTelaBloqueada } from "./_tela-bloqueada-escolha";
@@ -33,7 +33,7 @@ export async function ConteudoNaTelaBloqueada() {
 
   return (
     <EscolhaDaTelaBloqueada
-      valorInicial={conteudoNaTelaBloqueada(data?.settings)}
+      valorInicial={lockScreenContent(data?.settings)}
       podeEditar={activeOrg.role === "admin" && supportWriteError(user.support) === null}
     />
   );

@@ -2,10 +2,10 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 import { isPublicPath } from "@/lib/auth/public-paths";
-import { validarIdentidade } from "@/lib/supabase/identidade-validada";
+import { validateIdentity } from "@/lib/supabase/identidade-validada";
 import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/sem-css-personalizado";
 import {
   verifyImpersonateCookieEdge,
@@ -67,8 +67,8 @@ export async function proxy(request: NextRequest) {
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       global: {
-        fetch: fetchDoServidor(
-          urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
+        fetch: serverFetch(
+          serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
           env.NEXT_PUBLIC_SUPABASE_URL,
         ),
       },
@@ -96,7 +96,7 @@ export async function proxy(request: NextRequest) {
 
   const {
     data: { user },
-  } = await validarIdentidade(() => supabase.auth.getUser(), request.cookies.getAll());
+  } = await validateIdentity(() => supabase.auth.getUser(), request.cookies.getAll());
 
   if (!user) {
 

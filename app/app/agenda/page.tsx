@@ -15,7 +15,7 @@ import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
 import { todayInTimeZone, seedWeek } from "@/lib/agenda/semana-semente";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -56,7 +56,7 @@ export default async function AgendaPage() {
   const supabase = await createClient();
 
   /** Use the organization's clock, as decided by the product owner (2026-09-20, #1350). */
-  const calendarTimeZone = fusoUtilizavel(activeOrg.timezone);
+  const calendarTimeZone = isUsableTimeZone(activeOrg.timezone);
   const { de: start, ate: end } = seedWeek(new Date(), calendarTimeZone);
   /** Today's date in the organization's time zone, so the client uses the same date. */
   const todayInOrganization = todayInTimeZone(new Date(), calendarTimeZone);

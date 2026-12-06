@@ -12,7 +12,7 @@ import { issueState } from "@/lib/agenda/google/estado";
 import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google/vinculo";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { createClient } from "@/lib/supabase/server";
-import { meetAbertoLigado } from "@/lib/schemas/settings";
+import { isOpenMeetEnabled } from "@/lib/schemas/settings";
 import {
   MEET_OPEN_SPACE_SCOPE,
   buildConsentUrl,
@@ -27,7 +27,7 @@ async function optionalScopesForOrganization(orgId: string): Promise<string[]> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-    return meetAbertoLigado((data as { settings?: unknown } | null)?.settings)
+    return isOpenMeetEnabled((data as { settings?: unknown } | null)?.settings)
       ? [MEET_OPEN_SPACE_SCOPE]
       : [];
   } catch {

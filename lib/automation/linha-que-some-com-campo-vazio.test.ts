@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "@/lib/campanhas/renderizador";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 
 function context(
@@ -102,7 +102,7 @@ describe("(c) each screen keeps its existing policy", () => {
   });
 
   it("Inbox (`literal` policy) KEEPS the line: drafts show the token", () => {
-    const resolved = resolverVariaveis(
+    const resolved = resolveVariables(
       "Apólice: {{#seguro_apolice}}{{seguro_apolice}}{{/seguro_apolice}}",
       { lead: { custom_fields: {} } },
       { fonte: "inbox", quandoVazio: "literal" },

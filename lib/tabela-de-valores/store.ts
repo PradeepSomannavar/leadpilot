@@ -1,17 +1,17 @@
 import type pg from "pg";
 import { z } from "zod";
 
-import { montarPrevia } from "@/lib/tabela-de-valores/importacao";
+import { buildPreview } from "@/lib/tabela-de-valores/importacao";
 import type {
-  ItemDaTabela,
-  LeituraDaTabelaDeValores,
-  LinhaRecusada,
-  MotivoDeRecusa,
-  PreviaDaTabela,
+  TableItem,
+  PriceTableReadResult,
+  RejectedRow,
+  RejectionReason,
+  TablePreview,
 } from "@/lib/tabela-de-valores/tipos";
-import { resumoVazio } from "@/lib/tabela-de-valores/tipos";
+import { emptySummary } from "@/lib/tabela-de-valores/tipos";
 
-export interface TabelaDeValores {
+export interface PriceTable {
   id: string;
   organization_id: string;
   nome: string;
@@ -21,13 +21,13 @@ export interface TabelaDeValores {
   updated_at: string;
 }
 
-export interface ResultadoDaImportacao {
+export interface ImportResult {
   tabela_id: string;
   inseridos: number;
   ja_existe: number;
   repetida: boolean;
-  fora: LinhaRecusada[];
-  resumo: Record<MotivoDeRecusa, number>;
+  fora: RejectedRow[];
+  resumo: Record<RejectionReason, number>;
   total_linhas: number;
 }
 
@@ -47,7 +47,7 @@ function cents(raw: string | number | null): number | null {
   return Number(raw);
 }
 
-function itemOfRow(row: RowOfItem): ItemDaTabela {
+function itemOfRow(row: RowOfItem): TableItem {
   return {
     codigo: row.codigo,
     descricao: row.descricao,
@@ -64,44 +64,44 @@ const COLUMNS_OF_ITEM =
   "codigo, descricao, valor_us_partida_cents, valor_us_limite_cents, " +
   "valor_brl_partida_cents, valor_brl_limite_cents, unidade, observacao";
 
-export async function criarTabelaDeValores(
+export async function createPriceTable(
   pool: pg.Pool,
   org: string,
   fields: { nome: string; descricao?: string | null },
   actorUserId: string | null,
-): Promise<TabelaDeValores> {
-  const { rows } = await pool.query<TabelaDeValores>(
+): Promise<PriceTable> {
+  const { rows } = await pool.query<PriceTable>(
     "insert into tabelas_de_valores(organization_id,nome,descricao,created_by) values($1,$2,$3,$4) returning *",
     [org, fields.nome.trim(), fields.descricao?.trim() || null, actorUserId],
   );
   return rows[0]!;
 }
 
-export async function listarTabelasDeValores(
+export async function listPriceTables(
   pool: pg.Pool,
   org: string,
-): Promise<TabelaDeValores[]> {
-  const { rows } = await pool.query<TabelaDeValores>(
+): Promise<PriceTable[]> {
+  const { rows } = await pool.query<PriceTable>(
     "select * from tabelas_de_valores where organization_id=$1 order by ativa desc, updated_at desc",
     [org],
   );
   return rows;
 }
 
-export async function buscarTabelaDeValores(
+export async function fetchPriceTable(
   pool: pg.Pool,
   org: string,
   tableId: string,
-): Promise<TabelaDeValores | null> {
+): Promise<PriceTable | null> {
   if (!z.string().uuid().safeParse(tableId).success) return null;
-  const { rows } = await pool.query<TabelaDeValores>(
+  const { rows } = await pool.query<PriceTable>(
     "select * from tabelas_de_valores where organization_id=$1 and id=$2",
     [org, tableId],
   );
   return rows[0] ?? null;
 }
 
-export async function codigosDaTabela(
+export async function tableCodes(
   pool: pg.Pool,
   org: string,
   tableIdLocal: string,
@@ -113,21 +113,21 @@ export async function codigosDaTabela(
   return new Set(rows.map((r) => r.codigo));
 }
 
-export async function previaDaPlanilha(
+export async function spreadsheetPreview(
   pool: pg.Pool,
   org: string,
   tableIdLocal2: string | null,
-  read: LeituraDaTabelaDeValores,
+  read: PriceTableReadResult,
   keyOfFile: string,
-): Promise<PreviaDaTabela> {
-  const codes = tableIdLocal2 ? await codigosDaTabela(pool, org, tableIdLocal2) : new Set<string>();
-  return montarPrevia(read, {
+): Promise<TablePreview> {
+  const codes = tableIdLocal2 ? await tableCodes(pool, org, tableIdLocal2) : new Set<string>();
+  return buildPreview(read, {
     chave_do_arquivo: keyOfFile,
     codigos_na_tabela: codes,
   });
 }
 
-export async function arquivoJaImportado(
+export async function hasFileBeenImported(
   pool: pg.Pool,
   org: string,
   tableIdLocal3: string,
@@ -141,18 +141,18 @@ export async function arquivoJaImportado(
   return rows.length > 0;
 }
 
-export async function importarTabelaDeValores(
+export async function importPriceTable(
   pool: pg.Pool,
   org: string,
   tableIdLocal4: string,
   data: {
     chave_do_arquivo: string;
     nome_do_arquivo: string | null;
-    previa: PreviaDaTabela;
+    previa: TablePreview;
     linhas_lidas: number;
   },
   actorUserId: string | null,
-): Promise<ResultadoDaImportacao> {
+): Promise<ImportResult> {
   const { previa: preview } = data;
   const db = await pool.connect();
   try {
@@ -240,12 +240,12 @@ export async function importarTabelaDeValores(
   }
 }
 
-export async function lerItemPorCodigo(
+export async function readItemByCode(
   pool: pg.Pool,
   org: string,
   tableIdLocal5: string,
   code: string,
-): Promise<ItemDaTabela | null> {
+): Promise<TableItem | null> {
   const { rows } = await pool.query<RowOfItem>(
     `select ${COLUMNS_OF_ITEM} from tabela_de_valores_itens ` +
       "where organization_id=$1 and tabela_id=$2 and codigo=$3",
@@ -254,12 +254,12 @@ export async function lerItemPorCodigo(
   return rows[0] ? itemOfRow(rows[0]) : null;
 }
 
-export async function listarItensDaTabela(
+export async function listTableItems(
   pool: pg.Pool,
   org: string,
   tableIdLocal6: string,
   options: { limite?: number; busca?: string | null } = {},
-): Promise<ItemDaTabela[]> {
+): Promise<TableItem[]> {
   const limit = Math.min(Math.max(options.limite ?? 200, 1), 2_000);
   const search = options.busca?.trim() || null;
   const defaultLocal = search ? `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
@@ -273,4 +273,4 @@ export async function listarItensDaTabela(
   return rows.map(itemOfRow);
 }
 
-export { resumoVazio };
+export { emptySummary };

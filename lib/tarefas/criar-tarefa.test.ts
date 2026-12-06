@@ -4,8 +4,8 @@ import type { Db } from "@/lib/db";
 
 import { sendPushToUser } from "@/lib/notifications/web_push";
 
-import { criarTarefaInterna, interpolarTitulo } from "./criar-tarefa";
-import { HREF_MINHAS_TAREFAS } from "./tipos";
+import { createInternalTask, interpolateTitle } from "./criar-tarefa";
+import { MY_TASKS_HREF } from "./tipos";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
 describe("Interpolate title", () => {
   it("⭐ Replaces both proposal placeholders", () => {
     expect(
-      interpolarTitulo("Call {{contact.name}} about {{lead.title}}", {
+      interpolateTitle("Call {{contact.name}} about {{lead.title}}", {
         lead: { id: "l1", title: "Renovação do contrato" },
         contact: { id: "c1", name: "Ana Souza" },
       }),
@@ -24,29 +24,29 @@ describe("Interpolate title", () => {
 
   it("Prefers registration name and falls back to display_name pushName", () => {
     expect(
-      interpolarTitulo("Ligar para {{contact.name}}", {
+      interpolateTitle("Ligar para {{contact.name}}", {
         contact: { id: "c1", name: "Ana Souza", display_name: "Ana (Jurídico)" },
       }),
     ).toBe("Ligar para Ana Souza");
     expect(
-      interpolarTitulo("Ligar para {{contact.name}}", {
+      interpolateTitle("Ligar para {{contact.name}}", {
         contact: { id: "c1", name: "", display_name: "Ana (Jurídico)" },
       }),
     ).toBe("Ligar para Ana (Jurídico)");
     expect(
-      interpolarTitulo("Ligar para {{contact.name}}", { contact: { id: "c1", name: "Ana" } }),
+      interpolateTitle("Ligar para {{contact.name}}", { contact: { id: "c1", name: "Ana" } }),
     ).toBe("Ligar para Ana");
   });
 
   it("Placeholders without data remain VISIBLE instead of blanking the title", () => {
-    expect(interpolarTitulo("Ligar para {{contact.name}}", { contact: { id: "c1" } })).toBe(
+    expect(interpolateTitle("Ligar para {{contact.name}}", { contact: { id: "c1" } })).toBe(
       "Ligar para",
     );
-    expect(interpolarTitulo("{{lead.title}}", { lead: { id: "l1", title: " " } })).toBe("");
+    expect(interpolateTitle("{{lead.title}}", { lead: { id: "l1", title: " " } })).toBe("");
   });
 
   it("Text without placeholders passes through unchanged", () => {
-    expect(interpolarTitulo("Revisar proposta", {})).toBe("Revisar proposta");
+    expect(interpolateTitle("Revisar proposta", {})).toBe("Revisar proposta");
   });
 });
 
@@ -112,7 +112,7 @@ describe("Automatic tasks enter the lead timeline", () => {
   it("⭐ Writes crm_lead_activities with system actor like screen-created tasks", async () => {
     const db = dbWith();
 
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Ligar para {{contact.name}}",
       venceEmDias: 1,
@@ -154,7 +154,7 @@ describe("Automatic tasks enter the lead timeline", () => {
   it("A standalone task without a deal writes nothing because lead_id is not null", async () => {
     const db = dbWith();
 
-    const resultLocal = await criarTarefaInterna(db, {
+    const resultLocal = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Revisar os textos do agente",
       venceEmDias: 2,
@@ -171,13 +171,13 @@ describe("Automatic tasks enter the lead timeline", () => {
 
 describe("Task-created push", () => {
   it("Push URL selects the task page's My view", () => {
-    const url = new URL(HREF_MINHAS_TAREFAS, "http://x");
+    const url = new URL(MY_TASKS_HREF, "http://x");
     expect(url.pathname).toBe("/app/tasks");
     expect(url.searchParams.get("assigned_to")).toBe("me");
   });
 
   it("Opens the owner's tasks rather than the organization list", async () => {
-    await criarTarefaInterna(dbWith(), {
+    await createInternalTask(dbWith(), {
       organizationId: ORG,
       titulo: "Call back",
       venceEmDias: 1,
@@ -189,7 +189,7 @@ describe("Task-created push", () => {
     expect(vi.mocked(sendPushToUser)).toHaveBeenCalledWith(
       ORG,
       OWNER,
-      expect.objectContaining({ href: HREF_MINHAS_TAREFAS }),
+      expect.objectContaining({ href: MY_TASKS_HREF }),
     );
   });
 });

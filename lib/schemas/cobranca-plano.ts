@@ -26,7 +26,7 @@ const fields = {
   oferecido_ao_cliente: z.boolean(),
 };
 
-export const novoPlanoSchema = z.strictObject({
+export const newPlanSchema = z.strictObject({
   nome: fields.nome,
   preco_cents: fields.preco_cents,
   moeda: z.enum(CURRENCIES).optional(),
@@ -37,10 +37,10 @@ export const novoPlanoSchema = z.strictObject({
   oferecido_ao_cliente: fields.oferecido_ao_cliente.optional(),
 });
 
-export const edicaoDoPlanoSchema = z
+export const editPlanSchema = z
   .strictObject({ ...fields, ...LIMITS, arquivado: z.boolean() })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 
-export const COLUNAS_DO_PLANO =
+export const PLAN_COLUMNS =
   "id, nome, preco_cents, moeda, intervalo, trial_dias, max_assentos, max_canais, teto_ia_usd_cents, padrao_no_cadastro, oferecido_ao_cliente, arquivado_em, created_at, updated_at";

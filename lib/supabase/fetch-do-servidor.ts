@@ -3,7 +3,7 @@ function withoutBarFinal(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
-export function fetchDoServidor(urlInternal: string, urlPublishes: string): typeof globalThis.fetch {
+export function serverFetch(urlInternal: string, urlPublishes: string): typeof globalThis.fetch {
   const internal = withoutBarFinal(urlInternal);
   const publishes = withoutBarFinal(urlPublishes);
 

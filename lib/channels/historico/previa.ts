@@ -7,7 +7,7 @@ import {
   type ImportScope,
 } from "@/lib/channels/historico/fichas-do-crm";
 import { getWahaClient } from "@/lib/waha/client";
-import { ehReacao, parseChatId, resolveMessageType, type WahaPayload } from "@/lib/waha/ingest";
+import { isReaction, parseChatId, resolveMessageType, type WahaPayload } from "@/lib/waha/ingest";
 
 export interface HistoryPreview {
   conversas: number;
@@ -104,7 +104,7 @@ export async function calculatePreview(
       }
       if (page.lidas === 0) return true;
       for (const p of page.mensagens) {
-        if (!p.id || ehReacao(p)) continue;
+        if (!p.id || isReaction(p)) continue;
         r.mensagens += 1;
         const typeLocal = resolveMessageType(p);
         if (typeLocal === "audio") r.audios += 1;

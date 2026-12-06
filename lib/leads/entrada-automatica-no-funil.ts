@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { entradaAutomaticaNoFunilDeclarada } from "@/lib/schemas/settings";
+import { declaredAutomaticPipelineEntry } from "@/lib/schemas/settings";
 
 import { ensureConversationLead, type NoLeadReason } from "./nascimento-do-lead";
 
@@ -47,7 +47,7 @@ export async function openDealForNewConversation(
     return { criado: false, motivo: "erro", detalhe: errorOfOrg.message.slice(0, 120) };
   }
 
-  const declared = entradaAutomaticaNoFunilDeclarada(
+  const declared = declaredAutomaticPipelineEntry(
     (org as { settings?: unknown } | null)?.settings,
   );
   if (!declared.ativa) return { criado: false, motivo: "nao_configurado" };

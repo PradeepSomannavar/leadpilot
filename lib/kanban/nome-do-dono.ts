@@ -5,7 +5,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Lead } from "@/lib/types/leads";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 
 export function readableName(raw: string | null | undefined): string | null {
@@ -63,7 +63,7 @@ export async function withOwnerUserNames(organizationId: string, leads: Lead[]):
   try {
     const admin = createAdminClient();
     const [names, inTeam] = await Promise.all([
-      nomesDosAtendentesCom(admin, organizationId, owners),
+      agentNamesWith(admin, organizationId, owners),
       teamMember(admin, organizationId, owners),
     ]);
     return leads.map((lead) => {

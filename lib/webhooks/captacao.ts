@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 
-export type DesfechoDaCaptacao = "criado" | "duplicado" | "recusado" | "atualizado";
+export type LeadCaptureOutcome = "criado" | "duplicado" | "recusado" | "atualizado";
 
-export type MotivoDaRecusa =
+export type RejectionReason =
   | "sem_campo_mapeavel"
   | "assinatura_invalida"
   | "assinatura_indecifravel"
@@ -17,7 +17,7 @@ export type MotivoDaRecusa =
   | "lead_ads_busca_falhou"
   | "lead_ads_fonte_pausada";
 
-export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
+export const REJECTION_REASON_LABEL: Record<RejectionReason, string> = {
   sem_campo_mapeavel:
     "The submission didn't include a recognizable name, phone, or email — check the field names in your form.",
   assinatura_invalida:
@@ -40,21 +40,21 @@ export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
     "Meta reported a lead from this source's page, but the source is paused. Reactivate it so the next ones come in.",
 };
 
-export function motivoDaRecusaDaCriacao(errorLocal: unknown): MotivoDaRecusa {
+export function creationRejectionReason(errorLocal: unknown): RejectionReason {
   const codeLocal = errorLocal instanceof ApiError ? errorLocal.code : "";
   if (codeLocal === "required_fields_missing") return "recusa_da_regra";
   if (codeLocal === "not_found" || codeLocal === "stage_pipeline_mismatch") return "erro_ao_criar_lead";
   return "erro_inesperado";
 }
 
-export interface CaptacaoParaRegistrar {
+export interface LeadCaptureToRecord {
   organizationId: string;
   webhookSourceId: string | null;
   sourceName: string;
   leadId?: string | null;
   contactId?: string | null;
-  outcome: DesfechoDaCaptacao;
-  rejectReason?: MotivoDaRecusa | null;
+  outcome: LeadCaptureOutcome;
+  rejectReason?: RejectionReason | null;
   capturedName?: string | null;
   capturedPhone?: string | null;
   capturedEmail?: string | null;
@@ -69,7 +69,7 @@ export interface CaptacaoParaRegistrar {
 const MAX_SIZE_OF_VALUE = 2000;
 const MAX_FIELDS = 60;
 
-export function limitarCampos(entry: Record<string, unknown>): Record<string, unknown> {
+export function limitFields(entry: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};
   let n = 0;
   for (const [key, value] of Object.entries(entry)) {
@@ -100,7 +100,7 @@ function limitValue(valueLocal: unknown): unknown {
     : valueLocal;
 }
 
-export function origemDaPagina(headers: Headers): string | null {
+export function pageOrigin(headers: Headers): string | null {
   const origin = headers.get("origin");
   if (origin && origin !== "null") return origin.slice(0, 500);
   const referer = headers.get("referer");
@@ -109,9 +109,9 @@ export function origemDaPagina(headers: Headers): string | null {
   return withoutQuery.slice(0, 500);
 }
 
-export async function registrarCaptacao(
+export async function recordLeadCapture(
   admin: SupabaseClient,
-  capture: CaptacaoParaRegistrar,
+  capture: LeadCaptureToRecord,
 ): Promise<void> {
   const row = {
     organization_id: capture.organizationId,
@@ -124,7 +124,7 @@ export async function registrarCaptacao(
     captured_name: capture.capturedName ?? null,
     captured_phone: capture.capturedPhone ?? null,
     captured_email: capture.capturedEmail ?? null,
-    fields: limitarCampos(capture.fields ?? {}),
+    fields: limitFields(capture.fields ?? {}),
     utm: capture.utm ?? {},
     remote_ip: capture.remoteIp ?? null,
     user_agent: capture.userAgent?.slice(0, 500) ?? null,

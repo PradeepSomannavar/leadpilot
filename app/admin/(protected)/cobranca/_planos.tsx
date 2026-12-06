@@ -14,7 +14,7 @@ import { signupRequiresPlanSelection } from "@/lib/cobranca/cadastro";
 import { CURRENCIES, type Interval, type Currency } from "@/lib/cobranca/vocabulario";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
-import { novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { newPlanSchema } from "@/lib/schemas/cobranca-plano";
 
 /** A `cobranca_planos` plan as received by the screen (COLUNAS_DO_PLANO). */
 export interface PlanoDaTela {
@@ -100,7 +100,7 @@ export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDa
   async function savePlan(e: FormEvent) {
     e.preventDefault();
     const body = buildPlanBody(fields);
-    if (!novoPlanoSchema.safeParse(body).success) {
+    if (!newPlanSchema.safeParse(body).success) {
       toast.error(t(FIELDS_WARNING));
       return;
     }

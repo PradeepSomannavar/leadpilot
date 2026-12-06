@@ -3,7 +3,7 @@ import {
   msUntilWindowOpens,
   type CustomerServiceWindow,
 } from "@/lib/agent-engine/agent/janela-de-atendimento";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 
 export interface WaitSchedule {
@@ -24,7 +24,7 @@ export function waitWindow(
   return readCustomerServiceWindow({
     filters: {
       business_hours: {
-        timezone: fusoUtilizavel(timeZone),
+        timezone: isUsableTimeZone(timeZone),
         start: time.start,
         end: time.end,
         weekdays: time.weekdays,

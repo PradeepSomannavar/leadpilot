@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 import { visibleArt15Subparagraphs, controllerArt15 } from "@/lib/legal/art15";
-import { moedaServidaOu } from "@/lib/money";
+import { supportedCurrencyOr } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { Art15Form } from "./_art15";
 import { CatalogoDaEmpresaForm } from "./_catalogo";
@@ -89,7 +89,7 @@ export default async function TenantSettingsPage() {
             // `en-US` saiu da lista (nunca teve tradução). Uma linha antiga
             // com ele cai no padrão em vez de quebrar a tela.
             locale: normalizeLanguage(row.locale),
-            currency: moedaServidaOu(row.currency),
+            currency: supportedCurrencyOr(row.currency),
             media_retention_days: row.media_retention_days,
             media_retention_enforced: row.media_retention_enforced,
             dpo_email: row.dpo_email,

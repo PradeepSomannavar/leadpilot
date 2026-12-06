@@ -10,7 +10,7 @@ import {
 } from "@/lib/agenda/consulta";
 import { locationLabel } from "@/lib/agenda/locais";
 import { localDayISO } from "@/lib/agenda/fuso";
-import { rotuloLocal } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/tempo/agora";
 import {
   alterarAgendamentoHandler,
   cancelarAgendamentoHandler,
@@ -20,7 +20,7 @@ import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { dealContact } from "@/lib/operacao/modelos-de-mensagem";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 /** Teto do horizonte pedido — espelha o da rota, e o excesso é erro de chamada. */
 const DEFAULT_DAYS = 14;
@@ -40,7 +40,7 @@ function spreadByDay(
 ): { inicio: Date; fim: Date }[] {
   const byDay = new Map<string, { inicio: Date; fim: Date }[]>();
   for (const s of slots) {
-    const day = rotuloLocal(s.inicio, timezone).slice(0, 20);
+    const day = localLabel(s.inicio, timezone).slice(0, 20);
     const list = byDay.get(day);
     if (list) list.push(s);
     else byDay.set(day, [s]);
@@ -178,7 +178,7 @@ function payloadOfHours(
       fim: s.fim.toISOString(),
       // `quando` é para FALAR com a pessoa. Um só, e do início: o fim não
       // responde pergunta nenhuma (a duração é do tipo) e dobraria o custo.
-      quando: rotuloLocal(s.inicio, query.fusoDaRegra),
+      quando: localLabel(s.inicio, query.fusoDaRegra),
     })),
     // Sem estes dois, uma lista cortada é indistinguível de uma agenda que
     // acabou — o mesmo modo de falha que `publicou_horarios` existe para …
@@ -384,7 +384,7 @@ export const crmListAppointments: McpToolDefinition<typeof listShape> = {
     }
 
     // O NOME DO RESPONSÁVEL segue a mesma regra de exposição de #1528:
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       r.agendamentos.map((a) => a.donoId),
@@ -397,8 +397,8 @@ export const crmListAppointments: McpToolDefinition<typeof listShape> = {
         inicio: a.iniciaEm,
         fim: a.terminaEm,
         fuso: a.fuso,
-        quando: rotuloLocal(new Date(a.iniciaEm), a.fuso),
-        fim_quando: rotuloLocal(new Date(a.terminaEm), a.fuso),
+        quando: localLabel(new Date(a.iniciaEm), a.fuso),
+        fim_quando: localLabel(new Date(a.terminaEm), a.fuso),
         situacao: a.situacao,
         meet_state: a.meetingState,
         meeting_url: a.meetingState === "ready" ? a.meetingUrl : null,
@@ -494,9 +494,9 @@ function appointmentWithTimeLocal(r: Record<string, unknown>): Record<string, un
   if (typeof r.starts_at !== "string" || typeof r.time_zone !== "string") return r;
   return {
     ...r,
-    quando: rotuloLocal(new Date(r.starts_at), r.time_zone),
+    quando: localLabel(new Date(r.starts_at), r.time_zone),
     ...(typeof r.ends_at === "string"
-      ? { fim_quando: rotuloLocal(new Date(r.ends_at), r.time_zone) }
+      ? { fim_quando: localLabel(new Date(r.ends_at), r.time_zone) }
       : {}),
   };
 }
@@ -713,7 +713,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof queryAndBookSha
     // A comparação é entre o RÓTULO que a consulta publica e a hora que o cliente
     // falou — a mesma régua, o mesmo fuso.
     const found = slotsOfDay.find(
-      (s) => timeLocalOfLabel(rotuloLocal(s.inicio, query.fusoDaRegra)) === request,
+      (s) => timeLocalOfLabel(localLabel(s.inicio, query.fusoDaRegra)) === request,
     );
 
     if (found === undefined) {
@@ -780,7 +780,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof queryAndBookSha
       // O horário que ESTA chamada usou, explícito: o modelo não precisa deduzir
       // de dentro de `compromisso` o que ele mesmo pediu.
       inicio: found.inicio.toISOString(),
-      quando: rotuloLocal(found.inicio, query.fusoDaRegra),
+      quando: localLabel(found.inicio, query.fusoDaRegra),
       agenda_externa_nunca_lida: query.agendaExternaNuncaLida,
       // ⚠️ A ressalva vai JUNTO da confirmação, e concatenada — não por cima.
       ...(query.agendaExternaNuncaLida

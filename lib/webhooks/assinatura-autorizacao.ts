@@ -1,6 +1,6 @@
-export type OpcaoQueExigeAssinatura = "ai" | "update_lead" | "reuse_lead";
+export type OptionRequiringSignature = "ai" | "update_lead" | "reuse_lead";
 
-export function opcaoSemAssinatura(
+export function optionWithoutSignature(
   current: {
     authorize_ai_on_capture: boolean;
     update_existing_lead_on_capture?: boolean | null;
@@ -13,7 +13,7 @@ export function opcaoSemAssinatura(
     reuse_open_lead_on_capture?: boolean;
     secret?: string | null;
   },
-): OpcaoQueExigeAssinatura | null {
+): OptionRequiringSignature | null {
   const subscription =
     patch.secret === undefined ? Boolean(current.secret_encrypted) : Boolean(patch.secret);
   if (subscription) return null;
@@ -31,7 +31,7 @@ export function opcaoSemAssinatura(
   return null;
 }
 
-export function assinaturaObrigatoriaAusente(
+export function isRequiredSignatureMissing(
   currentLocal: {
     authorize_ai_on_capture: boolean;
     update_existing_lead_on_capture?: boolean | null;
@@ -45,5 +45,5 @@ export function assinaturaObrigatoriaAusente(
     secret?: string | null;
   },
 ): boolean {
-  return opcaoSemAssinatura(currentLocal, patch) !== null;
+  return optionWithoutSignature(currentLocal, patch) !== null;
 }

@@ -9,7 +9,7 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE } from "@/lib/schemas/settings";
+import { AUTOMATIC_PIPELINE_ENTRY_KEY } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ ativa: z.boolean() });
@@ -61,7 +61,7 @@ export async function definirEntradaAutomaticaNoFunil(
   >;
   const next = {
     ...settings,
-    [ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE]: { ativa: parsed.data.ativa },
+    [AUTOMATIC_PIPELINE_ENTRY_KEY]: { ativa: parsed.data.ativa },
   };
 
   const { error } = await admin

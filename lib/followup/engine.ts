@@ -52,7 +52,7 @@ import { interpolarDestino, persistFollowupResponseSupabase } from "./persistir-
 import { singlePipelineForStages, referencedStageIds } from "./etapas-citadas";
 import { preSendDeviation } from "./condicao-antes-do-envio";
 import { leadLabels } from "./etiquetas-do-lead";
-import { criarTarefaInterna as criarTarefaNoCrm } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask as criarTarefaNoCrm } from "@/lib/tarefas/criar-tarefa";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";

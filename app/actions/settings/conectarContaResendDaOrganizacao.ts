@@ -12,8 +12,8 @@ import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { verifyDomainInResend } from "@/lib/email/resend-da-organizacao";
 import {
-  contaResendDaOrganizacaoSchema,
-  type ContaResendDaOrganizacaoInput,
+  organizationResendAccountSchema,
+  type OrganizationResendAccountInput,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -75,9 +75,9 @@ async function authorize(): Promise<Authorized> {
 
 /** Connects the organization's Resend ACCOUNT (#3287, bring-your-own-account slice). */
 export async function conectarContaResendDaOrganizacao(
-  input: ContaResendDaOrganizacaoInput,
+  input: OrganizationResendAccountInput,
 ): Promise<ConectarContaResendResult> {
-  const parsed = contaResendDaOrganizacaoSchema.safeParse(input);
+  const parsed = organizationResendAccountSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }

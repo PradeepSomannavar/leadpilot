@@ -16,7 +16,7 @@ export const conversationStatusSchema = z.enum([
   "archived",
 ]);
 
-export const conversationStatusFiltroSchema = z.enum([
+export const conversationStatusFilterSchema = z.enum([
   "open",
   "pending",
   "resolved",
@@ -96,7 +96,7 @@ export const sendMessageSchema = fieldsOfSending.refine(contentRequired, {
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 
-export const sendMessagePorTelefoneSchema = fieldsOfSending
+export const sendMessageByPhoneSchema = fieldsOfSending
   .extend({
     conversation_id: z.string().uuid().optional(),
     phone_number: z.string().min(8).max(32).optional(),
@@ -111,7 +111,7 @@ export const sendMessagePorTelefoneSchema = fieldsOfSending
     path: ["phone_number"],
   });
 
-export type SendMessagePorTelefoneInput = z.infer<typeof sendMessagePorTelefoneSchema>;
+export type SendMessageByPhoneInput = z.infer<typeof sendMessageByPhoneSchema>;
 
 export const claimConversationSchema = z.object({
   expected_assignee: z.string().uuid().nullable().optional(),
@@ -203,7 +203,7 @@ export const CONVERSATION_QUEUE_STATUSES = ["open", "pending"] as const;
 
 export const listConversationsQuerySchema = z.object({
   status: z
-    .union([conversationStatusFiltroSchema, z.string()])
+    .union([conversationStatusFilterSchema, z.string()])
     .optional()
     .transform((v, ctx) => {
       if (v === undefined) return undefined;
@@ -211,9 +211,9 @@ export const listConversationsQuerySchema = z.object({
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      const validItems: Array<z.infer<typeof conversationStatusFiltroSchema>> = [];
+      const validItems: Array<z.infer<typeof conversationStatusFilterSchema>> = [];
       for (const item of items) {
-        const r = conversationStatusFiltroSchema.safeParse(item);
+        const r = conversationStatusFilterSchema.safeParse(item);
         if (!r.success) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

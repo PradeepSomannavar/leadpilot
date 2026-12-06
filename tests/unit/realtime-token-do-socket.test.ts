@@ -56,7 +56,7 @@ describe("a callback do token", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key-de-teste");
     const browser = await import("@/lib/supabase/browser");
     createClient = browser.createClient;
-    reset_Token_Do_Realtime = browser.__resetTokenDoRealtime;
+    reset_Token_Do_Realtime = browser.__resetRealtimeToken;
     reset_Token_Do_Realtime();
   });
 

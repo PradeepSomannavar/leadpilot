@@ -1,10 +1,10 @@
 
 import { partsInTimeZone } from "@/lib/agenda/fuso";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 import { IDIOMA_PADRAO } from "./idiomas";
 import { LANGUAGE_REGISTRY } from "./registro";
-import { MODIFICADOR_DE_DATA } from "@/lib/texto/modificador-da-variavel";
+import { DATE_MODIFIER } from "@/lib/texto/modificador-da-variavel";
 
 
 export interface DateOptions {
@@ -128,7 +128,7 @@ function partsFromDataIso(valueLocal: string, timeZoneLocal: string): { ano: num
 
   const instant = new Date(text.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
   if (Number.isNaN(instant.getTime())) return { ano: yearLocal5, mes: monthLocal5, dia: dayLocal4 };
-  const inTimeZone = partsInTimeZone(instant, fusoUtilizavel(timeZoneLocal));
+  const inTimeZone = partsInTimeZone(instant, isUsableTimeZone(timeZoneLocal));
   return { ano: inTimeZone.ano, mes: inTimeZone.mes, dia: inTimeZone.dia };
 }
 
@@ -138,7 +138,7 @@ export function formatValueWithDateModifier(
   modifier: string,
   options: DateOptions,
 ): string {
-  if (!modifier.toLowerCase().startsWith(MODIFICADOR_DE_DATA)) return valueLocal2;
+  if (!modifier.toLowerCase().startsWith(DATE_MODIFIER)) return valueLocal2;
 
   const twoPoints = modifier.indexOf(":");
   const formatLocal =

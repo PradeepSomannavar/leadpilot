@@ -11,7 +11,7 @@ import {
   type DestinationDeal,
 } from "@/lib/automation/destino-do-atribuir";
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 
 type RotationOutcome =
@@ -24,7 +24,7 @@ type ContextDeal = { id: string; contact_id?: string | null };
 
 async function nameOfPerson(ctx: ActionCtx, userId: string): Promise<string> {
   const { data } = await ctx.admin.auth.admin.getUserById(userId);
-  return rotuloDoMembro({
+  return memberLabel({
     full_name: data?.user?.user_metadata?.full_name as string | undefined,
     user_id: userId,
   });

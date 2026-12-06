@@ -28,9 +28,9 @@ import {
   type LeadFilters,
 } from "@/lib/kanban/filters";
 import { UNCATEGORIZED, reasonCategory, pipelineCategories } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import { cn } from "@/lib/utils";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface FilterBarProps {
   filters: LeadFilters;
@@ -86,7 +86,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
         .map((m) => ({
           key: `u:${m.user_id}`,
           owner: m.user_id,
-          name: rotuloDoMembro(m, t),
+          name: memberLabel(m, t),
           kind: "user" as OwnerKind,
           version: null,
         })),
@@ -153,7 +153,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   }, [reasonsLostItems, settings]);
   const showsLoss = (filters.status ?? "all") === "lost" && reasonsLostItems.length > 0;
   const labelOfReason = (reasonLocal: string) => {
-    const labelLocal = rotuloDoMotivoDePerda(reasonLocal);
+    const labelLocal = lossReasonLabel(reasonLocal);
     return labelLocal === reasonLocal ? reasonLocal : t(labelLocal);
   };
   const reasonLabel = filters.lostReason ? labelOfReason(filters.lostReason) : t("All");

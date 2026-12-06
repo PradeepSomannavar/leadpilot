@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import {
   profileSchema,
-  SEM_PREFERENCIA_DE_IDIOMA,
+  NO_LANGUAGE_PREFERENCE,
   type ProfileInput,
 } from "@/lib/schemas/settings";
 import { invalidateUser } from "@/lib/auth/cache-curto";
@@ -39,7 +39,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
       full_name: parsed.data.full_name ?? null,
       // `null` makes the lookup fall back to the organization: the language resolver
       // reads the preference first and only falls back to the company if it is absent.
-      locale: parsed.data.locale === SEM_PREFERENCIA_DE_IDIOMA ? null : parsed.data.locale,
+      locale: parsed.data.locale === NO_LANGUAGE_PREFERENCE ? null : parsed.data.locale,
       timezone: parsed.data.timezone,
       avatar_url: parsed.data.avatar_url ?? null,
     },

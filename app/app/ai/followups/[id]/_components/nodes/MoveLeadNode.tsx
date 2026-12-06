@@ -5,7 +5,7 @@ import type { NodeProps } from "@xyflow/react";
 import type { FlowNode } from "@/lib/followup/graph-schema";
 import type { RFNode } from "@/lib/followup/graph-mappers";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
@@ -21,7 +21,7 @@ export function MoveLeadNode({ id, data, selected }: NodeProps<RFNode>) {
   const subtitle =
     stage?.isPerda === true
       ? motivo
-        ? `${base} · ${t(rotuloDoMotivoDePerda(motivo))}`
+        ? `${base} · ${t(lossReasonLabel(motivo))}`
         : `${base} · ${t("missing the loss reason")}`
       : base;
   return (

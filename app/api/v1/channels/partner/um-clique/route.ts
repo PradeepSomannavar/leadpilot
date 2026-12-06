@@ -23,8 +23,8 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { partnerEndpoint } from "@/lib/channels/connect";
 import {
-  basePublicaConfiguradaDaInstalacao,
-  enderecoDaPropriaMaquina,
+  configuredInstallationPublicBase,
+  localMachineAddress,
 } from "@/lib/webhooks/url-publica";
 
 export const dynamic = "force-dynamic";
@@ -79,8 +79,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // The SINGLE webhook delivers events for all organizations: its address
   // comes only from the installation's configuration, never from whoever made the request.
-  const publicBase = basePublicaConfiguradaDaInstalacao({
-    aceitarMaquinaLocal: enderecoDaPropriaMaquina(partnerEndpoint()),
+  const publicBase = configuredInstallationPublicBase({
+    aceitarMaquinaLocal: localMachineAddress(partnerEndpoint()),
   });
   if (!publicBase) {
     return fail(

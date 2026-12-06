@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { calendarProtectionSupabase, calendarProtection } from "@/lib/agenda/protecao-followup";
-import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
+import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
@@ -147,10 +147,10 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
 
 
       const batches = new Set(queries.map((c) => c.ids.join(",")));
-      expect(batches.size).toBe(Math.ceil(volume / IDS_POR_LOTE));
+      expect(batches.size).toBe(Math.ceil(volume / IDS_PER_BATCH));
       expect(queries.length).toBeLessThanOrEqual(2 * batches.size);
       for (const query of queries) {
-        expect(query.ids.length).toBeLessThanOrEqual(IDS_POR_LOTE);
+        expect(query.ids.length).toBeLessThanOrEqual(IDS_PER_BATCH);
       }
 
       const seen = [...new Set(queries.flatMap((c) => c.ids))];
@@ -163,7 +163,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
   );
 
   it("the URL of each lot fits into the ceiling with ease (measured model: 249 B fixed + 39 B per uuid)", () => {
-    const bytes = 249 + 39 * IDS_POR_LOTE;
+    const bytes = 249 + 39 * IDS_PER_BATCH;
     expect(bytes).toBeLessThan(8_192);
     expect(bytes).toBeLessThan(16_384);
   });

@@ -1,5 +1,5 @@
 
-import { rotuloLocal } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/tempo/agora";
 
 import { engineLine, type Idioma } from "../idioma-do-turno";
 
@@ -58,7 +58,7 @@ function time(iso: string, timeZone: string): string {
   const d = new Date(iso);
 
 
-  return Number.isNaN(d.getTime()) ? iso : rotuloLocal(d, timeZone);
+  return Number.isNaN(d.getTime()) ? iso : localLabel(d, timeZone);
 }
 
 function utterances(list: ConversationUtterance[], timeZoneLocal: string): string[] {

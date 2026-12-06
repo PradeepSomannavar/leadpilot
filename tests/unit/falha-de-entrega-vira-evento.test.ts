@@ -6,7 +6,7 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
 import { embedPhone } from "@/lib/messaging/falha-de-entrega";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
@@ -97,7 +97,7 @@ describe("delivery failure issues message.failed", () => {
   });
 
   it("the trigger exists and points to the entity the engine expects", () => {
-    expect(ENTIDADE_ESPERADA_POR_GATILHO["message.failed"]).toBe("message");
+    expect(EXPECTED_ENTITY_BY_TRIGGER["message.failed"]).toBe("message");
   });
 
   it("the Meta webhook only issues on the FIRST refusal — redelivery does not become a second warning", () => {

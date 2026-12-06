@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
 import { readableMonth } from "@/lib/metas/periodo";
-import { MOEDA_PADRAO, formatValorDoNegocio } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatDealValue } from "@/lib/money";
 import Link from "next/link";
 
 export interface MetaDaEmpresa {
@@ -161,7 +161,7 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                   <span>
                     <span className="text-muted-foreground">{t("One-time sold")}: </span>
                     <span className="tabular-nums" data-valores="unico">
-                      {formatValorDoNegocio(balde.unico_centavos, balde.moeda ?? MOEDA_PADRAO)}
+                      {formatDealValue(balde.unico_centavos, balde.moeda ?? DEFAULT_CURRENCY)}
                     </span>
                   </span>
                   <span>
@@ -169,9 +169,9 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                       {t("New recurring (monthly)")}:{" "}
                     </span>
                     <span className="tabular-nums" data-valores="recorrente-mensal">
-                      {formatValorDoNegocio(
+                      {formatDealValue(
                         balde.recorrente_mensal_centavos,
-                        balde.moeda ?? MOEDA_PADRAO,
+                        balde.moeda ?? DEFAULT_CURRENCY,
                       )}
                     </span>
                     <span className="text-muted-foreground">{t("/month")}</span>

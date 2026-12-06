@@ -10,7 +10,7 @@ import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { estiloDaReserva, useOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
+import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/rodape-ocupado";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;
@@ -35,7 +35,7 @@ export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, chi
   // is open", not "the person is on the Team page".
   useSinalDePresenca(canProvideService);
   // The space the fixed footer components say they currently occupy (issue #1305).
-  const footerOccupancy = useOcupacaoDoRodape();
+  const footerOccupancy = useFooterOccupancy();
   return (
     /*
      * `min-h-dvh`, not `min-h-screen`: `100vh` on mobile is the viewport with the
@@ -89,7 +89,7 @@ export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, chi
         */}
         <main
           className="flex-1 overflow-auto p-4 pb-area-segura sm:p-6"
-          style={estiloDaReserva(footerOccupancy)}
+          style={reservedSpaceStyle(footerOccupancy)}
           data-rodape-ocupado={footerOccupancy}
         >
           {children}

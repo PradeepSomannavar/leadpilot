@@ -11,7 +11,7 @@ import { TeamMembersClient } from "./_components/TeamMembersClient";
 import { TeamInvitesClient } from "./_components/TeamInvitesClient";
 import { AttendantsClient } from "./_components/AttendantsClient";
 import { SectorsClient } from "./_components/SectorsClient";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -106,7 +106,7 @@ export default async function TeamPage({
           {isManager ? (
             <AttendantsClient
               canManage={isManager}
-              organizationTimezone={fusoUtilizavel(activeOrg?.timezone)}
+              organizationTimezone={isUsableTimeZone(activeOrg?.timezone)}
               setoresLigado={setoresLigado}
             />
           ) : (

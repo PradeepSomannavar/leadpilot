@@ -9,7 +9,7 @@ import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { readEnvironment } from "@/lib/instalacao/ambiente";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 import { AgentForm } from "../[id]/_components/AgentForm";
@@ -65,7 +65,7 @@ export default async function NewAgentPage() {
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}
         skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
       />
     </div>
   );

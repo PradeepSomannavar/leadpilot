@@ -13,7 +13,7 @@ import {
   type Granularity,
 } from "@/lib/metrics/serie-temporal";
 import { createClient } from "@/lib/supabase/server";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("timezone")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const timezone = fusoUtilizavel((organization as { timezone?: string | null } | null)?.timezone);
+  const timezone = isUsableTimeZone((organization as { timezone?: string | null } | null)?.timezone);
 
   // DESCENDING order: if the ceiling cuts, the most RECENT period is left.
   const wins: WinClose[] = [];

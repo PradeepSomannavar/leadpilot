@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-import { marcaEhADoProduto } from "@/lib/branding";
+import { isProductBranding } from "@/lib/branding";
 import { logger } from "@/lib/logger";
 
 import { BRAND_COLORS, SYMBOL } from "./desenho";
@@ -59,7 +59,7 @@ export async function generateAppIcon(
 ): Promise<ArrayBuffer> {
   const box = Math.round(side * content);
   const draw = (image: string | null) => {
-    const product = marcaEhADoProduto({ name: brand.nome, logoUrl: brand.logoUrl });
+    const product = isProductBranding({ name: brand.nome, logoUrl: brand.logoUrl });
     return new ImageResponse(
       <div
         style={{

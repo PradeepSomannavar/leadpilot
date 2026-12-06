@@ -9,11 +9,11 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { moverGrupoSchema } from "@/lib/schemas/templates";
+import { moveGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { ordemDaRenumeracao, posicaoEntre } from "@/lib/templates/ordem";
+import { renumberingOrder, positionBetween } from "@/lib/templates/ordem";
 
 export const dynamic = "force-dynamic";
 const COLS = "id, organization_id, name, ordem, created_at, updated_at";
@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const { user, org } = authz;
   const { id } = await params;
 
-  const parsed = moverGrupoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = moveGroupSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -91,7 +91,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     index = i + 1;
   }
 
-  const newPosition = posicaoEntre(previousPosition, nextPosition);
+  const newPosition = positionBetween(previousPosition, nextPosition);
 
   if (newPosition !== null) {
     const { data, error } = await supabase
@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_template_groups")
-      .update({ ordem: ordemDaRenumeracao(i) })
+      .update({ ordem: renumberingOrder(i) })
       .eq("id", ids[i]!)
       .eq("organization_id", org.orgId)
       .select(COLS)

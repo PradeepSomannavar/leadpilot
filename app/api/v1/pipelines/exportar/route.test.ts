@@ -12,8 +12,8 @@ vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
 import { GET } from "@/app/api/v1/pipelines/exportar/route";
-import { TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
-import { lerBlueprintDeFunis } from "@/lib/templates/blueprint-de-funis";
+import { BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
+import { readPipelineBlueprint } from "@/lib/templates/blueprint-de-funis";
 
 const ORG = "c7d40000-0000-4000-8000-000000000031";
 const USER = "c7d40000-0000-4000-8000-000000000032";
@@ -144,7 +144,7 @@ describe("GET /pipelines/exportar", () => {
     expect(db.funis.filtros).toEqual({ organization_id: ORG, is_archived: false });
     expect(db.funis.ordens[0]).toEqual(["position", { ascending: true }]);
     // One over the limit is enough to detect overflow.
-    expect(db.funis.limite()).toBe(TETO_DE_ITENS_DO_BLUEPRINT + 1);
+    expect(db.funis.limite()).toBe(BLUEPRINT_ITEM_CAP + 1);
 
     expect(h.from).toHaveBeenCalledWith("crm_stages");
     expect(db.etapas.em()).toEqual(["p1", "p2"]);
@@ -178,7 +178,7 @@ describe("GET /pipelines/exportar", () => {
     dbWithTwoReads(PIPELINES, STAGES);
 
     const body = await (await GET(request())).json();
-    const parsed = lerBlueprintDeFunis(JSON.parse(JSON.stringify(body)));
+    const parsed = readPipelineBlueprint(JSON.parse(JSON.stringify(body)));
 
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -221,7 +221,7 @@ describe("GET /pipelines/exportar", () => {
   });
 
   it("above the limit → returns 409 stating the limit without an export audit", async () => {
-    const pipelines = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+    const pipelines = Array.from({ length: BLUEPRINT_ITEM_CAP + 1 }, (_, i) => ({
       id: `p${i}`,
       name: `Funil ${i}`,
       description: null,
@@ -232,7 +232,7 @@ describe("GET /pipelines/exportar", () => {
     const res = await GET(request());
 
     expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toContain(String(TETO_DE_ITENS_DO_BLUEPRINT));
+    expect((await res.json()).error.message).toContain(String(BLUEPRINT_ITEM_CAP));
     expect(h.audit).not.toHaveBeenCalled();
   });
 

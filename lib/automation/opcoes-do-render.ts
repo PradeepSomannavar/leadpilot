@@ -1,12 +1,12 @@
 
 import type { DateOptions } from "@/lib/i18n/data-na-mensagem";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
-import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
 
 
 export const CHAVE_DAS_OPCOES_DO_RENDER = "__render";
 
-export const DEFAULT_RENDER_OPTIONS: DateOptions = { idioma: IDIOMA_PADRAO, fuso: FUSO_PADRAO };
+export const DEFAULT_RENDER_OPTIONS: DateOptions = { idioma: IDIOMA_PADRAO, fuso: DEFAULT_TIME_ZONE };
 
 
 export function attachRenderOptions(
@@ -15,7 +15,7 @@ export function attachRenderOptions(
 ): Record<string, unknown> {
   context[CHAVE_DAS_OPCOES_DO_RENDER] = {
     idioma: options.idioma?.trim() || IDIOMA_PADRAO,
-    fuso: fusoUtilizavel(options.fuso),
+    fuso: isUsableTimeZone(options.fuso),
   } satisfies DateOptions;
   return context;
 }
@@ -27,6 +27,6 @@ export function renderOptions(context: Record<string, unknown>): DateOptions {
   const { idioma: language, fuso: timezone } = raw as Partial<DateOptions>;
   return {
     idioma: typeof language === "string" && language.trim() !== "" ? language : IDIOMA_PADRAO,
-    fuso: fusoUtilizavel(typeof timezone === "string" ? timezone : null),
+    fuso: isUsableTimeZone(typeof timezone === "string" ? timezone : null),
   };
 }

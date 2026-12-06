@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CATEGORIAS_DE_PERDA } from "@/lib/schemas/leads";
+import { LOSS_CATEGORIES } from "@/lib/schemas/leads";
 
 import {
   UNCATEGORIZED,
@@ -24,20 +24,20 @@ const PIPELINE_OF_ISSUE = {
 describe("pipeline category catalog (#4437)", () => {
   it("undeclared pipeline starts with five FACTORY categories", () => {
     expect(declaredPipelineCategories({})).toBeNull();
-    expect(pipelineCategories({})).toEqual([...CATEGORIAS_DE_PERDA]);
-    expect(editablePipelineCategories({})).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(pipelineCategories({})).toEqual([...LOSS_CATEGORIES]);
+    expect(editablePipelineCategories({})).toEqual([...LOSS_CATEGORIES]);
 
-    expect(pipelineCategories(null)).toEqual([...CATEGORIAS_DE_PERDA]);
-    expect(editablePipelineCategories(undefined)).toEqual([...CATEGORIAS_DE_PERDA]);
+    expect(pipelineCategories(null)).toEqual([...LOSS_CATEGORIES]);
+    expect(editablePipelineCategories(undefined)).toEqual([...LOSS_CATEGORIES]);
   });
 
   it("non-factory category ALREADY IN USE joins list: «Risco» case", () => {
     expect(categoriesUsedByReasons(PIPELINE_OF_ISSUE)).toEqual(["Risk"]);
-    expect(pipelineCategories(PIPELINE_OF_ISSUE)).toEqual([...CATEGORIAS_DE_PERDA, "Risk"]);
+    expect(pipelineCategories(PIPELINE_OF_ISSUE)).toEqual([...LOSS_CATEGORIES, "Risk"]);
 
 
     expect(editablePipelineCategories(PIPELINE_OF_ISSUE)).toEqual([
-      ...CATEGORIAS_DE_PERDA,
+      ...LOSS_CATEGORIES,
       "Risk",
     ]);
   });

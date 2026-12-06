@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { isQueue, WAIT_ORDER } from "@/lib/inbox/comando-da-conversa";
-import { conversationStatusFiltroSchema, CONVERSATION_TERMINAL_STATUSES, listConversationsQuerySchema } from "@/lib/schemas";
+import { conversationStatusFilterSchema, CONVERSATION_TERMINAL_STATUSES, listConversationsQuerySchema } from "@/lib/schemas";
 
 import { automationInControl, dashboardQueries, howLongAgo, buildColumns, type DashboardConversation } from "./painel-de-atendimento";
 
@@ -253,7 +253,7 @@ describe("customer service dashboard", () => {
   describe("query and rule cover the same set", () => {
     it("every live status from `abertas` fits a column; legacy `resolved` does not become open", () => {
       expect(parameters(queries().abertas).exclude_finished).toBe(true);
-      const fetched = conversationStatusFiltroSchema.options.filter(
+      const fetched = conversationStatusFilterSchema.options.filter(
         (s) => !(CONVERSATION_TERMINAL_STATUSES as readonly string[]).includes(s),
       );
       expect(fetched).toContain("pending");

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 
 import {
   declarePlan,
@@ -48,7 +48,7 @@ describe("Resource vocabulary", () => {
 
 describe("Route schema and SELECT derive from the SAME vocabulary", () => {
   it("COLUNAS_DO_PLANO includes EVERY declared resource column", () => {
-    const columnsLocal = new Set(COLUNAS_DO_PLANO.split(",").map((c) => c.trim()));
+    const columnsLocal = new Set(PLAN_COLUMNS.split(",").map((c) => c.trim()));
     for (const feature of PLAN_RESOURCES) {
       expect(columnsLocal.has(RESOURCES[feature].coluna), `${feature}: ${RESOURCES[feature].coluna} fora do SELECT`).toBe(true);
     }
@@ -58,9 +58,9 @@ describe("Route schema and SELECT derive from the SAME vocabulary", () => {
     const base = { nome: "Essencial", preco_cents: 4_990, intervalo: "mes" as const, trial_dias: 14 };
     for (const featureLocal of PLAN_RESOURCES) {
       const { coluna: column, minimo: minimum } = RESOURCES[featureLocal];
-      expect(novoPlanoSchema.safeParse({ ...base, [column]: minimum }).success, `${featureLocal}=${minimum}`).toBe(true);
+      expect(newPlanSchema.safeParse({ ...base, [column]: minimum }).success, `${featureLocal}=${minimum}`).toBe(true);
 
-      const below = novoPlanoSchema.safeParse({ ...base, [column]: minimum - 1 });
+      const below = newPlanSchema.safeParse({ ...base, [column]: minimum - 1 });
       expect(below.success, `${featureLocal}=${minimum - 1} deveria ser recusado`).toBe(false);
       if (!below.success) expect(below.error.issues[0]?.path).toEqual([column]);
     }

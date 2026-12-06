@@ -16,8 +16,8 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => m.servico }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.createAdminClient }));
 
-import { comNomeDoAtendente } from "./com-nome-do-atendente";
-import { nomesDosAtendentes } from "./nome-do-atendente";
+import { withAgentName } from "./com-nome-do-atendente";
+import { agentNames } from "./nome-do-atendente";
 
 const ORG = "org-a";
 const OTHER_ORG = "org-b";
@@ -101,14 +101,14 @@ beforeEach(() => {
 
 describe("Attendant names — only organization members gain names", () => {
   it("Members and former members gain names; other-organization IDs do not", async () => {
-    const names = await nomesDosAtendentes(ORG, ["u-ana", "u-bia", "u-caio"]);
+    const names = await agentNames(ORG, ["u-ana", "u-bia", "u-caio"]);
     expect(names.get("u-ana")).toBe("Ana");
     expect(names.get("u-bia")).toBe("Bia");
     expect(names.get("u-caio") ?? null).toBeNull();
   });
 
   it("⭐ ZERO GoTrue HTTP calls: ONE database query supplies names", async () => {
-    await nomesDosAtendentes(ORG, ["u-ana", "u-bia", "u-caio"]);
+    await agentNames(ORG, ["u-ana", "u-bia", "u-caio"]);
 
     expect(m.getUserById).not.toHaveBeenCalled();
     expect(m.chamadasRpc).toEqual([
@@ -118,7 +118,7 @@ describe("Attendant names — only organization members gain names", () => {
   });
 
   it("Preserves the old map: missing full_name and external IDs remain nameless", async () => {
-    const namesLocal = await nomesDosAtendentes(ORG, ["u-ana", "u-bia", "u-caio", "u-sem-nome"]);
+    const namesLocal = await agentNames(ORG, ["u-ana", "u-bia", "u-caio", "u-sem-nome"]);
     expect([...namesLocal]).toEqual([
       ["u-ana", "Ana"],
       ["u-bia", "Bia"],
@@ -129,7 +129,7 @@ describe("Attendant names — only organization members gain names", () => {
   });
 
   it("Repeated IDs do not duplicate rows or calls", async () => {
-    const namesLocal2 = await nomesDosAtendentes(ORG, ["u-ana", "u-ana", null, "u-caio", undefined]);
+    const namesLocal2 = await agentNames(ORG, ["u-ana", "u-ana", null, "u-caio", undefined]);
     expect(namesLocal2.size).toBe(2);
     expect(m.chamadasRpc).toEqual([{ funcao: "fn_nomes_dos_membros", org: ORG, ids: ["u-ana", "u-caio"] }]);
     expect(m.getUserById).not.toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe("Attendant names — only organization members gain names", () => {
 
   it("Failed reads name nobody, preserve map keys and never throw", async () => {
     m.erroRpc = { message: "fora do ar" };
-    const namesLocal3 = await nomesDosAtendentes(ORG, ["u-ana"]);
+    const namesLocal3 = await agentNames(ORG, ["u-ana"]);
     expect(namesLocal3.size).toBe(1);
     expect(namesLocal3.get("u-ana") ?? null).toBeNull();
     expect(m.getUserById).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe("Attendant names — only organization members gain names", () => {
 
   it("Without service role, never opens a service client", async () => {
     m.servico = false;
-    const namesLocal4 = await nomesDosAtendentes(ORG, ["u-ana"]);
+    const namesLocal4 = await agentNames(ORG, ["u-ana"]);
     expect(namesLocal4.size).toBe(0);
     expect(m.createAdminClient).not.toHaveBeenCalled();
     expect(m.getUserById).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe("Attendant names — only organization members gain names", () => {
 
 describe("Attendant name on conversation follows the same rules", () => {
   it("Stored conversation names appear only for organization members and former members", async () => {
-    const conversations = await comNomeDoAtendente(ORG, [
+    const conversations = await withAgentName(ORG, [
       { assigned_to_user_id: "u-ana", assigned_to_user_name: "Ana" },
       { assigned_to_user_id: "u-bia", assigned_to_user_name: "Bia" },
       { assigned_to_user_id: "u-caio", assigned_to_user_name: "Caio" },
@@ -166,7 +166,7 @@ describe("Attendant name on conversation follows the same rules", () => {
 
   it("Unreadable membership leaves every row nameless", async () => {
     m.erroVinculos = { message: "fora do ar" };
-    const conversationsLocal = await comNomeDoAtendente(ORG, [{ assigned_to_user_id: "u-ana", assigned_to_user_name: "Ana" }]);
+    const conversationsLocal = await withAgentName(ORG, [{ assigned_to_user_id: "u-ana", assigned_to_user_name: "Ana" }]);
     expect(conversationsLocal.map((c) => c.assigned_to_user_name)).toEqual([null]);
     expect(m.getUserById).not.toHaveBeenCalled();
   });

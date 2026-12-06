@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import fixture from "@/lib/waha/__fixtures__/acervo-noweb-2026.7.2.json";
-import { externalIdDeEntrada, externalIdDeSaida, type WahaPayload } from "@/lib/waha/ingest";
+import { inboundExternalId, outboundExternalId, type WahaPayload } from "@/lib/waha/ingest";
 import { externalIdCandidates, chatIdentity, mapArchivedMessage } from "@/lib/channels/historico/mapear";
 
 const ctx = { orgId: "org-1", sessionId: "sess-1", contactId: "ct-1", conversationId: "cv-1" };
@@ -19,7 +19,7 @@ describe("mapearMensagemDoAcervo", () => {
     const p = byId("AAA001");
     const l = mapArchivedMessage(p, ctx);
     expect(l.external_id).toBe("false_222222222222222@lid_AAA001");
-    expect(l.external_id).toBe(externalIdDeEntrada(p));
+    expect(l.external_id).toBe(inboundExternalId(p));
     expect(l.direction).toBe("inbound");
     expect(l.status).toBe("delivered");
     expect(l.sent_via).toBe("external_device");
@@ -31,7 +31,7 @@ describe("mapearMensagemDoAcervo", () => {
   it("output: external_id bare, same as live path", () => {
     const p = byId("AAA002");
     const l = mapArchivedMessage(p, ctx);
-    expect(l.external_id).toBe(externalIdDeSaida(p));
+    expect(l.external_id).toBe(outboundExternalId(p));
     expect(l.external_id).toBe("AAA002");
     expect(l.direction).toBe("outbound");
     expect(l.status).toBe("sent");

@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { agendaSettingsSchema, agendaSettingsWriteSchema } from "@/lib/schemas/settings";
+import { calendarSettingsSchema, calendarSettingsWriteSchema } from "@/lib/schemas/settings";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 
@@ -19,7 +19,7 @@ export async function GET() {
     .single();
   if (error)
     return fail("internal_error", "Couldn't load the deadlines.", 500, { requestId });
-  return ok(agendaSettingsSchema.parse(data.settings?.agenda), { requestId });
+  return ok(calendarSettingsSchema.parse(data.settings?.agenda), { requestId });
 }
 export async function PATCH(req: Request) {
   const supportDenied = await requireSupportWrite();
@@ -27,7 +27,7 @@ export async function PATCH(req: Request) {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "agenda" });
   if (!auth.ok) return auth.response;
-  const parsed = agendaSettingsWriteSchema.safeParse(await req.json().catch(() => null));
+  const parsed = calendarSettingsWriteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
     return fail("validation_failed", "Check the confirmation and protection deadlines.", 422, {
       requestId,

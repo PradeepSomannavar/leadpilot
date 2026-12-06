@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 import type { Queryable } from "../queue/queue";
 import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./abertura/checkpoint";
 import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaracao";
@@ -131,7 +131,7 @@ describe("language reaches the turn without a new query", () => {
       }) as unknown as Queryable["query"],
     };
     await expect(organizationFacts(exceeded, "org-1")).resolves.toEqual({
-      fuso: FUSO_PADRAO,
+      fuso: DEFAULT_TIME_ZONE,
       idioma: "en",
     });
   });

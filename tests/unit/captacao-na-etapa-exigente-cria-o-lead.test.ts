@@ -98,7 +98,7 @@ vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
 }));
 
 vi.mock("@/app/api/v1/leads/_handler", async (original) => {

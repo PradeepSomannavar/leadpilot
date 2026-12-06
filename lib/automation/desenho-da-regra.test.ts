@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MENSAGEM_DO_LACO_DE_LEAD,
-  MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR,
+  LEAD_LOOP_MESSAGE,
+  MISPLACED_ROUND_ROBIN_MESSAGE,
   createAutomationRuleSchema,
 } from "@/lib/schemas/webhooks";
 import { evaluateConditions } from "@/lib/automation/conditions";
@@ -287,13 +287,13 @@ describe("each problem appears on the box that caused it", () => {
   it("closing-trigger loops mark the action that would close the loop", () => {
     const design = ruleDiagram({ ...rule, trigger_event: "lead.won", actions: [FIXED_ACTIONS[2]!, FIXED_ACTIONS[8]!] });
     const r = validateDiagram({ nome: "x", desenho: design, regraGravada: null });
-    expect(r.problemas).toEqual([{ caixa: "acao-2", mensagem: MENSAGEM_DO_LACO_DE_LEAD }]);
+    expect(r.problemas).toEqual([{ caixa: "acao-2", mensagem: LEAD_LOOP_MESSAGE }]);
   });
 
   it("loops hidden in an AI option mark the AI step", () => {
     const design = ruleDiagram({ ...rule, trigger_event: "lead.won", actions: [AI_STEP] });
     const r = validateDiagram({ nome: "x", desenho: design, regraGravada: null });
-    expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MENSAGEM_DO_LACO_DE_LEAD }]);
+    expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: LEAD_LOOP_MESSAGE }]);
   });
 
   it("rotation hidden in an AI option explains the issue on the AI step (#2041)", () => {
@@ -301,7 +301,7 @@ describe("each problem appears on the box that caused it", () => {
     const step = { ...AI_STEP, config: { ...AI_STEP.config, opcoes: [...AI_STEP.config.opcoes, { id: "r", rotulo: "Rotation", acao: rotation }] } };
     const design = ruleDiagram({ ...rule, actions: [step] });
     const r = validateDiagram({ nome: "x", desenho: design, regraGravada: null });
-    expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR }]);
+    expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MISPLACED_ROUND_ROBIN_MESSAGE }]);
   });
 
   it("date trigger without a pipeline uses the schema's own message on the trigger", () => {

@@ -1,4 +1,4 @@
-import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
 
 
 
@@ -44,7 +44,7 @@ export function dayOfValue(valueLocal: unknown): Day | null {
 
 
 export function dayInTimeZone(now: Date, timeZoneLocal: string | null | undefined): Day {
-  const inEffect = timeZoneLocal && fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
+  const inEffect = timeZoneLocal && validTimeZone(timeZoneLocal) ? timeZoneLocal : DEFAULT_TIME_ZONE;
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: inEffect,
     year: "numeric",

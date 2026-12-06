@@ -12,11 +12,11 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProdutosClient } from "@/app/app/products/_client";
 import { formatCents } from "@/lib/money";
-import type { Produto } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/produtos";
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
-function product(over: Partial<Produto> = {}): Produto {
+function product(over: Partial<Product> = {}): Product {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     codigo: "IP15",
@@ -39,7 +39,7 @@ function product(over: Partial<Produto> = {}): Produto {
   };
 }
 
-function screenLocal(p: Produto, canEdit = true) {
+function screenLocal(p: Product, canEdit = true) {
   return render(
     <ProdutosClient
       inicial={[p]}

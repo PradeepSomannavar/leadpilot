@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +66,7 @@ export async function GET(_req: NextRequest, { params }: RouteParameters): Promi
   }
 
   const rows = data ?? [];
-  const names = await nomesDosAtendentes(org.orgId, rows.map((row) => row.reconhecido_por));
+  const names = await agentNames(org.orgId, rows.map((row) => row.reconhecido_por));
 
   return ok(
     // `reconhecido_por` remains in the row even without a name: the ID is the

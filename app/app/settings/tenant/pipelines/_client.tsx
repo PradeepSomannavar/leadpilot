@@ -45,31 +45,31 @@ import {
   categoriesPersistingAfterTextEdit,
   reasonGroupLabels,
 } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
+import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
 import { EditorDeAtalhos } from "./_atalhos-do-card";
 import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
-  camposDoFunilPatchSchema,
+  pipelineFieldsPatchSchema,
   customFieldSchema,
-  MAX_CAMPOS_DO_NEGOCIO,
+  MAX_DEAL_FIELDS,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 import {
-  condicaoDeMostraSchema,
-  condicoesDeclaradas,
-  modoDeclarado,
-  mostrarQuandoSchema,
-  OPERADORES_DE_MOSTRA,
-  type CondicaoDeMostra,
-  type ModoDeCondicao,
-  type MostrarQuando,
-  type OperadorDeMostra,
+  visibilityConditionSchema,
+  declaredConditions,
+  declaredMode,
+  showWhenSchema,
+  VISIBILITY_OPERATORS,
+  type VisibilityCondition,
+  type ConditionMode,
+  type ShowWhen,
+  type VisibilityOperator,
 } from "@/lib/schemas/mostrar-quando";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
-import { RolagemDeChegada, type Chegada } from "@/lib/ui/rolagem-de-chegada";
+import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { AgentMappingSection, ancoraDoMapeamento } from "./_mapping";
 import { StagesSection, ancoraDasEtapas } from "./_stages";
 import { CategoriasDePerda } from "./_categorias-de-perda";
@@ -186,16 +186,16 @@ export const SEM_VALOR_DA_CONDICAO = "__sem_valor_da_condicao__";
  * O operador de UMA condição, resolvendo as DUAS formas em que ela pode estar
  * gravada: a da issue (`{campo, contem:
  */
-export function operadorDaCondicao(condicao: CondicaoDeMostra | undefined): OperadorDeMostra {
+export function operadorDaCondicao(condicao: VisibilityCondition | undefined): VisibilityOperator {
   if (condicao?.operador) return condicao.operador;
-  return OPERADORES_DE_MOSTRA.find((op) => condicao?.[op] !== undefined) ?? "igual";
+  return VISIBILITY_OPERATORS.find((op) => condicao?.[op] !== undefined) ?? "igual";
 }
 
 /**
  * O valor de UMA condição como TEXTO: é o que o input devolve, é o que a pessoa
  * digita, e é o que `campoVisivel` compara (`"2"` e `2` casam na régua de …
  */
-export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string {
+export function valorDaCondicao(condicao: VisibilityCondition | undefined): string {
   const valor =
     condicao?.operador !== undefined ? condicao?.valor : condicao?.[operadorDaCondicao(condicao)];
   return valor === undefined || valor === null ? "" : String(valor);
@@ -206,9 +206,9 @@ export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string 
  * valida.
  */
 export function escreveMostrarQuando(
-  condicao: CondicaoDeMostra | undefined,
-  mudanca: { campo?: string; operador?: OperadorDeMostra; valor?: string },
-): CondicaoDeMostra | undefined {
+  condicao: VisibilityCondition | undefined,
+  mudanca: { campo?: string; operador?: VisibilityOperator; valor?: string },
+): VisibilityCondition | undefined {
   const proximo = {
     campo: mudanca.campo ?? condicao?.campo ?? "",
     operador: mudanca.operador ?? operadorDaCondicao(condicao),
@@ -231,9 +231,9 @@ export function escreveMostrarQuando(
  * ausência, UMA volta a ser a condição única de sempre (o formato do JSON …
  */
 export function montaMostrarQuando(
-  condicoes: CondicaoDeMostra[],
-  modo: ModoDeCondicao,
-): MostrarQuando | undefined {
+  condicoes: VisibilityCondition[],
+  modo: ConditionMode,
+): ShowWhen | undefined {
   if (condicoes.length === 0) return undefined;
   if (condicoes.length === 1) return condicoes[0];
   return { modo, condicoes };
@@ -241,12 +241,12 @@ export function montaMostrarQuando(
 
 /** Escreve UMA linha da lista, sem tocar nas outras (#4041). */
 export function escreveCondicaoNoIndice(
-  bruta: MostrarQuando | undefined,
+  bruta: ShowWhen | undefined,
   indice: number,
-  mudanca: { campo?: string; operador?: OperadorDeMostra; valor?: string },
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
-  const atual: CondicaoDeMostra = condicoes[indice] ?? { campo: "" };
+  mudanca: { campo?: string; operador?: VisibilityOperator; valor?: string },
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
+  const atual: VisibilityCondition = condicoes[indice] ?? { campo: "" };
   // `escreveMostrarQuando` devolve `undefined` para campo em branco (é a
   // regra da condição única);
   condicoes[indice] =
@@ -259,31 +259,31 @@ export function escreveCondicaoNoIndice(
         ? { valor: mudanca.valor }
         : {}),
     };
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+  return montaMostrarQuando(condicoes, declaredMode(bruta));
 }
 
 /** Remove UMA linha da lista (#4041); a última que sobra some com a condição. */
 export function removeCondicaoNoIndice(
-  bruta: MostrarQuando | undefined,
+  bruta: ShowWhen | undefined,
   indice: number,
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta).filter((_, j) => j !== indice);
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta).filter((_, j) => j !== indice);
+  return montaMostrarQuando(condicoes, declaredMode(bruta));
 }
 
 /** Acrescenta uma linha em branco — o "+ condição" do editor (#4041). */
-export function adicionaCondicao(bruta: MostrarQuando | undefined): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
+export function adicionaCondicao(bruta: ShowWhen | undefined): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
   condicoes.push({ campo: "" });
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+  return montaMostrarQuando(condicoes, declaredMode(bruta));
 }
 
 /** Troca o modo da lista (#4041): "qualquer uma" ou "todas". */
 export function escreveModoMostrarQuando(
-  bruta: MostrarQuando | undefined,
-  modo: ModoDeCondicao,
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
+  bruta: ShowWhen | undefined,
+  modo: ConditionMode,
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
   return montaMostrarQuando(condicoes, modo);
 }
 
@@ -292,14 +292,14 @@ export function escreveModoMostrarQuando(
  * `normalizaObrigatorioEm`:
  */
 export function normalizaMostrarQuando(
-  condicao: MostrarQuando | undefined,
-): MostrarQuando | undefined {
+  condicao: ShowWhen | undefined,
+): ShowWhen | undefined {
   if (condicao === undefined) return undefined;
-  if (mostrarQuandoSchema.safeParse(condicao).success) return condicao;
-  const completas = condicoesDeclaradas(condicao).filter(
-    (linha) => condicaoDeMostraSchema.safeParse(linha).success,
+  if (showWhenSchema.safeParse(condicao).success) return condicao;
+  const completas = declaredConditions(condicao).filter(
+    (linha) => visibilityConditionSchema.safeParse(linha).success,
   );
-  return montaMostrarQuando(completas, modoDeclarado(condicao));
+  return montaMostrarQuando(completas, declaredMode(condicao));
 }
 
 /**
@@ -409,7 +409,7 @@ export function PipelinesClient({
   );
 }
 
-type ChegadaAoFunil = Chegada & { pipelineId: string };
+type ChegadaAoFunil = ScrollArrival & { pipelineId: string };
 
 /** A CHEGADA PELA ÂNCORA DE UM FUNIL (#4083) — o mecanismo é `RolagemDeChegada`. */
 function RolagemDoFunil({
@@ -417,7 +417,7 @@ function RolagemDoFunil({
   ...chegada
 }: ChegadaAoFunil & { aoTerminar: () => void }) {
   const taxasChegando = useTaxasDasEtapas(pipelineId).isFetching;
-  return <RolagemDeChegada {...chegada} esperando={taxasChegando} />;
+  return <ArrivalScroll {...chegada} esperando={taxasChegando} />;
 }
 
 /** O CARD DE UM FUNIL — e o editor dele SÓ MONTA QUANDO EXPANDIDO (issue #3176). */
@@ -741,7 +741,7 @@ function PipelineEditor({
 }) {
   const t = useT();
   // O tipo moeda diz a moeda da organização (« Moeda (EUR) »), não « (BRL) » em duro.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
   const v = pipeline.vocabulary ?? {};
   const [lead, setLead] = useState(v.lead ?? "Contact");
   const [deal, setDeal] = useState(v.deal ?? "Deal");
@@ -851,7 +851,7 @@ function PipelineEditor({
     }
     // A ORDEM É O PRÓPRIO ARRAY (#4043): a lista inteira vai no `fields` do
     // patch, na ordem da tela.
-    const lista = camposDoFunilPatchSchema.safeParse(ok);
+    const lista = pipelineFieldsPatchSchema.safeParse(ok);
     if (!lista.success) {
       toast.error(lista.error.issues[0]?.message ?? t("Invalid field."));
       return;
@@ -1380,8 +1380,8 @@ function PipelineEditor({
         {fields.map((f, i) => {
           // As condições DESTE campo como linhas de tela (#4041): o JSON antigo
           // (uma condição) vira uma linha só, e o campo sem condição ganha a …
-          const condicoesDoCampo = condicoesDeclaradas(f.mostrar_quando);
-          const linhas: CondicaoDeMostra[] =
+          const condicoesDoCampo = declaredConditions(f.mostrar_quando);
+          const linhas: VisibilityCondition[] =
             condicoesDoCampo.length > 0 ? condicoesDoCampo : [{ campo: "" }];
           return (
           <Draggable key={`${f.key}-${i}`} draggableId={`campo-${i}`} index={i}>
@@ -1459,14 +1459,14 @@ function PipelineEditor({
             >
               <SelectTrigger
                 aria-label={`${t("Field type")} ${i + 1}`}
-                title={rotuloDoTipo(f.type, t, moeda)}
+                title={typeLabel(f.type, t, moeda)}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {TIPOS_DE_CAMPO.map((tipo) => (
                   <SelectItem key={tipo} value={tipo}>
-                    {rotuloDoTipo(tipo, t, moeda)}
+                    {typeLabel(tipo, t, moeda)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1692,7 +1692,7 @@ function PipelineEditor({
                           next[i] = {
                             ...f,
                             mostrar_quando: escreveCondicaoNoIndice(f.mostrar_quando, ci, {
-                              operador: op as OperadorDeMostra,
+                              operador: op as VisibilityOperator,
                             }),
                           };
                           setFields(next);
@@ -1807,14 +1807,14 @@ function PipelineEditor({
                     sugere uma diferença que não existe. */}
                 {condicoesDoCampo.length > 1 && (
                   <Select
-                    value={modoDeclarado(f.mostrar_quando)}
+                    value={declaredMode(f.mostrar_quando)}
                     onValueChange={(modo) => {
                       const next = [...fields];
                       next[i] = {
                         ...f,
                         mostrar_quando: escreveModoMostrarQuando(
                           f.mostrar_quando,
-                          modo as ModoDeCondicao,
+                          modo as ConditionMode,
                         ),
                       };
                       setFields(next);
@@ -1886,7 +1886,7 @@ function PipelineEditor({
           </Droppable>
         </DragDropContext>
         {/* A cota é do NEGÓCIO (issue #3111): o campo do contato não esconde o botão. */}
-        {fields.filter((f) => fieldScope(f) === "negocio").length < MAX_CAMPOS_DO_NEGOCIO && (
+        {fields.filter((f) => fieldScope(f) === "negocio").length < MAX_DEAL_FIELDS && (
           <Button
             type="button"
             variant="outline"

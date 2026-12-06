@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { nextFollowUpOpening } from "@/lib/agent-engine/agent/janela-de-followup";
 import { isSendWindowOpen, nextWindowOpening } from "@/lib/agent-engine/pacing/engine";
 import { channelKnobs } from "@/lib/automation/janela-do-canal";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 
 export interface WindowDeferral {
@@ -104,7 +104,7 @@ export async function decideWindowDeferral(
       .eq("id", input.organizationId)
       .maybeSingle();
     if (failureOrg) throw new Error(failureOrg.message);
-    timeZone = fusoUtilizavel((org as { timezone?: string | null } | null)?.timezone);
+    timeZone = isUsableTimeZone((org as { timezone?: string | null } | null)?.timezone);
   }
 
   let instant = now;

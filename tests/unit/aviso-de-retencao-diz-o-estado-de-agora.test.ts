@@ -17,7 +17,7 @@ import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { GET as getRetention } from "@/app/api/v1/conversations/[id]/retention/route";
 import { retentionCopy } from "@/lib/inbox/retention-copy";
-import { cidadeDoFuso } from "@/lib/tempo/fusos";
+import { timeZoneCity } from "@/lib/tempo/fusos";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -105,9 +105,9 @@ describe("the retention route only returns what is worth now", () => {
 
 describe("the notice says WHERE the window is from", () => {
   it("CidadeDoFuso says the fuso like people say", () => {
-    expect(cidadeDoFuso("America/Manaus")).toBe("Manaus");
-    expect(cidadeDoFuso("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
-    expect(cidadeDoFuso("UTC")).toBe("UTC");
+    expect(timeZoneCity("America/Manaus")).toBe("Manaus");
+    expect(timeZoneCity("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
+    expect(timeZoneCity("UTC")).toBe("UTC");
   });
 
   it("the Inbox text names the city of the time zone that held the shipment", () => {

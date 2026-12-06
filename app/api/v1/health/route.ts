@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/lib/env";
 import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/alcance";
-import { validarConfigRedisRest } from "@/lib/redis-config";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { validateRedisRestConfig } from "@/lib/redis-config";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ async function checkSupabase(): Promise<Check> {
   const t0 = Date.now();
   // The probe uses the SAME address the app uses to reach the database,
   // not the public address:
-  const url = urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL);
+  const url = serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL);
   try {
     // Lightweight REST ping with the anon key — no service_role needed for a health check.
     // A 200 (JSON) or 401/403 means the connection and API key are OK.
@@ -155,7 +155,7 @@ async function checkRedis(): Promise<Check> {
    * Check the value's FORMAT before making a network request; the reason tells
    * the operator what to do next.
    */
-  const config = validarConfigRedisRest(url, token);
+  const config = validateRedisRestConfig(url, token);
   if (!config.ok) {
     if (config.reason === "nao_configurado") {
       return { status: "degraded", latency_ms: 0, error: "not_configured", reason: "nao_configurado" };

@@ -26,7 +26,7 @@ vi.mock("@/lib/automation/outbound-ip", async (importOriginal) => ({
 
 import { runAutomationForEvent, buildContext } from "@/lib/automation/engine";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
-import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import { TRIGGER_LABELS } from "@/app/app/webhooks/_components/labels";
 import { deliveryId } from "@/lib/automation/actions/call-webhook";
 import type { EventRow } from "@/lib/event-log/dispatcher";

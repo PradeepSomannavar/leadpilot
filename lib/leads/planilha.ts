@@ -1,5 +1,5 @@
 import { normalizePhoneNumber, parseCsv } from "@/lib/contacts/csv";
-import { precoParaCentavos } from "@/lib/schemas/produtos";
+import { priceToCents } from "@/lib/schemas/produtos";
 
 
 
@@ -120,7 +120,7 @@ export function readLeadSpreadsheet(
     }
 
     const valueText = value("valor");
-    const value_cents = valueText === "" ? null : precoParaCentavos(valueText);
+    const value_cents = valueText === "" ? null : priceToCents(valueText);
     if (valueText !== "" && value_cents === null) {
 
       errors.push({

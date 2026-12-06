@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { caseEventLabel } from "@/lib/ai/case-copy";
 import { readHumanContinuity } from "@/lib/escalacao/continuidade";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/tempo/agora";
 
 import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";
 import type { ConversationUtterance, CaseEvent, CustomerServiceMemory } from "./contexto";
@@ -178,7 +178,7 @@ export function snapshotUtterances(
     return [
       {
         de: r.direction === "inbound" ? "cliente" : "nos",
-        quando: instanteDoBanco(r.sent_at) ?? openIn,
+        quando: databaseInstant(r.sent_at) ?? openIn,
         texto,
       },
     ];

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-import { marcaEhADoProduto } from "@/lib/branding";
+import { isProductBranding } from "@/lib/branding";
 import { BRAND_COLORS, SYMBOL } from "@/lib/branding/desenho";
 import { iconLetter } from "@/lib/branding/icone";
 import { outputBranding, OUTPUT_NEUTRALS } from "@/lib/branding/saida";
@@ -16,7 +16,7 @@ export const contentType = "image/png";
 export default async function Icon() {
   const marca = await outputBranding(null);
 
-  if (marcaEhADoProduto({ name: marca.nome, logoUrl: marca.logoUrl })) {
+  if (isProductBranding({ name: marca.nome, logoUrl: marca.logoUrl })) {
     // 78% da aresta: o D ocupa ~75% do próprio viewBox, então sobra o mesmo
     // respiro que a letra tem no ramo de baixo.
     const lado = Math.round(size.width * 0.78);

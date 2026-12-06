@@ -14,7 +14,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { patchConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { comNomeDoAtendente } from "@/lib/users/com-nome-do-atendente";
+import { withAgentName } from "@/lib/users/com-nome-do-atendente";
 
 import { getConversationHandler, patchConversationHandler } from "../_handler";
 
@@ -70,8 +70,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     );
     // Same reason as the list endpoint: the name is added at the HTTP boundary,
     // not in the handler shared by MCP. This is ONE lookup, not N.
-    const [withAgentName] = await comNomeDoAtendente(activeOrg.orgId, [conversation]);
-    return ok(withAgentName ?? conversation, { requestId });
+    const [conversationWithAgentName] = await withAgentName(activeOrg.orgId, [conversation]);
+    return ok(conversationWithAgentName ?? conversation, { requestId });
   } catch (error) {
     if (error instanceof ApiError) {
       return fail(error.code, error.message, error.status, { requestId });

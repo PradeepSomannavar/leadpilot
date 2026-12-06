@@ -16,14 +16,14 @@ import { logger } from "@/lib/logger";
 import { slugFromName } from "@/lib/leads/stage-editing";
 import { posicaoEntre, pipelineSlug, type EditablePipeline } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { TETO_DE_ITENS_DO_BLUEPRINT, type MotivoDeRecusa } from "@/lib/templates/blueprint";
+import { BLUEPRINT_ITEM_CAP, type RejectionReason } from "@/lib/templates/blueprint";
 import {
-  PASSO_DA_POSICAO_DA_ETAPA,
-  funilJaAplicado,
-  lerBlueprintDeFunis,
-  nomeDeCopia,
-  type EtapaDoBlueprintDeFunil,
-  type FunilDoDestino,
+  STAGE_POSITION_STEP,
+  isPipelineAlreadyApplied,
+  readPipelineBlueprint,
+  copyName,
+  type PipelineBlueprintStage,
+  type DestinationPipeline,
 } from "@/lib/templates/blueprint-de-funis";
 import { lerFunis } from "../_funis";
 
@@ -39,7 +39,7 @@ const MAX_SIZE = 2 * 1024 * 1024;
  * Each rejection reason has its own message. The first three are the SAME as
  * in quick reply imports because they concern the envelope, not the type.
  */
-function rejectionMessage(motivo: MotivoDeRecusa): string {
+function rejectionMessage(motivo: RejectionReason): string {
   switch (motivo) {
     case "formato":
       return "This file isn't a {marca} blueprint.";
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
-  const parsedBlueprint = lerBlueprintDeFunis(bruto);
+  const parsedBlueprint = readPipelineBlueprint(bruto);
   if (!parsedBlueprint.ok) {
     // Resolve branding only when the rejection mentions it (format), as in
     // quick reply imports:
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .order("position", { ascending: true });
   if (readError) return falhou("ler_etapas", readError.message);
 
-  const stagesByPipeline = new Map<string, EtapaDoBlueprintDeFunil[]>();
+  const stagesByPipeline = new Map<string, PipelineBlueprintStage[]>();
   for (const stage of (destinationStages ?? []) as Array<{
     pipeline_id: string;
     name: string;
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     list.push({ nome: stage.name, cor: stage.color, is_won: stage.is_won, is_lost: stage.is_lost });
     stagesByPipeline.set(stage.pipeline_id, list);
   }
-  const destino: FunilDoDestino[] = pipelines.map((pipeline) => ({
+  const destino: DestinationPipeline[] = pipelines.map((pipeline) => ({
     name: pipeline.name,
     is_archived: pipeline.is_archived,
     etapas: stagesByPipeline.get(pipeline.id) ?? [],
@@ -145,12 +145,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   // and list order), and there are at most 200 pipelines.
   for (const item of parsedBlueprint.itens) {
     // Reapplying the same file does not create duplicates (see `funilJaAplicado`).
-    if (funilJaAplicado(item, destino)) {
+    if (isPipelineAlreadyApplied(item, destino)) {
       existingCount += 1;
       continue;
     }
 
-    const name = nomeDeCopia(
+    const name = copyName(
       item.nome,
       pipelines.map((pipeline) => pipeline.name),
     );
@@ -197,7 +197,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         pipeline_id: pipelineId,
         name: stage.nome,
         slug,
-        position: (index + 1) * PASSO_DA_POSICAO_DA_ETAPA,
+        position: (index + 1) * STAGE_POSITION_STEP,
         color: stage.cor,
         is_won: stage.is_won,
         is_lost: stage.is_lost,
@@ -245,7 +245,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       etapas: createdStageCount,
       renomeados,
       ja_existiam: existingCount,
-      teto: TETO_DE_ITENS_DO_BLUEPRINT,
+      teto: BLUEPRINT_ITEM_CAP,
     },
   });
 

@@ -13,9 +13,9 @@ import {
   type SilenceDirection,
 } from "@/lib/automation/gatilhos-de-tempo";
 import {
-  MENSAGEM_DO_LACO_DE_LEAD,
-  MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR,
-  acoesQueFechamLaco,
+  LEAD_LOOP_MESSAGE,
+  MISPLACED_ROUND_ROBIN_MESSAGE,
+  actionsThatCloseLoop,
   createAutomationRuleSchema,
   type CreateAutomationRuleInput,
 } from "@/lib/schemas/webhooks";
@@ -154,7 +154,7 @@ export const FIELD_ISSUE: Record<string, string> = {
   tags: "Write 1 to 10 tags, each up to 60 characters.",
   user_id: "Choose the agent.",
   fila: "Build the rotation queue with at least one person, without repeating anyone.",
-  modo: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR,
+  modo: MISPLACED_ROUND_ROBIN_MESSAGE,
   url: "Enter a valid address, starting with https://.",
   flow_pointer_id: "Choose the follow-up flow.",
   titulo: "Give the task a title.",
@@ -436,8 +436,8 @@ function problemOfRefusal(refusal: Refusal, path: Traversal): DiagramIssue | nul
     if (action.type === "ai_decide") {
 
 
-      const ofRotation = refusal.message === MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR;
-      return { caixa: box.id, mensagem: ofRotation ? MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR : ISSUES.passoDaIaInvalido };
+      const ofRotation = refusal.message === MISPLACED_ROUND_ROBIN_MESSAGE;
+      return { caixa: box.id, mensagem: ofRotation ? MISPLACED_ROUND_ROBIN_MESSAGE : ISSUES.passoDaIaInvalido };
     }
     const field = rest.find((p): p is string => typeof p === "string" && p !== "config");
     if (field === undefined || field === "type") return { caixa: box.id, mensagem: ISSUES.acaoDesconhecida };
@@ -461,11 +461,11 @@ export function validateDiagram(entry: {
   const body = diagramBody(entry, path);
   const problems = [...path.problemas];
   const event = body.trigger_event;
-  const loop = new Set(acoesQueFechamLaco(event, body.actions));
+  const loop = new Set(actionsThatCloseLoop(event, body.actions));
   if (loop.size > 0) {
     for (const box of path.acoes) {
-      if (acoesQueFechamLaco(event, [(box.data as ActionData).acao]).length > 0) {
-        problems.push({ caixa: box.id, mensagem: MENSAGEM_DO_LACO_DE_LEAD });
+      if (actionsThatCloseLoop(event, [(box.data as ActionData).acao]).length > 0) {
+        problems.push({ caixa: box.id, mensagem: LEAD_LOOP_MESSAGE });
       }
     }
   }

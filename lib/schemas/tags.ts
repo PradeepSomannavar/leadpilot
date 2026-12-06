@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import { corDeEtiquetaValida, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { isValidTagColor, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
 
 export const TAG_MAX = 60;
 
-export const ACOES_DE_VOCABULARIO = ["renomear", "juntar", "excluir", "definir_cor"] as const;
-export type AcaoDeVocabulario = (typeof ACOES_DE_VOCABULARIO)[number];
+export const VOCABULARY_ACTIONS = ["renomear", "juntar", "excluir", "definir_cor"] as const;
+export type VocabularyAction = (typeof VOCABULARY_ACTIONS)[number];
 
 export const tagSchema = z
   .string({ error: "tag_obrigatoria" })
@@ -13,20 +13,20 @@ export const tagSchema = z
   .min(1, "tag_obrigatoria")
   .max(TAG_MAX, "tag_longa_demais");
 
-export const corDeEtiquetaSchema = z
+export const tagColorSchema = z
   .string({ error: "cor_invalida" })
   .trim()
-  .refine((value) => corDeEtiquetaValida(value), { error: "cor_invalida" })
-  .transform((valueLocal) => normalizarCorDeEtiqueta(valueLocal) as string);
+  .refine((value) => isValidTagColor(value), { error: "cor_invalida" })
+  .transform((valueLocal) => normalizeTagColor(valueLocal) as string);
 
-export const vocabularioDeTagsSchema = z
+export const tagVocabularySchema = z
   .object({
-    acao: z.enum(ACOES_DE_VOCABULARIO, {
+    acao: z.enum(VOCABULARY_ACTIONS, {
       error: "acao_invalida",
     }),
     tag: tagSchema,
     destino: tagSchema.nullish(),
-    cor: corDeEtiquetaSchema.nullish(),
+    cor: tagColorSchema.nullish(),
   })
   .superRefine((valueLocal2, ctx) => {
     if (valueLocal2.acao === "definir_cor") {
@@ -75,9 +75,9 @@ export const vocabularioDeTagsSchema = z
     }
   });
 
-export type VocabularioDeTagsInput = z.infer<typeof vocabularioDeTagsSchema>;
+export type TagVocabularyInput = z.infer<typeof tagVocabularySchema>;
 
-export type LinhaDeVocabulario = {
+export type VocabularyRow = {
   tag: string;
   uso_em_contatos: number;
   uso_em_leads: number;

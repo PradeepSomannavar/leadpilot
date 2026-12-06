@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { translate } from "@/lib/i18n/dicionario";
 import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 import { noticeAddresses } from "@/lib/notifications/marca-do-aviso";
-import { conteudoNaTelaBloqueadaWriteSchema, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContentWriteSchema, type LockScreenContent } from "@/lib/schemas/settings";
 import { emitNotification } from "./emit";
 import type { NotifyKind } from "./kinds";
 import { isChannelEnabled, type NotifyCategory } from "./prefs";
@@ -24,16 +24,16 @@ export interface DeliverNoticeInput {
   /** A REDE de onde o aviso veio (`whatsapp`, `telegram`, …, ou `unknown`). */
   canal?: string;
   /** A opção da empresa, quando o produtor já a tem; senão é lida do servidor. */
-  conteudo?: ConteudoNaTelaBloqueada;
+  conteudo?: LockScreenContent;
 }
 
 /** A opção da empresa para a bandeja. Sem resposta válida, `oculto`. */
-async function contentOfTray(): Promise<ConteudoNaTelaBloqueada> {
+async function contentOfTray(): Promise<LockScreenContent> {
   try {
     const r = await fetch("/api/v1/notifications/push", { credentials: "include" });
     if (!r.ok) return "oculto";
     const json = (await r.json()) as { data?: { conteudo?: unknown } | null };
-    const content = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
+    const content = lockScreenContentWriteSchema.safeParse(json.data?.conteudo);
     return content.success ? content.data : "oculto";
   } catch {
     return "oculto";

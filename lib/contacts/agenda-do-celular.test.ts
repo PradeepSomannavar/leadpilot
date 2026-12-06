@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 
 import {
   addressBookCandidate,
@@ -15,12 +15,12 @@ import {
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-function calendar(id: string, extra: Partial<ContatoDoAparelho> = {}): ContatoDoAparelho {
+function calendar(id: string, extra: Partial<DeviceContact> = {}): DeviceContact {
   return { id, name: null, pushname: null, isMyContact: true, isWAContact: true, isMe: false, ...extra };
 }
 
 function fakeDeps(options: {
-  paginas?: ContatoDoAparelho[][];
+  paginas?: DeviceContact[][];
   existentes?: string[];
   falhaUpsertEm?: string[];
   upsertNulo?: boolean;
@@ -86,7 +86,7 @@ function ofNoweb(raw: {
   name?: string | null;
   notify?: string | null;
   pushname?: string | null;
-}): ContatoDoAparelho {
+}): DeviceContact {
   return {
     id: raw.id,
     name: raw.name ?? null,

@@ -7,7 +7,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { responsavelDoFiltro } from "@/lib/tarefas/filtro-de-responsavel";
+import { assigneeFromFilter } from "@/lib/tarefas/filtro-de-responsavel";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -96,15 +96,15 @@ describe("GET /api/v1/tasks?assigned_to=", () => {
 
 describe("the screen filter → the route parameter", () => {
   it("all = no parameter; my = `me` (the route resolves through the session); nobody and id pass as they are", () => {
-    expect(responsavelDoFiltro("todos")).toBeUndefined();
-    expect(responsavelDoFiltro("eu")).toBe("me");
-    expect(responsavelDoFiltro("ninguem")).toBe("ninguem");
-    expect(responsavelDoFiltro(BETO)).toBe(BETO);
+    expect(assigneeFromFilter("todos")).toBeUndefined();
+    expect(assigneeFromFilter("eu")).toBe("me");
+    expect(assigneeFromFilter("ninguem")).toBe("ninguem");
+    expect(assigneeFromFilter(BETO)).toBe(BETO);
   });
 
   it("the screen uses the filter and sends it to the route (the wire that disappears without noise)", () => {
     const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
-    expect(screen).toMatch(/assigned_to: responsavelDoFiltro\(responsavel\)/);
+    expect(screen).toMatch(/assigned_to: assigneeFromFilter\(responsavel\)/);
     expect(screen).toMatch(/aria-label=\{t\("Responsável"\)\}/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("assigned_to", filtros\.assigned_to\)/);

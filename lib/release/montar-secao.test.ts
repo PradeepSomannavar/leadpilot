@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractChangelogSection, markdownParaTextoSimples } from "../system/changelog";
+import { extractChangelogSection, markdownToPlainText } from "../system/changelog";
 import { parseFragment } from "./fragmento";
 import { applyToChangelog, buildSection } from "./montar-secao";
 
@@ -65,7 +65,7 @@ describe("Build section — what the VPS SCREEN shows", () => {
       "2026-08-27",
     );
     const s = extractChangelogSection(applyToChangelog(HEADER, sectionLocal, "1.6.0", compare), "1.6.1")!;
-    const inScreen = markdownParaTextoSimples(s.body);
+    const inScreen = markdownToPlainText(s.body);
     expect(inScreen).not.toMatch(/\*\*/);
     expect(inScreen).toContain("fn_user_org_ids()");
   });
@@ -75,7 +75,7 @@ describe("Build section — what the VPS SCREEN shows", () => {
     const sectionLocal2 = buildSection([frag({ corpo: bodyLocal })], "1.6.1", "2026-08-27");
     expect(sectionLocal2.texto).toContain("segunda linha que continua a frase.");
     const s = extractChangelogSection(applyToChangelog(HEADER, sectionLocal2, "1.6.0", compare), "1.6.1")!;
-    expect(markdownParaTextoSimples(s.body)).toContain("segunda linha que continua a frase.");
+    expect(markdownToPlainText(s.body)).toContain("segunda linha que continua a frase.");
   });
 
   it("The previous section remains intact and reachable", () => {

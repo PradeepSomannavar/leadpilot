@@ -8,7 +8,7 @@ import {
   type RegisteredReport,
   type RegistrationResult,
 } from "@/lib/ouvidoria/registro";
-import { ouvidoriaLigada } from "@/lib/schemas/settings";
+import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 
 /** A chave do rascunho dentro de `conversations.metadata`. */
 export const METADATA_KEY = "ouvidoria";
@@ -380,7 +380,7 @@ export async function handleOmbudsmanOnWhatsApp(
       .eq("id", entry.organizationId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    enabled = ouvidoriaLigada(object(data)?.settings);
+    enabled = isOmbudsmanEnabled(object(data)?.settings);
   } catch (err) {
     logger.warn("[ouvidoria] leitura da ativação falhou — ingestão segue o fluxo de hoje", {
       organization_id: entry.organizationId,

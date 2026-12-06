@@ -80,7 +80,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { POST as postSemToken } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postComToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { currentBehavior, forgetBehavior } from "@/lib/instalacao/comportamento";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 const BODY = { event: "message", session: "default", payload: { id: "wamid.X" } };
 
@@ -106,7 +106,7 @@ beforeEach(() => {
   decifragens.n = 0;
   despachados.length = 0;
 
-  limparMemoriaDeSessoes();
+  clearSessionCache();
 });
 
 describe("tokenless route — cold process", () => {

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { despacharEventoWacalls } from "@/lib/wacalls/events-bridge";
+import { dispatchWacallsEvent } from "@/lib/wacalls/events-bridge";
 import type { WacallsSessionMap } from "@/lib/wacalls/events-bridge";
 
 import { GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
@@ -23,11 +23,11 @@ const logMudo = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
-} as unknown as Parameters<typeof despacharEventoWacalls>[3];
+} as unknown as Parameters<typeof dispatchWacallsEvent>[3];
 
 function dispatch(ev: Record<string, unknown>): Promise<void> {
   const cache = new Map<string, WacallsSessionMap>();
-  return despacharEventoWacalls(pool, cache, JSON.stringify(ev), logMudo);
+  return dispatchWacallsEvent(pool, cache, JSON.stringify(ev), logMudo);
 }
 
 async function one<T extends pg.QueryResultRow>(text: string, params: unknown[] = []): Promise<T | undefined> {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { templateVariablesSchema } from '@/lib/channels/meta/variaveis-do-fluxo';
 
-import { PRIORIDADES_DA_TAREFA } from '@/lib/tarefas/tipos';
+import { TASK_PRIORITIES } from '@/lib/tarefas/tipos';
 import { ehOpDeData, OPS_DE_DATA } from './condicao-por-data';
 
 /**
@@ -227,7 +227,7 @@ export const internalTaskConfigSchema = z.strictObject({
     z.literal('dono_do_lead'),
     z.strictObject({ usuario_id: z.string().uuid() }),
   ]),
-  prioridade: z.enum(PRIORIDADES_DA_TAREFA),
+  prioridade: z.enum(TASK_PRIORITIES),
 });
 
 

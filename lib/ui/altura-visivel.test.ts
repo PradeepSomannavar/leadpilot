@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useAlturaVisivel } from "./altura-visivel";
+import { useVisibleHeight } from "./altura-visivel";
 
 class ViewportFake extends EventTarget {
   height = 844;
@@ -38,7 +38,7 @@ afterEach(() => {
 function mount(active = true) {
   const el = document.createElement("div");
   const ref = { current: el };
-  const hook = renderHook(({ a }) => useAlturaVisivel(ref, a), { initialProps: { a: active } });
+  const hook = renderHook(({ a }) => useVisibleHeight(ref, a), { initialProps: { a: active } });
   return { el, hook };
 }
 

@@ -13,7 +13,7 @@ import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
+import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
@@ -81,7 +81,7 @@ export function SidebarContent({
       : activeOrg?.marca?.logoUrl
         ? null
         : brand.logoDarkUrl;
-  const brandOfProduct = marcaEhADoProduto({ name: nameLocal, logoUrl: logo ?? null });
+  const brandOfProduct = isProductBranding({ name: nameLocal, logoUrl: logo ?? null });
 
   return (
     <>

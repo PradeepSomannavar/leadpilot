@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
 import { useT } from "@/hooks/i18n/useT";
 import { Palette } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ export function SeletorDeCorDaEtiqueta({ cor: colorLocal, onChange, tag, disable
       <PopoverContent align="end" className="w-auto p-3">
         <p className="mb-2 text-xs font-semibold text-text">{labelOfTrigger}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {PALETA_DE_ETIQUETAS.map((tone) => (
+          {TAG_PALETTE.map((tone) => (
             <button
               key={tone}
               type="button"
@@ -65,7 +65,7 @@ export function SeletorDeCorDaEtiqueta({ cor: colorLocal, onChange, tag, disable
                 setOpen(false);
               }}
               aria-pressed={colorLocal === tone}
-              aria-label={t(NOME_DO_TOM[tone] ?? tone)}
+              aria-label={t(SHADE_NAME[tone] ?? tone)}
               title={tone}
               className={cn(
                 "size-7 rounded-full border-2 transition-transform",

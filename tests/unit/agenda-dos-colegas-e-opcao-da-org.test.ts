@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { recusaMudancaNaAgendaAlheia } from "@/app/api/v1/agenda/agendamentos/_handler";
-import { colegasPodemMexerNaAgendaLigado } from "@/lib/schemas/settings";
+import { isCalendarEditingByTeammatesEnabled } from "@/lib/schemas/settings";
 
 const OTHER = "00000000-0000-4000-8000-0000000000bb";
 
@@ -66,22 +66,22 @@ it("option OFF: commitment without owner remains with whoever is in charge", () 
 });
 
 it("the screen ruler: only the explicit boolean `false` turns it off", () => {
-  expect(colegasPodemMexerNaAgendaLigado({}), "chave ausente = o padrão").toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado({ colegas_podem_mexer_na_agenda: true })).toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado({ colegas_podem_mexer_na_agenda: false })).toBe(false);
+  expect(isCalendarEditingByTeammatesEnabled({}), "chave ausente = o padrão").toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ colegas_podem_mexer_na_agenda: true })).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ colegas_podem_mexer_na_agenda: false })).toBe(false);
 
 
-  expect(colegasPodemMexerNaAgendaLigado({ colegas_podem_mexer_na_agenda: "false" })).toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado({ colegas_podem_mexer_na_agenda: 0 })).toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado(null)).toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado([])).toBe(true);
-  expect(colegasPodemMexerNaAgendaLigado({ crm: { cliente_pela_agenda: true } })).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ colegas_podem_mexer_na_agenda: "false" })).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ colegas_podem_mexer_na_agenda: 0 })).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled(null)).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled([])).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ crm: { cliente_pela_agenda: true } })).toBe(true);
 });
 
 it("the option does not live in settings.agenda, and it is on purpose", () => {
-  expect(colegasPodemMexerNaAgendaLigado({ agenda: { atraso_de_confirmacao: 10 } })).toBe(true);
+  expect(isCalendarEditingByTeammatesEnabled({ agenda: { atraso_de_confirmacao: 10 } })).toBe(true);
   expect(
-    colegasPodemMexerNaAgendaLigado({
+    isCalendarEditingByTeammatesEnabled({
       agenda: { atraso_de_confirmacao: 10 },
       colegas_podem_mexer_na_agenda: false,
     }),

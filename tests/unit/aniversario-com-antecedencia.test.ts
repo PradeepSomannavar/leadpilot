@@ -11,7 +11,7 @@ import {
   birthdayConfig,
 } from "@/lib/automation/aniversario-do-contato";
 import { env } from "@/lib/env";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
 const dubles = vi.hoisted(() => ({
   auditar: vi.fn(async () => undefined),
@@ -256,7 +256,7 @@ describe("the early warning calendar account", () => {
 describe("the birthday scan in advance", () => {
   it("the device sees the emitter (positive control)", () => {
     expect(triggerThatCronEmits()).toBe("contact.birthday");
-    expect(entityThatCronEmits()).toBe(ENTIDADE_ESPERADA_POR_GATILHO["contact.birthday"]);
+    expect(entityThatCronEmits()).toBe(EXPECTED_ENTITY_BY_TRIGGER["contact.birthday"]);
   });
 
   it("⭐ N=0 goes off ON THE DAY, at 9am local time — and only there", async () => {

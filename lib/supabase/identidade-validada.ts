@@ -5,25 +5,25 @@ import {
   cookieSession,
 } from "@/lib/auth/cache-curto";
 
-export const MARGEM_DE_RENOVACAO_DO_AUTH_JS_MS = 90_000;
+export const AUTH_JS_REFRESH_MARGIN_MS = 90_000;
 
-export interface RespostaDeIdentidade {
+export interface IdentityResponse {
   data: { user: { id: string } | null };
   error: { name?: string; message?: string } | null;
 }
 
-export async function validarIdentidade(
-  load: () => Promise<RespostaDeIdentidade>,
+export async function validateIdentity(
+  load: () => Promise<IdentityResponse>,
   cookies: { name: string; value: string }[],
-): Promise<RespostaDeIdentidade> {
+): Promise<IdentityResponse> {
   const session = cookieSession(cookies);
   if (!session || session.expiraEm === null) return load();
 
-  return withShortCache<RespostaDeIdentidade>({
+  return withShortCache<IdentityResponse>({
     chave: `sessao:${session.chave}`,
     etiquetas: [sessionTag(session.chave)],
     etiquetasDoValor: (r) => (r.data.user ? [userTag(r.data.user.id)] : []),
-    ate: session.expiraEm - MARGEM_DE_RENOVACAO_DO_AUTH_JS_MS,
+    ate: session.expiraEm - AUTH_JS_REFRESH_MARGIN_MS,
     guardar: (r) => !r.error && !!r.data.user,
     carregar: load,
   });

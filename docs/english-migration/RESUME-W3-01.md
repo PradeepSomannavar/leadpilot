@@ -1,4 +1,24 @@
-# W3-01 checkpoint — EXP-06 checked
+# W3-01 checkpoint — EXP-07 checked
+
+## Current map: EXP-07
+
+- EXP-06 committed/pushed as **`18ba177d7`**; clean tree before applying EXP-07.
+- EXP-07 dry/application each: **632 symbols / 710 files / 0 failed**.
+- Production repair: nine consumer/barrel/collision files; local collision fixed with
+  `conversationWithAgentName`. Script audit: no stale direct map07 references.
+- Primary repaired **54 mock export keys in 46 files**. Two test-reference partitions
+  and architecture/dynamic audit run in parallel; runtime-literal audit also running.
+- Per user-approved streamlined policy: only typecheck/reference/diff checks per map;
+  broad lint/full unit after EXP-09. EXP-07 is not yet accepted or committed.
+- Final typecheck **exit 0**, static import/mock scan **exit 0 / 0 findings**,
+  diff whitespace check passed. Runtime audit: **500 production files / 0 literal changes**.
+  Three additional `DeviceContact` type imports through a barrel repaired after first check.
+  EXP-07 is ready to commit/push; no broad lint/test suite was run for this map.
+- Next: EXP-08, **1,313 entries / 703 declaration files**. Preserve explicit import
+  aliases and JSX prop/member names while renaming components/functions.
+- Evidence temp prefix `w3-exp07-*`; copy executable backups only as `.cjs.txt`.
+
+The EXP-06 sections below are historical.
 
 ## Current map: EXP-06
 

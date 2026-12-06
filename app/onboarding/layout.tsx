@@ -6,7 +6,7 @@ import { Stepper } from "./_components/Stepper";
 import { OutrasOrganizacoes } from "./_components/OutrasOrganizacoes";
 import { SkipToEnd } from "./_components/SkipToEnd";
 import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
+import { isProductBranding } from "@/lib/branding";
 import { installationBranding } from "@/lib/branding/instalacao";
 import { DRAWN_ICON, tabIcon } from "@/lib/branding/icone";
 import { outputBranding } from "@/lib/branding/saida";
@@ -46,7 +46,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   const marcaDoIcone = await outputBranding(null);
   const simboloDoProduto =
     iconeUrl === DRAWN_ICON &&
-    marcaEhADoProduto({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
+    isProductBranding({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
 
   return (
     <IdiomaProvider locale={user.idioma}>

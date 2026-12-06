@@ -41,7 +41,7 @@
  */
 import { z } from "zod";
 
-import { lerEnvelope, type LeituraDeEnvelope } from "@/lib/webhooks/contrato";
+import { readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contrato";
 
 const textLocal = z.string().nullish();
 
@@ -87,6 +87,6 @@ export const zernioEnvelopeSchema = z.looseObject({
 
 export type ZernioEnvelope = z.infer<typeof zernioEnvelopeSchema>;
 
-export function readZernioEnvelope(rawBody: string): LeituraDeEnvelope<ZernioEnvelope> {
-  return lerEnvelope(rawBody, zernioEnvelopeSchema);
+export function readZernioEnvelope(rawBody: string): EnvelopeReadResult<ZernioEnvelope> {
+  return readEnvelope(rawBody, zernioEnvelopeSchema);
 }

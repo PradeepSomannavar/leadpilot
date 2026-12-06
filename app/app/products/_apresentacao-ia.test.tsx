@@ -11,9 +11,9 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 import { CatalogProductAiPresentation } from "@/app/app/products/_apresentacao-ia";
 import { apiClient } from "@/lib/api/client";
 import type { CatalogProductPresentationPublic } from "@/lib/catalogo/apresentacao";
-import type { Produto } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/produtos";
 
-const APARTAMENTO: Produto = {
+const APARTAMENTO: Product = {
   id: "11111111-1111-4111-8111-111111111111",
   codigo: "APTO-MOEMA",
   nome: "Apartamento em Moema",

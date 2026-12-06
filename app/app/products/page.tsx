@@ -20,7 +20,7 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { COLUNAS_DO_PRODUTO, type Produto } from "@/lib/schemas/produtos";
+import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,12 +54,12 @@ export default async function ProdutosPage({
   const consultaDoCatalogo = (soContar: boolean) => {
     const q = supabase
       .from("catalog_products")
-      .select(soContar ? "id" : COLUNAS_DO_PRODUTO, { count: "exact", head: soContar })
+      .select(soContar ? "id" : PRODUCT_COLUMNS, { count: "exact", head: soContar })
       .eq("organization_id", activeOrg.orgId);
     return filtro ? q.or(filtro) : q;
   };
 
-  let produtos: Produto[] = [];
+  let produtos: Product[] = [];
   let total = 0;
   // Termo abaixo do piso (uma letra, só pontuação) NÃO vai ao banco e não lista
   // nada — o mesmo desfecho da rota e da busca de contatos.
@@ -80,7 +80,7 @@ export default async function ProdutosPage({
     // Erro do banco não vira "nenhum produto cadastrado": a tela de erro do app
     // diz que algo falhou, em vez de afirmar que o catálogo está vazio.
     if (error) throw new Error(`Couldn't read the catalog: ${error.message}`);
-    produtos = (data ?? []) as unknown as Produto[];
+    produtos = (data ?? []) as unknown as Product[];
     total = count ?? produtos.length;
   }
 

@@ -14,7 +14,7 @@ import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condicao-por-data";
 import { changedFields } from "@/lib/leads/campos-alterados";
 import { deadlineDay } from "@/lib/lgpd/sla";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/tempo/agora";
 
 export const CHEGADA = "2026-11-04T09:10:00.123Z";
 export const CHEGADA_MS = Date.parse(CHEGADA);
@@ -66,12 +66,12 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       },
     },
     {
-      nome: "instanteDoBanco",
+      nome: "databaseInstant",
       onde: "lib/tempo/agora.ts:171",
 
 
       entrada: "valor",
-      exercitar: (valueRaw) => sameInstante(instanteDoBanco(valueRaw)),
+      exercitar: (valueRaw) => sameInstante(databaseInstant(valueRaw)),
     },
     {
       nome: "falasDoSnapshot",

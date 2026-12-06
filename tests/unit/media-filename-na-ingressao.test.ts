@@ -11,7 +11,7 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
 import { nomeOriginalDoDocumento } from "@/components/inbox/media/media-utils";
 import { ingestMetaEcho, ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import { parseMetaWebhook, type InboundMessageEvent, type OutboundEchoEvent } from "@/lib/channels/meta/webhook";
-import { conferirContratoWaha, lerRoteamentoWaha } from "@/lib/waha/envelope";
+import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 type Row = Record<string, unknown>;
@@ -77,9 +77,9 @@ function adminFalse(): Duplo {
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 
 function hireWaha(corp: unknown) {
-  const stage1 = lerRoteamentoWaha(JSON.stringify(corp));
+  const stage1 = readWahaRouting(JSON.stringify(corp));
   if (!stage1.ok) throw new Error(`estágio 1 recusou: ${stage1.motivo}`);
-  const contract = conferirContratoWaha(stage1.envelope);
+  const contract = checkWahaContract(stage1.envelope);
   if (!contract.ok) {
     throw new Error(`contrato recusou: ${contract.motivo} (${contract.campos.join(", ")})`);
   }

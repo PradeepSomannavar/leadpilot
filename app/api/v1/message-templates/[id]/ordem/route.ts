@@ -10,11 +10,11 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { moverTemplateSchema } from "@/lib/schemas/templates";
+import { moveTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { ordemDaRenumeracao, posicaoEntre } from "@/lib/templates/ordem";
+import { renumberingOrder, positionBetween } from "@/lib/templates/ordem";
 
 export const dynamic = "force-dynamic";
 const COLS =
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const { user, org } = authz;
   const { id } = await params;
 
-  const parsed = moverTemplateSchema.safeParse(await req.json().catch(() => null));
+  const parsed = moveTemplateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -96,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     index = i + 1;
   }
 
-  const newPosition = posicaoEntre(previous, next);
+  const newPosition = positionBetween(previous, next);
 
   /**
    * Normal path: the midpoint exists and is strictly between the neighbors. Writes ONE
@@ -148,7 +148,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_templates")
-      .update({ ordem: ordemDaRenumeracao(i) })
+      .update({ ordem: renumberingOrder(i) })
       .eq("id", ids[i]!)
       .eq("organization_id", org.orgId)
       .select("id")
@@ -171,7 +171,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       );
     }
   }
-  return finish(true, ordemDaRenumeracao(index));
+  return finish(true, renumberingOrder(index));
 
   /** Records the effect and returns the final row. */
   async function finish(renumbered: boolean, position: number): Promise<Response> {

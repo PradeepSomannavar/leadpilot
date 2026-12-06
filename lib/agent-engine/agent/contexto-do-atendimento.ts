@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Queryable } from '../queue/queue';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { formatCents } from '@/lib/money';
-import { fusoValido, FUSO_PADRAO } from '@/lib/tempo/fusos';
+import { validTimeZone, DEFAULT_TIME_ZONE } from '@/lib/tempo/fusos';
 
 export type ContextCategory = 'perfil' | 'decisoes' | 'operacoes' | 'continuidade';
 export interface ContextCoverage {
@@ -94,7 +94,7 @@ export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenan
   const out = unavailableCustomerServiceContext();
   out.estadoDoJob = f.job ? string(f.job.status) : 'unavailable';
   const policy = object(f.policy);
-  if (Object.hasOwn(policy, 'timezone')) out.fuso = fusoValido(string(policy.timezone)) ? string(policy.timezone) : FUSO_PADRAO;
+  if (Object.hasOwn(policy, 'timezone')) out.fuso = validTimeZone(string(policy.timezone)) ? string(policy.timezone) : DEFAULT_TIME_ZONE;
   out.auxiliaresRevalidados = f.auxiliares !== undefined;
   if (Object.hasOwn(policy, 'skills')) out.skillsVigentes = array(policy.skills).map(s => string(s.version));
   out.validacaoComercial = {

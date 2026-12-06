@@ -37,7 +37,7 @@ import { createLeadSchema, type CreateLeadInput } from "@/lib/schemas/leads";
 import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads/campos-exigidos";
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
 import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
@@ -84,7 +84,7 @@ export function NewLeadDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const currencyOfValue = org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = org?.currency ?? DEFAULT_CURRENCY;
   const create = useCreateLead(pipelineId);
   const [conversationOnCreate, setConversationOnCreate] = useState<AlvoDeConversa | null>(null);
   const initialStage = useMemo(() => defaultStageId(stages), [stages]);
@@ -184,7 +184,7 @@ export function NewLeadDialog({
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      valueCents = parseReaisToCents(reais, currencyOfValue);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
         return;
@@ -359,7 +359,7 @@ export function NewLeadDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(currencyOfValue)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
@@ -386,7 +386,7 @@ export function NewLeadDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Recurring value (monthly)")} ({simboloDaMoeda(currencyOfValue)})
+                {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
