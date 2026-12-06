@@ -16,7 +16,7 @@ describe("PDF de propostas não leva marca da instalação/revendedor", () => {
 
   it("pdf-da-proposta.ts monta a marca do PDF via marcaDaOrganizacaoParaPdf, não via outputBranding", () => {
     const src = readFileSync("lib/propostas/pdf-da-proposta.ts", "utf-8");
-    expect(src).toMatch(/marcaDaOrganizacaoParaPdf/);
+    expect(src).toMatch(/organizationBrandForPdf/);
     expect(src).not.toMatch(/outputBranding/);
     expect(src).not.toMatch(/branding\/saida/);
     expect(src).not.toMatch(/branding\/instalacao/);

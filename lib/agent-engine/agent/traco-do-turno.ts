@@ -1,7 +1,7 @@
 
 
 import type pg from "pg";
-import { recusaDaChamada } from "@/lib/mcp/desfecho-da-chamada";
+import { callRejection } from "@/lib/mcp/desfecho-da-chamada";
 import type { ToolSet } from "../edge/llm/run-model-call";
 import type { Logger } from "../obs/logger";
 import type { TurnAgentResolution } from "./resolve-turn-agent";
@@ -189,7 +189,7 @@ export function wrapToolsWithTracing(
         const resultLocal = await execute(input, options);
 
 
-        const rejection = isBlockOfBreaker(resultLocal) ? null : recusaDaChamada(resultLocal);
+        const rejection = isBlockOfBreaker(resultLocal) ? null : callRejection(resultLocal);
         const state: ToolState = isBlockOfBreaker(resultLocal)
           ? "bloqueada"
           : rejection !== null

@@ -4,9 +4,9 @@ vi.mock("sonner", () => ({ toast: vi.fn() }));
 vi.mock("./emit", () => ({ emitNotification: vi.fn() }));
 
 import { toast } from "sonner";
-import { entregarAviso } from "./deliver";
+import { deliverNotice } from "./deliver";
 import { emitNotification } from "./emit";
-import { gravarCanal } from "./prefs";
+import { saveChannel } from "./prefs";
 
 describe("entregarAviso", () => {
   beforeEach(() => {
@@ -20,7 +20,7 @@ describe("entregarAviso", () => {
   });
 
   it("manda toast and push when the dois channels estãthe ligados", async () => {
-    entregarAviso({
+    deliverNotice({
       category: "lead_assigned",
       kind: "lead_assigned",
       title: "Lead atribuído",
@@ -31,8 +31,8 @@ describe("entregarAviso", () => {
   });
 
   it("omite push when the channel está disabled", async () => {
-    gravarCanal("lead_won", "push", false);
-    entregarAviso({
+    saveChannel("lead_won", "push", false);
+    deliverNotice({
       category: "lead_won",
       kind: "lead_won",
       title: "Lead won",
@@ -44,16 +44,16 @@ describe("entregarAviso", () => {
   });
 
   it("push of message disabled: the lead atribuíof the continues indo à bandeja (each tipo é the its)", async () => {
-    gravarCanal("message", "push", false);
-    entregarAviso({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
+    saveChannel("message", "push", false);
+    deliverNotice({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
     expect(toast).toHaveBeenCalledTimes(1);
     await new Promise((r) => setTimeout(r, 0));
     expect(emitNotification).toHaveBeenCalledTimes(1);
   });
 
   it("the push of the PRÓPRIO tipo disabled: nãthe vai à bandeja, and the toast stays", async () => {
-    gravarCanal("lead_assigned", "push", false);
-    entregarAviso({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
+    saveChannel("lead_assigned", "push", false);
+    deliverNotice({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
     expect(toast).toHaveBeenCalledTimes(1);
     await new Promise((r) => setTimeout(r, 0));
     expect(emitNotification).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("entregarAviso", () => {
       localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     });
 
-    entregarAviso({
+    deliverNotice({
       category: "message",
       kind: "message_inbound",
       title: "Maria Souza",
@@ -86,7 +86,7 @@ describe("entregarAviso", () => {
   });
 
   it("aviso without destino nãthe ganha theçãthe — botãthe dead nãthe é conserto", () => {
-    entregarAviso({
+    deliverNotice({
       category: "lead_assigned",
       kind: "lead_assigned",
       title: "Lead atribuído",
@@ -98,7 +98,7 @@ describe("entregarAviso", () => {
   });
 
   it("the toast stays with the conteúof the; the bandeja continues the opçãthe declarada", async () => {
-    entregarAviso({
+    deliverNotice({
       category: "message",
       kind: "message_inbound",
       title: "Maria Souza",
@@ -112,7 +112,7 @@ describe("entregarAviso", () => {
   });
 
   it("modo 'name': the bandeja mostra the título and the corpo without prévia, NEVER the corpo", async () => {
-    entregarAviso({
+    deliverNotice({
       category: "mention",
       kind: "mention",
       title: "You were mentioned",
@@ -126,7 +126,7 @@ describe("entregarAviso", () => {
   it("without opçãthe declarada, pergunta to the server and aplica the resposta", async () => {
     const fetchFake = vi.fn(async () => new Response(JSON.stringify({ data: { conteudo: "nome" } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchFake);
-    entregarAviso({
+    deliverNotice({
       category: "lead_assigned",
       kind: "lead_assigned",
       title: "Lead assigned to you",
@@ -144,7 +144,7 @@ describe("entregarAviso", () => {
     ["opção desconhecida", async () => new Response(JSON.stringify({ data: { conteudo: "tudo" } }), { status: 200 })],
   ])("sem opção válida (%s), a bandeja sai neutra", async (_case, response) => {
     vi.stubGlobal("fetch", vi.fn(response));
-    entregarAviso({ category: "call_inbound", kind: "call_inbound", title: "Incoming call", body: "Ana · 11 99999-0000" });
+    deliverNotice({ category: "call_inbound", kind: "call_inbound", title: "Incoming call", body: "Ana · 11 99999-0000" });
     await vi.waitFor(() => expect(emitNotification).toHaveBeenCalledTimes(1));
     expect(vi.mocked(emitNotification).mock.calls.at(-1)![0]).toMatchObject({ title: "New alert", body: "" });
   });

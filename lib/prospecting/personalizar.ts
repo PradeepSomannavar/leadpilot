@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const personalizacaoProspeccaoSchema = z
+export const prospectingPersonalizationSchema = z
   .object({
     vocabulario: z.record(z.string().trim().min(1).max(120), z.string().trim().min(1).max(120)).optional(),
     vendedor_nome: z.string().trim().max(80).optional(),
@@ -9,18 +9,18 @@ export const personalizacaoProspeccaoSchema = z
   })
   .strict();
 
-export type PersonalizacaoProspeccao = z.infer<typeof personalizacaoProspeccaoSchema>;
+export type ProspectingPersonalization = z.infer<typeof prospectingPersonalizationSchema>;
 
-export const PERSONALIZACAO_VAZIA: PersonalizacaoProspeccao = {};
+export const EMPTY_PERSONALIZATION: ProspectingPersonalization = {};
 
-export function lerPersonalizacao(settings: unknown): PersonalizacaoProspeccao {
-  if (!settings || typeof settings !== "object") return PERSONALIZACAO_VAZIA;
+export function readPersonalization(settings: unknown): ProspectingPersonalization {
+  if (!settings || typeof settings !== "object") return EMPTY_PERSONALIZATION;
   const slice = (settings as Record<string, unknown>)["prospeccao"];
-  const parsed = personalizacaoProspeccaoSchema.safeParse(slice ?? {});
-  return parsed.success ? parsed.data : PERSONALIZACAO_VAZIA;
+  const parsed = prospectingPersonalizationSchema.safeParse(slice ?? {});
+  return parsed.success ? parsed.data : EMPTY_PERSONALIZATION;
 }
 
-export function blocoVozVendedor(p: PersonalizacaoProspeccao): string {
+export function salespersonVoiceBlock(p: ProspectingPersonalization): string {
   const rowsLocal: string[] = [];
   if (p.vendedor_nome) rowsLocal.push(`- Name: ${p.vendedor_nome} (introduce yourself by name when it sounds natural)`);
   if (p.vendedor_apresentacao) rowsLocal.push(`- What it does: ${p.vendedor_apresentacao}`);
@@ -29,7 +29,7 @@ export function blocoVozVendedor(p: PersonalizacaoProspeccao): string {
   return `Quem envia as mensagens (escreva na voz dessa pessoa):\n${rowsLocal.join("\n")}`;
 }
 
-export interface LeitorDeSettings {
+export interface SettingsReader {
   query(
     sql: string,
     params: unknown[],
@@ -40,16 +40,16 @@ export interface LeitorDeSettings {
  * Reads `settings.prospeccao` from the organization. Fail-open: any failure (or
  * absence) becomes empty personalization — the tick and preview never fail because of it.
  */
-export async function personalizacaoDaOrganizacao(
-  db: LeitorDeSettings,
+export async function organizationPersonalization(
+  db: SettingsReader,
   organizationId: string,
-): Promise<PersonalizacaoProspeccao> {
+): Promise<ProspectingPersonalization> {
   try {
     const { rows } = await db.query("select settings from organizations where id = $1", [
       organizationId,
     ]);
-    return lerPersonalizacao(rows[0]?.settings);
+    return readPersonalization(rows[0]?.settings);
   } catch {
-    return PERSONALIZACAO_VAZIA;
+    return EMPTY_PERSONALIZATION;
   }
 }

@@ -34,11 +34,11 @@ import { sendFinalResponse } from "./finalize";
 import { finalizeHandoff } from "./handoff";
 import { loadHistoryWithBudget } from "./history";
 import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
-import { carregarServidorMcpExternoDoTurno } from "@/lib/mcp/servidor-externo/carregar";
-import { carregarServidoresDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agente/carregar";
+import { loadTurnExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
+import { loadAgentServersForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
 import { enabledModules } from "@/lib/instalacao/modulos";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { serializeSteps } from "./serialize";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
@@ -525,7 +525,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     };
     const handoffSignal: RuntimeHandoffSignal = { triggered: false };
 
-    const externalServer = await carregarServidorMcpExternoDoTurno(
+    const externalServer = await loadTurnExternalMcpServer(
       admin,
       run.organization_id,
       version.tool_ids ?? [],
@@ -545,7 +545,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     );
 
 
-    const agentServers = await carregarServidoresDoAgenteNoTurno(
+    const agentServers = await loadAgentServersForTurn(
       admin,
       run.organization_id,
       run.agent_id,
@@ -566,7 +566,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
 
       pipelineIds: (version as { pipeline_ids?: string[] }).pipeline_ids ?? [],
       modulosLigados: await enabledModules(admin),
-      capacidadesLigadas: await capacidadesDaOrganizacao(admin, run.organization_id),
+      capacidadesLigadas: await organizationCapabilities(admin, run.organization_id),
       handoffSignal,
       ...(externalServer ? { servidorMcpExterno: externalServer } : {}),
       ...(agentServers.length > 0 ? { servidoresDoAgente: agentServers } : {}),

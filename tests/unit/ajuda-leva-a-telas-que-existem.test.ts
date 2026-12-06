@@ -4,8 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { HELP_BLOCKS, visibleBlocks } from "@/lib/ajuda/hub";
-import { GRUPO_NO_RODAPE, NAV_CATALOG } from "@/lib/navigation/catalogo";
-import { destinosDaInterface } from "@/lib/navigation/interface";
+import { FOOTER_GROUP, NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { interfaceDestinations } from "@/lib/navigation/interface";
 
 const ROOT = process.cwd();
 const BASE = path.join(ROOT, "app", "app");
@@ -25,7 +25,7 @@ describe("in-product help", () => {
     const item = NAV_CATALOG.find((d) => d.href === "/app/ajuda");
     if (!item) throw new Error("o item /app/ajuda não existe em NAV_CATALOG");
 
-    expect(item.group, "Ajuda tem de viver no rodapé fixo").toBe(GRUPO_NO_RODAPE);
+    expect(item.group, "Ajuda tem de viver no rodapé fixo").toBe(FOOTER_GROUP);
     expect("sidebar" in item && item.sidebar, "sem `sidebar: true` o rodapé não a desenha").toBe(
       true,
     );
@@ -47,7 +47,7 @@ describe("in-product help", () => {
 
 
   it("the installer block only appears for the server owner", () => {
-    const destinations = destinosDaInterface(undefined, false, "admin", [], []);
+    const destinations = interfaceDestinations(undefined, false, "admin", [], []);
     const toWhoUses = visibleBlocks(false, destinations).map((b) => b.titulo);
     const toWhoInstalls = visibleBlocks(true, destinations).map((b) => b.titulo);
 
@@ -60,7 +60,7 @@ describe("in-product help", () => {
   it("tenant admin with full interface maintains product journeys", () => {
 
 
-    const destinations = destinosDaInterface(undefined, false, "admin", [], []);
+    const destinations = interfaceDestinations(undefined, false, "admin", [], []);
     expect(visibleBlocks(false, destinations).flatMap((b) => b.itens).length).toBe(9);
   });
 });

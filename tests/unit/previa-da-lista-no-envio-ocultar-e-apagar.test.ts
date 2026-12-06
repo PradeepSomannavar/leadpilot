@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { previewFrom } from "@/app/api/v1/messages/_handler";
 import { POST as ocultar, DELETE as restaurar } from "@/app/api/v1/messages/[id]/hide/route";
 import { DELETE as apagar } from "@/app/api/v1/messages/[id]/route";
-import { CHAVE_DAS_MENCOES, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
-import type { RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
+import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MSG = "22222222-2222-4222-8222-222222222222";
@@ -143,16 +143,16 @@ describe("delete the preview that the CRM sending recorded", () => {
 
 describe("in group, hide and restore match the recorded preview with the name of the mentioned", () => {
   const LID = "75235009282237";
-  const mentions: RemetenteDeGrupo[] = [{ name: "Maria", phone: "+5531988887777", lid: LID }];
+  const mentions: GroupSender[] = [{ name: "Maria", phone: "+5531988887777", lid: LID }];
   const body = `oi @${LID}, tudo certo?`;
 
-  const recorded = previaDaMensagem(textoComMencoesResolvidas(body, mentions), "text");
+  const recorded = messagePreview(textWithResolvedMentions(body, mentions), "text");
 
   beforeEach(() => {
     conversationIsGroup = true;
     message = {
       id: MSG, organization_id: ORG, conversation_id: CONV, direction: "inbound",
-      body: body, type: "text", metadata: { [CHAVE_DAS_MENCOES]: mentions }, revoked_at: null,
+      body: body, type: "text", metadata: { [MENTIONS_KEY]: mentions }, revoked_at: null,
     };
   });
 

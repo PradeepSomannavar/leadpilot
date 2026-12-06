@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import type { Mudanca } from "@/lib/propostas/assistente";
+import type { Change } from "@/lib/propostas/assistente";
 
 interface AssistantResponse {
   disponivel: boolean;
   motivo: string | null;
-  mudancas: Mudanca[];
+  mudancas: Change[];
   nao_entendido: string | null;
   revision: number;
 }
@@ -37,7 +37,7 @@ export function AssistantPanel({
   const [gerando, setGerando] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   const [preview, setPreview] = useState<{
-    mudancas: Mudanca[];
+    mudancas: Change[];
     disponivel: boolean;
     motivo: string | null;
     nao_entendido: string | null;

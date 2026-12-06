@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
 import { MetaDoMesPanel, type MetaDaEmpresa } from "@/app/app/metrics/_components/MetaDoMesPanel";
-import type { ValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
+import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
 
 afterEach(cleanup);
 
@@ -25,7 +25,7 @@ function withIdioma(inValue: ReactNode, locale: "pt-BR" | "es" = "pt-BR") {
   return render(createElement(IdiomaProvider, { locale, children: inValue }));
 }
 
-function values(parcial: Partial<ValoresDoPeriodo> = {}): ValoresDoPeriodo {
+function values(parcial: Partial<PeriodValues> = {}): PeriodValues {
   return {
     base: "Negócios GANHOS com `closed_at` dentro da janela.",
     moeda: "BRL",

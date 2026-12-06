@@ -10,7 +10,7 @@ import {
   podarHistorico,
   type PodaDb,
 } from "@/app/api/v1/cron/data-retention/route";
-import { RETENCAO_MIDIA_DIAS_PISO } from "@/lib/retencao/politica";
+import { MIN_MEDIA_RETENTION_DAYS } from "@/lib/retencao/politica";
 
 const ROOT = process.cwd();
 const MIGRATION = join(
@@ -164,7 +164,7 @@ describe("cron data-retention batch drain (#1534)", () => {
     expect(r.midia_enfileirada).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
 
     expect(r.midia_tem_resto).toBe(true);
-    expect(r.retencao_midia_dias).toBe(RETENCAO_MIDIA_DIAS_PISO);
+    expect(r.retencao_midia_dias).toBe(MIN_MEDIA_RETENTION_DAYS);
   });
 
   it("for the first incomplete batch and sum overdue + orphaned", async () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 
-import { listarRegrasAutomaticas } from "./regras-automaticas";
+import { listAutomaticRules } from "./regras-automaticas";
 
 
-function databaseWith(rows: Array<Record<string, unknown>>): DepsDaOperacao["supabase"] {
+function databaseWith(rows: Array<Record<string, unknown>>): OperationsDeps["supabase"] {
   const chain = {
     select: () => chain,
     eq: () => chain,
@@ -13,7 +13,7 @@ function databaseWith(rows: Array<Record<string, unknown>>): DepsDaOperacao["sup
     then: (resolve: (value: unknown) => unknown) =>
       Promise.resolve({ data: rows, error: null }).then(resolve),
   };
-  return { from: () => chain } as unknown as DepsDaOperacao["supabase"];
+  return { from: () => chain } as unknown as OperationsDeps["supabase"];
 }
 
 const deps = (rows: Array<Record<string, unknown>>) =>
@@ -22,7 +22,7 @@ const deps = (rows: Array<Record<string, unknown>>) =>
     organizationId: "org-1",
     actor: { type: "user", id: "u-1" },
     requestId: "req-1",
-  }) as unknown as DepsDaOperacao;
+  }) as unknown as OperationsDeps;
 
 const RULE = (conditions: unknown) => ({
   id: "r1",
@@ -38,7 +38,7 @@ const RULE = (conditions: unknown) => ({
 });
 
 const count = async (conditions: unknown) => {
-  const rules = await listarRegrasAutomaticas(deps([RULE(conditions)]));
+  const rules = await listAutomaticRules(deps([RULE(conditions)]));
   return rules[0]!.quantidade_de_condicoes;
 };
 

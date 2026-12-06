@@ -174,7 +174,7 @@ describe("absencesDoAgentePublicado — the rule, without a bench in the middle"
   const faltas = (
     agent: { tool_ids: string[] | null; pipeline_ids: string[] | null },
     name: string | null = NAME_PIPELINE,
-  ) => store.faltasDoAgentePublicado(agent, { id: PIPELINE, name: name });
+  ) => store.publishedAgentGaps(agent, { id: PIPELINE, name: name });
 
   it("complete agent does not generate any faults", () => {
     expect(faltas({ tool_ids: ["crm_move_lead_stage"], pipeline_ids: [PIPELINE] })).toEqual([]);
@@ -188,7 +188,7 @@ describe("absencesDoAgentePublicado — the rule, without a bench in the middle"
   });
 
   it("the funnel marked by id, not by name: the same name in another funnel is not valid", () => {
-    const other = store.faltasDoAgentePublicado(
+    const other = store.publishedAgentGaps(
       { tool_ids: ["crm_move_lead_stage"], pipeline_ids: ["outro-funil-qualquer"] },
       { id: PIPELINE, name: NAME_PIPELINE },
     );
@@ -197,8 +197,8 @@ describe("absencesDoAgentePublicado — the rule, without a bench in the middle"
 
   it("the message is the sentences + the closing of the published version, once", () => {
     const list = faltas({ tool_ids: [], pipeline_ids: [] });
-    const message = store.mensagemDoAgenteIncompleto(list);
-    expect(message).toBe(`${list.map((f) => f.frase).join(" ")} ${store.FECHO_DA_VERSAO_PUBLICADA}`);
+    const message = store.incompleteAgentMessage(list);
+    expect(message).toBe(`${list.map((f) => f.frase).join(" ")} ${store.PUBLISHED_VERSION_CLOSING}`);
 
 
     expect(message.split("published version")).toHaveLength(2);

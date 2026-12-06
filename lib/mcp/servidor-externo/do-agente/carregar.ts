@@ -8,32 +8,32 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 
-import { fetchDeSaida, listarFerramentasDoServidor, type FerramentaRemota } from "../chamada";
-import { cabecalhosDoContato } from "../carregar";
-import { escritasLiberadasDaConexao, lerEscritaLiberada } from "../escrita-liberada";
-import { servidoresEscolhidos } from "../ids";
-import { hostDoEndpoint } from "../registro";
-import { TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS } from "../tempos-do-turno";
+import { outboundFetch, listServerTools, type RemoteTool } from "../chamada";
+import { contactHeaders } from "../carregar";
+import { connectionWriteAllowlist, readWriteAllowlist } from "../escrita-liberada";
+import { selectedServers } from "../ids";
+import { endpointHost } from "../registro";
+import { TURN_DISCOVERY_TIMEOUT_MS } from "../tempos-do-turno";
 import {
-  credencialProntaParaOTurno,
-  criarPedidoDeAutorizacao,
-  marcarUso,
-  renovarCredencial,
-  type CredencialDoContato,
+  turnReadyCredential,
+  createAuthorizationRequest,
+  markUsed,
+  refreshCredential,
+  type ContactCredential,
 } from "./credencial";
-import { hostsDoServidor } from "./oauth";
+import { serverHosts } from "./oauth";
 import {
-  lerServidoresDoAgente,
-  semSegredo,
-  type ServidorDoAgente,
-  type ServidorDoAgenteComSegredo,
+  readAgentServers,
+  withoutSecret,
+  type AgentServer,
+  type AgentServerWithSecret,
 } from "./registro";
 
 
-export interface ServidorDoAgenteProntoNoTurno {
+export interface ReadyAgentServerForTurn {
   estado: "pronto";
-  servidor: ServidorDoAgente;
-  ferramentas: readonly FerramentaRemota[];
+  servidor: AgentServer;
+  ferramentas: readonly RemoteTool[];
   /** Chamada: endpoint + credencial (chave do cadastro ou token do contato). */
   chamavel: { endpoint: string; chave: string | null };
   cabecalhos?: Readonly<Record<string, string>>;
@@ -53,16 +53,16 @@ export interface ServidorDoAgenteProntoNoTurno {
 }
 
 /** Um servidor `oauth_por_contato` sem token válido para o contato do turno. */
-export interface ServidorDoAgenteSemAutorizacao {
+export interface UnauthorizedAgentServer {
   estado: "sem_autorizacao";
-  servidor: ServidorDoAgente;
+  servidor: AgentServer;
   contato: string;
   pedirAcesso: (scopes?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
 }
 
-export type ServidorDoAgenteNoTurno = ServidorDoAgenteProntoNoTurno | ServidorDoAgenteSemAutorizacao;
+export type AgentServerForTurn = ReadyAgentServerForTurn | UnauthorizedAgentServer;
 
-export interface OpcoesDaCargaDoAgente {
+export interface AgentLoadOptions {
   contatoDoTurno?: string;
   conversaDoTurno?: string;
 
@@ -82,8 +82,8 @@ function isRefusalOfAuthentication(err: unknown): boolean {
  */
 function rememberToolsSeen(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
-  tools: readonly FerramentaRemota[],
+  server: AgentServerWithSecret,
+  tools: readonly RemoteTool[],
 ): void {
   if (!server.oauth) return;
   const seen = tools.slice(0, 200).map((f) => ({
@@ -105,38 +105,38 @@ function rememberToolsSeen(
 
 async function loadOauth(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
+  server: AgentServerWithSecret,
   contact: string,
-  options: OpcoesDaCargaDoAgente,
+  options: AgentLoadOptions,
   writesReleased: readonly string[],
-): Promise<ServidorDoAgenteNoTurno | null> {
-  const fetch = options.fetch ?? fetchDeSaida(hostsDoServidor(server.endpoint, server.oauth));
+): Promise<AgentServerForTurn | null> {
+  const fetch = options.fetch ?? outboundFetch(serverHosts(server.endpoint, server.oauth));
   const network = options.fetch ? { fetch: options.fetch } : {};
   const requestAccess = (scopes?: readonly string[]) =>
-    criarPedidoDeAutorizacao(supabase, {
+    createAuthorizationRequest(supabase, {
       servidor: server,
       contactId: contact,
       ...(options.conversaDoTurno ? { conversationId: options.conversaDoTurno } : {}),
       ...(scopes ? { escopos: scopes } : {}),
     });
-  const withoutAuthorization: ServidorDoAgenteSemAutorizacao = {
+  const withoutAuthorization: UnauthorizedAgentServer = {
     estado: "sem_autorizacao",
-    servidor: semSegredo(server),
+    servidor: withoutSecret(server),
     contato: contact,
     pedirAcesso: requestAccess,
   };
   if (!server.oauth || !server.oauthClientId) return null;
 
-  let credential: CredencialDoContato | null = await credencialProntaParaOTurno(supabase, server, contact, network);
+  let credential: ContactCredential | null = await turnReadyCredential(supabase, server, contact, network);
   if (!credential) return withoutAuthorization;
 
   const list = (token: string) =>
-    listarFerramentasDoServidor(
+    listServerTools(
       { endpoint: server.endpoint, chave: token },
-      { fetch, timeoutMs: TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS },
+      { fetch, timeoutMs: TURN_DISCOVERY_TIMEOUT_MS },
     );
 
-  let tools: FerramentaRemota[];
+  let tools: RemoteTool[];
   try {
     tools = await list(credential.accessToken);
   } catch (err) {
@@ -144,13 +144,13 @@ async function loadOauth(
       logger.warn("servidor MCP do agente nao respondeu — turno segue sem ele", {
         organization_id: server.organizationId,
         servidor_id: server.id,
-        endpoint: hostDoEndpoint(server.endpoint),
+        endpoint: endpointHost(server.endpoint),
         error: err instanceof Error ? err.message : String(err),
       });
       return null;
     }
     // 401 com token: renova uma vez e repete; falhou de novo = sem token.
-    credential = await renovarCredencial(supabase, server, contact, credential, network);
+    credential = await refreshCredential(supabase, server, contact, credential, network);
     if (!credential) return withoutAuthorization;
     try {
       tools = await list(credential.accessToken);
@@ -159,13 +159,13 @@ async function loadOauth(
     }
   }
 
-  void marcarUso(supabase, server.organizationId, credential.id);
+  void markUsed(supabase, server.organizationId, credential.id);
   rememberToolsSeen(supabase, server, tools);
 
   let current = credential;
-  const ready: ServidorDoAgenteProntoNoTurno = {
+  const ready: ReadyAgentServerForTurn = {
     estado: "pronto",
-    servidor: semSegredo(server),
+    servidor: withoutSecret(server),
     ferramentas: tools,
     chamavel: { endpoint: server.endpoint, chave: current.accessToken },
     contato: contact,
@@ -173,7 +173,7 @@ async function loadOauth(
     pedirAcesso: requestAccess,
     escritasLiberadas: writesReleased,
     renovarAcesso: async () => {
-      const newValue = await renovarCredencial(supabase, server, contact, current, network);
+      const newValue = await refreshCredential(supabase, server, contact, current, network);
       if (!newValue) return null;
       current = newValue;
       ready.chamavel = { endpoint: server.endpoint, chave: newValue.accessToken };
@@ -185,30 +185,30 @@ async function loadOauth(
 
 async function loadWithKey(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
-  options: OpcoesDaCargaDoAgente,
+  server: AgentServerWithSecret,
+  options: AgentLoadOptions,
   writesReleased: readonly string[],
-): Promise<ServidorDoAgenteNoTurno | null> {
+): Promise<AgentServerForTurn | null> {
   if (server.modo === "chave_estatica" && !server.chave) return null;
   const contact = options.contatoDoTurno;
 
 
   if (contact && options.noAtendimento !== true) return null;
   const headers = contact
-    ? await cabecalhosDoContato(supabase, server.organizationId, contact, options.conversaDoTurno)
+    ? await contactHeaders(supabase, server.organizationId, contact, options.conversaDoTurno)
     : undefined;
   if (headers === null) return null;
-  const fetch = options.fetch ?? fetchDeSaida(server.endpoint);
+  const fetch = options.fetch ?? outboundFetch(server.endpoint);
   const key = server.modo === "chave_estatica" ? server.chave : null;
   try {
-    const tools = await listarFerramentasDoServidor(
+    const tools = await listServerTools(
       { endpoint: server.endpoint, chave: key },
-      { fetch, timeoutMs: TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS, ...(headers ? { cabecalhos: headers } : {}) },
+      { fetch, timeoutMs: TURN_DISCOVERY_TIMEOUT_MS, ...(headers ? { cabecalhos: headers } : {}) },
     );
     if (tools.length === 0) return null;
     return {
       estado: "pronto",
-      servidor: semSegredo(server),
+      servidor: withoutSecret(server),
       ferramentas: tools,
       chamavel: { endpoint: server.endpoint, chave: key },
       fetch,
@@ -219,7 +219,7 @@ async function loadWithKey(
     logger.warn("servidor MCP do agente nao respondeu — turno segue sem ele", {
       organization_id: server.organizationId,
       servidor_id: server.id,
-      endpoint: hostDoEndpoint(server.endpoint),
+      endpoint: endpointHost(server.endpoint),
       error: err instanceof Error ? err.message : String(err),
     });
     return null;
@@ -227,17 +227,17 @@ async function loadWithKey(
 }
 
 
-export async function carregarServidoresDoAgenteNoTurno(
+export async function loadAgentServersForTurn(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string,
   toolIds: readonly string[],
-  options: OpcoesDaCargaDoAgente = {},
-): Promise<ServidorDoAgenteNoTurno[]> {
-  const chosen = servidoresEscolhidos(toolIds);
+  options: AgentLoadOptions = {},
+): Promise<AgentServerForTurn[]> {
+  const chosen = selectedServers(toolIds);
   if (chosen.size === 0) return [];
   if (!(await isModuleEnabled(supabase, "mcp_por_agente"))) return [];
-  const servers = (await lerServidoresDoAgente(supabase, organizationId, agentId, { somenteAtivos: true })).filter(
+  const servers = (await readAgentServers(supabase, organizationId, agentId, { somenteAtivos: true })).filter(
     (s) => chosen.has(s.id),
   );
 
@@ -247,11 +247,11 @@ export async function carregarServidoresDoAgenteNoTurno(
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  const release = lerEscritaLiberada((organization as { settings?: unknown } | null)?.settings);
+  const release = readWriteAllowlist((organization as { settings?: unknown } | null)?.settings);
   const payloads = await Promise.all(
     servers.map(async (server) => {
       try {
-        const released = escritasLiberadasDaConexao(release, server.id);
+        const released = connectionWriteAllowlist(release, server.id);
         if (server.modo === "oauth_por_contato") {
 
           return options.contatoDoTurno
@@ -269,5 +269,5 @@ export async function carregarServidoresDoAgenteNoTurno(
       }
     }),
   );
-  return payloads.filter((c): c is ServidorDoAgenteNoTurno => c !== null);
+  return payloads.filter((c): c is AgentServerForTurn => c !== null);
 }

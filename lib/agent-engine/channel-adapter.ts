@@ -3,7 +3,7 @@ import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
 
 
-import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 
 
 
@@ -43,11 +43,11 @@ export interface ChannelSendInput {
 
         kind?: 'audio' | 'image';
 
-        type?: TipoDeMidiaComLegenda;
+        type?: MediaTypeWithCaption;
 
         filename?: string;
       }
-    | { url: string; mime: string; type: TipoDeMidiaComLegenda };
+    | { url: string; mime: string; type: MediaTypeWithCaption };
 
   materialId?: string;
 }

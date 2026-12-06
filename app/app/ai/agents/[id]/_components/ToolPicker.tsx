@@ -11,29 +11,29 @@ import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  PACOTES,
-  riscoMeta,
+  PACKAGES,
+  riskMetadata,
   type ToolBundle,
   type ToolRisk,
 } from "@/lib/mcp/tools/pacotes";
 import {
-  TETO_TOOLS_POR_AGENTE,
-  capacidadesAutomaticasDoPacote,
-  capacidadesCriticasDoPacote,
-  desligarPacote,
-  estadoDoPacote,
-  ligarPacote,
-  vagasExigidasPeloPacote,
-  textoDaContagem,
-  vagasRestantes,
-  type CapacidadeSelecionavel,
+  TOOLS_PER_AGENT_CAP,
+  automaticPackageCapabilities,
+  criticalPackageCapabilities,
+  disablePackage,
+  packageState,
+  enablePackage,
+  requiredPackageSlots,
+  countText,
+  remainingSlots,
+  type SelectableCapability,
 } from "@/lib/mcp/tools/selecao-por-pacote";
 // An external MCP server tool ID (`mcp_externo:*`, #3586) is not a
 // capability in this catalog — it is selected in the external server card, and this …
-import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import { isRemoteToolId } from "@/lib/mcp/servidor-externo/ids";
 
 /** What the `/api/v1/mcp/tools` route serves (snake_case on the wire). */
-export interface McpToolMeta extends CapacidadeSelecionavel {
+export interface McpToolMeta extends SelectableCapability {
   id: string;
   description: string;
   category: string;
@@ -68,7 +68,7 @@ interface ApiResponse {
   };
 }
 
-const ALL_PACKAGES: ReadonlyArray<ToolBundle> = PACOTES.map((p) => p.id);
+const ALL_PACKAGES: ReadonlyArray<ToolBundle> = PACKAGES.map((p) => p.id);
 
 const RISK_CLASS: Record<ToolRisk, string> = {
   seguro: "border-border/60 text-muted-foreground",
@@ -78,7 +78,7 @@ const RISK_CLASS: Record<ToolRisk, string> = {
 
 function BadgeRisco({ risco }: { risco: ToolRisk }) {
   const t = useT();
-  const meta = riscoMeta(risco);
+  const meta = riskMetadata(risco);
   return (
     <Badge variant="outline" className={`text-[11px] ${RISK_CLASS[risco]}`} title={t(meta.explicacao)}>
       {t(meta.rotulo)}
@@ -212,15 +212,15 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
     [catalogo],
   );
 
-  const availableSlots = vagasRestantes(value);
+  const availableSlots = remainingSlots(value);
   const full = availableSlots <= 0;
 
 /** Saved IDs no longer offered by the server — hiding them would be misleading. */
   const orfas = value.filter(
-    (id) => !ehToolIdRemoto(id) && !byName.has(id) && !disabledByOrg.has(id),
+    (id) => !isRemoteToolId(id) && !byName.has(id) && !disabledByOrg.has(id),
   );
   /** Tool selections from the EXTERNAL MCP SERVER (`mcp_externo:*`, #3586). */
-  const remotas = value.filter((id) => ehToolIdRemoto(id));
+  const remotas = value.filter((id) => isRemoteToolId(id));
 /** Saved IDs for capabilities disabled by the organization — they take effect again when enabled. */
   const savedDisabledItems = value.filter((id) => disabledByOrg.has(id));
 
@@ -231,7 +231,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
     requiredSlots = nextItems.length,
     toolBundle: ToolBundle | null = null,
   ) {
-    if (requiredSlots > TETO_TOOLS_POR_AGENTE) {
+    if (requiredSlots > TOOLS_PER_AGENT_CAP) {
       setRecusa({ texto: rejectionReason, pacote: toolBundle });
       return;
     }
@@ -241,13 +241,13 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
 
   function togglePackage(toolBundle: ToolBundle, enable: boolean) {
     if (enable) {
-      const nextItems = ligarPacote(value, catalogo, toolBundle);
+      const nextItems = enablePackage(value, catalogo, toolBundle);
 // The excess also counts the package's CRITICAL capabilities (issue #162):
-      const required = vagasExigidasPeloPacote(value, catalogo, toolBundle);
-      const excedente = required - TETO_TOOLS_POR_AGENTE;
+      const required = requiredPackageSlots(value, catalogo, toolBundle);
+      const excedente = required - TOOLS_PER_AGENT_CAP;
       applySelection(
         nextItems,
-        `${t("Turning on this package would go over")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities (missing")} ${excedente} ${
+        `${t("Turning on this package would go over")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities (missing")} ${excedente} ${
           excedente === 1 ? t("slot") : t("slots")
         }${t("). Turn off a package you use less first.")}`,
         required,
@@ -255,7 +255,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
       );
     } else {
       setRecusa(null);
-      onChange(desligarPacote(value, catalogo, toolBundle, ALL_PACKAGES));
+      onChange(disablePackage(value, catalogo, toolBundle, ALL_PACKAGES));
     }
   }
 
@@ -269,7 +269,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
       [...catalogo.map((c) => c.name), ...remotas, ...orfas].filter(
         (n) => value.includes(n) || n === name,
       ),
-      `${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities. Turn one off before turning on another.")}`,
+      `${t("You've already turned on")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities. Turn one off before turning on another.")}`,
     );
   }
 
@@ -290,7 +290,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 p-3">
         <p className="text-sm">
           <strong data-testid="consumo-teto">
-            {value.length} {t("of")} {TETO_TOOLS_POR_AGENTE}
+            {value.length} {t("of")} {TOOLS_PER_AGENT_CAP}
           </strong>{" "}
           {t("capabilities enabled")}
         </p>
@@ -305,10 +305,10 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
 
       {/* Default path: packages organized by journey. */}
       <div className="grid gap-3">
-        {PACOTES.map((toolBundle) => {
-          const automatic = capacidadesAutomaticasDoPacote(catalogo, toolBundle.id);
-          const critical = capacidadesCriticasDoPacote(catalogo, toolBundle.id);
-          const status = estadoDoPacote(value, catalogo, toolBundle.id);
+        {PACKAGES.map((toolBundle) => {
+          const automatic = automaticPackageCapabilities(catalogo, toolBundle.id);
+          const critical = criticalPackageCapabilities(catalogo, toolBundle.id);
+          const status = packageState(value, catalogo, toolBundle.id);
           const total = automatic.length + critical.length;
           const enabledItems = [...automatic, ...critical].filter((n) =>
             value.includes(n),
@@ -347,7 +347,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
                   </div>
                   <p className="text-xs text-muted-foreground">{t(toolBundle.explicacao)}</p>
                   <p className="text-xs text-muted-foreground" data-testid={`contagem-${toolBundle.id}`}>
-                    {textoDaContagem(total, enabledItems, t)}
+                    {countText(total, enabledItems, t)}
                   </p>
                 </div>
               </div>

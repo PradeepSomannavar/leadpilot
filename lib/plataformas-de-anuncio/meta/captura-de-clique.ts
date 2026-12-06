@@ -4,18 +4,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { undoInferredSource } from "@/lib/leads/origem-por-horario";
 import { logger } from "@/lib/logger";
 
-export interface ClickRefDaPaginaCasado {
+export interface MatchedPageClickRef {
 
   utm: Record<string, string>;
 }
 
 
-export async function casarClickRef(
+export async function matchClickRef(
   admin: SupabaseClient,
   organizationId: string,
   token: string,
   contactId: string,
-): Promise<ClickRefDaPaginaCasado | null> {
+): Promise<MatchedPageClickRef | null> {
 
 
   const { data: before, error: errorOfReservation } = await admin

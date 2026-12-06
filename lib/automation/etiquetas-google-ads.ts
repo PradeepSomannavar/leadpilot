@@ -1,6 +1,6 @@
 import {
-  CHAVES_DE_METADADOS_GOOGLE,
-  normalizarMetadadosGoogle,
+  GOOGLE_METADATA_KEYS,
+  normalizeGoogleMetadata,
 } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
 
 
@@ -35,8 +35,8 @@ export function googleAdsLabels(context: Record<string, unknown>, fields: unknow
   const metadata = object(lead?.source_metadata);
   if (!metadata || (lead?.source !== "google_ads" && metadata.ad_platform !== "google_ads")) return [];
 
-  const data = normalizarMetadadosGoogle(Object.fromEntries(
-    CHAVES_DE_METADADOS_GOOGLE.map((key) => [key, metadata[key]]),
+  const data = normalizeGoogleMetadata(Object.fromEntries(
+    GOOGLE_METADATA_KEYS.map((key) => [key, metadata[key]]),
   ));
   const result: string[] = [];
   for (const field of GOOGLE_ADS_LABEL_FIELDS) {

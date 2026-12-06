@@ -1,7 +1,7 @@
 
 
 import { currentExecutionBoundary } from "@/lib/atendimento/fronteira-server";
-import { rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
+import { senderLabel } from "@/lib/messaging/remetente-de-grupo";
 
 import type { LeadContext, LeadContextMessage } from "../../edge/crm/get-lead-context";
 import type { LeadStateRow } from "../lead-state";
@@ -31,7 +31,7 @@ function fromMessageRaw(m: LeadContextMessage): Parameters<typeof rowFromMessage
   return {
     quando: m.sent_at,
     de: m.direction === 'inbound' ? 'cliente' : 'nós',
-    ...(m.sender !== undefined ? { quem: rotuloDoRemetente(m.sender) } : {}),
+    ...(m.sender !== undefined ? { quem: senderLabel(m.sender) } : {}),
 
     ...(m.type !== undefined && m.type !== null && m.type !== 'text' ? { anexo: `[${m.type}]` } : {}),
     texto: m.body,
@@ -196,7 +196,7 @@ export function buildOpeningMessage(
           JSON.stringify({
             texto: mensagemAtual.body,
             ...(mensagemAtual.sender !== undefined
-              ? { remetente: rotuloDoRemetente(mensagemAtual.sender) }
+              ? { remetente: senderLabel(mensagemAtual.sender) }
               : {}),
           }),
         ]

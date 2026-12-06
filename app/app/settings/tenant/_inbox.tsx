@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
-import { lerInterface } from "@/lib/navigation/interface";
+import { readInterface } from "@/lib/navigation/interface";
 
 interface Props {
   /** O que está gravado hoje em `organizations.interface_settings`. */
@@ -21,7 +21,7 @@ interface Props {
  */
 export function InboxDaEmpresaForm({ initial }: Props) {
   const t = useT();
-  const [ligado, setLigado] = useState(() => lerInterface(initial).settings.bloquearAteAssumir === true);
+  const [ligado, setLigado] = useState(() => readInterface(initial).settings.bloquearAteAssumir === true);
   const [isPending, startTransition] = useTransition();
 
   function salvar() {

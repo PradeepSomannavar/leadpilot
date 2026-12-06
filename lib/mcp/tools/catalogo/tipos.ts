@@ -1,6 +1,6 @@
 
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 import type { McpToolCategory } from "../../types";
 import type { ToolBundle, ToolRisk } from "../pacotes";
@@ -26,11 +26,11 @@ export interface McpToolCatalogEntry {
 
   modulo?: OptionalModule;
   /** Capacidade que a ORGANIZACAO liga para si (`lib/organizacao/capacidades.ts`). */
-  capacidade?: CapacidadeDaOrganizacao;
+  capacidade?: OrganizationCapability;
 }
 
 
-export function declararTools(
+export function declareTools(
   entries: ReadonlyArray<McpToolCatalogEntry>,
 ): ReadonlyArray<McpToolCatalogEntry> {
   return entries;

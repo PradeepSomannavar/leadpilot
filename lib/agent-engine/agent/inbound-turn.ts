@@ -43,7 +43,7 @@ import {
   type LeadContextResult,
 } from '../edge/crm/get-lead-context';
 import { waitForDerivableMedia } from './espera-da-midia';
-import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
+import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
 import type { CrmEdgeConfig } from '../edge/crm/mcp-client';
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
@@ -84,7 +84,7 @@ import {
   prepareCompanyMaterial,
   type MaterialAttachment,
 } from './materiais-da-empresa';
-import { copiarMaterialNoStorage } from '@/lib/materiais/copiar-no-storage';
+import { copyMaterialInStorage } from '@/lib/materiais/copiar-no-storage';
 import {
   createImageProvenance,
   describeWithoutQuery,
@@ -128,7 +128,7 @@ import {
 } from "./abertura/checkpoint";
 import { buildOpeningMessage, ritualBlocks, type HistoryFormat } from "./abertura/ritual";
 import { caseSnapshot } from "./conversa-do-caso/contexto";
-import { lerRemetenteDeGrupo, type RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
+import { readGroupSender, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
 import { applySaveLeadNote, buildNotesIndexBlock, getLeadNoteBody } from './lead-notes';
 import { buildAppointmentsBlock } from './compromissos-do-contato';
 import { buildKnowledgeIndexBlock, DEFAULT_INDEX_BUDGET } from './indice-de-conhecimento';
@@ -206,7 +206,7 @@ import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './janela
 import { turnTriggersOnMessages } from './palavra-chave-do-gatilho';
 import { agentHasRepliedInCustomerService } from './agente-ja-respondeu';
 import { sendAfterHoursNotice, productionPorts } from './aviso-fora-do-horario';
-import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { deferredByWindow } from '../pacing/adiados-da-janela';
 import { loadChannelKnobs } from '../pacing/store';
@@ -671,7 +671,7 @@ export async function loadInboundForJob(
   db: Queryable,
   input: { tenantId: string; conversationId: string; inboundMessageId: string },
   verImagens = true,
-): Promise<{ body: string; sender: RemetenteDeGrupo | null } | null> {
+): Promise<{ body: string; sender: GroupSender | null } | null> {
   const result = await db.query<MessageBodyRow & { metadata: unknown }>(
     `select type, body, media_url, media_storage_path, media_derived_text, metadata
        from messages
@@ -684,7 +684,7 @@ export async function loadInboundForJob(
   );
   const row = result.rows[0];
   if (row === undefined) return null;
-  return { body: messageBody(row, verImagens), sender: lerRemetenteDeGrupo(row.metadata) };
+  return { body: messageBody(row, verImagens), sender: readGroupSender(row.metadata) };
 }
 
 
@@ -1209,7 +1209,7 @@ export interface AgentTurnInput {
 
     currentInboundText?: string;
 
-    currentInboundSender?: RemetenteDeGrupo;
+    currentInboundSender?: GroupSender;
 
     projeta?: boolean;
 
@@ -2067,7 +2067,7 @@ async function executarTurnoDoAgente(
       : contextKnobs;
 
 
-  const deadlineFromMedia = Date.now() + TETO_DA_ESPERA_DA_DERIVACAO_MS;
+  const deadlineFromMedia = Date.now() + DERIVATION_WAIT_CAP_MS;
 
   const waitMediaOfTurn = async (): Promise<void> => {
     if (preview) return;
@@ -3535,7 +3535,7 @@ async function executarTurnoDoAgente(
                 },
               };
             }
-            const prepared = await prepareCompanyMaterial(pool, copiarMaterialNoStorage(runLog), {
+            const prepared = await prepareCompanyMaterial(pool, copyMaterialInStorage(runLog), {
               tenantId,
               agentId: agentConfig.agentId,
               conversationId: input.conversationId,
@@ -3750,7 +3750,7 @@ async function executarTurnoDoAgente(
               };
 
               const output = { db: pool, organizationId: tenantId, conversationId: preview ? null : input.conversationId, via: "inbound_turn" as const, mensagem: { jobId: preview ? "" : liveJob().id, seq: seq + 1 }, avisar: (m: string, c: Record<string, unknown>) => runLog.warn(m, c) };
-              return enviarComSaidaConfiguravel(output, finalBody, (finalBody) => {
+              return sendWithConfigurableOptOut(output, finalBody, (finalBody) => {
                   bodiesSent.push(finalBody);
 
 
@@ -4784,7 +4784,7 @@ async function executarTurnoDoAgente(
             procedenciaDeImagens.viu,
 
             (materialId: string) =>
-              prepareCompanyMaterial(pool, copiarMaterialNoStorage(runLog), {
+              prepareCompanyMaterial(pool, copyMaterialInStorage(runLog), {
                 tenantId,
                 agentId: preview?.agent.agentId ?? agentConfig?.agentId ?? '',
                 conversationId: MEDIA_TEST_FOLDER,

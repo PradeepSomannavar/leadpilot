@@ -3,13 +3,13 @@ import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-con
 import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
-export interface NegocioBuscavel {
+export interface SearchableDeal {
   title: string | null;
   contact: NameableContact | null;
 }
 
 
-export function filtrarNegocios<T extends NegocioBuscavel>(deals: T[], search: string): T[] {
+export function filterDeals<T extends SearchableDeal>(deals: T[], search: string): T[] {
   const term = termWithoutAccents(search.trim());
   if (!term) return deals;
   return deals.filter(

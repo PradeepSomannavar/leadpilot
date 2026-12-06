@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 
-import { campaignConfigSchema, type OfertaDaCampanha, type Prospect } from "../../lib/prospecting/schema";
+import { campaignConfigSchema, type CampaignOffer, type Prospect } from "../../lib/prospecting/schema";
 
 export const TEXTO_DO_PAR = "Hoje só tenho Linktree. Consulte a análise da minha empresa e me explique o que vocês oferecem.";
-export const TRES_OFERTAS: OfertaDaCampanha[] = ["site", "automacao_crm", "automacao_n8n"];
+export const TRES_OFERTAS: CampaignOffer[] = ["site", "automacao_crm", "automacao_n8n"];
 export const COMPLEMENTO_TRES = "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 export const COMPLEMENTO_SEM_SITE = "Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 
 export async function criarFixtureDeOfertas(
   pool: pg.Pool,
   org: string,
-  offers: OfertaDaCampanha[] = TRES_OFERTAS,
+  offers: CampaignOffer[] = TRES_OFERTAS,
 ) {
   const ids = {
     org, agent: randomUUID(), version: randomUUID(), channel: randomUUID(),
@@ -119,7 +119,7 @@ export async function criarFixtureDeOfertas(
 
 export type FixtureDeOfertas = Awaited<ReturnType<typeof criarFixtureDeOfertas>>;
 
-export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, offers: OfertaDaCampanha[]) {
+export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, offers: CampaignOffer[]) {
   const result = await pool.query(
     "update prospecting_campaigns set config=jsonb_set(config,'{ofertas}',$3::jsonb) where organization_id=$1 and id=$2",
     [f.org, f.campaign, JSON.stringify(offers)],

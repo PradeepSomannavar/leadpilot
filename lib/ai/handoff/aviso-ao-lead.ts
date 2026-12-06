@@ -8,7 +8,7 @@ import {
   noticeText,
   type NoticeReason as MotivoDaFrase,
 } from "@/lib/escalacao/aviso-ao-lead";
-import { comecaComPalavraDeSaida } from "@/lib/opt-out/deteccao";
+import { startsWithOptOutWord } from "@/lib/opt-out/deteccao";
 import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
 import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
 
@@ -212,7 +212,7 @@ async function phraseReason(
       .limit(1)
       .maybeSingle();
     const last = (data as { body?: string | null } | null)?.body ?? null;
-    return comecaComPalavraDeSaida(last) ? "suspeita_de_opt_out" : recorded;
+    return startsWithOptOutWord(last) ? "suspeita_de_opt_out" : recorded;
   } catch {
     return recorded;
   }

@@ -17,8 +17,8 @@ import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio";
 import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
-import { recusaDeMidiaForaDaJanela } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
+import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
@@ -54,9 +54,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
   const mediaUrl =
     typeof config.media_url === "string" && config.media_url.trim() ? config.media_url.trim() : null;
-  let media: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
+  let media: { type: MediaTypeWithCaption; mime: string } | null = null;
   if (mediaUrl) {
-    const classificada = classificarMidiaComLegenda(mediaUrl);
+    const classificada = classifyMediaWithCaption(mediaUrl);
     if (!classificada.ok) {
       return { type: "send_whatsapp_message", status: "failed", error: classificada.motivo };
     }
@@ -89,7 +89,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
     if (media) {
-      const refusal = await recusaDeMidiaForaDaJanela(ctx.admin, {
+      const refusal = await outOfWindowMediaRejection(ctx.admin, {
         organizationId: ctx.organizationId,
         conversationId,
         agora: new Date(),

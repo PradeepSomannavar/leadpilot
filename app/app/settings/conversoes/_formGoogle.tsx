@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaConexaoGoogle } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
 import {
   CONVERSION_CATEGORIES,
   type ConversionCategory,
@@ -46,7 +46,7 @@ export function FormularioDeConversoesGoogle({
   dataManagerConfigurado = false,
   podeCriarAcao = false,
 }: {
-  estado: EstadoDaConexaoGoogle;
+  estado: GoogleConnectionState;
   /** Developer token na instalação — libera "Criar no Google". */
   podeCriarAcao?: boolean;
   idioma: Idioma;

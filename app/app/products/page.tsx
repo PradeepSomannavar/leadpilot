@@ -19,7 +19,7 @@ import { feedSourceView } from "@/lib/catalogo/fonte-do-feed";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO, type Produto } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -98,7 +98,7 @@ export default async function ProdutosPage({
     }
   }
 
-  const capacidadeLigada = (await capacidadesDaOrganizacao(supabase, activeOrg.orgId)).includes(
+  const capacidadeLigada = (await organizationCapabilities(supabase, activeOrg.orgId)).includes(
     "capacidade_do_produto",
   );
 

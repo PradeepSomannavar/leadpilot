@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/v1/anuncios/google/[org]/route";
 import {
-  lerIdentificadoresGoogle,
-  identificadorParaUpload,
+  readGoogleIdentifiers,
+  uploadIdentifier,
 } from "@/lib/plataformas-de-anuncio/google/identificadores";
-import { montarEvento } from "@/lib/plataformas-de-anuncio/google/data-manager";
-import type { ConversaoOffline, CredencialDeConversao } from "@/lib/plataformas-de-anuncio/types";
+import { buildEvent } from "@/lib/plataformas-de-anuncio/google/data-manager";
+import type { OfflineConversion, ConversionCredential } from "@/lib/plataformas-de-anuncio/types";
 
 const mock = vi.hoisted(() => ({ criar: vi.fn(), rate: vi.fn() }));
 vi.mock("@/lib/plataformas-de-anuncio/google/captura-de-clique", () => ({
-  criarClickRef: mock.criar,
+  createClickRef: mock.criar,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: mock.rate }));
 vi.mock("@/lib/plataformas-de-anuncio/landing-config", () => ({
-  lerConfigDaLanding: async () => ({
+  readLandingConfig: async () => ({
     whatsappE164: "+5511999999999",
     messageTemplate: "Olá [ref:{token}]",
   }),
@@ -96,14 +96,14 @@ describe("capture of Google identifiers", () => {
     },
   );
   it("reject object without identity and choose legacy identifier with explicit precedence", () => {
-    expect(lerIdentificadoresGoogle({ token: "nao-e-clique" })).toBeNull();
-    expect(identificadorParaUpload({ gclid: "g", gbraid: "b" })).toEqual({ gclid: "g" });
-    expect(identificadorParaUpload({ wbraid: "w" })).toEqual({ wbraid: "w" });
+    expect(readGoogleIdentifiers({ token: "nao-e-clique" })).toBeNull();
+    expect(uploadIdentifier({ gclid: "g", gbraid: "b" })).toEqual({ gclid: "g" });
+    expect(uploadIdentifier({ wbraid: "w" })).toEqual({ wbraid: "w" });
   });
   it("Data Manager preserves wbraid and omits value in qualification", () => {
     const credential = {
       google: { customerId: "1234567890", conversionActionId: "42" },
-    } as CredencialDeConversao;
+    } as ConversionCredential;
     const conversion = {
       eventoId: "lead:QualifiedLead",
       ocorridoEm: new Date("2026-09-24T01:00:00Z"),
@@ -111,8 +111,8 @@ describe("capture of Google identifiers", () => {
       identificadoresGoogle: { wbraid: "w" },
       valorCentavos: null,
       moeda: "BRL",
-    } as ConversaoOffline;
-    const event = montarEvento(credential, conversion).events[0];
+    } as OfflineConversion;
+    const event = buildEvent(credential, conversion).events[0];
     expect(event?.adIdentifiers).toEqual({ wbraid: "w" });
     expect(event).not.toHaveProperty("conversionValue");
     expect(event).not.toHaveProperty("currency");

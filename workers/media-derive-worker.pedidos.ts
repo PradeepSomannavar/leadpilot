@@ -12,7 +12,7 @@ import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { ehOptOutProvavel, ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
+import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { aConversaAgora, perguntarOsPedidosDoCliente } from "@/workers/ai-sentiment-worker.pedidos";
@@ -32,7 +32,7 @@ export interface PedidoFalado {
 
 export function pedidosQueARegraViuNaTranscricao(transcription: string): RequestId[] {
   const ids: RequestId[] = [];
-  if (ehPedidoDeOptOut(transcription) || ehOptOutProvavel(transcription)) ids.push("opt_out");
+  if (isOptOutRequest(transcription) || isLikelyOptOut(transcription)) ids.push("opt_out");
   if (detectHumanHandoffRequest(transcription)) ids.push("humano");
   return ids;
 }

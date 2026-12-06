@@ -11,31 +11,31 @@ import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { campaignConfigSchema, prospectingInputSchema, type Prospect } from "@/lib/prospecting/schema";
-import { arquivadaEm } from "@/lib/prospecting/arquivamento";
-import { configPadraoDaOrganizacao } from "@/lib/prospecting/config-padrao";
-import { provedorExigeCredencialDaOrganizacao } from "@/lib/prospecting/provedor";
-import { auditarSite } from "@/lib/prospecting/site-fetch";
-import { gravarPrevia } from "@/lib/prospecting/previa";
-import { gerarPreviaDoCandidato } from "@/lib/prospecting/previa-gerar";
-import { enriquecerSitesPendentes } from "@/lib/prospecting/site-enrich";
-import { lerPersonalizacao } from "@/lib/prospecting/personalizar";
+import { archivedAt } from "@/lib/prospecting/arquivamento";
+import { defaultOrganizationConfig } from "@/lib/prospecting/config-padrao";
+import { providerRequiresOrganizationCredential } from "@/lib/prospecting/provedor";
+import { auditSite } from "@/lib/prospecting/site-fetch";
+import { savePreview } from "@/lib/prospecting/previa";
+import { generateCandidatePreview } from "@/lib/prospecting/previa-gerar";
+import { enrichPendingSites } from "@/lib/prospecting/site-enrich";
+import { readPersonalization } from "@/lib/prospecting/personalizar";
 import {
-  completarLinksDoContato,
-  contatoPrecisaDeLinks,
-  linksDoCandidato,
+  completeContactLinks,
+  contactNeedsLinks,
+  candidateLinks,
 } from "@/lib/prospecting/links-do-candidato";
 import {
   activateCampaign,
   adjustPace,
   adjustTags,
-  arquivarCampanha,
-  assertCanalLivre,
+  archiveCampaign,
+  assertChannelAvailable,
   configureCredential,
   createSearch,
-  desarquivarCampanha,
-  descartarDesmarcadas,
+  unarchiveCampaign,
+  discardDeselected,
   editBriefing,
-  selecionarNaFila,
+  selectInQueue,
   validateConfig,
   withProspectingLock,
   type Campaign,
@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
     ]);
     // The UI only promises "Generating preview…" for a campaign without an
     // agent when a default agent exists (`config-padrao.ts`). Failure here does not break the list.
-    const previaPadrao = await configPadraoDaOrganizacao(db, org)
+    const previaPadrao = await defaultOrganizationConfig(db, org)
       .then((p) => p !== null)
       .catch(() => false);
     // `configured` enables search in the UI. `local-http` (#2942) does not save
@@ -145,8 +145,8 @@ export async function GET(req: NextRequest) {
     // organization credential is required.
     const configured =
       !!settings.rows.length ||
-      !(await provedorExigeCredencialDaOrganizacao(db, org).catch(() => true));
-    const personalization = lerPersonalizacao(
+      !(await providerRequiresOrganizationCredential(db, org).catch(() => true));
+    const personalization = readPersonalization(
       (organization.rows[0] as { settings?: unknown } | undefined)?.settings,
     );
     return ok(
@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
         return { selected: body.selected, candidates_id: rows.map((r) => r.id) };
       });
     } else if (body.action === "select_in_queue") {
-      const queue = await selecionarNaFila(pool, org, body.id, body.candidate_ids, body.selected);
+      const queue = await selectInQueue(pool, org, body.id, body.candidate_ids, body.selected);
       result = queue;
       // Count companies that actually changed (the server ignores those that could not change).
       auditMetadata = {
@@ -277,7 +277,7 @@ export async function POST(req: NextRequest) {
         changed: queue.changed_ids.length,
       };
     } else if (body.action === "discard_unselected") {
-      const discard = await descartarDesmarcadas(pool, org, body.id);
+      const discard = await discardDeselected(pool, org, body.id);
       result = discard;
       // History must record HOW MANY rows were removed: deletion is this route's
       // only irreversible action, and "someone deleted" without a count cannot be audited later.
@@ -296,7 +296,7 @@ export async function POST(req: NextRequest) {
         for (const target of alvos) {
           if (!target.website || target.website.trim() === "") continue;
           try {
-            const verdict = await auditarSite(target.website, currentIso);
+            const verdict = await auditSite(target.website, currentIso);
             const updated = await db.query(
               "update prospecting_candidates set data = data || jsonb_build_object('site', $4::jsonb), updated_at = now() where organization_id=$1 and campaign_id=$2 and id=$3",
               [org, body.id, target.id, JSON.stringify(verdict)],
@@ -341,8 +341,8 @@ export async function POST(req: NextRequest) {
       const padrao =
         campaignConfig.success && campaignConfig.data.agent_id
           ? null
-          : await configPadraoDaOrganizacao(pool, org);
-      const generated = await gerarPreviaDoCandidato(
+          : await defaultOrganizationConfig(pool, org);
+      const generated = await generateCandidatePreview(
         pool,
         org,
         padrao ? { ...row, config: padrao.config } : row,
@@ -366,7 +366,7 @@ export async function POST(req: NextRequest) {
       // FAIL-OPEN:
       let saved = false;
       try {
-        await gravarPrevia(pool, {
+        await savePreview(pool, {
           organizationId: org,
           campaignId: body.id,
           candidateId: body.candidate_id,
@@ -396,7 +396,7 @@ export async function POST(req: NextRequest) {
       // "Check now" (spec 24): runs automatic tick preparation
       // (`prepararCandidatos`) early — the SAME enrichment, with a two-minute time budget.
       const enriquecido = await withProspectingLock(pool, org, async (db) =>
-        enriquecerSitesPendentes(db, org, requestId, Date.now() + 120_000, body.id),
+        enrichPendingSites(db, org, requestId, Date.now() + 120_000, body.id),
       );
       result = enriquecido;
       auditMetadata = {
@@ -420,17 +420,17 @@ export async function POST(req: NextRequest) {
         let withoutLinks = 0;
         let remaining = 0;
         for (const candidate of candidates) {
-          const links = linksDoCandidato(candidate.data);
+          const links = candidateLinks(candidate.data);
           if (Object.keys(links).length === 0) {
             withoutLinks++;
             continue;
           }
           if (completed >= MAX_WRITES) {
-            if (await contatoPrecisaDeLinks(db, org, candidate.contact_id, links)) remaining++;
+            if (await contactNeedsLinks(db, org, candidate.contact_id, links)) remaining++;
             else jaCompletas++;
             continue;
           }
-          if (await completarLinksDoContato(db, org, candidate.contact_id, links)) completed++;
+          if (await completeContactLinks(db, org, candidate.contact_id, links)) completed++;
           else jaCompletas++;
         }
         return { completadas: completed, ja_completas: jaCompletas, sem_links: withoutLinks, faltam: remaining };
@@ -448,8 +448,8 @@ export async function POST(req: NextRequest) {
       // `config.arquivada_em` marker (and pausing a campaign that was `running`).
       const arquivamento =
         body.action === "arquivar"
-          ? await arquivarCampanha(pool, org, body.id)
-          : await desarquivarCampanha(pool, org, body.id);
+          ? await archiveCampaign(pool, org, body.id)
+          : await unarchiveCampaign(pool, org, body.id);
       result = arquivamento;
       // Record the state AFTER the action: "archived" without saying whether
       // the campaign was paused does not show later if sending stopped.
@@ -469,11 +469,11 @@ export async function POST(req: NextRequest) {
         if (!c?.config) throw new ProspectingError("Paused campaign not found.", 404);
         // #4359: an ARCHIVED campaign cannot be resumed by the server. It was
         // removed from the list so it would no longer be visible.
-        if (arquivadaEm(c.config))
+        if (archivedAt(c.config))
           throw new ProspectingError("Unarchive the campaign before resuming.", 409);
         const config = await validateConfig(db, org, c.config);
         // Same rule as `start` (#3896): resumption also applies to the NUMBER.
-        await assertCanalLivre(db, org, body.id, config.channel_session_id);
+        await assertChannelAvailable(db, org, body.id, config.channel_session_id);
         try {
           await db.query(
             "update prospecting_campaigns set status='running',channel_session_id=$3,error=null,channel_down_since=null,next_send_at=greatest(next_send_at,now()+interval '1 minute'),updated_at=now() where organization_id=$1 and id=$2",
@@ -483,7 +483,7 @@ export async function POST(req: NextRequest) {
           // 23505 = `prospecting_one_running_canal`: someone claimed the number
           // between the check and the UPDATE.
           if ((error as { code?: string }).code === "23505")
-            await assertCanalLivre(db, org, body.id, config.channel_session_id);
+            await assertChannelAvailable(db, org, body.id, config.channel_session_id);
           throw error;
         }
         return { resumed: true };

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { type NegocioComValor, separarValoresDoPeriodo } from "./valores-do-periodo";
+import { type DealWithValue, splitPeriodValues } from "./valores-do-periodo";
 
 const WINDOW = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 
-function won(partial: Partial<NegocioComValor> = {}): NegocioComValor {
+function won(partial: Partial<DealWithValue> = {}): DealWithValue {
   return {
     status: "won",
     closed_at: "2026-09-10T12:00:00.000Z",
@@ -18,7 +18,7 @@ function won(partial: Partial<NegocioComValor> = {}): NegocioComValor {
 
 describe("separarValoresDoPeriodo", () => {
   it("returns the duas parcelas SEPARADAS: 3.000 of único and 500 of recorrência nova", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [
         won({ value_cents: 300000, recurring_value_cents: 50000, recurring_period: "monthly" }),
@@ -38,7 +38,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("recorrente without periodicidade nasce MENSAL (the régua of the fatia 1)", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [won({ recurring_value_cents: 50000, recurring_period: null })],
     });
@@ -46,7 +46,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("periodicidade that the v1 nãthe conhece nãthe é somada how if fosse mensal", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [won({ recurring_value_cents: 120000, recurring_period: "yearly" })],
     });
@@ -57,7 +57,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("negócio GANHO fora of the janela nãthe conta in none of the duas parcelas", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [
         won({
@@ -79,7 +79,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("open and perdido nãthe contam, same with recorrência preenchida", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [
         won({ status: "open", closed_at: null, value_cents: 100000, recurring_value_cents: 10000 }),
@@ -92,7 +92,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("retrocompatibilidade: without recorrência, the único é the of sempre and the recorrência é zero", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [won({ value_cents: 300000 }), won({ value_cents: 250000 })],
     });
@@ -105,7 +105,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("moeda diferente NÃthe soma: the topo stays nulo and the corte é by moeda", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [
         won({ currency: "BRL", value_cents: 300000, recurring_value_cents: 50000 }),
@@ -124,7 +124,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("the moeda of the organizaçãthe é the reserva when the negócio nãthe traz the própria", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       moedaDaOrganizacao: "PYG",
       negocios: [won({ currency: null, value_cents: 300000 })],
@@ -134,7 +134,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("reading truncada é PISO declarado, nãthe total silencioso", () => {
-    const values = separarValoresDoPeriodo({
+    const values = splitPeriodValues({
       janela: WINDOW,
       negocios: [won({ value_cents: 300000 })],
       truncado: true,
@@ -145,7 +145,7 @@ describe("separarValoresDoPeriodo", () => {
   });
 
   it("janela without ganho none é zero medido, and the base viaja junto", () => {
-    const values = separarValoresDoPeriodo({ janela: WINDOW, negocios: [] });
+    const values = splitPeriodValues({ janela: WINDOW, negocios: [] });
     expect(values.unico).toEqual({ centavos: 0, negocios: 0 });
     expect(values.recorrente_mensal).toEqual({ centavos: 0, negocios: 0 });
     expect(values.por_moeda).toEqual([]);

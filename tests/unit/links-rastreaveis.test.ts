@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  destinoDoLink,
-  listarLinks,
-  metricasLinks,
+  linkDestination,
+  listLinks,
+  linkMetrics,
 } from "@/lib/plataformas-de-anuncio/rastreio/links";
 import {
   linkSchema,
-  mensagemComRef,
-  utmsDoLink,
-  type LinkRastreavel,
+  messageWithRef,
+  linkUtms,
+  type TrackableLink,
 } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
 import { isPublicPath } from "@/lib/auth/public-paths";
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
-const link: LinkRastreavel = {
+const link: TrackableLink = {
   id: "11223344-1111-4111-8111-112233445566",
   organization_id: "org-a",
   name: "Campaign",
@@ -31,12 +31,12 @@ const make = (error: unknown = null) => {
 describe("links rastreáveis", () => {
   it("o nome do link não vira campanha nem site vira origem explícita do Google", async () => {
     const { admin, insert } = make();
-    await destinoDoLink(admin, { ...link, utm: {} }, new URLSearchParams({ gclid: "clique" }));
+    await linkDestination(admin, { ...link, utm: {} }, new URLSearchParams({ gclid: "clique" }));
     expect(insert.mock.calls[0]![0].query_raw).toEqual({ gclid: "clique" });
   });
   it("o link nomeado guarda os rótulos da URL e IDs sem substituí-los pelo nome do link", async () => {
     const { admin, insert } = make();
-    await destinoDoLink(admin, link, new URLSearchParams({
+    await linkDestination(admin, link, new URLSearchParams({
       gclid: "clique",
       utm_campaign: "Pesquisa Rio",
       utm_adset: "Grupo Barra",
@@ -64,7 +64,7 @@ describe("links rastreáveis", () => {
     async (key) => {
       const { admin, from, insert } = make();
       const dest = new URL(
-        await destinoDoLink(
+        await linkDestination(
           admin,
           link,
           new URLSearchParams({ [key]: "clique-real", email: "privado", utm_source: "google" }),
@@ -82,7 +82,7 @@ describe("links rastreáveis", () => {
   );
   it("macro não vira identificador pago; tráfego orgânico recebe apenas UTMs", async () => {
     const { admin, from, insert } = make();
-    await destinoDoLink(
+    await linkDestination(
       admin,
       { ...link, use_case: "organico", utm: {} },
       new URLSearchParams("gclid={gclid}&utm_source={source}&password=abc"),
@@ -98,15 +98,15 @@ describe("links rastreáveis", () => {
     async (mode) => {
       const { admin, insert } = make({ code: "503", message: "indisponível" });
       if (mode === "excecao") insert.mockRejectedValue(new Error("rede"));
-      const dest = new URL(await destinoDoLink(admin, link, new URLSearchParams("gclid=real")));
+      const dest = new URL(await linkDestination(admin, link, new URLSearchParams("gclid=real")));
       expect(dest.searchParams.get("text")).toBe("Quero saber mais");
     },
   );
   it("elimina marcadores antigos e mantém só um ref", () =>
-    expect(mensagemComRef("Olá [ref:AAAAAA] [ref:{token}] {token}")).toBe("Olá [ref:{token}]"));
+    expect(messageWithRef("Olá [ref:AAAAAA] [ref:{token}] {token}")).toBe("Olá [ref:{token}]"));
   it("rejeita telefone inválido e aplica lista permitida de UTMs", () => {
     expect(linkSchema.safeParse({ ...link, whatsapp_e164: "5511" }).success).toBe(false);
-    expect(utmsDoLink(link, new URLSearchParams("email=privado&utm_campaign=nova"))).toEqual({
+    expect(linkUtms(link, new URLSearchParams("email=privado&utm_campaign=nova"))).toEqual({
       utm_source: "instagram",
       utm_campaign: "nova",
     });
@@ -119,12 +119,12 @@ describe("links rastreáveis", () => {
     };
     const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
     const admin = { from: vi.fn(() => q), rpc } as unknown as SupabaseClient;
-    await listarLinks(admin, "org-a");
-    await metricasLinks(admin, "org-a");
+    await listLinks(admin, "org-a");
+    await linkMetrics(admin, "org-a");
     expect(q.eq).toHaveBeenCalledWith("organization_id", "org-a");
     expect(rpc).toHaveBeenCalledWith("fn_metricas_links_rastreaveis", { p_org: "org-a" });
     rpc.mockResolvedValue({ data: null, error: { message: "erro" } });
-    await expect(metricasLinks(admin, "org-a")).rejects.toThrow();
+    await expect(linkMetrics(admin, "org-a")).rejects.toThrow();
   });
   it("a liberação pública só alcança um UUID, nunca subrotas", () => {
     expect(isPublicPath(`/api/v1/rastreio/${link.id}`)).toBe(true);

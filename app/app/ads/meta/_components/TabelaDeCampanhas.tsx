@@ -14,17 +14,17 @@ import {
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  armazenamentoLocal,
-  gravarOrdemLembrada,
-  lerOrdemLembrada,
+  getLocalStorage,
+  saveRememberedSort,
+  readRememberedSort,
 } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
 import {
-  ORDEM_PADRAO,
-  type CriterioDeOrdenacao,
-  ordenarCampanhas,
-  rotuloDoIndicador,
+  DEFAULT_ORDER,
+  type SortCriterion,
+  sortCampaigns,
+  indicatorLabel,
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 /** The 16 columns. */
 
@@ -95,7 +95,7 @@ function Percentage({
 }
 
 interface Props {
-  linhas: LinhaDeCampanha[];
+  linhas: CampaignRow[];
   /** Use the ACCOUNT currency, not the installation currency. */
   moeda: string;
   /** Read caveats as returned by the route (`avisos`). */
@@ -110,13 +110,13 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
    * Sorting is a DISPLAY preference, not data. It lives in the component and is not
    * sent with the request.
    */
-  const [criterion, setCriterion] = useState<CriterioDeOrdenacao>(ORDEM_PADRAO);
+  const [criterion, setCriterion] = useState<SortCriterion>(DEFAULT_ORDER);
   useEffect(() => {
-    const reminded = lerOrdemLembrada(armazenamentoLocal());
-    if (reminded !== ORDEM_PADRAO) setCriterion(reminded);
+    const reminded = readRememberedSort(getLocalStorage());
+    if (reminded !== DEFAULT_ORDER) setCriterion(reminded);
   }, []);
   const sortedRows = useMemo(
-    () => ordenarCampanhas(rows, criterion),
+    () => sortCampaigns(rows, criterion),
     [rows, criterion],
   );
 
@@ -131,9 +131,9 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
     [sortedRows, onlyActive],
   );
   /** Change and save in the same action: the choice applies immediately and survives the next F5. */
-  function changeCriterion(newValue: CriterioDeOrdenacao) {
+  function changeCriterion(newValue: SortCriterion) {
     setCriterion(newValue);
-    gravarOrdemLembrada(armazenamentoLocal(), newValue);
+    saveRememberedSort(getLocalStorage(), newValue);
   }
 
   /**
@@ -219,7 +219,7 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
         <select
           id="ordem-das-campanhas"
           value={criterion}
-          onChange={(event) => changeCriterion(event.target.value as CriterioDeOrdenacao)}
+          onChange={(event) => changeCriterion(event.target.value as SortCriterion)}
           className="h-9 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm"
         >
           {/*
@@ -297,7 +297,7 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
             </TableHeader>
             <TableBody>
               {visibleRows.map((row) => {
-                const displayLabel = rotuloDoIndicador(row.resultado.indicador);
+                const displayLabel = indicatorLabel(row.resultado.indicador);
                 return (
                   <TableRow key={row.campanhaId}>
                     <TableCell className="sticky left-0 z-10 max-w-[9rem] bg-bg font-medium md:max-w-[22rem]">

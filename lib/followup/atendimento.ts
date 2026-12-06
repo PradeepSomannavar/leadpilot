@@ -9,7 +9,7 @@ import {
   type FlowNode,
 } from "./graph-schema";
 import { classifyInbound, type PendingCaptureField } from "./captura-do-fluxo";
-import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
+import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
 import { logger } from "@/lib/logger";
 import {
   pinScriptDeal,
@@ -616,7 +616,7 @@ export async function saveResponseOnDeal(
   // A resposta a "quantos km?" pelo WhatsApp cai aqui. Com o km no card
   // e a data de retirada ao lado, a conta do passo 2 (ritmo → marco de 10 mil → …
   try {
-    const arming = await armarProximaRevisaoPeloFluxo(db, {
+    const arming = await scheduleNextReviewFromWorkflow(db, {
       organizationId: args.organizationId,
       leadId: args.leadId,
       campoGravado: args.campo,

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
+import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
@@ -59,7 +59,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
   expect(reading.temAtribuicao).toBe(true);
   if (!reading.temAtribuicao) throw new Error("sem atribuição");
 
-  const conversion: ConversaoOffline = {
+  const conversion: OfflineConversion = {
     organizationId: ORG,
     leadId: LEAD,
     evento: "Purchase",
@@ -76,7 +76,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-  const result = await transporteMeta.enviar(credential, conversion);
+  const result = await metaTransport.enviar(credential, conversion);
   expect(result.tipo).toBe("ok");
 
   const init = spy.mock.calls[0]?.[1] as RequestInit;
@@ -104,7 +104,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
 
     expect(ev.user_data.fbc).toMatch(/^fb\.1\.\d+\.IwAR_FORMULARIO$/);
     expect(ev.user_data.fbp).toBeUndefined();
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash(PHONE)]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash(PHONE)]);
     expect(ev.custom_data).toEqual({ value: 497, currency: "BRL" });
   });
 
@@ -120,7 +120,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
     expect(ev.action_source).toBe("system_generated");
     expect(ev.user_data.ctwa_clid).toBeUndefined();
     expect(ev.user_data.fbc).toBe(FBC);
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash(PHONE)]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash(PHONE)]);
   });
 
   it("with `fbc` and `fbp`, both identifiers go on the body", async () => {

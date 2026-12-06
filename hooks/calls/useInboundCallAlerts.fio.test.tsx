@@ -18,11 +18,11 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 
 vi.mock("@/lib/notifications/prefs", () => ({
-  canalLigado: () => true,
+  isChannelEnabled: () => true,
 }));
 
 vi.mock("@/lib/notifications/deliver", () => ({
-  entregarAviso: (notice: Record<string, unknown>) => {
+  deliverNotice: (notice: Record<string, unknown>) => {
     fakes.avisos.push(notice);
   },
 }));

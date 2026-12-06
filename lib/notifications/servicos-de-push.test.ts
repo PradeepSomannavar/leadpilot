@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ehServicoDePushConhecido } from "./servicos-de-push";
+import { isKnownPushService } from "./servicos-de-push";
 
 describe("a inscrição aceita só serviços de push conhecidos", () => {
   it.each([
@@ -10,7 +10,7 @@ describe("a inscrição aceita só serviços de push conhecidos", () => {
     ["Mozilla (Firefox)", "https://updates.push.services.mozilla.com/wpush/v2/gAAAAABk-abc"],
     ["Windows (Edge)", "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAD"],
   ])("aceita %s", (_name, endpoint) => {
-    expect(ehServicoDePushConhecido(endpoint)).toBe(true);
+    expect(isKnownPushService(endpoint)).toBe(true);
   });
 
   it.each([
@@ -30,6 +30,6 @@ describe("a inscrição aceita só serviços de push conhecidos", () => {
     ["ponto final no host", "https://fcm.googleapis.com./fcm/send/abc"],
     ["não é URL", "fcm.googleapis.com/fcm/send/abc"],
   ])("recusa %s", (_name, endpoint) => {
-    expect(ehServicoDePushConhecido(endpoint)).toBe(false);
+    expect(isKnownPushService(endpoint)).toBe(false);
   });
 });

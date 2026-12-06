@@ -6,12 +6,12 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { normalizeUtm } from "@/lib/leads/origem-do-site";
-import { criarClickRef } from "@/lib/plataformas-de-anuncio/captura-de-clique";
-import { lerConfigDaLanding } from "@/lib/plataformas-de-anuncio/landing-config";
+import { createClickRef } from "@/lib/plataformas-de-anuncio/captura-de-clique";
+import { readLandingConfig } from "@/lib/plataformas-de-anuncio/landing-config";
 import {
   clientIp,
-  paginaDeSaida,
-  textoSemRef,
+  exitPage,
+  textWithoutRef,
   whatsAppUrl,
 } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
 import { logger } from "@/lib/logger";
@@ -59,28 +59,28 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     });
   }
   const organizationId = (organization as { id: string } | null)?.id ?? null;
-  if (!organizationId) return paginaDeSaida(null);
+  if (!organizationId) return exitPage(null);
 
-  const config = await lerConfigDaLanding(admin, "meta_ads_landing_pages", organizationId);
-  if (!config) return paginaDeSaida(null);
+  const config = await readLandingConfig(admin, "meta_ads_landing_pages", organizationId);
+  if (!config) return exitPage(null);
 
   // Without UTMs there is nothing to store, and a ref that points nowhere
   // only clutters the lead's message.
   if (Object.keys(utm).length === 0) {
     logger.warn("[anuncios.meta.landing] hit sem UTM", { org });
-    return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
   }
 
-  const created = await criarClickRef(admin, "meta_ads_click_refs", organizationId, {
+  const created = await createClickRef(admin, "meta_ads_click_refs", organizationId, {
     utm,
     query_raw: utm,
   });
   if (!created) {
     // A write failure uses the same rule: the person does not pay for our
     // error; only attribution is lost.
-    return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
   }
 
   const message = config.messageTemplate.replaceAll("{token}", created.token);
-  return paginaDeSaida(whatsAppUrl(config.whatsappE164, message));
+  return exitPage(whatsAppUrl(config.whatsappE164, message));
 }

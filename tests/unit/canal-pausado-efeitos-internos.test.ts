@@ -53,12 +53,12 @@ const sendPushWhoVeConversation = vi.fn(async (orgLocal: string, convLocal: stri
   gone: 0,
 }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: (org: string, payload: unknown) => sendPushOfOrg(org, payload),
-  enviarPushAQuemVeAConversa: (org: string, conv: string, payload: unknown) =>
+  sendOrgPush: (org: string, payload: unknown) => sendPushOfOrg(org, payload),
+  sendPushToConversationViewers: (org: string, conv: string, payload: unknown) =>
     sendPushWhoVeConversation(org, conv, payload),
-  enviarPushAoUsuario: async () => ({ sent: 0, gone: 0 }),
+  sendPushToUser: async () => ({ sent: 0, gone: 0 }),
 }));
-vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true }));
+vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true }));
 vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 
 

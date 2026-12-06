@@ -3,16 +3,16 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { auditMcpToolCall } from "./audit";
 import { McpAuthError, ensureRole, ensureScope, type McpAuthResult } from "./auth";
-import { recusaDaChamada, rotuloDaRecusa } from "./desfecho-da-chamada";
-import { verificarTetoMcp } from "./rate-limit";
-import { tamanhoDoResultado } from "./resultado-bytes";
+import { callRejection, rejectionLabel } from "./desfecho-da-chamada";
+import { checkMcpCap } from "./rate-limit";
+import { resultSizeBytes } from "./resultado-bytes";
 import { allTools } from "./tools";
-import { deCapacidadeDesligada, deModuloDesligado } from "./tools/catalog";
-import { higienizarUuidsDeAterro } from "./uuid-de-aterro";
+import { fromDisabledCapability, fromDisabledModule } from "./tools/catalog";
+import { sanitizePlaceholderUuids } from "./uuid-de-aterro";
 import type { McpContext } from "./types";
 
 const SERVER_NAME = "deskcomm-crm";
@@ -33,7 +33,7 @@ export function createMcpServer(
   auth: McpAuthResult,
   requestId: string,
   enabledModules: readonly OptionalModule[] = [],
-  capabilitiesEnabled: readonly CapacidadeDaOrganizacao[] = [],
+  capabilitiesEnabled: readonly OrganizationCapability[] = [],
   idempotencyKey?: string,
 ): McpServer {
   const server = new McpServer({
@@ -44,8 +44,8 @@ export function createMcpServer(
   const supabase = createAdminClient();
 
   for (const tool of allTools) {
-    if (deModuloDesligado(tool.name, enabledModules)) continue;
-    if (deCapacidadeDesligada(tool.name, capabilitiesEnabled)) continue;
+    if (fromDisabledModule(tool.name, enabledModules)) continue;
+    if (fromDisabledCapability(tool.name, capabilitiesEnabled)) continue;
     server.registerTool(
       tool.name,
       {
@@ -56,7 +56,7 @@ export function createMcpServer(
         const startedAt = Date.now();
         // A MESMA higiene do outro ingresso (`lib/ai/runtime/tools.ts`), pela
         // mesma razão:
-        const sanitization = higienizarUuidsDeAterro(
+        const sanitization = sanitizePlaceholderUuids(
           tool.inputSchema as Record<string, z.ZodTypeAny>,
           (rawArgs ?? {}) as Record<string, unknown>,
         );
@@ -76,7 +76,7 @@ export function createMcpServer(
         try {
           // ANTES de escopo e papel: quem está em laço estourando o teto não
           // deve pagar o custo de mais nada.
-          await verificarTetoMcp(auth, tool.category);
+          await checkMcpCap(auth, tool.category);
           // Empresa suspensa: só a privacidade responde (LGPD nunca é
           // bloqueada).
           if (auth.orgSuspensa && !tool.permiteOrgSuspensa) {
@@ -98,7 +98,7 @@ export function createMcpServer(
 
           // RECUSA TAMBÉM NÃO É SUCESSO (#4343). Medido na prova do #3328:
           // `crm_create_lead` recusou com `{ erro:
-          const refusal = recusaDaChamada(result);
+          const refusal = callRejection(result);
 
           await auditMcpToolCall({
             ctx,
@@ -109,10 +109,10 @@ export function createMcpServer(
             resultSummary: summarizeResult(result),
             // Mede o texto de `content` (o que a ferramenta devolve ao modelo). O `structuredContent`,
             // mais abaixo, leva o mesmo objeto para o cliente que prefere dado estruturado e NÃO entra …
-            resultBytes: tamanhoDoResultado(result),
+            resultBytes: resultSizeBytes(result),
             ...(refusal !== null
               ? {
-                  errorMessage: rotuloDaRecusa(refusal),
+                  errorMessage: rejectionLabel(refusal),
                   desfecho: "recusa" as const,
                   ...(refusal.codigo === null ? {} : { motivo: refusal.codigo }),
                 }

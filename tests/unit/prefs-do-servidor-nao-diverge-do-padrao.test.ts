@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NOTIFY_UI_CATEGORIES, getPrefsSnapshotDoServidor, prefsPadrao } from "@/lib/notifications/prefs";
+import { NOTIFY_UI_CATEGORIES, getServerPrefsSnapshot, defaultPrefs } from "@/lib/notifications/prefs";
 
 const windowReal = globalThis.window;
 
@@ -13,7 +13,7 @@ function patternWithoutWindow() {
   // @ts-expect-error — delete on purpose, so `typeof window === "undefined"` is true.
   delete globalThis.window;
   try {
-    return prefsPadrao();
+    return defaultPrefs();
   } finally {
     globalThis.window = windowReal;
   }
@@ -26,7 +26,7 @@ describe("the server snapshot is identical to the pattern the server produces", 
 
   it("the two objects are equal in depth", () => {
     expect(
-      getPrefsSnapshotDoServidor(),
+      getServerPrefsSnapshot(),
       "`PREFS_DO_SERVIDOR` divergiu de `prefsPadrao()`. Quem mudar um tem de " +
         "mudar o outro — senão o servidor e a primeira renderização do cliente " +
         "voltam a discordar, que é o defeito da issue #690.",
@@ -34,7 +34,7 @@ describe("the server snapshot is identical to the pattern the server produces", 
   });
 
   it("every declared category exists in the server snapshot, in both channels", () => {
-    const doServer = getPrefsSnapshotDoServidor();
+    const doServer = getServerPrefsSnapshot();
     for (const category of NOTIFY_UI_CATEGORIES) {
       expect(doServer[category], `categoria \`${category}\` ausente`).toBeDefined();
       expect(typeof doServer[category].in_app).toBe("boolean");

@@ -1,11 +1,11 @@
 
-export interface ModuloCatalogo {
+export interface CatalogModule {
   slug: string;
   nome: string;
   descricao: string;
 }
 
-export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
+export const MODULE_CATALOG: readonly CatalogModule[] = [
   {
     slug: "cadencias",
     nome: "Email sequences",
@@ -43,6 +43,6 @@ export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
   },
 ];
 
-export function moduloDoCatalogo(slug: string): ModuloCatalogo | undefined {
-  return CATALOGO_DE_MODULOS.find((m) => m.slug === slug);
+export function catalogModule(slug: string): CatalogModule | undefined {
+  return MODULE_CATALOG.find((m) => m.slug === slug);
 }

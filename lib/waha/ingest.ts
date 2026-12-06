@@ -26,20 +26,20 @@ import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-a
 import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
 import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
-import type { RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
-import { PREVIA_DA_APAGADA_PELO_CONTATO } from "@/lib/messaging/texto-retido";
-import { corpoDaLocalizacao, lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
-import { semAssinatura } from "@/lib/messaging/assinatura";
+import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
+import { locationBody, readLocation, type Location } from "@/lib/messaging/localizacao";
+import { withoutSignature } from "@/lib/messaging/assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
 import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
-import { emitirFalhaDeEntrega, telefoneDoEmbed, type EmbedDoContato } from "@/lib/messaging/falha-de-entrega";
+import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/falha-de-entrega";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
 import { logger } from "@/lib/logger";
 import { isNumberWarmedUp } from "@/lib/ai/pacing-knobs";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
@@ -113,7 +113,7 @@ async function ehEcoDeEnvioNosso(
       continue;
     }
     const stored = (l.body ?? "").trim();
-    if (bodyLocal.length > 0 && (stored === bodyLocal || stored === semAssinatura(bodyLocal).trim())) return true;
+    if (bodyLocal.length > 0 && (stored === bodyLocal || stored === withoutSignature(bodyLocal).trim())) return true;
   }
   return false;
 }
@@ -206,7 +206,7 @@ export function verifyHmacSha512(
 }
 
 export function previewFromMessage(p: WahaPayload): string {
-  return previaDaMensagem(bodyOf(p), resolveMessageType(p));
+  return messagePreview(bodyOf(p), resolveMessageType(p));
 }
 
 export function mediaUrlOf(p: WahaPayload): string | null {
@@ -218,7 +218,7 @@ export function mediaMimeOf(p: WahaPayload): string | null {
 }
 
 export function mediaFilenameOf(p: WahaPayload): string | null {
-  return nomeDeArquivoLimpo(p.media?.filename);
+  return cleanFilename(p.media?.filename);
 }
 
 export function dataDoTimestamp(timestamp: number | null | undefined, nowLocal: string): string {
@@ -291,8 +291,8 @@ export function notifyNameOf(p: WahaPayload): string | null {
   return p._data?.notifyName ?? p._data?.pushName ?? null;
 }
 
-export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
-  const direct = lerLocalizacao(p.location);
+export function localizacaoDoPayload(p: WahaPayload): Location | null {
+  const direct = readLocation(p.location);
   if (direct) return direct;
   const msg = p._data?.message;
   if (!msg || typeof msg !== "object") return null;
@@ -300,7 +300,7 @@ export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
   const pin = m.locationMessage ?? m.liveLocationMessage;
   if (!pin || typeof pin !== "object") return null;
   const o = pin as Record<string, unknown>;
-  return lerLocalizacao({
+  return readLocation({
     latitude: o.degreesLatitude,
     longitude: o.degreesLongitude,
     name: o.name,
@@ -310,7 +310,7 @@ export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
 
 export function bodyOf(p: WahaPayload): string | null {
   const pinLocal = localizacaoDoPayload(p);
-  if (pinLocal) return corpoDaLocalizacao(pinLocal);
+  if (pinLocal) return locationBody(pinLocal);
   if (p.body) return p.body;
   const msg = p._data?.message;
   if (!msg || typeof msg !== "object") return null;
@@ -352,7 +352,7 @@ function firstText(...valuesLocal: unknown[]): string | null {
 const LID_OF_SENDER = /^\d{5,40}$/;
 const PHONE_OF_SENDER = /^\+\d{8,15}$/;
 
-export function remetenteDoGrupo(p: WahaPayload): RemetenteDeGrupo | null {
+export function remetenteDoGrupo(p: WahaPayload): GroupSender | null {
   const authorRaw = firstText(p.participant, p.author, p._data?.key?.participant);
   const { lid, phone } = identityOfParticipant(authorRaw, firstText(p._data?.key?.participantAlt));
   const nameLocal = notifyNameOf(p)?.trim().slice(0, 200) || null;
@@ -377,11 +377,11 @@ function identityOfParticipant(
   return { lid: lid ?? null, phone: phoneLocal ?? null };
 }
 
-export function mencoesDoGrupo(p: WahaPayload): RemetenteDeGrupo[] {
+export function mencoesDoGrupo(p: WahaPayload): GroupSender[] {
   const context = contextOfBaileys(p);
   const list = context?.mentionedJid;
   if (!Array.isArray(list)) return [];
-  const mentions: RemetenteDeGrupo[] = [];
+  const mentions: GroupSender[] = [];
   const seenItems = new Set<string>();
   for (const item of list) {
     if (typeof item !== "string") continue;
@@ -1131,17 +1131,17 @@ async function markAckOfError(
     conversation_id: string | null;
     contact_id: string | null;
     sent_via: string | null;
-    contacts: EmbedDoContato;
+    contacts: ContactEmbed;
   }>;
   for (const rowLocal of rows) {
-    await emitirFalhaDeEntrega(admin, {
+    await emitDeliveryFailure(admin, {
       organizationId: session.organization_id,
       source: "waha-ack-webhook",
       falha: {
         message_id: rowLocal.id,
         conversation_id: rowLocal.conversation_id,
         contact_id: rowLocal.contact_id,
-        contact: telefoneDoEmbed(rowLocal.contacts),
+        contact: embedPhone(rowLocal.contacts),
         sent_via: rowLocal.sent_via,
         erro: { codigo: "ack_error", titulo: phrase },
       },
@@ -1320,7 +1320,7 @@ async function handleMessageRevoked(
     if (rowLocal3.direction === "inbound") {
       const { error: errorOfPreview } = await admin
         .from("conversations")
-        .update({ last_message_preview: PREVIA_DA_APAGADA_PELO_CONTATO })
+        .update({ last_message_preview: CONTACT_DELETED_MESSAGE_PREVIEW })
         .eq("id", rowLocal3.conversation_id)
         .eq("organization_id", session.organization_id)
         .lte("last_message_at", rowLocal3.sent_at);

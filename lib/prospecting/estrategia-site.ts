@@ -1,37 +1,37 @@
-import type { ClasseDeSite, ItemDoRaioX, RaioXDoSite } from "@/lib/prospecting/site-classify";
+import type { SiteClass, AuditItem, SiteAudit } from "@/lib/prospecting/site-classify";
 import {
-  citavelNoArgumento,
-  descreverProblema,
-  problemasMedidos,
-  trocarMarcadores,
-  type TradutorDeTexto,
+  canCiteInPitch,
+  describeProblem,
+  measuredProblems,
+  replaceMarkers,
+  type TextTranslator,
 } from "@/lib/prospecting/site-classify";
-import type { OfertaDaCampanha } from "./schema";
-import type { PreviaSalva } from "./previa";
-import { sinaisDaEmpresa } from "./sinais-da-empresa";
-export type { OfertaDaCampanha } from "./schema";
+import type { CampaignOffer } from "./schema";
+import type { SavedPreview } from "./previa";
+import { companySignals } from "./sinais-da-empresa";
+export type { CampaignOffer } from "./schema";
 
-export interface ObjecaoComResposta {
+export interface ObjectionWithReply {
   objecao: string;
   resposta: string;
 }
-export interface EstrategiaDoLead {
+export interface LeadStrategy {
   cenario: string;
   angulo: string;
   ganchos: string[];
-  objecoes: ObjecaoComResposta[];
+  objecoes: ObjectionWithReply[];
   proximoPasso: string;
   complementar: string | null;
 }
 
-export interface EntradaDaEstrategia {
-  classe: ClasseDeSite;
+export interface StrategyInput {
+  classe: SiteClass;
   problemas: string[];
-  checklist: RaioXDoSite | null;
+  checklist: SiteAudit | null;
   nota: number | null;
   numAvaliacoes: number | null;
   temInstagram: boolean;
-  ofertas: OfertaDaCampanha[];
+  ofertas: CampaignOffer[];
   nicho: string;
   sobrescritaVocabulario?: Record<string, string> | null;
   provisorio: boolean;
@@ -39,7 +39,7 @@ export interface EntradaDaEstrategia {
   followUpsEnviados: number;
 }
 
-const OBJECTIONS_WITHOUT_SITE: ObjecaoComResposta[] = [
+const OBJECTIONS_WITHOUT_SITE: ObjectionWithReply[] = [
   {
     objecao: "I already have Instagram/WhatsApp, I don't need a website",
     resposta:
@@ -57,7 +57,7 @@ const OBJECTIONS_WITHOUT_SITE: ObjecaoComResposta[] = [
   },
 ];
 
-const OBJECTIONS_SITE_BAD: ObjecaoComResposta[] = [
+const OBJECTIONS_SITE_BAD: ObjectionWithReply[] = [
   {
     objecao: "I already have a website",
     resposta:
@@ -86,7 +86,7 @@ const VOCABULARY_BY_NICHE: Readonly<Record<string, string>> = {
   academia: "enrollments and retention",
 };
 
-export function normalizarNicho(niche: string): string {
+export function normalizeNiche(niche: string): string {
   return (niche || "")
     .toLowerCase()
     .normalize("NFD")
@@ -94,52 +94,52 @@ export function normalizarNicho(niche: string): string {
     .trim();
 }
 
-const WITHOUT_TRANSLATION: TradutorDeTexto = (text) => text;
+const WITHOUT_TRANSLATION: TextTranslator = (text) => text;
 
-export function vocabularioDoNicho(
+export function nicheVocabulary(
   nicheLocal: string,
   override?: Record<string, string> | null,
-  t: TradutorDeTexto = WITHOUT_TRANSLATION,
+  t: TextTranslator = WITHOUT_TRANSLATION,
 ): string {
-  const key = normalizarNicho(nicheLocal);
+  const key = normalizeNiche(nicheLocal);
   if (override) {
     for (const [term, vocabulary] of Object.entries(override)) {
-      if (key.includes(normalizarNicho(term))) return vocabulary;
+      if (key.includes(normalizeNiche(term))) return vocabulary;
     }
   }
   for (const prefix of Object.keys(VOCABULARY_BY_NICHE)) {
     if (key.includes(prefix)) return t(VOCABULARY_BY_NICHE[prefix] as string);
   }
-  return key ? trocarMarcadores(t("{nicho} customers"), { nicho: nicheLocal.trim() }) : t("new customers");
+  return key ? replaceMarkers(t("{nicho} customers"), { nicho: nicheLocal.trim() }) : t("new customers");
 }
 
-function hookOfReputation(note: number | null, evaluations: number | null, t: TradutorDeTexto): string {
+function hookOfReputation(note: number | null, evaluations: number | null, t: TextTranslator): string {
   const n = note ?? 0;
   const total = evaluations ?? 0;
   if (n >= 4.8 && total >= 50)
-    return trocarMarcadores(
+    return replaceMarkers(
       t("Rating {nota} with {total} reviews: plenty of reputation and an established business — results come quickly."),
       { nota: n, total },
     );
   if (n >= 4.5 && total >= 10)
-    return trocarMarcadores(
+    return replaceMarkers(
       t("Rating {nota} with {total} reviews: the reputation already exists, it just doesn't work outside Maps."),
       { nota: n, total },
     );
-  if (n > 0) return trocarMarcadores(t("Rating {nota} on Google — use it as an opener, never as criticism."), { nota: n });
+  if (n > 0) return replaceMarkers(t("Rating {nota} on Google — use it as an opener, never as criticism."), { nota: n });
   return t("No visible reviews — position digital presence as a beginning, not a fix.");
 }
 
-function mergeProblems(problems: string[], t: TradutorDeTexto): string | null {
+function mergeProblems(problems: string[], t: TextTranslator): string | null {
   const textLocal = problems
     .filter((p) => !p.startsWith("falta-"))
-    .map((p) => descreverProblema(p, t))
+    .map((p) => describeProblem(p, t))
     .slice(0, 3)
     .join("; ");
   return textLocal || null;
 }
 
-function phraseOfAutomationSupplement(offers: OfertaDaCampanha[], t: TradutorDeTexto): string | null {
+function phraseOfAutomationSupplement(offers: CampaignOffer[], t: TextTranslator): string | null {
   const crm = offers.includes("automacao_crm");
   const n8n = offers.includes("automacao_n8n");
   if (!offers.includes("site")) {
@@ -164,10 +164,10 @@ function phraseOfAutomationSupplement(offers: OfertaDaCampanha[], t: TradutorDeT
   return null;
 }
 
-export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto = WITHOUT_TRANSLATION): EstrategiaDoLead {
-  const objectionsTranslated = (list: ObjecaoComResposta[]): ObjecaoComResposta[] =>
+export function buildStrategy(entry: StrategyInput, t: TextTranslator = WITHOUT_TRANSLATION): LeadStrategy {
+  const objectionsTranslated = (list: ObjectionWithReply[]): ObjectionWithReply[] =>
     list.map((o) => ({ objecao: t(o.objecao), resposta: t(o.resposta) }));
-  const offersLocal: OfertaDaCampanha[] =
+  const offersLocal: CampaignOffer[] =
     entry.ofertas.length > 0 ? entry.ofertas : ["site"];
   if (entry.provisorio || entry.classe === "nao-medido") {
     const measured = entry.classe === "nao-medido" && !entry.provisorio;
@@ -188,12 +188,12 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
       complementar: null,
     };
   }
-  const vocabularyLocal = vocabularioDoNicho(entry.nicho, entry.sobrescritaVocabulario ?? null, t);
+  const vocabularyLocal = nicheVocabulary(entry.nicho, entry.sobrescritaVocabulario ?? null, t);
   const hooks: string[] = [hookOfReputation(entry.nota, entry.numAvaliacoes, t)];
 
   let scenario: string;
   let angle: string;
-  let objections: ObjecaoComResposta[] = OBJECTIONS_SITE_BAD;
+  let objections: ObjectionWithReply[] = OBJECTIONS_SITE_BAD;
 
   const wantsAutomation = offersLocal.includes("automacao_crm") || offersLocal.includes("automacao_n8n");
   const volumeHigh = (entry.numAvaliacoes ?? 0) >= 50;
@@ -203,7 +203,7 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
     if (wantsAutomation && volumeHigh) {
       supplement = null;
       scenario = t("Site OK, high demand");
-      angle = trocarMarcadores(
+      angle = replaceMarkers(
         t("Website in good shape and high traffic: the pain isn't the storefront, it's support — unanswered messages and {vocabulario} lost in the volume. The angle is automation (queue, instant reply, automatic follow-up), not the website."),
         { vocabulario: vocabularyLocal },
       );
@@ -234,7 +234,7 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
   } else if (entry.classe === "agregador" || entry.classe === "sem-site") {
     scenario = t(entry.classe === "agregador" ? "Social media only" : "No website");
     angle =
-      trocarMarcadores(
+      replaceMarkers(
         t("A well-rated business that's invisible to people searching Google outside Maps. Every search with no result is {vocabulario} going to the competitor who shows up."),
         { vocabulario: vocabularyLocal },
       ) +
@@ -264,7 +264,7 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
     hooks.push(t("Send a screenshot of the browser warning — it's visual, indisputable, and nobody wants that on their brand."));
   } else if (entry.problemas.includes("nao-mobile")) {
     scenario = t("Site not mobile-friendly");
-    angle = trocarMarcadores(
+    angle = replaceMarkers(
       t("The site breaks on mobile — and almost every local search is on mobile. The site serves well the people who barely exist (desktop) and fails where {vocabulario} actually is."),
       { vocabulario: vocabularyLocal },
     );
@@ -301,7 +301,7 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
       "The site exists but costs customers. Approach it as a diagnosis: point out the problem in plain language and offer the redesign as a direct solution.",
     );
     const detail = mergeProblems(entry.problemas, t);
-    if (detail) hooks.push(trocarMarcadores(t("Problems detected: {detalhe}."), { detalhe: detail }));
+    if (detail) hooks.push(replaceMarkers(t("Problems detected: {detalhe}."), { detalhe: detail }));
   }
 
   if (entry.temInstagram && entry.classe !== "agregador" && entry.classe !== "sem-site") {
@@ -310,7 +310,7 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
 
   const nextStep =
     entry.followUpsEnviados > 0
-      ? trocarMarcadores(
+      ? replaceMarkers(
           t("There have already been {n} follow-up(s): generate the next copy with a NEW element (deadline, example, diagnosis) — repeating the argument burns the lead."),
           { n: entry.followUpsEnviados },
         )
@@ -325,27 +325,27 @@ export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto 
   return { cenario: scenario, angulo: angle, ganchos: hooks, objecoes: objectionsTranslated(objections), proximoPasso: nextStep, complementar: supplement };
 }
 
-export function estrategiaDoCandidato(
+export function candidateStrategy(
   data: {
     rating: number | null;
     reviews: number | null;
     socials?: string[] | null;
   },
   site: {
-    classe: ClasseDeSite;
+    classe: SiteClass;
     problemas: string[];
-    checklist: RaioXDoSite | null;
+    checklist: SiteAudit | null;
     provisorio: boolean;
   },
   context: {
-    ofertas: OfertaDaCampanha[];
+    ofertas: CampaignOffer[];
     nicho: string;
     sobrescritaVocabulario?: Record<string, string> | null;
     status: string;
     followUpsEnviados?: number;
   },
-): EstrategiaDoLead {
-  return montarEstrategia({
+): LeadStrategy {
+  return buildStrategy({
     classe: site.classe,
     problemas: site.problemas,
     checklist: site.checklist,
@@ -361,31 +361,31 @@ export function estrategiaDoCandidato(
   });
 }
 
-const WEIGHTS_OF_SITE: Record<OfertaDaCampanha, Record<string, number>> = {
+const WEIGHTS_OF_SITE: Record<CampaignOffer, Record<string, number>> = {
   site: { "sem-site": 30, agregador: 30, "site-ruim": 22, "fora-do-ar": 25, "ssl-invalido": 25, "site-ok": 10, "nao-medido": 18 },
   automacao_crm: { "sem-site": 20, agregador: 20, "site-ruim": 14, "fora-do-ar": 16, "ssl-invalido": 16, "site-ok": 14, "nao-medido": 18 },
   automacao_n8n: { "sem-site": 20, agregador: 20, "site-ruim": 14, "fora-do-ar": 16, "ssl-invalido": 16, "site-ok": 14, "nao-medido": 18 },
 };
 
-const WEIGHT_EVALUATIONS: Record<OfertaDaCampanha, { teto: number; porAvaliacao: number }> = {
+const WEIGHT_EVALUATIONS: Record<CampaignOffer, { teto: number; porAvaliacao: number }> = {
   site: { teto: 100, porAvaliacao: 0.3 },
   automacao_crm: { teto: 150, porAvaliacao: 0.4 },
   automacao_n8n: { teto: 150, porAvaliacao: 0.4 },
 };
 
-export interface Pontuacao {
+export interface Score {
   valor: number;
   motivo: string;
 }
 
-export function pontuarCandidato(
+export function scoreCandidate(
   noteLocal: number | null,
   countEvaluations: number | null,
-  classLocal: ClasseDeSite,
-  offerPrimary: OfertaDaCampanha = "site",
+  classLocal: SiteClass,
+  offerPrimary: CampaignOffer = "site",
   provisional = false,
-  t: TradutorDeTexto = WITHOUT_TRANSLATION,
-): Pontuacao {
+  t: TextTranslator = WITHOUT_TRANSLATION,
+): Score {
   const pointsNote = Math.max(0, Math.min((noteLocal ?? 0) - 4.0, 1.0)) * 40;
   const banner = WEIGHT_EVALUATIONS[offerPrimary] ?? WEIGHT_EVALUATIONS.site;
   const pointsEvaluations = Math.min(countEvaluations ?? 0, banner.teto) * banner.porAvaliacao;
@@ -414,7 +414,7 @@ export function pontuarCandidato(
   return { valor: value, motivo: provisional ? `${reasonBase} · ${t("verification pending")}` : reasonBase };
 }
 
-export const ROTULOS_DA_CLASSE = {
+export const CLASS_LABELS = {
   agregador: "Social media only",
   "sem-site": "No website of their own",
   "site-ok": "Website in good shape",
@@ -422,13 +422,13 @@ export const ROTULOS_DA_CLASSE = {
   "ssl-invalido": "Insecure website",
   "fora-do-ar": "Website down",
   "nao-medido": "Website not measured",
-} as const satisfies Record<ClasseDeSite, string>;
+} as const satisfies Record<SiteClass, string>;
 
-export function rotuloDaClasse(classLocal2: ClasseDeSite, t: (textLocal2: string) => string = (textLocal3) => textLocal3): string {
-  return t(ROTULOS_DA_CLASSE[classLocal2]);
+export function classLabel(classLocal2: SiteClass, t: (textLocal2: string) => string = (textLocal3) => textLocal3): string {
+  return t(CLASS_LABELS[classLocal2]);
 }
 
-export const ROTULOS_DO_CHECKLIST = {
+export const CHECKLIST_LABELS = {
   whatsapp: "WhatsApp",
   tel: "Phone",
   mailto: "Email",
@@ -438,19 +438,19 @@ export const ROTULOS_DO_CHECKLIST = {
   titulo: "Title",
   description: "Google description",
   favicon: "Tab icon",
-} as const satisfies Record<ItemDoRaioX, string>;
+} as const satisfies Record<AuditItem, string>;
 
-export function rotuloDoItem(item: ItemDoRaioX, t: (textLocal4: string) => string = (textLocal5) => textLocal5): string {
-  return t(ROTULOS_DO_CHECKLIST[item]);
+export function itemLabel(item: AuditItem, t: (textLocal4: string) => string = (textLocal5) => textLocal5): string {
+  return t(CHECKLIST_LABELS[item]);
 }
 
-export interface DadosDeAbordagem {
+export interface OutreachData {
   dados: Record<string, string>;
 }
 
 const MAX_BLOCK_STRATEGY = 900;
 
-export function blocoDeEstrategiaParaAgente(strategy: EstrategiaDoLead): string {
+export function strategyBlockForAgent(strategy: LeadStrategy): string {
   const parts: string[] = [
     "Outreach strategy defined for this lead (follow the angle):",
     `Scenario: ${strategy.cenario}`,
@@ -463,11 +463,11 @@ export function blocoDeEstrategiaParaAgente(strategy: EstrategiaDoLead): string 
   return textLocal6.length > MAX_BLOCK_STRATEGY ? textLocal6.slice(0, MAX_BLOCK_STRATEGY) : textLocal6;
 }
 
-export function instrucaoDeAbordagemFria(
+export function coldOutreachInstruction(
   instruction: string,
   qualification: string,
   voice?: string,
-  strategyLocal?: EstrategiaDoLead | null,
+  strategyLocal?: LeadStrategy | null,
   onlyGreets = false,
 ): string {
   const base =
@@ -477,10 +477,10 @@ Make a short, transparent first approach. The data came from public research, no
       : "")}`;
   const withVoice = voice ? `${base}\n${voice}` : base;
   if (!strategyLocal || onlyGreets) return withVoice;
-  return `${withVoice}\n${blocoDeEstrategiaParaAgente(strategyLocal)}`;
+  return `${withVoice}\n${strategyBlockForAgent(strategyLocal)}`;
 }
 
-export function montarDadosDeAbordagem(
+export function buildOutreachData(
   data: {
     name: string;
     category: string | null;
@@ -493,26 +493,26 @@ export function montarDadosDeAbordagem(
     whatsapp?: { existe: boolean; verificado_em: string } | null;
   },
   site: {
-    classe: ClasseDeSite;
+    classe: SiteClass;
     problemas: string[];
     conteudo_resumo: string | null;
     provisorio: boolean;
     verificado_em: string;
   } | null,
-  preview?: PreviaSalva | null,
+  preview?: SavedPreview | null,
 ): Record<string, string> {
   const dataLocal: Record<string, string> = {
     Company: data.name,
     Industry: data.category ?? "",
     Address: data.address ?? "",
     Website: data.website ?? "",
-    ...sinaisDaEmpresa(data),
+    ...companySignals(data),
   };
-  if (site && citavelNoArgumento(site)) {
-    const problemsLocal = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
+  if (site && canCiteInPitch(site)) {
+    const problemsLocal = measuredProblems(site.problemas).map((p) => describeProblem(p)).filter(Boolean);
     const dataMeasurement = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
     dataLocal["Audit"] =
-      `${ROTULOS_DA_CLASSE[site.classe]} (checked on ${dataMeasurement})${(problemsLocal.length > 0 ? ` — ${problemsLocal.slice(0, 3).join("; ")}` : "")}`;
+      `${CLASS_LABELS[site.classe]} (checked on ${dataMeasurement})${(problemsLocal.length > 0 ? ` — ${problemsLocal.slice(0, 3).join("; ")}` : "")}`;
     if (site.conteudo_resumo) dataLocal["Details"] = site.conteudo_resumo;
   }
   if (preview?.texto) dataLocal["Rascunho de abordagem"] = preview.texto;

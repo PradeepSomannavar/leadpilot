@@ -1,14 +1,14 @@
 // lib/propostas/briefing-universal.ts
 import { z } from "zod";
 
-export interface CategoriaDoBriefing {
+export interface BriefingCategory {
   chave: string;
   rotulo: string;
   /** Como perguntar — com exemplo de mais de um tipo de produto, nunca de um nicho só. */
   orientacao: string;
 }
 
-export const CATEGORIAS_DO_BRIEFING: readonly CategoriaDoBriefing[] = [
+export const BRIEFING_CATEGORIES: readonly BriefingCategory[] = [
   {
     chave: "objetivo",
     rotulo: "Objetivo",
@@ -53,10 +53,10 @@ export const CATEGORIAS_DO_BRIEFING: readonly CategoriaDoBriefing[] = [
   },
 ] as const;
 
-export const CHAVES_DO_BRIEFING: readonly string[] = CATEGORIAS_DO_BRIEFING.map((c) => c.chave);
+export const BRIEFING_KEYS: readonly string[] = BRIEFING_CATEGORIES.map((c) => c.chave);
 
-export function rotuloDaCategoria(key: string): string {
-  return CATEGORIAS_DO_BRIEFING.find((c) => c.chave === key)?.rotulo ?? key;
+export function categoryLabel(key: string): string {
+  return BRIEFING_CATEGORIES.find((c) => c.chave === key)?.rotulo ?? key;
 }
 
 const responseOfCategory = z.union([
@@ -66,7 +66,7 @@ const responseOfCategory = z.union([
 ]);
 
 
-export const nucleoDoBriefingSchema = z.object({
+export const briefingCoreSchema = z.object({
   objetivo: responseOfCategory,
   entregas: responseOfCategory,
   o_que_o_cliente_tem: responseOfCategory,
@@ -76,10 +76,10 @@ export const nucleoDoBriefingSchema = z.object({
   referencia: responseOfCategory,
 });
 
-export type NucleoDoBriefing = z.infer<typeof nucleoDoBriefingSchema>;
+export type BriefingCore = z.infer<typeof briefingCoreSchema>;
 
 
-export const confirmacaoDoBriefingSchema = z.object({
+export const briefingConfirmationSchema = z.object({
   frase_do_cliente: z.string().min(1),
 });
 
@@ -94,16 +94,16 @@ function coreOf(briefing: unknown): Record<string, unknown> {
  * As chaves do núcleo ausentes ou vazias. "cliente_nao_sabe" e "nao_se_aplica"
  * contam como preenchidas — são a saída para a conversa nunca travar.
  */
-export function categoriasFaltando(briefing: unknown): string[] {
+export function missingCategories(briefing: unknown): string[] {
   const core = coreOf(briefing);
-  return CHAVES_DO_BRIEFING.filter((key) => {
+  return BRIEFING_KEYS.filter((key) => {
     const value = core[key];
     return typeof value !== "string" || value.trim().length === 0;
   });
 }
 
 
-export function normalizar(text: string): string {
+export function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
@@ -113,12 +113,12 @@ export function normalizar(text: string): string {
 }
 
 
-export function fraseConfere(sentence: unknown, messagesReceived: string[]): boolean {
+export function phraseMatches(sentence: unknown, messagesReceived: string[]): boolean {
   if (typeof sentence !== "string") return false;
-  const target = normalizar(sentence);
+  const target = normalize(sentence);
   if (target.length === 0) return false;
   return messagesReceived.some((message) => {
-    const text = normalizar(message);
+    const text = normalize(message);
     return text === target || (target.length >= 12 && text.includes(target));
   });
 }

@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveTemplate = vi.hoisted(() => vi.fn());
-vi.mock("../modelos/resolver", () => ({ resolverModelo: resolveTemplate }));
+vi.mock("../modelos/resolver", () => ({ resolveTemplate: resolveTemplate }));
 
-import { MODELOS_BASE } from "../modelos/catalogo-base";
-import { lerSecoesEditadas, montarDocumentoDaProposta, type PropostaParaDocumento } from "./documento-da-proposta";
+import { BASE_TEMPLATES } from "../modelos/catalogo-base";
+import { readEditedSections, buildProposalDocument, type ProposalForDocument } from "./documento-da-proposta";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const db = {} as never;
@@ -83,7 +83,7 @@ const TEMPLATE_WITH_DEAL = {
   sectionOrder: ["resumo"],
 };
 
-function proposal(over: Partial<PropostaParaDocumento> = {}): PropostaParaDocumento {
+function proposal(over: Partial<ProposalForDocument> = {}): ProposalForDocument {
   return {
     template_slug: "site_institucional",
     secoes_editadas: null,
@@ -108,22 +108,22 @@ const BRIEFING_COMPLETE = {
 beforeEach(() => {
   resolveTemplate.mockReset();
   resolveTemplate.mockImplementation(async (_db: unknown, _org: string, slug: string) =>
-    Object.hasOwn(MODELOS_BASE, slug) ? { ...MODELOS_BASE[slug]!, origem: "base" } : null,
+    Object.hasOwn(BASE_TEMPLATES, slug) ? { ...BASE_TEMPLATES[slug]!, origem: "base" } : null,
   );
 });
 
 describe("montarDocumentoDaProposta", () => {
   it("without model confirmado returns null and nem consulta the model", async () => {
-    expect(await montarDocumentoDaProposta(db, ORG, proposal({ template_slug: null }), null)).toBeNull();
+    expect(await buildProposalDocument(db, ORG, proposal({ template_slug: null }), null)).toBeNull();
     expect(resolveTemplate).not.toHaveBeenCalled();
   });
 
   it("model that nãthe resolve returns null", async () => {
-    expect(await montarDocumentoDaProposta(db, ORG, proposal({ template_slug: "nao_existe" }), null)).toBeNull();
+    expect(await buildProposalDocument(db, ORG, proposal({ template_slug: "nao_existe" }), null)).toBeNull();
   });
 
   it("model REAL with briefing and prazo preenchidos: zero pendência (the bloqueio of §1.5 of the spec)", async () => {
-    const doc = await montarDocumentoDaProposta(
+    const doc = await buildProposalDocument(
       db,
       ORG,
       proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30 }),
@@ -134,7 +134,7 @@ describe("montarDocumentoDaProposta", () => {
   });
 
   it("without prazo, the pendência aponta for the field of prazo, with name legível", async () => {
-    const doc = await montarDocumentoDaProposta(db, ORG, proposal({ briefing_json: BRIEFING_COMPLETE }), {
+    const doc = await buildProposalDocument(db, ORG, proposal({ briefing_json: BRIEFING_COMPLETE }), {
       name: "Maria",
       display_name: null,
     });
@@ -145,7 +145,7 @@ describe("montarDocumentoDaProposta", () => {
 
   it("variável usada in várias ifções aparece the vez in camposFaltando, with all the ifções", async () => {
     // `excluded.list` está em DUAS seções do projeto_personalizado: "limitations" e "excluded".
-    const doc = await montarDocumentoDaProposta(
+    const doc = await buildProposalDocument(
       db,
       ORG,
       proposal({ template_slug: "projeto_personalizado", prazo_dias_uteis: 30 }),
@@ -158,7 +158,7 @@ describe("montarDocumentoDaProposta", () => {
   });
 
   it("ifçãthe reescrita nãthe gera pendência, stays marcada how editada and mantém the texto", async () => {
-    const doc = await montarDocumentoDaProposta(
+    const doc = await buildProposalDocument(
       db,
       ORG,
       proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30, secoes_editadas: { summary: "Texto final." } }),
@@ -171,7 +171,7 @@ describe("montarDocumentoDaProposta", () => {
 
   it("lê the NEGÓCIO and renderiza {{lead.<chave>}}; the field vazio vira pendência with the rótulo of the funil", async () => {
     resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
-    const doc = await montarDocumentoDaProposta(
+    const doc = await buildProposalDocument(
       dbWithDeal({
         lead: LEAD_BASE,
         settings: PIPELINE_BASE,
@@ -194,7 +194,7 @@ describe("montarDocumentoDaProposta", () => {
   });
 
   it("REGRESSÃthe: lead_id nulo returns the documento of hoje — none reading of card, none pendência nova", async () => {
-    const withoutLeadId = await montarDocumentoDaProposta(
+    const withoutLeadId = await buildProposalDocument(
       db,
       ORG,
       proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30 }),
@@ -207,8 +207,8 @@ describe("montarDocumentoDaProposta", () => {
   it("reading of the card that failure nãthe derruba the renderizaçãthe: documento idêntico to the of before", async () => {
     resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
     resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
-    const reference = await montarDocumentoDaProposta(db, ORG, proposal({ lead_id: null }), null);
-    const withFailure = await montarDocumentoDaProposta(
+    const reference = await buildProposalDocument(db, ORG, proposal({ lead_id: null }), null);
+    const withFailure = await buildProposalDocument(
       dbWithDeal({ falharNoLead: true }),
       ORG,
       proposal({ lead_id: "lead-1" }),
@@ -222,9 +222,9 @@ describe("montarDocumentoDaProposta", () => {
 
 describe("lerSecoesEditadas", () => {
   it("ignora lixo of clone antigo, NEVER lançthe", () => {
-    expect(lerSecoesEditadas(null)).toEqual({});
-    expect(lerSecoesEditadas(["a"])).toEqual({});
-    expect(lerSecoesEditadas("texto")).toEqual({});
-    expect(lerSecoesEditadas({ a: "ok", b: 3, c: null })).toEqual({ a: "ok" });
+    expect(readEditedSections(null)).toEqual({});
+    expect(readEditedSections(["a"])).toEqual({});
+    expect(readEditedSections("texto")).toEqual({});
+    expect(readEditedSections({ a: "ok", b: 3, c: null })).toEqual({ a: "ok" });
   });
 });

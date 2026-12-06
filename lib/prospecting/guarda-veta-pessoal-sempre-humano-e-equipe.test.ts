@@ -95,20 +95,20 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+  inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: vi.fn(),
+  prepareCandidateAtSend: vi.fn(),
 }));
 
 import {
   assertProspectingContinuation,
   assertProspectingDelivery,
   contactMayBeProspected,
-  motivoDoVetoDoContato,
+  contactVetoReason,
 } from "@/lib/prospecting/guard";
 import { recordSend } from "@/lib/agent-engine/pacing/store";
 import { ProspectingError } from "@/lib/prospecting/provider";

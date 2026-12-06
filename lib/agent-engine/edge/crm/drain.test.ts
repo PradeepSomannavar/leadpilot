@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
-import { ANCORA_ISO_8601, LOTE_DE_REABERTURA } from '@/lib/messaging/media/leitura-adiada';
+import { DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
+import { ISO_8601_ANCHOR, REOPEN_BATCH_SIZE } from '@/lib/messaging/media/leitura-adiada';
 
 import { drainTick } from './drain';
 
@@ -87,7 +87,7 @@ function fakePool(
     }
     if (sql.includes('media_derived_status')) {
 
-      const types = (p?.[2] as string[] | undefined) ?? [...TIPOS_DERIVAVEIS];
+      const types = (p?.[2] as string[] | undefined) ?? [...DERIVABLE_TYPES];
       if (!types.includes(msgRow.type)) return { rows: [] };
       const when =
         msgRow.quando ?? new Date(Date.now() - Number(process.env.__ESPERA__ ?? 0)).toISOString();
@@ -176,7 +176,7 @@ it("media waiting anchors on created_at (not sent_at) and only counts media with
     /when\s+\(metadata->>'derivacao_pedida_em'\)::timestamptz\s+>\s+now\(\)\s+then\s+created_at/,
   );
   expect(mediaQuery).toMatch(/end\s+as\s+quando/);
-  expect(params[waitIndex]?.[3]).toBe(ANCORA_ISO_8601);
+  expect(params[waitIndex]?.[3]).toBe(ISO_8601_ANCHOR);
   expect(mediaQuery).toMatch(/order by quando desc/);
   expect(mediaQuery).not.toMatch(/sent_at/);
   expect(mediaQuery).toMatch(/media_url\s+is\s+not\s+null/);
@@ -203,7 +203,7 @@ it.each([
   ['', false],
   ["2026-10-31T18:01:00+00:00'; drop table messages; --", false],
 ])("does anchor %j match the pattern? %s", (text, matches) => {
-  expect(new RegExp(ANCORA_ISO_8601).test(text)).toBe(matches);
+  expect(new RegExp(ISO_8601_ANCHOR).test(text)).toBe(matches);
 });
 
 it("deferred photo: the reading turn requests conversation reading and DEFERS", async () => {
@@ -227,7 +227,7 @@ it("deferred photo: the reading turn requests conversation reading and DEFERS", 
   expect(reopenIndex, 'a reabertura não rodou').toBeGreaterThan(-1);
   expect(reopenIndex, 'a reabertura tem de vir DEPOIS do portão de quem atende').toBeGreaterThan(gateIndex);
 
-  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, LOTE_DE_REABERTURA, null]);
+  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, REOPEN_BATCH_SIZE, null]);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'pending'") && s.includes('next_attempt_at'))).toBe(true);
 });
@@ -278,7 +278,7 @@ it("an agent without vision in a company with readers reopens the usual batch an
   );
   const reopenIndex = calls.findIndex((s) => s.includes('derivacao_adiada'));
   expect(reopenIndex, 'o agente que vê, escolhido depois, ficaria sem a descrição').toBeGreaterThan(-1);
-  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, LOTE_DE_REABERTURA, null]);
+  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, REOPEN_BATCH_SIZE, null]);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
@@ -300,7 +300,7 @@ it("a photo ALREADY being described holds the turn even without conversation-age
   );
   const waitIndex = calls.findIndex((s) => /as\s+quando/.test(s));
   expect(waitIndex).toBeGreaterThan(-1);
-  expect(params[waitIndex]?.[2], 'a espera tirou a foto da lista').toEqual([...TIPOS_DERIVAVEIS]);
+  expect(params[waitIndex]?.[2], 'a espera tirou a foto da lista').toEqual([...DERIVABLE_TYPES]);
   expect(calls.some((s) => s.includes('job_queue')), 'o turno saiu sem a descrição que estava chegando').toBe(false);
 });
 

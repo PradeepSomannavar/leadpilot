@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeUtm } from "@/lib/leads/origem-do-site";
-import { textoSemRef } from "../texto-do-ref";
+import { textWithoutRef } from "../texto-do-ref";
 
 export const linkSchema = z.object({
   id: z.uuid().optional(),
@@ -15,16 +15,16 @@ export const linkSchema = z.object({
   enabled: z.boolean(),
 });
 export type LinkInput = z.infer<typeof linkSchema>;
-export type LinkRastreavel = LinkInput & { id: string; organization_id: string };
-export type MetricasLink = { link_id: string; clicks: number; contacts: number; leads: number };
+export type TrackableLink = LinkInput & { id: string; organization_id: string };
+export type LinkMetrics = { link_id: string; clicks: number; contacts: number; leads: number };
 
-export function mensagemComRef(text: string): string {
-  return `${textoSemRef(text)
+export function messageWithRef(text: string): string {
+  return `${textWithoutRef(text)
     .replace(/\[ref:[^\]]*\]/g, "")
     .trim()} [ref:{token}]`;
 }
-export function utmsDoLink(
-  link: Pick<LinkRastreavel, "utm" | "use_case" | "name">,
+export function linkUtms(
+  link: Pick<TrackableLink, "utm" | "use_case" | "name">,
   search: URLSearchParams,
 ) {
   const utm = normalizeUtm({ ...link.utm, ...Object.fromEntries(search.entries()) });
@@ -36,6 +36,6 @@ export function utmsDoLink(
   };
 }
 
-export const SUFIXO_GOOGLE =
+export const GOOGLE_SUFFIX =
   "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}&utm_term={keyword}&google_campaign_id={campaignid}&google_adgroup_id={adgroupid}&google_ad_id={creative}";
-export const MODELO_GOOGLE = `{lpurl}?${SUFIXO_GOOGLE}`;
+export const GOOGLE_TEMPLATE = `{lpurl}?${GOOGLE_SUFFIX}`;

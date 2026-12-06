@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { RETENCAO_TETO_DIAS } from "@/lib/retencao/politica";
+import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
 
 export const DEFAULT_BATCH = 500;
 
@@ -22,7 +22,7 @@ export class OldRowDeletionError extends Error {
 }
 
 function limitIn(days: number): string {
-  return new Date(Date.now() - Math.min(days, RETENCAO_TETO_DIAS) * 86_400_000).toISOString();
+  return new Date(Date.now() - Math.min(days, MAX_RETENTION_DAYS) * 86_400_000).toISOString();
 }
 
 export async function pruneWebhookArchive(

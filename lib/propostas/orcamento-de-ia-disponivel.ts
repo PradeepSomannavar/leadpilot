@@ -8,7 +8,7 @@ import {
   type BudgetKey,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 
-export interface OrcamentoDeIaDisponivel {
+export interface AvailableAiBudget {
   disponivel: boolean;
   motivo: string | null;
 }
@@ -17,12 +17,12 @@ export interface OrcamentoDeIaDisponivel {
  * N5 — checagem SÓ DE LEITURA do orçamento de IA (nunca abre aviso na
  * Central;
  */
-export async function orcamentoDeIaDisponivel(
+export async function availableAiBudget(
   db: SupabaseClient,
   organizationId: string,
   key: BudgetKey = "on",
   purpose = "proposal_assistant",
-): Promise<OrcamentoDeIaDisponivel> {
+): Promise<AvailableAiBudget> {
   try {
     const { data: budget } = await db
       .from("ai_budgets")

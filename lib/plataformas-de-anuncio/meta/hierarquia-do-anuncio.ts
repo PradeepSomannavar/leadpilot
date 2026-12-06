@@ -1,7 +1,7 @@
 
 import { logger } from "@/lib/logger";
-import type { ResultadoDeLeitura } from "../types";
-import { classificarErroGraph, montarUrl } from "./insights";
+import type { ReadResult } from "../types";
+import { classifyGraphError, buildUrl } from "./insights";
 
 const TIME_LIMIT_MS = 20_000;
 
@@ -20,7 +20,7 @@ interface ErrorGraph {
 }
 
 /** A hierarquia, no vocabulário da casa. Campo ausente é `null`, nunca `""`. */
-export interface HierarquiaDoAnuncio {
+export interface AdHierarchy {
   adId: string;
   adName: string | null;
   adsetId: string | null;
@@ -32,11 +32,11 @@ export interface HierarquiaDoAnuncio {
 const text = (v: unknown): string | null =>
   typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 
-export async function lerHierarquiaDoAnuncio(
+export async function readAdHierarchy(
   token: string,
   adId: string,
-): Promise<ResultadoDeLeitura<HierarquiaDoAnuncio>> {
-  const url = montarUrl(encodeURIComponent(adId), { fields: FIELDS });
+): Promise<ReadResult<AdHierarchy>> {
+  const url = buildUrl(encodeURIComponent(adId), { fields: FIELDS });
 
   let response: Response;
   try {
@@ -68,7 +68,7 @@ export async function lerHierarquiaDoAnuncio(
     } catch {
       // Corpo não-JSON num erro é gateway/WAF no meio. Fica o texto cru.
     }
-    const failure = classificarErroGraph(response.status, code);
+    const failure = classifyGraphError(response.status, code);
     // O id do anúncio entra no log; o token, nunca — nem a `url`, que carrega o
     // id e nada mais, mas cujo hábito de registrar é o que vaza o token no dia …
     logger.warn("[ads.meta.hierarquia] leitura recusada", {

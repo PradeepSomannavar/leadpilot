@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { RETENCAO_TETO_DIAS } from "@/lib/retencao/politica";
+import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -33,11 +33,11 @@ const diasDeRetencao = (nameLocal: string, defaultLocal: number) =>
       return defaultLocal;
     })
     .transform((value) => {
-      if (value > RETENCAO_TETO_DIAS) {
+      if (value > MAX_RETENTION_DAYS) {
         console.warn(
-          `[env] ${nameLocal}=${value} está acima do teto de ${RETENCAO_TETO_DIAS} dias — usando ${RETENCAO_TETO_DIAS}.`,
+          `[env] ${nameLocal}=${value} está acima do teto de ${MAX_RETENTION_DAYS} dias — usando ${MAX_RETENTION_DAYS}.`,
         );
-        return RETENCAO_TETO_DIAS;
+        return MAX_RETENTION_DAYS;
       }
       return value;
     });

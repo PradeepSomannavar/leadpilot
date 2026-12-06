@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 
 
 export async function catalogPresentationEnabled(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
-  return (await capacidadesDaOrganizacao(admin, organizationId)).includes("apresentacao_do_catalogo");
+  return (await organizationCapabilities(admin, organizationId)).includes("apresentacao_do_catalogo");
 }
 
 

@@ -8,17 +8,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import {
-  criarEntradaAutomatica,
-  listarEntradasAutomaticas,
-  recebimentosDaEntrada,
-  type DepsDaOperacao,
+  createAutomaticIntake,
+  listAutomaticIntakes,
+  intakeReceipts,
+  type OperationsDeps,
 } from "@/lib/operacao/entradas-automaticas";
-import { listarMarcadores, listarTime } from "@/lib/operacao/marcadores-e-time";
-import { preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
+import { listMarkers, listTeam } from "@/lib/operacao/marcadores-e-time";
+import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
 import {
-  definirRegraAtiva,
-  execucoesDasRegras,
-  listarRegrasAutomaticas,
+  setRuleActive,
+  ruleExecutions,
+  listAutomaticRules,
 } from "@/lib/operacao/regras-automaticas";
 import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
 import { ORG_ID, OUTRA_ORG, PIPE, USER_ID, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
@@ -26,7 +26,7 @@ import { ORG_ID, OUTRA_ORG, PIPE, USER_ID, etapa, funilRow, makeDb } from "@/tes
 const AGENT: Actor = { type: "ai_agent", id: "aa11", role: "agent" };
 const PERSON: Actor = { type: "user", id: USER_ID, role: "manager" };
 
-function deps(db: ReturnType<typeof makeDb>, actor: Actor = PERSON): DepsDaOperacao {
+function deps(db: ReturnType<typeof makeDb>, actor: Actor = PERSON): OperationsDeps {
   return {
     supabase: db.client as unknown as SupabaseClient,
     organizationId: ORG_ID,
@@ -59,7 +59,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
 
   it("creates when the funnel and stage are from the organization", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
-    const created = await criarEntradaAutomatica(deps(db), ENTRY);
+    const created = await createAutomaticIntake(deps(db), ENTRY);
 
     expect(created.name).toBe("Formulário do site");
     expect(created.path_token).toEqual(expect.any(String));
@@ -71,7 +71,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
       pipelineOrg: OUTRA_ORG,
       stages: [etapa({ id: "e1", name: "New", organization_id: OUTRA_ORG })],
     });
-    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
+    const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
     expect(error.status).toBe(422);
     expect(error.message).toContain("That pipeline doesn't exist here.");
@@ -84,7 +84,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
     const db = makeDb({
       stages: [etapa({ id: "e1", name: "New", pipeline_id: "outro-funil" })],
     });
-    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
+    const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
     expect(error.status).toBe(422);
     expect(error.message).toContain("That stage doesn't belong to the chosen pipeline.");
@@ -93,7 +93,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
 
   it("ARCHIVED step → decline: contacts would fall outside the frame", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New", is_archived: true })] });
-    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
+    const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
     expect(error.status).toBe(422);
     expect(error.message).toContain("archived");
@@ -107,7 +107,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
         { id: "w2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, secret_encrypted: null },
       ],
     });
-    const list = await listarEntradasAutomaticas(deps(db));
+    const list = await listAutomaticIntakes(deps(db));
     expect(list.map((f) => f.name)).toEqual(["Minha"]);
   });
 
@@ -118,7 +118,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
         { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, actions: [], conditions: [] },
       ],
     });
-    const list = await listarRegrasAutomaticas(deps(db));
+    const list = await listAutomaticRules(deps(db));
     expect(list.map((r) => r.name)).toEqual(["Minha"]);
   });
 
@@ -128,7 +128,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
         { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: false, actions: [], conditions: [] },
       ],
     });
-    const error = await refusal(() => definirRegraAtiva(deps(db, AGENT), { id: "r2", ativa: true }));
+    const error = await refusal(() => setRuleActive(deps(db, AGENT), { id: "r2", ativa: true }));
 
     expect(error.status).toBe(404);
     expect(db.escritas).toEqual([]);
@@ -161,7 +161,7 @@ describe("reconnecting via MCP undergoes the same refusal as the trigger by date
 
   it("⭐ reconnect with contact field → 422 and no writing", async () => {
     const db = makeDb({ pipelines: [pipeline], automationRules: [rule("nascimento")] });
-    const error = await refusal(() => definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true }));
+    const error = await refusal(() => setRuleActive(deps(db, AGENT), { id: "r1", ativa: true }));
 
     expect(error.status).toBe(422);
     expect(error.message).toBe(CONTACT_DATE_FIELD_MESSAGE);
@@ -170,11 +170,11 @@ describe("reconnecting via MCP undergoes the same refusal as the trigger by date
 
   it("control: reconnect with the business field passes, and disconnect that of the contact as well", async () => {
     const db = makeDb({ pipelines: [pipeline], automationRules: [rule("entrega")] });
-    await definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true });
+    await setRuleActive(deps(db, AGENT), { id: "r1", ativa: true });
     expect(db.escritas.filter((e) => e.table === "automation_rules")).toHaveLength(1);
 
     const db2 = makeDb({ pipelines: [pipeline], automationRules: [{ ...rule("nascimento"), is_active: true }] });
-    await definirRegraAtiva(deps(db2, AGENT), { id: "r1", ativa: false });
+    await setRuleActive(deps(db2, AGENT), { id: "r1", ativa: false });
     expect(db2.escritas.filter((e) => e.table === "automation_rules")).toHaveLength(1);
   });
 });
@@ -192,7 +192,7 @@ describe("what reading DOES NOT return", () => {
         },
       ],
     });
-    const [source] = await listarEntradasAutomaticas(deps(db));
+    const [source] = await listAutomaticIntakes(deps(db));
 
     expect(source?.has_secret).toBe(true);
 
@@ -222,7 +222,7 @@ describe("what reading DOES NOT return", () => {
         },
       ],
     });
-    const [rule] = await listarRegrasAutomaticas(deps(db));
+    const [rule] = await listAutomaticRules(deps(db));
 
 
     expect(rule?.acoes).toEqual(["call_webhook", "add_tag"]);
@@ -251,7 +251,7 @@ describe("what reading DOES NOT return", () => {
       },
     ];
 
-    const [event] = await recebimentosDaEntrada(deps(db), { id: "w1", limite: 20 });
+    const [event] = await intakeReceipts(deps(db), { id: "w1", limite: 20 });
 
     expect(event?.campos_recebidos).toEqual(["name", "phone"]);
     const serializado = JSON.stringify(event);
@@ -273,7 +273,7 @@ describe("what reading DOES NOT return", () => {
       },
     ];
 
-    const [person] = await listarTime(deps(db));
+    const [person] = await listTeam(deps(db));
 
     expect(person?.papel).toBe("manager");
     expect(person?.convite_pendente).toBe(false);
@@ -302,7 +302,7 @@ describe("what reading DOES NOT return", () => {
       },
     ];
 
-    const [execution] = await execucoesDasRegras(deps(db), { limite: 20 });
+    const [execution] = await ruleExecutions(deps(db), { limite: 20 });
 
     expect(execution?.status).toBe("partial");
     expect(execution?.regra).toBe("Avisar o ERP");
@@ -319,7 +319,7 @@ describe("configuration change authorship", () => {
 
   it("⭐ rule linked by AGENT records authorship 'ai'", async () => {
     const db = makeDb({ automationRules: [...RULE] });
-    await definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true });
+    await setRuleActive(deps(db, AGENT), { id: "r1", ativa: true });
 
     const write = db.escritas.find((e) => e.table === "automation_rules");
     expect(write?.patch).toMatchObject({
@@ -333,7 +333,7 @@ describe("configuration change authorship", () => {
 
 
     const db = makeDb({ automationRules: [...RULE] });
-    await definirRegraAtiva(deps(db, PERSON), { id: "r1", ativa: true });
+    await setRuleActive(deps(db, PERSON), { id: "r1", ativa: true });
 
     expect(db.escritas.find((e) => e.table === "automation_rules")?.patch).toMatchObject({
       last_change_actor_kind: "user",
@@ -342,7 +342,7 @@ describe("configuration change authorship", () => {
 
   it("Automatic input created by the agent does not invent a human owner", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
-    await criarEntradaAutomatica(deps(db, AGENT), {
+    await createAutomaticIntake(deps(db, AGENT), {
       name: "Website",
       default_pipeline_id: PIPE,
       default_stage_id: "e1",
@@ -374,7 +374,7 @@ describe("fill in ready answer", () => {
       phone_number: "+5511999998888",
       email: null,
     });
-    const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1", contactId: "c1" });
+    const r = await fillMessageTemplate(deps(db), { templateId: "t1", contactId: "c1" });
 
     expect(r.texto).toBe("Olá Joana, tudo bem?");
     expect(r.lacunas).toEqual([]);
@@ -382,7 +382,7 @@ describe("fill in ready answer", () => {
 
   it("⭐ without the data, it reports the gap instead of delivering the broken sentence", async () => {
     const db = withTemplate("Olá {{nome}}, tudo bem?");
-    const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1" });
+    const r = await fillMessageTemplate(deps(db), { templateId: "t1" });
 
     expect(r.texto).toBe("Olá , tudo bem?");
     expect(r.lacunas).toEqual(["nome"]);
@@ -394,7 +394,7 @@ describe("fill in ready answer", () => {
       { id: "t1", organization_id: OUTRA_ORG, title: "Alheio", body: "oi" },
     ];
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), { templateId: "t1" }),
+      fillMessageTemplate(deps(db), { templateId: "t1" }),
     );
     expect(error.status).toBe(404);
   });
@@ -412,7 +412,7 @@ describe("list markers", () => {
       { id: "c3", organization_id: OUTRA_ORG, tags: ["de-outra-empresa"] },
     ];
 
-    const list = await listarMarcadores(deps(db));
+    const list = await listMarkers(deps(db));
 
     expect(list).toEqual([
       { marcador: "urgente", conversas: 2, oficial: true },

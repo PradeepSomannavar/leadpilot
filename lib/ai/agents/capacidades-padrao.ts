@@ -1,7 +1,7 @@
 
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { ligarPacote } from "@/lib/mcp/tools/selecao-por-pacote";
+import { enablePackage } from "@/lib/mcp/tools/selecao-por-pacote";
 
 
 export const DEFAULT_ONBOARDING_PACKAGE = "vender" as const;
@@ -16,5 +16,5 @@ export function defaultOnboardingCapabilities(): string[] {
   const catalog = catalogWithHandler();
   // `ligarPacote` já respeita as duas regras que importam: capacidade de risco
   // crítico nunca entra por pacote, e a ordem é a do catálogo (para o diff de …
-  return ligarPacote([], catalog, DEFAULT_ONBOARDING_PACKAGE);
+  return enablePackage([], catalog, DEFAULT_ONBOARDING_PACKAGE);
 }

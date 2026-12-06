@@ -1,5 +1,5 @@
 import { ProspectingError } from "./provider";
-import type { ProvedorDeBusca } from "./provedor";
+import type { SearchProvider } from "./provedor";
 import type { SearchInput } from "./schema";
 
 const BRAND = "teste:";
@@ -52,7 +52,7 @@ function items(loadLocal2: SearchEncoded): Record<string, unknown>[] {
   }));
 }
 
-export const provedorDeTeste: ProvedorDeBusca = {
+export const testProvider: SearchProvider = {
   async startSearch(_key, input) {
     const id = codificar(input);
     return { id, status: "RUNNING", defaultDatasetId: id, usageTotalUsd: 0 };

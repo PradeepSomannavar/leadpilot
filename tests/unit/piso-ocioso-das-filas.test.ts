@@ -62,7 +62,7 @@ vi.mock("@/lib/lgpd/storage-redaction-queue", () => ({
   },
 }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
-  revogarVencidas: async () => {
+  revokeExpired: async () => {
     state.revogacaoDeMcp += 1;
     return { revogadas: 0, apagadas: 0, pedidosPodados: 0 };
   },

@@ -40,7 +40,7 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
 }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
-import { rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
 
 function open() {
   api.get.mockResolvedValue({
@@ -115,7 +115,7 @@ describe("the radio preview 'In the first message' quotes the text that the send
     fireEvent.click(await screen.findByRole("button", { name: "Entregar agente" }));
     await screen.findByRole("region", { name: "Agent selected" });
 
-    expect(phraseOfPreview()).toBe(rodapeDeSaida("pt-BR"));
+    expect(phraseOfPreview()).toBe(optOutFooter("pt-BR"));
 
     const own = "Se não fizer sentido agora, responda PARAR e eu não insisto.";
     fireEvent.change(screen.getByLabelText("Stop option text"), {

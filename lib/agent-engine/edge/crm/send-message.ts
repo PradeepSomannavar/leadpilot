@@ -41,7 +41,7 @@ import type { Queryable } from '../../queue/queue';
 import { cancelJob, rescheduleJob, type JobRow } from '../../queue/queue';
 import { cancelPendingCronsForLead } from '../../cron/scheduler';
 import { CrmTransportError, type CrmEdgeConfig } from './mcp-client';
-import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 
 
 export class SendToolError extends Error {
@@ -102,11 +102,11 @@ export interface SendMessageInput {
 
         kind?: 'audio' | 'image';
 
-        type?: TipoDeMidiaComLegenda;
+        type?: MediaTypeWithCaption;
 
         filename?: string;
       }
-    | { url: string; mime: string; type: TipoDeMidiaComLegenda };
+    | { url: string; mime: string; type: MediaTypeWithCaption };
 
   materialId?: string;
 }

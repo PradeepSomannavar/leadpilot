@@ -13,13 +13,13 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
-import { JANELA_SEGUNDOS, TETO_DE_ESCRITA, TETO_POR_ORGANIZACAO } from "@/lib/mcp/rate-limit";
+import { WINDOW_SECONDS, WRITE_CAP, MAX_PER_ORGANIZATION } from "@/lib/mcp/rate-limit";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import {
-  depsDoRitmo,
-  registrarEnvioPorToken,
-  segurarEnvioPorToken,
-  type EnvioSegurado,
+  paceDeps,
+  recordSendByToken,
+  holdSendByToken,
+  type HeldSend,
 } from "@/lib/messaging/ritmo-do-envio-por-token";
 import {
   sendMessagePorTelefoneSchema,
@@ -236,21 +236,21 @@ export async function POST(req: NextRequest): Promise<Response> {
     // per-token and organization-aggregate ceiling (`lib/mcp/rate-limit.ts`, #1491). …
     if (authz.via === "token") {
       const tokenId = actor.type === "ai_agent" ? (actor.api_token_id ?? actor.id) : actor.id;
-      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
+      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, WRITE_CAP, WINDOW_SECONDS);
       if (!ceiling.allowed) {
-        throw new ApiError(429, "rate_limited", { retry_after_seconds: JANELA_SEGUNDOS }, requestId, "Too many requests.");
+        throw new ApiError(429, "rate_limited", { retry_after_seconds: WINDOW_SECONDS }, requestId, "Too many requests.");
       }
 
       const orgCeiling = await checkRateLimit(
         `messages:org:${organizationId}`,
-        TETO_POR_ORGANIZACAO,
-        JANELA_SEGUNDOS,
+        MAX_PER_ORGANIZATION,
+        WINDOW_SECONDS,
       );
       if (!orgCeiling.allowed) {
         throw new ApiError(
           429,
           "rate_limited",
-          { retry_after_seconds: JANELA_SEGUNDOS },
+          { retry_after_seconds: WINDOW_SECONDS },
           requestId,
           "Too many requests for organization.",
         );
@@ -275,9 +275,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // Number anti-ban brake (spacing + daily ceiling), token only:
     // see the header of `lib/messaging/ritmo-do-envio-por-token.ts`.
-    const pacing = authz.via === "token" ? await depsDoRitmo(createAdminClient()) : null;
-    const securedSend: EnvioSegurado = pacing
-      ? await segurarEnvioPorToken(pacing, {
+    const pacing = authz.via === "token" ? await paceDeps(createAdminClient()) : null;
+    const securedSend: HeldSend = pacing
+      ? await holdSendByToken(pacing, {
           organizationId,
           conversationId: normalizedInput.conversation_id,
           requestId,
@@ -308,7 +308,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       conversationId: message.conversation_id,
       status: message.status,
     });
-    if (pacing) await registrarEnvioPorToken(pacing, organizationId, securedSend, message.status);
+    if (pacing) await recordSendByToken(pacing, organizationId, securedSend, message.status);
     return message;
   };
 

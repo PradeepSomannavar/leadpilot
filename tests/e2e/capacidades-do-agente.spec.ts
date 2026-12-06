@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
 import { loginComoAdmin } from "./helpers/login-admin";
 
@@ -135,7 +135,7 @@ test.describe("Configure what the agent can do", () => {
     await openConfiguration(page);
 
     const before = await consumption(page);
-    expect(before).toMatch(new RegExp(`de ${TETO_TOOLS_POR_AGENTE}$`));
+    expect(before).toMatch(new RegExp(`de ${TOOLS_PER_AGENT_CAP}$`));
 
     await page.getByTestId("switch-pacote-atender").click();
     await expect(page.getByTestId("aviso-teto")).toContainText(/faltam? 1 vaga/);
@@ -205,7 +205,7 @@ test.describe("Configure what the agent can do", () => {
     await openConfiguration(page);
 
     await expect(page.getByTestId("consumo-teto")).toHaveText(
-      `${TOOLS_DO_SEED.length} de ${TETO_TOOLS_POR_AGENTE}`,
+      `${TOOLS_DO_SEED.length} de ${TOOLS_PER_AGENT_CAP}`,
     );
 
     await page.getByTestId("switch-pacote-vender").click();
@@ -223,7 +223,7 @@ test.describe("Configure what the agent can do", () => {
     await page.reload();
     await page.getByTestId("tool-picker").waitFor({ state: "visible" });
     await expect(page.getByTestId("consumo-teto")).toHaveText(
-      `${TOOLS_DO_SEED.length} de ${TETO_TOOLS_POR_AGENTE}`,
+      `${TOOLS_DO_SEED.length} de ${TOOLS_PER_AGENT_CAP}`,
     );
   });
 });

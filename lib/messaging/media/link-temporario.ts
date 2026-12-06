@@ -1,2 +1,2 @@
 
-export const VALIDADE_DO_LINK_DE_MIDIA_S = 3600;
+export const MEDIA_LINK_TTL_S = 3600;

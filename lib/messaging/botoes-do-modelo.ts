@@ -1,7 +1,7 @@
 
 
 
-export const CHAVE_DOS_BOTOES_DO_MODELO = "template_buttons";
+export const TEMPLATE_BUTTONS_KEY = "template_buttons";
 
 
 const MAXIMUM_OF_BUTTONS = 10;
@@ -15,7 +15,7 @@ function texts(list: unknown): string[] {
 }
 
 
-export function botoesDoModelo(components: unknown): string[] {
+export function templateButtons(components: unknown): string[] {
   if (!Array.isArray(components)) return [];
   const group = components.find(
     (c): c is { buttons?: unknown } =>
@@ -26,6 +26,6 @@ export function botoesDoModelo(components: unknown): string[] {
 }
 
 /** Os botões gravados numa mensagem, ou `[]` — nunca lança: `metadata` é jsonb aberto. */
-export function lerBotoesDoModelo(metadata: Record<string, unknown> | null | undefined): string[] {
-  return texts(metadata?.[CHAVE_DOS_BOTOES_DO_MODELO]);
+export function readTemplateButtons(metadata: Record<string, unknown> | null | undefined): string[] {
+  return texts(metadata?.[TEMPLATE_BUTTONS_KEY]);
 }

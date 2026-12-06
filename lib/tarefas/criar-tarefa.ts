@@ -3,8 +3,8 @@ import type { Db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { truncar } from "@/lib/notifications/push_payload";
-import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
+import { truncate } from "@/lib/notifications/push_payload";
+import { sendPushToUser } from "@/lib/notifications/web_push";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
 import { HREF_MINHAS_TAREFAS, PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
 
@@ -186,9 +186,9 @@ export async function criarTarefaInterna(
 
   if (assignedTo) {
     try {
-      await enviarPushAoUsuario(request.organizationId, assignedTo, {
+      await sendPushToUser(request.organizationId, assignedTo, {
         title: "New task",
-        body: truncar(titleLocal3),
+        body: truncate(titleLocal3),
         tag: `task:${taskId}`,
         href: HREF_MINHAS_TAREFAS,
       });

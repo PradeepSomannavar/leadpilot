@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
-import { TETO_DIARIO_DE_MIDIA_POR_NUMERO } from "@/lib/prospecting/midia-da-abordagem";
+import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
 
 const CAMPAIGN = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -76,7 +76,7 @@ describe("media campaign: the screen warns of risk and ceiling", () => {
     const notice = await screen.findByText(/esta campanha manda o mesmo arquivo/);
     expect(notice).toHaveTextContent("aumenta o risco de o WhatsApp bloquear o seu número");
     expect(notice).toHaveTextContent(
-      `no máximo ${TETO_DIARIO_DE_MIDIA_POR_NUMERO} abordagens por dia`,
+      `no máximo ${DAILY_MEDIA_CAP_PER_NUMBER} abordagens por dia`,
     );
     expect(notice).toHaveTextContent("saem só com o texto");
     expect(notice).not.toHaveTextContent("{teto}");

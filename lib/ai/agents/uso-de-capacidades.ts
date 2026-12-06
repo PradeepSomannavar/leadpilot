@@ -1,5 +1,5 @@
 
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 import type { ToolRisk } from "@/lib/mcp/tools/pacotes";
 
 
@@ -138,7 +138,7 @@ export function buildCapabilityUsage(input: BuildUsageInput): CapabilityWithUsag
     const inTest = usage?.em_teste ?? 0;
 
 
-    const covered = COBERTA_PELA_NATIVA[name];
+    const covered = COVERED_BY_NATIVE_TOOL[name];
     const recommendation =
       covered !== undefined && signal === "nunca_usada"
         ? covered.nota

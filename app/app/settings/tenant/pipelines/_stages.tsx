@@ -29,7 +29,7 @@ import { useTaxasDasEtapas } from "@/hooks/pipelines/useWinRates";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
 import { STEP_LABEL } from "@/lib/leads/agent-mapping";
-import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
 import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
 import { useT } from "@/hooks/i18n/useT";
@@ -140,7 +140,7 @@ export const ROTULO = {
 
 /** A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista. */
 export function fraseDaTaxa(
-  taxa: TaxaDaEtapa,
+  taxa: StageRate,
   t: (texto: string) => string = (texto) => texto,
 ): string {
   if (taxa.total === 0 || taxa.percentual === null) {
@@ -214,7 +214,7 @@ function SugestaoDeTaxa({
   desabilitado,
   aoAceitar,
 }: {
-  taxa: TaxaDaEtapa;
+  taxa: StageRate;
   inicio: string;
   fim: string;
   /** A leitura bateu o teto da rota: o número é parte do período, não todo. */

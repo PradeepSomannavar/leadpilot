@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { GET } from "@/app/api/v1/ai/turn-traces/route";
-import { janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
+import { readWindow } from "@/lib/retencao/janela-do-traco";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -79,7 +79,7 @@ describe("the reader validates calendar and order before consulting", () => {
 
 describe("the temporal boundary is not reopened by the final filter", () => {
   it("the cut uses the time of pruning, including in the middle of the day", () => {
-    const window = janelaDaLeitura({ desde: "2026-01-01" }, 100, NOW);
+    const window = readWindow({ desde: "2026-01-01" }, 100, NOW);
     expect(window.de.toISOString()).toBe(CUT.toISOString());
     expect(window.truncada).toBe(true);
   });

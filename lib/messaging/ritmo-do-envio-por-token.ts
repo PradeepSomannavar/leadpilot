@@ -13,16 +13,16 @@ import type { ChannelProvider } from "@/lib/channels/types";
  * Espaçamento curto é ESPERADO dentro da requisição (o throttle é ~1,2s + jitter);
  * acima disto a requisição devolve 429 em vez de segurar a conexão aberta.
  */
-export const ESPERA_MAXIMA_MS = 5_000;
+export const MAX_WAIT_MS = 5_000;
 
-export interface CanalDaConversa {
+export interface ConversationChannel {
   channelSessionId: string;
   provider: string | null;
 }
 
-export interface DepsDoRitmo {
-  lerCanalDaConversa(organizationId: string, conversationId: string): Promise<CanalDaConversa | null>;
-  lerCanalDaSessao?(organizationId: string, channelSessionId: string): Promise<CanalDaConversa | null>;
+export interface PaceDeps {
+  lerCanalDaConversa(organizationId: string, conversationId: string): Promise<ConversationChannel | null>;
+  lerCanalDaSessao?(organizationId: string, channelSessionId: string): Promise<ConversationChannel | null>;
   pacing: {
     decide(organizationId: string, channelSessionId: string, now: Date): Promise<SpacingDecision>;
     registraEnvio(organizationId: string, channelSessionId: string, when: Date): Promise<void>;
@@ -32,12 +32,12 @@ export interface DepsDoRitmo {
 }
 
 /** Entrada aceita por `segurarEnvioPorToken`: por conversa existente ou direto pela sessão do canal. */
-export type EntradaDoFreio =
+export type ThrottleInput =
   | { organizationId: string; conversationId: string; requestId: string }
   | { organizationId: string; channelSessionId: string; requestId: string };
 
 /** O que `segurarEnvioPorToken` devolve e `registrarEnvioPorToken` consome. */
-export type EnvioSegurado = { channelSessionId: string } | null;
+export type HeldSend = { channelSessionId: string } | null;
 
 function hasRiskOfBan(provider: string | null): boolean {
   try {
@@ -50,10 +50,10 @@ function hasRiskOfBan(provider: string | null): boolean {
 }
 
 /** Segura o envio até o número poder mandar, ou recusa com 429. */
-export async function segurarEnvioPorToken(
-  deps: DepsDoRitmo,
-  entry: EntradaDoFreio,
-): Promise<EnvioSegurado> {
+export async function holdSendByToken(
+  deps: PaceDeps,
+  entry: ThrottleInput,
+): Promise<HeldSend> {
   const channel =
     "channelSessionId" in entry
       ? await (deps.lerCanalDaSessao
@@ -67,7 +67,7 @@ export async function segurarEnvioPorToken(
   if (decision.liberado) return { channelSessionId: channel.channelSessionId };
 
   const waitMs = Math.max(0, decision.liberaEm.getTime() - now.getTime());
-  if (decision.motivo === "espacamento" && waitMs <= ESPERA_MAXIMA_MS) {
+  if (decision.motivo === "espacamento" && waitMs <= MAX_WAIT_MS) {
     await deps.sleep(waitMs);
     return { channelSessionId: channel.channelSessionId };
   }
@@ -88,10 +88,10 @@ export async function segurarEnvioPorToken(
 }
 
 /** Conta no `pacing_ledger` o envio que passou pelo freio e não falhou. Nunca lança. */
-export async function registrarEnvioPorToken(
-  deps: Pick<DepsDoRitmo, "pacing" | "agora">,
+export async function recordSendByToken(
+  deps: Pick<PaceDeps, "pacing" | "agora">,
   organizationId: string,
-  reserved: EnvioSegurado,
+  reserved: HeldSend,
   status: string,
 ): Promise<void> {
   if (!reserved || status === "failed") return;
@@ -99,7 +99,7 @@ export async function registrarEnvioPorToken(
 }
 
 /** As dependências reais. `admin` é service role: toda leitura filtra `organization_id`. */
-export async function depsDoRitmo(admin: SupabaseClient): Promise<DepsDoRitmo> {
+export async function paceDeps(admin: SupabaseClient): Promise<PaceDeps> {
   return {
     async lerCanalDaConversa(organizationId, conversationId) {
       const { data } = await admin

@@ -1,8 +1,8 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { metaLeadActivation, leadCreatedAfterActivation } from "@/lib/conversoes/ativacao-lead-meta";
 import { readMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.nascimento_meta";
@@ -139,7 +139,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       );
     };
 
-    const credential = await lerCredencial(admin, row.organization_id, "meta_ads", {
+    const credential = await readCredential(admin, row.organization_id, "meta_ads", {
       exigirAcaoDeVenda: false,
     });
     if (!credential.ok) {
@@ -149,7 +149,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       }
       return await complete("skipped", credential.motivo, null);
     }
-    const transport = transporteDe("meta_ads");
+    const transport = transportFor("meta_ads");
     if (!transport) return await complete("skipped", "plataforma_sem_transporte", null);
 
     const stillActive = await checkActivation(admin, row.organization_id, lead.created_at);

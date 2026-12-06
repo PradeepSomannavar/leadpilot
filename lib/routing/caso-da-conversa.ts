@@ -1,11 +1,11 @@
 
-export interface CasoDaConversa {
+export interface ConversationCase {
   status: string;
   encerradoEm: string | null;
   atualizadoEm?: string | null;
 }
 
-export type MotivoDoCaso = "caso_aguardando_cliente" | "caso_encerrado";
+export type CaseReason = "caso_aguardando_cliente" | "caso_encerrado";
 
 const REQUESTS_PERSON = new Set(["awaiting_human", "escalated"]);
 const WAITING_CUSTOMER = new Set(["awaiting_lead"]);
@@ -17,10 +17,10 @@ function instant(iso: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-export function motivoParaNaoRotear(
-  caseLocal: CasoDaConversa | null | undefined,
+export function reasonNotToRoute(
+  caseLocal: ConversationCase | null | undefined,
   lastEntryOfCustomer: string | null | undefined,
-): MotivoDoCaso | null {
+): CaseReason | null {
   if (!caseLocal) return null;
   if (REQUESTS_PERSON.has(caseLocal.status)) return null;
   const spokeIn = instant(lastEntryOfCustomer);

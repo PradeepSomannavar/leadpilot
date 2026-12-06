@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { readSubscriptionDashboard, type DashboardData } from "@/lib/cobranca/painel";
 import { logger } from "@/lib/logger";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 
 export function hubDisplayContent(o: {
   administra: boolean;
-  tipo: TipoDeSuspensao | null;
+  tipo: SuspensionType | null;
   cobrancaLigada: boolean;
   temAssinatura: boolean;
 }): "pagamento" | "contato" | "avise_o_admin" {

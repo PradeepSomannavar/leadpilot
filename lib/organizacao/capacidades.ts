@@ -9,17 +9,17 @@ import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
  * `telefonia` entrou pela issue #1290: a tela Chamadas (`/app/calls`) aparecia no
  * menu de todo mundo e levava a uma tela vazia para quem nunca ligou o módulo. …
  */
-export const CAPACIDADES_DA_ORGANIZACAO = [
+export const ORGANIZATION_CAPABILITIES = [
   "propostas",
   "telefonia",
   "cadencias",
   "apresentacao_do_catalogo",
   "capacidade_do_produto",
 ] as const;
-export type CapacidadeDaOrganizacao = (typeof CAPACIDADES_DA_ORGANIZACAO)[number];
+export type OrganizationCapability = (typeof ORGANIZATION_CAPABILITIES)[number];
 
 
-const MODULE_OF_CAPACITY: Record<CapacidadeDaOrganizacao, OptionalModule | null> = {
+const MODULE_OF_CAPACITY: Record<OrganizationCapability, OptionalModule | null> = {
   propostas: "propostas",
   telefonia: null,
   cadencias: "cadencias",
@@ -35,12 +35,12 @@ function object(v: unknown): Record<string, unknown> | null {
  * `organizations.settings` + os módulos ligados na instalação + o sinal de
  * telefonia da organização → as capacidades ligadas. Pura; nunca lança.
  */
-export function capacidadesLigadas(
+export function enabledCapabilities(
   settings: unknown,
   modules: readonly OptionalModule[],
   telephonyAtUsageOfOrganization = false,
-): CapacidadeDaOrganizacao[] {
-  const ofCompany: CapacidadeDaOrganizacao[] = [];
+): OrganizationCapability[] {
+  const ofCompany: OrganizationCapability[] = [];
   const proposals = object(object(settings)?.proposals);
   const moduleOfProposals = MODULE_OF_CAPACITY.propostas;
   if (proposals?.enabled === true && moduleOfProposals && modules.includes(moduleOfProposals)) {
@@ -60,10 +60,10 @@ export function capacidadesLigadas(
 }
 
 /** Lê a linha da organização. Nunca lança: erro = nenhuma capacidade. */
-export async function capacidadesDaOrganizacao(
+export async function organizationCapabilities(
   db: SupabaseClient,
   organizationId: string,
-): Promise<CapacidadeDaOrganizacao[]> {
+): Promise<OrganizationCapability[]> {
   try {
     const [{ data, error }, modules, telephony] = await Promise.all([
       db.from("organizations").select("settings").eq("id", organizationId).maybeSingle(),
@@ -77,7 +77,7 @@ export async function capacidadesDaOrganizacao(
       });
       return [];
     }
-    return capacidadesLigadas((data as { settings?: unknown } | null)?.settings, modules, telephony);
+    return enabledCapabilities((data as { settings?: unknown } | null)?.settings, modules, telephony);
   } catch (errorLocal) {
     logger.warn("capacidades da organização: leitura falhou — tratando todas como desligadas", {
       organization_id: organizationId,

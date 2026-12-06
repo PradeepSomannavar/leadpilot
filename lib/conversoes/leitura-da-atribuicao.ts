@@ -1,18 +1,18 @@
 import {
-  lerIdentificadoresGoogle,
-  type IdentificadoresGoogle,
+  readGoogleIdentifiers,
+  type GoogleIdentifiers,
 } from "@/lib/plataformas-de-anuncio/google/identificadores";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
-import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
+import { isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
+import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
 
 export interface AttributionForSend {
-  plataforma: PlataformaDeAnuncio;
+  plataforma: AdPlatform;
   cliqueDeOrigem: string;
   telefone: string | null;
   identidadeDoNavegador?: { fbc: string | null; fbp: string | null };
-  identificadoresGoogle?: IdentificadoresGoogle;
+  identificadoresGoogle?: GoogleIdentifiers;
 }
 
 export type AttributionRead =
@@ -69,7 +69,7 @@ export async function readAttribution(
 
   if (!click) return { temAtribuicao: false, motivo: "sem_atribuicao" };
 
-  if (!ehPlataformaConhecida(meta.ad_platform)) {
+  if (!isKnownPlatform(meta.ad_platform)) {
     return { temAtribuicao: false, motivo: "plataforma_desconhecida" };
   }
 
@@ -77,7 +77,7 @@ export async function readAttribution(
     meta.ad_raw && typeof meta.ad_raw === "object" ? (meta.ad_raw as Record<string, unknown>) : {};
   const ids =
     meta.ad_platform === "google_ads"
-      ? lerIdentificadoresGoogle(raw.click_identifiers ?? { gclid: click })
+      ? readGoogleIdentifiers(raw.click_identifiers ?? { gclid: click })
       : null;
   if (meta.ad_platform === "google_ads" && !ids)
     return { temAtribuicao: false, motivo: "sem_atribuicao" };

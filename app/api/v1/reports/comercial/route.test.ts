@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
-import { type RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
+import { type CommercialReportResponse } from "@/lib/relatorios/comercial";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 
@@ -124,7 +124,7 @@ describe("GET /api/v1/reports/comercial", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("X-Request-Id")).toBeTruthy();
 
-    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    const body = (await res.json()) as { data: CommercialReportResponse };
     expect(body.data.clientes).toEqual([{ contact_id: "c1", centavos: 50_000, negocios: 1 }]);
     expect(body.data.tags).toEqual([{ tag: "plano", centavos: 50_000, negocios: 1 }]);
     // São Paulo: the day starts at 03:00Z.
@@ -158,7 +158,7 @@ describe("GET /api/v1/reports/comercial", () => {
     const res = await GET(request("?de=2026-09-01&ate=2026-09-02"));
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    const body = (await res.json()) as { data: CommercialReportResponse };
     // No separate sales total: the revenue figure matches the Revenue screen.
     expect(body.data).not.toHaveProperty("faturamento_centavos");
     expect(body.data.negocios_ganhos).toBe(0);
@@ -203,7 +203,7 @@ describe("GET /api/v1/reports/comercial", () => {
     const { GET } = await import("./route");
     const res = await GET(request());
 
-    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    const body = (await res.json()) as { data: CommercialReportResponse };
     expect(body.data.excluidos.sem_data_de_ganho).toBe(3);
   });
 

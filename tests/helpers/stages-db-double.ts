@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { EspecieDeAutor } from "@/lib/operacao/autoria";
+import type { AuthorKind } from "@/lib/operacao/autoria";
 
 export const ORG_ID = "22222222-2222-4222-8222-222222222222";
 export const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
@@ -477,7 +477,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
 
 export function comAutoria(
   patch: Record<string, unknown>,
-  who: EspecieDeAutor = "user",
+  who: AuthorKind = "user",
 ): Record<string, unknown> {
   return { ...patch, last_change_actor_kind: who, last_change_at: expect.any(String) };
 }

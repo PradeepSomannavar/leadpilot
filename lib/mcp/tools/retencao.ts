@@ -11,7 +11,7 @@ import { readableDuration } from "@/lib/followup/retorno";
 import { ApiError } from "@/lib/api/types";
 import { closeRequest } from "@/lib/leads/encerramento";
 import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
-import { contatoDoNegocio } from "@/lib/operacao/modelos-de-mensagem";
+import { dealContact } from "@/lib/operacao/modelos-de-mensagem";
 import { proposeReactivation } from "@/lib/leads/reactivation";
 import { resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { McpContext, McpToolDefinition } from "../types";
@@ -257,7 +257,7 @@ export const crmListFollowups: McpToolDefinition<typeof listShape> = {
       const outsideOfShift =
         (input.contact_id !== undefined && input.contact_id !== ofShift) ||
         (leadId !== undefined &&
-          (await contatoDoNegocio(
+          (await dealContact(
             { supabase: ctx.supabase, organizationId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
             leadId,
           )) !== ofShift);

@@ -14,7 +14,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { slugFromName } from "@/lib/leads/stage-editing";
-import { posicaoEntre, slugDeFunil, type FunilEditavel } from "@/lib/pipelines/pipeline-editing";
+import { posicaoEntre, pipelineSlug, type EditablePipeline } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 import { TETO_DE_ITENS_DO_BLUEPRINT, type MotivoDeRecusa } from "@/lib/templates/blueprint";
 import {
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   };
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
     pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: name,
       description: item.descricao,
       // Archived pipelines still count for slugs: the index is not partial.
-      slug: slugDeFunil(
+      slug: pipelineSlug(
         name,
         pipelines.map((pipeline) => pipeline.slug),
       ),

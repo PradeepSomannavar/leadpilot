@@ -1,9 +1,9 @@
 "use client";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ interface ResultState {
 export function InviteForm() {
   const t = useT();
   const [emailsRaw, setEmailsRaw] = useState("");
-  const [settings, setSettings] = useState(INTERFACE_COMPLETA);
+  const [settings, setSettings] = useState(FULL_INTERFACE);
   const [role, setRole] = useState<Role>("agent");
   const [result, setResult] = useState<ResultState | null>(null);
   const [limiteDoPlano, setLimiteDoPlano] = useState<string | null>(null);
@@ -112,7 +112,7 @@ export function InviteForm() {
           disabled={
             invite.isPending ||
             !interfaceSettingsSchema.safeParse(settings).success ||
-            !interfaceTemDestino(settings, role)
+            !interfaceHasDestination(settings, role)
           }
         >
           {invite.isPending ? t("Sending…") : t("Send invites")}

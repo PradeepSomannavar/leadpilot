@@ -3,24 +3,24 @@ import { HUMAN_ROLES, type Role } from "@/lib/auth/types";
 
 
 
-export const CHAVE_DO_TEXTO_RETIDO = "texto_retido";
+export const RETAINED_TEXT_KEY = "texto_retido";
 
 
-export const PREVIA_DA_APAGADA_PELO_CONTATO = "Message deleted by the contact";
+export const CONTACT_DELETED_MESSAGE_PREVIEW = "Message deleted by the contact";
 
 
-export const CAMPO_TEXTO_RETIDO = "texto_retido";
+export const RETAINED_TEXT_FIELD = "texto_retido";
 
 
-export const PERFIS_AUTORIZAVEIS: readonly Role[] = HUMAN_ROLES;
+export const ELIGIBLE_ROLES: readonly Role[] = HUMAN_ROLES;
 
 /**
  * Os perfis autorizados daquela organização. Ausente, `null`, formato errado ou
  * papel desconhecido → lista VAZIA (ou só os valores válidos que sobraram).
  */
-export function perfisDoTextoRetido(settings: unknown): Role[] {
+export function retainedTextRoles(settings: unknown): Role[] {
   if (!settings || typeof settings !== "object") return [];
-  const block = (settings as Record<string, unknown>)[CHAVE_DO_TEXTO_RETIDO];
+  const block = (settings as Record<string, unknown>)[RETAINED_TEXT_KEY];
   if (!block || typeof block !== "object") return [];
   const profiles = (block as Record<string, unknown>).perfis;
   if (!Array.isArray(profiles)) return [];
@@ -37,13 +37,13 @@ export function perfisDoTextoRetido(settings: unknown): Role[] {
 }
 
 /** Este perfil, NESTA organização, pode ver o texto retido? */
-export function podeVerTextoRetido(settings: unknown, role: string | null | undefined): boolean {
+export function canSeeRetainedText(settings: unknown, role: string | null | undefined): boolean {
   if (!role) return false;
-  return perfisDoTextoRetido(settings).some((profile) => profile === role);
+  return retainedTextRoles(settings).some((profile) => profile === role);
 }
 
 
-export function blocoDoTextoRetido(profiles: readonly Role[]): Record<string, unknown> {
+export function retainedTextBlock(profiles: readonly Role[]): Record<string, unknown> {
   return { perfis: [...profiles] };
 }
 
@@ -55,7 +55,7 @@ type MessageMaskable = {
 };
 
 
-export function mascararTextoRetido<T extends MessageMaskable>(
+export function maskRetainedText<T extends MessageMaskable>(
   message: T,
   portEnabled: boolean,
 ): T & { texto_retido?: boolean } {
@@ -67,6 +67,6 @@ export function mascararTextoRetido<T extends MessageMaskable>(
     body: null,
     media_derived_text: null,
   };
-  if (retained) masked[CAMPO_TEXTO_RETIDO] = true;
+  if (retained) masked[RETAINED_TEXT_FIELD] = true;
   return masked;
 }

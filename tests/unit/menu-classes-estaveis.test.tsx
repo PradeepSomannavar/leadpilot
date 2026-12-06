@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "@/components/shell/Sidebar";
 import { validateCustomCss } from "@/lib/branding/css-personalizado";
-import { GRUPO_NO_RODAPE, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import {
-  CLASSES_DE_GRUPO,
-  CLASSES_DE_ITEM,
-  classeDoGrupo,
-  classeDoItem,
+  GROUP_CLASSES,
+  ITEM_CLASSES,
+  groupClass,
+  itemClass,
 } from "@/lib/navigation/classes-estaveis";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
@@ -44,17 +44,17 @@ afterEach(cleanup);
 describe("the menu class contract is closed and declared", () => {
   it("Every group in the catalog has ONE class, kebab-case and no collision", () => {
     for (const group of NAV_GROUPS) {
-      expect(CLASSES_DE_GRUPO[group.id], group.id).toMatch(/^nav-grupo-[a-z0-9-]+$/);
-      expect(classeDoGrupo(group.id)).toBe(CLASSES_DE_GRUPO[group.id]);
+      expect(GROUP_CLASSES[group.id], group.id).toMatch(/^nav-grupo-[a-z0-9-]+$/);
+      expect(groupClass(group.id)).toBe(GROUP_CLASSES[group.id]);
     }
-    const classes = Object.values(CLASSES_DE_GRUPO);
+    const classes = Object.values(GROUP_CLASSES);
     expect(new Set(classes).size).toBe(classes.length);
   });
 
   it("group classes have the names that the issue agreed", () => {
 
 
-    expect(CLASSES_DE_GRUPO).toEqual({
+    expect(GROUP_CLASSES).toEqual({
       atendimento: "nav-grupo-atendimento",
       crm: "nav-grupo-crm",
       ia: "nav-grupo-ia",
@@ -66,16 +66,16 @@ describe("the menu class contract is closed and declared", () => {
 
   it("every target has an item class, unique and derived from the href", () => {
     for (const destination of NAV_CATALOG) {
-      const classValue = CLASSES_DE_ITEM[destination.href];
+      const classValue = ITEM_CLASSES[destination.href];
       expect(classValue, destination.href).toMatch(/^nav-item-[a-z0-9-]+$/);
-      expect(classValue).toBe(classeDoItem(destination.href));
+      expect(classValue).toBe(itemClass(destination.href));
     }
-    const classes = Object.values(CLASSES_DE_ITEM);
+    const classes = Object.values(ITEM_CLASSES);
     expect(new Set(classes).size).toBe(classes.length);
 
-    expect(CLASSES_DE_ITEM["/app/inbox"]).toBe("nav-item-inbox");
-    expect(CLASSES_DE_ITEM["/app/kanban"]).toBe("nav-item-kanban");
-    expect(CLASSES_DE_ITEM["/app/ai/cases"]).toBe("nav-item-ai-cases");
+    expect(ITEM_CLASSES["/app/inbox"]).toBe("nav-item-inbox");
+    expect(ITEM_CLASSES["/app/kanban"]).toBe("nav-item-kanban");
+    expect(ITEM_CLASSES["/app/ai/cases"]).toBe("nav-item-ai-cases");
   });
 
   it("/admin/brand validator accepts the rule that the contract makes possible", () => {
@@ -92,8 +92,8 @@ describe("the menu draws the contract classes", () => {
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     for (const group of NAV_GROUPS) {
-      if (group.id === GRUPO_NO_RODAPE) continue;
-      expect(nav.querySelector(`.${classeDoGrupo(group.id)}`), group.id).not.toBeNull();
+      if (group.id === FOOTER_GROUP) continue;
+      expect(nav.querySelector(`.${groupClass(group.id)}`), group.id).not.toBeNull();
     }
 
     const crm = nav.querySelector(".nav-grupo-crm");
@@ -121,7 +121,7 @@ describe("the menu draws the contract classes", () => {
     const { container } = render(<Sidebar collapsed={false} />);
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    const footer = container.querySelector(`.${classeDoGrupo(GRUPO_NO_RODAPE)}`);
+    const footer = container.querySelector(`.${groupClass(FOOTER_GROUP)}`);
     if (!footer) throw new Error("esperava a classe do grupo no rodapé fixo");
     expect(nav.contains(footer), "o rodapé fica fora da nav principal").toBe(false);
 

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
+import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
 import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "./regras-meta";
 
 export interface ConnectionState {
@@ -26,7 +26,7 @@ export interface PendingSend {
 export async function readConnectionState(
   admin: SupabaseClient,
   organizationId: string,
-  platformLocal: PlataformaDeAnuncio = "meta_ads",
+  platformLocal: AdPlatform = "meta_ads",
 ): Promise<ConnectionState> {
   const { data } = await admin
     .from("ad_platform_connections")

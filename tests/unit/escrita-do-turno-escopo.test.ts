@@ -7,7 +7,7 @@ const { allTools, getToolByName } = await import("@/lib/mcp/tools");
 const { catalogEntry } = await import("@/lib/mcp/tools/catalog");
 const { WRITE_SCOPE: SCOPE_OF_WRITES, isWriteAllowedInTurn: writeFitsInShift } = await import("@/lib/ai/runtime/escopo-das-escritas");
 const { OPTIONAL_MODULES: MODULES_OPTIONAL } = await import("@/lib/instalacao/modulos");
-const { CAPACIDADES_DA_ORGANIZACAO: CAPABILITIES_OF_ORGANIZATION } = await import("@/lib/organizacao/capacidades");
+const { ORGANIZATION_CAPABILITIES: CAPABILITIES_OF_ORGANIZATION } = await import("@/lib/organizacao/capacidades");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SHIFT = "22222222-2222-4222-8222-222222222222";

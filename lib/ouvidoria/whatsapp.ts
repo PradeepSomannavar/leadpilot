@@ -3,32 +3,32 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import {
-  registrarManifestacao,
-  TEXTO_MAXIMO,
-  type ManifestacaoRegistrada,
-  type ResultadoDoRegistro,
+  registerReport,
+  MAX_TEXT_LENGTH,
+  type RegisteredReport,
+  type RegistrationResult,
 } from "@/lib/ouvidoria/registro";
 import { ouvidoriaLigada } from "@/lib/schemas/settings";
 
 /** A chave do rascunho dentro de `conversations.metadata`. */
-export const CHAVE_NO_METADATA = "ouvidoria";
+export const METADATA_KEY = "ouvidoria";
 
 /** A marca das mensagens que ESTE módulo enviou. */
-export const MARCA_DA_RESPOSTA = "ouvidoria";
+export const REPLY_MARK = "ouvidoria";
 
 /** Quanto tempo um rascunho abandonado ainda vale. */
-export const VALIDADE_DO_RASCUNHO_MS = 24 * 60 * 60 * 1000;
+export const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Quantos caracteres do relato o resumo mostra antes de cortar. */
-export const TETO_DO_RESUMO = 600;
+export const SUMMARY_CAP = 600;
 
 /** Os dois estados do rascunho — não há terceiro: ou se coleta, ou se confirma. */
-export const ESTADOS_DO_RASCUNHO = ["coletando", "confirmando"] as const;
+export const DRAFT_STATES = ["coletando", "confirmando"] as const;
 
-export type EstadoDoRascunho = (typeof ESTADOS_DO_RASCUNHO)[number];
+export type DraftState = (typeof DRAFT_STATES)[number];
 
-export interface RascunhoDaOuvidoria {
-  estado: EstadoDoRascunho;
+export interface OmbudsmanDraft {
+  estado: DraftState;
   /** Os pedaços do relato, na ordem em que chegaram (uma mensagem = um pedaço). */
   partes: string[];
   /** O resumo apresentado; só existe em `confirmando`. */
@@ -42,13 +42,13 @@ export interface RascunhoDaOuvidoria {
 // Texto: o que a Ouvidoria diz
 
 /** As frases do fluxo, escritas UMA vez. */
-export function textoInicial(): string {
+export function initialText(): string {
   return (
     "Ombudsman: we received your message. You can write your report in as many messages as you need — when you're finished, reply DONE."
   );
 }
 
-export function textoDoResumo(summary: string, messages: number): string {
+export function summaryText(summary: string, messages: number): string {
   const origin = messages > 1 ? ` (${messages} mensagens)` : "";
   return (
     `Summary of your report${origin}:
@@ -60,7 +60,7 @@ Reply CONFIRM to register it or CANCEL to discard it.`
 }
 
 /** A ÚNICA frase que pode carregar protocolo — e só com a linha já gravada. */
-export function textoDaConfirmacao(protocol: string): string {
+export function confirmationText(protocol: string): string {
   return (
     `Report registered. Reference number ${protocol}. Keep this number to follow its progress.`
   );
@@ -70,17 +70,17 @@ export function textoDaConfirmacao(protocol: string): string {
  * A frase da falha. Sem protocolo, sem "registrado", e dizendo o que de fato
  * aconteceu: NADA foi gravado.
  */
-export function textoDaFalha(): string {
+export function failureText(): string {
   return (
     "We couldn't register your report right now and nothing was saved. Reply CONFIRM to try again."
   );
 }
 
-export function textoDoCancelamento(): string {
+export function cancellationText(): string {
   return "Report discarded. Nothing was registered.";
 }
 
-export function textoDoLimite(): string {
+export function limitText(): string {
   return (
     "The report reached the maximum size we can store. Reply DONE to check the summary of what was already noted."
   );
@@ -89,7 +89,7 @@ export function textoDoLimite(): string {
 // Reconhecimento do que a pessoa escreveu
 
 /** Minúsculas, sem acento e com os espaços colapsados. */
-export function normalizar(text: string): string {
+export function normalize(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -100,17 +100,17 @@ export function normalizar(text: string): string {
 
 /** Sem o ponto/exclamação final, que é ruído para as três perguntas abaixo. */
 function withoutScoreFinal(text: string): string {
-  return normalizar(text).replace(/[.!?]+$/u, "").trim();
+  return normalize(text).replace(/[.!?]+$/u, "").trim();
 }
 
 /** A mensagem PEDE a Ouvidoria? */
-export function pedeOuvidoria(text: string | null): boolean {
+export function requestsOmbudsman(text: string | null): boolean {
   if (!text || text.trim() === "") return false;
-  return /\b(ouvidoria|manifesta\w*|reclama\w*|denuncia\w*)\b/u.test(normalizar(text));
+  return /\b(ouvidoria|manifesta\w*|reclama\w*|denuncia\w*)\b/u.test(normalize(text));
 }
 
 /** A pessoa terminou de escrever o relato? */
-export function ehFimDoRelato(text: string | null): boolean {
+export function isEndOfReport(text: string | null): boolean {
   if (!text) return false;
   return /^(pronto|terminei|acabei|fim|acabou|era isso|e isso|so isso|done|finished|im done|thats it|thats all|end)$/u.test(
     withoutScoreFinal(text),
@@ -118,7 +118,7 @@ export function ehFimDoRelato(text: string | null): boolean {
 }
 
 /** A pessoa confirmou o registro? Idem: palavra sozinha, não frase. */
-export function ehConfirmacao(text: string | null): boolean {
+export function isConfirmation(text: string | null): boolean {
   if (!text) return false;
   return /^(confirmo|confirmar|confirma|sim|pode registrar|registra|registrar|confirm|confirmed|yes|register|submit)$/u.test(
     withoutScoreFinal(text),
@@ -126,7 +126,7 @@ export function ehConfirmacao(text: string | null): boolean {
 }
 
 /** A pessoa desistiu? */
-export function ehCancelamento(text: string | null): boolean {
+export function isCancellation(text: string | null): boolean {
   if (!text) return false;
   return /^(cancelar|cancela|cancelado|nao|nao quero|desisto|desistir|apagar|cancel|canceled|cancelled|no|discard|delete)$/u.test(
     withoutScoreFinal(text),
@@ -136,7 +136,7 @@ export function ehCancelamento(text: string | null): boolean {
 // O relato e o resumo
 
 /** O relato completo, do jeito que vai para a tabela: um pedaço por linha. */
-export function relatoCompleto(parts: readonly string[]): string {
+export function isReportComplete(parts: readonly string[]): string {
   return parts
     .map((part) => part.trim())
     .filter((part) => part !== "")
@@ -144,14 +144,14 @@ export function relatoCompleto(parts: readonly string[]): string {
 }
 
 /** O RESUMO apresentado antes da confirmação. */
-export function resumirRelato(parts: readonly string[]): string {
+export function summarizeReport(parts: readonly string[]): string {
   const integer = parts
     .map((part) => part.replace(/\s+/g, " ").trim())
     .filter((part) => part !== "")
     .join(" ");
-  if (integer.length <= TETO_DO_RESUMO) return integer;
+  if (integer.length <= SUMMARY_CAP) return integer;
 
-  const cut = integer.slice(0, TETO_DO_RESUMO);
+  const cut = integer.slice(0, SUMMARY_CAP);
   const lastSpace = cut.lastIndexOf(" ");
   const base = (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd();
   return `${base}…`;
@@ -168,12 +168,12 @@ function object(value: unknown): Record<string, unknown> | null {
 }
 
 /** Lê o rascunho do `metadata` da conversa — ou `null`. */
-export function lerRascunho(
+export function readDraft(
   metadata: unknown,
   now: Date = new Date(),
-  validityMs: number = VALIDADE_DO_RASCUNHO_MS,
-): RascunhoDaOuvidoria | null {
-  const block = object(object(metadata)?.[CHAVE_NO_METADATA]);
+  validityMs: number = DRAFT_TTL_MS,
+): OmbudsmanDraft | null {
+  const block = object(object(metadata)?.[METADATA_KEY]);
   if (!block) return null;
 
   const state = block.estado;
@@ -201,16 +201,16 @@ export function lerRascunho(
  * O `metadata` novo com o rascunho posto — ou limpo (`null`), quando o fluxo
  * acabou.
  */
-export function comRascunho(
+export function withDraft(
   metadata: unknown,
-  draft: RascunhoDaOuvidoria | null,
+  draft: OmbudsmanDraft | null,
 ): Record<string, unknown> {
-  return { ...(object(metadata) ?? {}), [CHAVE_NO_METADATA]: draft };
+  return { ...(object(metadata) ?? {}), [METADATA_KEY]: draft };
 }
 
 // A decisão pura
 
-export type PassoDaOuvidoria =
+export type OmbudsmanStep =
   /** Abriu a conversa: boas-vindas e primeiro pedaço do relato. */
   | "iniciar"
   /** Só acrescentou um pedaço; a conversa fica em silêncio de propósito. */
@@ -226,15 +226,15 @@ export type PassoDaOuvidoria =
   /** Mensagem já contabilizada (reentrega do provedor). */
   | "reentrega";
 
-export interface PerguntaDoPasso {
+export interface StepQuestion {
   texto: string | null;
-  rascunho: RascunhoDaOuvidoria | null;
+  rascunho: OmbudsmanDraft | null;
   /** Só para a guarda de reentrega. */
   messageId: string | null;
 }
 
 /** O que fazer com ESTA mensagem, dado o rascunho da conversa. */
-export function decidirPasso(input: PerguntaDoPasso): PassoDaOuvidoria {
+export function decideStep(input: StepQuestion): OmbudsmanStep {
   const { texto: text, rascunho: draft } = input;
 
   // Reentrega do provedor: a MESMA mensagem não vira segundo pedaço do relato
@@ -243,17 +243,17 @@ export function decidirPasso(input: PerguntaDoPasso): PassoDaOuvidoria {
     return "reentrega";
   }
 
-  if (!draft) return pedeOuvidoria(text) ? "iniciar" : "acumular";
+  if (!draft) return requestsOmbudsman(text) ? "iniciar" : "acumular";
 
   if (draft.estado === "confirmando") {
-    if (ehCancelamento(text)) return "descartar";
-    if (ehConfirmacao(text)) return "registrar";
+    if (isCancellation(text)) return "descartar";
+    if (isConfirmation(text)) return "registrar";
     // Texto novo depois do resumo: entra no relato e o resumo é refeito.
     return "resumir";
   }
 
   // `coletando`
-  if (ehFimDoRelato(text)) return "resumir";
+  if (isEndOfReport(text)) return "resumir";
   // Confirmar/descartar antes de terminar o relato não faz sentido — a palavra
   // entra no relato como qualquer outra, e o resumo só sai no PRONTO.
   return "acumular";
@@ -261,7 +261,7 @@ export function decidirPasso(input: PerguntaDoPasso): PassoDaOuvidoria {
 
 // As portas e o orquestrador
 
-export interface PortasDaOuvidoria {
+export interface OmbudsmanPorts {
   /** Manda o texto para a conversa. A chave é a idempotência do envio. */
   responde(entry: { texto: string; chave: string }): Promise<void>;
   /** A gravação da fatia 1. Injetável para o teste poder falhar de propósito. */
@@ -269,12 +269,12 @@ export interface PortasDaOuvidoria {
     texto: string;
     canal: "whatsapp";
     contactId: string;
-  }): Promise<ResultadoDoRegistro>;
+  }): Promise<RegistrationResult>;
   /** O relógio; injetável porque a validade do rascunho é medida nele. */
   agora?: Date;
 }
 
-export interface EntradaDaOuvidoria {
+export interface OmbudsmanInput {
   organizationId: string;
   conversationId: string;
   contactId: string;
@@ -282,7 +282,7 @@ export interface EntradaDaOuvidoria {
   texto: string | null;
 }
 
-export interface Atendimento {
+export interface CustomerService {
   /**
    * `true` = esta mensagem é da Ouvidoria e a ingestão deve PARAR aqui: nada de
    * funil, nada de agente, nada de campanha.
@@ -304,7 +304,7 @@ export interface Atendimento {
     | "reentrega"
     | "erro_interno";
   /** Só quando a linha foi gravada — e é o protocolo DELA. */
-  manifestacao?: ManifestacaoRegistrada;
+  manifestacao?: RegisteredReport;
 }
 
 interface ConversationOfOmbudsman {
@@ -341,13 +341,13 @@ async function readConversation(
 
 async function storeDraft(
   supabase: SupabaseClient,
-  entry: EntradaDaOuvidoria,
+  entry: OmbudsmanInput,
   metadata: unknown,
-  draft: RascunhoDaOuvidoria | null,
+  draft: OmbudsmanDraft | null,
 ): Promise<boolean> {
   const { error } = await supabase
     .from("conversations")
-    .update({ metadata: comRascunho(metadata, draft) })
+    .update({ metadata: withDraft(metadata, draft) })
     .eq("organization_id", entry.organizationId)
     .eq("id", entry.conversationId);
 
@@ -363,11 +363,11 @@ async function storeDraft(
 }
 
 /** Recebe uma mensagem de ENTRADA e conduz a conversa da Ouvidoria. */
-export async function atenderOuvidoriaNoWhatsApp(
+export async function handleOmbudsmanOnWhatsApp(
   supabase: SupabaseClient,
-  entry: EntradaDaOuvidoria,
-  ports: PortasDaOuvidoria,
-): Promise<Atendimento> {
+  entry: OmbudsmanInput,
+  ports: OmbudsmanPorts,
+): Promise<CustomerService> {
   const now = ports.agora ?? new Date();
 
   // 1) A porta de entrada do módulo. Falha de leitura aqui NÃO desvia: sem saber
@@ -402,8 +402,8 @@ export async function atenderOuvidoriaNoWhatsApp(
   // a fatia que os trouxer — e o desvio não pode valer para eles.
   if (conversation.channel !== "whatsapp") return { tratado: false, motivo: "canal_fora_do_escopo" };
 
-  const draft = lerRascunho(conversation.metadata, now);
-  const step = decidirPasso({ texto: entry.texto, rascunho: draft, messageId: entry.messageId });
+  const draft = readDraft(conversation.metadata, now);
+  const step = decideStep({ texto: entry.texto, rascunho: draft, messageId: entry.messageId });
 
   // A partir daqui a conversa É da Ouvidoria quando: já havia rascunho, ou a
   // mensagem pediu a Ouvidoria. Qualquer erro abaixo continua sem tocar no funil.
@@ -427,7 +427,7 @@ export async function atenderOuvidoriaNoWhatsApp(
     }
   };
 
-  const store = (newValue: RascunhoDaOuvidoria | null) =>
+  const store = (newValue: OmbudsmanDraft | null) =>
     storeDraft(supabase, entry, conversation.metadata, newValue);
 
   try {
@@ -444,7 +444,7 @@ export async function atenderOuvidoriaNoWhatsApp(
         atualizadoEm: now.toISOString(),
         ultimaMensagemId: entry.messageId,
       });
-      await respond(textoInicial(), "boas-vindas");
+      await respond(initialText(), "boas-vindas");
       return { tratado: true, motivo: "iniciar" };
     }
 
@@ -456,14 +456,14 @@ export async function atenderOuvidoriaNoWhatsApp(
     // ── DESCARTAR
     if (step === "descartar") {
       await store(null);
-      await respond(textoDoCancelamento(), "cancelamento");
+      await respond(cancellationText(), "cancelamento");
       return { tratado: true, motivo: "descartar" };
     }
 
     // garantia central da issue, e a ordem não é estilo: um `await` invertido
     // aqui manda para o cliente um protocolo que não existe.
     if (step === "registrar") {
-      const text = relatoCompleto(current.partes);
+      const text = isReportComplete(current.partes);
       const result = await ports.registra({
         texto: text,
         canal: "whatsapp",
@@ -473,7 +473,7 @@ export async function atenderOuvidoriaNoWhatsApp(
       if (!result.ok) {
         // O rascunho fica DE PÉ (inclusive o `ultimaMensagemId`, que impede a
         // reentrega de contar duas vezes):
-        await respond(textoDaFalha(), "falha");
+        await respond(failureText(), "falha");
         logger.error("[ouvidoria] manifestação NÃO registrada — o cliente não recebe protocolo", {
           organization_id: entry.organizationId,
           conversation_id: entry.conversationId,
@@ -486,7 +486,7 @@ export async function atenderOuvidoriaNoWhatsApp(
       // (o que `registrarManifestacao` leu de volta no INSERT).
       await store(null);
       await respond(
-        textoDaConfirmacao(result.manifestacao.protocolo),
+        confirmationText(result.manifestacao.protocolo),
         `confirmacao:${result.manifestacao.protocolo}`,
       );
       logger.info("[ouvidoria] manifestação registrada pelo WhatsApp", {
@@ -501,12 +501,12 @@ export async function atenderOuvidoriaNoWhatsApp(
     // ── ACUMULAR / RESUMIR: o texto novo entra no relato (ou estoura o teto).
     const newValue = (entry.texto ?? "").trim();
     const parts = newValue === "" ? current.partes : [...current.partes, newValue];
-    const integer = relatoCompleto(parts);
+    const integer = isReportComplete(parts);
 
-    if (integer.length > TEXTO_MAXIMO) {
+    if (integer.length > MAX_TEXT_LENGTH) {
       // Não grava a parte que estourou nem limpa o rascunho: o relato já
       // coletado continua inteiro, e a pessoa é convidada a fechar.
-      await respond(textoDoLimite(), "limite");
+      await respond(limitText(), "limite");
       return { tratado: true, motivo: "limite" };
     }
 
@@ -524,8 +524,8 @@ export async function atenderOuvidoriaNoWhatsApp(
     }
 
     // confirmação. Nada é gravado na tabela da fatia 1 aqui.
-    const partsOfSummary = ehFimDoRelato(entry.texto) ? current.partes : parts;
-    const summary = resumirRelato(partsOfSummary);
+    const partsOfSummary = isEndOfReport(entry.texto) ? current.partes : parts;
+    const summary = summarizeReport(partsOfSummary);
     await store({
       estado: "confirmando",
       partes: partsOfSummary,
@@ -533,7 +533,7 @@ export async function atenderOuvidoriaNoWhatsApp(
       atualizadoEm: now.toISOString(),
       ultimaMensagemId: entry.messageId,
     });
-    await respond(textoDoResumo(summary, partsOfSummary.length), "resumo");
+    await respond(summaryText(summary, partsOfSummary.length), "resumo");
     return { tratado: true, motivo: "resumir" };
   } catch (err) {
     // Erro nosso em conversa que JÁ identificamos como da Ouvidoria: `tratado`
@@ -548,10 +548,10 @@ export async function atenderOuvidoriaNoWhatsApp(
 }
 
 /** As portas de PRODUÇÃO, no molde de `aviso-fora-do-horario.ts`: */
-export function portasDaOuvidoria(
+export function ombudsmanPorts(
   supabase: SupabaseClient,
-  entry: EntradaDaOuvidoria,
-): PortasDaOuvidoria {
+  entry: OmbudsmanInput,
+): OmbudsmanPorts {
   return {
     async responde({ texto: text, chave: key }) {
       const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");
@@ -568,13 +568,13 @@ export function portasDaOuvidoria(
           conversation_id: entry.conversationId,
           type: "text",
           body: text,
-          metadata: { idempotency_key: key, [MARCA_DA_RESPOSTA]: true },
+          metadata: { idempotency_key: key, [REPLY_MARK]: true },
         },
       );
     },
 
     async registra({ texto: text, canal: channel, contactId }) {
-      return registrarManifestacao(
+      return registerReport(
         { supabase, organizationId: entry.organizationId },
         { texto: text, canal: channel, contactId },
       );

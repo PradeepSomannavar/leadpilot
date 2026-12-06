@@ -232,9 +232,9 @@ describe("useState initializer does not read browser", () => {
     const source = [
       '"use client";',
       'import { useState } from "react";',
-      'import { lerPrefs } from "@/lib/notifications/prefs";',
+      'import { readPrefs } from "@/lib/notifications/prefs";',
       "export function C() {",
-      "  const [prefs] = useState(() => lerPrefs());",
+      "  const [prefs] = useState(() => readPrefs());",
       "  return prefs.message.in_app;",
       "}",
     ].join("\n");

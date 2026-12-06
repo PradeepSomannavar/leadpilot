@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { invalidateOrganization, invalidateUser } from "@/lib/auth/cache-curto";
-import { estaSuspensa } from "@/lib/organizacao/operante";
+import { isSuspended } from "@/lib/organizacao/operante";
 import {
   disconnectInventoriedChannels,
   inventoryOrganizationChannels,
@@ -242,7 +242,7 @@ export async function excluirOrganizacao(
     .maybeSingle();
   if (orgErr) throw new Error(`exclusao_leitura: ${orgErr.message}`);
   if (!org) return resume(admin, entry);
-  if (!estaSuspensa(org.status)) {
+  if (!isSuspended(org.status)) {
     throw new ExclusaoRecusada(
       "state_conflict",
       "Only a suspended organization can be deleted. Suspend it first.",

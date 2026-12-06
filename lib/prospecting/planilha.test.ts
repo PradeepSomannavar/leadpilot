@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { parseImportFile, type SheetMatrix } from "@/lib/planilha/ler-arquivo";
-import { lerPlanilhaDeProspeccao, PLANILHA_MAX_LINHAS } from "@/lib/prospecting/planilha";
+import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
 
 function ok(sheet: SheetMatrix) {
-  const r = lerPlanilhaDeProspeccao(sheet);
+  const r = readProspectingSpreadsheet(sheet);
   if ("erro" in r) throw new Error(r.erro);
   return r;
 }
@@ -124,16 +124,16 @@ describe("Read prospecting spreadsheet", () => {
   });
 
   it("Over 500 data rows rejects the entire file", () => {
-    const rows = Array.from({ length: PLANILHA_MAX_LINHAS + 1 }, (_, i) => [
+    const rows = Array.from({ length: SPREADSHEET_MAX_ROWS + 1 }, (_, i) => [
       `Empresa ${i}`,
       `(11) 9${String(i).padStart(4, "0")}-0000`,
     ]);
-    const r = lerPlanilhaDeProspeccao({ headers: ["empresa", "telefone"], rows });
+    const r = readProspectingSpreadsheet({ headers: ["empresa", "telefone"], rows });
     expect(r).toEqual({ erro: "At most 500 data rows." });
   });
 
   it("Accepts exactly 500 rows", () => {
-    const rows = Array.from({ length: PLANILHA_MAX_LINHAS }, (_, i) => [
+    const rows = Array.from({ length: SPREADSHEET_MAX_ROWS }, (_, i) => [
       `Empresa ${i}`,
       `(11) 9${String(i).padStart(4, "0")}-0000`,
     ]);
@@ -141,7 +141,7 @@ describe("Read prospecting spreadsheet", () => {
   });
 
   it("Missing phone column returns a file error listing found columns", () => {
-    const r = lerPlanilhaDeProspeccao({ headers: ["empresa", "cidade"], rows: [["X Ltda", "Rio"]] });
+    const r = readProspectingSpreadsheet({ headers: ["empresa", "cidade"], rows: [["X Ltda", "Rio"]] });
     expect(r).toHaveProperty("erro");
     const errorLocal = "erro" in r ? r.erro : "";
     expect(errorLocal).toContain("empresa, cidade");
@@ -149,7 +149,7 @@ describe("Read prospecting spreadsheet", () => {
   });
 
   it("Missing name column returns a file error", () => {
-    const r = lerPlanilhaDeProspeccao({ headers: ["telefone", "cidade"], rows: [["11999990000", "Rio"]] });
+    const r = readProspectingSpreadsheet({ headers: ["telefone", "cidade"], rows: [["11999990000", "Rio"]] });
     expect(r).toHaveProperty("erro");
   });
 

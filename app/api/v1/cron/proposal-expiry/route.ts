@@ -11,7 +11,7 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
 import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export function encontrarPropostasVencidas(
   return proposals.filter((p) => {
     if (p.status !== "enviada" || p.valid_until === null) return false;
     const timezone = timezoneByOrganization.get(p.organization_id) ?? FUSO_PADRAO;
-    const today = dataIsoNoFuso(now, timezone);
+    const today = isoDateInTimeZone(now, timezone);
     return p.valid_until < today;
   });
 }

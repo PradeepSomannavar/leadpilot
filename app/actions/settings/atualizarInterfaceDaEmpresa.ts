@@ -13,8 +13,8 @@ import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
   interfaceSettingsSchema,
-  interfaceTemDestino,
-  lerInterface,
+  interfaceHasDestination,
+  readInterface,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 
@@ -42,7 +42,7 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
 
   // Same guard as the membership setting: reject a selection that would leave the company
   // with NO areas beyond the essential ones.
-  if (!interfaceTemDestino(parsed.data, activeOrg.role)) {
+  if (!interfaceHasDestination(parsed.data, activeOrg.role)) {
     return { ok: false, error: "sem_area" };
   }
 
@@ -72,7 +72,7 @@ export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<I
   if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   return saveInterface(activeOrg.orgId, authUser.id, (saved) => {
-    const { bloquearAteAssumir: _previous, ...menu } = lerInterface(saved).settings;
+    const { bloquearAteAssumir: _previous, ...menu } = readInterface(saved).settings;
     return entrada.data ? { ...menu, bloquearAteAssumir: true } : menu;
   });
 }

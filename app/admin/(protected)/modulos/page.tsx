@@ -4,7 +4,7 @@ import { ModulosManager } from "@/components/modulos/ModulosManager";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { listarModulos } from "@/lib/modulos/service";
+import { listModules } from "@/lib/modulos/service";
 
 export const metadata = { title: "Installation modules" };
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function Page() {
   const locale = normalizeLanguage(user.locale);
   const t = (s: string) => translate(s, locale);
 
-  const modules = await listarModulos();
+  const modules = await listModules();
 
   return (
     <div className="space-y-6" data-testid="tela-modulos-da-instalacao">

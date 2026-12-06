@@ -4,7 +4,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { Card } from "@/components/ui/card";
-import { vapidPronto } from "@/lib/notifications/vapid";
+import { isVapidReady } from "@/lib/notifications/vapid";
 import { NotificationPrefsClient } from "./_client";
 import { PushProntoNesteEndereco } from "./_push-neste-endereco";
 import { TaskReminderPrefs } from "./_tarefas";
@@ -20,7 +20,7 @@ export default async function NotificationsPage() {
   // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);
-  const pushPronto = vapidPronto();
+  const pushPronto = isVapidReady();
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">

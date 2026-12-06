@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFollowupTurnHandler as criarHandler } from "@/lib/agent-engine/agent/followup-turn";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 const ORG = "org-1";
 const LEAD = "lead-1";
@@ -94,7 +94,7 @@ beforeEach(() => {
 
 describe("shipping shift blocked by midway suspension", () => {
   it("⭐ writes turn_discarded by the server function and returns the error to the cancel queue", async () => {
-    chain.mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
+    chain.mockRejectedValue(new InactiveOrgError(ORG, "suspended"));
     const { pool, query } = fakePool();
     const { deps: d, completeFollowupTurn: completeFollowUpTurn } = deps();
 
@@ -103,7 +103,7 @@ describe("shipping shift blocked by midway suspension", () => {
       (e: unknown) => e,
     );
 
-    expect(error, "o erro precisa chegar à fila, que cancela o job (terminal)").toBeInstanceOf(OrgNaoOperanteError);
+    expect(error, "o erro precisa chegar à fila, que cancela o job (terminal)").toBeInstanceOf(InactiveOrgError);
     expect(descartes(query), "sem o evento a reativação mata a inscrição").toHaveLength(1);
     expect(descartes(query)[0]![1]).toEqual([ORG, "job-1"]);
     expect(completeFollowUpTurn).not.toHaveBeenCalled();

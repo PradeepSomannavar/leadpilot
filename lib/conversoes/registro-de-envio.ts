@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import type { NomeDoEvento, PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
+import type { EventName, AdPlatform } from "@/lib/plataformas-de-anuncio/types";
 
 export type SendStatus = "sent" | "skipped" | "error";
 
 export interface SendRecord {
   organizationId: string;
   leadId: string;
-  plataforma: PlataformaDeAnuncio;
-  evento: NomeDoEvento;
+  plataforma: AdPlatform;
+  evento: EventName;
   status: SendStatus;
   motivo: string | null;
   eventoId: string | null;
@@ -27,7 +27,7 @@ export async function readRecord(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  event: NomeDoEvento,
+  event: EventName,
 ) {
   const { data, error } = await admin
     .from("ad_conversion_dispatches")
@@ -56,7 +56,7 @@ export async function wasAlreadySent(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  eventLocal: NomeDoEvento,
+  eventLocal: EventName,
 ): Promise<boolean> {
   return (await readRecord(admin, organizationId, leadId, eventLocal))?.status === "sent";
 }

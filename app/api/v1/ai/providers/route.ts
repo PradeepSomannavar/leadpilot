@@ -28,7 +28,7 @@ import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servic
 import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { validateBinding } from "@/lib/ai/pontos/validar-binding";
 import { readEnvironment } from "@/lib/instalacao/ambiente";
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
@@ -155,7 +155,7 @@ export async function GET(): Promise<Response> {
     installationEnv.chavesDeProvedor[provider] === true
       ? "chave-existente"
       : null;
-  const transcricao = await decidirTranscricao({
+  const transcricao = await decideTranscription({
     conversa:
       organizationDefault.defaultModel !== null
         ? {

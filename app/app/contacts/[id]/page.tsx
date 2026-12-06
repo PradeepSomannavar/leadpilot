@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { paineisDaEntidade } from "@/lib/modulos/dados/paineis";
+import { entityDashboards } from "@/lib/modulos/dados/paineis";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ContactDetailClient } from "./_client";
@@ -30,7 +30,7 @@ export default async function ContactDetailPage({
   if (!contact) notFound();
   // Resolved on the server: the module-panel list needs no public route of its own, and the
   // function never throws — contact records are a CORE journey independent of extensions (nn.1). …
-  const modulePanels = await paineisDaEntidade("contato", activeOrg.orgId);
+  const modulePanels = await entityDashboards("contato", activeOrg.orgId);
   // Optional `mcp_por_agente` module (doc 252): when disabled, the contact's access
   // list for external MCP servers is absent from the LGPD tab.
   const mcpAccessEnabled = await isModuleEnabled(createAdminClient(), "mcp_por_agente");

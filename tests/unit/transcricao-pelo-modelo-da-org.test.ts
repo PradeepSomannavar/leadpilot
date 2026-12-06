@@ -115,7 +115,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 }));
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
-import { TETO_DE_SAIDA_DA_TRANSCRICAO } from "@/lib/messaging/media/escada-de-transcricao";
+import { TRANSCRIPTION_OUTPUT_CAP } from "@/lib/messaging/media/escada-de-transcricao";
 import type { OrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 
 const KEY_GOOGLE = "chave-google-da-organizacao";
@@ -211,8 +211,8 @@ describe("trancricao_de_audio — who listens to the audio (#2171)", () => {
       expect.arrayContaining([expect.objectContaining({ type: "file", mediaType: "audio/ogg" })]),
     );
     expect(String(call.model?.modelId ?? "")).toContain("gemini");
-    expect(TETO_DE_SAIDA_DA_TRANSCRICAO).toBe(8192);
-    expect(call.maxOutputTokens).toBe(TETO_DE_SAIDA_DA_TRANSCRICAO);
+    expect(TRANSCRIPTION_OUTPUT_CAP).toBe(8192);
+    expect(call.maxOutputTokens).toBe(TRANSCRIPTION_OUTPUT_CAP);
 
     expect(fetchMock).not.toHaveBeenCalled();
 

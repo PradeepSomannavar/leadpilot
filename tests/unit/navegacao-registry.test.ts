@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import {
   NAV_DESTINATIONS,
   NAV_GROUPS,
@@ -237,7 +237,7 @@ describe("searchable", () => {
 
 describe("organization capacity (#1290): Calls only when telephony is in use", () => {
 
-  function menu(capabilities: readonly CapacidadeDaOrganizacao[]) {
+  function menu(capabilities: readonly OrganizationCapability[]) {
     return {
       sidebar: sidebarGroups(true, null, undefined, [], capabilities).flatMap((g) =>
         g.items.map((i) => i.href),

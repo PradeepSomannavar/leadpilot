@@ -9,7 +9,7 @@ import pg from "pg";
 import { z } from "zod";
 
 import { esperarARevelacao } from "../e2e/helpers/test";
-import { ehServicoDePushConhecido } from "../../lib/notifications/servicos-de-push";
+import { isKnownPushService } from "../../lib/notifications/servicos-de-push";
 
 const NAMES = ["dossie", "inbox", "pausa", "assinatura", "avisos", "ack"] as const;
 type Name = (typeof NAMES)[number];
@@ -219,7 +219,7 @@ class Proof {
       if (n.push_transport) {
         const sub = await this.query<{ endpoint: string }>("select endpoint from push_subscriptions where organization_id=$1 and id=$2 and user_id=$3", [f.organization.id, n.push_transport.subscription_id, f.users.manager.id]);
         assert.equal(sub.length, 1, "precondition:real_push_subscription");
-        assert(ehServicoDePushConhecido(sub[0]!.endpoint), "precondition:push_endpoint_not_admitted_by_product_guard");
+        assert(isKnownPushService(sub[0]!.endpoint), "precondition:push_endpoint_not_admitted_by_product_guard");
         checkDestination(n.push_transport.receipts_url, "push_receipts");
         environment(n.push_transport.token_env);
         await this.recibosPush();

@@ -17,8 +17,8 @@ vi.mock("@/lib/audit", () => ({
   },
 }));
 
-import { confirmarPagamento, lerRecebimentoDoAviso } from "./confirmar";
-import type { Recebimento } from "./registrar";
+import { confirmPayment, readNoticeReceipt } from "./confirmar";
+import type { Receipt } from "./registrar";
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 const CONV = "cccccccc-0000-4000-8000-000000000002";
@@ -31,7 +31,7 @@ const CONTACT = "cccccccc-0000-4000-8000-00000000000a";
 
 const WHEN = new Date("2026-10-27T12:00:00Z");
 
-const pending = (over: Partial<Recebimento> = {}): Recebimento => ({
+const pending = (over: Partial<Receipt> = {}): Receipt => ({
   id: REC,
   organization_id: ORG,
   conversation_id: CONV,
@@ -46,7 +46,7 @@ const pending = (over: Partial<Recebimento> = {}): Recebimento => ({
 });
 
 interface World {
-  linhas: Recebimento[];
+  linhas: Receipt[];
   cas: Resposta;
   moveu: Resposta;
   etapa: { id: string; name: string } | null;
@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 
-const request = (over: Partial<Recebimento> = {}, valueNotifiedCents: number | null = 15000) => ({
+const request = (over: Partial<Receipt> = {}, valueNotifiedCents: number | null = 15000) => ({
   recebimento: m.linhas[0] ? { ...m.linhas[0], ...over } : pending(over),
   idNoProvedor: "slug-123",
   valorAvisadoCents: valueNotifiedCents,
@@ -116,7 +116,7 @@ const request = (over: Partial<Recebimento> = {}, valueNotifiedCents: number | n
 
 describe("confirmar the pagamento", () => {
   it("⭐ aviso válido: marca paga the vez, move the negócio and escreve the row in the timeline", async () => {
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toMatchObject({ ok: true, efeito: "pago" });
     if (!r.ok || r.efeito !== "pago") return;
     expect(r.recebimento.status).toBe("paga");
@@ -141,7 +141,7 @@ describe("confirmar the pagamento", () => {
 
   it("⭐ evento REPETIDO (já pago): nada muda — without update, without etapa, without segunda row in the timeline", async () => {
     m.linhas = [pending({ status: "paga", pago_em: WHEN.toISOString() })];
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toEqual({ ok: true, efeito: "duplicado", status: "paga" });
     expect(writes("pagamento_recebimentos")).toEqual([]);
     expect(writes("crm_leads")).toEqual([]);
@@ -150,14 +150,14 @@ describe("confirmar the pagamento", () => {
 
   it("⭐ CORRIDA: the compare-and-set atualiza zero rows (outra entrega chegou before) — nada acontece", async () => {
     m.cas = { data: [] };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toEqual({ ok: true, efeito: "duplicado", status: "paga" });
     expect(writes("crm_leads")).toEqual([]);
     expect(chains("crm_lead_activities")).toEqual([]);
   });
 
   it("⭐ ganhar by the pagamento é the same fecho of the botãthe Ganhar: writes the etapa of ganho, the row of encerramento and the auditoria `lead.won`", async () => {
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: true });
     const patch = argumentos(writes("crm_leads")[0]!, "update")?.[0] as { stage_id: string };
     expect(patch.stage_id).toBe(STAGE_WON);
@@ -172,7 +172,7 @@ describe("confirmar the pagamento", () => {
     m.settings = {
       fields: [{ key: "nota_fiscal", label: "Nota fiscal", type: "text", obrigatorio_em: { ao_ganhar: true } }],
     };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toMatchObject({ ok: true, efeito: "pago" });
     if (!r.ok || r.efeito !== "pago") return;
     expect(r.recebimento.status).toBe("paga");
@@ -189,21 +189,21 @@ describe("confirmar the pagamento", () => {
 
   it("reason of ganho exigido by the funil também segura the card (the mesma régua of the botãthe)", async () => {
     m.settings = { won_reason_required: true };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toMatchObject({ moveu: false, motivo: "campos_obrigatorios" });
     expect(writes("crm_leads")).toEqual([]);
   });
 
   it("alguém ganhou the negócio between the nossa reading and the fecho: `ja_esta_la`, nada reescrito", async () => {
     m.statusNoFecho = "won";
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "ja_esta_la" });
     expect(writes("crm_leads")).toEqual([]);
   });
 
   it("⭐ humano PERDEU the negócio between the nossa reading and the fecho: `conflito_humano`, and the desfecho dele vence", async () => {
     m.statusNoFecho = "lost";
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "conflito_humano" });
     expect(writes("crm_leads")).toEqual([]);
     expect(h.auditorias.filter((a) => a.action === "lead.won")).toEqual([]);
@@ -211,7 +211,7 @@ describe("confirmar the pagamento", () => {
 
   it("⭐ humano mexeu in the card between the reading and the write: `conflito_humano`, and the decisãthe dele vence", async () => {
     m.moveu = { data: [] };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "conflito_humano" });
 
     const upd = chains("crm_leads").find((c) => operacao(c) === "update")!;
@@ -223,21 +223,21 @@ describe("confirmar the pagamento", () => {
 
   it("funil without etapa of ganho: nãthe move (estado legítimo, nãthe error)", async () => {
     m.etapa = null;
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "sem_etapa_de_ganho" });
     expect(writes("crm_leads")).toEqual([]);
   });
 
   it("negócio já encerrado (ganho or perdido): nãthe reescreve the desfecho", async () => {
     m.lead!.status = "lost";
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "negocio_encerrado" });
     expect(writes("crm_leads")).toEqual([]);
   });
 
   it("without negócio vinculado: marca pago and nãthe escreve timeline (nãthe há negócio where escrever)", async () => {
     m.linhas = [pending({ lead_id: null })];
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "sem_negocio" });
     expect(chains("crm_leads")).toEqual([]);
     expect(chains("crm_lead_activities")).toEqual([]);
@@ -245,21 +245,21 @@ describe("confirmar the pagamento", () => {
 
   it("failure to the write the ganho: `falha_de_escrita`, and the pagamento continues pago", async () => {
     m.moveu = { error: { code: "XX000", message: "queda" } };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "falha_de_escrita" });
     expect(h.aviso).toHaveBeenCalled();
   });
 
   it("failure to the marcar the pagamento: 500 (the provedor reentrega) and nada more é escrito", async () => {
     m.cas = { error: { code: "42501", message: "rls" } };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toMatchObject({ ok: false, status: 500 });
     expect(chains("crm_lead_activities")).toEqual([]);
   });
 
 
   it("⭐ valor of the aviso DIFERENTE of the registrado: nada marcado, nada movido", async () => {
-    const r = await confirmarPagamento(database.cliente as never, request({}, 100));
+    const r = await confirmPayment(database.cliente as never, request({}, 100));
     expect(r).toEqual({ ok: true, efeito: "valor_divergente" });
     expect(writes("pagamento_recebimentos")).toEqual([]);
     expect(writes("crm_leads")).toEqual([]);
@@ -267,14 +267,14 @@ describe("confirmar the pagamento", () => {
   });
 
   it("⭐ aviso without valor nãthe prova nada: nada marcado", async () => {
-    const r = await confirmarPagamento(database.cliente as never, request({}, null));
+    const r = await confirmPayment(database.cliente as never, request({}, null));
     expect(r).toEqual({ ok: true, efeito: "valor_divergente" });
     expect(writes("pagamento_recebimentos")).toEqual([]);
   });
 
   it("the same pagamento of the provedor já confirmou OUTRO recebimento (índice único): nada more acontece", async () => {
     m.cas = { error: { code: "23505", message: "duplicate key" } };
-    const r = await confirmarPagamento(database.cliente as never, request());
+    const r = await confirmPayment(database.cliente as never, request());
     expect(r).toEqual({ ok: true, efeito: "id_ja_usado" });
     expect(writes("crm_leads")).toEqual([]);
     expect(chains("crm_lead_activities")).toEqual([]);
@@ -285,7 +285,7 @@ describe("achar the recebimento of the aviso", () => {
   it("⭐ by the id that veio in the URL and by the provedor — NEVER by the dado that outra company escreve", async () => {
     m.linhas = [pending()];
     database = bancoFalso(() => ({ data: { ...pending(), aviso_token_hash: "a".repeat(64) } }));
-    const r = await lerRecebimentoDoAviso(database.cliente as never, "infinitepay", REC);
+    const r = await readNoticeReceipt(database.cliente as never, "infinitepay", REC);
     expect(r).toMatchObject({ ok: true, recebimento: { id: REC, aviso_token_hash: "a".repeat(64) } });
     const reading = database.cadeias[0]!;
     const eqs = reading.passos.filter((p) => p.metodo === "eq").map((p) => p.args);
@@ -297,6 +297,6 @@ describe("achar the recebimento of the aviso", () => {
 
   it("database that nãthe respondeu: `ok: false` (the rota returns 500 and the provedor reentrega)", async () => {
     database = bancoFalso(() => ({ error: { code: "XX000", message: "queda" } }));
-    expect(await lerRecebimentoDoAviso(database.cliente as never, "infinitepay", REC)).toEqual({ ok: false });
+    expect(await readNoticeReceipt(database.cliente as never, "infinitepay", REC)).toEqual({ ok: false });
   });
 });

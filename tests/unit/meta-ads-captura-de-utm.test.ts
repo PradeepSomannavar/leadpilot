@@ -41,8 +41,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/anuncios/meta/[org]/route";
-import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
-import { textoSemRef } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
+import { matchClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
+import { textWithoutRef as textoSemRef } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
 
 const call = (query: string) =>
   GET(
@@ -187,7 +187,7 @@ describe("casarClickRef (Meta)", () => {
     const filters: Record<string, unknown> = {};
     const admin = adminThatReturns({ utm: { utm_campaign: "black-friday" } }, filters);
 
-    const casado = await casarClickRef(admin as never, ORG, "K7M2P9", CONTACT);
+    const casado = await matchClickRef(admin as never, ORG, "K7M2P9", CONTACT);
 
     expect(casado).toEqual({ utm: { utm_campaign: "black-friday" } });
 
@@ -198,12 +198,12 @@ describe("casarClickRef (Meta)", () => {
   });
 
   it("ref already consumed does not match (UPDATE does not find line)", async () => {
-    const casado = await casarClickRef(adminThatReturns(null) as never, ORG, "K7M2P9", CONTACT);
+    const casado = await matchClickRef(adminThatReturns(null) as never, ORG, "K7M2P9", CONTACT);
     expect(casado).toBeNull();
   });
 
   it("line without UTM does not become an attribution", async () => {
-    const casado = await casarClickRef(adminThatReturns({ utm: {} }) as never, ORG, "K7M2P9", CONTACT);
+    const casado = await matchClickRef(adminThatReturns({ utm: {} }) as never, ORG, "K7M2P9", CONTACT);
     expect(casado).toBeNull();
   });
 });

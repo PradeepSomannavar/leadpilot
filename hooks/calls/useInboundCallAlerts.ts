@@ -6,8 +6,8 @@ import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
-import { entregarAviso } from "@/lib/notifications/deliver";
-import { canalLigado } from "@/lib/notifications/prefs";
+import { deliverNotice } from "@/lib/notifications/deliver";
+import { isChannelEnabled } from "@/lib/notifications/prefs";
 import { createClient } from "@/lib/supabase/browser";
 
 function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
@@ -48,7 +48,7 @@ export function useInboundCallAlerts(): void {
     const row = rowFromRealtime(payload);
     if (!row) return;
     if (!deveAvisarChamadaEntrante(row)) return;
-    if (!canalLigado("call_inbound", "in_app") && !canalLigado("call_inbound", "push")) return;
+    if (!isChannelEnabled("call_inbound", "in_app") && !isChannelEnabled("call_inbound", "push")) return;
 
     const fromNumber = typeof row.peer_phone === "string" ? row.peer_phone : "unknown number";
     const contactId = typeof row.contact_id === "string" ? row.contact_id : null;
@@ -56,7 +56,7 @@ export function useInboundCallAlerts(): void {
 
     void (async () => {
       const name = await callerName(contactId, fromNumber);
-      entregarAviso({
+      deliverNotice({
         category: "call_inbound",
         kind: "call_inbound",
         title: "Incoming call",

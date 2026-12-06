@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
+import type { CaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
 
 const subscribe = () => () => {};
 const clientOrigin = () => window.location.origin;
@@ -21,8 +21,8 @@ export function ScriptDoSite({
   idioma,
 }: {
   slug: string;
-  google: EstadoDaCaptura | null;
-  meta: EstadoDaCaptura | null;
+  google: CaptureState | null;
+  meta: CaptureState | null;
   idioma: Idioma;
 }) {
   const t = (text: string) => translate(text, idioma);

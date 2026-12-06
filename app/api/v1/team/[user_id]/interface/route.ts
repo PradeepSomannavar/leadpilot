@@ -5,7 +5,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
+import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/auth/types";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -34,7 +34,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
   if (readError)
     return fail("internal_error", "Couldn't read the member.", 500, { requestId });
   if (!member) return fail("not_found", "Active member not found.", 404, { requestId });
-  if (!interfaceTemDestino(parsed.data.interface_settings, member.role as Role))
+  if (!interfaceHasDestination(parsed.data.interface_settings, member.role as Role))
     return fail("validation_error", "Select at least one area allowed for the role.", 400, {
       requestId,
     });

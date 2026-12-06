@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 
 // Types
 
@@ -14,7 +14,7 @@ export interface TenantOrganization {
   status: "active" | "suspended" | "redacted";
   onboarded_at: string | null;
   suspended_at: string | null;
-  suspended_kind?: TipoDeSuspensao | null;
+  suspended_kind?: SuspensionType | null;
   created_at: string;
   settings: Record<string, unknown> | null;
   country: string | null;

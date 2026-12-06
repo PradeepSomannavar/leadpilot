@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/conversoes/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
 vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({
-  lerCredencial: async () => ({
+  readCredential: async () => ({
     ok: true,
     credencial: {
       testEventCode: null,
@@ -21,8 +21,8 @@ vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({
   }),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({
-  ehPlataformaConhecida: (p: string) => ["google_ads", "meta_ads"].includes(p),
-  transporteDe: () => ({ enviar: mocks.enviar, consultar: mocks.consultar }),
+  isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
+  transportFor: () => ({ enviar: mocks.enviar, consultar: mocks.consultar }),
 }));
 
 const STAGE = "11111111-1111-4111-8111-111111111111";

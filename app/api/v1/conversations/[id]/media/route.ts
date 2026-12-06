@@ -12,9 +12,9 @@ import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
-import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
+import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // Voice notes recorded in the browser are `webm` (Chrome does not record ogg),
   // which the official channel accepts and then rejects — `131053 Media upload error`, which …
-  const audio = await transcodificarNotaDeVoz({ buffer: rawBuffer, mime, notaDeVoz: isVoiceNote });
+  const audio = await transcodeVoiceNote({ buffer: rawBuffer, mime, notaDeVoz: isVoiceNote });
   const finalMime = audio.mime;
   const buffer = audio.buffer;
 
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     {
       storage_path: storagePath,
       // The filename chosen by the user (#4457). The path above is intentionally random;
-      media_filename: nomeDeArquivoLimpo(file.name),
+      media_filename: cleanFilename(file.name),
       // The mime and size of the file that WAS STORED, not the ones that arrived.
       media_mime: finalMime,
       media_size_bytes: buffer.length,

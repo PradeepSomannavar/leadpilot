@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: () => 
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { combinarInterfaces } from "@/lib/navigation/interface";
+import { combineInterfaces } from "@/lib/navigation/interface";
 
 import { atualizarBloqueioAteAssumir, atualizarInterfaceDaEmpresa } from "./atualizarInterfaceDaEmpresa";
 
@@ -118,11 +118,11 @@ describe("two keys sharing one field (#3012 × #3179)", () => {
 
   it("the combined interface contains both company keys", () => {
     const daEmpresa = { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true };
-    expect(combinarInterfaces(daEmpresa, null)).toMatchObject({
+    expect(combineInterfaces(daEmpresa, null)).toMatchObject({
       compras_campos: ["destino"],
       bloquearAteAssumir: true,
     });
-    expect(combinarInterfaces(daEmpresa, { preset: "simplificada" })).toMatchObject({
+    expect(combineInterfaces(daEmpresa, { preset: "simplificada" })).toMatchObject({
       compras_campos: ["destino"],
       bloquearAteAssumir: true,
     });

@@ -19,7 +19,7 @@ import {
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO, produtoCreateSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   if (
     parsed.data.capacidade &&
-    !(await capacidadesDaOrganizacao(supabase, authz.org.orgId)).includes("capacidade_do_produto")
+    !(await organizationCapabilities(supabase, authz.org.orgId)).includes("capacidade_do_produto")
   ) {
     return fail("validation_failed", t("Product capacity is turned off for this company."), 422, { requestId });
   }

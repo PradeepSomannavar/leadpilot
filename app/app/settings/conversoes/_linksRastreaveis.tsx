@@ -13,11 +13,11 @@ import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  mensagemComRef,
-  SUFIXO_GOOGLE,
+  messageWithRef,
+  GOOGLE_SUFFIX,
   type LinkInput,
-  type LinkRastreavel,
-  type MetricasLink,
+  type TrackableLink,
+  type LinkMetrics,
 } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
 
 const subscribe = () => () => {};
@@ -37,8 +37,8 @@ export function LinksRastreaveis({
   metricas,
   idioma,
 }: {
-  links: LinkRastreavel[];
-  metricas: MetricasLink[] | null;
+  links: TrackableLink[];
+  metricas: LinkMetrics[] | null;
   idioma: Idioma;
 }) {
   const t = (v: string) => translate(v, idioma);
@@ -276,7 +276,7 @@ export function LinksRastreaveis({
         </label>
         <p className="text-sm break-words">
           {t("Message preview")}:{" "}
-          {mensagemComRef(form.message_template).replace("{token}", "ABC234")}
+          {messageWithRef(form.message_template).replace("{token}", "ABC234")}
         </p>
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>
@@ -331,8 +331,8 @@ export function LinksRastreaveis({
             {verification}
           </p>
           <h3 className="font-medium">{t("Google Ads final URL suffix")}</h3>
-          <code className="block text-xs break-all">{SUFIXO_GOOGLE}</code>
-          <Button variant="outline" onClick={() => copy(SUFIXO_GOOGLE)}>
+          <code className="block text-xs break-all">{GOOGLE_SUFFIX}</code>
+          <Button variant="outline" onClick={() => copy(GOOGLE_SUFFIX)}>
             {t("Copy suffix")}
           </Button>
           <p className="text-sm">

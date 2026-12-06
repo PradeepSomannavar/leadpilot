@@ -19,7 +19,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({
-  marcaDaOrganizacaoParaPdf: vi.fn(async () => ({
+  organizationBrandForPdf: vi.fn(async () => ({
     appName: "Clínica Bem Viver",
     accentHex: "#0f766e",
     logoUrl: null,

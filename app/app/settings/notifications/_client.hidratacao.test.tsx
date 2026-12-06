@@ -8,7 +8,7 @@ import type { NotificationPrefsClient as NotificationPrefsClientType } from "./_
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/lib/notifications/push_client", () => ({
-  encerrarPushDesteAparelho: vi.fn(async () => {}),
+  endPushOnThisDevice: vi.fn(async () => {}),
   syncPushSubscription: vi.fn(async () => {}),
 }));
 

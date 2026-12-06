@@ -1,7 +1,7 @@
 import type { Role } from "@/lib/auth/types";
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 /** Registro de navegação — a ÚNICA lista de destinos do app do tenant. */
 
@@ -43,7 +43,7 @@ export interface NavMetadata {
    * A porta de uma CAPACIDADE que a organização liga para si
    * (`lib/organizacao/capacidades.ts`).
    */
-  capacidade?: CapacidadeDaOrganizacao;
+  capacidade?: OrganizationCapability;
 }
 
 /**
@@ -64,10 +64,10 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** Grupo cujo hub vive no RODAPÉ fixo do sidebar, fora da área que rola. */
-export const GRUPO_NO_RODAPE: NavGroupId = "organizacao";
+export const FOOTER_GROUP: NavGroupId = "organizacao";
 
 /** A PORTA SOBE AO MENU LATERAL? — a regra, num lugar só. */
-export function sobeAoMenuLateral(
+export function movesToSidebar(
   d: Pick<NavMetadata, "sidebar" | "group">,
   hasChoiceExplicit: boolean,
 ): boolean {

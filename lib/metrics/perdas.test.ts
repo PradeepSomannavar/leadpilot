@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import { agruparPerdas, type PerdaLinha } from "./perdas";
+import { groupLosses, type LossRow } from "./perdas";
 
-function row(partial: Partial<PerdaLinha>): PerdaLinha {
+function row(partial: Partial<LossRow>): LossRow {
   return {
     lost_reason: null,
     lost_from_stage_id: null,
@@ -19,7 +19,7 @@ describe("agruparPerdas (#1537)", () => {
       row({ lost_reason: "price", pipeline_id: "f1" }),
       row({ lost_reason: "Não tinha o perfil", pipeline_id: "f1" }),
     ];
-    const report = agruparPerdas(rows, {
+    const report = groupLosses(rows, {
       settingsPorFunil: {
         f1: { lost_reasons: [{ label: "Não tinha o perfil", categoria: "Mérito" }] },
       },
@@ -41,7 +41,7 @@ describe("agruparPerdas (#1537)", () => {
       row({ lost_reason: "Price", pipeline_id: "f1" }),
       row({ lost_reason: "Price", pipeline_id: "f2" }),
     ];
-    const report = agruparPerdas(rows, {
+    const report = groupLosses(rows, {
       settingsPorFunil: {
         f1: { lost_reasons: [{ label: "Price", categoria: "Concorrência" }] },
         f2: { lost_reasons: ["Price"] },
@@ -56,7 +56,7 @@ describe("agruparPerdas (#1537)", () => {
   });
 
   it("transferência between funis nãthe enters in the relatório nem in the total (0266)", () => {
-    const report = agruparPerdas([
+    const report = groupLosses([
       row({ lost_reason: "moved_to_another_pipeline", value_cents: 500, currency: "BRL" }),
       row({ lost_reason: "price", value_cents: 100, currency: "BRL" }),
     ]);
@@ -66,7 +66,7 @@ describe("agruparPerdas (#1537)", () => {
   });
 
   it("without reason and without categoria viram rótulos honestos, nãthe some of the soma", () => {
-    const report = agruparPerdas([row({})], {});
+    const report = groupLosses([row({})], {});
     expect(report.porMotivo).toEqual([{ chave: "No reason recorded", quantidade: 1 }]);
     expect(report.porCategoria).toEqual([{ chave: "No category", quantidade: 1 }]);
     expect(report.porEtapa).toEqual([{ chave: "Unknown stage", quantidade: 1 }]);
@@ -79,7 +79,7 @@ describe("agruparPerdas (#1537)", () => {
       row({ lost_reason: "price", value_cents: 40_00, currency: null }),
       row({ lost_reason: "price", value_cents: 10_00, currency: "BRL" }),
     ];
-    const report = agruparPerdas(rows, {});
+    const report = groupLosses(rows, {});
 
     expect(report.porMoeda).toEqual([
       { moeda: "BRL", quantidade: 2, valor_cents: 130_00 },
@@ -91,7 +91,7 @@ describe("agruparPerdas (#1537)", () => {
   });
 
   it("the etapa of saíof the vira name when existe and id when the name nãthe veio", () => {
-    const report = agruparPerdas(
+    const report = groupLosses(
       [
         row({ lost_from_stage_id: "s1" }),
         row({ lost_from_stage_id: "s1" }),
@@ -106,7 +106,7 @@ describe("agruparPerdas (#1537)", () => {
   });
 
   it("ordena of the maior for the menor, with desempate alfabético estável", () => {
-    const report = agruparPerdas(
+    const report = groupLosses(
       [row({ lost_reason: "b" }), row({ lost_reason: "a" }), row({ lost_reason: "b" })],
       {},
     );

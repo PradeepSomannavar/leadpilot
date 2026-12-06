@@ -2,14 +2,14 @@
 import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 import {
-  GRUPO_NO_RODAPE,
+  FOOTER_GROUP,
   NAV_CATALOG,
   NAV_GROUPS,
-  sobeAoMenuLateral,
+  movesToSidebar,
   type NavMetadata,
 } from "./catalogo";
 
-export interface PortaDoModulo {
+export interface ModuleEntryPoint {
   href: string;
 
   label: string;
@@ -21,7 +21,7 @@ export interface PortaDoModulo {
 
 
 const GROUP: ReadonlyMap<string, string> = new Map(
-  NAV_GROUPS.map((g) => [g.id, (g.id === GRUPO_NO_RODAPE && g.hub?.label) || g.label]),
+  NAV_GROUPS.map((g) => [g.id, (g.id === FOOTER_GROUP && g.hub?.label) || g.label]),
 );
 
 /**
@@ -29,19 +29,19 @@ const GROUP: ReadonlyMap<string, string> = new Map(
  * módulo não cria porta — e vazio é a resposta honesta, não um palpite:
  */
 /** O caminho até QUALQUER porta do catálogo, derivado — nunca escrito à mão. */
-export function caminhoDaPorta(href: string): PortaDoModulo | null {
+export function entryPointPath(href: string): ModuleEntryPoint | null {
   const d = (NAV_CATALOG as readonly NavMetadata[]).find((x) => x.href === href);
   return d ? pathOf(d) : null;
 }
 
-function pathOf(d: NavMetadata): PortaDoModulo {
+function pathOf(d: NavMetadata): ModuleEntryPoint {
   {
       const group = NAV_GROUPS.find((g) => g.id === d.group);
 
-      const inFooter = d.group === GRUPO_NO_RODAPE;
+      const inFooter = d.group === FOOTER_GROUP;
 
 
-      const needsOfHub = !sobeAoMenuLateral(d, false) && !!group?.hub && !inFooter;
+      const needsOfHub = !movesToSidebar(d, false) && !!group?.hub && !inFooter;
       return {
         href: d.href,
         label: d.label,
@@ -51,6 +51,6 @@ function pathOf(d: NavMetadata): PortaDoModulo {
   }
 }
 
-export function ondeOModuloAparece(module: OptionalModule): PortaDoModulo[] {
+export function modulePlacement(module: OptionalModule): ModuleEntryPoint[] {
   return (NAV_CATALOG as readonly NavMetadata[]).filter((d) => d.modulo === module).map(pathOf);
 }

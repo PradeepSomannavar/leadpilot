@@ -6,37 +6,37 @@ import { logger } from "@/lib/logger";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 import {
-  geocodificarReverso,
-  idiomaDaConsulta,
-  type EnderecoAproximado,
-  type ResultadoDaGeocodificacao,
+  reverseGeocode,
+  queryLanguage,
+  type ApproximateAddress,
+  type GeocodingResult,
 } from "./geocodificacao";
 
-export const PROVEDOR_DE_MAPAS = "google_maps" as const;
+export const MAPS_PROVIDER = "google_maps" as const;
 
 
-export const chaveDeMapasSchema = z
+export const mapsKeySchema = z
   .string()
   .trim()
   .min(20)
   .max(200)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-export interface EstadoDaChaveDeMapas {
+export interface MapsKeyState {
   configurada: boolean;
   ultimos4: string | null;
   atualizadaEm: string | null;
 }
 
-export async function estadoDaChaveDeMapas(
+export async function mapsKeyState(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<EstadoDaChaveDeMapas> {
+): Promise<MapsKeyState> {
   const { data, error } = await admin
     .from("map_provider_credentials")
     .select("api_key_last4, updated_at")
     .eq("organization_id", organizationId)
-    .eq("provider", PROVEDOR_DE_MAPAS)
+    .eq("provider", MAPS_PROVIDER)
     .maybeSingle();
   if (error) throw new Error(`reading the maps key failed: ${error.message}`);
   const row = data as { api_key_last4: string; updated_at: string } | null;
@@ -48,13 +48,13 @@ export async function estadoDaChaveDeMapas(
 }
 
 
-export async function lerChaveDeMapas(admin: SupabaseClient, organizationId: string): Promise<string | null> {
+export async function readMapsKey(admin: SupabaseClient, organizationId: string): Promise<string | null> {
   try {
     const { data, error } = await admin
       .from("map_provider_credentials")
       .select("api_key_encrypted")
       .eq("organization_id", organizationId)
-      .eq("provider", PROVEDOR_DE_MAPAS)
+      .eq("provider", MAPS_PROVIDER)
       .maybeSingle();
     if (error) {
       logger.warn("[mapas] leitura da chave falhou", { organization_id: organizationId, error: error.message });
@@ -72,12 +72,12 @@ export async function lerChaveDeMapas(admin: SupabaseClient, organizationId: str
   }
 }
 
-export type ResultadoDeGravacao = { ok: true; ultimos4: string } | { ok: false; erro: "cifra_indisponivel" | "erro_ao_gravar"; detalhe?: string };
+export type SaveResult = { ok: true; ultimos4: string } | { ok: false; erro: "cifra_indisponivel" | "erro_ao_gravar"; detalhe?: string };
 
-export async function guardarChaveDeMapas(
+export async function saveMapsKey(
   admin: SupabaseClient,
   input: { organizationId: string; chave: string; atorId: string },
-): Promise<ResultadoDeGravacao> {
+): Promise<SaveResult> {
   const encrypted = await encryptWebhookSecret(admin, input.chave);
 
   if (!encrypted) return { ok: false, erro: "cifra_indisponivel" };
@@ -87,7 +87,7 @@ export async function guardarChaveDeMapas(
   const { error } = await admin.from("map_provider_credentials").upsert(
     {
       organization_id: input.organizationId,
-      provider: PROVEDOR_DE_MAPAS,
+      provider: MAPS_PROVIDER,
       api_key_encrypted: encrypted,
       api_key_last4: last4,
       updated_by: input.atorId,
@@ -99,12 +99,12 @@ export async function guardarChaveDeMapas(
 }
 
 
-export async function removerChaveDeMapas(admin: SupabaseClient, organizationId: string): Promise<boolean> {
+export async function removeMapsKey(admin: SupabaseClient, organizationId: string): Promise<boolean> {
   const { data, error } = await admin
     .from("map_provider_credentials")
     .delete()
     .eq("organization_id", organizationId)
-    .eq("provider", PROVEDOR_DE_MAPAS)
+    .eq("provider", MAPS_PROVIDER)
     .select("id");
   if (error) throw new Error(`removing the maps key failed: ${error.message}`);
   return (data ?? []).length > 0;
@@ -116,28 +116,28 @@ async function localeOfOrganization(admin: SupabaseClient, organizationId: strin
 }
 
 
-export async function testarChaveDeMapas(
+export async function testMapsKey(
   admin: SupabaseClient,
   organizationId: string,
   key: string,
   point: { latitude: number; longitude: number },
-): Promise<ResultadoDaGeocodificacao> {
-  const language = idiomaDaConsulta(await localeOfOrganization(admin, organizationId));
-  return geocodificarReverso(key, point, { idioma: language });
+): Promise<GeocodingResult> {
+  const language = queryLanguage(await localeOfOrganization(admin, organizationId));
+  return reverseGeocode(key, point, { idioma: language });
 }
 
 
-export async function enderecoAproximadoDoPino(
+export async function approximatePinAddress(
   admin: SupabaseClient,
   organizationId: string,
   point: { latitude: number; longitude: number },
   options: { fetchImpl?: typeof fetch } = {},
-): Promise<EnderecoAproximado | null> {
-  const key = await lerChaveDeMapas(admin, organizationId);
+): Promise<ApproximateAddress | null> {
+  const key = await readMapsKey(admin, organizationId);
   if (!key) return null;
   try {
-    const language = idiomaDaConsulta(await localeOfOrganization(admin, organizationId));
-    const r = await geocodificarReverso(key, point, { idioma: language, fetchImpl: options.fetchImpl });
+    const language = queryLanguage(await localeOfOrganization(admin, organizationId));
+    const r = await reverseGeocode(key, point, { idioma: language, fetchImpl: options.fetchImpl });
     if (r.ok) return r.endereco;
 
     logger.warn("[mapas] pino sem endereço aproximado", {

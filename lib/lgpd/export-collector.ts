@@ -13,7 +13,7 @@ import {
   type CountryProfile,
 } from "@/lib/legal/perfil-do-pais";
 import { logger } from "@/lib/logger";
-import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
+import { readableMentionText } from "@/lib/notifications/mentions";
 import { readableFields, graphQuestions, type ReadableField } from "@/lib/lgpd/campos-personalizados";
 import { maskPhone } from "@/lib/lgpd/mask";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -2015,7 +2015,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
         if (error) throw error;
 
 
-        conversation_notes.push(...(data ?? []).map((n) => ({ ...n, body: textoLegivelDeMencao(n.body) })));
+        conversation_notes.push(...(data ?? []).map((n) => ({ ...n, body: readableMentionText(n.body) })));
         if (!data || data.length < pageSize) break;
       }
     }

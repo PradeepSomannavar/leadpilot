@@ -10,7 +10,7 @@ import {
   type SessionFromCookies,
 } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { encerrarPushDeTodosOsAparelhos } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
 import { cookies, headers } from "next/headers";
 import { logger } from "@/lib/logger";
 import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
@@ -25,7 +25,7 @@ export async function signOutEverywhere(): Promise<void> {
   const requestId = hdrs.get("x-request-id");
 
   if (user) {
-    await encerrarPushDeTodosOsAparelhos(user.id, requestId);
+    await endPushOnAllDevices(user.id, requestId);
     // Signing out everywhere starts over: no browser stays exempt from
     // entering the code.
     await forgetTrustedDevices(user.id).catch((e: unknown) =>

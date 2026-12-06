@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "../../queue/queue";
@@ -91,7 +91,7 @@ export async function sendWithLedger(
     } catch (error) {
 
 
-      if (error instanceof OrgNaoOperanteError) throw error;
+      if (error instanceof InactiveOrgError) throw error;
       if (error instanceof ApiError && error.status === 403) {
         await store.update(input.tenantId, key, "vetoed", null, "handler 403");
         return { kind: "blocked", idempotencyKey: key };

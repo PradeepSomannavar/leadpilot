@@ -18,7 +18,7 @@ import {
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
-import { contatoDoNegocio } from "@/lib/operacao/modelos-de-mensagem";
+import { dealContact } from "@/lib/operacao/modelos-de-mensagem";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 
@@ -348,7 +348,7 @@ export const crmListAppointments: McpToolDefinition<typeof listShape> = {
       const outsideOfShift =
         (input.contact_id !== undefined && input.contact_id !== ofShift) ||
         (leadId !== undefined &&
-          (await contatoDoNegocio(
+          (await dealContact(
             { supabase: ctx.supabase, organizationId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
             leadId,
           )) !== ofShift);

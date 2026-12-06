@@ -6,7 +6,7 @@ vi.mock("@/hooks/reports/useCommercialReport", () => ({
 }));
 
 import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
-import type { RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
+import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
 
 import { RankingsDeNegociosGanhos } from "./rankings-de-negocios-ganhos";
 
@@ -18,7 +18,7 @@ const WINDOW = {
   to: "2026-10-01T03:00:00.000Z",
 };
 
-function report(patch: Partial<RespostaDoRelatorioComercial> = {}): RespostaDoRelatorioComercial {
+function report(patch: Partial<CommercialReportResponse> = {}): CommercialReportResponse {
   return {
     janela: WINDOW,
     padrao: true,
@@ -39,7 +39,7 @@ function report(patch: Partial<RespostaDoRelatorioComercial> = {}): RespostaDoRe
   };
 }
 
-function reply(payload: RespostaDoRelatorioComercial) {
+function reply(payload: CommercialReportResponse) {
   vi.mocked(useCommercialReport).mockReturnValue({
     data: { data: payload },
     isLoading: false,

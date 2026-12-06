@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
-import { gerarMudancas } from "@/lib/propostas/assistente";
+import { generateChanges } from "@/lib/propostas/assistente";
 import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/propostas/assistente", () => ({ gerarMudancas: vi.fn() }));
+vi.mock("@/lib/propostas/assistente", () => ({ generateChanges: vi.fn() }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -102,7 +102,7 @@ function buildAssistantWorld(opts: AssistantWorldOptions = {}) {
 
   vi.mocked(createClient).mockResolvedValue(supabase as never);
 
-  vi.mocked(gerarMudancas).mockImplementation(async () => {
+  vi.mocked(generateChanges).mockImplementation(async () => {
     generateChangesCalled = true;
     if (opts.lancarNoGerar === "orcamento") {
       throw new LlmBudgetExceededError();
@@ -171,7 +171,7 @@ describe("POST /api/v1/proposals/[id]/assistant", () => {
     const world = buildAssistantWorld({});
     const res = await world.POST({ instrucao: "muda o prazo" });
     expect(res.status).toBe(200);
-    const call = vi.mocked(gerarMudancas).mock.calls.at(-1)?.[0];
+    const call = vi.mocked(generateChanges).mock.calls.at(-1)?.[0];
     expect(call?.estado.briefing).toEqual({});
   });
 
@@ -179,7 +179,7 @@ describe("POST /api/v1/proposals/[id]/assistant", () => {
     const world = buildAssistantWorld({ briefingJson: { project: { name: "Site Catálogo" } } });
     const res = await world.POST({ instrucao: "muda o prazo" });
     expect(res.status).toBe(200);
-    const call = vi.mocked(gerarMudancas).mock.calls.at(-1)?.[0];
+    const call = vi.mocked(generateChanges).mock.calls.at(-1)?.[0];
     expect(call?.estado.briefing).toEqual({ project: { name: "Site Catálogo" } });
   });
 });

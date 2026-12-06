@@ -16,7 +16,7 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { translate } from "@/lib/i18n/dicionario";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import { createClient } from "@/lib/supabase/server";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 
@@ -132,7 +132,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
     .eq("organization_id", authz.org.orgId).eq("conversation_id", message.conversation_id)
     .order("sent_at", { ascending: false }).limit(1).maybeSingle();
   if (latest?.id === id) {
-    const previousPreview = previaDaMensagem(message.body, message.type);
+    const previousPreview = messagePreview(message.body, message.type);
     const newPreview = action === "edit" && parsed?.success
       ? parsed.data.text.slice(0, 280) : "This message was deleted";
     await supabase.from("conversations").update({ last_message_preview: newPreview })

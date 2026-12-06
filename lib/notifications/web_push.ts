@@ -4,10 +4,10 @@ import { roleAtLeast, type Role } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
-import { vapidPronto, vapidPublica, vapidSubject } from "./vapid";
-import { ehServicoDePushConhecido } from "./servicos-de-push";
+import { isVapidReady, publicVapidKey, vapidSubject } from "./vapid";
+import { isKnownPushService } from "./servicos-de-push";
 import type { PushPayload } from "./push_payload";
-import { lerTelaBloqueada, redigirParaATelaBloqueada } from "./tela-bloqueada";
+import { readLockScreen, redactForLockScreen } from "./tela-bloqueada";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -78,7 +78,7 @@ async function sendAtEnrollments(
   payload: PushPayload,
   roleMinimum?: Role,
 ): Promise<{ sent: number; gone: number }> {
-  const known = enrollments.filter((i) => ehServicoDePushConhecido(i.endpoint));
+  const known = enrollments.filter((i) => isKnownPushService(i.endpoint));
   if (known.length === 0) return NOTHING;
   const members = await activeMembers(admin, organizationId, roleMinimum);
   if (!members) return NOTHING;
@@ -86,10 +86,10 @@ async function sendAtEnrollments(
   const rows = known.filter((i) => members.has(i.user_id) && !silenced?.has(i.id));
   if (rows.length === 0) return NOTHING;
 
-  const { modo: mode, idioma: language } = await lerTelaBloqueada(admin, organizationId);
-  const body = JSON.stringify(redigirParaATelaBloqueada(payload, mode, language));
+  const { modo: mode, idioma: language } = await readLockScreen(admin, organizationId);
+  const body = JSON.stringify(redactForLockScreen(payload, mode, language));
 
-  webpush.setVapidDetails(await vapidSubject(), vapidPublica()!, env.VAPID_PRIVATE_KEY.trim());
+  webpush.setVapidDetails(await vapidSubject(), publicVapidKey()!, env.VAPID_PRIVATE_KEY.trim());
 
   let sent = 0;
   let gone = 0;
@@ -121,7 +121,7 @@ async function sendAtEnrollments(
   return { sent, gone };
 }
 
-export type DestinoDoPush = {
+export type PushDestination = {
   soUsuario?: string;
   soUsuarios?: ReadonlyArray<string>;
   papelMinimo?: Role;
@@ -129,13 +129,13 @@ export type DestinoDoPush = {
 };
 
 /** Push às inscrições da organização — ou só às de `soUsuario`/`soUsuarios` (sem as de `excetoUsuario`), e só a quem alcança `papelMinimo`. */
-export async function enviarPushDaOrg(
+export async function sendOrgPush(
   organizationId: string,
   payload: PushPayload,
-  who: DestinoDoPush = {},
+  who: PushDestination = {},
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto()) return NOTHING;
+  if (!isVapidReady()) return NOTHING;
 
   let query = admin
     .from("push_subscriptions")
@@ -156,23 +156,23 @@ export async function enviarPushDaOrg(
   return sendAtEnrollments(admin, organizationId, rowsLocal, payload, who.papelMinimo);
 }
 
-export async function enviarPushAoUsuario(
+export async function sendPushToUser(
   organizationId: string,
   userId: string,
   payload: PushPayload,
 ): Promise<{ sent: number; gone: number }> {
-  return enviarPushDaOrg(organizationId, payload, { soUsuario: userId });
+  return sendOrgPush(organizationId, payload, { soUsuario: userId });
 }
 
 /** Push de mensagem recebida: só às inscrições de quem PODE VER a conversa. */
-export async function enviarPushAQuemVeAConversa(
+export async function sendPushToConversationViewers(
   organizationId: string,
   conversationId: string,
   payload: PushPayload,
   onlyUsers?: ReadonlyArray<string>,
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto() || onlyUsers?.length === 0) return NOTHING;
+  if (!isVapidReady() || onlyUsers?.length === 0) return NOTHING;
   const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_a_conversa", {
     p_org: organizationId,
     p_conversation: conversationId,
@@ -194,7 +194,7 @@ type broadEnrollment = Enrollment & { ampla: boolean };
  * Os textos do push da etapa que avisa, um por régua de visibilidade — o mesmo
  * aviso, com o número que cada pessoa veria na tela.
  */
-export type TextosDaEtapa = {
+export type StageTexts = {
   /** Quem vê a organização inteira (gestão): o valor e a soma do dia. */
   ampla: PushPayload;
   /** Quem vê só a própria carteira: o valor, sem a soma do dia — ela é da organização. */
@@ -204,21 +204,21 @@ export type TextosDaEtapa = {
 };
 
 /** Push da etapa que avisa, decidido por DESTINATÁRIO (#3981). */
-export async function enviarPushDaEtapaAQuemVeONegocio(
+export async function sendStagePushToDealViewers(
   organizationId: string,
   leadId: string,
-  texts: TextosDaEtapa,
+  texts: StageTexts,
   roleMinimum: Role,
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto()) return NOTHING;
+  if (!isVapidReady()) return NOTHING;
   const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_o_negocio", {
     p_org: organizationId,
     p_lead: leadId,
   });
   if (error) {
     logger.warn("push_inscricoes_que_veem_o_negocio_falhou", { detail: error.message });
-    return enviarPushDaOrg(organizationId, texts.semValor, { papelMinimo: roleMinimum }, admin);
+    return sendOrgPush(organizationId, texts.semValor, { papelMinimo: roleMinimum }, admin);
   }
   const see = (data ?? []) as broadEnrollment[];
   const ofManagement = await sendAtEnrollments(

@@ -20,7 +20,7 @@ import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
+import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -131,7 +131,7 @@ export async function POST(
   const raw = Buffer.from(await file.arrayBuffer());
   const normalized = isOggOpus(raw)
     ? { buffer: raw, mime: PRESENTATION_AUDIO_MIME }
-    : await transcodificarNotaDeVoz({
+    : await transcodeVoiceNote({
         buffer: raw,
         mime: file.type || "application/octet-stream",
         // Without this flag, iPhone M4A (AAC) comes back unchanged and gets the 415 below.

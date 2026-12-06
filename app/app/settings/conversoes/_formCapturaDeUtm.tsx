@@ -19,7 +19,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
+import type { CaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",
@@ -56,7 +56,7 @@ export function FormularioDeCapturaDeUtm({
   plataforma = "meta",
 }: {
   plataforma?: "meta" | "google";
-  estado: EstadoDaCaptura | null;
+  estado: CaptureState | null;
   idioma: Idioma;
   /** O apelido da organização na URL — é o `[org]` da rota pública. */
   slug: string;

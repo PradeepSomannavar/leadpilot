@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  EVENTO_PROPOSTA_PRONTA_PARA_REVISAO,
-  avisarQuePropostaPrecisaDeRevisao,
-  resolverAvisoDeRevisaoSeProntaOuEncerrada,
-  tituloDoAviso,
+  PROPOSAL_READY_FOR_REVIEW_EVENT,
+  notifyProposalNeedsReview,
+  resolveReviewNoticeIfReadyOrClosed,
+  noticeTitle,
 } from "./aviso-de-revisao";
 
 interface Opts {
@@ -62,13 +62,13 @@ const READY = {
 
 describe("tituloDoAviso", () => {
   it("nomeia the proposta and the cliente", () => {
-    expect(tituloDoAviso("Site catálogo", "Maria")).toBe("Proposal «Site catálogo» for Maria is ready for review");
+    expect(noticeTitle("Site catálogo", "Maria")).toBe("Proposal «Site catálogo» for Maria is ready for review");
   });
   it("without cliente, só the proposta", () => {
-    expect(tituloDoAviso("Site catálogo", null)).toBe("Proposal «Site catálogo» is ready for review");
+    expect(noticeTitle("Site catálogo", null)).toBe("Proposal «Site catálogo» is ready for review");
   });
   it("corta título enorme in 80 caracteres", () => {
-    expect(tituloDoAviso("x".repeat(300), null)).toBe(`Proposal «${"x".repeat(80)}» is ready for review`);
+    expect(noticeTitle("x".repeat(300), null)).toBe(`Proposal «${"x".repeat(80)}» is ready for review`);
   });
 });
 
@@ -78,7 +78,7 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
       proposta: { titulo: "Site catálogo", lead_id: "lead-1", contact_id: "c-1" },
       contato: { name: "Maria", display_name: null },
     });
-    await avisarQuePropostaPrecisaDeRevisao(db as never, "org-1", "prop-1");
+    await notifyProposalNeedsReview(db as never, "org-1", "prop-1");
     const notice = db.inserts.find((i) => i.table === "agent_inbox_items")?.row;
     expect(notice).toMatchObject({
       organization_id: "org-1",
@@ -92,7 +92,7 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
     const event = db.inserts.find((i) => i.table === "event_log")?.row;
     expect(event).toMatchObject({
       organization_id: "org-1",
-      event_type: EVENTO_PROPOSTA_PRONTA_PARA_REVISAO,
+      event_type: PROPOSAL_READY_FOR_REVIEW_EVENT,
       entity_kind: "proposal",
       entity_id: "prop-1",
       payload: { proposal_id: "prop-1", lead_id: "lead-1" },
@@ -101,7 +101,7 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
 
   it("aviso já open: nãthe insere of novo NEM emite evento (preencher field of novo nãthe reabre notificaçãthe)", async () => {
     const db = buildSupabaseMock({ avisoAbertoExistente: true });
-    await avisarQuePropostaPrecisaDeRevisao(db as never, "org-1", "prop-1");
+    await notifyProposalNeedsReview(db as never, "org-1", "prop-1");
     expect(db.inserts).toEqual([]);
   });
 });
@@ -109,7 +109,7 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
 describe("resolverAvisoDeRevisaoSeProntaOuEncerrada", () => {
   it("resolve when model, preçthe and documento estãthe prontos", async () => {
     const db = buildSupabaseMock({ proposta: READY });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([
       { table: "agent_inbox_items", patch: { status: "resolved", resolved_at: expect.any(String) } },
     ]);
@@ -117,7 +117,7 @@ describe("resolverAvisoDeRevisaoSeProntaOuEncerrada", () => {
 
   it("resolver writes resolved_at how ISO válido (C6)", async () => {
     const db = buildSupabaseMock({ proposta: READY });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1");
     const patch = db.updates[0]?.patch as { resolved_at: string };
     expect(typeof patch.resolved_at).toBe("string");
     expect(Number.isNaN(Date.parse(patch.resolved_at))).toBe(false);
@@ -125,25 +125,25 @@ describe("resolverAvisoDeRevisaoSeProntaOuEncerrada", () => {
 
   it("NÃthe resolve with field of the documento vazio, same with model and preçthe ok", async () => {
     const db = buildSupabaseMock({ proposta: { ...READY, prazo_dias_uteis: null } });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
   it("NÃthe resolve without model confirmado", async () => {
     const db = buildSupabaseMock({ proposta: { ...READY, template_slug: null } });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
   it("NÃthe resolve with preçthe 'missing'", async () => {
     const db = buildSupabaseMock({ proposta: { ...READY, pricing_status: "missing" } });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
   it("forcar: resolve without read the proposta", async () => {
     const db = buildSupabaseMock({ proposta: null });
-    await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1", { forcar: true });
+    await resolveReviewNoticeIfReadyOrClosed(db as never, "org-1", "prop-1", { forcar: true });
     expect(db.updates).toHaveLength(1);
     expect(db.updates[0]).toEqual({
       table: "agent_inbox_items",

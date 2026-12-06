@@ -171,7 +171,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/routing/decide", () => ({
   decideRouting: (...a: unknown[]) => decide(...a),
-  resolverRoteamentoPorNumero: (config: { mode: string }, rule?: { distribution_mode?: string; default_assignee_user_id?: string | null } | null) => ({
+  resolveRoutingByNumber: (config: { mode: string }, rule?: { distribution_mode?: string; default_assignee_user_id?: string | null } | null) => ({
     mode: rule?.distribution_mode ?? config.mode,
     defaultAssigneeUserId: rule?.default_assignee_user_id ?? null,
   }),

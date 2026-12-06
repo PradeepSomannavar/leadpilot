@@ -60,13 +60,13 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),
 }));
 vi.mock("@/lib/messaging/media/voice-transcode", () => ({
-  ConversorOcupado: class extends Error {},
-  TETO_REPRODUCAO_BYTES: 1024,
-  paraReproducaoAac: state.converter,
+  ConverterBusy: class extends Error {},
+  PLAYBACK_CAP_BYTES: 1024,
+  toAacForPlayback: state.converter,
 }));
 
 import { GET } from "@/app/api/v1/messages/[id]/media/route";
-import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
 
 function ask(formato = "") {
   return GET(new Request(`https://app.example/api/v1/messages/${MESSAGE}/media${formato}`) as never, {
@@ -94,7 +94,7 @@ describe("Message media respects authorized namespace", () => {
     const answer = await ask();
     expect(answer.status).toBe(302);
     expect(state.assinar).toHaveBeenCalledExactlyOnceWith(
-      `${ORG}/${CONVERSATION}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S, undefined,
+      `${ORG}/${CONVERSATION}/entrada.ogg`, MEDIA_LINK_TTL_S, undefined,
     );
     expect(state.filtros).toContainEqual(["organization_id", ORG]);
     expect(state.baixar).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe("Message media respects authorized namespace", () => {
     state.mensagem.media_storage_path = pathLocal;
     const answer = await ask();
     expect(answer.status).toBe(302);
-    expect(state.assinar).toHaveBeenCalledExactlyOnceWith(pathLocal, VALIDADE_DO_LINK_DE_MIDIA_S, undefined);
+    expect(state.assinar).toHaveBeenCalledExactlyOnceWith(pathLocal, MEDIA_LINK_TTL_S, undefined);
   });
 
   it("authorized download preserves the name in the options, without changing it to the path", async () => {
@@ -140,7 +140,7 @@ describe("Message media respects authorized namespace", () => {
     const answer = await ask("?baixar=1");
     expect(answer.status).toBe(302);
     expect(state.assinar).toHaveBeenCalledExactlyOnceWith(
-      `${ORG}/${CONVERSATION}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S,
+      `${ORG}/${CONVERSATION}/entrada.ogg`, MEDIA_LINK_TTL_S,
       { download: "Orçamento ação.xlsx" },
     );
     expect(state.baixar).not.toHaveBeenCalled();

@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { enderecoAproximadoDoPino } from "@/lib/mapas/credencial";
-import { lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
+import { approximatePinAddress } from "@/lib/mapas/credencial";
+import { readLocation, type Location } from "@/lib/messaging/localizacao";
 
 import type { ZernioCredentials } from "./credentials";
 import type { ZernioInboundMessage } from "./webhook";
@@ -28,7 +28,7 @@ async function oneAttempt(
   creds: ZernioCredentials,
   conversationId: string,
   externalId: string,
-): Promise<Localizacao | null | "nao_encontrada"> {
+): Promise<Location | null | "nao_encontrada"> {
   const url =
     `${creds.baseUrl}/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages` +
     `?accountId=${encodeURIComponent(creds.accountId)}&limit=${RECENT}&sortOrder=desc`;
@@ -43,7 +43,7 @@ async function oneAttempt(
     .map(obj)
     .find((m) => m !== null && (m.id === externalId || m.platformMessageId === externalId));
   if (!target) return "nao_encontrada";
-  return lerLocalizacao(obj(target.metadata)?.location);
+  return readLocation(obj(target.metadata)?.location);
 }
 
 export async function fetchZernioLocation(
@@ -51,7 +51,7 @@ export async function fetchZernioLocation(
   conversationId: string,
   externalId: string,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
-): Promise<Localizacao | null> {
+): Promise<Location | null> {
   for (let i = 1; i <= ATTEMPTS; i++) {
     const r = await oneAttempt(creds, conversationId, externalId);
     if (r !== "nao_encontrada") return r;
@@ -69,7 +69,7 @@ export async function completeLocation(
   const location = msg.location;
   if (!location || location.aproximado) return msg;
   try {
-    const approximate = await enderecoAproximadoDoPino(admin, organizationId, location);
+    const approximate = await approximatePinAddress(admin, organizationId, location);
     return approximate ? { ...msg, location: { ...location, aproximado: approximate } } : msg;
   } catch (err) {
     logger.warn("zernio: endereço aproximado do pino falhou — o pino entra só com as coordenadas", {

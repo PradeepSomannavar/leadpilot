@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/external-db/acesso", () => ({ openAccess: vi.fn() }));
 
 import type { McpContext } from "@/lib/mcp/types";
-import { crmConsultarReceita } from "./receitas-externas";
+import { crmQueryRevenue } from "./receitas-externas";
 
 const CONNECTION = "11111111-1111-4111-8111-111111111111";
 const INSTANCE = "55555555-5555-4555-8555-555555555555";
@@ -43,7 +43,7 @@ describe("crm_consultar_receita listar: tipos of the parâmetros (Zod 4)", () =>
         ativa: true,
       },
     ]);
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
+    const r = (await crmQueryRevenue.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ parametrosDaBusca: { campos: Array<{ nome: string; tipo: string }> } }>;
     };
     const fields = Object.fromEntries(r.receitas[0]!.parametrosDaBusca.campos.map((c) => [c.nome, c.tipo]));
@@ -85,7 +85,7 @@ describe("crm_consultar_receita listar: the filtros of each instância", () => {
       },
     ]);
 
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
+    const r = (await crmQueryRevenue.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ filtros?: string }>;
     };
 
@@ -118,7 +118,7 @@ describe("crm_consultar_receita listar: the filtros of each instância", () => {
       },
     ]);
 
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
+    const r = (await crmQueryRevenue.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ filtros?: string }>;
     };
 

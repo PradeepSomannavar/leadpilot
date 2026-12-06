@@ -5,7 +5,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FormularioDeConversoesGoogle } from "@/app/app/settings/conversoes/_formGoogle";
-import type { EstadoDaConexaoGoogle } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/actions/settings/updateGoogleAdsConnection", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/app/actions/settings/updateGoogleAdsConnection", () => ({
 
 afterEach(cleanup);
 
-const WITHOUT_CONNECTION: EstadoDaConexaoGoogle = {
+const WITHOUT_CONNECTION: GoogleConnectionState = {
   temRefreshToken: false,
   habilitada: false,
   customerId: null,
@@ -73,7 +73,7 @@ describe("Google Ads card", () => {
       path.join(__dirname, "..", "..", "app", "app", "settings", "conversoes", "page.tsx"),
       "utf8",
     );
-    expect(source).toMatch(/configurado=\{googleAdsEstaConfigurado\(estadoGoogle.api\)\}/);
-    expect(source).toMatch(/falta=\{faltaParaConectarOGoogleAds\(estadoGoogle.api\)\}/);
+    expect(source).toMatch(/configurado=\{isGoogleAdsConfigured\(estadoGoogle.api\)\}/);
+    expect(source).toMatch(/falta=\{missingGoogleAdsConnectionRequirements\(estadoGoogle.api\)\}/);
   });
 });

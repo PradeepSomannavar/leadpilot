@@ -1,13 +1,13 @@
 import { IDIOMA_PADRAO, IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
-import { ProspectingError, type OpcoesDaBusca } from "./provider";
-import type { DadosDaExecucao, ProvedorDeBusca } from "./provedor";
+import { ProspectingError, type SearchOptions } from "./provider";
+import type { ExecutionData, SearchProvider } from "./provedor";
 import type { SearchInput } from "./schema";
 
 const BASE = "https://api.scavio.dev";
 const TIMEOUT_MS = 25_000;
-export const POR_PAGINA = 20;
+export const PER_PAGE = 20;
 const BRAND = "scavio:";
 
 const CONECTIVO: Record<Idioma, string> = {
@@ -95,7 +95,7 @@ function closed(state: unknown, defaultLocal: RegExp): boolean {
   return typeof state === "string" && defaultLocal.test(state);
 }
 
-export function itemDaScavio(place: Record<string, unknown>): Record<string, unknown> {
+export function scavioItem(place: Record<string, unknown>): Record<string, unknown> {
   const placeId = typeof place.place_id === "string" ? place.place_id : undefined;
   const cid =
     typeof place.data_cid === "string" && /^\d+$/.test(place.data_cid) ? place.data_cid : null;
@@ -126,7 +126,7 @@ async function search(keyLocal2: string, loadLocal2: SearchEncoded): Promise<Rec
   const query = `${loadLocal2.niche} ${CONECTIVO[languageLocal]} ${loadLocal2.location}`;
   const seenItems = new Set<string>();
   const items: Record<string, unknown>[] = [];
-  for (let start = 0; items.length < loadLocal2.limit; start += POR_PAGINA) {
+  for (let start = 0; items.length < loadLocal2.limit; start += PER_PAGE) {
     let bodyLocal3: unknown;
     try {
       bodyLocal3 = await request(keyLocal2, "/api/v2/google/maps/search", { query, hl: languageLocal, start });
@@ -141,27 +141,27 @@ async function search(keyLocal2: string, loadLocal2: SearchEncoded): Promise<Rec
     }
     const places = placesOfPage(bodyLocal3);
     for (const placeLocal of places) {
-      const item = itemDaScavio(placeLocal);
+      const item = scavioItem(placeLocal);
       const keyOfPlace = typeof item.placeId === "string" ? item.placeId : null;
       if (keyOfPlace && seenItems.has(keyOfPlace)) continue;
       if (keyOfPlace) seenItems.add(keyOfPlace);
       items.push(item);
     }
-    if (places.length < POR_PAGINA) break;
+    if (places.length < PER_PAGE) break;
   }
   return items.slice(0, loadLocal2.limit);
 }
 
-export const provedorScavio: ProvedorDeBusca = {
+export const scavioProvider: SearchProvider = {
   async startSearch(
     _key,
     input: SearchInput,
-    options: OpcoesDaBusca = {},
-  ): Promise<DadosDaExecucao> {
+    options: SearchOptions = {},
+  ): Promise<ExecutionData> {
     const id = codificar(input, options.idioma ?? IDIOMA_PADRAO);
     return { id, status: "RUNNING", defaultDatasetId: id };
   },
-  async readSearch(_keyLocal, id: string): Promise<DadosDaExecucao> {
+  async readSearch(_keyLocal, id: string): Promise<ExecutionData> {
     decode(id);
     return { id, status: "SUCCEEDED", defaultDatasetId: id };
   },
@@ -175,6 +175,6 @@ export const provedorScavio: ProvedorDeBusca = {
  * A régua de credencial: `GET /api/v1/usage`, que confirma a chave sem gastar
  * crédito — a mesma pergunta que a Apify responde em `users/me`.
  */
-export async function validarCredencialScavio(keyLocal4: string): Promise<void> {
+export async function validateScavioCredential(keyLocal4: string): Promise<void> {
   await request(keyLocal4, "/api/v1/usage");
 }

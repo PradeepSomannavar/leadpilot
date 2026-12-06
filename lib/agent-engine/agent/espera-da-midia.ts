@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
+import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 
 import { pendingDerivableMedia } from '../edge/crm/midia-derivavel';
@@ -52,10 +52,10 @@ export async function waitForDerivableMedia(
     input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const interval = input.intervaloMs ?? WAIT_INTERVAL_MS;
   const start = nowLocal();
-  const deadline = Math.min(input.prazoMs, start + TETO_DA_ESPERA_DA_DERIVACAO_MS);
+  const deadline = Math.min(input.prazoMs, start + DERIVATION_WAIT_CAP_MS);
   // Rede de segurança contra relógio parado/para trás (teste com clock fixo):
   // a espera é limitada por TEMPO **e** por número de reconsultas.
-  const limitOfRechecks = Math.ceil(TETO_DA_ESPERA_DA_DERIVACAO_MS / interval) + 1;
+  const limitOfRechecks = Math.ceil(DERIVATION_WAIT_CAP_MS / interval) + 1;
 
   let typeLocal: string | null = null;
   let rechecks = 0;
@@ -85,11 +85,11 @@ export async function waitForDerivableMedia(
 
 
 
-    if (ageMs >= TETO_DA_ESPERA_DA_DERIVACAO_MS) {
+    if (ageMs >= DERIVATION_WAIT_CAP_MS) {
       input.log.warn('turno: mídia derivável além do teto da espera desde a âncora — seguindo sem o texto', {
         tipo: typeLocal,
         idade_ms: ageMs,
-        teto_ms: TETO_DA_ESPERA_DA_DERIVACAO_MS,
+        teto_ms: DERIVATION_WAIT_CAP_MS,
         desfecho: 'teto_da_espera',
       });
       return { desfecho: 'teto_da_espera', tipo: typeLocal, esperou_ms: nowLocal() - start, recheques: rechecks };

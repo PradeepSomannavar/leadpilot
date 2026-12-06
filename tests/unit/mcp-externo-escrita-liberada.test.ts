@@ -16,19 +16,19 @@ import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { fetchDeSaida } from "@/lib/mcp/servidor-externo/chamada";
-import type { FerramentaRemota } from "@/lib/mcp/servidor-externo/chamada";
-import { carregarServidorMcpExterno } from "@/lib/mcp/servidor-externo/carregar";
+import { outboundFetch } from "@/lib/mcp/servidor-externo/chamada";
+import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
+import { loadExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
 import {
-  CONEXAO_COMPARTILHADA,
-  escritasLiberadasDaConexao,
-  lerEscritaLiberada,
-  mesclarEscritaLiberada,
-  separarNomesDigitados,
+  SHARED_CONNECTION,
+  connectionWriteAllowlist,
+  readWriteAllowlist,
+  mergeWriteAllowlist,
+  splitEnteredNames,
 } from "@/lib/mcp/servidor-externo/escrita-liberada";
-import { resumirArgumentosDaEscrita } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
-import { cifrarChaveMcpExterno } from "@/lib/mcp/servidor-externo/segredo";
+import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import { encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
@@ -165,7 +165,7 @@ beforeEach(() => {
 });
 
 function fetchStub() {
-  return fetchDeSaida(base, {
+  return outboundFetch(base, {
     conferirUrl: (url) => {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
     },
@@ -175,7 +175,7 @@ function fetchStub() {
   });
 }
 
-const TOOLS: FerramentaRemota[] = [
+const TOOLS: RemoteTool[] = [
   { name: "erp_consultar_disponibilidade", somenteLeitura: true },
   { name: "erp_criar_agendamento" },
   { name: "erp_cancelar_reserva" },
@@ -253,63 +253,63 @@ function lastAuditOf(toolName: string): Record<string, unknown> {
 
 describe("write release is an explicit LIST, per connection", () => {
   it("crosses by connection name: what was released in one is not valid in another", () => {
-    const config = lerEscritaLiberada({
+    const config = readWriteAllowlist({
       mcp_externo_escrita: {
-        conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"], "outro-servidor": ["cancelar_reserva"] },
+        conexoes: { [SHARED_CONNECTION]: ["criar_agendamento"], "outro-servidor": ["cancelar_reserva"] },
       },
     });
-    expect(escritasLiberadasDaConexao(config, CONEXAO_COMPARTILHADA)).toEqual(["criar_agendamento"]);
-    expect(escritasLiberadasDaConexao(config, "outro-servidor")).toEqual(["cancelar_reserva"]);
-    expect(escritasLiberadasDaConexao(config, "terceiro-servidor")).toEqual([]);
+    expect(connectionWriteAllowlist(config, SHARED_CONNECTION)).toEqual(["criar_agendamento"]);
+    expect(connectionWriteAllowlist(config, "outro-servidor")).toEqual(["cancelar_reserva"]);
+    expect(connectionWriteAllowlist(config, "terceiro-servidor")).toEqual([]);
   });
 
   it("WILDERBOARD is not expanded or saved — `*`, `all` and `erp_*` do not release anything", () => {
 
 
     for (const wildcard of ["*", "all", "todos", "erp_*", "erp_?", "qualquer"]) {
-      const config = lerEscritaLiberada({
-        mcp_externo_escrita: { conexoes: { [CONEXAO_COMPARTILHADA]: [wildcard] } },
+      const config = readWriteAllowlist({
+        mcp_externo_escrita: { conexoes: { [SHARED_CONNECTION]: [wildcard] } },
       });
       expect(config.conexoes, `"${wildcard}" virou liberação de conexão`).toEqual({});
-      expect(escritasLiberadasDaConexao(config, CONEXAO_COMPARTILHADA)).toEqual([]);
+      expect(connectionWriteAllowlist(config, SHARED_CONNECTION)).toEqual([]);
     }
   });
 
   it("missing/malformed pocket = nothing released, and reading never casts", () => {
     for (const settings of [undefined, null, {}, { mcp_externo_escrita: "tudo" }, { mcp_externo_escrita: [] }]) {
-      expect(lerEscritaLiberada(settings)).toEqual({ conexoes: {} });
+      expect(readWriteAllowlist(settings)).toEqual({ conexoes: {} });
     }
   });
 
   it("name outside the protocol is discarded; repeated counts once", () => {
-    const config = lerEscritaLiberada({
+    const config = readWriteAllowlist({
       mcp_externo_escrita: {
-        conexoes: { [CONEXAO_COMPARTILHADA]: ["criar agendamento", "a".repeat(80), "ok_tool", "ok_tool"] },
+        conexoes: { [SHARED_CONNECTION]: ["criar agendamento", "a".repeat(80), "ok_tool", "ok_tool"] },
       },
     });
-    expect(config.conexoes[CONEXAO_COMPARTILHADA]).toEqual(["ok_tool"]);
+    expect(config.conexoes[SHARED_CONNECTION]).toEqual(["ok_tool"]);
   });
 
   it("writes preserving the other pockets of jsonb, and empty list DELETES the pocket", () => {
-    const recorded = mesclarEscritaLiberada(
+    const recorded = mergeWriteAllowlist(
       { conversions: { meta_page_id: "111" }, mcp_externo: { endpoint: "https://erp.loja/mcp" } },
-      { conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"] } },
+      { conexoes: { [SHARED_CONNECTION]: ["criar_agendamento"] } },
     );
     expect(recorded.conversions).toEqual({ meta_page_id: "111" });
     expect(recorded.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
-    expect(lerEscritaLiberada(recorded).conexoes[CONEXAO_COMPARTILHADA]).toEqual(["criar_agendamento"]);
+    expect(readWriteAllowlist(recorded).conexoes[SHARED_CONNECTION]).toEqual(["criar_agendamento"]);
 
-    const apagado = mesclarEscritaLiberada(recorded, { conexoes: {} });
+    const apagado = mergeWriteAllowlist(recorded, { conexoes: {} });
     expect(apagado.mcp_externo_escrita).toBeUndefined();
-    expect(lerEscritaLiberada(apagado)).toEqual({ conexoes: {} });
+    expect(readWriteAllowlist(apagado)).toEqual({ conexoes: {} });
   });
 
   it("the screen separates by line/comma and returns the wildcard to refuse with code", () => {
-    expect(separarNomesDigitados("criar_agendamento\ncancelar_reserva, remarcar")).toEqual({
+    expect(splitEnteredNames("criar_agendamento\ncancelar_reserva, remarcar")).toEqual({
       nomes: ["criar_agendamento", "cancelar_reserva", "remarcar"],
       curingas: [],
     });
-    expect(separarNomesDigitados("*\ncriar_agendamento")).toEqual({
+    expect(splitEnteredNames("*\ncriar_agendamento")).toEqual({
       nomes: ["criar_agendamento"],
       curingas: ["*"],
     });
@@ -321,7 +321,7 @@ describe("write release is an explicit LIST, per connection", () => {
 describe("remote write arguments: shape, never the entire payload", () => {
   it("identifier passes; name, document and content do not", () => {
     const document = "123.456.789-00".repeat(10);
-    const summary = resumirArgumentosDaEscrita({
+    const summary = summarizeWriteArguments({
       inicio: "2026-11-20T15:00:00-03:00",
       evento_id: "evt_9f2c1a",
       documento: document,
@@ -359,7 +359,7 @@ describe("remote write arguments: shape, never the entire payload", () => {
   });
 
   it("deep nested object does not become a payload: only the keys of the first level", () => {
-    const summary = resumirArgumentosDaEscrita({
+    const summary = summarizeWriteArguments({
       payload: { cliente: { nome: "Ana", documento: "12345678900" }, itens: [1, 2, 3] },
     });
     expect(summary.payload).toEqual({ tipo: "objeto", chaves: ["cliente", "itens"] });
@@ -374,24 +374,24 @@ describe("shift load resolves `compartilhado` connection release", () => {
     const chain: Record<string, unknown> = {
       select: () => chain,
       eq: () => chain,
-      maybeSingle: async () => ({ data: { settings, ...cifrarChaveMcpExterno(KEY) }, error: null }),
+      maybeSingle: async () => ({ data: { settings, ...encryptExternalMcpKey(KEY) }, error: null }),
     };
     return { from: () => chain } as never;
   }
 
   it("without the pocket there is no writing released (factory)", async () => {
-    const mountedLocal = await carregarServidorMcpExterno(databaseWith({ mcp_externo: { endpoint: base } }), ORG, {
+    const mountedLocal = await loadExternalMcpServer(databaseWith({ mcp_externo: { endpoint: base } }), ORG, {
       fetch: fetchStub(),
     });
     expect(mountedLocal?.escritasLiberadas).toEqual([]);
   });
 
   it("with your pocket, only delivers what was appointed for THIS connection", async () => {
-    const mountedLocal = await carregarServidorMcpExterno(
+    const mountedLocal = await loadExternalMcpServer(
       databaseWith({
         mcp_externo: { endpoint: base },
         mcp_externo_escrita: {
-          conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"], "outro-servidor": ["apagar_tudo"] },
+          conexoes: { [SHARED_CONNECTION]: ["criar_agendamento"], "outro-servidor": ["apagar_tudo"] },
         },
       }),
       ORG,
@@ -409,7 +409,7 @@ describe("released writing runs on shift and returns to the model", () => {
 
     const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
-      escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
+      escolhas: [remoteToolId("erp_criar_agendamento", "escrita")],
     });
 
     const answer = await tool(mounted, "erp_criar_agendamento").execute({
@@ -425,7 +425,7 @@ describe("released writing runs on shift and returns to the model", () => {
   it("the liberated writing track brings tools, connection, conversation, summary and `ok`", async () => {
     const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
-      escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
+      escolhas: [remoteToolId("erp_criar_agendamento", "escrita")],
     });
     await tool(mounted, "erp_criar_agendamento").execute({
       inicio: "2026-11-20T15:00:00-03:00",
@@ -437,7 +437,7 @@ describe("released writing runs on shift and returns to the model", () => {
     const metadata = lastAuditOf("erp_criar_agendamento");
     expect(metadata).toMatchObject({
       tool_name: "erp_criar_agendamento",
-      conexao: CONEXAO_COMPARTILHADA,
+      conexao: SHARED_CONNECTION,
       contact_id: CONTACT,
       success: true,
       desfecho: "ok",
@@ -454,13 +454,13 @@ describe("released writing runs on shift and returns to the model", () => {
   });
 
   it("there is no release of the entire ORGANIZATION: the key `organizacao` does not release any connections", async () => {
-    const legacy = lerEscritaLiberada({ mcp_externo_escrita: { organizacao: ["erp_cancelar_reserva"] } });
-    expect(escritasLiberadasDaConexao(legacy, CONEXAO_COMPARTILHADA)).toEqual([]);
-    expect(escritasLiberadasDaConexao(legacy, "6f1c2b9e-0000-4000-8000-000000000001")).toEqual([]);
+    const legacy = readWriteAllowlist({ mcp_externo_escrita: { organizacao: ["erp_cancelar_reserva"] } });
+    expect(connectionWriteAllowlist(legacy, SHARED_CONNECTION)).toEqual([]);
+    expect(connectionWriteAllowlist(legacy, "6f1c2b9e-0000-4000-8000-000000000001")).toEqual([]);
 
     const mounted = shift({
-      liberadas: escritasLiberadasDaConexao(legacy, CONEXAO_COMPARTILHADA),
-      escolhas: [toolIdRemoto("erp_cancelar_reserva", "escrita")],
+      liberadas: connectionWriteAllowlist(legacy, SHARED_CONNECTION),
+      escolhas: [remoteToolId("erp_cancelar_reserva", "escrita")],
     });
     expect(await tool(mounted, "erp_cancelar_reserva").execute({ reserva_id: "r-1" })).toMatchObject({
       motivo: "escrita_nao_liberada",
@@ -475,7 +475,7 @@ describe("tool not listed returns NOMINATED refusal", () => {
 
 
       liberadas: ["erp_cancelar_reserva"],
-      escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
+      escolhas: [remoteToolId("erp_criar_agendamento", "escrita")],
     });
 
     const answer = (await tool(mounted, "erp_criar_agendamento").execute({
@@ -485,12 +485,12 @@ describe("tool not listed returns NOMINATED refusal", () => {
 
     expect(answer).toMatchObject({ permitido: false, motivo: "escrita_nao_liberada" });
     expect(answer.mensagem).toContain("erp_criar_agendamento");
-    expect(answer.mensagem).toContain(CONEXAO_COMPARTILHADA);
+    expect(answer.mensagem).toContain(SHARED_CONNECTION);
     expect(calls, "a chamada saiu para o ERP sem liberação").toEqual([]);
 
     const metadata = lastAuditOf("erp_criar_agendamento");
     expect(metadata).toMatchObject({
-      conexao: CONEXAO_COMPARTILHADA,
+      conexao: SHARED_CONNECTION,
       contact_id: CONTACT,
       success: false,
       desfecho: "negado",
@@ -501,15 +501,15 @@ describe("tool not listed returns NOMINATED refusal", () => {
   it("WICKARD in the configuration does not release anything: the same call continues to be refused", async () => {
 
 
-    const released = escritasLiberadasDaConexao(
-      lerEscritaLiberada({
-        mcp_externo_escrita: { conexoes: { [CONEXAO_COMPARTILHADA]: ["*", "all", "erp_*"] } },
+    const released = connectionWriteAllowlist(
+      readWriteAllowlist({
+        mcp_externo_escrita: { conexoes: { [SHARED_CONNECTION]: ["*", "all", "erp_*"] } },
       }),
-      CONEXAO_COMPARTILHADA,
+      SHARED_CONNECTION,
     );
     const mounted = shift({
       liberadas: released,
-      escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
+      escolhas: [remoteToolId("erp_criar_agendamento", "escrita")],
     });
 
     expect(await tool(mounted, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" })).toMatchObject({
@@ -530,7 +530,7 @@ describe("external system failure does not kill the shift", () => {
       erpMudo = true;
       const mounted = shift({
         liberadas: ["erp_criar_agendamento"],
-        escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
+        escolhas: [remoteToolId("erp_criar_agendamento", "escrita")],
       });
 
       const answer = (await tool(mounted, "erp_criar_agendamento").execute({
@@ -545,7 +545,7 @@ describe("external system failure does not kill the shift", () => {
 
       const metadata = lastAuditOf("erp_criar_agendamento");
       expect(metadata).toMatchObject({
-        conexao: CONEXAO_COMPARTILHADA,
+        conexao: SHARED_CONNECTION,
         success: false,
         desfecho: "erro_externo",
       });
@@ -559,7 +559,7 @@ describe("external system failure does not kill the shift", () => {
     erpMudo = true;
     const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
-      escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita"), toolIdRemoto("erp_consultar_disponibilidade", "leitura")],
+      escolhas: [remoteToolId("erp_criar_agendamento", "escrita"), remoteToolId("erp_consultar_disponibilidade", "leitura")],
     });
     await tool(mounted, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" });
 
@@ -576,7 +576,7 @@ describe("controles", () => {
   it("remote READING continues to mount in turn with contact and does not bear the writing mark", async () => {
     const mounted = shift({
       liberadas: [],
-      escolhas: [toolIdRemoto("erp_consultar_disponibilidade", "leitura")],
+      escolhas: [remoteToolId("erp_consultar_disponibilidade", "leitura")],
     });
     expect(await tool(mounted, "erp_consultar_disponibilidade").execute({ data: "2026-11-20" })).toEqual({
       texto: TOKENS_AVAILABLE,
@@ -587,7 +587,7 @@ describe("controles", () => {
   it("contactless (automation), remote writing is not blocked by release — behavior as before", async () => {
     const mounted = shift({
       liberadas: [],
-      escolhas: [toolIdRemoto("erp_cancelar_reserva", "escrita")],
+      escolhas: [remoteToolId("erp_cancelar_reserva", "escrita")],
       comContato: false,
     });
     expect(await tool(mounted, "erp_cancelar_reserva").execute({ reserva_id: "r-9" })).toEqual({

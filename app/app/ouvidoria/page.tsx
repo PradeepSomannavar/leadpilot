@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 
 import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-manifestacoes";
 import { translate } from "@/lib/i18n/dicionario";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import { statusPedido } from "@/lib/ouvidoria/tela";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import { requestedStatus } from "@/lib/ouvidoria/tela";
 import { ouvidoriaLigada } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,7 +20,7 @@ export default async function OuvidoriaPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const acesso = await acessoDaOuvidoria();
+  const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
     // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
@@ -29,7 +29,7 @@ export default async function OuvidoriaPage({
 
   const t = (texto: string) => translate(texto, acesso.user.idioma);
   const parametros = await searchParams;
-  const status = statusPedido(parametros.status);
+  const status = requestedStatus(parametros.status);
 
   const supabase = await createClient();
   const [resultado, { data: organizacao }] = await Promise.all([

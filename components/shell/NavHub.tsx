@@ -1,5 +1,5 @@
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import Link from "next/link";
 
@@ -17,7 +17,7 @@ import { BookOpen, Lightbulb, ListChecks, Warning } from "@/lib/ui/icons";
 interface NavHubProps {
   interfaceSettings?: InterfaceSettings;
   modulosLigados: readonly OptionalModule[];
-  capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
+  capacidadesLigadas?: readonly OrganizationCapability[];
   group: NavGroupId;
   isPlatformAdmin: boolean;
   role: Role | null;

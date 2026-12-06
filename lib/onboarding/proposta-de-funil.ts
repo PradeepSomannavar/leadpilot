@@ -3,22 +3,22 @@ import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state
 import { nameKey } from "@/lib/leads/stage-editing";
 
 
-export interface EtapaProposta {
+export interface ProposedStage {
 
   nome: string;
 
   passo: LeadStage | null;
 }
 
-export interface PropostaDeFunil {
+export interface PipelineProposal {
 
   nome: string;
-  etapas: EtapaProposta[];
+  etapas: ProposedStage[];
 }
 
 
-export const MIN_ETAPAS = 4;
-export const MAX_ETAPAS = 8;
+export const MIN_STAGES = 4;
+export const MAX_STAGES = 8;
 
 function isStep(v: unknown): v is LeadStage {
   return typeof v === "string" && (LEAD_STAGES as readonly string[]).includes(v);
@@ -29,18 +29,18 @@ function clear(text: unknown): string {
 }
 
 
-export function normalizarProposta(raw: {
+export function normalizeProposal(raw: {
   nome?: unknown;
   etapas?: unknown;
-}): PropostaDeFunil {
+}): PipelineProposal {
   const stagesRaw = Array.isArray(raw.etapas) ? raw.etapas : [];
 
   const namesUsed = new Set<string>();
   const stepsUsed = new Set<LeadStage>();
-  const stages: EtapaProposta[] = [];
+  const stages: ProposedStage[] = [];
 
   for (const item of stagesRaw) {
-    if (stages.length >= MAX_ETAPAS) break;
+    if (stages.length >= MAX_STAGES) break;
     const registration = (item ?? {}) as { nome?: unknown; passo?: unknown };
 
     const name = clear(registration.nome);
@@ -63,19 +63,19 @@ export function normalizarProposta(raw: {
   return { nome: clear(raw.nome), etapas: stages };
 }
 
-export type ResultadoDaProposta =
-  | { ok: true; proposta: PropostaDeFunil }
+export type ProposalResult =
+  | { ok: true; proposta: PipelineProposal }
   | { ok: false; erros: string[] };
 
 
-export function validarProposta(p: PropostaDeFunil): ResultadoDaProposta {
+export function validateProposal(p: PipelineProposal): ProposalResult {
   const errors: string[] = [];
 
   if (!p.nome) errors.push("The board needs a name.");
 
-  if (p.etapas.length < MIN_ETAPAS) {
+  if (p.etapas.length < MIN_STAGES) {
     errors.push(
-      `A board with ${p.etapas.length} ${p.etapas.length === 1 ? "coluna" : "colunas"} doesn't tell the story of a sale — the minimum is ${MIN_ETAPAS}.`,
+      `A board with ${p.etapas.length} ${p.etapas.length === 1 ? "coluna" : "colunas"} doesn't tell the story of a sale — the minimum is ${MIN_STAGES}.`,
     );
   }
 
@@ -94,7 +94,7 @@ export function validarProposta(p: PropostaDeFunil): ResultadoDaProposta {
 }
 
 
-export interface EtapaParaGravar {
+export interface StageToSave {
   nome: string;
   slug: string;
   position: number;
@@ -104,10 +104,10 @@ export interface EtapaParaGravar {
 }
 
 
-export function etapasParaGravar(
-  p: PropostaDeFunil,
+export function stagesToSave(
+  p: PipelineProposal,
   slugOfName: (name: string, existing: string[]) => string,
-): EtapaParaGravar[] {
+): StageToSave[] {
   const slugs: string[] = [];
   return p.etapas.map((e, i) => {
     const slug = slugOfName(e.nome, slugs);

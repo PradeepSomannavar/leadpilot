@@ -1,7 +1,7 @@
 
 
 
-export interface LinhaCanalBruta {
+export interface RawChannelRow {
   channel_session_id: string;
 
   channel_name: string | null;
@@ -15,13 +15,13 @@ export interface LinhaCanalBruta {
 }
 
 
-export type LinhaCanal = LinhaCanalBruta;
+export type ChannelRow = RawChannelRow;
 
 /**
  * Normaliza as linhas da RPC: descarta o que não tem `channel_session_id`
  * (a RPC nunca devolve, mas a rota não é o único leitor), preserva `null` na …
  */
-export function montarLinhas(raw: LinhaCanalBruta[] | null | undefined): LinhaCanal[] {
+export function buildRows(raw: RawChannelRow[] | null | undefined): ChannelRow[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((b) => typeof b.channel_session_id === "string" && b.channel_session_id.length > 0)
@@ -45,7 +45,7 @@ export function montarLinhas(raw: LinhaCanalBruta[] | null | undefined): LinhaCa
 }
 
 
-export function totalDeConversas(rows: LinhaCanal[]): number {
+export function totalConversations(rows: ChannelRow[]): number {
   return rows.reduce((acc, l) => acc + l.conversations_handled, 0);
 }
 
@@ -53,7 +53,7 @@ export function totalDeConversas(rows: LinhaCanal[]): number {
  * A duração como a tabela por atendente pinta: `—` para "não medido" (o
  * `null` da média), nunca `0s`.
  */
-export function formatarDuracao(seconds: number | null): string {
+export function formatDuration(seconds: number | null): string {
   if (seconds == null) return "—";
   const s = Math.round(seconds);
   if (s < 60) return `${s}s`;
@@ -63,7 +63,7 @@ export function formatarDuracao(seconds: number | null): string {
 }
 
 
-export function rotuloCanal(row: LinhaCanal, t: (text: string) => string): string {
+export function channelLabel(row: ChannelRow, t: (text: string) => string): string {
   if (row.channel_name) return row.channel_name;
   return `${t("Channel")} ${row.channel_session_id.slice(0, 8)}`;
 }

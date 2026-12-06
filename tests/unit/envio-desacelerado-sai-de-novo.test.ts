@@ -34,17 +34,17 @@ import { getRegisteredHandlers } from "@/lib/event-log/dispatcher";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
-  ESPERA_MAXIMA_MS,
-  ESPERA_MINIMA_MS,
-  ESPERA_PADRAO_MS,
-  MAX_REENVIOS,
-  TETO_DA_ESPERA_DA_FILA_MS,
-  esperaDoPedido,
-  reenvioDesaceleradoHandler,
-  tratarReenvioDesacelerado,
+  MAX_WAIT_MS,
+  MIN_WAIT_MS,
+  DEFAULT_WAIT_MS,
+  MAX_RETRIES,
+  QUEUE_WAIT_CAP_MS,
+  requestWait,
+  throttledRetryHandler,
+  handleThrottledRetry,
 } from "@/lib/messaging/reenvio-desacelerado.handler";
-import { EVENTO_REENVIO_DESACELERADO, reenvioDesaceleradoAtende } from "@/lib/messaging/reenvio-desacelerado";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { THROTTLED_RETRY_EVENT, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
+import { messageRetry } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
@@ -161,7 +161,7 @@ describe("sending writes `queued` and ASKS for a new attempt", () => {
 
     expect((msg as { status: string }).status).toBe("queued");
     expect((msg as { metadata?: Record<string, unknown> }).metadata).toMatchObject({ queued_reason: "zernio_throttled" });
-    const orders = capturas.rpcs.filter((r) => r.nome === "emit_event" && r.args.p_event_type === EVENTO_REENVIO_DESACELERADO);
+    const orders = capturas.rpcs.filter((r) => r.nome === "emit_event" && r.args.p_event_type === THROTTLED_RETRY_EVENT);
     expect(orders, "um desacelerar, um pedido").toHaveLength(1);
     expect(orders[0]!.args).toMatchObject({
       p_entity_kind: "message",
@@ -189,16 +189,16 @@ describe("sending writes `queued` and ASKS for a new attempt", () => {
     expect((msg as { status: string }).status).toBe("failed");
     const error = String((msg as { error_message?: string }).error_message ?? "");
     expect(isRateLimit(platformCode(null, error), error), "a campanha precisa ler o 429").toBe(true);
-    expect(capturas.rpcs.some((r) => r.args.p_event_type === EVENTO_REENVIO_DESACELERADO)).toBe(false);
-    expect(reenvioDesaceleradoAtende("automation")).toBe(false);
-    expect(reenvioDesaceleradoAtende("system")).toBe(false);
+    expect(capturas.rpcs.some((r) => r.args.p_event_type === THROTTLED_RETRY_EVENT)).toBe(false);
+    expect(throttledRetryApplies("automation")).toBe(false);
+    expect(throttledRetryApplies("system")).toBe(false);
   });
 
   it("the request consumer is on the bus — without it the request stays `pending` forever", () => {
     ensureHandlersRegistered();
-    const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(EVENTO_REENVIO_DESACELERADO));
-    expect(consumidores.map((h) => h.key)).toEqual([reenvioDesaceleradoHandler.key]);
-    expect(reenvioDesaceleradoHandler.naOrgParada, "reenviar é falar com o cliente").toBe("pula");
+    const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(THROTTLED_RETRY_EVENT));
+    expect(consumidores.map((h) => h.key)).toEqual([throttledRetryHandler.key]);
+    expect(throttledRetryHandler.naOrgParada, "reenviar é falar com o cliente").toBe("pula");
   });
 });
 
@@ -210,7 +210,7 @@ function event(payload: Record<string, unknown> = {}): EventRow {
   return {
     id: "ev-1",
     organization_id: ORG,
-    event_type: EVENTO_REENVIO_DESACELERADO,
+    event_type: THROTTLED_RETRY_EVENT,
     entity_kind: "message",
     entity_id: "msg-1",
     payload: { message_id: "msg-1", queued_reason: "zernio_throttled", espera_ms: null, ...payload },
@@ -321,24 +321,24 @@ describe("the consumer sends it again — once, in the same line", () => {
 
   it("wait for what the channel requested, within the range", async () => {
     const database = databaseFalse(state);
-    const r = await tratarReenvioDesacelerado(event({ espera_ms: 120_000 }), {
+    const r = await handleThrottledRetry(event({ espera_ms: 120_000 }), {
       admin: database.admin as never,
       agora: () => CREATED + 1_000,
       enviar: vi.fn(),
     });
     expect(r).toMatchObject({ status: "retry", retry_at: new Date(CREATED + 120_000).toISOString() });
     expect(database.updates).toHaveLength(0);
-    expect(esperaDoPedido(null)).toBe(ESPERA_PADRAO_MS);
-    expect(esperaDoPedido(1_000)).toBe(ESPERA_MINIMA_MS);
-    expect(esperaDoPedido(86_400_000)).toBe(ESPERA_MAXIMA_MS);
+    expect(requestWait(null)).toBe(DEFAULT_WAIT_MS);
+    expect(requestWait(1_000)).toBe(MIN_WAIT_MS);
+    expect(requestWait(86_400_000)).toBe(MAX_WAIT_MS);
   });
 
   it("⭐ the time arrives: locks the line, sends it via the send handler with the SAME line and the same author", async () => {
     const database = databaseFalse(state);
     const send = vi.fn(async () => ({ id: "msg-1", status: "sent" }));
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: database.admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send as never,
     });
 
@@ -363,10 +363,10 @@ describe("the consumer sends it again — once, in the same line", () => {
     state.leitura = structuredClone(state.mensagem!);
     const database = databaseFalse(state);
     const send = vi.fn(async () => ({ id: "msg-1", status: "sent" }));
-    const deps = { admin: database.admin as never, agora: () => CREATED + ESPERA_PADRAO_MS, enviar: send as never };
+    const deps = { admin: database.admin as never, agora: () => CREATED + DEFAULT_WAIT_MS, enviar: send as never };
 
-    const a = await tratarReenvioDesacelerado(event(), deps);
-    const b = await tratarReenvioDesacelerado(event(), deps);
+    const a = await handleThrottledRetry(event(), deps);
+    const b = await handleThrottledRetry(event(), deps);
 
     expect(a).toMatchObject({ status: "ok", detail: "reenvio_sent" });
     expect(b).toMatchObject({ status: "skipped", detail: "outro_reenvio_em_curso" });
@@ -376,9 +376,9 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("after it left, a late order will not resend", async () => {
     state.mensagem = row({ status: "sent" });
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send,
     });
     expect(r).toMatchObject({ status: "skipped", detail: "ja_nao_espera" });
@@ -388,9 +388,9 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("after the person taps Resend (which removes the reason), the consumer does not resend", async () => {
     state.mensagem = row({ metadata: { ai_actor_id: "agente-1" } });
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send,
     });
     expect(r).toMatchObject({ status: "skipped", detail: "ja_nao_espera" });
@@ -400,18 +400,18 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("the lock lets the person's resend button read 'in flight' — not 'safe'", () => {
     const base = { organization_id: ORG, conversation_id: CONV, direction: "outbound", sent_via: "user", sent_by_user_id: USER, type: "text", body: "oi", status: "queued", error_code: null, media_storage_path: null };
     const who = { userId: USER, podeReenviarDeOutros: false, agora: Date.parse("2026-10-27T12:01:00Z") };
-    expect(reenvioDaMensagem({ ...base, metadata: { queued_reason: "zernio_throttled" } }, who)).toBe("seguro");
+    expect(messageRetry({ ...base, metadata: { queued_reason: "zernio_throttled" } }, who)).toBe("seguro");
     expect(
-      reenvioDaMensagem({ ...base, metadata: { reenvios_automaticos: 1 }, updated_at: "2026-10-27T12:00:59Z" }, who),
+      messageRetry({ ...base, metadata: { reenvios_automaticos: 1 }, updated_at: "2026-10-27T12:00:59Z" }, who),
     ).toBe("nenhum");
   });
 
   it("message from the agent whose shift is still alive: the shift is owned, wait", async () => {
     state.jobDoTurno = "running";
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send,
     });
     expect(r).toMatchObject({ status: "retry", detail: "turno_ainda_e_dono" });
@@ -424,9 +424,9 @@ describe("the consumer sends it again — once, in the same line", () => {
   ])("the one behind waits for the one in front (%s) — they come out in the order in which they were written", async (caseValue, metadata) => {
     state.naFrente = metadata;
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send,
     });
     expect(r).toMatchObject({ status: "retry", detail: "espera_a_da_frente" });
@@ -436,9 +436,9 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("⭐ the one in front stuck for ANOTHER reason (channel without credentials) does not stop the conversation", async () => {
     state.naFrente = { queued_reason: "zernio_not_configured" };
     const send = vi.fn(async () => ({ id: "msg-1", status: "sent" }));
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send as never,
     });
     expect(r).toMatchObject({ status: "ok", detail: "reenvio_sent" });
@@ -447,9 +447,9 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("and the wait for the one in front has a ceiling: past it, the one behind continues alone", async () => {
     state.naFrente = { queued_reason: "zernio_throttled" };
     const send = vi.fn(async () => ({ id: "msg-1", status: "sent" }));
-    const r = await tratarReenvioDesacelerado(event(), {
+    const r = await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + TETO_DA_ESPERA_DA_FILA_MS,
+      agora: () => CREATED + QUEUE_WAIT_CAP_MS,
       enviar: send as never,
     });
     expect(r).toMatchObject({ status: "ok", detail: "reenvio_sent" });
@@ -460,9 +460,9 @@ describe("the consumer sends it again — once, in the same line", () => {
     async (sentVia) => {
       state.mensagem = row({ sent_via: sentVia });
       const send = vi.fn();
-      const r = await tratarReenvioDesacelerado(event(), {
+      const r = await handleThrottledRetry(event(), {
         admin: databaseFalse(state).admin as never,
-        agora: () => CREATED + ESPERA_PADRAO_MS,
+        agora: () => CREATED + DEFAULT_WAIT_MS,
         enviar: send,
       });
       expect(r).toMatchObject({ status: "skipped", detail: "tem_outro_dono" });
@@ -473,19 +473,19 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("the person who wrote remains the author of the new attempt", async () => {
     state.mensagem = row({ sent_via: "user", sent_by_user_id: USER, metadata: { queued_reason: "zernio_throttled" } });
     const send = vi.fn(async () => ({ id: "msg-1", status: "sent" }));
-    await tratarReenvioDesacelerado(event(), {
+    await handleThrottledRetry(event(), {
       admin: databaseFalse(state).admin as never,
-      agora: () => CREATED + ESPERA_PADRAO_MS,
+      agora: () => CREATED + DEFAULT_WAIT_MS,
       enviar: send as never,
     });
     expect((send.mock.calls[0] as unknown as [unknown, HandlerCtx])[1].actor).toEqual({ type: "user", id: USER });
   });
 
   it("⭐ attempts exhausted: `failed` with the reason, and failure becomes `message.failed`", async () => {
-    state.mensagem = row({ metadata: { queued_reason: "zernio_throttled", reenvios_automaticos: MAX_REENVIOS } });
+    state.mensagem = row({ metadata: { queued_reason: "zernio_throttled", reenvios_automaticos: MAX_RETRIES } });
     const database = databaseFalse(state);
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), { admin: database.admin as never, agora: () => CREATED + ESPERA_PADRAO_MS, enviar: send });
+    const r = await handleThrottledRetry(event(), { admin: database.admin as never, agora: () => CREATED + DEFAULT_WAIT_MS, enviar: send });
     expect(r).toMatchObject({ status: "ok", detail: "desistiu" });
     expect(send).not.toHaveBeenCalled();
     expect(state.mensagem).toMatchObject({ status: "failed", error_code: "zernio_throttled" });
@@ -499,7 +499,7 @@ describe("the consumer sends it again — once, in the same line", () => {
     const send = vi.fn(async () => {
       throw new ApiError(422, "janela_fechada", undefined, "req", "Janela de 24 horas fechada");
     });
-    const r = await tratarReenvioDesacelerado(event(), { admin: database.admin as never, agora: () => CREATED + ESPERA_PADRAO_MS, enviar: send as never });
+    const r = await handleThrottledRetry(event(), { admin: database.admin as never, agora: () => CREATED + DEFAULT_WAIT_MS, enviar: send as never });
     expect(r).toMatchObject({ status: "ok", detail: "recusado_janela_fechada" });
     expect(state.mensagem).toMatchObject({ status: "failed", error_code: "janela_fechada" });
   });
@@ -509,7 +509,7 @@ describe("the consumer sends it again — once, in the same line", () => {
     const send = vi.fn(async () => {
       throw new Error("ECONNRESET");
     });
-    const r = await tratarReenvioDesacelerado(event(), { admin: database.admin as never, agora: () => CREATED + ESPERA_PADRAO_MS, enviar: send as never });
+    const r = await handleThrottledRetry(event(), { admin: database.admin as never, agora: () => CREATED + DEFAULT_WAIT_MS, enviar: send as never });
     expect(r).toMatchObject({ status: "retry", detail: "falha_transitoria" });
     expect(state.mensagem).toMatchObject({ status: "queued", metadata: { queued_reason: "zernio_throttled", reenvios_automaticos: 1 } });
   });
@@ -517,7 +517,7 @@ describe("the consumer sends it again — once, in the same line", () => {
   it("media outside the conversation folder is not rebuilt — the handler would reject it and the wait would become a failure", async () => {
     state.mensagem = row({ type: "image", body: null, media_storage_path: "org/outra/coisa.jpg" });
     const send = vi.fn();
-    const r = await tratarReenvioDesacelerado(event(), { admin: databaseFalse(state).admin as never, agora: () => CREATED + ESPERA_PADRAO_MS, enviar: send });
+    const r = await handleThrottledRetry(event(), { admin: databaseFalse(state).admin as never, agora: () => CREATED + DEFAULT_WAIT_MS, enviar: send });
     expect(r).toMatchObject({ status: "skipped", detail: "conteudo_nao_reenviavel" });
   });
 });

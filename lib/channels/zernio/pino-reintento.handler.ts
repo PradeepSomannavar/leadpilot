@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
-import { enderecoAproximadoDoPino } from "@/lib/mapas/credencial";
-import { corpoDaLocalizacao } from "@/lib/messaging/localizacao";
+import { approximatePinAddress } from "@/lib/mapas/credencial";
+import { locationBody } from "@/lib/messaging/localizacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { resolveZernioCreds } from "./credentials";
@@ -67,11 +67,11 @@ export async function handlePinRefetch(
     return giveUp ? result("skipped", "sem_coordenadas") : result("retry", "sem_coordenadas_ainda", nowLocal + INTERVAL_MS);
   }
 
-  const approximate = await enderecoAproximadoDoPino(admin, row.organization_id, location);
+  const approximate = await approximatePinAddress(admin, row.organization_id, location);
   const complete = approximate ? { ...location, aproximado: approximate } : location;
   const { error: ue } = await admin
     .from("messages")
-    .update({ type: "location", body: corpoDaLocalizacao(complete), metadata: { ...(msg.metadata ?? {}), location: complete } })
+    .update({ type: "location", body: locationBody(complete), metadata: { ...(msg.metadata ?? {}), location: complete } })
     .eq("organization_id", row.organization_id)
     .eq("id", msg.id)
     .neq("type", "location");

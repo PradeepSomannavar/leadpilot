@@ -5,7 +5,7 @@ import { parseFollowupClassification, parseWaitPlan } from "../../lib/agent-engi
 import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
-import { extrairJson } from "../../lib/onboarding/sugerir-funil";
+import { extractJson } from "../../lib/onboarding/sugerir-funil";
 
 describe("suggest-funnel — extractJson (#2124, reader 1 of 6)", () => {
   it("reads the FIRST copy when the model repeats the object in the middle of the prose", () => {
@@ -21,15 +21,15 @@ describe("suggest-funnel — extractJson (#2124, reader 1 of 6)", () => {
       "Espero ter ajudado.",
     ].join("\n");
 
-    expect(extrairJson(text)).toEqual({
+    expect(extractJson(text)).toEqual({
       nome: "Quadro A",
       etapas: [{ nome: "Novo", passo: "cliente entrou" }],
     });
   });
 
   it("output without JSON keeps returning null (today's failure outcome)", () => {
-    expect(extrairJson("Desculpe, não posso ajudar com isso.")).toBeNull();
-    expect(extrairJson("")).toBeNull();
+    expect(extractJson("Desculpe, não posso ajudar com isso.")).toBeNull();
+    expect(extractJson("")).toBeNull();
   });
 });
 

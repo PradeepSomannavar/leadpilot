@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { executarTickDoRelogio } from "@/lib/relogio/executar";
+import { runClockTick } from "@/lib/relogio/executar";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const result = await executarTickDoRelogio();
+    const result = await runClockTick();
     if (result.mexeu) {
       const user = viaSecret ? null : await loadAuthUser();
       void audit({

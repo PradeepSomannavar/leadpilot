@@ -7,7 +7,7 @@ import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
 import { extractJsonObjectFromText } from "../../lib/agent-engine/texto/extrair-json-do-texto";
-import { extrairJson } from "../../lib/onboarding/sugerir-funil";
+import { extractJson } from "../../lib/onboarding/sugerir-funil";
 
 const ANSWER_IN_ARRAY = (object: string) => `[${object}]`;
 
@@ -25,7 +25,7 @@ describe("extractObjetoJsonDoTexto — only returns object", () => {
 
 describe("readers read the entire response inside the array, as the old clipping read", () => {
   it("suggest-funnel", () => {
-    expect(extrairJson(ANSWER_IN_ARRAY('{"nome":"Quadro A","etapas":[]}'))).toEqual({
+    expect(extractJson(ANSWER_IN_ARRAY('{"nome":"Quadro A","etapas":[]}'))).toEqual({
       nome: "Quadro A",
       etapas: [],
     });

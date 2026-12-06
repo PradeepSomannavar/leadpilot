@@ -10,11 +10,11 @@ vi.mock("@/lib/atendimento/origem", () => ({
 
 import { prospectingInputSchema } from "@/lib/prospecting/schema";
 import {
-  DESCARTAR_DESMARCADAS_SQL,
-  FILA_DESMARCAR_SQL,
-  FILA_REMARCAR_SQL,
-  descartarDesmarcadas,
-  selecionarNaFila,
+  DISCARD_DESELECTED_SQL,
+  QUEUE_DESELECT_SQL,
+  QUEUE_RESELECT_SQL,
+  discardDeselected,
+  selectInQueue,
 } from "@/lib/prospecting/store";
 
 const ORG = "0b130000-0000-4000-8000-000000000001";
@@ -83,7 +83,7 @@ const wrote = (queries: { texto: string }[]) =>
 describe("selectNaFila: only with the campaign paused", () => {
   it("campaign that does not exist: 404, without writing", async () => {
     const { pool, consultas: queries } = poolOfLie(null);
-    await expect(selecionarNaFila(pool, ORG, CAMPAIGN, [COMPANY], false)).rejects.toMatchObject({
+    await expect(selectInQueue(pool, ORG, CAMPAIGN, [COMPANY], false)).rejects.toMatchObject({
       status: 404,
     });
     expect(wrote(queries)).toBe(false);
@@ -91,7 +91,7 @@ describe("selectNaFila: only with the campaign paused", () => {
 
   it.each(["running", "draft", "completed"])("campaign %s: 409, without writing", async (status) => {
     const { pool, consultas: queries } = poolOfLie({ status, config: { funnel_entry: "on_send" } });
-    await expect(selecionarNaFila(pool, ORG, CAMPAIGN, [COMPANY], false)).rejects.toMatchObject({
+    await expect(selectInQueue(pool, ORG, CAMPAIGN, [COMPANY], false)).rejects.toMatchObject({
       status: 409,
     });
     expect(wrote(queries)).toBe(false);
@@ -99,7 +99,7 @@ describe("selectNaFila: only with the campaign paused", () => {
 
   it("paused without configuration: 409, without writing", async () => {
     const { pool, consultas: queries } = poolOfLie({ status: "paused", config: null });
-    await expect(selecionarNaFila(pool, ORG, CAMPAIGN, [COMPANY], true)).rejects.toMatchObject({
+    await expect(selectInQueue(pool, ORG, CAMPAIGN, [COMPANY], true)).rejects.toMatchObject({
       status: 409,
     });
     expect(wrote(queries)).toBe(false);
@@ -110,16 +110,16 @@ describe("selectNaFila: only with the campaign paused", () => {
       status: "paused",
       config: { funnel_entry: "on_send" },
     });
-    await selecionarNaFila(pool, ORG, CAMPAIGN, [COMPANY], false);
-    const q = queries.find((c) => c.texto === FILA_DESMARCAR_SQL);
+    await selectInQueue(pool, ORG, CAMPAIGN, [COMPANY], false);
+    const q = queries.find((c) => c.texto === QUEUE_DESELECT_SQL);
     expect(q?.params).toEqual([ORG, CAMPAIGN, [COMPANY], "Not selected by the operator."]);
   });
 
   it("marking takes `true` for those who create the company only upon sending, and `false` for the old mode or without the key", async () => {
     const modo = async (config: Record<string, unknown>) => {
       const { pool, consultas: queries } = poolOfLie({ status: "paused", config });
-      await selecionarNaFila(pool, ORG, CAMPAIGN, [COMPANY], true);
-      return queries.find((c) => c.texto === FILA_REMARCAR_SQL)?.params[4];
+      await selectInQueue(pool, ORG, CAMPAIGN, [COMPANY], true);
+      return queries.find((c) => c.texto === QUEUE_RESELECT_SQL)?.params[4];
     };
     expect(await modo({ funnel_entry: "on_send" })).toBe(true);
     expect(await modo({ funnel_entry: "on_start" })).toBe(false);
@@ -132,7 +132,7 @@ describe("selectNaFila: only with the campaign paused", () => {
 describe("discardUnchecked: draft only or paused", () => {
   it.each(["running", "completed"])("campaign %s: 409, without writing", async (status) => {
     const { pool, consultas: queries } = poolOfLie({ status, config: null });
-    await expect(descartarDesmarcadas(pool, ORG, CAMPAIGN)).rejects.toMatchObject({ status: 409 });
+    await expect(discardDeselected(pool, ORG, CAMPAIGN)).rejects.toMatchObject({ status: 409 });
     expect(wrote(queries)).toBe(false);
   });
 
@@ -140,8 +140,8 @@ describe("discardUnchecked: draft only or paused", () => {
     "campaign %s: deletes with organization, campaign and operator reason",
     async (status) => {
       const { pool, consultas: queries } = poolOfLie({ status, config: null });
-      await descartarDesmarcadas(pool, ORG, CAMPAIGN);
-      expect(queries.find((c) => c.texto === DESCARTAR_DESMARCADAS_SQL)?.params).toEqual([
+      await discardDeselected(pool, ORG, CAMPAIGN);
+      expect(queries.find((c) => c.texto === DISCARD_DESELECTED_SQL)?.params).toEqual([
         ORG,
         CAMPAIGN,
         "Not selected by the operator.",
@@ -152,20 +152,20 @@ describe("discardUnchecked: draft only or paused", () => {
 
 describe("the text of the commands loads the guards in the where itself", () => {
   it("uncheck: only `queued`, from the organization and the campaign", () => {
-    const t = plan(FILA_DESMARCAR_SQL);
+    const t = plan(QUEUE_DESELECT_SQL);
     expect(t).toContain("where organization_id=$1 and campaign_id=$2");
     expect(t).toContain("status='queued'");
   });
 
   it("mark: only those who the operator removed — `skipped`, `selected=false` and the exact reason —, and the old way only returns those who already have a conversation", () => {
-    const t = plan(FILA_REMARCAR_SQL);
+    const t = plan(QUEUE_RESELECT_SQL);
     expect(t).toContain("where organization_id=$1 and campaign_id=$2");
     expect(t).toContain("status='skipped' and selected=false and error=$4");
     expect(t).toContain("($5::boolean or conversation_id is not null)");
   });
 
   it("exclude: nothing that has ever become a CRM record and never the suppression line", () => {
-    const t = plan(DESCARTAR_DESMARCADAS_SQL);
+    const t = plan(DISCARD_DESELECTED_SQL);
     expect(t).toContain("where organization_id=$1 and campaign_id=$2");
     expect(t).toContain("selected=false");
     expect(t).toContain("contact_id is null and lead_id is null and conversation_id is null");

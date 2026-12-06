@@ -1,6 +1,6 @@
 import { LinksRastreaveis } from "./_linksRastreaveis";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { listarLinks, metricasLinks } from "@/lib/plataformas-de-anuncio/rastreio/links";
+import { listLinks, linkMetrics } from "@/lib/plataformas-de-anuncio/rastreio/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.
@@ -25,11 +25,11 @@ import {
 } from "@/lib/leads/origem-do-site";
 import { formatCentsBRL } from "@/lib/money";
 import {
-  faltaParaConectarOGoogleAds,
-  googleAdsEstaConfigurado,
+  missingGoogleAdsConnectionRequirements,
+  isGoogleAdsConfigured,
 } from "@/lib/plataformas-de-anuncio/google/config";
-import { lerEstadoDaConexaoGoogle } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
-import { lerEstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
+import { readGoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import { readCaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { ReprocessarConversao } from "./_reprocessar";
@@ -54,7 +54,7 @@ import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversoes/ativacao-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
-import { identidadeDaMeta } from "@/lib/plataformas-de-anuncio/meta/identidade";
+import { metaIdentity } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { RegrasDeConversaoGoogle, type EtapaAberta } from "./_regrasGoogle";
 import { listGoogleRules } from "@/lib/conversoes/regras-google";
 import { RegrasDeConversaoMeta } from "./_regrasMeta";
@@ -114,8 +114,8 @@ export default async function ConversoesPage({
     readConnectionState(admin, activeOrg.orgId),
     readPendingSends(admin, activeOrg.orgId),
     countSent(admin, activeOrg.orgId),
-    lerEstadoDaConexaoGoogle(admin, activeOrg.orgId),
-    lerEstadoDaCaptura(admin, "meta_ads_landing_pages", activeOrg.orgId),
+    readGoogleConnectionState(admin, activeOrg.orgId),
+    readCaptureState(admin, "meta_ads_landing_pages", activeOrg.orgId),
     // Os números conectados viram SUGESTÃO no formulário de captura. Falhar
     // aqui não pode derrubar a tela inteira: sem sugestão, a pessoa digita.
     listSelectableChannels(admin, activeOrg.orgId).catch(() => null),
@@ -125,7 +125,7 @@ export default async function ConversoesPage({
       .select("slug, settings, meta_lead_birth_enabled_at")
       .eq("id", activeOrg.orgId)
       .maybeSingle(),
-    lerEstadoDaCaptura(admin, "google_ads_landing_pages", activeOrg.orgId),
+    readCaptureState(admin, "google_ads_landing_pages", activeOrg.orgId),
     admin
       .from("crm_stages")
       .select("id, name, pipeline_id, crm_pipelines(name)")
@@ -155,7 +155,7 @@ export default async function ConversoesPage({
   const slug = linhaDaOrganizacao?.slug ?? null;
   // Página / WABA gravadas pela tela (#2098) — a MESMA leitura que a credencial
   // faz no caminho do envio, para a tela e o envio nunca divergirem.
-  const identidadeMeta = identidadeDaMeta(linhaDaOrganizacao?.settings);
+  const identidadeMeta = metaIdentity(linhaDaOrganizacao?.settings);
   // As regras de etapa da Meta têm dois destinos: a conexão direta OU a ponte
   // do canal da conversa (a mesma chave da venda).
   const vendaPeloCanal = channelSalesEnabled(linhaDaOrganizacao?.settings);
@@ -197,7 +197,7 @@ export default async function ConversoesPage({
   const diagnostico =
     aba === "diagnostico"
       ? await readGoogleDiagnostics(admin, activeOrg.orgId, {
-          instalacaoConfigurada: googleAdsEstaConfigurado(estadoGoogle.api),
+          instalacaoConfigurada: isGoogleAdsConfigured(estadoGoogle.api),
           habilitada: estadoGoogle.habilitada,
           temRefreshToken: estadoGoogle.temRefreshToken,
           customerId: estadoGoogle.customerId,
@@ -207,9 +207,9 @@ export default async function ConversoesPage({
       : null;
 
   const links =
-    aba === "links" ? await listarLinks(admin, activeOrg.orgId).catch(() => null) : null;
+    aba === "links" ? await listLinks(admin, activeOrg.orgId).catch(() => null) : null;
   const metricas =
-    aba === "links" ? await metricasLinks(admin, activeOrg.orgId).catch(() => null) : null;
+    aba === "links" ? await linkMetrics(admin, activeOrg.orgId).catch(() => null) : null;
 
   // Lista ilegível não é "nenhum canal": a chave continua à mostra, e só some
   // quando a leitura deu certo e nenhum canal tem a ponte da venda.
@@ -379,18 +379,18 @@ export default async function ConversoesPage({
           <FormularioDeConversoesGoogle
             estado={estadoGoogle}
             idioma={idioma}
-            configurado={googleAdsEstaConfigurado(estadoGoogle.api)}
-            dataManagerConfigurado={googleAdsEstaConfigurado("data_manager")}
-            falta={faltaParaConectarOGoogleAds(estadoGoogle.api)}
-            podeCriarAcao={googleAdsEstaConfigurado("google_ads")}
+            configurado={isGoogleAdsConfigured(estadoGoogle.api)}
+            dataManagerConfigurado={isGoogleAdsConfigured("data_manager")}
+            falta={missingGoogleAdsConnectionRequirements(estadoGoogle.api)}
+            podeCriarAcao={isGoogleAdsConfigured("google_ads")}
           />
-          {googleAdsEstaConfigurado(estadoGoogle.api) && !etapas.error && regrasGoogle && (
+          {isGoogleAdsConfigured(estadoGoogle.api) && !etapas.error && regrasGoogle && (
             <RegrasDeConversaoGoogle
               etapas={etapasAbertas}
               regras={regrasGoogle}
               idioma={idioma}
               podeCriarAcao={
-                googleAdsEstaConfigurado("google_ads") &&
+                isGoogleAdsConfigured("google_ads") &&
                 estadoGoogle.temRefreshToken &&
                 Boolean(estadoGoogle.customerId)
               }

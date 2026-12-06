@@ -2,7 +2,7 @@
 import { catalogEntry } from "@/lib/mcp/tools/catalog";
 
 
-export function recusaDeCapacidadeParaOModelo(toolName: string): string {
+export function capabilityRejectionForModel(toolName: string): string {
   const entry = catalogEntry(toolName);
   const what = entry?.rotulo ? `«${entry.rotulo.toLowerCase()}»` : "that change";
 

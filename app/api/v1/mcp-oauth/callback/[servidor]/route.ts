@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { paginaDoDesfecho, processarRetorno } from "@/lib/mcp/servidor-externo/do-agente/retorno";
+import { outcomePage, processCallback } from "@/lib/mcp/servidor-externo/do-agente/retorno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withRequestId } from "@/lib/api/wrappers";
 
@@ -34,14 +34,14 @@ export async function GET(req: NextRequest, context: { params: Promise<{ servido
   if (!(await isModuleEnabled(admin, "mcp_por_agente"))) return withRequestId(new NextResponse(null, { status: 404 }), req);
   const p = req.nextUrl.searchParams;
   const { servidor: server } = await context.params;
-  const outcome = await processarRetorno(admin, {
+  const outcome = await processCallback(admin, {
     servidor: server,
     iss: p.get("iss"),
     state: p.get("state"),
     code: p.get("code"),
     error: p.get("error"),
   });
-  return withRequestId(new NextResponse(paginaDoDesfecho(outcome), {
+  return withRequestId(new NextResponse(outcomePage(outcome), {
     status: STATUS[outcome],
     headers: {
       "Content-Type": "text/html; charset=utf-8",

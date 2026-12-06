@@ -6,16 +6,16 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { finishOnboarding } from "@/app/actions/onboarding/finishOnboarding";
-import type { ItemDoResumo } from "@/lib/onboarding/passos";
-import type { PecaDoSistema } from "@/lib/onboarding/o-que-mais-existe";
+import type { SummaryItem } from "@/lib/onboarding/passos";
+import type { SystemFeature } from "@/lib/onboarding/o-que-mais-existe";
 
 export function DoneClient({
   itens,
   pecas,
   noAr,
 }: {
-  itens: ItemDoResumo[];
-  pecas: PecaDoSistema[];
+  itens: SummaryItem[];
+  pecas: SystemFeature[];
   /**
    * Existe ao menos um agente PUBLICADO nesta organização (não-arquivado, com
    * `published_version_id`)? É a página que lê o banco e passa — este componente …

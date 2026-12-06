@@ -3,25 +3,25 @@ import { partsInTimeZone } from "@/lib/agenda/fuso";
 
 
 
-export type Granularidade = "dia" | "semana" | "mes";
+export type Granularity = "dia" | "semana" | "mes";
 
 
-export const GRANULARIDADES: readonly Granularidade[] = ["dia", "semana", "mes"] as const;
+export const GRANULARITIES: readonly Granularity[] = ["dia", "semana", "mes"] as const;
 
 
-export interface FechamentoDeGanho {
+export interface WinClose {
 
   closed_at: string | null;
 }
 
 
-export interface Janela {
+export interface Window {
   from: string;
   to: string;
 }
 
 
-export interface BaldeDeGanhos {
+export interface WinBucket {
 
   balde: string;
 
@@ -29,7 +29,7 @@ export interface BaldeDeGanhos {
 }
 
 
-export function granularidadeValida(value: unknown): value is Granularidade {
+export function validGranularity(value: unknown): value is Granularity {
   return value === "dia" || value === "semana" || value === "mes";
 }
 
@@ -40,7 +40,7 @@ function dayOfCalendar(instant: Date, timezone: string): Date {
 }
 
 
-function truncate(d: Date, granularity: Granularidade): Date {
+function truncate(d: Date, granularity: Granularity): Date {
   const year = d.getUTCFullYear();
   const month = d.getUTCMonth();
   const day = d.getUTCDate();
@@ -52,7 +52,7 @@ function truncate(d: Date, granularity: Granularidade): Date {
 }
 
 
-function advance(start: Date, granularity: Granularidade): Date {
+function advance(start: Date, granularity: Granularity): Date {
   const year = start.getUTCFullYear();
   const month = start.getUTCMonth();
   const day = start.getUTCDate();
@@ -62,19 +62,19 @@ function advance(start: Date, granularity: Granularidade): Date {
 }
 
 
-function keyOfBucket(start: Date, granularity: Granularidade): string {
+function keyOfBucket(start: Date, granularity: Granularity): string {
   const iso = start.toISOString().slice(0, 10);
   return granularity === "mes" ? iso.slice(0, 7) : iso;
 }
 
 
-export function agregarGanhos(
-  won: readonly FechamentoDeGanho[] | null | undefined,
-  window: Janela,
+export function aggregateWins(
+  won: readonly WinClose[] | null | undefined,
+  window: Window,
   granularity: string,
   timezone: string,
-): BaldeDeGanhos[] {
-  if (!granularidadeValida(granularity)) {
+): WinBucket[] {
+  if (!validGranularity(granularity)) {
     throw new Error(`Invalid granularity: ${String(granularity)}`);
   }
 
@@ -85,7 +85,7 @@ export function agregarGanhos(
 
 
 
-  const buckets: BaldeDeGanhos[] = [];
+  const buckets: WinBucket[] = [];
   const indexByKey = new Map<string, number>();
 
   let cursor = truncate(dayOfCalendar(start, timezone), granularity);
@@ -115,6 +115,6 @@ export function agregarGanhos(
 }
 
 
-export function totalDeGanhos(buckets: readonly BaldeDeGanhos[]): number {
+export function totalWins(buckets: readonly WinBucket[]): number {
   return buckets.reduce((acc, b) => acc + b.ganhos, 0);
 }

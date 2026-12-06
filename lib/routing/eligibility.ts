@@ -38,7 +38,7 @@ export function isWithinSchedule(
   return windows.some((w) => w.dow === dow && hhmm >= w.start && hhmm < w.end);
 }
 
-export function estaDePlantao(
+export function isOnDuty(
   input: { isAvailable: boolean; schedule?: Pick<AvailabilitySchedule, "timezone" | "windows"> | null },
   now: Date,
 ): boolean {

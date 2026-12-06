@@ -17,12 +17,12 @@ vi.mock("@/lib/channels", () => ({
 }));
 
 import {
-  consultaPelaConexao,
-  MOTIVO_SEM_WHATSAPP,
-  motivoSemWhatsapp,
-  PAUSA_ENTRE_CONSULTAS_MS,
-  verificarWhatsappPendentes,
-  type ConsultaWhatsapp,
+  lookupThroughConnection,
+  NO_WHATSAPP_REASON,
+  noWhatsappReason,
+  LOOKUP_PAUSE_MS,
+  verifyPendingWhatsapp,
+  type WhatsappLookup,
 } from "./whatsapp";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
@@ -41,8 +41,8 @@ function database(pendingItems: Array<{ id: string; phone: string }>) {
 }
 
 const withoutPause = vi.fn(async (_ms: number) => {});
-const run = (db: unknown, queryLocal: ConsultaWhatsapp, limit = 15, deadline = Date.now() + 60_000) =>
-  verificarWhatsappPendentes(db as never, ORG, "req-1", deadline, CAMP, limit, queryLocal, withoutPause);
+const run = (db: unknown, queryLocal: WhatsappLookup, limit = 15, deadline = Date.now() + 60_000) =>
+  verifyPendingWhatsapp(db as never, ORG, "req-1", deadline, CAMP, limit, queryLocal, withoutPause);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -69,7 +69,7 @@ describe("Check pending WhatsApp numbers", () => {
     ]);
     expect(g[0]!.sql).toContain("selected = case when $4 then selected else false end");
     expect(g[0]!.sql).toContain("status = case when not $4 and status = 'queued' then 'skipped'");
-    expect(g[1]!.params[4]).toBe(MOTIVO_SEM_WHATSAPP);
+    expect(g[1]!.params[4]).toBe(NO_WHATSAPP_REASON);
     expect(g[0]!.sql).toContain("data->'whatsapp' is null");
     expect(g[0]!.sql).toContain("status in ('new','queued')");
   });
@@ -80,7 +80,7 @@ describe("Check pending WhatsApp numbers", () => {
       { id: "b", phone: "+5511987650002" },
       { id: "c", phone: "+5511987650003" },
     ]);
-    const queryLocal2 = vi.fn<ConsultaWhatsapp>().mockResolvedValueOnce(true).mockResolvedValueOnce(null);
+    const queryLocal2 = vi.fn<WhatsappLookup>().mockResolvedValueOnce(true).mockResolvedValueOnce(null);
     const r = await run(db, queryLocal2);
     expect(r).toEqual({ verificados: 1, semWhatsapp: 0, interrompida: true });
     expect(queryLocal2).toHaveBeenCalledTimes(2);
@@ -90,17 +90,17 @@ describe("Check pending WhatsApp numbers", () => {
   it("Respects round limits and spaces queries instead of bursting through customer numbers", async () => {
     const list = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, phone: `+55119876500${String(i).padStart(2, "0")}` }));
     const { db, sqls } = database(list);
-    const queryLocal3 = vi.fn<ConsultaWhatsapp>().mockResolvedValue(true);
+    const queryLocal3 = vi.fn<WhatsappLookup>().mockResolvedValue(true);
     await run(db, queryLocal3, 5);
     expect(sqls[0]!.params[2]).toBe(5);
     expect(queryLocal3).toHaveBeenCalledTimes(5);
     expect(withoutPause).toHaveBeenCalledTimes(4);
-    expect(withoutPause.mock.calls.every(([ms]) => ms === PAUSA_ENTRE_CONSULTAS_MS)).toBe(true);
+    expect(withoutPause.mock.calls.every(([ms]) => ms === LOOKUP_PAUSE_MS)).toBe(true);
   });
 
   it("Expired deadline performs no queries; zero limit avoids database reads", async () => {
     const { db } = database([{ id: "a", phone: "+5511987650001" }]);
-    const queryLocal4 = vi.fn<ConsultaWhatsapp>().mockResolvedValue(true);
+    const queryLocal4 = vi.fn<WhatsappLookup>().mockResolvedValue(true);
     expect(await run(db, queryLocal4, 15, Date.now() - 1)).toMatchObject({ verificados: 0 });
     expect(queryLocal4).not.toHaveBeenCalled();
     expect(await run(db, queryLocal4, 0)).toMatchObject({ verificados: 0 });
@@ -132,18 +132,18 @@ describe("Query through the connection", () => {
   it("No capable channel or connected capable session means no query or change", async () => {
     mocks.provedores = [];
     const db = dbWith([channel]);
-    expect(await consultaPelaConexao(db as never, ORG, null)).toBeNull();
+    expect(await lookupThroughConnection(db as never, ORG, null)).toBeNull();
     expect(db.query).not.toHaveBeenCalled();
     mocks.provedores = ["canal-pareado"];
-    expect(await consultaPelaConexao(dbWith([]) as never, ORG, null)).toBeNull();
+    expect(await lookupThroughConnection(dbWith([]) as never, ORG, null)).toBeNull();
     mocks.temMetodo = false;
-    expect(await consultaPelaConexao(dbWith([channel]) as never, ORG, null)).toBeNull();
+    expect(await lookupThroughConnection(dbWith([channel]) as never, ORG, null)).toBeNull();
   });
 
   it("Prefers the campaign connection, filters capable channels and queries its session", async () => {
     mocks.numeroTemConta.mockResolvedValue(true);
     const db = dbWith([channel]);
-    const queryLocal5 = await consultaPelaConexao(db as never, ORG, "c1");
+    const queryLocal5 = await lookupThroughConnection(db as never, ORG, "c1");
     const [sql, params] = db.query.mock.calls[0]!;
     expect(sql).toContain("provider = any($2::text[])");
     expect(sql).toContain("status='WORKING'");
@@ -158,13 +158,13 @@ describe("Query through the connection", () => {
 
   it("An incapable selected campaign connection does not query through another number", async () => {
     const otherByQr = { id: "qr-1", provider: "canal-pareado", ref: "sessao-qr" };
-    expect(await consultaPelaConexao(dbWith([otherByQr]) as never, ORG, "oficial-1")).toBeNull();
+    expect(await lookupThroughConnection(dbWith([otherByQr]) as never, ORG, "oficial-1")).toBeNull();
     expect(mocks.numeroTemConta).not.toHaveBeenCalled();
-    expect(await consultaPelaConexao(dbWith([otherByQr]) as never, ORG, null)).not.toBeNull();
+    expect(await lookupThroughConnection(dbWith([otherByQr]) as never, ORG, null)).not.toBeNull();
   });
 
   it("Preserves channel no/unknown responses; channel exceptions also mean unknown", async () => {
-    const queryLocal6 = (await consultaPelaConexao(dbWith([channel]) as never, ORG, null))!;
+    const queryLocal6 = (await lookupThroughConnection(dbWith([channel]) as never, ORG, null))!;
     mocks.numeroTemConta.mockResolvedValueOnce(false).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("http_502"));
     expect(await queryLocal6("+5511987650001")).toBe(false);
     expect(await queryLocal6("+5511987650001")).toBeNull();
@@ -174,10 +174,10 @@ describe("Query through the connection", () => {
 
 describe("Reason for no WhatsApp", () => {
   it("Only a WhatsApp no becomes a reason; no verdict changes nothing", () => {
-    expect(motivoSemWhatsapp({ whatsapp: { existe: false, verificado_em: "x" } })).toBe(MOTIVO_SEM_WHATSAPP);
-    expect(motivoSemWhatsapp({ whatsapp: { existe: true, verificado_em: "x" } })).toBeNull();
-    expect(motivoSemWhatsapp({ whatsapp: null })).toBeNull();
-    expect(motivoSemWhatsapp({})).toBeNull();
-    expect(motivoSemWhatsapp(null)).toBeNull();
+    expect(noWhatsappReason({ whatsapp: { existe: false, verificado_em: "x" } })).toBe(NO_WHATSAPP_REASON);
+    expect(noWhatsappReason({ whatsapp: { existe: true, verificado_em: "x" } })).toBeNull();
+    expect(noWhatsappReason({ whatsapp: null })).toBeNull();
+    expect(noWhatsappReason({})).toBeNull();
+    expect(noWhatsappReason(null)).toBeNull();
   });
 });

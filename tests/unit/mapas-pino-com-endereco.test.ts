@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { completeLocation } from "@/lib/channels/zernio/localizacao";
 import type { ZernioInboundMessage } from "@/lib/channels/zernio/webhook";
 import {
-  geocodificarReverso,
-  idiomaDaConsulta,
-  lerRespostaDoGoogle,
-  textoDoEnderecoAproximado,
+  reverseGeocode,
+  queryLanguage,
+  readGoogleResponse,
+  approximateAddressText,
 } from "@/lib/mapas/geocodificacao";
-import { corpoDaLocalizacao, lerLocalizacao } from "@/lib/messaging/localizacao";
+import { locationBody, readLocation } from "@/lib/messaging/localizacao";
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
@@ -61,20 +61,20 @@ const ARE_PAULO = {
 
 describe("Google's response becomes an approximate address", () => {
   it("street, city and state — without neighborhood or number", () => {
-    const r = lerRespostaDoGoogle(CURITIBA);
+    const r = readGoogleResponse(CURITIBA);
     expect(r).toEqual({ ok: true, endereco: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" } });
-    expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Rua XV de Novembro, Curitiba, Paraná");
+    expect(r.ok && approximateAddressText(r.endereco)).toBe("Rua XV de Novembro, Curitiba, Paraná");
   });
 
   it("the state equal to the city is not repeated, and without a municipality the locality is worth", () => {
-    const r = lerRespostaDoGoogle(ARE_PAULO);
-    expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Praça da Sé, São Paulo");
+    const r = readGoogleResponse(ARE_PAULO);
+    expect(r.ok && approximateAddressText(r.endereco)).toBe("Praça da Sé, São Paulo");
   });
 
   it("⭐ rural area: the city is the MUNICIPALITY, not the town that Google calls a location", () => {
 
 
-    const r = lerRespostaDoGoogle({
+    const r = readGoogleResponse({
       status: "OK",
       results: [
         {
@@ -88,13 +88,13 @@ describe("Google's response becomes an approximate address", () => {
         },
       ],
     });
-    expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Estrada Municipal, Município Exemplo, Minas Gerais");
+    expect(r.ok && approximateAddressText(r.endereco)).toBe("Estrada Municipal, Município Exemplo, Minas Gerais");
   });
 
   it("\"Unnamed Road\" is not a street, and \"Canelones Department\" is Canelones", () => {
 
 
-    const r = lerRespostaDoGoogle({
+    const r = readGoogleResponse({
       status: "OK",
       results: [
         {
@@ -112,37 +112,37 @@ describe("Google's response becomes an approximate address", () => {
   it("⭐ API not enabled and key refused are DIFFERENT reasons — they require different actions", () => {
 
     expect(
-      lerRespostaDoGoogle({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }),
+      readGoogleResponse({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }),
     ).toMatchObject({ ok: false, motivo: "api_desativada" });
     expect(
-      lerRespostaDoGoogle({ status: "REQUEST_DENIED", error_message: "The provided API key is invalid." }),
+      readGoogleResponse({ status: "REQUEST_DENIED", error_message: "The provided API key is invalid." }),
     ).toMatchObject({ ok: false, motivo: "chave_recusada" });
-    expect(lerRespostaDoGoogle({ status: "ZERO_RESULTS", results: [] })).toMatchObject({ ok: false, motivo: "sem_resultado" });
-    expect(lerRespostaDoGoogle({ status: "OVER_QUERY_LIMIT" })).toMatchObject({ ok: false, motivo: "cota" });
-    expect(lerRespostaDoGoogle("lixo")).toMatchObject({ ok: false, motivo: "desconhecido" });
+    expect(readGoogleResponse({ status: "ZERO_RESULTS", results: [] })).toMatchObject({ ok: false, motivo: "sem_resultado" });
+    expect(readGoogleResponse({ status: "OVER_QUERY_LIMIT" })).toMatchObject({ ok: false, motivo: "cota" });
+    expect(readGoogleResponse("lixo")).toMatchObject({ ok: false, motivo: "desconhecido" });
   });
 
   it("OK without any useful component does not invent address", () => {
-    expect(lerRespostaDoGoogle({ status: "OK", results: [{ address_components: [comp("Brasil", "country")] }] })).toEqual({
+    expect(readGoogleResponse({ status: "OK", results: [{ address_components: [comp("Brasil", "country")] }] })).toEqual({
       ok: false,
       motivo: "sem_resultado",
     });
   });
 
   it("the language of the names follows that of the organization, through the language registry", () => {
-    expect(idiomaDaConsulta("en")).toBe("en");
-    expect(idiomaDaConsulta("es-MX")).toBe("en");
-    expect(idiomaDaConsulta("pt-BR")).toBe("en");
-    expect(idiomaDaConsulta(null)).toBe("en");
+    expect(queryLanguage("en")).toBe("en");
+    expect(queryLanguage("es-MX")).toBe("en");
+    expect(queryLanguage("pt-BR")).toBe("en");
+    expect(queryLanguage(null)).toBe("en");
 
-    expect(idiomaDaConsulta("xx-YY")).toBe("en");
+    expect(queryLanguage("xx-YY")).toBe("en");
   });
 });
 
 describe("the call to Google", () => {
   it("sends coordinates, language and key; does not launch on the network or in response without JSON", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify(CURITIBA), { status: 200 }));
-    const r = await geocodificarReverso("CHAVE", { latitude: -25.4284, longitude: -49.2733 }, { idioma: "es", fetchImpl: f as never });
+    const r = await reverseGeocode("CHAVE", { latitude: -25.4284, longitude: -49.2733 }, { idioma: "es", fetchImpl: f as never });
     expect(r.ok).toBe(true);
     const url = new URL(String((f.mock.calls[0] as unknown[])[0]));
     expect(url.host).toBe("maps.googleapis.com");
@@ -153,12 +153,12 @@ describe("the call to Google", () => {
     const out = vi.fn(async () => {
       throw new DOMException("tempo", "TimeoutError");
     });
-    expect(await geocodificarReverso("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: out as never })).toMatchObject({
+    expect(await reverseGeocode("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: out as never })).toMatchObject({
       ok: false,
       motivo: "rede",
     });
     const html = vi.fn(async () => new Response("<html>", { status: 502 }));
-    expect(await geocodificarReverso("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: html as never })).toMatchObject({
+    expect(await reverseGeocode("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: html as never })).toMatchObject({
       ok: false,
       motivo: "rede",
     });
@@ -168,17 +168,17 @@ describe("the call to Google", () => {
 describe("the body of the pin — what the agent reads", () => {
   it("⭐ with approximate address: marked (approx.), before the link", () => {
     const loc = { latitude: -25.4284, longitude: -49.2733, aproximado: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" } };
-    expect(corpoDaLocalizacao(loc)).toBe("📍 Rua XV de Novembro, Curitiba, Paraná (aprox.) — https://maps.google.com/?q=-25.4284,-49.2733");
+    expect(locationBody(loc)).toBe("📍 Rua XV de Novembro, Curitiba, Paraná (aprox.) — https://maps.google.com/?q=-25.4284,-49.2733");
   });
 
   it("control: no approximate address, the body is the same as before", () => {
-    expect(corpoDaLocalizacao({ latitude: -23.55, longitude: -46.63 })).toBe("📍 https://maps.google.com/?q=-23.55,-46.63");
+    expect(locationBody({ latitude: -23.55, longitude: -46.63 })).toBe("📍 https://maps.google.com/?q=-23.55,-46.63");
   });
 
   it("the address recorded in the metadata comes back when read (the screen shows it), and garbage in it is ignored", () => {
-    const read = lerLocalizacao({ latitude: -23.55, longitude: -46.63, aproximado: { cidade: "Osasco", bairro: 7, x: "y" } });
+    const read = readLocation({ latitude: -23.55, longitude: -46.63, aproximado: { cidade: "Osasco", bairro: 7, x: "y" } });
     expect(read?.aproximado).toEqual({ cidade: "Osasco" });
-    expect(lerLocalizacao({ latitude: -23.55, longitude: -46.63, aproximado: {} })?.aproximado).toBeUndefined();
+    expect(readLocation({ latitude: -23.55, longitude: -46.63, aproximado: {} })?.aproximado).toBeUndefined();
   });
 });
 
@@ -236,7 +236,7 @@ describe("the pin that arrives through the channel", () => {
     const f = networkFalse(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
     const msg = await completeLocation(adminFalse({ temChave: true }) as never, ORG, PIN);
     expect(msg.location?.aproximado).toEqual({ rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" });
-    expect(corpoDaLocalizacao(msg.location!)).toContain("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
+    expect(locationBody(msg.location!)).toContain("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
     const google = f.mock.calls.find(([u]) => String(u).includes("maps.googleapis.com"));
     expect(new URL(String(google![0])).searchParams.get("language")).toBe("en");
     expect(calledProvider(f), "as coordenadas já vieram no webhook").toBe(false);

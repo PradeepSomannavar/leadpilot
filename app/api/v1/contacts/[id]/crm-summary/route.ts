@@ -2,7 +2,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readMessageAd, readContactAd, sameAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
-import { lerPersonalizacao } from "@/lib/prospecting/personalizar";
+import { readPersonalization } from "@/lib/prospecting/personalizar";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -76,7 +76,7 @@ export async function GET(
           .eq("id", contactScope.organization_id)
           .maybeSingle();
         if (!organization.error) {
-          personalization = lerPersonalizacao(
+          personalization = readPersonalization(
             (organization.data as { settings?: unknown } | null)?.settings,
           );
         }

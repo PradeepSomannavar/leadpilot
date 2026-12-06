@@ -1,4 +1,4 @@
-export interface SecaoDoModelo {
+export interface TemplateSection {
   id: string;
   title: string;
   titleEs: string | null;
@@ -8,9 +8,9 @@ export interface SecaoDoModelo {
   conditional: boolean;
 }
 
-export interface ModeloBase {
+export interface BaseTemplate {
   slug: string;
   version: number;
-  sections: SecaoDoModelo[];
+  sections: TemplateSection[];
   sectionOrder: string[];
 }

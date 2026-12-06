@@ -14,7 +14,7 @@ const PAIRS: Array<{
     tabela: "ad_platform_connections",
     coluna: "google_api",
     arquivo: "lib/plataformas-de-anuncio/types.ts",
-    simbolo: "ApiDeConversaoGoogle",
+    simbolo: "GoogleConversionApi",
   },
   {
     tabela: "extension_operations",
@@ -272,7 +272,7 @@ const PAIRS: Array<{
     tabela: "organizations",
     coluna: "suspended_kind",
     arquivo: "lib/organizacao/operante.ts",
-    simbolo: "TIPOS_DE_SUSPENSAO",
+    simbolo: "SUSPENSION_TYPES",
   },
   {
     tabela: "cobranca_planos",
@@ -301,7 +301,7 @@ const PAIRS: Array<{
     tabela: "pagamento_recebimentos",
     coluna: "status",
     arquivo: "lib/pagamentos/vocabulario.ts",
-    simbolo: "SITUACOES_DO_RECEBIMENTO",
+    simbolo: "RECEIPT_STATUSES",
   },
   {
     tabela: "cobranca_assinaturas",

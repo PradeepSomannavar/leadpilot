@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resolverHierarquiaDoContato } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
+import { resolveContactHierarchy } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
 
 const { leitura: reading, credencial: credential } = vi.hoisted(() => ({
   leitura: vi.fn(),
@@ -9,10 +9,10 @@ const { leitura: reading, credencial: credential } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio", () => ({
-  lerHierarquiaDoAnuncio: reading,
+  readAdHierarchy: reading,
 }));
 vi.mock("@/lib/plataformas-de-anuncio/credenciais-de-leitura", () => ({
-  lerCredencialDeLeitura: credential,
+  readReadCredential: credential,
 }));
 
 const ORG = "org-1";
@@ -66,7 +66,7 @@ describe("when quota is NOT spent", () => {
     withToken();
     const { admin } = adminFalse({ ...ROW, fetched_at: AGO_ONE_DAY });
 
-    const r = await resolverHierarquiaDoContato(admin, ORG, AD);
+    const r = await resolveContactHierarchy(admin, ORG, AD);
 
     expect(reading).not.toHaveBeenCalled();
     expect(r).toEqual({
@@ -83,7 +83,7 @@ describe("when quota is NOT spent", () => {
     credential.mockResolvedValue({ ok: false, motivo: "sem_conexao" });
     const { admin } = adminFalse(null);
 
-    expect(await resolverHierarquiaDoContato(admin, ORG, AD)).toBeNull();
+    expect(await resolveContactHierarchy(admin, ORG, AD)).toBeNull();
     expect(reading).not.toHaveBeenCalled();
   });
 });
@@ -104,7 +104,7 @@ describe("when the line won", () => {
     });
     const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
-    const r = await resolverHierarquiaDoContato(admin, ORG, AD);
+    const r = await resolveContactHierarchy(admin, ORG, AD);
 
     expect(r?.campaignName).toBe("Leads Outubro");
     expect(upserts).toHaveLength(1);
@@ -127,7 +127,7 @@ describe("when the line won", () => {
     });
     const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
-    const r = await resolverHierarquiaDoContato(admin, ORG, AD);
+    const r = await resolveContactHierarchy(admin, ORG, AD);
 
     expect(r?.campaignName).toBe("Leads Setembro");
     expect(upserts).toHaveLength(0);
@@ -138,7 +138,7 @@ describe("when the line won", () => {
     reading.mockResolvedValue({ ok: false, falha: "token_invalido", detalhe: "x" });
     const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
-    expect((await resolverHierarquiaDoContato(admin, ORG, AD))?.adName).toBe("Criativo 07");
+    expect((await resolveContactHierarchy(admin, ORG, AD))?.adName).toBe("Criativo 07");
     expect(upserts).toHaveLength(0);
   });
 });
@@ -159,7 +159,7 @@ describe("when there is nothing saved", () => {
     });
     const { admin, upserts, filtros: filters } = adminFalse(null);
 
-    const r = await resolverHierarquiaDoContato(admin, ORG, AD);
+    const r = await resolveContactHierarchy(admin, ORG, AD);
 
     expect(r?.campaignName).toBe("Leads Setembro");
     expect(upserts).toHaveLength(1);
@@ -171,6 +171,6 @@ describe("when there is nothing saved", () => {
     reading.mockResolvedValue({ ok: false, falha: "transitorio", detalhe: "ECONNRESET" });
     const { admin } = adminFalse(null);
 
-    expect(await resolverHierarquiaDoContato(admin, ORG, AD)).toBeNull();
+    expect(await resolveContactHierarchy(admin, ORG, AD)).toBeNull();
   });
 });

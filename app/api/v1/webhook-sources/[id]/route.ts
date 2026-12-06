@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail, noContent } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 import { updateWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -167,7 +167,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch: Record<string, unknown> = {
     ...restPatch,
     updated_at: new Date().toISOString(),
-    ...autoriaDaMudanca({ type: "user", id: user.id, role: activeOrg.role }),
+    ...changeAuthorship({ type: "user", id: user.id, role: activeOrg.role }),
   };
   if (patchedSecret !== undefined) {
     if (patchedSecret === null) {

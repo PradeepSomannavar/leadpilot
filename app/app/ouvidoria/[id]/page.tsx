@@ -10,9 +10,9 @@ import { Card } from "@/components/ui/card";
 import { localeDeData } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
-import { proximosStatus } from "@/lib/ouvidoria/transicao";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import { nextStatuses } from "@/lib/ouvidoria/transicao";
 
 import { MudarStatus } from "./_status";
 
@@ -20,7 +20,7 @@ import { MudarStatus } from "./_status";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 
-const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
+const CANAL_ROTULO: Record<OmbudsmanChannel, string> = {
   whatsapp: "WhatsApp",
   web: "Website",
   email: "Email",
@@ -33,7 +33,7 @@ const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
  * O rótulo de cada status. A chave é o valor de wire; o VALOR é o texto que
  * passa por `t()` — traduzir `em_analise` daria "em_analise" em qualquer idioma.
  */
-const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
+const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
   concluida: "Completed",
@@ -50,7 +50,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const acesso = await acessoDaOuvidoria();
+  const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
     // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
@@ -78,7 +78,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
   }
 
   const m = resultado.manifestacao;
-  const opcoes = proximosStatus(m.status);
+  const opcoes = nextStatuses(m.status);
 
   return (
     <main className="flex h-full flex-col gap-6 md:p-6">

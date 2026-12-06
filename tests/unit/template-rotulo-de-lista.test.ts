@@ -8,8 +8,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { renderTemplate } from "@/lib/automation/template";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
-import { preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
+import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import { ORG_ID, PIPE, USER_ID, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
@@ -161,7 +161,7 @@ describe("what CANNOT change", () => {
 describe("quick answer: the SAME renderer, with hydrated settings", () => {
   const PERSON: Actor = { type: "user", id: USER_ID, role: "agent" };
 
-  function deps(db: ReturnType<typeof makeDb>): DepsDaOperacao {
+  function deps(db: ReturnType<typeof makeDb>): OperationsDeps {
     return {
       supabase: db.client as unknown as SupabaseClient,
       organizationId: ORG_ID,
@@ -209,7 +209,7 @@ describe("quick answer: the SAME renderer, with hydrated settings", () => {
 
   it("⭐ the quick answer comes with the label, not the code", async () => {
     const db = withTemplateAndList("Sua viagem para {{destino}} está chegando");
-    const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1", leadId: "l1" });
+    const r = await fillMessageTemplate(deps(db), { templateId: "t1", leadId: "l1" });
     expect(r.texto).toBe("Sua viagem para Paris (França) está chegando");
     expect(r.lacunas).toEqual([]);
   });
@@ -217,7 +217,7 @@ describe("quick answer: the SAME renderer, with hydrated settings", () => {
   it("the variable reservation continues to be valid in the quick response when the field is empty", async () => {
     const db = withTemplateAndList('Destino: {{destino|"a definir"}}');
     (db.tabelas.crm_leads[0] as Record<string, unknown>).custom_fields = { destino: "" };
-    const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1", leadId: "l1" });
+    const r = await fillMessageTemplate(deps(db), { templateId: "t1", leadId: "l1" });
     expect(r.texto).toBe("Destino: a definir");
     expect(r.lacunas).toEqual([]);
   });

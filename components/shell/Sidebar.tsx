@@ -15,8 +15,8 @@ import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
-import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
-import { classeDoGrupo, classeDoItem } from "@/lib/navigation/classes-estaveis";
+import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
+import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
 import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
 
 const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
@@ -44,8 +44,8 @@ export function SidebarContent({
     activeOrg?.modulos_ligados ?? [],
     activeOrg?.capacidades_ligadas ?? [],
   );
-  const groups = all.filter((g) => g.group.id !== GRUPO_NO_RODAPE);
-  const groupOfFooter = all.find((g) => g.group.id === GRUPO_NO_RODAPE);
+  const groups = all.filter((g) => g.group.id !== FOOTER_GROUP);
+  const groupOfFooter = all.find((g) => g.group.id === FOOTER_GROUP);
   const footer = groupOfFooter?.group.hub;
   const help = groupOfFooter?.items.find((d) => d.href === "/app/ajuda");
 
@@ -177,7 +177,7 @@ export function SidebarContent({
           const titleId = `nav-grupo-${group.id}`;
           const open = collapsed || !groupsClosed.has(group.id);
           return (
-            <div key={group.id} className={cn("space-y-1 nav-grupo", classeDoGrupo(group.id))}>
+            <div key={group.id} className={cn("space-y-1 nav-grupo", groupClass(group.id))}>
               {collapsed ? (
                 <div aria-hidden className="mx-2 border-t first:hidden" />
               ) : (
@@ -219,7 +219,7 @@ export function SidebarContent({
                           aria-current={isActive ? "page" : undefined}
                           onClick={onNavigate}
                           className={cn(
-                            classeDoItem(item.href),
+                            itemClass(item.href),
                             "relative flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
                             isActive
                               ? "bg-accent text-accent-foreground"
@@ -270,7 +270,7 @@ export function SidebarContent({
           );
         })}
       </nav>
-      <div className={cn("border-t px-2 py-1 nav-grupo", classeDoGrupo(GRUPO_NO_RODAPE))}>
+      <div className={cn("border-t px-2 py-1 nav-grupo", groupClass(FOOTER_GROUP))}>
         {footer && (
           <Link
             href={footer.href}
@@ -280,7 +280,7 @@ export function SidebarContent({
             onClick={onNavigate}
             className={cn(
               "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
-              classeDoItem(footer.href),
+              itemClass(footer.href),
               pathname.startsWith(footer.href)
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -300,7 +300,7 @@ export function SidebarContent({
             onClick={onNavigate}
             className={cn(
               "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
-              classeDoItem(help.href),
+              itemClass(help.href),
               pathname.startsWith(help.href)
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",

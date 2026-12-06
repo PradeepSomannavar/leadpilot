@@ -161,7 +161,7 @@ describe("the probe (controls in the file itself)", () => {
   });
 
   it.each([
-    [`if (!ehOperante(orgRow?.status)) redirect("/account-suspended");`, "f.ts"],
+    [`if (!isOperating(orgRow?.status)) redirect("/account-suspended");`, "f.ts"],
     [`if (user.support.status !== "active") redirect("/support-ended");`, "g.ts"],
     [`const sql = "select 1 from organizations where status = 'active'";`, "h.ts"],
     [`export const X = () => <p>{organization.status === "suspended" && "Suspensa"}</p>;`, "i.tsx"],

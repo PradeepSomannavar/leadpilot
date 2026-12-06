@@ -77,7 +77,7 @@ vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
   stampContactAttribution: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({
-  extrairEEstamparAtribuicaoGoogle: vi.fn(async () => {}),
+  extractAndStampGoogleAttribution: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
   pauseAiForManualCustomerService: vi.fn(async () => {}),

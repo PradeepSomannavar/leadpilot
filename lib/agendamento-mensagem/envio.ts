@@ -4,7 +4,7 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 import { roleAtLeast } from "@/lib/auth/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import type { SendMessageInput } from "@/lib/schemas";
 
 export interface ScheduledMessageToSend {
@@ -65,7 +65,7 @@ export async function dispatchScheduledMessage(admin: SupabaseClient, appointmen
     if (message.status === "failed") return { desfecho: "falhou", motivo: "envio_recusado" };
     return { desfecho: "encaminhada", message_id: message.id };
   } catch (err) {
-    if (err instanceof OrgNaoOperanteError) return { desfecho: "org_parada" };
+    if (err instanceof InactiveOrgError) return { desfecho: "org_parada" };
     return { desfecho: "falhou", motivo: err instanceof ApiError ? err.code : "erro_no_envio" };
   }
 }

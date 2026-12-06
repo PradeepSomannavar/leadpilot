@@ -10,7 +10,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { recordSendException, runCampaignRound } from "@/lib/campanhas/rodada";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 type Row = Record<string, unknown>;
 
@@ -182,7 +182,7 @@ describe("shipping exception × organization stopped", () => {
 
   it("org stopped in the middle of sending returns the recipient to the queue, without send_exception", async () => {
     const { admin, gravados: recorded } = adminThatWrites();
-    await expect(recordSendException(admin, "dest-1", new OrgNaoOperanteError("org"))).resolves.toBe("org_nao_operante");
+    await expect(recordSendException(admin, "dest-1", new InactiveOrgError("org"))).resolves.toBe("org_nao_operante");
     expect(recorded).toEqual([{ status: "pending", sending_at: null }]);
   });
 

@@ -11,16 +11,16 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  JANELA_MAXIMA_DIAS,
-  janelaDoRelatorio,
-  periodoPadrao,
-  periodoPassaDoTeto,
+  MAX_WINDOW_DAYS,
+  reportWindow,
+  defaultPeriod,
+  periodExceedsCap,
 } from "@/lib/relatorios/janela";
 import {
-  montarRelatorioComercial,
-  type ContatoDoRelatorio,
-  type NegocioBruto,
-  type RespostaDoRelatorioComercial,
+  buildCommercialReport,
+  type ReportContact,
+  type RawDeal,
+  type CommercialReportResponse,
 } from "@/lib/relatorios/comercial";
 import { lerPaginado } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
@@ -38,8 +38,8 @@ const DEALS_SELECT =
  * Shape returned for the embedded contact resource. PostgREST types the
  * "many" side as a list even when `contact_id` is unique.
  */
-interface DealWithContact extends NegocioBruto {
-  contacts: ContatoDoRelatorio | ContatoDoRelatorio[] | null;
+interface DealWithContact extends RawDeal {
+  contacts: ReportContact | ReportContact[] | null;
 }
 
 const querySchema = z.object({
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // the same month, based on the company's local calendar.
   const tz = org.timezone ?? "UTC";
   const defaultWithoutParameter = !parsed.data.de && !parsed.data.ate;
-  const padrao = periodoPadrao(new Date(), tz);
+  const padrao = defaultPeriod(new Date(), tz);
   const fromText = parsed.data.de ?? padrao.de;
   const untilText = parsed.data.ate ?? padrao.ate;
 
@@ -91,16 +91,16 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("validation_failed", t("The start date is after the end date."), 422, { requestId });
   }
 
-  if (periodoPassaDoTeto(fromText, untilText)) {
+  if (periodExceedsCap(fromText, untilText)) {
     // Keep the number out of the sentence (the `t()` template is untranslated):
     // put the limit in `details`, which is data, and keep the message translatable.
     return fail("validation_failed", t("The period is longer than this report covers."), 422, {
-      details: { maximo_dias: JANELA_MAXIMA_DIAS },
+      details: { maximo_dias: MAX_WINDOW_DAYS },
       requestId,
     });
   }
 
-  const window = janelaDoRelatorio(fromText, untilText, tz);
+  const window = reportWindow(fromText, untilText, tz);
   const supabase = await createClient();
 
   // ─── QUERY 1: wins in the date range (with embedded contact) ──────────────
@@ -136,14 +136,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (withoutDate.error) return fail("internal_error", withoutDate.error.message, 500, { requestId });
 
   const deals = leitura.linhas;
-  const contacts: Record<string, ContatoDoRelatorio | null> = {};
+  const contacts: Record<string, ReportContact | null> = {};
   for (const deal of deals) {
     if (!deal.contact_id) continue;
     const embutido = deal.contacts;
     contacts[deal.contact_id] = Array.isArray(embutido) ? (embutido[0] ?? null) : (embutido ?? null);
   }
 
-  const report = montarRelatorioComercial({
+  const report = buildCommercialReport({
     negocios: deals,
     moedaDaOrganizacao: org.currency?.trim() || MOEDA_PADRAO,
     janela: window,
@@ -152,6 +152,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     truncado: leitura.truncado,
   });
 
-  const body: RespostaDoRelatorioComercial = { ...report, contatos: contacts };
+  const body: CommercialReportResponse = { ...report, contatos: contacts };
   return ok(body, { requestId });
 }

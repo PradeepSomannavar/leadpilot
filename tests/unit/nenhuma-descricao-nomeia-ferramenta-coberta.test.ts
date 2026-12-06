@@ -9,7 +9,7 @@ import {
 import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const TOOLS: ReadonlyArray<{
   nome: string;
@@ -48,7 +48,7 @@ describe("no tool mentions one that leaves the shift by name", () => {
         description: f.description,
         schema: await schemaForProvider(f.schema, { semPadrao: false }),
       });
-      for (const coberta of Object.keys(COBERTA_PELA_NATIVA)) {
+      for (const coberta of Object.keys(COVERED_BY_NATIVE_TOOL)) {
         if (coberta !== f.nome && text.includes(coberta)) quotes.push(`${f.nome} → ${coberta}`);
       }
     }

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { abordagensComMidiaDesde } from "@/lib/prospecting/midia-da-abordagem";
+import { outreachesWithMediaSince } from "@/lib/prospecting/midia-da-abordagem";
 import {
   criarFixtureDeOfertas,
   limparFixtureDeOfertas,
@@ -29,7 +29,7 @@ async function firstBubble(set: string) {
   await pool.query(`update messages set ${set} where id=$1`, [f.historicalMessage]);
 }
 const count = (channel = f.channel, since = startOfDay()) =>
-  abordagensComMidiaDesde(pool, f.org, channel, since);
+  outreachesWithMediaSince(pool, f.org, channel, since);
 
 beforeAll(async () => {
   await pool.query(

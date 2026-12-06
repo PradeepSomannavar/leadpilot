@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { anoNoFuso, fusoDaOrganizacao } from "./data-no-fuso";
+import { yearInTimeZone, organizationTimeZone } from "./data-no-fuso";
 
 
-export async function alocarNumero(
+export async function allocateNumber(
   admin: SupabaseClient,
   input: { orgId: string; propostaId: string; agora?: Date },
 ): Promise<{ numero: number; ano: number }> {
   const now = input.agora ?? new Date();
-  const timezone = await fusoDaOrganizacao(admin, input.orgId);
-  const year = anoNoFuso(now, timezone);
+  const timezone = await organizationTimeZone(admin, input.orgId);
+  const year = yearInTimeZone(now, timezone);
 
   const { data: number, error: numberErr } = await admin.rpc("fn_proposta_aloca_numero", {
     p_org: input.orgId,

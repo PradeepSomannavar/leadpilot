@@ -1,28 +1,28 @@
 
 import {
-  OFERTAS_DA_CAMPANHA,
-  ROTULOS_DAS_OFERTAS,
+  CAMPAIGN_OFFERS,
+  OFFER_LABELS,
   siteEnrichmentSchema,
-  type OfertaDaCampanha,
+  type CampaignOffer,
 } from "@/lib/prospecting/schema";
 import {
-  ITENS_DO_RAIO_X,
-  citavelNoArgumento,
-  descreverProblema,
-  type ClasseDeSite,
-  type ItemDoRaioX,
-  type RaioXDoSite,
+  AUDIT_ITEMS,
+  canCiteInPitch,
+  describeProblem,
+  type SiteClass,
+  type AuditItem,
+  type SiteAudit,
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
 import {
-  ROTULOS_DO_CHECKLIST,
-  estrategiaDoCandidato,
-  rotuloDaClasse,
-  rotuloDoItem,
-  type EstrategiaDoLead,
+  CHECKLIST_LABELS,
+  candidateStrategy,
+  classLabel,
+  itemLabel,
+  type LeadStrategy,
 } from "@/lib/prospecting/estrategia-site";
-import { lerPersonalizacao } from "@/lib/prospecting/personalizar";
-import { siteEfetivo } from "@/lib/prospecting/site-efetivo";
+import { readPersonalization } from "@/lib/prospecting/personalizar";
+import { effectiveSite } from "@/lib/prospecting/site-efetivo";
 
 import type { McpContext, McpToolDefinition } from "../types";
 
@@ -30,29 +30,29 @@ import type { McpContext, McpToolDefinition } from "../types";
 const LIMIT_SEGMENT = 1500;
 
 
-export interface LinhaDaAnalise {
+export interface AnalysisRow {
   data: unknown;
   status: string | null;
   campaign_id: string | null;
 }
 
 
-export interface ContextoDaCampanha {
-  ofertas: OfertaDaCampanha[];
+export interface CampaignContext {
+  ofertas: CampaignOffer[];
   nicho: string;
   sobrescritaVocabulario: Record<string, string> | null;
 }
 
-export type ResultadoDaAnalise =
+export type AnalysisResult =
   | { disponivel: false; motivo: "sem_contato_na_conversa" | "sem_auditoria" | "erro_de_leitura" }
   | {
       disponivel: true;
-      classe_do_site: ClasseDeSite;
+      classe_do_site: SiteClass;
       tipo_do_site: string;
       problemas: string[];
       checklist: {
-        tem: Array<{ codigo: ItemDoRaioX; rotulo: string }>;
-        falta: Array<{ codigo: ItemDoRaioX; rotulo: string }>;
+        tem: Array<{ codigo: AuditItem; rotulo: string }>;
+        falta: Array<{ codigo: AuditItem; rotulo: string }>;
       };
       verificado_em: string | null;
       provisoria: boolean;
@@ -85,7 +85,7 @@ const GUIDANCE_NOT_MEASURED =
   "The reading was NOT made: the site blocked the system's automatic access or the network failed. There's no measured defect — don't cite the site as a problem.";
 
 /** `2026-10-03T…` → `03/10/2026`. Sem data válida, `null` (nunca lança). */
-export function dataEmDdMmAaaa(iso: string): string | null {
+export function dateInDdMmYyyy(iso: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
@@ -101,17 +101,17 @@ function textOrNull(value: unknown, limit: number): string | null {
 }
 
 
-export function escolherAuditada(
-  rows: ReadonlyArray<LinhaDaAnalise>,
+export function chooseAudited(
+  rows: ReadonlyArray<AnalysisRow>,
   nowIso: string = new Date().toISOString(),
-): { linha: LinhaDaAnalise; site: SiteEnrichment } | null {
+): { linha: AnalysisRow; site: SiteEnrichment } | null {
   for (const row of rows) {
     const dataLocal = objectOf(row.data);
     const stored = siteEnrichmentSchema.safeParse(dataLocal.site);
 
 
     if (!stored.success && !Object.hasOwn(dataLocal, "website")) continue;
-    const site = siteEfetivo(
+    const site = effectiveSite(
       {
         website: textOrNull(dataLocal.website, 500),
 
@@ -125,25 +125,25 @@ export function escolherAuditada(
 }
 
 
-function radiusXClosed(site: { checklist: { tem: string[]; falta: string[] } }): RaioXDoSite {
-  const accepted = (list: string[]): ItemDoRaioX[] =>
+function radiusXClosed(site: { checklist: { tem: string[]; falta: string[] } }): SiteAudit {
+  const accepted = (list: string[]): AuditItem[] =>
     list.filter(
-      (item): item is ItemDoRaioX =>
-        (ITENS_DO_RAIO_X as readonly string[]).includes(item) &&
-        Object.hasOwn(ROTULOS_DO_CHECKLIST, item),
+      (item): item is AuditItem =>
+        (AUDIT_ITEMS as readonly string[]).includes(item) &&
+        Object.hasOwn(CHECKLIST_LABELS, item),
     );
   return { tem: accepted(site.checklist.tem), falta: accepted(site.checklist.falta) };
 }
 
-function toPresentationOfItem(items: ItemDoRaioX[]) {
-  return items.map((code) => ({ codigo: code, rotulo: rotuloDoItem(code) }));
+function toPresentationOfItem(items: AuditItem[]) {
+  return items.map((code) => ({ codigo: code, rotulo: itemLabel(code) }));
 }
 
 
-export function montarAnaliseDoSite(
-  chosen: { linha: LinhaDaAnalise; site: SiteEnrichment },
-  campaign: ContextoDaCampanha,
-): ResultadoDaAnalise {
+export function buildSiteAnalysis(
+  chosen: { linha: AnalysisRow; site: SiteEnrichment },
+  campaign: CampaignContext,
+): AnalysisResult {
   const { linha: row, site } = chosen;
   const dataLocal = objectOf(row.data);
   const checklist = radiusXClosed(site);
@@ -158,7 +158,7 @@ export function montarAnaliseDoSite(
 
 
 
-  const strategy: EstrategiaDoLead = estrategiaDoCandidato(
+  const strategy: LeadStrategy = candidateStrategy(
     { rating: note, reviews: assessments, socials: networks },
     {
       classe: site.classe,
@@ -180,17 +180,17 @@ export function montarAnaliseDoSite(
   return {
     disponivel: true,
     classe_do_site: site.classe,
-    tipo_do_site: rotuloDaClasse(site.classe),
-    problemas: site.problemas.map((p) => descreverProblema(p)).filter(Boolean),
+    tipo_do_site: classLabel(site.classe),
+    problemas: site.problemas.map((p) => describeProblem(p)).filter(Boolean),
     checklist: {
       tem: toPresentationOfItem(checklist.tem),
       falta: toPresentationOfItem(checklist.falta),
     },
-    verificado_em: dataEmDdMmAaaa(site.verificado_em),
+    verificado_em: dateInDdMmYyyy(site.verificado_em),
     provisoria: site.provisorio,
 
 
-    orientacao: !citavelNoArgumento(site)
+    orientacao: !canCiteInPitch(site)
       ? site.classe === "nao-medido"
         ? GUIDANCE_NOT_MEASURED
         : GUIDANCE_PROVISIONAL
@@ -201,7 +201,7 @@ export function montarAnaliseDoSite(
       site_informado: textOrNull(dataLocal.website, 500),
       redes: networks,
     },
-    ofertas_da_campanha: campaign.ofertas.map((o) => ROTULOS_DAS_OFERTAS[o]),
+    ofertas_da_campanha: campaign.ofertas.map((o) => OFFER_LABELS[o]),
     estrategia_de_abordagem: {
       cenario: strategy.cenario,
       angulo: strategy.angulo,
@@ -226,7 +226,7 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  handler: async (_input, ctx: McpContext): Promise<ResultadoDaAnalise> => {
+  handler: async (_input, ctx: McpContext): Promise<AnalysisResult> => {
     // Sem contato do turno, não há o que consultar: nunca escolher um contato.
     if (!ctx.contatoDoTurno) {
       return { disponivel: false, motivo: "sem_contato_na_conversa" };
@@ -241,11 +241,11 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
         .limit(20);
       if (error) return { disponivel: false, motivo: "erro_de_leitura" };
 
-      const chosen = escolherAuditada((rows ?? []) as LinhaDaAnalise[]);
+      const chosen = chooseAudited((rows ?? []) as AnalysisRow[]);
       if (!chosen) return without;
 
       const dataLocal = objectOf(chosen.linha.data);
-      let offers: OfertaDaCampanha[] = ["site"];
+      let offers: CampaignOffer[] = ["site"];
       let nicheOfCampaign: string | null = null;
       if (chosen.linha.campaign_id) {
         const { data: campaign, error: errorCampaign } = await ctx.supabase
@@ -258,8 +258,8 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
         const config = objectOf(objectOf(campaign).config);
         const search = objectOf(objectOf(campaign).search);
         const requested = Array.isArray(config.ofertas) ? config.ofertas : [];
-        const valid = requested.filter((o): o is OfertaDaCampanha =>
-          (OFERTAS_DA_CAMPANHA as readonly string[]).includes(o as string),
+        const valid = requested.filter((o): o is CampaignOffer =>
+          (CAMPAIGN_OFFERS as readonly string[]).includes(o as string),
         );
         if (valid.length > 0) offers = valid;
         nicheOfCampaign = textOrNull(search.niche, 120);
@@ -273,10 +273,10 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
         .select("settings")
         .eq("id", ctx.organizationId)
         .maybeSingle();
-      overrideVocabulary = lerPersonalizacao(objectOf(org).settings).vocabulario ?? null;
+      overrideVocabulary = readPersonalization(objectOf(org).settings).vocabulario ?? null;
 
       const niche = nicheOfCampaign ?? textOrNull(dataLocal.category, 120) ?? "";
-      return montarAnaliseDoSite(chosen, {
+      return buildSiteAnalysis(chosen, {
         ofertas: offers,
         nicho: niche,
         sobrescritaVocabulario: overrideVocabulary,

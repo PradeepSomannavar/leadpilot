@@ -10,7 +10,7 @@ import {
   retomarLeadHandler,
 } from "@/app/api/v1/leads/_handler";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
-import { conferirCamposPersonalizados } from "../conferencia-de-campos";
+import { checkCustomFields } from "../conferencia-de-campos";
 import { proposeDealFields } from "@/lib/leads/proposta-de-campos-por-documento";
 import { audit } from "@/lib/audit";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
@@ -280,7 +280,7 @@ export const crmCreateLead: McpToolDefinition<typeof createInputShape> = {
       source: input.source ?? "ai_agent",
     });
 
-    const conference = await conferirCamposPersonalizados(
+    const conference = await checkCustomFields(
       ctx,
       { pipelineId: input.pipeline_id },
       input.custom_fields,
@@ -347,7 +347,7 @@ export const crmUpdateLead: McpToolDefinition<typeof updateInputShape> = {
     const parsed = updateLeadSchema.parse(rest);
 
 
-    const conference = await conferirCamposPersonalizados(ctx, { leadId: lead_id }, parsed.custom_fields);
+    const conference = await checkCustomFields(ctx, { leadId: lead_id }, parsed.custom_fields);
     const lead = await updateLeadHandler(
       ctx.supabase,
       {
@@ -426,7 +426,7 @@ const resumeInputShape = {
   stage_id: z.string().uuid().optional(),
 };
 
-export const crmRetomarLead: McpToolDefinition<typeof resumeInputShape> = {
+export const crmResumeLead: McpToolDefinition<typeof resumeInputShape> = {
   name: "crm_retomar_lead",
   description:
     "Reopens a CLOSED deal (lost or won) as a NEW deal in the same pipeline, with the same contact, source='retomada' and retomado_de_lead_id pointing to the original — which is NOT changed (status and reason stay intact). It's what to do when the customer comes back after a closed sale and the team wants a new attempt recorded: in pipelines with reopening 'novo_negocio', crm_move_lead_stage returns 409 reabertura_cria_novo and this is the door that solves it. The original deal must be closed; an OPEN deal is refused (reabertura_lead_aberto).",

@@ -24,14 +24,14 @@ vi.mock("@/lib/prospecting/store", () => ({
   validateConfig: vi.fn(),
   withProspectingLock: vi.fn(),
 }));
-vi.mock("@/lib/prospecting/site-enrich", () => ({ enriquecerSitesPendentes: deps.enriquecer }));
+vi.mock("@/lib/prospecting/site-enrich", () => ({ enrichPendingSites: deps.enriquecer }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
   generateFormOutreach: deps.generate,
 }));
 
 import { POST } from "./route";
 import { requireRole } from "@/lib/auth/require-role";
-import { prepararCandidatos } from "@/lib/prospecting/preparo";
+import { prepareCandidates } from "@/lib/prospecting/preparo";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
 const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
@@ -141,7 +141,7 @@ async function throughPreparation(data: Record<string, unknown>, contactId: stri
     release: vi.fn(),
   };
   const pool = { connect: async () => client, query: vi.fn(async () => ({ rows: [] })) };
-  const r = await prepararCandidatos(pool as never, {} as never, ORG, "req", Date.now() + 60_000);
+  const r = await prepareCandidates(pool as never, {} as never, ORG, "req", Date.now() + 60_000);
   expect(r.previas).toBe(1);
   return deps.generate.mock.calls.at(-1)![2];
 }

@@ -6,26 +6,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 import { McpAuthError, ensureRole, ensureScope } from "@/lib/mcp/auth";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { recusaDaChamada, rotuloDaRecusa } from "@/lib/mcp/desfecho-da-chamada";
+import { callRejection, rejectionLabel } from "@/lib/mcp/desfecho-da-chamada";
 import { logger } from "@/lib/logger";
 import { allTools, getToolByName } from "@/lib/mcp/tools";
 import {
-  definirFerramentasDoServidorDoAgente,
-  definirFerramentasRemotas,
-  ferramentaDeSolicitarAcesso,
+  defineAgentServerTools,
+  defineRemoteTools,
+  accessRequestTool,
 } from "@/lib/mcp/tools/externo";
-import type { ServidorMcpExternoMontado } from "@/lib/mcp/servidor-externo/carregar";
-import type { ServidorDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { escolhasDoServidor, escolhasRemotas } from "@/lib/mcp/servidor-externo/ids";
-import { marcarLeituraRemota } from "@/lib/mcp/servidor-externo/leitura-remota";
-import { resumirArgumentosDaEscrita } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
-import { recusaDaEscritaNaoLiberada } from "@/lib/mcp/servidor-externo/escrita-liberada";
-import { catalogEntry, deCapacidadeDesligada, deModuloDesligado } from "@/lib/mcp/tools/catalog";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { BuiltExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
+import type { AgentServerForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
+import { serverChoices, remoteChoices } from "@/lib/mcp/servidor-externo/ids";
+import { markRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
+import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
+import { writeNotAllowedRejection } from "@/lib/mcp/servidor-externo/escrita-liberada";
+import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import { higienizarUuidsDeAterro } from "@/lib/mcp/uuid-de-aterro";
-import { recusaDeCapacidadeParaOModelo } from "@/lib/mcp/recusa-para-o-modelo";
-import { tamanhoDoResultado } from "@/lib/mcp/resultado-bytes";
+import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
+import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
+import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { canCallTool, rejectionForModel } from "@/lib/leads/escopo-de-funil";
@@ -58,15 +58,15 @@ export interface PickToolsInput {
 
   modulosLigados?: readonly OptionalModule[];
 
-  capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
+  capacidadesLigadas?: readonly OrganizationCapability[];
   /** Mutable signal — runtime checks after each step. */
   handoffSignal: RuntimeHandoffSignal;
 
   contatoDoTurno?: string;
 
-  servidorMcpExterno?: ServidorMcpExternoMontado;
+  servidorMcpExterno?: BuiltExternalMcpServer;
 
-  servidoresDoAgente?: readonly ServidorDoAgenteNoTurno[];
+  servidoresDoAgente?: readonly AgentServerForTurn[];
 
   leiturasRemotas?: Set<string>;
 
@@ -174,7 +174,7 @@ function wrapMcpTool(
         ? input.efeitos?.iniciarAgendamento() : undefined;
 
 
-      const sanitization = higienizarUuidsDeAterro(
+      const sanitization = sanitizePlaceholderUuids(
         def.inputSchema as Record<string, z.ZodTypeAny>,
         (args ?? {}) as Record<string, unknown>,
       );
@@ -198,7 +198,7 @@ function wrapMcpTool(
       const argsAudit = def.redigirParaAuditoria
         ? def.redigirParaAuditoria(argsRecord)
         : def.remotoExterno && def.category !== "read"
-          ? resumirArgumentosDaEscrita(argsRecord)
+          ? summarizeWriteArguments(argsRecord)
           : argsRecord;
 
 
@@ -235,7 +235,7 @@ function wrapMcpTool(
             ...externalOutcome("negado"),
           });
           anotarEfeito("falhou");
-          return recusaDaEscritaNaoLiberada(def.name, def.remotoExterno?.conexao ?? "desconhecida");
+          return writeNotAllowedRejection(def.name, def.remotoExterno?.conexao ?? "desconhecida");
         }
 
 
@@ -393,7 +393,7 @@ function wrapMcpTool(
         const searchTerm = def.termoBuscado?.(argsRecord as never) ?? null;
 
 
-        const refusal = recusaDaChamada(result);
+        const refusal = callRejection(result);
         if (refusal !== null) {
           void auditMcpToolCall({
             ctx: input.ctx,
@@ -401,7 +401,7 @@ function wrapMcpTool(
             args: argsAudit,
             durationMs: Date.now() - startedAt,
             success: false,
-            errorMessage: rotuloDaRecusa(refusal),
+            errorMessage: rejectionLabel(refusal),
             desfecho: "recusa",
             ...(refusal.codigo === null ? {} : { motivo: refusal.codigo }),
           });
@@ -415,7 +415,7 @@ function wrapMcpTool(
           args: argsAudit,
           durationMs: Date.now() - startedAt,
           success: motivoDoVazio === null,
-          resultBytes: tamanhoDoResultado(result),
+          resultBytes: resultSizeBytes(result),
           ...(motivoDoVazio === null
             ? externalOutcome("ok")
             : { desfecho: "sem_resultado" as const, motivo: motivoDoVazio }),
@@ -470,7 +470,7 @@ function wrapMcpTool(
 
 
         if (err instanceof McpAuthError) {
-          return { error: recusaDeCapacidadeParaOModelo(def.name) };
+          return { error: capabilityRejectionForModel(def.name) };
         }
 
         if (remoteWrite) {
@@ -502,11 +502,11 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
 
 
 
-    if (deModuloDesligado(def.name, input.modulosLigados ?? [])) continue;
+    if (fromDisabledModule(def.name, input.modulosLigados ?? [])) continue;
 
 
 
-    if (deCapacidadeDesligada(def.name, input.capacidadesLigadas ?? [])) continue;
+    if (fromDisabledCapability(def.name, input.capacidadesLigadas ?? [])) continue;
 
 
 
@@ -532,7 +532,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
 
   if (input.proposalAiDraftEnabled) {
     for (const name of [DRAFT_PROPOSAL_TOOL_NAME, PREPARE_PROPOSAL_TOOL_NAME]) {
-      if (deCapacidadeDesligada(name, input.capacidadesLigadas ?? []) || result[name]) continue;
+      if (fromDisabledCapability(name, input.capacidadesLigadas ?? []) || result[name]) continue;
       const tool = allTools.find((t) => t.name === name);
       if (tool) {
         result[name] = wrapMcpTool(tool, input, executeWrite);
@@ -543,10 +543,10 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
 
 
   if (input.servidorMcpExterno) {
-    const choices = escolhasRemotas(input.toolIds);
+    const choices = remoteChoices(input.toolIds);
     if (choices.length > 0) {
       const occupied = new Set(allTools.map((t) => t.name));
-      const remoteTools = definirFerramentasRemotas(
+      const remoteTools = defineRemoteTools(
         input.servidorMcpExterno.servidor,
         input.servidorMcpExterno.ferramentas,
         occupied,
@@ -581,7 +581,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
         if (input.remotasSoLeitura && def.category !== "read") continue;
         const built = wrapMcpTool(def, remoteInput, executeWrite);
 
-        result[def.name] = def.category === "read" ? marcarLeituraRemota(built) : built;
+        result[def.name] = def.category === "read" ? markRemoteRead(built) : built;
         if (def.category === "read") input.leiturasRemotas?.add(def.name);
       }
     }
@@ -598,24 +598,24 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
 
 
       if (input.contatoDoTurno && assembled.contato !== input.contatoDoTurno) continue;
-      const defs = definirFerramentasDoServidorDoAgente(
+      const defs = defineAgentServerTools(
         assembled,
         occupied,
-        escolhasDoServidor(input.toolIds, assembled.servidor.id),
+        serverChoices(input.toolIds, assembled.servidor.id),
         input.contatoDoTurno,
       );
       for (const def of defs) {
         if (input.remotasSoLeitura && def.category !== "read") continue;
         const built = wrapMcpTool(def, remoteInput, executeWrite);
 
-        result[def.name] = def.category === "read" ? marcarLeituraRemota(built) : built;
+        result[def.name] = def.category === "read" ? markRemoteRead(built) : built;
       }
     } else if (!input.contatoDoTurno || assembled.contato !== input.contatoDoTurno) {
       continue;
     }
     const access =
       assembled.servidor.modo === "oauth_por_contato" && !input.remotasSoLeitura
-        ? ferramentaDeSolicitarAcesso(assembled)
+        ? accessRequestTool(assembled)
         : null;
     if (access && !occupied.has(access.name)) {
       result[access.name] = wrapMcpTool(access, remoteInput, executeWrite);

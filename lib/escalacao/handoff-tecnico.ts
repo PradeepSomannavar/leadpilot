@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { DERIVACAO_TERMINADA } from "@/lib/messaging/media/derivable";
+import { DERIVATION_FINISHED } from "@/lib/messaging/media/derivable";
 import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 
 
@@ -38,7 +38,7 @@ export interface MessageWithReferral {
 export function isReferralStillOpen(messageLocal: MessageWithReferral | null | undefined): boolean {
   if (!messageLocal) return false;
   if (!messageLocal.media_url) return false;
-  return !DERIVACAO_TERMINADA.has(messageLocal.media_derived_status ?? "");
+  return !DERIVATION_FINISHED.has(messageLocal.media_derived_status ?? "");
 }
 
 

@@ -28,8 +28,8 @@ vi.mock("@/lib/mcp/auth", async () => {
 });
 vi.mock("@/lib/prospecting/store", () => ({
   activateCampaign: deps.activate,
-  arquivarCampanha: deps.arquivar,
-  desarquivarCampanha: deps.desarquivar,
+  archiveCampaign: deps.arquivar,
+  unarchiveCampaign: deps.desarquivar,
   configureCredential: vi.fn(),
   createSearch: vi.fn(),
   validateConfig: vi.fn(),

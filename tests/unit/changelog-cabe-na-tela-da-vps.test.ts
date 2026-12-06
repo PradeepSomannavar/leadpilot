@@ -3,13 +3,13 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { candidatasDoPr, medir } from "@/lib/release/cabe-na-tela";
+import { prCandidates, measure } from "@/lib/release/cabe-na-tela";
 
 const ROOT = process.cwd();
 const RAW = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
 const AGENT_SH = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", "agent.sh"), "utf8");
 
-const CANDIDATAS = candidatasDoPr(RAW);
+const CANDIDATAS = prCandidates(RAW);
 
 describe("the CHANGELOG of the new version fits with what the VPS receives", () => {
   it("there is something to measure — the file has at least one candidate section", () => {
@@ -17,7 +17,7 @@ describe("the CHANGELOG of the new version fits with what the VPS receives", () 
   });
 
   it.each(CANDIDATAS)("$name ends before agent cutoff", (candidate) => {
-    const m = medir(candidate, AGENT_SH);
+    const m = measure(candidate, AGENT_SH);
     expect(
       m.fim,
       `A seção termina no byte ${m.fim}, além do corte de ${m.teto} bytes que o agent.sh aplica ` +
@@ -26,7 +26,7 @@ describe("the CHANGELOG of the new version fits with what the VPS receives", () 
   });
 
   it.each(CANDIDATAS)("$name arrives in the app in its entirety, the way the agent issues it", (candidate) => {
-    const m = medir(candidate, AGENT_SH);
+    const m = measure(candidate, AGENT_SH);
 
 
     if (m.completa === null) return;
@@ -39,7 +39,7 @@ describe("the CHANGELOG of the new version fits with what the VPS receives", () 
   });
 
   it.each(CANDIDATAS)("$name manual action warning survives cut", (candidate) => {
-    const m = medir(candidate, AGENT_SH);
+    const m = measure(candidate, AGENT_SH);
 
     if (m.avisoSobrevive === null) return;
 

@@ -18,7 +18,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
+import { isOperating, suspensionType } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ export default async function AccountSuspendedPage({
   // would trap the user in a loop with the `/app` layout.
   if (error) throw new Error(`account_suspended_status_indisponivel: ${error.message}`);
   const statusById = new Map((orgs ?? []).map((o) => [o.id, o.status]));
-  const activeOrgSuspensionKind = tipoDaSuspensao(
+  const activeOrgSuspensionKind = suspensionType(
     statusById.get(activeOrg.orgId),
     (orgs ?? []).find((o) => o.id === activeOrg.orgId)?.suspended_kind ?? null,
   );
@@ -59,7 +59,7 @@ export default async function AccountSuspendedPage({
   // the organization is operational:
   const { pedido: requestId, voltou: returned, ajuda: help } = await searchParams;
   const validRequestId = REQUEST_ID.safeParse(requestId).success ? requestId : undefined;
-  if (ehOperante(activeOrg.org_status) && ehOperante(statusById.get(activeOrg.orgId))) {
+  if (isOperating(activeOrg.org_status) && isOperating(statusById.get(activeOrg.orgId))) {
     redirect(validRequestId ? `/app/lgpd/requests/${validRequestId}` : "/app");
   }
 
@@ -94,7 +94,7 @@ export default async function AccountSuspendedPage({
   const isHelpRequested = help === "1";
   const supportEmailValue = canAdminister && (hubView === "contato" || isHelpRequested) ? await supportEmail() : "";
   const otherOrganizations = user.organizations
-    .filter((o) => o.organization_id !== activeOrg.orgId && ehOperante(statusById.get(o.organization_id)))
+    .filter((o) => o.organization_id !== activeOrg.orgId && isOperating(statusById.get(o.organization_id)))
     .map((o) => ({ id: o.organization_id, nome: o.organization_name }));
   const openRequestId = canAdminister ? validRequestId : undefined;
 

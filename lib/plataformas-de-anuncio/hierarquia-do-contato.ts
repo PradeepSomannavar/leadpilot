@@ -2,10 +2,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { lerCredencialDeLeitura } from "./credenciais-de-leitura";
+import { readReadCredential } from "./credenciais-de-leitura";
 import {
-  lerHierarquiaDoAnuncio,
-  type HierarquiaDoAnuncio,
+  readAdHierarchy,
+  type AdHierarchy,
 } from "./meta/hierarquia-do-anuncio";
 
 
@@ -22,7 +22,7 @@ interface RowOfCache {
   fetched_at: string;
 }
 
-function ofRow(adId: string, row: RowOfCache): HierarquiaDoAnuncio {
+function ofRow(adId: string, row: RowOfCache): AdHierarchy {
   return {
     adId,
     adName: row.ad_name,
@@ -34,11 +34,11 @@ function ofRow(adId: string, row: RowOfCache): HierarquiaDoAnuncio {
 }
 
 
-export async function resolverHierarquiaDoContato(
+export async function resolveContactHierarchy(
   admin: SupabaseClient,
   organizationId: string,
   adId: string,
-): Promise<HierarquiaDoAnuncio | null> {
+): Promise<AdHierarchy | null> {
   const { data, error } = await admin
     .from("ad_hierarchy_cache")
     .select("ad_name, adset_id, adset_name, campaign_id, campaign_name, fetched_at")
@@ -63,12 +63,12 @@ export async function resolverHierarquiaDoContato(
     if (age < AGE_MAXIMUM_MS) return ofRow(adId, saved);
   }
 
-  const credential = await lerCredencialDeLeitura(admin, organizationId, PLATFORM);
+  const credential = await readReadCredential(admin, organizationId, PLATFORM);
 
 
   if (!credential.ok) return saved ? ofRow(adId, saved) : null;
 
-  const reading = await lerHierarquiaDoAnuncio(credential.credencial.accessToken, adId);
+  const reading = await readAdHierarchy(credential.credencial.accessToken, adId);
   if (!reading.ok) {
     logger.warn("[ads.hierarquia-do-contato] releitura recusada", {
       organizationId,

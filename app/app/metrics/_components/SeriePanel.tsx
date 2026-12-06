@@ -32,7 +32,7 @@ import {
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useSerieTemporal } from "@/hooks/metrics/useSerieTemporal";
-import { granularidadeValida, type Granularidade } from "@/lib/metrics/serie-temporal";
+import { validGranularity, type Granularity } from "@/lib/metrics/serie-temporal";
 
 /** O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês. */
 function rotuloDoBalde(balde: string, tagDoIdioma: string): string {
@@ -47,7 +47,7 @@ function rotuloDoBalde(balde: string, tagDoIdioma: string): string {
 export function SeriePanel() {
   const t = useT();
   const tagDoIdioma = useTagDeIdioma();
-  const [granularidade, setGranularidade] = useState<Granularidade>("dia");
+  const [granularidade, setGranularidade] = useState<Granularity>("dia");
   const { data, isLoading, isError } = useSerieTemporal(granularidade);
 
   if (isLoading) {
@@ -87,7 +87,7 @@ export function SeriePanel() {
         <Select
           value={granularidade}
           onValueChange={(v) => {
-            if (granularidadeValida(v)) setGranularidade(v);
+            if (validGranularity(v)) setGranularidade(v);
           }}
         >
           <SelectTrigger className="w-32 md:w-40" aria-label={t("Granularity")}>

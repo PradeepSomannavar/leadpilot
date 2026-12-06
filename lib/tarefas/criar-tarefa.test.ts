@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Db } from "@/lib/db";
 
-import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
+import { sendPushToUser } from "@/lib/notifications/web_push";
 
 import { criarTarefaInterna, interpolarTitulo } from "./criar-tarefa";
 import { HREF_MINHAS_TAREFAS } from "./tipos";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushAoUsuario: vi.fn(async () => undefined),
+  sendPushToUser: vi.fn(async () => undefined),
 }));
 
 describe("Interpolate title", () => {
@@ -186,7 +186,7 @@ describe("Task-created push", () => {
       origem: "automation:regra-1",
     });
 
-    expect(vi.mocked(enviarPushAoUsuario)).toHaveBeenCalledWith(
+    expect(vi.mocked(sendPushToUser)).toHaveBeenCalledWith(
       ORG,
       OWNER,
       expect.objectContaining({ href: HREF_MINHAS_TAREFAS }),

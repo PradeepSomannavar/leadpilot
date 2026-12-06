@@ -10,7 +10,7 @@ import type { ExternalConnection, ExternalTable } from "@/lib/external-db/types"
 import type { McpContext } from "@/lib/mcp/types";
 import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 
-import { crmDescribeExternalData, crmQueryExternalData, motivoDoVazioExterno } from "./dados-externos";
+import { crmDescribeExternalData, crmQueryExternalData, externalEmptyReason } from "./dados-externos";
 
 
 const dialect = {
@@ -411,12 +411,12 @@ describe("crm_query_external_data", () => {
 
 describe("motivoDoVazioExterno — the audit nãthe conta error how success (#484)", () => {
   it("error devolvido to the model and consulta without row viram reason; resposta with row, nãthe", () => {
-    expect(motivoDoVazioExterno({ erro: "acesso_negado", mensagem: "x" })).toBe("acesso_negado");
-    expect(motivoDoVazioExterno({ linhas: [], linhas_devolvidas: 0 })).toBe("nenhuma_linha");
-    expect(motivoDoVazioExterno({ linhas: [{ id: 1 }], linhas_devolvidas: 1 })).toBeNull();
-    expect(motivoDoVazioExterno({ tabelas: [] })).toBeNull();
-    expect(crmQueryExternalData.motivoDoVazio).toBe(motivoDoVazioExterno);
-    expect(crmDescribeExternalData.motivoDoVazio).toBe(motivoDoVazioExterno);
+    expect(externalEmptyReason({ erro: "acesso_negado", mensagem: "x" })).toBe("acesso_negado");
+    expect(externalEmptyReason({ linhas: [], linhas_devolvidas: 0 })).toBe("nenhuma_linha");
+    expect(externalEmptyReason({ linhas: [{ id: 1 }], linhas_devolvidas: 1 })).toBeNull();
+    expect(externalEmptyReason({ tabelas: [] })).toBeNull();
+    expect(crmQueryExternalData.motivoDoVazio).toBe(externalEmptyReason);
+    expect(crmDescribeExternalData.motivoDoVazio).toBe(externalEmptyReason);
   });
 });
 
@@ -538,7 +538,7 @@ describe("fontes liberadas", () => {
     expect(String(d.mensagem)).toContain("no table was enabled for the assistant on this connection; ask an administrator to mark what it can read in Data integration.");
     expect(listTables).not.toHaveBeenCalled();
     expect(readTable).not.toHaveBeenCalled();
-    expect(motivoDoVazioExterno(d)).toBe("sem_fontes_liberadas");
+    expect(externalEmptyReason(d)).toBe("sem_fontes_liberadas");
   });
 
   it("describe in list returns the descriçãthe of the administrator to the lado of the tabela", async () => {

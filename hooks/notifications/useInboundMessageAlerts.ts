@@ -6,10 +6,10 @@ import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { getOpenConversationId } from "@/hooks/notifications/OpenConversationContext";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { avatarUrlServivel } from "@/lib/notifications/avatar_url";
-import { entregarAviso } from "@/lib/notifications/deliver";
+import { servableAvatarUrl } from "@/lib/notifications/avatar_url";
+import { deliverNotice } from "@/lib/notifications/deliver";
 import { shouldNotifyInbound } from "@/lib/notifications/policy";
-import { corpoDoAvisoDeMensagem } from "@/lib/notifications/push_payload";
+import { messageNoticeBody } from "@/lib/notifications/push_payload";
 import { syncPushSubscription } from "@/lib/notifications/push_client";
 import { conteudoNaTelaBloqueadaWriteSchema, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
 
@@ -60,7 +60,7 @@ async function contactNotifyBits(contactId: string): Promise<{
       credentials: "include",
       redirect: "follow",
     });
-    icon = r.ok ? avatarUrlServivel(r.url, window.location.origin) : undefined;
+    icon = r.ok ? servableAvatarUrl(r.url, window.location.origin) : undefined;
   } catch {
   }
   return { title, icon, pessoal: personal };
@@ -140,11 +140,11 @@ export function useInboundMessageAlerts(): void {
         ? await contactNotifyBits(contactId)
         : { title: "New message" as const, icon: undefined, pessoal: false };
       if (bits.pessoal) return;
-      const { body, corpoSemPrevia: bodyWithoutPreview } = corpoDoAvisoDeMensagem(
+      const { body, corpoSemPrevia: bodyWithoutPreview } = messageNoticeBody(
         typeof row.type === "string" ? row.type : "text",
         typeof row.body === "string" ? row.body : null,
       );
-      entregarAviso({
+      deliverNotice({
         category: "message",
         kind: "message_inbound",
         title: bits.title,

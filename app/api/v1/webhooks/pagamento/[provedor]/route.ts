@@ -14,17 +14,17 @@ import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import {
-  PARAMETRO_DO_RECEBIMENTO_NA_URL,
-  PARAMETRO_DO_TOKEN_NA_URL,
-  verificarOrigem,
+  RECEIPT_URL_PARAM,
+  TOKEN_URL_PARAM,
+  verifyOrigin,
 } from "@/lib/pagamentos/assinatura";
-import { confirmarPagamento, lerRecebimentoDoAviso } from "@/lib/pagamentos/confirmar";
+import { confirmPayment, readNoticeReceipt } from "@/lib/pagamentos/confirmar";
 import {
-  EVENTOS_QUE_ENCERRAM,
-  EVENTOS_QUE_PAGAM,
-  LIMITE_DO_CORPO,
-  TAMANHO_MAXIMO_DO_ID_EXTERNO,
-  ehProvedorDeRecebimento,
+  CLOSING_EVENTS,
+  PAYMENT_EVENTS,
+  BODY_LIMIT,
+  MAX_EXTERNAL_ID_LENGTH,
+  isReceiptProvider,
 } from "@/lib/pagamentos/vocabulario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -66,7 +66,7 @@ interface Contexto {
 export async function POST(req: NextRequest, ctx: Contexto) {
   const requestId = randomUUID();
   const { provedor: bruto } = await ctx.params;
-  if (!ehProvedorDeRecebimento(bruto)) {
+  if (!isReceiptProvider(bruto)) {
     return fail("not_found", "Not found", 404, { requestId });
   }
   const provider = bruto;
@@ -76,25 +76,25 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 
-  if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
+  if (Number(req.headers.get("content-length") ?? "0") > BODY_LIMIT) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
   const body = await req.text();
-  if (Buffer.byteLength(body, "utf8") > LIMITE_DO_CORPO) {
+  if (Buffer.byteLength(body, "utf8") > BODY_LIMIT) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
   // Read by NAME: the provider returns the parameters in an order that changes.
-  const receiptId = req.nextUrl.searchParams.get(PARAMETRO_DO_RECEBIMENTO_NA_URL);
+  const receiptId = req.nextUrl.searchParams.get(RECEIPT_URL_PARAM);
   const read = z.string().uuid().safeParse(receiptId).success
-    ? await lerRecebimentoDoAviso(admin, provider, receiptId!)
+    ? await readNoticeReceipt(admin, provider, receiptId!)
     : ({ ok: true, recebimento: null } as const);
   if (!read.ok) {
     // 500 and the provider redelivers: the database did not answer, nothing was decided.
     return fail("internal_error", "Couldn't read the payment.", 500, { requestId });
   }
   const verdict = read.recebimento
-    ? verificarOrigem(req.headers, req.nextUrl.searchParams.get(PARAMETRO_DO_TOKEN_NA_URL), read.recebimento.aviso_token_hash)
+    ? verifyOrigin(req.headers, req.nextUrl.searchParams.get(TOKEN_URL_PARAM), read.recebimento.aviso_token_hash)
     : ({ ok: false, motivo: "token_invalido" } as const);
   if (!verdict.ok || !read.recebimento) {
     // The bucket is the IP of whoever did NOT authenticate. With no proxy in front, it is a single
@@ -148,10 +148,10 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     ""
   ).trim();
 
-  if (event === "" || !(EVENTOS_QUE_PAGAM as readonly string[]).includes(event)) {
+  if (event === "" || !(PAYMENT_EVENTS as readonly string[]).includes(event)) {
     // It includes the closing events: chargeback and cancellation are the next
     // slice, and "not implemented" must be IGNORED, never become `paga`.
-    const closing = (EVENTOS_QUE_ENCERRAM as readonly string[]).includes(event);
+    const closing = (CLOSING_EVENTS as readonly string[]).includes(event);
     logger.info("[pagamentos.webhook] evento sem efeito neste degrau", {
       provedor: provider,
       evento: event === "" ? "ausente" : event,
@@ -159,12 +159,12 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     });
     return ok({ ignorado: true, evento: event === "" ? null : event }, { requestId });
   }
-  if (providerId === "" || providerId.length > TAMANHO_MAXIMO_DO_ID_EXTERNO) {
+  if (providerId === "" || providerId.length > MAX_EXTERNAL_ID_LENGTH) {
     return fail("validation_failed", "Notification without the payment identifier.", 400, { requestId });
   }
 
   const announcedAmount = notification.data.amount ?? notification.data.paid_amount;
-  const r = await confirmarPagamento(admin, {
+  const r = await confirmPayment(admin, {
     recebimento: receipt,
     idNoProvedor: providerId,
     valorAvisadoCents: typeof announcedAmount === "number" && Number.isInteger(announcedAmount) ? announcedAmount : null,

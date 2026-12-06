@@ -18,7 +18,7 @@ import {
 import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
 import { idBatches } from "@/lib/kanban/selecao";
 import { translate } from "@/lib/i18n/dicionario";
-import { posicaoEntre, slugDeFunil } from "@/lib/pipelines/pipeline-editing";
+import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 import { lerFunis } from "../pipelines/_funis";
 
@@ -210,7 +210,7 @@ export async function POST(): Promise<Response> {
         organization_id: orgId,
         name: name,
         description: translate("Leads to call, one by one.", authz.user.idioma),
-        slug: slugDeFunil(name, pipelines.map((f) => f.slug)),
+        slug: pipelineSlug(name, pipelines.map((f) => f.slug)),
         position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
         is_default: false,
         settings: {

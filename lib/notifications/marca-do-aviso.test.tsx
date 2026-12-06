@@ -7,8 +7,8 @@ vi.mock("./emit", () => ({ emitNotification: vi.fn() }));
 
 import { toast } from "sonner";
 
-import { entregarAviso } from "./deliver";
-import { MarcaDoCanal, aderecosDoAviso } from "./marca-do-aviso";
+import { deliverNotice } from "./deliver";
+import { ChannelMark, noticeAddresses } from "./marca-do-aviso";
 
 const CHANNEL_WITHOUT_ICON = "var(--color-text-muted)";
 
@@ -24,7 +24,7 @@ function optionsOfLastToast(): {
 }
 
 function noticeOfMessage(channel?: string): void {
-  entregarAviso({
+  deliverNotice({
     category: "message",
     kind: "message_inbound",
     title: "Maria Souza",
@@ -77,7 +77,7 @@ describe("entregarAviso with channel", () => {
   });
 
   it("aviso without channel declarado leaves idêntico to the of before (lead, mençãthe, exportaçãthe)", () => {
-    entregarAviso({
+    deliverNotice({
       category: "lead_assigned",
       kind: "lead_assigned",
       title: "Lead atribuído",
@@ -92,13 +92,13 @@ describe("entregarAviso with channel", () => {
 
 describe("aderecosDoAviso", () => {
   it("é `null` without channel — quem nãthe declara nãthe ganha marca", () => {
-    expect(aderecosDoAviso(undefined)).toBeNull();
-    expect(aderecosDoAviso(null)).toBeNull();
+    expect(noticeAddresses(undefined)).toBeNull();
+    expect(noticeAddresses(null)).toBeNull();
   });
 
   it("with channel, returns ícone and faixa of the token of the rede", () => {
-    expect(aderecosDoAviso("whatsapp")).toEqual({
-      icon: createElement(MarcaDoCanal, { canal: "whatsapp" }),
+    expect(noticeAddresses("whatsapp")).toEqual({
+      icon: createElement(ChannelMark, { canal: "whatsapp" }),
       style: { borderLeft: "3px solid var(--color-canal-whatsapp)" },
     });
   });
@@ -106,7 +106,7 @@ describe("aderecosDoAviso", () => {
 
 describe("MarcaDoCanal", () => {
   it("the name of the channel vai in TEXTO escondido, and the ícone stays fora of the árvore acessível", () => {
-    const html = renderToStaticMarkup(createElement(MarcaDoCanal, { canal: "instagram" }));
+    const html = renderToStaticMarkup(createElement(ChannelMark, { canal: "instagram" }));
     expect(html).toContain("Channel: Instagram");
     expect(html).toMatch(/sr-only[^>]*>Channel: Instagram</);
     expect(html).toContain('aria-hidden="true"');

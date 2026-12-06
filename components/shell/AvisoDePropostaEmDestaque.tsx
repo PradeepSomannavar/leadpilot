@@ -8,14 +8,14 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useAgentInbox, type AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
 import { useT } from "@/hooks/i18n/useT";
-import { destinosDaInterface } from "@/lib/navigation/interface";
+import { interfaceDestinations } from "@/lib/navigation/interface";
 
 const KIND_PROPOSAL_READY = "proposta_pronta_para_revisao";
 
 export function AvisoDePropostaEmDestaque() {
   const { user, activeOrg } = useAuth();
   if (
-    !destinosDaInterface(
+    !interfaceDestinations(
       activeOrg?.interface_settings,
       user.is_platform_admin && !user.support,
       activeOrg?.role ?? null,

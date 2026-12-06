@@ -18,7 +18,7 @@ import {
   type MarkerPatch,
   type MarkerUpdate,
 } from "@/lib/leads/stage-editing";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 
 type SB = SupabaseClient;
 
@@ -208,7 +208,7 @@ export async function createStage(
     }
   }
 
-  const authorship = autoriaDaMudanca(deps.actor);
+  const authorship = changeAuthorship(deps.actor);
   const row = {
     organization_id: deps.organizationId,
     pipeline_id: input.pipelineId,
@@ -379,7 +379,7 @@ export async function updateStage(
     else updates.push({ stageId, patch: patchOfTarget });
   }
 
-  const authorship = autoriaDaMudanca(deps.actor);
+  const authorship = changeAuthorship(deps.actor);
 
 
   for (const u of updates) {
@@ -481,7 +481,7 @@ export async function archiveStage(
     }
   }
 
-  const authorship = autoriaDaMudanca(deps.actor);
+  const authorship = changeAuthorship(deps.actor);
   const { error } = await deps.supabase
     .from("crm_stages")
     .update({ is_archived: true, ...authorship })

@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { normalizarEtiqueta } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
+import { normalizeTag } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
 import { membrosDaOrganizacao } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   // #3212: the split tag goes through the SAME normalization as the database
   // (`normalizarEtiqueta` = the RPC's `btrim`):
-  const excludeTag = normalizarEtiqueta(parsed.data.excluir_etiqueta);
+  const excludeTag = normalizeTag(parsed.data.excluir_etiqueta);
   const { data, error } = await supabase.rpc("fn_attendant_metrics", {
     p_org: activeOrg.orgId,
     p_from: from.toISOString(),

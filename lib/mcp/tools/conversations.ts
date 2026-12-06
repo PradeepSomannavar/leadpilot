@@ -6,7 +6,7 @@
  * - `crm_get_conversation_history` -> listMessagesHandler (carrega historico)
  */
 import { z } from "zod";
-import { projetarDerivadoNoHistorico } from "@/lib/mcp/media-derived-read";
+import { projectDerivedMediaInHistory } from "@/lib/mcp/media-derived-read";
 
 import {
   listConversationsHandler,
@@ -16,7 +16,7 @@ import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
 import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/rascunho-sugerido";
-import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
@@ -257,7 +257,7 @@ const historyInputShape = {
 
 const MEDIA_BUCKET = "whatsapp-media";
 
-export type MediaDoHistorico = {
+export type HistoryMedia = {
   /**
    * `ready`: arquivo guardado; `pending`: a mensagem tem mídia mas o worker
    * ainda não a guardou (ou o link falhou) — quem consome tenta de novo depois;
@@ -285,11 +285,11 @@ const expired = (m: MessageWithMedia) =>
  * assinar vira `pending` (a conversa continua legível). Só toca no storage se
  * houver link a assinar.
  */
-export async function resolverMidiasDoHistorico(
+export async function resolveHistoryMedia(
   messages: ReadonlyArray<MessageWithMedia>,
   { comLink: withLink = true }: { comLink?: boolean } = {},
-): Promise<Map<string, MediaDoHistorico>> {
-  const out = new Map<string, MediaDoHistorico>();
+): Promise<Map<string, HistoryMedia>> {
+  const out = new Map<string, HistoryMedia>();
   const withMedia = messages.filter((m) => m.media_storage_path || m.media_url || expired(m));
   if (withMedia.length === 0) return out;
 
@@ -308,7 +308,7 @@ export async function resolverMidiasDoHistorico(
       try {
         const { data, error } = await storage.createSignedUrl(
           m.caminho,
-          VALIDADE_DO_LINK_DE_MIDIA_S,
+          MEDIA_LINK_TTL_S,
         );
         out.set(
           m.id,
@@ -406,7 +406,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // por 1h para foto ou áudio de cliente, iria para o provedor de IA e para os
     // registros da rodada, e o agente não tem como abri-lo. Tipo e estado ficam.
     // Pela API (sem contato do turno) o link sai normalmente.
-    const media = await resolverMidiasDoHistorico(result.messages, {
+    const media = await resolveHistoryMedia(result.messages, {
       comLink: !ctx.contatoDoTurno,
     });
     // ── QUEM DA EQUIPE FALOU, E POR QUE ISSO CUSTA UMA LEITURA POR PÁGINA (#4077) ──
@@ -438,7 +438,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
         // Mídia utilizável por quem consome pela API: tipo, tamanho e um link
         // temporário do arquivo já guardado (`media_url` é o endereço interno do
         // gateway e não serve fora dele). Ver `resolverMidiasDoHistorico`.
-        ...projetarDerivadoNoHistorico(m, ctx),
+        ...projectDerivedMediaInHistory(m, ctx),
         media_mime: m.media_mime ?? null,
         media_size_bytes: m.media_size_bytes ?? null,
         media_status: media.get(m.id)?.status ?? "none",

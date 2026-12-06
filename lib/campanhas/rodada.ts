@@ -16,7 +16,7 @@ import {
   failurePhrase,
 } from "@/lib/channels/erro-da-plataforma";
 import { logger } from "@/lib/logger";
-import { OrgNaoOperanteError, STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { InactiveOrgError, OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 
 import { campaignBubbles, sendInBubbles, pauseBetweenBubbles } from "./baloes";
 import { exclusionReason, optedOutOfMarketing, exitStatus } from "./elegibilidade";
@@ -178,7 +178,7 @@ export async function runCampaignRound(
       .from("campaigns")
       .select(CAMPAIGN_COLUMNS_WITH_EMBED)
       .eq("status", "running")
-      .eq("organizations.status", STATUS_OPERANTE)
+      .eq("organizations.status", OPERATING_STATUS)
       .order("started_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(CAMPAIGNS_PER_PAGE);
@@ -211,7 +211,7 @@ export async function runCampaignRound(
 
 
 
-    const running = rows.filter((campaign) => ehOperante(statusDaOrgEmbutida(campaign.organizations)));
+    const running = rows.filter((campaign) => isOperating(embeddedOrgStatus(campaign.organizations)));
 
     for (const campaign of running) {
 
@@ -279,7 +279,7 @@ async function promoteScheduled(
     .select("id, organizations:organization_id!inner(status)")
     .eq("status", "scheduled")
     .lte("scheduled_at", now.toISOString())
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .order("scheduled_at", { ascending: true })
     .limit(PROMOTED_PER_RUN);
   if (failureOfChoice) {
@@ -749,7 +749,7 @@ export async function recordSendException(
   recipientId: string,
   err: unknown,
 ): Promise<string> {
-  if (err instanceof OrgNaoOperanteError) {
+  if (err instanceof InactiveOrgError) {
     await admin
       .from("campaign_recipients")
       .update({ status: "pending", sending_at: null })

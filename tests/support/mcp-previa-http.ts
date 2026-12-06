@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { fetchDeSaida } from "@/lib/mcp/servidor-externo/chamada";
+import { outboundFetch } from "@/lib/mcp/servidor-externo/chamada";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
@@ -73,7 +73,7 @@ export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
     });
   } catch (error) { server.closeAllConnections(); server.close(); throw error; }
   const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
-  const fetchOfProvider = fetchDeSaida(endpoint, {
+  const fetchOfProvider = outboundFetch(endpoint, {
     conferirUrl: (target) => { if (target !== endpoint) assertSafeOutboundUrl(target); },
     conferirIp: async (host) => { if (host !== "127.0.0.1") await assertSafeResolvedDestination(host); },
   });

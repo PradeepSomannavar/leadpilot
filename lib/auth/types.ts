@@ -1,7 +1,7 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 
 export type Role = "viewer" | "agent" | "ai_operator" | "manager" | "admin";
@@ -121,7 +121,7 @@ export interface ActiveOrg {
 
   modulos_ligados?: readonly OptionalModule[];
 
-  capacidades_ligadas?: readonly CapacidadeDaOrganizacao[];
+  capacidades_ligadas?: readonly OrganizationCapability[];
 
   marca?: {
     readonly nome?: string;

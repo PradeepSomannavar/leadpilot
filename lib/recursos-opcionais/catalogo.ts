@@ -1,53 +1,53 @@
 import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
 import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, INSTALLATION_ONLY_MODULES, type OptionalModule } from "@/lib/instalacao/modulos";
-import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
+import { catalogModule } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { readJevConfig } from "@/lib/ai/decisao/config";
-import { capacidadesLigadas, type CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities, type OrganizationCapability } from "@/lib/organizacao/capacidades";
 import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
-import { configAssinatura } from "@/lib/messaging/assinatura";
+import { signatureConfig } from "@/lib/messaging/assinatura";
 
-export type NivelDoRecurso = "instalacao" | "organizacao" | "agente" | "servidor";
+export type FeatureLevel = "instalacao" | "organizacao" | "agente" | "servidor";
 
-export type EstadoDoRecurso = "ligado" | "desligado" | "varia" | "nao_verificado" | "nao_lido";
+export type FeatureState = "ligado" | "desligado" | "varia" | "nao_verificado" | "nao_lido";
 
-export type QuemDecide = "dono_do_servidor" | "admin" | "manager";
+export type DecisionMaker = "dono_do_servidor" | "admin" | "manager";
 
-export interface FontesDeEstado {
+export interface StateSources {
   modulos: readonly OptionalModule[] | null;
   settings: Record<string, unknown> | null;
   servidor: Readonly<Record<string, boolean | null>>;
   telefonia: boolean | null;
 }
 
-export interface RecursoOpcional {
+export interface OptionalFeature {
   id: string;
   nome: string;
   oQueFaz: string;
-  nivel: NivelDoRecurso;
+  nivel: FeatureLevel;
   padrao: "ligado" | "desligado" | "varia";
-  quemDecide: QuemDecide;
+  quemDecide: DecisionMaker;
   href: string | null;
   modulo?: OptionalModule;
-  capacidade?: CapacidadeDaOrganizacao;
+  capacidade?: OrganizationCapability;
   comoLigar?: string;
-  ler?: (f: FontesDeEstado) => EstadoDoRecurso;
+  ler?: (f: StateSources) => FeatureState;
 }
 
 function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-const varies = (): EstadoDoRecurso => "varia";
+const varies = (): FeatureState => "varia";
 
 function bySettings(enabled: (s: Record<string, unknown>) => boolean) {
-  return (f: FontesDeEstado): EstadoDoRecurso =>
+  return (f: StateSources): FeatureState =>
     f.settings === null ? "nao_lido" : enabled(f.settings) ? "ligado" : "desligado";
 }
 
 function byServer(id: string) {
-  return (f: FontesDeEstado): EstadoDoRecurso => {
+  return (f: StateSources): FeatureState => {
     const v = f.servidor[id];
     return v === true ? "ligado" : v === false ? "desligado" : "nao_lido";
   };
@@ -156,7 +156,7 @@ const TEXT_OF_MODULE: Record<OptionalModule, { nome: string; oQueFaz: string }> 
   },
 };
 
-export function portaDoModuloNaEmpresa(module: OptionalModule): { href: string; minRole?: Role } | null {
+export function companyModuleEntryPoint(module: OptionalModule): { href: string; minRole?: Role } | null {
   const entry = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.modulo === module);
   return entry ? { href: entry.href, minRole: entry.minRole } : null;
 }
@@ -164,10 +164,10 @@ export function portaDoModuloNaEmpresa(module: OptionalModule): { href: string; 
 const byFlag = (moduleLocal: OptionalModule) => (OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(moduleLocal);
 
 function moduleHasRow(moduleLocal2: OptionalModule): boolean {
-  return byFlag(moduleLocal2) || moduloDoCatalogo(moduleLocal2) !== undefined;
+  return byFlag(moduleLocal2) || catalogModule(moduleLocal2) !== undefined;
 }
 
-const MODULES: RecursoOpcional[] = OPTIONAL_MODULES.filter(moduleHasRow).map((moduleLocal3) => ({
+const MODULES: OptionalFeature[] = OPTIONAL_MODULES.filter(moduleHasRow).map((moduleLocal3) => ({
   id: `modulo:${moduleLocal3}`,
   ...TEXT_OF_MODULE[moduleLocal3],
   nivel: "instalacao" as const,
@@ -175,11 +175,11 @@ const MODULES: RecursoOpcional[] = OPTIONAL_MODULES.filter(moduleHasRow).map((mo
   quemDecide: "dono_do_servidor" as const,
   href: byFlag(moduleLocal3) ? "/admin/sistema" : "/admin/modulos",
   modulo: moduleLocal3,
-  ler: (f: FontesDeEstado): EstadoDoRecurso =>
+  ler: (f: StateSources): FeatureState =>
     f.modulos === null ? "nao_lido" : f.modulos.includes(moduleLocal3) ? "ligado" : "desligado",
 }));
 
-const OF_INSTALLATION: RecursoOpcional[] = [
+const OF_INSTALLATION: OptionalFeature[] = [
   {
     id: "orcamento_de_ia",
     nome: "AI spend protection",
@@ -236,7 +236,7 @@ const OF_INSTALLATION: RecursoOpcional[] = [
   },
 ];
 
-const OF_SERVER: RecursoOpcional[] = [
+const OF_SERVER: OptionalFeature[] = [
   {
     id: "email",
     nome: "Email",
@@ -362,8 +362,8 @@ const OF_SERVER: RecursoOpcional[] = [
   },
 ];
 
-const OF_COMPANY: RecursoOpcional[] = [
-  { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadencias", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : capacidadesLigadas(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
+const OF_COMPANY: OptionalFeature[] = [
+  { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadencias", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : enabledCapabilities(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
   {
     id: "conversa_fica_com_quem_atendeu",
     nome: "The conversation stays with whoever handled it",
@@ -403,7 +403,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     quemDecide: "manager",
     href: "/app/settings/atendimento",
     ler: bySettings((s) => {
-      const c = configAssinatura(s);
+      const c = signatureConfig(s);
       return c.humanos || c.ia;
     }),
   },
@@ -654,7 +654,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     quemDecide: "admin",
     href: "/app/settings/tenant",
     capacidade: "apresentacao_do_catalogo",
-    ler: bySettings((s) => capacidadesLigadas(s, []).includes("apresentacao_do_catalogo")),
+    ler: bySettings((s) => enabledCapabilities(s, []).includes("apresentacao_do_catalogo")),
   },
   {
     id: "capacidade_do_produto",
@@ -666,7 +666,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     quemDecide: "admin",
     href: "/app/settings/tenant",
     capacidade: "capacidade_do_produto",
-    ler: bySettings((s) => capacidadesLigadas(s, []).includes("capacidade_do_produto")),
+    ler: bySettings((s) => enabledCapabilities(s, []).includes("capacidade_do_produto")),
   },
   {
     id: "propostas_da_empresa",
@@ -681,13 +681,13 @@ const OF_COMPANY: RecursoOpcional[] = [
     ler: (f) =>
       f.settings === null || f.modulos === null
         ? "nao_lido"
-        : capacidadesLigadas(f.settings, f.modulos).includes("propostas")
+        : enabledCapabilities(f.settings, f.modulos).includes("propostas")
           ? "ligado"
           : "desligado",
   },
 ];
 
-const OF_EACH_AGENT: RecursoOpcional[] = [
+const OF_EACH_AGENT: OptionalFeature[] = [
   {
     id: "passagem_por_assunto_juridico",
     nome: "Handoff on legal matters",
@@ -723,7 +723,7 @@ const OF_EACH_AGENT: RecursoOpcional[] = [
   },
 ];
 
-export const RECURSOS_OPCIONAIS: readonly RecursoOpcional[] = [
+export const OPTIONAL_FEATURES: readonly OptionalFeature[] = [
   ...MODULES,
   ...OF_INSTALLATION,
   ...OF_SERVER,
@@ -731,7 +731,7 @@ export const RECURSOS_OPCIONAIS: readonly RecursoOpcional[] = [
   ...OF_EACH_AGENT,
 ];
 
-export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS.filter(
+export const COMPANY_MODULES: readonly OptionalFeature[] = OPTIONAL_FEATURES.filter(
   (r) =>
     r.nivel === "instalacao" &&
     !!r.modulo &&
@@ -739,7 +739,7 @@ export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS
     !MODULES_NOT_YET_ENABLEABLE.includes(r.modulo),
 );
 
-export function estadoDoRecurso(feature: RecursoOpcional, sources: FontesDeEstado): EstadoDoRecurso {
+export function featureState(feature: OptionalFeature, sources: StateSources): FeatureState {
   try {
     if (feature.modulo && feature.nivel !== "instalacao") {
       if (sources.modulos === null) return "nao_lido";
@@ -751,7 +751,7 @@ export function estadoDoRecurso(feature: RecursoOpcional, sources: FontesDeEstad
   }
 }
 
-export const ROTULO_DO_ESTADO: Record<EstadoDoRecurso, string> = {
+export const STATE_LABEL: Record<FeatureState, string> = {
   ligado: "On",
   desligado: "Off",
   varia: "Varies by item",
@@ -759,13 +759,13 @@ export const ROTULO_DO_ESTADO: Record<EstadoDoRecurso, string> = {
   nao_lido: "I couldn't read it right now",
 };
 
-export const ROTULO_DE_QUEM_DECIDE: Record<QuemDecide, string> = {
+export const DECISION_MAKER_LABEL: Record<DecisionMaker, string> = {
   dono_do_servidor: "Whoever administers the server",
   admin: "Company administrator",
   manager: "Manager or administrator",
 };
 
-export const ROTULO_DO_PADRAO: Record<RecursoOpcional["padrao"], string> = {
+export const DEFAULT_LABEL: Record<OptionalFeature["padrao"], string> = {
   ligado: "Default: on",
   desligado: "Default: off",
   varia: "Default: varies",

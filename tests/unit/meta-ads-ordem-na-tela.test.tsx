@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
@@ -11,8 +11,8 @@ afterEach(cleanup);
 function row(
   campaignId: string,
   createdIn: string | null,
-  adjustments: Partial<LinhaDeCampanha> = {},
-): LinhaDeCampanha {
+  adjustments: Partial<CampaignRow> = {},
+): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,

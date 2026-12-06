@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gerarOcorrencias } from "@/lib/tarefas/recorrencia";
 
@@ -23,7 +23,7 @@ async function handle(req: NextRequest): Promise<Response> {
   try {
     // A stopped organization (suspended, redacted, archived) neither spends nor speaks —
     // its series stays stored and goes back to generating when the org returns.
-    const stopped = new Set(await idsDeOrgsParadas(createAdminClient()));
+    const stopped = new Set(await inactiveOrgIds(createAdminClient()));
     const result = await gerarOcorrencias(applicationPort(), new Date(), stopped);
     if (result.criadas > 0) {
       logger.info("[task-recurrence] ocorrências geradas", {

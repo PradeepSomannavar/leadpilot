@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { env } from "@/lib/env";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 
 describe("assertUrlDeMidiaSegura", () => {
   it("aceita the URL assinada by the Storage desta instalaçãthe, without consultar DNS", async () => {
     await expect(
-      assertUrlDeMidiaSegura(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/sign/propostas/o/p.pdf?token=t`),
+      assertSafeMediaUrl(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/sign/propostas/o/p.pdf?token=t`),
     ).resolves.toBeUndefined();
   });
 
@@ -19,6 +19,6 @@ describe("assertUrlDeMidiaSegura", () => {
 
     ["Storage de outra origem", "http://127.0.0.1:54321/storage/v1/object/sign/x?token=t", "unsafe_url:private_host"],
   ])("recusa %s", async (_name, url, reason) => {
-    await expect(assertUrlDeMidiaSegura(url)).rejects.toThrow(reason);
+    await expect(assertSafeMediaUrl(url)).rejects.toThrow(reason);
   });
 });

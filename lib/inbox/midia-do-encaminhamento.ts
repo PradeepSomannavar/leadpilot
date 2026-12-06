@@ -1,6 +1,6 @@
 
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -75,7 +75,7 @@ export async function resolveForwardingMedia(
     try {
 
 
-      await assertUrlDeMidiaSegura(source.media_url);
+      await assertSafeMediaUrl(source.media_url);
     } catch {
       return { tipo: "aguardando" };
     }

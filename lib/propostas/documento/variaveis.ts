@@ -1,7 +1,7 @@
 // lib/propostas/documento/variaveis.ts
 const DEFAULT_VARIABLE = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 
-export function extrairVariaveis(text: string): string[] {
+export function extractVariables(text: string): string[] {
   const found = new Set<string>();
   for (const m of text.matchAll(DEFAULT_VARIABLE)) {
     // O padrão tem exatamente 1 grupo de captura — se `m` existe, `m[1]`
@@ -34,7 +34,7 @@ function formatValue(value: unknown): string {
  * Substitui `{{caminho}}` pelo valor resolvido em `dados` (spec §7 item 1).
  * Valor ausente vira "[a definir]" e entra em `faltantes` (item 2);
  */
-export function substituirVariaveis(
+export function replaceVariables(
   text: string,
   data: Record<string, unknown>,
 ): { textoRenderizado: string; faltantes: string[] } {

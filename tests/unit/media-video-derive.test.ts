@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ENTRADA_DE_VIDEO, deriveVideoText } from "@/lib/messaging/media/video-derive";
+import { VIDEO_INPUT, deriveVideoText } from "@/lib/messaging/media/video-derive";
 
 
 
@@ -45,10 +45,10 @@ describe("deriveVideoText", () => {
     for (const [args] of runFfmpeg.mock.calls) {
       const before = args.slice(0, args.indexOf("-i"));
       expect(args.indexOf("-i")).toBeGreaterThan(0);
-      for (let k = 0; k < ENTRADA_DE_VIDEO.length; k += 2) {
-        const flag = ENTRADA_DE_VIDEO[k]!;
+      for (let k = 0; k < VIDEO_INPUT.length; k += 2) {
+        const flag = VIDEO_INPUT[k]!;
         expect(before, `${flag} antes do -i`).toContain(flag);
-        expect(before[before.indexOf(flag) + 1]).toBe(ENTRADA_DE_VIDEO[k + 1]);
+        expect(before[before.indexOf(flag) + 1]).toBe(VIDEO_INPUT[k + 1]);
       }
     }
   });

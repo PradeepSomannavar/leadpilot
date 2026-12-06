@@ -9,9 +9,9 @@ import {
 } from "@/lib/ai/decisao/campo-do-negocio";
 import { FIELD_CHECK } from "@/lib/ai/decisao/tarefas";
 import {
-  conferirCamposPersonalizados,
-  mensagensPendentesDoTurno,
-  origemEhAgenteDeIa,
+  checkCustomFields,
+  pendingTurnMessages,
+  isAiAgentOrigin,
 } from "@/lib/mcp/conferencia-de-campos";
 import type { McpContext } from "@/lib/mcp/types";
 
@@ -147,7 +147,7 @@ async function shift(
   fields: Record<string, unknown>,
   r: ResponsesJev,
   config: unknown = DECIDING,
-): Promise<{ resultado: Awaited<ReturnType<typeof conferirCamposPersonalizados>>; f: FalseDatabase }> {
+): Promise<{ resultado: Awaited<ReturnType<typeof checkCustomFields>>; f: FalseDatabase }> {
   const f: FalseDatabase = {
     inseridas: {},
     lidas: [],
@@ -160,7 +160,7 @@ async function shift(
     })),
     pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
   };
-  const result = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, fields, {
+  const result = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, fields, {
     ...KEY,
     fetchImpl: jev(r),
   });
@@ -171,10 +171,10 @@ describe("ratchet by origin — screen, third-party API and automation check not
   it("the origin of the AI agent is the shift role AND the shift contact", () => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: null, mensagens: [], pipelineSettings: null };
     databaseFalse(f);
-    expect(origemEhAgenteDeIa({ role: "ai_operator", contatoDoTurno: CONTACT })).toBe(true);
-    expect(origemEhAgenteDeIa({ role: "manager", contatoDoTurno: CONTACT })).toBe(false);
-    expect(origemEhAgenteDeIa({ role: "ai_operator" })).toBe(false);
-    expect(origemEhAgenteDeIa({ role: "admin" })).toBe(false);
+    expect(isAiAgentOrigin({ role: "ai_operator", contatoDoTurno: CONTACT })).toBe(true);
+    expect(isAiAgentOrigin({ role: "manager", contatoDoTurno: CONTACT })).toBe(false);
+    expect(isAiAgentOrigin({ role: "ai_operator" })).toBe(false);
+    expect(isAiAgentOrigin({ role: "admin" })).toBe(false);
     expect(f.lidas).toEqual([]);
   });
 
@@ -187,7 +187,7 @@ describe("ratchet by origin — screen, third-party API and automation check not
       mensagens: [{ direction: "inbound", body: "procuro algo pequeno", created_at: "2026-09-01T10:00:00.000Z" }],
       pipelineSettings: null,
     };
-    const r = await conferirCamposPersonalizados(
+    const r = await checkCustomFields(
       ctxDoAgent(databaseFalse(f), { role: "manager" }),
       { leadId: LEAD },
       { quartos: 1 },
@@ -201,7 +201,7 @@ describe("ratchet by origin — screen, third-party API and automation check not
 
   it("without custom_fields nothing changes", async () => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: null, mensagens: [], pipelineSettings: null };
-    const r = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, undefined);
+    const r = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, undefined);
     expect(r.estado).toBe("nao_conferida");
     expect(f.lidas).toEqual([]);
   });
@@ -261,7 +261,7 @@ describe("in CREATION (crm_create_lead, #2302) — the funnel comes from the arg
       pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
     };
     const r: ResponsesJev = { respostas: { dito_quartos: 0.2, contrario_quartos: 0.1 }, chamadas: [] };
-    const result = await conferirCamposPersonalizados(
+    const result = await checkCustomFields(
       ctxDoAgent(databaseFalse(f)),
       { pipelineId: "66666666-6666-4666-8666-666666666666" },
       { quartos: 1 },
@@ -301,7 +301,7 @@ describe("fail-open — task turned off, without credentials or provider out wri
       mensagens: [{ direction: "inbound", body: "procuro algo pequeno", created_at: "2026-09-01T10:00:00.000Z" }],
       pipelineSettings: null,
     };
-    const r = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, { quartos: 1 }, {
+    const r = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, { quartos: 1 }, {
       buscarChave: () => Promise.resolve(null),
       fetchImpl: jev({ respostas: {}, chamadas: [] }),
     });
@@ -401,7 +401,7 @@ describe("the shift messages — the Conversator before the response, the Operat
   });
   const pending = async (messages: FalseDatabase["mensagens"]) => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: CONVERSATION, mensagens: messages, pipelineSettings: null };
-    return (await mensagensPendentesDoTurno(ctxDoAgent(databaseFalse(f)))).mensagens;
+    return (await pendingTurnMessages(ctxDoAgent(databaseFalse(f)))).mensagens;
   };
   const history = [
     msg("inbound", "oi, quero alugar", 0),

@@ -10,9 +10,9 @@ import { rejectionResponse } from "@/lib/api/recusa";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  criarEntradaAutomatica,
-  listarEntradasAutomaticas,
-  type DepsDaOperacao,
+  createAutomaticIntake,
+  listAutomaticIntakes,
+  type OperationsDeps,
 } from "@/lib/operacao/entradas-automaticas";
 import { createWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +29,7 @@ export async function GET(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const entries = await listarEntradasAutomaticas({
+    const entries = await listAutomaticIntakes({
       supabase,
       organizationId: authz.org.orgId,
       actor: { type: "user", id: authz.user.id, role: authz.org.role },
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const deps: DepsDaOperacao = {
+  const deps: OperationsDeps = {
     supabase,
     organizationId: authz.org.orgId,
     actor: { type: "user", id: authz.user.id, role: authz.org.role },
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   };
 
   try {
-    const createdRecord = await criarEntradaAutomatica(deps, {
+    const createdRecord = await createAutomaticIntake(deps, {
       name: parsed.data.name,
       default_pipeline_id: parsed.data.default_pipeline_id,
       default_stage_id: parsed.data.default_stage_id,

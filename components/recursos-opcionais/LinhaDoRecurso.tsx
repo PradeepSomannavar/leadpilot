@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  ROTULO_DE_QUEM_DECIDE,
-  ROTULO_DO_PADRAO,
-  type EstadoDoRecurso,
-  type RecursoOpcional,
+  DECISION_MAKER_LABEL,
+  DEFAULT_LABEL,
+  type FeatureState,
+  type OptionalFeature,
 } from "@/lib/recursos-opcionais/catalogo";
 
-const VARIANT: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warning"> = {
+const VARIANT: Record<FeatureState, "success" | "neutral" | "info" | "warning"> = {
   ligado: "success",
   desligado: "neutral",
   varia: "info",
@@ -26,8 +26,8 @@ export function LinhaDoRecurso({
   ajustar: adjust,
   idioma: language,
 }: {
-  recurso: RecursoOpcional;
-  estado: EstadoDoRecurso;
+  recurso: OptionalFeature;
+  estado: FeatureState;
   rotuloDoEstado: string;
   ajustar: string | null;
   idioma: Idioma;
@@ -44,8 +44,8 @@ export function LinhaDoRecurso({
           <p className="text-sm text-muted-foreground">{translate(feature.comoLigar, language)}</p>
         )}
         <p className="text-xs text-muted-foreground">
-          {translate(ROTULO_DE_QUEM_DECIDE[feature.quemDecide], language)} ·{" "}
-          {translate(ROTULO_DO_PADRAO[feature.padrao], language)}
+          {translate(DECISION_MAKER_LABEL[feature.quemDecide], language)} ·{" "}
+          {translate(DEFAULT_LABEL[feature.padrao], language)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">

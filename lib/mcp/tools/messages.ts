@@ -8,9 +8,9 @@ import {
   conversationChannel,
   prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
-import { copiarMaterialNoStorage } from "@/lib/materiais/copiar-no-storage";
+import { copyMaterialInStorage } from "@/lib/materiais/copiar-no-storage";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
-import { depsDoRitmo, registrarEnvioPorToken, segurarEnvioPorToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { paceDeps, recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpToolDefinition } from "../types";
 
@@ -79,8 +79,8 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
 
     // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas
     // (`lib/mcp/rate-limit.ts`) não sabe de warm-up nem de teto diário do número.
-    const pacing = await depsDoRitmo(createAdminClient());
-    const reserved = await segurarEnvioPorToken(pacing, {
+    const pacing = await paceDeps(createAdminClient());
+    const reserved = await holdSendByToken(pacing, {
       organizationId: ctx.organizationId,
       conversationId: parsed.conversation_id,
       requestId: ctx.requestId,
@@ -95,7 +95,7 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
       },
       parsed,
     );
-    await registrarEnvioPorToken(pacing, ctx.organizationId, reserved, message.status);
+    await recordSendByToken(pacing, ctx.organizationId, reserved, message.status);
 
     const response = {
       message_id: message.id,
@@ -179,7 +179,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
     // em turno: a lista `crm_materiais_do_agente` não se aplica a ela.
     const prepared = await prepareCompanyMaterial(
       pool,
-      copiarMaterialNoStorage({
+      copyMaterialInStorage({
         warn: (msg, fields) => console.warn(`[mcp.send_material] ${msg}`, fields ?? {}),
       }),
       {
@@ -198,8 +198,8 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
     );
     if (!prepared.ok) throw new Error(prepared.code);
 
-    const pacing = await depsDoRitmo(createAdminClient());
-    const reserved = await segurarEnvioPorToken(pacing, {
+    const pacing = await paceDeps(createAdminClient());
+    const reserved = await holdSendByToken(pacing, {
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
       requestId: ctx.requestId,
@@ -224,7 +224,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
         metadata: { material_id: prepared.material.id },
       },
     );
-    await registrarEnvioPorToken(pacing, ctx.organizationId, reserved, message.status);
+    await recordSendByToken(pacing, ctx.organizationId, reserved, message.status);
 
     const response = {
       message_id: message.id,

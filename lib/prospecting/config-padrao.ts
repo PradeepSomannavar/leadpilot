@@ -1,13 +1,13 @@
 import { campaignConfigSchema, type CampaignConfig } from "./schema";
 
-export interface LeitorDeConsulta {
+export interface QueryReader {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>;
 }
 
-export const INSTRUCAO_NEUTRA = "Introduce yourself and talk about what the company offers, without making anything up.";
-export const QUALIFICACAO_NEUTRA = "Understand whether the person is interested in talking about the offer.";
+export const NEUTRAL_INSTRUCTION = "Introduce yourself and talk about what the company offers, without making anything up.";
+export const NEUTRAL_QUALIFICATION = "Understand whether the person is interested in talking about the offer.";
 
-export interface ConfigPadrao {
+export interface DefaultConfig {
   config: Omit<CampaignConfig, "ofertas">;
   agenteId: string;
 }
@@ -22,10 +22,10 @@ const SQL_CONFIG_DEFAULT =
   "and a.paused_at is null and a.operation_mode = 'automatic' " +
   "order by pc.updated_at desc limit $2";
 
-export async function configPadraoDaOrganizacao(
-  db: LeitorDeConsulta,
+export async function defaultOrganizationConfig(
+  db: QueryReader,
   org: string,
-): Promise<ConfigPadrao | null> {
+): Promise<DefaultConfig | null> {
   const { rows } = await db.query(SQL_CONFIG_DEFAULT, [org, CAMPAIGNS_EXAMINED]);
   for (const row of rows) {
     const cfg = campaignConfigSchema.safeParse(row.config);
@@ -38,7 +38,7 @@ export async function configPadraoDaOrganizacao(
       void _offersOfCampaignOld;
       void _timestampOfCampaignOld;
       return {
-        config: { ...rest, instruction: INSTRUCAO_NEUTRA, qualification: QUALIFICACAO_NEUTRA },
+        config: { ...rest, instruction: NEUTRAL_INSTRUCTION, qualification: NEUTRAL_QUALIFICATION },
         agenteId: cfg.data.agent_id,
       };
     }

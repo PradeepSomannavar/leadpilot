@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { translate } from "@/lib/i18n/dicionario";
 import { textLanguage } from "@/lib/i18n/idiomas";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 
 
@@ -194,7 +194,7 @@ export async function requestSatisfactionOnClose(
         // perguntei", e a varredura de vencidos fecha o pedido no fim da janela.
       }
     }
-    if (error instanceof OrgNaoOperanteError) return { pedida: false, motivo: "org_parada" };
+    if (error instanceof InactiveOrgError) return { pedida: false, motivo: "org_parada" };
     return { pedida: false, motivo: "erro" };
   }
 }

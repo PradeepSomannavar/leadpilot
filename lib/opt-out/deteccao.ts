@@ -1,7 +1,7 @@
 /** QUEM PEDIU PARA SAIR — a regra, num lugar só. */
 
 /** minúsculas, sem acento — a forma sobre a qual todos os padrões daqui rodam. */
-export function normalizarTexto(text: string): string {
+export function normalizeText(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
@@ -12,7 +12,7 @@ export function normalizarTexto(text: string): string {
  * Palavra-chave enviada SOZINHA (mensagem inteira = a palavra) — a convenção
  * universal de descadastro em canais de mensagem.
  */
-export const PALAVRAS_DE_OPT_OUT: ReadonlySet<string> = new Set([
+export const OPT_OUT_WORDS: ReadonlySet<string> = new Set([
   "stop",
   "parar",
   "pare",
@@ -284,7 +284,7 @@ const SENTENCES_AMBIGUOUS_OF_OPT_OUT: readonly RegExp[] = [
 /** A mensagem inteira é a palavra-chave (ignorando pontuação e emoji de borda). */
 function isWordIsolated(normalized: string): boolean {
   const onlyLetters = normalized.replace(/[^a-z]/gu, "");
-  return PALAVRAS_DE_OPT_OUT.has(onlyLetters);
+  return OPT_OUT_WORDS.has(onlyLetters);
 }
 
 /**
@@ -302,7 +302,7 @@ function isSignatureOfAttendant(row: string): boolean {
  * O texto SEM a assinatura da atendente na primeira linha — pura e pequena,
  * para rodar na ENTRADA de toda decisão que hoje olha o texto cru.
  */
-export function semAssinaturaDaAtendente(text: string): string {
+export function withoutAgentSignature(text: string): string {
   const breakValue = text.indexOf("\n");
   if (breakValue === -1) return text;
   const rest = text.slice(breakValue + 1);
@@ -315,7 +315,7 @@ export function semAssinaturaDaAtendente(text: string): string {
  * É a mesma régua de sempre — não sabe nada sobre assinatura.
  */
 function isRequestUnambiguous(text: string): boolean {
-  const normalized = normalizarTexto(text.trim());
+  const normalized = normalizeText(text.trim());
   if (normalized === "") return false;
   if (isWordIsolated(normalized)) return true;
   return SENTENCES_OF_OPT_OUT.some((re) => re.test(normalized));
@@ -323,7 +323,7 @@ function isRequestUnambiguous(text: string): boolean {
 
 /** A régua do AMBÍGUO sobre um texto — o irmão conservador de cima. */
 function isSignalAmbiguous(text: string): boolean {
-  const normalized = normalizarTexto(text.trim());
+  const normalized = normalizeText(text.trim());
   if (normalized === "") return false;
   return SENTENCES_AMBIGUOUS_OF_OPT_OUT.some((re) => re.test(normalized));
 }
@@ -332,19 +332,19 @@ function isSignalAmbiguous(text: string): boolean {
  * É pedido de descadastro INEQUÍVOCO? Só este autoriza gravar `is_blocked` —
  * ver o cabeçalho deste arquivo sobre por que o ambíguo não entra aqui.
  */
-export function ehPedidoDeOptOut(text: string | null | undefined): boolean {
+export function isOptOutRequest(text: string | null | undefined): boolean {
   if (!text) return false;
-  return isRequestUnambiguous(text) || isRequestUnambiguous(semAssinaturaDaAtendente(text.trim()));
+  return isRequestUnambiguous(text) || isRequestUnambiguous(withoutAgentSignature(text.trim()));
 }
 
 /**
  * É pedido de descadastro INEQUÍVOCO **ou** sinal ambíguo de que a pessoa quer
  * parar? Sinal conservador do runtime: para de responder e escala;
  */
-export function ehOptOutProvavel(text: string | null | undefined): boolean {
+export function isLikelyOptOut(text: string | null | undefined): boolean {
   if (!text) return false;
-  if (ehPedidoDeOptOut(text)) return true;
-  return isSignalAmbiguous(text) || isSignalAmbiguous(semAssinaturaDaAtendente(text.trim()));
+  if (isOptOutRequest(text)) return true;
+  return isSignalAmbiguous(text) || isSignalAmbiguous(withoutAgentSignature(text.trim()));
 }
 
 /**
@@ -357,15 +357,15 @@ const WORDS_OF_OUTPUT_OF_FOOTER: ReadonlySet<string> = new Set(["parar", "pare",
  * A mensagem COMEÇA com a palavra de saída? ("Parar não é daqui", "Pare de me
  * mandar", "STOP!")
  */
-export function comecaComPalavraDeSaida(text: string | null | undefined): boolean {
+export function startsWithOptOutWord(text: string | null | undefined): boolean {
   if (!text) return false;
-  const normalized = normalizarTexto(text.trim());
+  const normalized = normalizeText(text.trim());
   const first = normalized.match(/[a-z]+/u)?.[0];
   if (first === undefined) return false;
-  if (!WORDS_OF_OUTPUT_OF_FOOTER.has(first) || !PALAVRAS_DE_OPT_OUT.has(first)) return false;
+  if (!WORDS_OF_OUTPUT_OF_FOOTER.has(first) || !OPT_OUT_WORDS.has(first)) return false;
   // "Pare de mandar o pedido nesse endereço", "Parar de tomar o remédio faz mal?":
   if (/^[^a-z]*[a-z]+\s+de\b/u.test(normalized) || normalized.includes("?")) {
-    return ehOptOutProvavel(text);
+    return isLikelyOptOut(text);
   }
   return true;
 }

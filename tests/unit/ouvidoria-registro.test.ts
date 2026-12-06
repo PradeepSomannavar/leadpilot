@@ -8,8 +8,8 @@ vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabled }));
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { lerManifestacao } from "@/lib/ouvidoria/leitura";
-import { gerarProtocolo, registrarManifestacao } from "@/lib/ouvidoria/registro";
+import { readReport } from "@/lib/ouvidoria/leitura";
+import { generateTrackingCode, registerReport } from "@/lib/ouvidoria/registro";
 import { OUTRA_ORG, ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const CONTACT = "55555555-5555-4555-8555-555555555555";
@@ -31,7 +31,7 @@ beforeEach(() => {
 
 describe("generateProtocol — the number is from the server", () => {
   it("follows OUV-YYYYMMDD-XXXXXXXX, with the day in UTC", () => {
-    const protocol = gerarProtocolo(new Date("2026-10-28T23:30:00-03:00"), () =>
+    const protocol = generateTrackingCode(new Date("2026-10-28T23:30:00-03:00"), () =>
       Buffer.from([0x0a, 0x1b, 0x2c, 0x3d]),
     );
 
@@ -42,7 +42,7 @@ describe("generateProtocol — the number is from the server", () => {
   });
 
   it("two protocols in a row are not the same number", () => {
-    expect(gerarProtocolo()).not.toBe(gerarProtocolo());
+    expect(generateTrackingCode()).not.toBe(generateTrackingCode());
   });
 });
 
@@ -50,7 +50,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   it("records the manifestation with protocol generated here, status received", async () => {
     const db = makeDb({ organizationSettings: ENABLED });
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "  O pedido nunca chegou e ninguém respondeu.  ",
       canal: "whatsapp",
     });
@@ -78,7 +78,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   it("⭐ protocol coming from the client is REFUSED, and nothing is recorded", async () => {
     const db = makeDb({ organizationSettings: ENABLED });
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "Quero reclamar do atendimento.",
       canal: "web",
 
@@ -93,7 +93,7 @@ describe("registerManifestation — the line is born with the server protocol", 
     const db = makeDb({ organizationSettings: ENABLED, leads: [] });
     db.tabelas.crm_stages.push({ id: "e1", organization_id: ORG_ID, pipeline_id: "p1" });
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "A entrega atrasou duas semanas.",
       canal: "telefone",
     });
@@ -111,7 +111,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   it("module turned off (or without the key) does not register anything", async () => {
     for (const settings of [null, {}, { ouvidoria: { ativa: false } }, { ouvidoria: { ativa: "true" } }]) {
       const db = makeDb({ organizationSettings: settings });
-      const result = await registrarManifestacao(deps(db), {
+      const result = await registerReport(deps(db), {
         texto: "Reclamação de um módulo desligado.",
         canal: "web",
       });
@@ -126,7 +126,7 @@ describe("registerManifestation — the line is born with the server protocol", 
     moduleEnabled.mockResolvedValue(false);
     const db = makeDb({ organizationSettings: ENABLED });
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "Reclamação numa instalação sem o módulo.",
       canal: "whatsapp",
     });
@@ -146,7 +146,7 @@ describe("registerManifestation — the line is born with the server protocol", 
       { texto: "ok", canal: "whatsapp", status: "concluida" },
       {},
     ]) {
-      await expect(registrarManifestacao(deps(db), entry)).resolves.toEqual({
+      await expect(registerReport(deps(db), entry)).resolves.toEqual({
         ok: false,
         erro: "validacao",
       });
@@ -157,7 +157,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   it("contact from ANOTHER organization is not accepted as the author of the report", async () => {
     const db = withContact(makeDb({ organizationSettings: ENABLED }), OUTRA_ORG);
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "Relato com contato do vizinho.",
       canal: "web",
       contactId: CONTACT,
@@ -170,7 +170,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   it("organization's own contact is recorded on the line", async () => {
     const db = withContact(makeDb({ organizationSettings: ENABLED }));
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "Relato identificado.",
       canal: "presencial",
       contactId: CONTACT,
@@ -186,7 +186,7 @@ describe("registerManifestation — the line is born with the server protocol", 
       writeError: (n) => (n === 1 ? { code: "23505", message: "duplicate key value" } : null),
     });
 
-    const result = await registrarManifestacao(deps(db), {
+    const result = await registerReport(deps(db), {
       texto: "Duas manifestações no mesmo segundo.",
       canal: "whatsapp",
     });
@@ -204,7 +204,7 @@ describe("registerManifestation — the line is born with the server protocol", 
     });
 
     await expect(
-      registrarManifestacao(deps(db), { texto: "Relato durante queda do banco.", canal: "web" }),
+      registerReport(deps(db), { texto: "Relato durante queda do banco.", canal: "web" }),
     ).resolves.toEqual({ ok: false, erro: "erro_ao_gravar" });
   });
 });
@@ -225,12 +225,12 @@ describe("readManifestacao — organization is the key, always", () => {
   it("⭐ another organization DOES NOT read the neighbor’s statement", async () => {
     const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    await expect(lerManifestacao(deps(db, ORG_ID), MANIFESTATION.id)).resolves.toEqual({
+    await expect(readReport(deps(db, ORG_ID), MANIFESTATION.id)).resolves.toEqual({
       ok: false,
       erro: "nao_encontrada",
     });
 
-    await expect(lerManifestacao(deps(db, OUTRA_ORG), MANIFESTATION.id)).resolves.toMatchObject({
+    await expect(readReport(deps(db, OUTRA_ORG), MANIFESTATION.id)).resolves.toMatchObject({
       ok: true,
     });
   });
@@ -238,7 +238,7 @@ describe("readManifestacao — organization is the key, always", () => {
   it("id that is not uuid responds `nao_encontrada`, without consulting the bank", async () => {
     const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    await expect(lerManifestacao(deps(db), "1")).resolves.toEqual({
+    await expect(readReport(deps(db), "1")).resolves.toEqual({
       ok: false,
       erro: "nao_encontrada",
     });
@@ -248,7 +248,7 @@ describe("readManifestacao — organization is the key, always", () => {
   it("the read line returns the text and protocol, with the optional null contact", async () => {
     const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    const result = await lerManifestacao(deps(db, OUTRA_ORG), MANIFESTATION.id);
+    const result = await readReport(deps(db, OUTRA_ORG), MANIFESTATION.id);
 
     expect(result).toEqual({
       ok: true,

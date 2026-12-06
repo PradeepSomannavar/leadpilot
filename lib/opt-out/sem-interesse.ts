@@ -1,5 +1,5 @@
 
-import { ehPedidoDeOptOut, normalizarTexto } from "@/lib/opt-out/deteccao";
+import { isOptOutRequest, normalizeText } from "@/lib/opt-out/deteccao";
 
 
 const SENTENCES_OF_WITHOUT_INTEREST: readonly RegExp[] = [
@@ -92,9 +92,9 @@ const CONTRAST_OF_THANKS =
   /\b(?:mas|porem|pero)\s+(?:muito\s+|muchas\s+)?(?:obrigad[oa]s?|valeu|agradeco|grat[oa]|gracias|brigad[oa])\b/u;
 
 
-export function ehFraseDeSemInteresse(text: string | null | undefined): boolean {
+export function isDisinterestPhrase(text: string | null | undefined): boolean {
   if (!text) return false;
-  const normalized = normalizarTexto(text).replace(/\s+/gu, " ").trim();
+  const normalized = normalizeText(text).replace(/\s+/gu, " ").trim();
   if (!normalized) return false;
 
 
@@ -146,17 +146,17 @@ const REFUSAL_FINAL =
 
 const NOT_OF_NOW = /\b(?:agora|ahora|por\s+enquanto|no\s+momento|neste\s+momento)\s+(?:nao|no)\b/u;
 
-export type RespostaDeSemInteresse = "recusa" | "adiamento";
+export type DisinterestResponse = "recusa" | "adiamento";
 
 /**
  * Recusa, adiamento, ou nada. Pedido de saída (`ehPedidoDeOptOut`) nunca é adiamento:
  * "não tenho interesse, agora me tira da lista" é o PARAR, que tem regra própria.
  */
-export function classificarSemInteresse(text: string | null | undefined): RespostaDeSemInteresse | null {
+export function classifyDisinterest(text: string | null | undefined): DisinterestResponse | null {
   if (!text) return null;
-  const normalized = normalizarTexto(text).replace(/\s+/gu, " ").trim();
-  const canBePostponement = !REFUSAL_FINAL.test(normalized) && !ehPedidoDeOptOut(text);
-  if (ehFraseDeSemInteresse(text))
+  const normalized = normalizeText(text).replace(/\s+/gu, " ").trim();
+  const canBePostponement = !REFUSAL_FINAL.test(normalized) && !isOptOutRequest(text);
+  if (isDisinterestPhrase(text))
     return canBePostponement && MARKER_OF_POSTPONEMENT.test(normalized) ? "adiamento" : "recusa";
 
 

@@ -2,8 +2,8 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
-import { formatarMoeda } from "../moeda";
-import type { SecaoRenderizada } from "./renderer";
+import { formatCurrency } from "../moeda";
+import type { RenderedSection } from "./renderer";
 
 const styles = StyleSheet.create({
   page: { padding: 32, paddingBottom: 48, fontSize: 10 },
@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 32, right: 32, fontSize: 8, color: "#666" },
 });
 
-export interface ItemDoPdf {
+export interface PdfItem {
   descricao: string;
   quantidade: number;
   precoUnitarioCents: number;
@@ -27,14 +27,14 @@ export interface ItemDoPdf {
   imagemUrl?: string | null;
 }
 
-export interface DocumentoPdfInput {
+export interface PdfDocumentInput {
   titulo: string;
   numero: number | null;
   ano: number | null;
   versao: number;
   destinatario: { nome: string };
-  secoes: SecaoRenderizada[];
-  itens: ItemDoPdf[];
+  secoes: RenderedSection[];
+  itens: PdfItem[];
   totalCents: number;
   moeda: string;
   validUntil: string | null;
@@ -45,13 +45,13 @@ export interface DocumentoPdfInput {
   previa?: boolean;
 }
 
-export type BlocoDoPdf = { tipo: "secao"; secao: SecaoRenderizada } | { tipo: "itens" };
+export type PdfBlock = { tipo: "secao"; secao: RenderedSection } | { tipo: "itens" };
 
 const ID_OF_SECTION_OF_INVESTMENT = "investment";
 
 
-export function blocosDoDocumento(sections: SecaoRenderizada[]): BlocoDoPdf[] {
-  const blocks: BlocoDoPdf[] = [];
+export function documentBlocks(sections: RenderedSection[]): PdfBlock[] {
+  const blocks: PdfBlock[] = [];
   let itemsPlaced = false;
   for (const section of sections) {
     blocks.push({ tipo: "secao", secao: section });
@@ -64,7 +64,7 @@ export function blocosDoDocumento(sections: SecaoRenderizada[]): BlocoDoPdf[] {
   return blocks;
 }
 
-function Items({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined }): React.ReactElement {
+function Items({ d, accent }: { d: PdfDocumentInput; accent: string | undefined }): React.ReactElement {
   return (
     <View style={{ marginTop: 8 }}>
       {d.itens.map((it, i) => (
@@ -75,15 +75,15 @@ function Items({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined
               {it.descricao} (x{it.quantidade})
             </Text>
           </View>
-          <Text>{formatarMoeda(it.quantidade * it.precoUnitarioCents - it.descontoCents, d.moeda)}</Text>
+          <Text>{formatCurrency(it.quantidade * it.precoUnitarioCents - it.descontoCents, d.moeda)}</Text>
         </View>
       ))}
-      <Text style={[styles.total, accent ? { color: accent } : {}]}>Total: {formatarMoeda(d.totalCents, d.moeda)}</Text>
+      <Text style={[styles.total, accent ? { color: accent } : {}]}>Total: {formatCurrency(d.totalCents, d.moeda)}</Text>
     </View>
   );
 }
 
-function DocumentPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
+function DocumentPdfDoc({ d }: { d: PdfDocumentInput }): React.ReactElement {
   const accent = d.marca.accent_hex ?? undefined;
   return (
     <Document>
@@ -109,7 +109,7 @@ function DocumentPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
 
         <Text>Para: {d.destinatario.nome}</Text>
 
-        {blocosDoDocumento(d.secoes).map((block, i) =>
+        {documentBlocks(d.secoes).map((block, i) =>
           block.tipo === "itens" ? (
             <Items key={`itens-${i}`} d={d} accent={accent} />
           ) : (
@@ -135,7 +135,7 @@ function DocumentPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
   );
 }
 
-export async function renderDocumentoPdf(input: DocumentoPdfInput): Promise<Buffer> {
+export async function renderPdfDocument(input: PdfDocumentInput): Promise<Buffer> {
   const buf = await renderToBuffer(<DocumentPdfDoc d={input} />);
   return buf as Buffer;
 }

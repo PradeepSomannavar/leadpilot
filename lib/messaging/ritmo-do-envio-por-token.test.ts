@@ -5,10 +5,10 @@ import { CHANNEL_CAPABILITIES } from "@/lib/channels/capabilities";
 import type { SpacingDecision } from "@/lib/agent-engine/pacing/ledger-supabase";
 
 import {
-  ESPERA_MAXIMA_MS,
-  registrarEnvioPorToken,
-  segurarEnvioPorToken,
-  type DepsDoRitmo,
+  MAX_WAIT_MS,
+  recordSendByToken,
+  holdSendByToken,
+  type PaceDeps,
 } from "./ritmo-do-envio-por-token";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +25,7 @@ const NOW = new Date("2026-09-22T15:00:00.000Z");
 function deps(
   channel: { channelSessionId: string; provider: string | null } | null,
   decision: SpacingDecision,
-): DepsDoRitmo & { decide: ReturnType<typeof vi.fn>; sleep: ReturnType<typeof vi.fn> } {
+): PaceDeps & { decide: ReturnType<typeof vi.fn>; sleep: ReturnType<typeof vi.fn> } {
   const decide = vi.fn(async () => decision);
   const sleep = vi.fn(async () => {});
   return {
@@ -43,7 +43,7 @@ const entry = { organizationId: ORG, conversationId: CONVERSATION, requestId: "r
 describe("segurarEnvioPorToken", () => {
   it("libera in the hora when the ledger of the número está folgado", async () => {
     const d = deps({ channelSessionId: SESSION, provider: WITH_RISK }, { liberado: true });
-    await expect(segurarEnvioPorToken(d, entry)).resolves.toEqual({ channelSessionId: SESSION });
+    await expect(holdSendByToken(d, entry)).resolves.toEqual({ channelSessionId: SESSION });
     expect(d.decide).toHaveBeenCalledWith(ORG, SESSION, NOW);
     expect(d.sleep).not.toHaveBeenCalled();
   });
@@ -51,7 +51,7 @@ describe("segurarEnvioPorToken", () => {
   it("aceita channelSessionId direto before of the conversation existir", async () => {
     const d = deps({ channelSessionId: SESSION, provider: WITH_RISK }, { liberado: true });
     await expect(
-      segurarEnvioPorToken(d, { organizationId: ORG, channelSessionId: SESSION, requestId: "req-1" }),
+      holdSendByToken(d, { organizationId: ORG, channelSessionId: SESSION, requestId: "req-1" }),
     ).resolves.toEqual({ channelSessionId: SESSION });
     expect(d.lerCanalDaSessao).toHaveBeenCalledWith(ORG, SESSION);
     expect(d.lerCanalDaConversa).not.toHaveBeenCalled();
@@ -64,22 +64,22 @@ describe("segurarEnvioPorToken", () => {
       { channelSessionId: SESSION, provider: WITH_RISK },
       { liberado: false, motivo: "espacamento", liberaEm: releasesAt },
     );
-    await expect(segurarEnvioPorToken(d, entry)).resolves.toEqual({ channelSessionId: SESSION });
+    await expect(holdSendByToken(d, entry)).resolves.toEqual({ channelSessionId: SESSION });
     expect(d.sleep).toHaveBeenCalledWith(1_500);
   });
 
   it("rejection with 429 when the espaçamento passes of the espera máxima", async () => {
-    const releasesAt = new Date(NOW.getTime() + ESPERA_MAXIMA_MS + 1);
+    const releasesAt = new Date(NOW.getTime() + MAX_WAIT_MS + 1);
     const d = deps(
       { channelSessionId: SESSION, provider: WITH_RISK },
       { liberado: false, motivo: "espacamento", liberaEm: releasesAt },
     );
-    const error = await segurarEnvioPorToken(d, entry).catch((e: unknown) => e);
+    const error = await holdSendByToken(d, entry).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(429);
     expect(d.sleep).not.toHaveBeenCalled();
 
-    expect((error as ApiError).message).toContain(`${Math.ceil((ESPERA_MAXIMA_MS + 1) / 1000)}s`);
+    expect((error as ApiError).message).toContain(`${Math.ceil((MAX_WAIT_MS + 1) / 1000)}s`);
   });
 
   it("rejection with 429 and diz when volta when the teto diário of the número estourou", async () => {
@@ -88,7 +88,7 @@ describe("segurarEnvioPorToken", () => {
       { channelSessionId: SESSION, provider: WITH_RISK },
       { liberado: false, motivo: "teto_diario", liberaEm: releasesAt },
     );
-    const error = (await segurarEnvioPorToken(d, entry).catch((e: unknown) => e)) as ApiError;
+    const error = (await holdSendByToken(d, entry).catch((e: unknown) => e)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(429);
     expect(error.code).toBe("rate_limited");
@@ -107,7 +107,7 @@ describe("segurarEnvioPorToken", () => {
       { channelSessionId: SESSION, provider: WITHOUT_RISK },
       { liberado: false, motivo: "teto_diario", liberaEm: NOW },
     );
-    await expect(segurarEnvioPorToken(d, entry)).resolves.toBeNull();
+    await expect(holdSendByToken(d, entry)).resolves.toBeNull();
     expect(d.decide).not.toHaveBeenCalled();
   });
 
@@ -117,14 +117,14 @@ describe("segurarEnvioPorToken", () => {
         { channelSessionId: SESSION, provider },
         { liberado: false, motivo: "teto_diario", liberaEm: NOW },
       );
-      const error = await segurarEnvioPorToken(d, entry).catch((e: unknown) => e);
+      const error = await holdSendByToken(d, entry).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
     }
   });
 
   it("deixa the handler decidir when the conversation nãthe é desta organizaçãthe", async () => {
     const d = deps(null, { liberado: true });
-    await expect(segurarEnvioPorToken(d, entry)).resolves.toBeNull();
+    await expect(holdSendByToken(d, entry)).resolves.toBeNull();
     expect(d.decide).not.toHaveBeenCalled();
   });
 });
@@ -132,14 +132,14 @@ describe("segurarEnvioPorToken", () => {
 describe("registrarEnvioPorToken", () => {
   it("conta in the ledger the envio that nãthe falhou", async () => {
     const d = deps(null, { liberado: true });
-    await registrarEnvioPorToken(d, ORG, { channelSessionId: SESSION }, "sent");
+    await recordSendByToken(d, ORG, { channelSessionId: SESSION }, "sent");
     expect(d.pacing.registraEnvio).toHaveBeenCalledWith(ORG, SESSION, NOW);
   });
 
   it("nãthe conta envio that falhou nem envio that nãthe passou by the freio", async () => {
     const d = deps(null, { liberado: true });
-    await registrarEnvioPorToken(d, ORG, { channelSessionId: SESSION }, "failed");
-    await registrarEnvioPorToken(d, ORG, null, "sent");
+    await recordSendByToken(d, ORG, { channelSessionId: SESSION }, "failed");
+    await recordSendByToken(d, ORG, null, "sent");
     expect(d.pacing.registraEnvio).not.toHaveBeenCalled();
   });
 });

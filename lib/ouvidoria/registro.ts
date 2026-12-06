@@ -9,7 +9,7 @@ import { logger } from "@/lib/logger";
 import { ouvidoriaLigada } from "@/lib/schemas/settings";
 
 
-export const CANAIS_DA_OUVIDORIA = [
+export const OMBUDSMAN_CHANNELS = [
   "whatsapp",
   "web",
   "email",
@@ -18,49 +18,49 @@ export const CANAIS_DA_OUVIDORIA = [
   "outro",
 ] as const;
 
-export type CanalDaOuvidoria = (typeof CANAIS_DA_OUVIDORIA)[number];
+export type OmbudsmanChannel = (typeof OMBUDSMAN_CHANNELS)[number];
 
 
-export const STATUS_DA_OUVIDORIA = ["recebida", "em_analise", "concluida"] as const;
+export const OMBUDSMAN_STATUSES = ["recebida", "em_analise", "concluida"] as const;
 
-export type StatusDaOuvidoria = (typeof STATUS_DA_OUVIDORIA)[number];
-
-
-export const TEXTO_MINIMO = 1;
-export const TEXTO_MAXIMO = 20000;
+export type OmbudsmanStatus = (typeof OMBUDSMAN_STATUSES)[number];
 
 
-export const manifestacaoSchema = z.strictObject({
-  texto: z.string().trim().min(TEXTO_MINIMO).max(TEXTO_MAXIMO),
-  canal: z.enum(CANAIS_DA_OUVIDORIA),
+export const MIN_TEXT_LENGTH = 1;
+export const MAX_TEXT_LENGTH = 20000;
+
+
+export const reportSchema = z.strictObject({
+  texto: z.string().trim().min(MIN_TEXT_LENGTH).max(MAX_TEXT_LENGTH),
+  canal: z.enum(OMBUDSMAN_CHANNELS),
 
   contactId: z.uuid().nullable().optional(),
 });
 
-export type NovaManifestacao = z.infer<typeof manifestacaoSchema>;
+export type NewReport = z.infer<typeof reportSchema>;
 
-export interface ManifestacaoRegistrada {
+export interface RegisteredReport {
   id: string;
   protocolo: string;
-  status: StatusDaOuvidoria;
+  status: OmbudsmanStatus;
   createdAt: string;
 }
 
-export type ResultadoDoRegistro =
-  | { ok: true; manifestacao: ManifestacaoRegistrada }
+export type RegistrationResult =
+  | { ok: true; manifestacao: RegisteredReport }
   | {
       ok: false;
       erro: "validacao" | "modulo_desligado" | "contato_invalido" | "erro_ao_gravar";
     };
 
-export interface DepsDaOuvidoria {
+export interface OmbudsmanDeps {
   supabase: SupabaseClient;
   /** A organização do canal que recebeu o relato — NUNCA de argumento do pedido. */
   organizationId: string;
 }
 
 
-export function gerarProtocolo(
+export function generateTrackingCode(
   now: Date = new Date(),
   bytes: () => Buffer = () => randomBytes(4),
 ): string {
@@ -84,7 +84,7 @@ function object(v: unknown): Record<string, unknown> | null {
  * falhou — falha fechada, como `capacidadesDaOrganizacao`:
  */
 async function moduleAcceptsRegistration(
-  deps: DepsDaOuvidoria,
+  deps: OmbudsmanDeps,
 ): Promise<{ aceita: boolean; falhou: boolean }> {
   const { data, error } = await deps.supabase
     .from("organizations")
@@ -105,7 +105,7 @@ async function moduleAcceptsRegistration(
 
 /** O contato, se veio, tem de ser DESTA organização. */
 async function contactOfOrganization(
-  deps: DepsDaOuvidoria,
+  deps: OmbudsmanDeps,
   contactId: string,
 ): Promise<{ existe: boolean; falhou: boolean }> {
   const { data, error } = await deps.supabase
@@ -127,13 +127,13 @@ async function contactOfOrganization(
 }
 
 
-export async function registrarManifestacao(
-  deps: DepsDaOuvidoria,
+export async function registerReport(
+  deps: OmbudsmanDeps,
   entry: unknown,
-): Promise<ResultadoDoRegistro> {
+): Promise<RegistrationResult> {
 
 
-  const read = manifestacaoSchema.safeParse(entry);
+  const read = reportSchema.safeParse(entry);
   if (!read.success) return { ok: false, erro: "validacao" };
 
 
@@ -154,7 +154,7 @@ export async function registrarManifestacao(
 
   // é por organização e a chance de repetir 4 bytes é 1 em 4 bilhões, mas um …
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const protocol = gerarProtocolo();
+    const protocol = generateTrackingCode();
     const { data, error } = await deps.supabase
       .from("ouvidoria_manifestacoes")
       .insert({
@@ -176,7 +176,7 @@ export async function registrarManifestacao(
         manifestacao: {
           id: String(row.id),
           protocolo: String(row.protocolo),
-          status: row.status as StatusDaOuvidoria,
+          status: row.status as OmbudsmanStatus,
           createdAt: String(row.created_at),
         },
       };

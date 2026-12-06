@@ -49,9 +49,9 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: () => null }));
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: (body: string) => body,
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: (_text: string, m: unknown) => m,
+  embedMentions: (body: string) => body,
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: (_text: string, m: unknown) => m,
   resolverMencao: () => null,
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));

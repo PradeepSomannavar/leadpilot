@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { estaSuspensa } from "@/lib/organizacao/operante";
+import { isSuspended } from "@/lib/organizacao/operante";
 import { roleAtLeast, type AuthUser, type Role } from "@/lib/auth/types";
 import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./intencao-assinada";
 export { INTENT_VALIDITY_MS } from "./intencao-assinada";
@@ -34,7 +34,7 @@ export async function readSubscriptionSignupIntent(
   ]);
   if (org.error || subscription.error) throw new Error("contratacao: read unavailable");
   const a = subscription.data;
-  if (!org.data || org.data.created_by !== userId || !estaSuspensa(org.data.status) ||
+  if (!org.data || org.data.created_by !== userId || !isSuspended(org.data.status) ||
       org.data.suspended_kind !== "cobranca" || !a || !firstPaymentPending(a) || a.estado === "cancelada") return null;
 
   const checked = await readSignupIntent(db, userId, a.plano_id, nowLocal);

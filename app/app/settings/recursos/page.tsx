@@ -7,20 +7,20 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  MODULOS_DA_EMPRESA,
-  RECURSOS_OPCIONAIS,
-  ROTULO_DO_ESTADO,
-  estadoDoRecurso,
-  portaDoModuloNaEmpresa,
-  type RecursoOpcional,
+  COMPANY_MODULES,
+  OPTIONAL_FEATURES,
+  STATE_LABEL,
+  featureState,
+  companyModuleEntryPoint,
+  type OptionalFeature,
 } from "@/lib/recursos-opcionais/catalogo";
-import { fontesDaEmpresa } from "@/lib/recursos-opcionais/estado";
+import { companySources } from "@/lib/recursos-opcionais/estado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Optional features" };
 
-const PAPEL_QUE_DECIDE: Record<Exclude<RecursoOpcional["quemDecide"], "dono_do_servidor">, Role> = {
+const PAPEL_QUE_DECIDE: Record<Exclude<OptionalFeature["quemDecide"], "dono_do_servidor">, Role> = {
   admin: "admin",
   manager: "manager",
 };
@@ -34,24 +34,24 @@ export default async function RecursosOpcionaisPage() {
 
   const idioma = user.idioma;
   // Admin client: `platform_config` não tem policy. O id da organização vem da sessão.
-  const fontes = await fontesDaEmpresa(createAdminClient(), activeOrg.orgId);
-  const podeAbrir = (r: RecursoOpcional): boolean =>
+  const fontes = await companySources(createAdminClient(), activeOrg.orgId);
+  const podeAbrir = (r: OptionalFeature): boolean =>
     dono ||
     (r.quemDecide !== "dono_do_servidor" && ROLE_RANK[activeOrg.role] >= ROLE_RANK[PAPEL_QUE_DECIDE[r.quemDecide]]);
 
-  const modulos = MODULOS_DA_EMPRESA;
-  const daEmpresa = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "organizacao");
-  const deCadaAgente = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "agente");
+  const modulos = COMPANY_MODULES;
+  const daEmpresa = OPTIONAL_FEATURES.filter((r) => r.nivel === "organizacao");
+  const deCadaAgente = OPTIONAL_FEATURES.filter((r) => r.nivel === "agente");
 
   /** Recurso que depende de módulo desligado no servidor: a empresa sabe que existe e a quem pedir. */
-  const semModulo = (r: RecursoOpcional): boolean =>
+  const semModulo = (r: OptionalFeature): boolean =>
     !!r.modulo && fontes.modulos !== null && !fontes.modulos.includes(r.modulo);
 
-  const linha = (r: RecursoOpcional) => {
-    const estado = estadoDoRecurso(r, fontes);
+  const linha = (r: OptionalFeature) => {
+    const estado = featureState(r, fontes);
     const rotulo = semModulo(r)
       ? translate("Turned off by whoever administers the server", idioma)
-      : translate(ROTULO_DO_ESTADO[estado], idioma);
+      : translate(STATE_LABEL[estado], idioma);
     return (
       <LinhaDoRecurso
         key={r.id}
@@ -89,8 +89,8 @@ export default async function RecursosOpcionaisPage() {
         </div>
         <ul className="space-y-3">
           {modulos.map((r) => {
-            const estado = estadoDoRecurso(r, fontes);
-            const porta = r.modulo ? portaDoModuloNaEmpresa(r.modulo) : null;
+            const estado = featureState(r, fontes);
+            const porta = r.modulo ? companyModuleEntryPoint(r.modulo) : null;
             return (
               <LinhaDoRecurso
                 key={r.id}
@@ -101,7 +101,7 @@ export default async function RecursosOpcionaisPage() {
                     ? translate("Available in this installation", idioma)
                     : estado === "desligado"
                       ? translate("Turned off by whoever administers the server", idioma)
-                      : translate(ROTULO_DO_ESTADO[estado], idioma)
+                      : translate(STATE_LABEL[estado], idioma)
                 }
                 ajustar={
                   estado === "ligado" && porta && (dono || ROLE_RANK[activeOrg.role] >= ROLE_RANK[porta.minRole ?? "viewer"])

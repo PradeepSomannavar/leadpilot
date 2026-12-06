@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Providers } from "@/app/providers";
 import { setTabOrganization } from "@/lib/auth/org-da-aba";
-import { encerrarPushDesteAparelho } from "@/lib/notifications/push_client";
+import { endPushOnThisDevice } from "@/lib/notifications/push_client";
 import { createClient, resetRealtimeAuthentication } from "@/lib/supabase/browser";
 import type { AuthUser, ActiveOrg, Role } from "@/lib/auth/types";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -86,7 +86,7 @@ export function AuthProvider({
       refreshing,
       signOut: async () => {
         resetRealtimeAuthentication();
-        await encerrarPushDesteAparelho();
+        await endPushOnThisDevice();
         const { signOut } = await import("@/app/actions/auth/signOut");
         await signOut();
       },

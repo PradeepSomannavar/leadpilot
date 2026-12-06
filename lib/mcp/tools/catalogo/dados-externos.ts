@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_DADOS_EXTERNOS = declararTools([
+export const TOOLS_EXTERNAL_DATA = declareTools([
   {
     name: "crm_describe_external_data",
     category: "read",

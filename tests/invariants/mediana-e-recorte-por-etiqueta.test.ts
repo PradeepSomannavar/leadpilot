@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { mediana } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
+import { median } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
 
 import { sql } from "./gov-helpers";
 
@@ -269,7 +269,7 @@ describe("#3212 — median of the 1st answer and cut by label", () => {
       360,
     );
 
-    expect(field(newValue, "median_first_response_seconds")).toBe(mediana(SAMPLE));
+    expect(field(newValue, "median_first_response_seconds")).toBe(median(SAMPLE));
     expect(field(newValue, "median_first_response_seconds")).toBe(240);
 
     expect(field(newValue, "median_first_response_seconds")).not.toBe(
@@ -297,7 +297,7 @@ describe("#3212 — median of the 1st answer and cut by label", () => {
     const row = rowOf("fn_attendant_metrics", AGENT, "fornecedor");
     expect(field(row, "conversations_handled")).toBe(4);
     expect(field(row, "avg_first_response_seconds")).toBe(465);
-    expect(field(row, "median_first_response_seconds")).toBe(mediana(remaining));
+    expect(field(row, "median_first_response_seconds")).toBe(median(remaining));
     expect(field(row, "median_first_response_seconds")).toBe(450);
 
     expect(totalExcluded("fornecedor")).toBe(2);

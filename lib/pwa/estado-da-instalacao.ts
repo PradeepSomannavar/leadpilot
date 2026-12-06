@@ -1,5 +1,5 @@
 
-export type EstadoDoApp =
+export type AppState =
   | "sem-https"
   | "instalado"
   | "iphone-embutido"
@@ -11,7 +11,7 @@ export type EstadoDoApp =
   | "android-menu"
   | "outro";
 
-export interface AmbienteDoAparelho {
+export interface DeviceEnvironment {
   readonly seguro: boolean;
   readonly standalone: boolean;
   readonly swOk: boolean;
@@ -28,7 +28,7 @@ export interface AmbienteDoAparelho {
 const EMBEDDED = /\b(Instagram|FBAN|FBAV|Line)\b|\/(FBIOS|FB_IAB)|; wv\)/;
 const OTHER_BROWSER_OF_IPHONE = /\b(CriOS|FxiOS|EdgiOS)\//;
 
-export function estadoDoApp(a: AmbienteDoAparelho): EstadoDoApp {
+export function appState(a: DeviceEnvironment): AppState {
   if (!a.seguro) return "sem-https";
   if (a.standalone) return "instalado";
   const iphone = /iPhone|iPad|iPod/.test(a.ua) || (a.plataforma === "MacIntel" && a.toques > 1);

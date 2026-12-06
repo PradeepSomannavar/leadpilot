@@ -9,10 +9,10 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
-  CHAVE_DO_TEXTO_RETIDO,
-  PERFIS_AUTORIZAVEIS,
-  blocoDoTextoRetido,
-  perfisDoTextoRetido,
+  RETAINED_TEXT_KEY,
+  ELIGIBLE_ROLES,
+  retainedTextBlock,
+  retainedTextRoles,
 } from "@/lib/messaging/texto-retido";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -49,7 +49,7 @@ export async function definirPerfisDoTextoRetido(
   // Canonical order with no duplicates: the screen sends the selected roles,
   // and what is saved does not depend on the order of clicks.
   const selected = new Set<string>(entrada.data);
-  const chosen = PERFIS_AUTORIZAVEIS.filter((role) => selected.has(role));
+  const chosen = ELIGIBLE_ROLES.filter((role) => selected.has(role));
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin
@@ -60,8 +60,8 @@ export async function definirPerfisDoTextoRetido(
   if (readError) return { ok: false, error: "erro_ao_gravar" };
 
   const settings = (current?.settings ?? {}) as Record<string, unknown>;
-  const before = perfisDoTextoRetido(settings);
-  const next = { ...settings, [CHAVE_DO_TEXTO_RETIDO]: blocoDoTextoRetido(chosen) };
+  const before = retainedTextRoles(settings);
+  const next = { ...settings, [RETAINED_TEXT_KEY]: retainedTextBlock(chosen) };
 
   const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, error: "erro_ao_gravar" };

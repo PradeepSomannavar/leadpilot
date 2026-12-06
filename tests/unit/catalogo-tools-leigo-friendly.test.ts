@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { PACOTES, RISCOS, type ToolBundle } from "@/lib/mcp/tools/pacotes";
+import { PACKAGES, RISKS, type ToolBundle } from "@/lib/mcp/tools/pacotes";
 
 const JARGAO_PROHIBITED = [
   "mcp",
@@ -24,8 +24,8 @@ const JARGAO_PROHIBITED = [
   "crud",
 ];
 
-const PACKAGES_VALID = new Set<string>(PACOTES.map((p) => p.id));
-const RISKS_VALID = new Set<string>(RISCOS.map((r) => r.id));
+const PACKAGES_VALID = new Set<string>(PACKAGES.map((p) => p.id));
+const RISKS_VALID = new Set<string>(RISKS.map((r) => r.id));
 
 function contemJargao(text: string): string[] {
   const bottom = text.toLowerCase();
@@ -117,7 +117,7 @@ describe("tools catalog — language of those who configure", () => {
 
   it("every package offered on the screen has at least one capacity within", () => {
     const usados = new Set<ToolBundle>(TOOL_CATALOG.flatMap((t) => [...t.pacotes]));
-    const empty = PACOTES.filter((p) => !usados.has(p.id)).map((p) => p.id);
+    const empty = PACKAGES.filter((p) => !usados.has(p.id)).map((p) => p.id);
     expect(empty).toEqual([...PACKAGES_EMPTY_KNOWN]);
   });
 

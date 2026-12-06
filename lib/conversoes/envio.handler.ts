@@ -1,12 +1,12 @@
 import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe, ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor, isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
 import type {
-  ConversaoOffline,
-  NomeDoEvento,
-  ResultadoDeEnvio,
+  OfflineConversion,
+  EventName,
+  SendResult,
 } from "@/lib/plataformas-de-anuncio/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAttribution } from "./leitura-da-atribuicao";
@@ -32,7 +32,7 @@ const ok = (status: HandlerResult["status"], detail?: string): HandlerResult => 
 
 export interface StageEvent {
   ocorridoEm: string;
-  evento?: NomeDoEvento;
+  evento?: EventName;
   googleActionId?: string;
   eventoMeta?: string;
 }
@@ -41,7 +41,7 @@ export async function processConversion(
   row: EventRow,
   qualification?: StageEvent,
 ): Promise<HandlerResult> {
-  const EVENT: NomeDoEvento = qualification ? (qualification.evento ?? "QualifiedLead") : "Purchase";
+  const EVENT: EventName = qualification ? (qualification.evento ?? "QualifiedLead") : "Purchase";
   if (
     !qualification &&
     row.event_type === "ad_conversion.retry_requested" &&
@@ -89,7 +89,7 @@ export async function processConversion(
   }
 
   const read =
-    record?.remote_request_id && ehPlataformaConhecida(record.platform)
+    record?.remote_request_id && isKnownPlatform(record.platform)
       ? {
           temAtribuicao: true as const,
           atribuicao: { plataforma: record.platform, cliqueDeOrigem: "", telefone: null },
@@ -147,7 +147,7 @@ export async function processConversion(
       solicitadoEm: requestedIn,
     });
 
-  const transport = transporteDe(platformLocal);
+  const transport = transportFor(platformLocal);
   if (!transport) {
     await registers("skipped", "plataforma_sem_transporte");
     return ok("skipped", "plataforma_sem_transporte");
@@ -182,7 +182,7 @@ export async function processConversion(
     return ok("skipped", "sem_valor");
   }
 
-  const credential = await lerCredencial(admin, row.organization_id, platformLocal, {
+  const credential = await readCredential(admin, row.organization_id, platformLocal, {
     exigirAcaoDeVenda: !qualification,
   });
   if (!credential.ok) {
@@ -281,7 +281,7 @@ export async function processConversion(
     }
   }
 
-  const conversion: ConversaoOffline = {
+  const conversion: OfflineConversion = {
     organizationId: row.organization_id,
     leadId: lead.id,
     evento: EVENT,
@@ -310,7 +310,7 @@ export async function processConversion(
   return outcomeLocal(result, Boolean(credential.credencial.testEventCode));
 
   async function outcomeLocal(
-    resultLocal: ResultadoDeEnvio,
+    resultLocal: SendResult,
     modeOfTest: boolean,
   ): Promise<HandlerResult> {
     if (resultLocal.tipo === "processando") {
@@ -391,7 +391,7 @@ function eventToChannel(
   return CHANNEL_STAGE_EVENTS.find((e) => e === nameLocal) ?? null;
 }
 
-function ofChannel(r: ChannelConversionResult): ResultadoDeEnvio {
+function ofChannel(r: ChannelConversionResult): SendResult {
   if (r.outcome === "ok") return { tipo: "ok", detalhe: r.detail };
   if (r.outcome === "retry")
     return { tipo: "transitorio", detalhe: r.detail, tentarEmMs: r.retryInMs };

@@ -19,13 +19,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  desmarcarRemota,
-  desmarcarServidor,
-  marcaDaRemota,
-  marcarRemota,
+  deselectRemoteTool,
+  deselectServer,
+  remoteToolMark,
+  selectRemoteTool,
 } from "@/lib/mcp/servidor-externo/escolha-do-editor";
-import { escolhasDoServidor, type MarcaRemota } from "@/lib/mcp/servidor-externo/ids";
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { serverChoices, type RemoteMark } from "@/lib/mcp/servidor-externo/ids";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { randomId } from "@/lib/random-id";
 
 type Modo = "nenhuma" | "chave_estatica" | "oauth_por_contato";
@@ -206,7 +206,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
         return;
       }
   // This server's selections come from the `tool_ids` being edited (they are included on the next save).
-      onChangeToolIds(desmarcarServidor(toolIds, s.id));
+      onChangeToolIds(deselectServer(toolIds, s.id));
       toast.success(t("MCP server removed. Customer access to it has been revoked."));
       await reload();
     } finally {
@@ -491,7 +491,7 @@ function ServerInList({
   const [manual, setManual] = useState("");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
 
-  const selectedItems = escolhasDoServidor(toolIds, servidor.id);
+  const selectedItems = serverChoices(toolIds, servidor.id);
 
   async function load() {
     setError(null);
@@ -506,12 +506,12 @@ function ServerInList({
   }
 
   function toggle(name: string, checked: boolean) {
-    if (!checked) return onChangeToolIds(desmarcarRemota(toolIds, name, servidor.id));
-    if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
-      setError(`${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities. Turn one off before turning on another.")}`);
+    if (!checked) return onChangeToolIds(deselectRemoteTool(toolIds, name, servidor.id));
+    if (toolIds.length >= TOOLS_PER_AGENT_CAP) {
+      setError(`${t("You've already turned on")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities. Turn one off before turning on another.")}`);
       return;
     }
-    onChangeToolIds(marcarRemota(toolIds, name, "escrita", servidor.id));
+    onChangeToolIds(selectRemoteTool(toolIds, name, "escrita", servidor.id));
   }
 
   // What to show: the announced tools plus those already selected (a saved selection stays
@@ -571,7 +571,7 @@ function ServerInList({
           ) : null}
           <ul className="flex flex-col gap-1">
             {[...names.entries()].map(([name, info]) => {
-              const marker = marcaDaRemota(toolIds, name, servidor.id);
+              const marker = remoteToolMark(toolIds, name, servidor.id);
               return (
                 <li key={name} className="flex flex-wrap items-start gap-3 rounded-md border border-border px-3 py-2" data-testid={`ferramenta-mcp-${servidor.slug}-${name}`}>
                   {/* The label forwards taps on the name to the checkbox: alone it is only 16px. */}
@@ -593,7 +593,7 @@ function ServerInList({
                     <select
                       aria-label={`${t("Mark for this tool")}: ${name}`}
                       value={marker}
-                      onChange={(e) => onChangeToolIds(marcarRemota(toolIds, name, e.target.value as MarcaRemota, servidor.id))}
+                      onChange={(e) => onChangeToolIds(selectRemoteTool(toolIds, name, e.target.value as RemoteMark, servidor.id))}
                       disabled={disabled}
                       className="rounded-md border border-border bg-background px-2 py-1 text-xs max-md:min-h-11"
                     >

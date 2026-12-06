@@ -1,5 +1,5 @@
 
-export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freeze({
+export const VARIABLE_LABEL: Readonly<Record<string, string>> = Object.freeze({
   "approval.date": "Approval date",
   "client.company": "Client's company",
   "client.company_or_name": "Client's company or name",
@@ -40,7 +40,7 @@ export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freez
 });
 
 
-export interface CampoDoFunilParaRotulo {
+export interface PipelineFieldForLabel {
   key: string;
   label: string;
   type?: string;
@@ -49,7 +49,7 @@ export interface CampoDoFunilParaRotulo {
 }
 
 
-export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
+export const FIXED_DEAL_KEYS: ReadonlySet<string> = new Set([
   "titulo",
   "etapa",
   "responsavel_nome",
@@ -57,37 +57,37 @@ export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
 ]);
 
 
-export function rotulosDoNegocio(
-  fields: readonly CampoDoFunilParaRotulo[],
+export function dealLabels(
+  fields: readonly PipelineFieldForLabel[],
 ): Record<string, string> {
   const output: Record<string, string> = {
-    "lead.titulo": ROTULO_DA_VARIAVEL["lead.titulo"]!,
-    "lead.etapa": ROTULO_DA_VARIAVEL["lead.etapa"]!,
-    "lead.responsavel_nome": ROTULO_DA_VARIAVEL["lead.responsavel_nome"]!,
-    "lead.responsavel_telefone": ROTULO_DA_VARIAVEL["lead.responsavel_telefone"]!,
+    "lead.titulo": VARIABLE_LABEL["lead.titulo"]!,
+    "lead.etapa": VARIABLE_LABEL["lead.etapa"]!,
+    "lead.responsavel_nome": VARIABLE_LABEL["lead.responsavel_nome"]!,
+    "lead.responsavel_telefone": VARIABLE_LABEL["lead.responsavel_telefone"]!,
   };
   for (const field of fields) {
     if (field.escopo === "contato") continue;
     if (field.type === "file") continue;
-    if (CHAVES_FIXAS_DO_NEGOCIO.has(field.key)) continue;
+    if (FIXED_DEAL_KEYS.has(field.key)) continue;
     output[`lead.${field.key}`] = field.label;
   }
   return output;
 }
 
 
-export function rotuloDaVariavel(path: string, extras?: Readonly<Record<string, string>>): string {
-  if (Object.hasOwn(ROTULO_DA_VARIAVEL, path)) return ROTULO_DA_VARIAVEL[path]!;
+export function variableLabel(path: string, extras?: Readonly<Record<string, string>>): string {
+  if (Object.hasOwn(VARIABLE_LABEL, path)) return VARIABLE_LABEL[path]!;
   if (extras && Object.hasOwn(extras, path)) return extras[path]!;
   const last = path.split(".").pop() ?? path;
   const text = last.replace(/_/g, " ").trim();
   return text.length === 0 ? path : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export type OndePreencher = "briefing" | "campo_prazo" | "itens" | "contato" | "negocio" | "sistema";
+export type FillLocation = "briefing" | "campo_prazo" | "itens" | "contato" | "negocio" | "sistema";
 
 
-export function ondePreencher(path: string): OndePreencher {
+export function fillLocation(path: string): FillLocation {
   if (path === "schedule.estimated_days") return "campo_prazo";
   if (path === "investment" || path.startsWith("investment.")) return "itens";
   if (path === "client.name" || path === "client.company_or_name") return "contato";

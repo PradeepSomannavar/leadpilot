@@ -16,18 +16,18 @@ import {
 import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
 import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 import { channelDisabled } from '@/lib/channels/desativado';
-import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
+import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import {
-  haLeitorDaDescricao,
-  LOTE_DE_REABERTURA,
-  reabrirLeituraAdiada,
+  hasDescriptionReader,
+  REOPEN_BATCH_SIZE,
+  reopenDeferredRead,
 } from '@/lib/messaging/media/leitura-adiada';
 import { pendingDerivableMedia } from './midia-derivavel';
 import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
 import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
 import { groupAllowsAi } from '@/lib/grupos/ia-no-grupo';
-import { ehOperante } from '@/lib/organizacao/operante';
+import { isOperating } from '@/lib/organizacao/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';
 
@@ -211,7 +211,7 @@ async function processEvent(
     `select settings->>'ai_dispatch_mode' as mode, status from organizations where id = $1`,
     [event.organization_id],
   );
-  if (!ehOperante(modeRows[0]?.status)) {
+  if (!isOperating(modeRows[0]?.status)) {
     log.info('drain: organização não operante — evento consumido sem job', { event_id: event.id });
     return 'processado';
   }
@@ -341,10 +341,10 @@ async function processEvent(
 
 
   try {
-    if (agentSees || (await haLeitorDaDescricao(pool, event.organization_id))) {
-      const n = await reabrirLeituraAdiada(pool, event.organization_id, {
+    if (agentSees || (await hasDescriptionReader(pool, event.organization_id))) {
+      const n = await reopenDeferredRead(pool, event.organization_id, {
         conversationId: p.conversation_id,
-        limite: agentSees ? agentConfig.historyMessageWindow : LOTE_DE_REABERTURA,
+        limite: agentSees ? agentConfig.historyMessageWindow : REOPEN_BATCH_SIZE,
       });
       if (n > 0) log.info('drain: leitura de mídia adiada pedida antes do turno', { event_id: event.id, reabertas: n });
     }
@@ -363,7 +363,7 @@ async function processEvent(
   });
   if (media !== null) {
     const waitingSince = Date.now() - new Date(media.quando).getTime();
-    if (waitingSince < TETO_DA_ESPERA_DA_DERIVACAO_MS) {
+    if (waitingSince < DERIVATION_WAIT_CAP_MS) {
       log.info('drain: mídia ainda sendo transcrita — turno adiado', {
         event_id: event.id,
         tipo: media.type,

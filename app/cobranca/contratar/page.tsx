@@ -18,7 +18,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { ContinuarPagamento } from "@/components/cobranca/ContinuarPagamento";
@@ -57,7 +57,7 @@ export default async function ContratarPage({ searchParams }: {
   if (org.error || assinatura.error || !org.data) {
     return indisponivel("estado", org.error?.code ?? assinatura.error?.code ?? "organizacao_ausente");
   }
-  if (ehOperante(org.data.status)) redirect("/onboarding/welcome");
+  if (isOperating(org.data.status)) redirect("/onboarding/welcome");
   if (org.data.suspended_kind !== "cobranca" || !firstPaymentPending(assinatura.data)) redirect("/account-suspended");
   const a = assinatura.data!;
   const { data: plano, error } = await db.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo")

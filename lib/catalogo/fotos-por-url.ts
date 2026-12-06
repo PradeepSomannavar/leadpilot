@@ -9,7 +9,7 @@ import {
   sniffType,
   MAX_PHOTO_SIZE,
 } from "@/lib/catalogo/fotos";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -69,7 +69,7 @@ async function download(
   let target = url;
   for (let jump = 0; jump <= MAX_JUMPS; jump += 1) {
     try {
-      await assertUrlDeMidiaSegura(target);
+      await assertSafeMediaUrl(target);
     } catch {
       return {
         motivo: sentence(t("the photo points to an address the server can't access: {url}"), {

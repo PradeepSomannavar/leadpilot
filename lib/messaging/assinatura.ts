@@ -1,7 +1,7 @@
 /** Assinatura do emissor nas mensagens enviadas ao cliente (issue #2066). */
 import { z } from "zod";
 
-export interface ConfigAssinatura {
+export interface SignatureConfig {
 
   humanos: boolean;
 
@@ -25,7 +25,7 @@ const signatureSchema = z
  * Lê a config de `organizations.settings`. Nunca lança: um jsonb torto não pode
  * derrubar um envio — degrada para o padrão (tudo desligado).
  */
-export function configAssinatura(settings: unknown): ConfigAssinatura {
+export function signatureConfig(settings: unknown): SignatureConfig {
   const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
@@ -35,7 +35,7 @@ export function configAssinatura(settings: unknown): ConfigAssinatura {
 }
 
 
-export function capitalizarIniciais(name: string): string {
+export function capitalizeInitials(name: string): string {
   return name
     .split(/\s+/)
     .filter(Boolean)
@@ -47,8 +47,8 @@ export function capitalizarIniciais(name: string): string {
  * A linha de assinatura em negrito (`*Nome*\n`) que abre o que vai ao canal,
  * ou `null` quando não há o que assinar (config desligada para esta origem, ou …
  */
-export function linhaDeAssinatura(
-  config: ConfigAssinatura,
+export function signatureLine(
+  config: SignatureConfig,
   origin: "user" | "ai",
   nameHuman?: string | null,
 
@@ -58,19 +58,19 @@ export function linhaDeAssinatura(
     if (!config.ia) return null;
     // Para a IA o relato não pede capitalização — o nome é o que a organização
 
-    return `*${config.porAgente ? nomeDaAssinaturaDaIA(config, nameOfAgent) : config.nomeIa}*\n`;
+    return `*${config.porAgente ? aiSignatureName(config, nameOfAgent) : config.nomeIa}*\n`;
   }
   if (!config.humanos) return null;
   const name = nameHuman?.trim();
   if (!name) return null;
-  return `*${capitalizarIniciais(name)}*\n`;
+  return `*${capitalizeInitials(name)}*\n`;
 }
 
 /**
  * Aplica a linha de assinatura sobre o texto que sai ao canal. Com assinatura
  * ausente ou texto vazio/nulo devolve o texto como veio — uma mídia sem legenda …
  */
-export function aplicarAssinatura(
+export function applySignature(
   signature: string | null,
   text: string | null | undefined,
 ): string | null | undefined {
@@ -79,7 +79,7 @@ export function aplicarAssinatura(
 }
 
 
-export const assinaturaEntradaSchema = z
+export const signatureInputSchema = z
   .object({
     humanos: z.boolean(),
     ia: z.boolean(),
@@ -97,8 +97,8 @@ export const assinaturaEntradaSchema = z
 const ROW_OF_SIGNATURE = /^\*[^*\n]+\*\n/;
 
 
-export function nomeDaAssinaturaDaIA(
-  config: ConfigAssinatura,
+export function aiSignatureName(
+  config: SignatureConfig,
   nameOfAgent?: string | null,
 ): string {
   const ofAgent = nameOfAgent?.trim();
@@ -113,6 +113,6 @@ const NAME_THAT_DISASSEMBLES_A_ROW = /[*\r\n]/;
  * O texto sem a linha de assinatura do começo, se houver. Quem precisa é a
  * guarda de eco da ingestão do canal:
  */
-export function semAssinatura(text: string): string {
+export function withoutSignature(text: string): string {
   return text.replace(ROW_OF_SIGNATURE, "");
 }

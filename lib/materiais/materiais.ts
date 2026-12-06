@@ -1,54 +1,54 @@
 
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
-import { nomeDeArquivoSeguro } from '@/lib/messaging/media/nome-para-envio';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import { safeFilename } from '@/lib/messaging/media/nome-para-envio';
 import { MAX_MEDIA_BYTES } from '@/lib/messaging/media/types';
 
 
-export const BUCKET_DOS_MATERIAIS = 'crm-materiais';
+export const MATERIALS_BUCKET = 'crm-materiais';
 
 
-export const BUCKET_DA_CONVERSA = 'whatsapp-media';
+export const CONVERSATION_BUCKET = 'whatsapp-media';
 
 
-export const TAMANHO_MAXIMO_DO_MATERIAL = MAX_MEDIA_BYTES;
+export const MAX_MATERIAL_SIZE = MAX_MEDIA_BYTES;
 
 
-export const PREFIXO_DO_MATERIAL_NA_CONVERSA = 'material-';
+export const CONVERSATION_MATERIAL_PREFIX = 'material-';
 
 
-export type TipoDeMaterial = Extract<TipoDeMidiaComLegenda, 'document' | 'image'>;
+export type MaterialType = Extract<MediaTypeWithCaption, 'document' | 'image'>;
 
 
 const SHAPE_OF_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,8}$/;
 
 
-export function materialPertenceAOrganizacao(path: string, orgId: string): boolean {
+export function materialBelongsToOrganization(path: string, orgId: string): boolean {
   const prefix = `${orgId}/`;
   if (!path.startsWith(prefix)) return false;
   return SHAPE_OF_FILE.test(path.slice(prefix.length));
 }
 
 
-export function nomeDoMaterialNaConversa(path: string): string {
+export function conversationMaterialName(path: string): string {
   const base = path.split('/').pop() ?? '';
-  return `${PREFIXO_DO_MATERIAL_NA_CONVERSA}${base}`;
+  return `${CONVERSATION_MATERIAL_PREFIX}${base}`;
 }
 
 
-export function nomeDoMaterialParaOCliente(name: string, path: string): string | null {
+export function customerFacingMaterialName(name: string, path: string): string | null {
   const extension = /\.[a-z0-9]{1,8}$/i.exec(path)?.[0] ?? '';
   const base = name.replace(/[\\/]+/g, '-').trim();
   const withExtension = base.toLowerCase().endsWith(extension.toLowerCase()) ? base : `${base}${extension}`;
-  return nomeDeArquivoSeguro(withExtension);
+  return safeFilename(withExtension);
 }
 
 
-export function destinoDoMaterialNoConversa(
+export function conversationMaterialDestination(
   orgId: string,
   conversationId: string,
   path: string,
 ): string {
-  return `${orgId}/${conversationId}/${nomeDoMaterialNaConversa(path)}`;
+  return `${orgId}/${conversationId}/${conversationMaterialName(path)}`;
 }
 
 
@@ -64,11 +64,11 @@ function pathAsUrl(path: string): string {
 }
 
 
-export function tipoDeMaterial(
+export function materialType(
   path: string,
   mime: string | null | undefined,
-): { ok: true; type: TipoDeMaterial; mime: string } | { ok: false; motivo: string } {
-  const classified = classificarMidiaComLegenda(pathAsUrl(path), mimeDeclared(mime));
+): { ok: true; type: MaterialType; mime: string } | { ok: false; motivo: string } {
+  const classified = classifyMediaWithCaption(pathAsUrl(path), mimeDeclared(mime));
   if (!classified.ok) {
     return {
       ok: false,
@@ -87,8 +87,8 @@ export function tipoDeMaterial(
 }
 
 
-export function materialCompativelComCanal(
-  type: TipoDeMaterial,
+export function isMaterialCompatibleWithChannel(
+  type: MaterialType,
   mime: string,
   channel: string | null | undefined,
 ): boolean {
@@ -97,14 +97,14 @@ export function materialCompativelComCanal(
 }
 
 
-export function motivoIncompativelComCanal(channel: string): string {
+export function incompatibleChannelReason(channel: string): string {
   return (
     `This conversation's channel is ${channel}, which only delivers PDFs and images. This material can't be sent here — offer the content as text or say the company sends the file through another channel.`
   );
 }
 
 
-export function tamanhoLegivel(bytes: number): string {
+export function readableSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${bytes} B`;

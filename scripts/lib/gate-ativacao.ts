@@ -19,7 +19,7 @@ import {
 } from "../../lib/ai/elegibilidade/gate";
 import { readAiAccessMode } from "../../lib/ai/elegibilidade/pre-go-live";
 import { AI_WITH_OWNER_KEY } from "../../lib/ai/elegibilidade/ia-com-dono";
-import { STATUS_OPERANTE } from "../../lib/organizacao/operante";
+import { OPERATING_STATUS } from "../../lib/organizacao/operante";
 
 // Tipos
 
@@ -115,7 +115,7 @@ function state(
 ) {
   return buildEligibilityState({
 
-    orgStatus: STATUS_OPERANTE,
+    orgStatus: OPERATING_STATUS,
     aiGate: pair.ai_gate,
     aiGateMode: pair.ai_gate_mode,
     forceHuman: r.force_human,

@@ -52,7 +52,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 }));
 vi.mock("@/lib/navigation/interface", () => ({
-  destinosDaInterface: () => [{ href: "/app/ai/inbox" }],
+  interfaceDestinations: () => [{ href: "/app/ai/inbox" }],
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));

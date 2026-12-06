@@ -3,13 +3,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CAMINHO_DO_TICK, urlDoTickDoRelogio } from "@/lib/relogio/tarefas";
+import { TICK_PATH, clockTickUrl } from "@/lib/relogio/tarefas";
 
 describe("workflow relogio (Hobby)", () => {
   const yml = readFileSync(join(process.cwd(), ".github/workflows/relogio.yml"), "utf8");
 
   it("bate o tick HTTP e não o cron diário da Vercel", () => {
-    expect(yml).toContain(CAMINHO_DO_TICK);
+    expect(yml).toContain(TICK_PATH);
     expect(yml).toMatch(/schedule:/);
     expect(yml).toMatch(/RELOGIO_LIGADO/);
     expect(yml).toMatch(/RELOGIO_APP_URL/);
@@ -24,8 +24,8 @@ describe("workflow relogio (Hobby)", () => {
 
 describe("urlDoTickDoRelogio", () => {
   it("monta a URL que o cron-job.org cola", () => {
-    expect(urlDoTickDoRelogio("https://crm.exemplo.com/")).toBe(
-      `https://crm.exemplo.com${CAMINHO_DO_TICK}`,
+    expect(clockTickUrl("https://crm.exemplo.com/")).toBe(
+      `https://crm.exemplo.com${TICK_PATH}`,
     );
   });
 });

@@ -3,14 +3,14 @@
 import { useSyncExternalStore } from "react";
 
 import {
-  conversasComMencao,
-  inscreverNaListaDeMencoes,
+  conversationsWithMentions,
+  subscribeToMentionList,
 } from "@/lib/notifications/mencao-na-lista";
 
 export function useConversasComMencao(): ReadonlySet<string> {
   return useSyncExternalStore(
-    inscreverNaListaDeMencoes,
-    conversasComMencao,
-    conversasComMencao,
+    subscribeToMentionList,
+    conversationsWithMentions,
+    conversationsWithMentions,
   );
 }

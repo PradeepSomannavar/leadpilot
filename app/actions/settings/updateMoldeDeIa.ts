@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -45,7 +45,7 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
       .eq("id", templateId)
       .maybeSingle();
     if (error) return { ok: false, error: "write_failed" };
-    if (!org || !ehOperante((org as { status: string | null }).status)) {
+    if (!org || !isOperating((org as { status: string | null }).status)) {
       return { ok: false, error: "molde_invalido" };
     }
     summary = await databaseTemplateSummary(admin, templateId);

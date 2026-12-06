@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { conferirCamposPersonalizados } from "@/lib/mcp/conferencia-de-campos";
+import { checkCustomFields } from "@/lib/mcp/conferencia-de-campos";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/lib/logger", () => ({
@@ -150,7 +150,7 @@ async function write(
 ) {
   const { cliente: customer } = databaseFalse(options);
   const d = deps();
-  const result = await conferirCamposPersonalizados(
+  const result = await checkCustomFields(
     ctxDoAgent(customer, context),
     { leadId: LEAD },
     fields,

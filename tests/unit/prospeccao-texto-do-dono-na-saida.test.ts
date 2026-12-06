@@ -6,15 +6,15 @@ import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import { audit } from "@/lib/audit";
 import { campaignConfigSchema } from "@/lib/prospecting/schema";
 import {
-  comSaida,
-  problemaNoTextoDaSaida,
-  problemaNoTextoDaSaidaNoIdioma,
-  rodapeDeSaida,
-  TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
-  temSaida,
-  textoDaSaidaEfetivo,
+  withOptOut,
+  optOutTextProblem,
+  optOutTextProblemInLanguage,
+  optOutFooter,
+  MAX_OPT_OUT_TEXT_LENGTH,
+  hasOptOut,
+  effectiveOptOutText,
 } from "@/lib/prospecting/rodape-de-saida";
-import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);
@@ -60,26 +60,26 @@ function dbFalse(responses: ReadonlyArray<readonly [string, unknown[]]>) {
 describe("(3) campaign without its own text: today’s phrase, byte by byte", () => {
   it("the default footer has not changed in any language", () => {
 
-    expect(rodapeDeSaida("pt-BR")).toBe(PATTERN_PT);
-    expect(rodapeDeSaida("es-AR")).toBe(PATTERN_ES);
-    expect(rodapeDeSaida("en-US")).toBe(PATTERN_EN);
-    expect(rodapeDeSaida(null)).toBe(PATTERN_PT);
+    expect(optOutFooter("pt-BR")).toBe(PATTERN_PT);
+    expect(optOutFooter("es-AR")).toBe(PATTERN_ES);
+    expect(optOutFooter("en-US")).toBe(PATTERN_EN);
+    expect(optOutFooter(null)).toBe(PATTERN_PT);
   });
 
   it("empty, absent or just space = the SAME sentence, in the same place in the body", () => {
     const expected = `Oi, tudo bem?\n\n${PATTERN_PT}`;
-    expect(comSaida("Oi, tudo bem?", "pt-BR", "")).toBe(expected);
-    expect(comSaida("Oi, tudo bem?", "pt-BR", undefined)).toBe(expected);
-    expect(comSaida("Oi, tudo bem?", "pt-BR", "   ")).toBe(expected);
+    expect(withOptOut("Oi, tudo bem?", "pt-BR", "")).toBe(expected);
+    expect(withOptOut("Oi, tudo bem?", "pt-BR", undefined)).toBe(expected);
+    expect(withOptOut("Oi, tudo bem?", "pt-BR", "   ")).toBe(expected);
 
 
-    expect(comSaida("Oi, tudo bem?", "pt-BR")).toBe(expected);
+    expect(withOptOut("Oi, tudo bem?", "pt-BR")).toBe(expected);
   });
 });
 
 describe("(1) and (2) campaign with the owner's text: theirs comes out, and only if it contains the word", () => {
   it("the owner's text REPLACES the standard phrase — does not add to it", () => {
-    const body = comSaida("Oi! Vi a clínica de vocês no mapa.", "pt-BR", TEXT_DO_OWNER);
+    const body = withOptOut("Oi! Vi a clínica de vocês no mapa.", "pt-BR", TEXT_DO_OWNER);
     expect(body).toBe(`Oi! Vi a clínica de vocês no mapa.\n\n${TEXT_DO_OWNER}`);
     expect(
       body.includes(PATTERN_PT),
@@ -88,9 +88,9 @@ describe("(1) and (2) campaign with the owner's text: theirs comes out, and only
   });
 
   it("does not duplicate when the body already ends with the owner's text", () => {
-    const one = comSaida("Bom dia.", "pt-BR", TEXT_DO_OWNER);
-    expect(temSaida(one, "pt-BR", TEXT_DO_OWNER)).toBe(true);
-    expect(comSaida(one, "pt-BR", TEXT_DO_OWNER)).toBe(one);
+    const one = withOptOut("Bom dia.", "pt-BR", TEXT_DO_OWNER);
+    expect(hasOptOut(one, "pt-BR", TEXT_DO_OWNER)).toBe(true);
+    expect(withOptOut(one, "pt-BR", TEXT_DO_OWNER)).toBe(one);
   });
 
   it("text without the opt-out word is REFUSED in schema validation", () => {
@@ -117,33 +117,33 @@ describe("(1) and (2) campaign with the owner's text: theirs comes out, and only
 
 describe("(2) the word required is that of the installation LANGUAGE", () => {
   it("server and screen ruler refuse word from OTHER language", () => {
-    expect(problemaNoTextoDaSaidaNoIdioma(TEXT_DO_OWNER, "pt-BR")).toBeNull();
+    expect(optOutTextProblemInLanguage(TEXT_DO_OWNER, "pt-BR")).toBeNull();
     expect(
-      problemaNoTextoDaSaidaNoIdioma("Si no tiene sentido, escriba BAJA y no escribo más.", "es-AR"),
+      optOutTextProblemInLanguage("Si no tiene sentido, escriba BAJA y no escribo más.", "es-AR"),
     ).toBeNull();
 
 
-    expect(problemaNoTextoDaSaidaNoIdioma(TEXT_DO_OWNER, "es-AR")).toBe("sem_palavra");
+    expect(optOutTextProblemInLanguage(TEXT_DO_OWNER, "es-AR")).toBe("sem_palavra");
   });
 
   it("text from another language recorded outside falls into the language standard — never promises a dead word", () => {
-    expect(textoDaSaidaEfetivo(TEXT_DO_OWNER, "es-AR")).toBe(PATTERN_ES);
-    expect(textoDaSaidaEfetivo(TEXT_DO_OWNER, "pt-BR")).toBe(TEXT_DO_OWNER);
-    expect(comSaida("Hola", "es-AR", TEXT_DO_OWNER)).toBe(`Hola\n\n${PATTERN_ES}`);
+    expect(effectiveOptOutText(TEXT_DO_OWNER, "es-AR")).toBe(PATTERN_ES);
+    expect(effectiveOptOutText(TEXT_DO_OWNER, "pt-BR")).toBe(TEXT_DO_OWNER);
+    expect(withOptOut("Hola", "es-AR", TEXT_DO_OWNER)).toBe(`Hola\n\n${PATTERN_ES}`);
   });
 
   it("size and link, without word, and empty as valid", () => {
-    expect(problemaNoTextoDaSaida("Se não fizer sentido, é só me avisar.")).toBe("sem_palavra");
+    expect(optOutTextProblem("Se não fizer sentido, é só me avisar.")).toBe("sem_palavra");
     expect(
-      problemaNoTextoDaSaida(`Responda PARAR que eu não chamo mais. ${"a".repeat(TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA)}`),
+      optOutTextProblem(`Responda PARAR que eu não chamo mais. ${"a".repeat(MAX_OPT_OUT_TEXT_LENGTH)}`),
     ).toBe("longo");
-    expect(problemaNoTextoDaSaida("Para sair, escreva PARAR em https://exemplo.com/sair")).toBe(
+    expect(optOutTextProblem("Para sair, escreva PARAR em https://exemplo.com/sair")).toBe(
       "link",
     );
 
-    expect(problemaNoTextoDaSaida("")).toBeNull();
-    expect(problemaNoTextoDaSaida("   ")).toBeNull();
-    expect(problemaNoTextoDaSaida(undefined)).toBeNull();
+    expect(optOutTextProblem("")).toBeNull();
+    expect(optOutTextProblem("   ")).toBeNull();
+    expect(optOutTextProblem(undefined)).toBeNull();
   });
 });
 
@@ -183,7 +183,7 @@ describe("(4) the departure reservation continues to happen in the SAME shipment
       messageId: "m",
     }));
 
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       {
         db: { query } as never,
         organizationId: "org-a",
@@ -231,7 +231,7 @@ describe("(4) the departure reservation continues to happen in the SAME shipment
       idempotencyKey: "k",
       messageId: "m",
     }));
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       {
         db: { query } as never,
         organizationId: "org-a",
@@ -256,7 +256,7 @@ describe("the sending path reads the CAMPAIGN text, not the template text", () =
     expect(
       worker,
       "o modo `first_message` não usa o texto configurado da campanha",
-    ).toMatch(/comSaida\([^)]*cfg\.texto_da_saida/);
+    ).toMatch(/withOptOut\([^)]*cfg\.texto_da_saida/);
     expect(worker).not.toMatch(/generated\.texto\s*\+\s*["'`]/);
   });
 });

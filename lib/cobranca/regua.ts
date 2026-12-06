@@ -1,5 +1,5 @@
 import type { DunningNotice, SubscriptionState } from "@/lib/cobranca/vocabulario";
-import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
+import { isOperating, suspensionType } from "@/lib/organizacao/operante";
 
 export const GRACE_PERIOD_FLOOR_DAYS = 5;
 
@@ -60,9 +60,9 @@ export function decideDunning(
   let save: Date | null = null;
   const decision = (action: DunningAction): DunningDecision => ({ acao: action, estado: state, gravarVencidaDesde: save });
 
-  const suspension = tipoDaSuspensao(org.status, org.suspendedKind);
+  const suspension = suspensionType(org.status, org.suspendedKind);
   if (suspension === "administrativa") return decision(NOTHING);
-  if (suspension === null && !ehOperante(org.status)) {
+  if (suspension === null && !isOperating(org.status)) {
     const chargesStill = a.temProvedor && a.estado !== "cancelada" && !a.cancelaNoFim;
     return decision(chargesStill ? { tipo: "cancelar_no_provedor" } : NOTHING);
   }

@@ -4,24 +4,24 @@ import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-form
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import {
-  estrategiaDoCandidato,
-  instrucaoDeAbordagemFria,
-  montarDadosDeAbordagem,
-  pontuarCandidato,
-  type EstrategiaDoLead,
-  type OfertaDaCampanha,
-  type Pontuacao,
+  candidateStrategy,
+  coldOutreachInstruction,
+  buildOutreachData,
+  scoreCandidate,
+  type LeadStrategy,
+  type CampaignOffer,
+  type Score,
 } from "./estrategia-site";
 import {
-  blocoVozVendedor,
-  personalizacaoDaOrganizacao,
-  type PersonalizacaoProspeccao,
+  salespersonVoiceBlock,
+  organizationPersonalization,
+  type ProspectingPersonalization,
 } from "./personalizar";
-import { chaveDaAuditoria, type PreviaSalva } from "./previa";
+import { auditKey, type SavedPreview } from "./previa";
 import { campaignConfigSchema, type Prospect } from "./schema";
-import { siteEfetivo } from "./site-efetivo";
+import { effectiveSite } from "./site-efetivo";
 
-export interface LinhaParaPrevia {
+export interface PreviewRow {
   id: string;
   data: Prospect;
   status: string;
@@ -31,34 +31,34 @@ export interface LinhaParaPrevia {
 }
 
 /** Why no preview was produced — the route translates to 409/422; preparation only records it. */
-export type MotivoSemPrevia = "auditoria_pendente" | "sem_agente" | "ia_falhou";
+export type NoPreviewReason = "auditoria_pendente" | "sem_agente" | "ia_falhou";
 
-export type ResultadoDaPrevia =
+export type PreviewResult =
   | {
       ok: true;
       texto: string;
-      previa: PreviaSalva;
-      estrategia: EstrategiaDoLead;
-      score: Pontuacao;
+      previa: SavedPreview;
+      estrategia: LeadStrategy;
+      score: Score;
     }
-  | { ok: false; motivo: MotivoSemPrevia; detalhe?: string };
+  | { ok: false; motivo: NoPreviewReason; detalhe?: string };
 
-export async function gerarPreviaDoCandidato(
+export async function generateCandidatePreview(
   pool: pg.Pool,
   org: string,
-  row: LinhaParaPrevia,
+  row: PreviewRow,
   options: {
-    personalizacao?: PersonalizacaoProspeccao;
+    personalizacao?: ProspectingPersonalization;
   } = {},
-): Promise<ResultadoDaPrevia> {
-  const site = siteEfetivo(row.data, new Date().toISOString());
+): Promise<PreviewResult> {
+  const site = effectiveSite(row.data, new Date().toISOString());
   if (!site) return { ok: false, motivo: "auditoria_pendente" };
   const cfg = row.config ? campaignConfigSchema.safeParse(row.config) : null;
   if (!cfg?.success || !cfg.data.agent_id) return { ok: false, motivo: "sem_agente" };
 
-  const offers = (cfg.data.ofertas ?? ["site"]) as OfertaDaCampanha[];
-  const customization = options.personalizacao ?? (await personalizacaoDaOrganizacao(pool, org));
-  const strategy = estrategiaDoCandidato(row.data, site, {
+  const offers = (cfg.data.ofertas ?? ["site"]) as CampaignOffer[];
+  const customization = options.personalizacao ?? (await organizationPersonalization(pool, org));
+  const strategy = candidateStrategy(row.data, site, {
     ofertas: offers,
     nicho: row.search?.niche ?? row.data.category ?? "",
     sobrescritaVocabulario: customization.vocabulario ?? null,
@@ -68,29 +68,29 @@ export async function gerarPreviaDoCandidato(
     tenantId: org,
     agentId: cfg.data.agent_id,
     leadId: row.contact_id ?? null,
-    instrucao: instrucaoDeAbordagemFria(
+    instrucao: coldOutreachInstruction(
       cfg.data.instruction,
       cfg.data.qualification,
-      blocoVozVendedor(customization) || undefined,
+      salespersonVoiceBlock(customization) || undefined,
       strategy,
       cfg.data.exit_offer !== "first_message",
     ),
     origem: "Company search",
     origemDaAbordagem: "prospeccao_fria",
-    dados: montarDadosDeAbordagem(row.data, cfg.data.exit_offer !== "first_message" ? null : site),
+    dados: buildOutreachData(row.data, cfg.data.exit_offer !== "first_message" ? null : site),
   });
   if (!generated.ok) return { ok: false, motivo: "ia_falhou", detalhe: generated.reason };
 
-  const score = pontuarCandidato(
+  const score = scoreCandidate(
     row.data.rating,
     row.data.reviews,
     site.classe,
     offers[0] ?? "site",
     site.provisorio ?? false,
   );
-  const preview: PreviaSalva = {
+  const preview: SavedPreview = {
     texto: generated.texto,
-    baseada_em: chaveDaAuditoria(row.data) ?? `${site.classe}@derivado`,
+    baseada_em: auditKey(row.data) ?? `${site.classe}@derivado`,
     gerada_em: new Date().toISOString(),
     agente_id: cfg.data.agent_id,
     ...(cfg.data.briefing_editado_em ? { briefing_editado_em: cfg.data.briefing_editado_em } : {}),

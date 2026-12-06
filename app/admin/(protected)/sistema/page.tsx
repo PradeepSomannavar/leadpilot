@@ -8,16 +8,16 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
 import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
 import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  RECURSOS_OPCIONAIS,
-  ROTULO_DO_ESTADO,
-  estadoDoRecurso,
-  type EstadoDoRecurso,
+  OPTIONAL_FEATURES,
+  STATE_LABEL,
+  featureState,
+  type FeatureState,
 } from "@/lib/recursos-opcionais/catalogo";
-import { detectarServidor } from "@/lib/recursos-opcionais/estado";
+import { detectServer } from "@/lib/recursos-opcionais/estado";
 
 import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
 import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
@@ -25,8 +25,8 @@ import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
 export const metadata = { title: "Optional features" };
 
 /** For server-dependent settings, say "configured", not "enabled". */
-const SERVER_LABEL: Record<EstadoDoRecurso, string> = {
-  ...ROTULO_DO_ESTADO,
+const SERVER_LABEL: Record<FeatureState, string> = {
+  ...STATE_LABEL,
   ligado: "Configured",
   desligado: "Not configured",
   nao_verificado: "Can't be seen from here",
@@ -58,7 +58,7 @@ export default async function Page() {
   const [behavior, enabledModules, servidor, subscription, aiTemplate] = await Promise.all([
     loadInstallationBehavior(),
     loadEnabledModules(admin),
-    detectarServidor(),
+    detectServer(),
     readDeliverySignature(admin),
     readAiTemplate(admin),
   ]);
@@ -80,16 +80,16 @@ export default async function Page() {
 
   // Modules NOT enabled with a toggle here (table modules, ADR-0002) appear with
   // their installation path, derived from the catalog rather than a hard-coded list.
-  const modulesOnOtherScreen = RECURSOS_OPCIONAIS.filter(
+  const modulesOnOtherScreen = OPTIONAL_FEATURES.filter(
     (r) =>
       r.nivel === "instalacao" &&
       r.modulo &&
       !(OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(r.modulo),
   );
-  const otherKeys = RECURSOS_OPCIONAIS.filter(
+  const otherKeys = OPTIONAL_FEATURES.filter(
     (r) => r.nivel === "instalacao" && !r.modulo && r.href !== "/admin/sistema",
   );
-  const serverResources = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "servidor");
+  const serverResources = OPTIONAL_FEATURES.filter((r) => r.nivel === "servidor");
 
   return (
     <div className="space-y-8">
@@ -111,13 +111,13 @@ export default async function Page() {
         {modulesOnOtherScreen.length > 0 && (
           <ul className="space-y-3">
             {modulesOnOtherScreen.map((r) => {
-              const resourceState = estadoDoRecurso(r, sources);
+              const resourceState = featureState(r, sources);
               return (
                 <LinhaDoRecurso
                   key={r.id}
                   recurso={r}
                   estado={resourceState}
-                  rotuloDoEstado={translate(ROTULO_DO_ESTADO[resourceState], idioma)}
+                  rotuloDoEstado={translate(STATE_LABEL[resourceState], idioma)}
                   ajustar={r.href}
                   idioma={idioma}
                 />
@@ -170,7 +170,7 @@ export default async function Page() {
         </div>
         <ul className="space-y-3">
           {serverResources.map((r) => {
-            const resourceState = estadoDoRecurso(r, sources);
+            const resourceState = featureState(r, sources);
             return (
               <LinhaDoRecurso
                 key={r.id}
@@ -188,7 +188,7 @@ export default async function Page() {
   );
 }
 
-const SUSPENDED_FOR_BILLING: TipoDeSuspensao = "cobranca";
+const SUSPENDED_FOR_BILLING: SuspensionType = "cobranca";
 
 /** Number of companies suspended for nonpayment. `null` = read failed; the screen does not claim a number it did not read. */
 async function countSuspendedForBilling(db: SupabaseClient): Promise<number | null> {

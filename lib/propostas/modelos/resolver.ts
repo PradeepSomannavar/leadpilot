@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { MODELOS_BASE } from "./catalogo-base";
-import type { ModeloBase, SecaoDoModelo } from "./tipos";
+import { BASE_TEMPLATES } from "./catalogo-base";
+import type { BaseTemplate, TemplateSection } from "./tipos";
 
-export type ModeloResolvido = ModeloBase & { origem: "organizacao" | "base" };
+export type ResolvedTemplate = BaseTemplate & { origem: "organizacao" | "base" };
 
 interface RowOfTemplate {
   slug: string;
@@ -20,7 +20,7 @@ interface RowOfTemplate {
   section_order: string[];
 }
 
-function mapSections(rows: RowOfTemplate["sections"]): SecaoDoModelo[] {
+function mapSections(rows: RowOfTemplate["sections"]): TemplateSection[] {
   return rows.map((s) => ({
     id: s.id,
     title: s.title,
@@ -36,11 +36,11 @@ function mapSections(rows: RowOfTemplate["sections"]): SecaoDoModelo[] {
  * A cópia da organização SEMPRE vence quando existe (decisão #15 da spec de
  * modelos: cópia nunca auto-atualiza a partir da base).
  */
-export async function resolverModelo(
+export async function resolveTemplate(
   db: SupabaseClient,
   organizationId: string,
   slug: string,
-): Promise<ModeloResolvido | null> {
+): Promise<ResolvedTemplate | null> {
   const { data } = await db
     .from("proposal_templates")
     .select("slug, version, sections, section_order")
@@ -62,8 +62,8 @@ export async function resolverModelo(
 
 
 
-  if (!Object.hasOwn(MODELOS_BASE, slug)) return null;
+  if (!Object.hasOwn(BASE_TEMPLATES, slug)) return null;
 
-  const base = MODELOS_BASE[slug]!;
+  const base = BASE_TEMPLATES[slug]!;
   return { ...base, origem: "base" };
 }

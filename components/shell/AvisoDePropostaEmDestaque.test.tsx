@@ -12,7 +12,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
   usePermission: () => true,
 }));
-vi.mock("@/lib/navigation/interface", () => ({ destinosDaInterface: () => [{ href: "/app/ai/inbox" }] }));
+vi.mock("@/lib/navigation/interface", () => ({ interfaceDestinations: () => [{ href: "/app/ai/inbox" }] }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),

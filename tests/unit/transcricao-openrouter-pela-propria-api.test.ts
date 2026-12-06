@@ -75,7 +75,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 
 
 const KEY_ORG = "chave-openrouter-de-controle";
@@ -96,7 +96,7 @@ describe("#3382 — the audio/ogg audio with OpenRouter conversation goes to /au
     transcriptionDoEnv.model = "";
     transcriptionDoEnv.languages = "pt";
 
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
@@ -142,7 +142,7 @@ describe("controls — the steps from before have not moved", () => {
   });
 
   it("OpenRouter organization WITH OpenAI key remains in OpenAI whisper-1 — no one changes supplier in an update", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => "chave-openai-de-controle",
     });
@@ -153,7 +153,7 @@ describe("controls — the steps from before have not moved", () => {
   it("installation transcription service continues BEFORE everything else (#2171)", async () => {
     transcriptionDoEnv.apiKey = "chave-do-servico-da-instalacao";
     transcriptionDoEnv.model = "whisper-large-v3";
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
@@ -164,7 +164,7 @@ describe("controls — the steps from before have not moved", () => {
   });
 
   it("the Google conversation with `audio` continues to be transcribed by the model itself (#2171)", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: { provider: "google", apiKey: "chave-google-de-controle", modelId: "gemini-3.5-flash" },
       chaveOpenai: async () => null,
     });
@@ -175,7 +175,7 @@ describe("controls — the steps from before have not moved", () => {
   });
 
   it("OpenRouter conversation WITHOUT audio model also transcribes — previously it was `nada` with failure note", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: { ...CONVERSATION_OPENROUTER, modelId: "mistralai/mistral-7b" },
       chaveOpenai: async () => null,
     });
@@ -188,7 +188,7 @@ describe("installation changes the destination and attribution, as with the rest
   it("OPENROUTER_BASE_URL points the transcript to the variable gateway", async () => {
     vi.stubEnv("OPENROUTER_BASE_URL", "https://meu-gateway.example.com/v1");
     vi.resetModules();
-    const { decidirTranscricao: decideOfNew } = await import(
+    const { decideTranscription: decideOfNew } = await import(
       "@/lib/messaging/media/escada-de-transcricao"
     );
 
@@ -204,7 +204,7 @@ describe("installation changes the destination and attribution, as with the rest
   it("OpenRouter assignment headers come out of INSTALLATION, never literals", async () => {
 
 
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
@@ -215,7 +215,7 @@ describe("installation changes the destination and attribution, as with the rest
     vi.stubEnv("OPENROUTER_APP_URL", "https://crm.exemplo.com.br");
     vi.stubEnv("OPENROUTER_APP_TITLE", "CRM da Exemplo");
     vi.resetModules();
-    const { decidirTranscricao: decideOfNew } = await import(
+    const { decideTranscription: decideOfNew } = await import(
       "@/lib/messaging/media/escada-de-transcricao"
     );
     const ofNew = await decideOfNew({

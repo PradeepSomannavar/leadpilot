@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { combinarInterfaces } from "@/lib/navigation/interface";
+import { combineInterfaces } from "@/lib/navigation/interface";
 /**
  * Server-side auth helpers — load AuthUser, resolve active org, gate routes.
  *
@@ -34,7 +34,7 @@ import {
   type MinimumMfaRole,
 } from "@/lib/auth/politica-mfa";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { STATUS_OPERANTE, ehOperante } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating } from "@/lib/organizacao/operante";
 import type { AuthUser, Role, UserOrgMembership, ActiveOrg } from "./types";
 
 const ACTIVE_ORG_COOKIE = "active_org";
@@ -107,7 +107,7 @@ function chooseActiveMember(
   }
   // Sem cookie, a primeira OPERANTE na mesma ordem (`accepted_at`,
   // `organization_id`); a primeira de todas só quando nenhuma opera.
-  return memberships.find((o) => ehOperante(o.org_status)) ?? memberships[0] ?? null;
+  return memberships.find((o) => isOperating(o.org_status)) ?? memberships[0] ?? null;
 }
 
 /**
@@ -269,7 +269,7 @@ async function readPermissions(
 
 
 
-      interface_settings: combinarInterfaces(company?.interface_settings, row.interface_settings),
+      interface_settings: combineInterfaces(company?.interface_settings, row.interface_settings),
       locale: org?.locale ?? null,
       timezone: org?.timezone ?? null,
       currency: org?.currency ?? null,
@@ -478,7 +478,7 @@ export const activeOrganizationWithoutGate = cache(async (authUser: AuthUser): P
       country: supportOrg?.country ?? null,
 
 
-      org_status: STATUS_OPERANTE,
+      org_status: OPERATING_STATUS,
       suspended_kind: null,
     };
   }
@@ -505,7 +505,7 @@ export const resolveActiveOrg = cache(async (authUser: AuthUser): Promise<Active
 
 
   if (org && hasPendingTemporaryPassword(authUser)) redirect("/trocar-senha");
-  if (org && !ehOperante(org.org_status)) redirect("/account-suspended");
+  if (org && !isOperating(org.org_status)) redirect("/account-suspended");
   return org;
 });
 

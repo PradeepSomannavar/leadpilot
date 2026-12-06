@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   doesAuthorStillHaveAccess,
@@ -43,7 +43,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .limit(BATCH);
   if (error) return fail("internal_error", "Error reading the due messages.", 500, { requestId });
 
-  const stopped = new Set(await idsDeOrgsParadas(admin));
+  const stopped = new Set(await inactiveOrgIds(admin));
   const summary = { processadas: 0, encaminhadas: 0, falhas: 0, canceladas: 0, esperando: 0 };
 
   const release = (id: string) => admin.from("mensagens_agendadas").update({ claimed_until: null }).eq("id", id);

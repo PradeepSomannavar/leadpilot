@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
 import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { limiteDoPesoDaMemoria } from "@/lib/schemas/settings";
 import { OrgMemoryClient, type FalhasDeLeitura } from "./_client";
@@ -102,7 +102,7 @@ export default async function OrgMemoryPage() {
       <OrgMemoryClient
         initialState={initialState}
         falhasDeLeitura={readFailures}
-        hoje={dataIsoNoFuso(new Date(), fusoUtilizavel(activeOrg.timezone))}
+        hoje={isoDateInTimeZone(new Date(), fusoUtilizavel(activeOrg.timezone))}
         limiteDoAviso={limiteDoPesoDaMemoria(org?.settings)}
         podeEditarOLimite={canEditLimit}
       />

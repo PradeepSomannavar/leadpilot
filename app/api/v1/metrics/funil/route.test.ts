@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { temNaN } from "@/lib/metrics/funil";
+import { hasNaN } from "@/lib/metrics/funil";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -271,7 +271,7 @@ describe("GET /api/v1/metrics/funil", () => {
 
     expect(body.truncado).toBe(false);
     expect(body.vazio).toBeNull();
-    expect(temNaN(body)).toBe(false);
+    expect(hasNaN(body)).toBe(false);
 
     // Window applied in ALL reads, with the right column in each.
     const activities = queries.find((c) => c.tabela === "crm_lead_activities");
@@ -325,7 +325,7 @@ describe("GET /api/v1/metrics/funil", () => {
     expect(a?.passaram).toBe(N);
     // Page 2 came back SHORT (200 rows) and still isn't the end: the end came from the count.
     expect(body.truncado).toBe(false);
-    expect(temNaN(body)).toBe(false);
+    expect(hasNaN(body)).toBe(false);
 
     const pages = queries
       .filter((c) => c.tabela === "crm_lead_activities")
@@ -457,7 +457,7 @@ describe("GET /api/v1/metrics/funil", () => {
     expect((body.conversao as { etapas: unknown[] }).etapas).toEqual([]);
     expect((body.dias_ate_fechar as { mediana: number | null }).mediana).toBeNull();
     expect((body.origem as { linhas: unknown[] }).linhas).toEqual([]);
-    expect(temNaN(body)).toBe(false);
+    expect(hasNaN(body)).toBe(false);
   });
 
   it("a counter-metric RPC failure doesn't bring the route down: it comes null with the reason", async () => {
@@ -479,7 +479,7 @@ describe("GET /api/v1/metrics/funil", () => {
     const counter = body.contra_metrica as { turnos: unknown; nota: string };
     expect(counter.turnos).toBeNull();
     expect(counter.nota).toContain("Counter-metric not measured in this response:");
-    expect(temNaN(body)).toBe(false);
+    expect(hasNaN(body)).toBe(false);
   });
 
   // ─── The two parts of the period (slice 2, item 1, of #3602) ──────────────
@@ -541,7 +541,7 @@ describe("GET /api/v1/metrics/funil", () => {
     expect(values).not.toHaveProperty("total");
     expect(values).not.toHaveProperty("total_centavos");
     expect(JSON.stringify(body)).not.toContain("350000");
-    expect(temNaN(body)).toBe(false);
+    expect(hasNaN(body)).toBe(false);
   });
 
   it("backward compatible: without recurrence the one-off is the usual and the recurrence is zero", async () => {

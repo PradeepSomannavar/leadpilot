@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
-  conferirCamposPersonalizados: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
+  checkCustomFields: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
 }));
 
 

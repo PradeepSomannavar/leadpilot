@@ -5,39 +5,39 @@ import { describe, expect, it, vi } from "vitest";
 import { extFromMime } from "@/lib/messaging/media/types";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import {
-  CONVERSOES_POR_ORGANIZACAO,
-  ENTRADA_ACEITA,
-  CONVERSOES_SIMULTANEAS,
-  ConversorOcupado,
+  CONVERSIONS_PER_ORGANIZATION,
+  ACCEPTED_INPUT,
+  CONCURRENT_CONVERSIONS,
+  ConverterBusy,
   VOICE_MIME,
-  TETO_REPRODUCAO_BYTES,
-  paraReproducaoAac,
-  precisaTranscodificar,
-  transcodificarNotaDeVoz,
+  PLAYBACK_CAP_BYTES,
+  toAacForPlayback,
+  needsTranscoding,
+  transcodeVoiceNote,
 } from "@/lib/messaging/media/voice-transcode";
 
 const webm = { buffer: Buffer.from("webm-bytes"), mime: "audio/webm;codecs=opus" };
 
 describe("when you need to convert", () => {
   it("browser webm needs — that's what Chrome records", () => {
-    expect(precisaTranscodificar("audio/webm;codecs=opus")).toBe(true);
-    expect(precisaTranscodificar("audio/webm")).toBe(true);
+    expect(needsTranscoding("audio/webm;codecs=opus")).toBe(true);
+    expect(needsTranscoding("audio/webm")).toBe(true);
   });
 
   it("ogg is NOT necessary — it is already the target format", () => {
-    expect(precisaTranscodificar("audio/ogg;codecs=opus")).toBe(false);
-    expect(precisaTranscodificar("audio/ogg")).toBe(false);
+    expect(needsTranscoding("audio/ogg;codecs=opus")).toBe(false);
+    expect(needsTranscoding("audio/ogg")).toBe(false);
   });
 
   it("mp3, aac and amr go through intact — the platform accepts them", () => {
     for (const m of ["audio/mpeg", "audio/aac", "audio/amr"]) {
-      expect(precisaTranscodificar(m)).toBe(false);
+      expect(needsTranscoding(m)).toBe(false);
     }
   });
 
   it("image and document are not the subject here", () => {
-    expect(precisaTranscodificar("image/jpeg")).toBe(false);
-    expect(precisaTranscodificar("application/pdf")).toBe(false);
+    expect(needsTranscoding("image/jpeg")).toBe(false);
+    expect(needsTranscoding("application/pdf")).toBe(false);
   });
 });
 
@@ -45,7 +45,7 @@ describe("the conversion", () => {
   it("return ogg when it works", async () => {
 
     const run = vi.fn(async (argsLocal: string[], cwd: string) => {});
-    await transcodificarNotaDeVoz(webm, { run });
+    await transcodeVoiceNote(webm, { run });
     expect(run).toHaveBeenCalled();
     const args = run.mock.calls[0]?.[0] ?? [];
 
@@ -56,7 +56,7 @@ describe("the conversion", () => {
 
   it("DON’T call ffmpeg when you don’t need it — pointless conversion is pure cost", async () => {
     const run = vi.fn(async () => {});
-    const r = await transcodificarNotaDeVoz(
+    const r = await transcodeVoiceNote(
       { buffer: Buffer.from("ogg"), mime: "audio/ogg" },
       { run },
     );
@@ -71,7 +71,7 @@ describe("the conversion", () => {
     const run = vi.fn(async () => {
       throw new Error("ffmpeg_exit_1");
     });
-    const r = await transcodificarNotaDeVoz(webm, { run });
+    const r = await transcodeVoiceNote(webm, { run });
     expect(r.convertido).toBe(false);
     expect(r.buffer).toBe(webm.buffer);
     expect(r.mime).toBe(webm.mime);
@@ -80,7 +80,7 @@ describe("the conversion", () => {
   it("file that is too large goes through intact instead of blocking the upload", async () => {
     const run = vi.fn(async () => {});
     const large = { buffer: Buffer.alloc(17 * 1024 * 1024), mime: "audio/webm" };
-    const r = await transcodificarNotaDeVoz(large, { run });
+    const r = await transcodeVoiceNote(large, { run });
     expect(run).not.toHaveBeenCalled();
     expect(r.convertido).toBe(false);
   });
@@ -100,7 +100,7 @@ describe("the link that disappears without noise", () => {
 
 
     const source = readFileSync("app/api/v1/conversations/[id]/media/route.ts", "utf8");
-    expect(source).toContain("transcodificarNotaDeVoz");
+    expect(source).toContain("transcodeVoiceNote");
     expect(source).toMatch(/upload\(storagePath,\s*buffer,\s*\{\s*contentType:\s*(?:mimeFinal|finalMime)/);
   });
 
@@ -116,18 +116,18 @@ describe("the link that disappears without noise", () => {
 describe("voice note recorded on iPhone (F2)", () => {
   it("with voicenote, mp4/aac/m4a need to convert; without the brand, no", () => {
     for (const m of ["audio/mp4", "audio/aac", "audio/x-m4a", "audio/mp4;codecs=mp4a.40.2"]) {
-      expect(precisaTranscodificar(m, true), m).toBe(true);
-      expect(precisaTranscodificar(m), m).toBe(false);
+      expect(needsTranscoding(m, true), m).toBe(true);
+      expect(needsTranscoding(m), m).toBe(false);
     }
   });
 
   it("with NotaDeVoz, ogg continues without conversion — it’s already destiny", () => {
-    expect(precisaTranscodificar("audio/ogg;codecs=opus", true)).toBe(false);
+    expect(needsTranscoding("audio/ogg;codecs=opus", true)).toBe(false);
   });
 
   it("with voice note, what is not audio does not become ffmpeg for nothing", () => {
-    expect(precisaTranscodificar("application/pdf", true)).toBe(false);
-    expect(precisaTranscodificar("image/jpeg", true)).toBe(false);
+    expect(needsTranscoding("application/pdf", true)).toBe(false);
+    expect(needsTranscoding("image/jpeg", true)).toBe(false);
   });
 
   it("AAC is REENCODED in 24k mono opus: copying the container is not useful for AAC", async () => {
@@ -135,7 +135,7 @@ describe("voice note recorded on iPhone (F2)", () => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.from("ogg-opus"));
     });
-    const r = await transcodificarNotaDeVoz(
+    const r = await transcodeVoiceNote(
       { buffer: Buffer.from("m4a"), mime: "audio/mp4", notaDeVoz: true },
       { run },
     );
@@ -148,7 +148,7 @@ describe("voice note recorded on iPhone (F2)", () => {
 
   it("webm with NotaDeVoz keeps changing just the container", async () => {
     const run = vi.fn(async (argsLocal: string[], cwd: string) => {});
-    await transcodificarNotaDeVoz({ ...webm, notaDeVoz: true }, { run });
+    await transcodeVoiceNote({ ...webm, notaDeVoz: true }, { run });
     expect(run.mock.calls[0]?.[0]).toContain("copy");
   });
 
@@ -157,7 +157,7 @@ describe("voice note recorded on iPhone (F2)", () => {
       throw new Error("ffmpeg_exit_1");
     });
     const entry = { buffer: Buffer.from("m4a"), mime: "audio/mp4", notaDeVoz: true };
-    const r = await transcodificarNotaDeVoz(entry, { run });
+    const r = await transcodeVoiceNote(entry, { run });
     expect(r).toMatchObject({ convertido: false, mime: "audio/mp4" });
     expect(r.buffer).toBe(entry.buffer);
   });
@@ -165,7 +165,7 @@ describe("voice note recorded on iPhone (F2)", () => {
   it("the upload route reads the tag with Zod and forwards it", () => {
     const source = readFileSync("app/api/v1/conversations/[id]/media/route.ts", "utf8");
     expect(source).toMatch(/z\.literal\("1"\)/);
-    expect(source).toMatch(/transcodificarNotaDeVoz\(\{[^}]*notaDeVoz/);
+    expect(source).toMatch(/transcodeVoiceNote\(\{[^}]*notaDeVoz/);
   });
 });
 
@@ -174,10 +174,10 @@ function listBeforeOfEntry(args: string[]): void {
   const i = args.indexOf("-i");
   expect(i).toBeGreaterThan(0);
   const before = args.slice(0, i);
-  for (let k = 0; k < ENTRADA_ACEITA.length; k += 2) {
-    const flag = ENTRADA_ACEITA[k]!;
+  for (let k = 0; k < ACCEPTED_INPUT.length; k += 2) {
+    const flag = ACCEPTED_INPUT[k]!;
     expect(before, `${flag} antes do -i`).toContain(flag);
-    expect(before[before.indexOf(flag) + 1]).toBe(ENTRADA_ACEITA[k + 1]);
+    expect(before[before.indexOf(flag) + 1]).toBe(ACCEPTED_INPUT[k + 1]);
   }
 }
 
@@ -187,8 +187,8 @@ describe("ffmpeg only reads expected audio formats", () => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.from("x"));
     });
-    await transcodificarNotaDeVoz({ buffer: Buffer.from("m4a"), mime: "audio/mp4", notaDeVoz: true }, { run });
-    await paraReproducaoAac(Buffer.from("ogg"), "org-lista", { run });
+    await transcodeVoiceNote({ buffer: Buffer.from("m4a"), mime: "audio/mp4", notaDeVoz: true }, { run });
+    await toAacForPlayback(Buffer.from("ogg"), "org-lista", { run });
     expect(run).toHaveBeenCalledTimes(2);
     for (const [args] of run.mock.calls) listBeforeOfEntry(args);
   });
@@ -200,7 +200,7 @@ describe("paraReproducaoAac", () => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.from("mp4-aac"));
     });
-    const r = await paraReproducaoAac(Buffer.from("ogg"), "org-a", { run });
+    const r = await toAacForPlayback(Buffer.from("ogg"), "org-a", { run });
     const args = run.mock.calls[0]?.[0] ?? [];
     expect(args).toEqual(expect.arrayContaining(["-vn", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "-f", "mp4"]));
     expect(r.toString()).toBe("mp4-aac");
@@ -208,7 +208,7 @@ describe("paraReproducaoAac", () => {
 
   it("refuses input above ceiling without calling ffmpeg", async () => {
     const run = vi.fn(async () => {});
-    await expect(paraReproducaoAac(Buffer.alloc(TETO_REPRODUCAO_BYTES + 1), "org-a", { run })).rejects.toThrow();
+    await expect(toAacForPlayback(Buffer.alloc(PLAYBACK_CAP_BYTES + 1), "org-a", { run })).rejects.toThrow();
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe("paraReproducaoAac", () => {
     const run = vi.fn(async () => {
       throw new Error("ffmpeg_exit_1");
     });
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-a", { run })).rejects.toThrow();
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-a", { run })).rejects.toThrow();
   });
 
   it("above CONVERSOES_IMULTANEAS in the process refuses with ConversorOcupado, and the vacancy returns when finished", async () => {
@@ -231,27 +231,27 @@ describe("paraReproducaoAac", () => {
           });
         }),
     );
-    const inCourse = Array.from({ length: CONVERSOES_SIMULTANEAS }, (_, i) => paraReproducaoAac(Buffer.from("ogg"), `org-${i}`, { run }));
-    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(CONVERSOES_SIMULTANEAS));
+    const inCourse = Array.from({ length: CONCURRENT_CONVERSIONS }, (_, i) => toAacForPlayback(Buffer.from("ogg"), `org-${i}`, { run }));
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(CONCURRENT_CONVERSIONS));
 
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-outra", { run })).rejects.toBeInstanceOf(ConversorOcupado);
-    expect(run).toHaveBeenCalledTimes(CONVERSOES_SIMULTANEAS);
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-outra", { run })).rejects.toBeInstanceOf(ConverterBusy);
+    expect(run).toHaveBeenCalledTimes(CONCURRENT_CONVERSIONS);
 
     for (const s of release) s();
     await Promise.all(inCourse);
 
     await expect(
-      paraReproducaoAac(Buffer.from("ogg"), "org-0", { run: async () => { throw new Error("ffmpeg_exit_1"); } }),
+      toAacForPlayback(Buffer.from("ogg"), "org-0", { run: async () => { throw new Error("ffmpeg_exit_1"); } }),
     ).rejects.toThrow("ffmpeg_exit_1");
     const after = vi.fn(async (args: string[], cwd: string) => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.from("mp4"));
     });
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-0", { run: after })).resolves.toBeInstanceOf(Buffer);
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-0", { run: after })).resolves.toBeInstanceOf(Buffer);
   });
 
   it("one organization does not fill vacancies alone: its second one waits and someone else's comes in", async () => {
-    expect(CONVERSOES_POR_ORGANIZACAO).toBeLessThan(CONVERSOES_SIMULTANEAS);
+    expect(CONVERSIONS_PER_ORGANIZATION).toBeLessThan(CONCURRENT_CONVERSIONS);
     let release: () => void = () => {};
     const prey = vi.fn(
       (args: string[], cwd: string) =>
@@ -263,20 +263,20 @@ describe("paraReproducaoAac", () => {
           };
         }),
     );
-    const ofValue = paraReproducaoAac(Buffer.from("ogg"), "org-a", { run: prey });
+    const ofValue = toAacForPlayback(Buffer.from("ogg"), "org-a", { run: prey });
     await vi.waitFor(() => expect(prey).toHaveBeenCalledTimes(1));
 
     const free = vi.fn(async (args: string[], cwd: string) => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.from("mp4"));
     });
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-a", { run: free })).rejects.toBeInstanceOf(ConversorOcupado);
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-b", { run: free })).resolves.toBeInstanceOf(Buffer);
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-a", { run: free })).rejects.toBeInstanceOf(ConverterBusy);
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-b", { run: free })).resolves.toBeInstanceOf(Buffer);
 
     release();
     await ofValue;
 
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-a", { run: free })).resolves.toBeInstanceOf(Buffer);
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-a", { run: free })).resolves.toBeInstanceOf(Buffer);
   });
 
   it("empty output also rejects", async () => {
@@ -284,6 +284,6 @@ describe("paraReproducaoAac", () => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(args[args.length - 1]!, Buffer.alloc(0));
     });
-    await expect(paraReproducaoAac(Buffer.from("ogg"), "org-a", { run })).rejects.toThrow();
+    await expect(toAacForPlayback(Buffer.from("ogg"), "org-a", { run })).rejects.toThrow();
   });
 });

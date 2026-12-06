@@ -6,7 +6,7 @@ import {
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
-import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
+import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 import { closeWebhookArchive, markWebhookArchiveDead } from "./arquivo-de-webhook";
@@ -45,7 +45,7 @@ function eventOf(row: RowAccepts): string {
 
 async function respectRequestOfExit(admin: Admin, rowLocal: RowAccepts): Promise<void> {
   const msg = rowLocal.raw_body ? acceptedInboundMessage(rowLocal.raw_body) : null;
-  if (msg?.direction !== "inbound" || !ehPedidoDeOptOut(msg.text)) return;
+  if (msg?.direction !== "inbound" || !isOptOutRequest(msg.text)) return;
   const contact = await knownInboundContact(admin, rowLocal.organization_id, rowLocal.channel_session_id, msg);
   if (!contact) return;
   await applyPendingOptOut(admin, {

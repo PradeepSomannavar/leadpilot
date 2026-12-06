@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { STATUS_OPERANTE } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS } from "@/lib/organizacao/operante";
 import { createClient } from "@/lib/supabase/server";
 
 import { DELETE, GET, POST } from "./route";
@@ -161,7 +161,7 @@ function setSession(callerId = OWNER, role = "agent") {
     orgId: ORG_A,
     name: "Org A",
     role,
-    org_status: STATUS_OPERANTE,
+    org_status: OPERATING_STATUS,
   } as never);
 }
 

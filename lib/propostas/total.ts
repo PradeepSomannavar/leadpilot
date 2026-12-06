@@ -2,7 +2,7 @@
 import type { ProposalItemInput } from "./tipos";
 
 
-export function calcularTotal(items: readonly ProposalItemInput[]): number {
+export function calculateTotal(items: readonly ProposalItemInput[]): number {
   return items.reduce((acc, it) => {
     if (it.preco_unitario_cents === null) return acc;
     const subtotal = Math.round(it.quantidade * it.preco_unitario_cents);

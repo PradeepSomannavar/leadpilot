@@ -4,7 +4,7 @@ import { IDIOMA_PADRAO, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { visibleLanguageByCode } from "@/lib/i18n/registro";
 
 
-export interface EnderecoAproximado {
+export interface ApproximateAddress {
   rua?: string;
 
   cidade?: string;
@@ -12,7 +12,7 @@ export interface EnderecoAproximado {
   regiao?: string;
 }
 
-export type MotivoDaFalha =
+export type FailureReason =
 
   | "api_desativada"
 
@@ -25,18 +25,18 @@ export type MotivoDaFalha =
   | "rede"
   | "desconhecido";
 
-export type ResultadoDaGeocodificacao =
-  | { ok: true; endereco: EnderecoAproximado }
-  | { ok: false; motivo: MotivoDaFalha; detalhe?: string };
+export type GeocodingResult =
+  | { ok: true; endereco: ApproximateAddress }
+  | { ok: false; motivo: FailureReason; detalhe?: string };
 
 /** Host fixo — nunca vem de input, então não há destino a validar contra SSRF. */
-export const URL_DA_GEOCODIFICACAO = "https://maps.googleapis.com/maps/api/geocode/json";
+export const GEOCODING_URL = "https://maps.googleapis.com/maps/api/geocode/json";
 
 
-export const PONTO_DE_TESTE = { latitude: -23.5503, longitude: -46.634 };
+export const TEST_POINT = { latitude: -23.5503, longitude: -46.634 };
 
 
-export const TEMPO_LIMITE_MS = 2_500;
+export const TIMEOUT_MS = 2_500;
 
 interface Component {
   long_name?: unknown;
@@ -64,7 +64,7 @@ function firstByType(results: unknown[]): Map<string, string> {
 }
 
 
-export function lerRespostaDoGoogle(body: unknown): ResultadoDaGeocodificacao {
+export function readGoogleResponse(body: unknown): GeocodingResult {
   const r = (body ?? {}) as { status?: unknown; error_message?: unknown; results?: unknown };
   const status = typeof r.status === "string" ? r.status : "";
   const detail = typeof r.error_message === "string" ? r.error_message.slice(0, 300) : undefined;
@@ -85,7 +85,7 @@ export function lerRespostaDoGoogle(body: unknown): ResultadoDaGeocodificacao {
   const city = type.get("administrative_area_level_2") ?? type.get("locality");
   const street = type.get("route");
   const region = withoutSuffixOfDepartment(type.get("administrative_area_level_1"));
-  const address: EnderecoAproximado = {
+  const address: ApproximateAddress = {
 
     ...(street && !/^unnamed\b/i.test(street) ? { rua: street } : {}),
     ...(city ? { cidade: city } : {}),
@@ -102,22 +102,22 @@ function withoutSuffixOfDepartment(name: string | undefined): string | undefined
 }
 
 
-export function textoDoEnderecoAproximado(e: EnderecoAproximado): string {
+export function approximateAddressText(e: ApproximateAddress): string {
   const region = e.regiao && e.regiao !== e.cidade ? e.regiao : null;
   return [e.rua, e.cidade, region].filter((p): p is string => Boolean(p)).join(", ");
 }
 
 
-export function idiomaDaConsulta(locale: string | null | undefined): string {
+export function queryLanguage(locale: string | null | undefined): string {
   return visibleLanguageByCode(parseAcceptLanguage(locale) ?? IDIOMA_PADRAO).tagBcp47;
 }
 
-export async function geocodificarReverso(
+export async function reverseGeocode(
   key: string,
   point: { latitude: number; longitude: number },
   options: { idioma?: string; fetchImpl?: typeof fetch; tempoLimiteMs?: number } = {},
-): Promise<ResultadoDaGeocodificacao> {
-  const url = new URL(URL_DA_GEOCODIFICACAO);
+): Promise<GeocodingResult> {
+  const url = new URL(GEOCODING_URL);
   url.searchParams.set("latlng", `${point.latitude},${point.longitude}`);
   if (options.idioma) url.searchParams.set("language", options.idioma);
 
@@ -125,7 +125,7 @@ export async function geocodificarReverso(
   url.searchParams.set("key", key);
   try {
     const res = await (options.fetchImpl ?? fetch)(url, {
-      signal: AbortSignal.timeout(options.tempoLimiteMs ?? TEMPO_LIMITE_MS),
+      signal: AbortSignal.timeout(options.tempoLimiteMs ?? TIMEOUT_MS),
     });
     let body: unknown;
     try {
@@ -133,7 +133,7 @@ export async function geocodificarReverso(
     } catch {
       return { ok: false, motivo: "rede", detalhe: `HTTP ${res.status} without JSON` };
     }
-    return lerRespostaDoGoogle(body);
+    return readGoogleResponse(body);
   } catch (err) {
     return { ok: false, motivo: "rede", detalhe: err instanceof Error ? err.name : "erro" };
   }

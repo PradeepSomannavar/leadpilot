@@ -23,7 +23,7 @@ import { Info } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
@@ -519,8 +519,8 @@ export function AgentForm(props: Props) {
     )
       errors.credential_id = `${t("This installation doesn't have a key for")} ${form.provider}. ${t("Choose another AI company or add a key.")}`;
     // ⚠️ THE NUMBER DOES NOT GO HERE — by design, not by omission.
-    if (form.tool_ids.length > TETO_TOOLS_POR_AGENTE)
-      errors.tool_ids = `${t("Maximum of")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities per agent.")}`;
+    if (form.tool_ids.length > TOOLS_PER_AGENT_CAP)
+      errors.tool_ids = `${t("Maximum of")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities per agent.")}`;
 
     // Try the complete schema:
     if (Object.keys(errors).length === 0) {

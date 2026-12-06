@@ -12,12 +12,12 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
-  adiarSemLeitorLigado,
-  haLeitorDaDescricao,
-  JANELA_DO_CRON_DIAS,
-  LOTE_DE_REABERTURA,
-  organizacoesComLeituraAdiada,
-  reabrirLeituraAdiada,
+  isDeferWithoutReaderEnabled,
+  hasDescriptionReader,
+  CRON_WINDOW_DAYS,
+  REOPEN_BATCH_SIZE,
+  organizationsWithDeferredReads,
+  reopenDeferredRead,
 } from "@/lib/messaging/media/leitura-adiada";
 
 export const dynamic = "force-dynamic";
@@ -32,23 +32,23 @@ async function handle(req: NextRequest): Promise<Response> {
   let organizations: string[];
   try {
     pool = getRequestPool();
-    organizations = await organizacoesComLeituraAdiada(pool);
+    organizations = await organizationsWithDeferredReads(pool);
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : String(err);
     logger.error("[media-leitura-adiada] varredura falhou", { error: detalhe, requestId });
     return fail("internal_error", detalhe, 500, { requestId });
   }
 
-  const lockEnabled = adiarSemLeitorLigado(env.MEDIA_VISION_WITHOUT_READER);
+  const lockEnabled = isDeferWithoutReaderEnabled(env.MEDIA_VISION_WITHOUT_READER);
   const perOrganization: Record<string, number> = {};
   let reabertas = 0;
   for (const organizationId of organizations) {
     // A company that fails doesn't hold up the others: the next run tries again.
     try {
-      if (lockEnabled && !(await haLeitorDaDescricao(pool, organizationId))) continue;
-      const n = await reabrirLeituraAdiada(pool, organizationId, {
-        limite: LOTE_DE_REABERTURA,
-        ...(lockEnabled ? { maxIdadeDias: JANELA_DO_CRON_DIAS } : {}),
+      if (lockEnabled && !(await hasDescriptionReader(pool, organizationId))) continue;
+      const n = await reopenDeferredRead(pool, organizationId, {
+        limite: REOPEN_BATCH_SIZE,
+        ...(lockEnabled ? { maxIdadeDias: CRON_WINDOW_DAYS } : {}),
       });
       if (n > 0) {
         perOrganization[organizationId] = n;

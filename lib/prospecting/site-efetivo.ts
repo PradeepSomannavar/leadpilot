@@ -1,27 +1,27 @@
 import {
-  ehSemSite,
-  problemasMedidos,
-  vereditoPuro,
-  type ItemDoRaioX,
-  type RaioXDoSite,
+  isMissingSite,
+  measuredProblems,
+  pureVerdict,
+  type AuditItem,
+  type SiteAudit,
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
 
-export interface DadosComSite {
+export interface DataWithSite {
   website: string | null;
   site?: SiteEnrichment | null;
 }
 
-export const LIMITE_TENTATIVAS = 3;
+export const ATTEMPT_LIMIT = 3;
 
-export const INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN = 30;
+export const MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN = 30;
 
-export function deveReverificar(site: { provisorio: boolean; tentativas: number }): boolean {
-  return site.provisorio && site.tentativas < LIMITE_TENTATIVAS;
+export function shouldRecheck(site: { provisorio: boolean; tentativas: number }): boolean {
+  return site.provisorio && site.tentativas < ATTEMPT_LIMIT;
 }
 
-function checklistRead(checklist: RaioXDoSite | undefined, summary: string | null): RaioXDoSite {
-  const read: RaioXDoSite = {
+function checklistRead(checklist: SiteAudit | undefined, summary: string | null): SiteAudit {
+  const read: SiteAudit = {
     tem: [...(checklist?.tem ?? [])],
     falta: [...(checklist?.falta ?? [])],
   };
@@ -29,13 +29,13 @@ function checklistRead(checklist: RaioXDoSite | undefined, summary: string | nul
   if (read.tem.includes("whatsapp") && !read.tem.includes("tel")) read.tem.push("tel");
   if (summary && /^Título:\s*\S/m.test(summary) && !read.tem.includes("titulo")) read.tem.push("titulo");
   const hasLocal = new Set<string>(read.tem);
-  read.falta = read.falta.filter((item: ItemDoRaioX) => !hasLocal.has(item));
+  read.falta = read.falta.filter((item: AuditItem) => !hasLocal.has(item));
   return read;
 }
 
-export function normalizarVeredito(stored: SiteEnrichment): SiteEnrichment {
+export function normalizeVerdict(stored: SiteEnrichment): SiteEnrichment {
   const checklist = checklistRead(stored.checklist, stored.conteudo_resumo);
-  const measuredItems = problemasMedidos(stored.problemas);
+  const measuredItems = measuredProblems(stored.problemas);
   const codeOfLock = measuredItems.find((p) => /^http-(401|403|406|429|451|503)$/.test(p));
   const withoutProofOfDrop =
     stored.classe === "fora-do-ar" && stored.http_status === null && !measuredItems.includes("dns-morto");
@@ -63,16 +63,16 @@ export function normalizarVeredito(stored: SiteEnrichment): SiteEnrichment {
   return { ...stored, classe: classLocal, problemas: problems, checklist };
 }
 
-export function siteEfetivo(data: DadosComSite, nowIso: string): SiteEnrichment | null {
-  if (data.site) return normalizarVeredito(data.site);
-  if (ehSemSite(data.website)) return vereditoPuro(null, nowIso);
+export function effectiveSite(data: DataWithSite, nowIso: string): SiteEnrichment | null {
+  if (data.site) return normalizeVerdict(data.site);
+  if (isMissingSite(data.website)) return pureVerdict(null, nowIso);
   return null;
 }
 
-export function precisaDeRede(data: DadosComSite, nowIsoLocal: string): boolean {
+export function needsNetwork(data: DataWithSite, nowIsoLocal: string): boolean {
   const storedLocal = data.site;
-  if (!storedLocal) return !ehSemSite(data.website);
-  if (!deveReverificar(storedLocal)) return false;
+  if (!storedLocal) return !isMissingSite(data.website);
+  if (!shouldRecheck(storedLocal)) return false;
   const elapsed = Date.parse(nowIsoLocal) - Date.parse(storedLocal.verificado_em);
-  return elapsed >= INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN * 60_000;
+  return elapsed >= MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN * 60_000;
 }

@@ -10,19 +10,19 @@ import {
   extractPageSource,
 } from "@/lib/leads/origem-do-site";
 import { logger } from "@/lib/logger";
-import { PADRAO_DO_REF } from "@/lib/plataformas-de-anuncio/captura-de-clique";
-import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
-import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
+import { REF_PATTERN } from "@/lib/plataformas-de-anuncio/captura-de-clique";
+import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { matchClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
 import { matchSourceByTime } from "@/lib/leads/origem-por-horario";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
-import { classificarSemInteresse } from "@/lib/opt-out/sem-interesse";
+import { isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { classifyDisinterest } from "@/lib/opt-out/sem-interesse";
 import { recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
 import { conversationProspectingCampaign } from "@/lib/lgpd/sem-interesse";
 import {
-  criarTarefaDeRetomada,
-  dentroDaJanelaDaProspeccao,
-  lerJanelaDaProspeccao,
+  createResumptionTask,
+  withinProspectingWindow,
+  readProspectingWindow,
 } from "@/lib/prospecting/resposta-da-prospeccao";
 import { applicationPort } from "@/lib/db";
 import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
@@ -32,7 +32,7 @@ import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { matchCampaign, readCampaigns } from "@/lib/ai/elegibilidade/campanha";
 import { readContactPersonalStatus } from "@/lib/contacts/contato-pessoal";
-import { moduloQueAssumeAEntrada } from "@/lib/modulos/desvios-da-entrada";
+import { moduleThatHandlesInbound } from "@/lib/modulos/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
@@ -228,7 +228,7 @@ async function closeRequestOpenByNote(
 
 async function divertedByModule(admin: Admin, entryLocal3: MessageInbound): Promise<boolean> {
   try {
-    const deviation = await moduloQueAssumeAEntrada(admin, {
+    const deviation = await moduleThatHandlesInbound(admin, {
       organizationId: entryLocal3.organizationId,
       conversationId: entryLocal3.conversationId,
       contactId: entryLocal3.contactId,
@@ -458,8 +458,8 @@ async function isContactPersonal(admin: Admin, entryLocal7: MessageInbound): Pro
 }
 
 async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: MessageInbound): Promise<void> {
-  if (ehPedidoDeOptOut(entryLocal8.texto)) return;
-  const response = classificarSemInteresse(entryLocal8.texto);
+  if (isOptOutRequest(entryLocal8.texto)) return;
+  const response = classifyDisinterest(entryLocal8.texto);
   if (!response) return;
   try {
     const { data, error } = await admin
@@ -480,7 +480,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
     const campaignId = conversationProspectingCampaign(conversationLocal?.metadata);
     if (!campaignId) return;
 
-    const window = await lerJanelaDaProspeccao(
+    const window = await readProspectingWindow(
       admin as unknown as SupabaseClient,
       entryLocal8.organizationId,
       entryLocal8.contactId,
@@ -492,7 +492,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
       });
       return;
     }
-    if (!dentroDaJanelaDaProspeccao(window, Date.now())) {
+    if (!withinProspectingWindow(window, Date.now())) {
       logger.info("pos-entrada: 'sem interesse' fora da janela da prospecção (nada gravado)", {
         organization_id: entryLocal8.organizationId,
         conversation_id: entryLocal8.conversationId,
@@ -502,7 +502,7 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Mess
     }
 
     if (response === "adiamento") {
-      const task = await criarTarefaDeRetomada(applicationPort(), {
+      const task = await createResumptionTask(applicationPort(), {
         organizationId: entryLocal8.organizationId,
         contactId: entryLocal8.contactId,
         texto: entryLocal8.texto ?? "",
@@ -560,7 +560,7 @@ type RequestOfOutput = Pick<MessageInbound, "organizationId" | "contactId" | "te
 };
 
 export async function applyPendingOptOut(admin: Admin, requestLocal: RequestOfOutput): Promise<void> {
-  if (!ehPedidoDeOptOut(requestLocal.texto)) return;
+  if (!isOptOutRequest(requestLocal.texto)) return;
   if (await isInternalNumberContact(admin, requestLocal.organizationId, requestLocal.contactId)) return;
   const { data, error } = await admin
     .from("contacts")
@@ -574,7 +574,7 @@ export async function applyPendingOptOut(admin: Admin, requestLocal: RequestOfOu
 }
 
 async function applyOptOut(admin: Admin, entryLocal9: RequestOfOutput): Promise<boolean> {
-  if (!ehPedidoDeOptOut(entryLocal9.texto)) return true;
+  if (!isOptOutRequest(entryLocal9.texto)) return true;
 
   try {
     const nowLocal = new Date().toISOString();
@@ -827,9 +827,9 @@ async function storeSourceOfPage(
   admin: Admin,
   entryLocal14: MessageInbound,
 ): Promise<AdAttribution | void> {
-  if ((!entryLocal14.canal || entryLocal14.canal === "whatsapp") && PADRAO_DO_REF.test(entryLocal14.texto ?? "")) {
+  if ((!entryLocal14.canal || entryLocal14.canal === "whatsapp") && REF_PATTERN.test(entryLocal14.texto ?? "")) {
     try {
-      const assignment = await extrairEEstamparAtribuicaoGoogle(
+      const assignment = await extractAndStampGoogleAttribution(
         admin, entryLocal14.organizationId, entryLocal14.contactId, entryLocal14.texto,
       );
       if (assignment) return assignment;
@@ -841,7 +841,7 @@ async function storeSourceOfPage(
     }
   }
   const found = extractPageSource(entryLocal14.texto);
-  const ref = found ? null : (PADRAO_DO_REF.exec(entryLocal14.texto ?? "")?.[1] ?? null);
+  const ref = found ? null : (REF_PATTERN.exec(entryLocal14.texto ?? "")?.[1] ?? null);
   if (!found && !ref) {
     await matchSourceByTime(admin, entryLocal14);
     return;
@@ -866,7 +866,7 @@ async function storeSourceOfPage(
     const utm = found
       ? found.utm
       : ref
-        ? (await casarClickRef(admin, entryLocal14.organizationId, ref, entryLocal14.contactId))?.utm
+        ? (await matchClickRef(admin, entryLocal14.organizationId, ref, entryLocal14.contactId))?.utm
         : undefined;
     if (!utm) {
       logger.warn("pos-entrada: ref da página não casou (a mensagem entra assim mesmo)", {

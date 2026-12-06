@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api/types";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import {
   captureSatisfactionReply,
   closeExpiredRequests,
@@ -118,7 +118,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
   });
 
   it("organization at a standstill: doesn't ask, doesn't hold back, and the closure remains in place", async () => {
-    vi.mocked(sendMessageHandler).mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
+    vi.mocked(sendMessageHandler).mockRejectedValue(new InactiveOrgError(ORG, "suspended"));
     const database = bancoFake({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {

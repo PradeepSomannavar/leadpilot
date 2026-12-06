@@ -5,10 +5,10 @@ import React from "react";
 
 import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
-import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
+import { readGroupSender, senderLabel } from "@/lib/messaging/remetente-de-grupo";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
-import { marcaDaOrganizacaoParaPdf, type MarcaDaOrganizacaoParaPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
+import { organizationBrandForPdf, type OrganizationBrandForPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
 
 export const MESSAGE_LIMIT = 500;
 
@@ -138,8 +138,8 @@ function authorOfMessage(
 ): string {
   const { t } = options;
   if (m.direction !== "outbound") {
-    const sender = lerRemetenteDeGrupo(m.metadata);
-    if (sender) return rotuloDoRemetente(sender);
+    const sender = readGroupSender(m.metadata);
+    if (sender) return senderLabel(sender);
     return contactLabel(conversationLocal.contato, t);
   }
   const inNameOf = m.sent_on_behalf_of_user_id
@@ -257,7 +257,7 @@ interface DataOfPdf {
   rotuloDeDirecao: (directionLocal: "inbound" | "outbound") => string;
   rotuloDePagina: string;
   controlador: string | null;
-  marca: MarcaDaOrganizacaoParaPdf;
+  marca: OrganizationBrandForPdf;
 }
 
 function mountDocument(d: DataOfPdf): React.ReactElement<React.ComponentProps<typeof Document>> {
@@ -319,7 +319,7 @@ export async function buildConversationPdf(
 ): Promise<ConversationPdf> {
   const t = optionsLocal2.t;
   const [brand, org] = await Promise.all([
-    marcaDaOrganizacaoParaPdf(db, orgId),
+    organizationBrandForPdf(db, orgId),
     readOrganization(db, orgId),
   ]);
   const timezoneLocal6 = optionsLocal2.fuso ?? org.timezone ?? TIMEZONE_DEFAULT;

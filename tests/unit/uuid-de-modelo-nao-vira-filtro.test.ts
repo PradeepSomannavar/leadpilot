@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { allTools } from "@/lib/mcp/tools";
-import { ehUuidDeAterro, higienizarUuidsDeAterro } from "@/lib/mcp/uuid-de-aterro";
+import { isPlaceholderUuid, sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
 
 
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -60,7 +60,7 @@ describe("the uuid that the model invents does not become a filter", () => {
     for (const { tool, campo: field, schema } of fieldsOfUuid().opcionais) {
       const ausente = acceptAbsence(schema).valor;
       for (const sentinela of [NIL, MAX, NIL_MASKED]) {
-        const { limpos: clean } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: sentinela });
+        const { limpos: clean } = sanitizePlaceholderUuids({ [field]: schema }, { [field]: sentinela });
         const after = schema.safeParse(clean[field]);
         if (after.success && after.data !== ausente) vazam.push(`${tool}.${field}`);
       }
@@ -77,7 +77,7 @@ describe("the uuid that the model invents does not become a filter", () => {
   it("MANDATORY field is not touched — the refusal that teaches is worth more than silence", () => {
     const { obrigatorios: mandatory } = fieldsOfUuid();
     for (const { campo: field, schema } of mandatory) {
-      const { limpos: clean, descartados: discarded } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: NIL });
+      const { limpos: clean, descartados: discarded } = sanitizePlaceholderUuids({ [field]: schema }, { [field]: NIL });
       expect(discarded).toEqual([]);
       expect(clean[field]).toBe(NIL);
     }
@@ -87,7 +87,7 @@ describe("the uuid that the model invents does not become a filter", () => {
 
 
     for (const { campo: field, schema } of fieldsOfUuid().opcionais) {
-      const { limpos: clean, descartados: discarded } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: GOOD });
+      const { limpos: clean, descartados: discarded } = sanitizePlaceholderUuids({ [field]: schema }, { [field]: GOOD });
       expect(discarded).toEqual([]);
       expect(clean[field]).toBe(GOOD);
     }
@@ -96,20 +96,20 @@ describe("the uuid that the model invents does not become a filter", () => {
 
 describe("ehUuidDeAterro — o predicado", () => {
   it("Recognize the shapes that Zod misses", () => {
-    expect(ehUuidDeAterro(NIL)).toBe(true);
-    expect(ehUuidDeAterro(MAX)).toBe(true);
-    expect(ehUuidDeAterro(NIL_MASKED)).toBe(true);
-    expect(ehUuidDeAterro(MAX.toUpperCase())).toBe(true);
+    expect(isPlaceholderUuid(NIL)).toBe(true);
+    expect(isPlaceholderUuid(MAX)).toBe(true);
+    expect(isPlaceholderUuid(NIL_MASKED)).toBe(true);
+    expect(isPlaceholderUuid(MAX.toUpperCase())).toBe(true);
   });
 
   it("Does NOT recognize legitimate uuid, nor well-formed non-existent id", () => {
 
 
-    expect(ehUuidDeAterro(GOOD)).toBe(false);
-    expect(ehUuidDeAterro("11111111-1111-4111-8111-111111111111")).toBe(false);
-    expect(ehUuidDeAterro("")).toBe(false);
-    expect(ehUuidDeAterro(undefined)).toBe(false);
-    expect(ehUuidDeAterro(42)).toBe(false);
+    expect(isPlaceholderUuid(GOOD)).toBe(false);
+    expect(isPlaceholderUuid("11111111-1111-4111-8111-111111111111")).toBe(false);
+    expect(isPlaceholderUuid("")).toBe(false);
+    expect(isPlaceholderUuid(undefined)).toBe(false);
+    expect(isPlaceholderUuid(42)).toBe(false);
   });
 
   it("Zod REALLY accepts sentries — that's why this guard exists", () => {

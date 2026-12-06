@@ -2,13 +2,13 @@ import { audit } from "@/lib/audit";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import {
-  comSaida,
-  rodapeDeSaida,
-  temSaidaGravada,
-  textoDaSaidaEfetivo,
+  withOptOut,
+  optOutFooter,
+  hasSavedOptOut,
+  effectiveOptOutText,
 } from "@/lib/prospecting/rodape-de-saida";
 
-export interface ContagemSaida {
+export interface OptOutCount {
   candidatoId: string;
   campanhaId: string;
   levaASaida: boolean;
@@ -29,7 +29,7 @@ interface RowCount {
   texto_da_saida: string | null;
 }
 
-export const SQL_CONTAR_ENVIO_AUTOMATICO = `
+export const SQL_COUNT_AUTOMATED_SEND = `
     with antes as (
       select id, campaign_id, exit_offered_at
       from public.prospecting_candidates
@@ -66,7 +66,7 @@ export const SQL_CONTAR_ENVIO_AUTOMATICO = `
               c.config->>'texto_da_saida' as texto_da_saida
 `;
 
-export const SQL_DESFAZER_CONTAGEM = `
+export const SQL_UNDO_COUNT = `
     update public.prospecting_candidates
        set automatic_sends = greatest(automatic_sends - 1, 0),
            exit_offered_at = case when exit_offered_at = $3::timestamptz then null else exit_offered_at end,
@@ -74,7 +74,7 @@ export const SQL_DESFAZER_CONTAGEM = `
      where organization_id = $1 and id = $2
 `;
 
-export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
+export const SQL_LINK_RESERVATION_TO_MESSAGE = `
     with alvo as (
       select m.id, m.status
         from public.send_ledger l
@@ -94,7 +94,7 @@ export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
     returning p.id
 `;
 
-export const SQL_MENSAGEM_GUARDADA = `
+export const SQL_SAVED_MESSAGE = `
     select m.body, o.locale,
            -- O texto PRÓPRIO da campanha (#4370) vem junto: o reprocesso tem de
            -- repetir a MESMA redação que a tentativa anterior usou, e não trocar
@@ -114,12 +114,12 @@ export const SQL_MENSAGEM_GUARDADA = `
        and l.status in ('queued', 'accepted')
 `;
 
-export async function contarEnvioAutomatico(
+export async function countAutomatedSend(
   db: Queryable,
   org: string,
   conversationId: string,
-): Promise<ContagemSaida | null> {
-  const { rows } = await db.query<RowCount>(SQL_CONTAR_ENVIO_AUTOMATICO, [org, conversationId]);
+): Promise<OptOutCount | null> {
+  const { rows } = await db.query<RowCount>(SQL_COUNT_AUTOMATED_SEND, [org, conversationId]);
   const row = rows[0];
   if (!row) return null;
   return {
@@ -133,16 +133,16 @@ export async function contarEnvioAutomatico(
   };
 }
 
-export async function desfazerContagem(
+export async function undoCount(
   db: Queryable,
   org: string,
   candidateId: string,
   reservedIn: string | null,
 ): Promise<void> {
-  await db.query(SQL_DESFAZER_CONTAGEM, [org, candidateId, reservedIn]);
+  await db.query(SQL_UNDO_COUNT, [org, candidateId, reservedIn]);
 }
 
-export interface OpcoesDaSaida {
+export interface OptOutOptions {
   db: Queryable;
   organizationId: string;
   conversationId: string | null | undefined;
@@ -151,20 +151,20 @@ export interface OpcoesDaSaida {
   avisar: (message: string, context: Record<string, unknown>) => void;
 }
 
-export async function enviarComSaidaConfiguravel(
-  options: OpcoesDaSaida,
+export async function sendWithConfigurableOptOut(
+  options: OptOutOptions,
   bodyLocal: string,
   send: (bodyLocal2: string) => Promise<ChannelSendResult>,
 ): Promise<ChannelSendResult> {
   const { db, organizationId, conversationId, via, mensagem: message } = options;
-  let r: ContagemSaida | null = null;
+  let r: OptOutCount | null = null;
   if (conversationId) {
     try {
       const { rows: stored } = await db.query<{
         body: string | null;
         locale: string | null;
         texto_da_saida: string | null;
-      }>(SQL_MENSAGEM_GUARDADA, [
+      }>(SQL_SAVED_MESSAGE, [
         organizationId,
         message.jobId,
         message.seq,
@@ -172,11 +172,11 @@ export async function enviarComSaidaConfiguravel(
       ]);
       if (stored[0]) {
         const { body, locale, texto_da_saida: textOfOutput } = stored[0];
-        if (body !== null && temSaidaGravada(body, locale, textOfOutput))
-          bodyLocal = comSaida(bodyLocal, locale, textOfOutput);
+        if (body !== null && hasSavedOptOut(body, locale, textOfOutput))
+          bodyLocal = withOptOut(bodyLocal, locale, textOfOutput);
       } else {
-        r = await contarEnvioAutomatico(db, organizationId, conversationId);
-        if (r?.levaASaida) bodyLocal = comSaida(bodyLocal, r.locale, r.textoDaSaida);
+        r = await countAutomatedSend(db, organizationId, conversationId);
+        if (r?.levaASaida) bodyLocal = withOptOut(bodyLocal, r.locale, r.textoDaSaida);
       }
     } catch (errorCount) {
       options.avisar("automatic opt-out count failed; continuing without the opt-out", {
@@ -188,18 +188,18 @@ export async function enviarComSaidaConfiguravel(
   try {
     result = await send(bodyLocal);
   } catch (errorSending) {
-    if (r) await desfazerContagem(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
+    if (r) await undoCount(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
     throw errorSending;
   }
   if (r) {
     let stays = result.kind === "sent" || result.kind === "queued";
     if (stays && r.levaASaida) {
       const { rows } = await db
-        .query(SQL_AMARRAR_RESERVA_A_MENSAGEM, [
+        .query(SQL_LINK_RESERVATION_TO_MESSAGE, [
           organizationId,
           message.jobId,
           message.seq,
-          textoDaSaidaEfetivo(r.textoDaSaida, r.locale),
+          effectiveOptOutText(r.textoDaSaida, r.locale),
           r.candidatoId,
           r.reservadaEm,
         ])
@@ -212,7 +212,7 @@ export async function enviarComSaidaConfiguravel(
       stays = rows.length > 0;
     }
     if (!stays) {
-      await desfazerContagem(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
+      await undoCount(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
     } else if (r.levaASaida) {
       void audit({
         action: "prospecting.exit_offered",
@@ -226,7 +226,7 @@ export async function enviarComSaidaConfiguravel(
           message_number: r.numeroDaMensagem,
           via,
           texto_personalizado:
-            textoDaSaidaEfetivo(r.textoDaSaida, r.locale) !== rodapeDeSaida(r.locale),
+            effectiveOptOutText(r.textoDaSaida, r.locale) !== optOutFooter(r.locale),
         },
       });
     }

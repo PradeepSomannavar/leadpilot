@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { audit } from "@/lib/audit";
-import { corpoDaLocalizacao } from "@/lib/messaging/localizacao";
+import { locationBody } from "@/lib/messaging/localizacao";
 import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
@@ -581,7 +581,7 @@ async function insertMessage(
       sent_via: echoLocal ? "automation" : "external_device",
       status: msg.direction === "outbound" ? (msg.status ?? "sent") : "delivered",
       type: echoLocal ? "template" : temAnexo ? typeOfAttachment(primeiro?.type) : msg.location ? "location" : "text",
-      body: echoLocal?.corpo ?? (msg.location ? corpoDaLocalizacao(msg.location) : msg.text),
+      body: echoLocal?.corpo ?? (msg.location ? locationBody(msg.location) : msg.text),
       ...(echoLocal ? { template_name: echoLocal.modelo, template_language: echoLocal.idioma } : {}),
       ...(temAnexo && primeiro?.url
         ? { media_url: primeiro.url, media_mime: mimeDoAnexo(primeiro.type) }

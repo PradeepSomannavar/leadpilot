@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 afterEach(cleanup);
 
-function row(campaignId: string, startedIn: string | null): LinhaDeCampanha {
+function row(campaignId: string, startedIn: string | null): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,
@@ -30,7 +30,7 @@ function row(campaignId: string, startedIn: string | null): LinhaDeCampanha {
   };
 }
 
-function desenhar(rows: LinhaDeCampanha[], idioma = "pt-BR") {
+function desenhar(rows: CampaignRow[], idioma = "pt-BR") {
   render(
     <IdiomaProvider locale={idioma}>
       <TabelaDeCampanhas linhas={rows} moeda="BRL" />

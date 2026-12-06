@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
 import {
-  lerMencoesDeGrupo,
-  textoComMencoesResolvidas,
+  readGroupMentions,
+  textWithResolvedMentions,
 } from "@/lib/messaging/mencoes-de-grupo";
 import { mencoesDoGrupo } from "@/lib/waha/ingest";
 
@@ -131,9 +131,9 @@ async function ingerir(contacts: Contact[], body: string, jids: string[]) {
     mencoes: mentions,
     inseridos: inserted,
     previews,
-    exibido: textoComMencoesResolvidas(
+    exibido: textWithResolvedMentions(
       row.body as string,
-      lerMencoesDeGrupo(row.metadata),
+      readGroupMentions(row.metadata),
     ),
   };
 }

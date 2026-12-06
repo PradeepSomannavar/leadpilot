@@ -3,15 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import { lerOrdemLembrada } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
-import { ORDEM_PADRAO } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import { readRememberedSort } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
+import { DEFAULT_ORDER } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 const KEY = "meta-ads:ordem-das-campanhas:v1";
 
-function row(campaignId: string, createdIn: string, placement = "ACTIVE"): LinhaDeCampanha {
+function row(campaignId: string, createdIn: string, placement = "ACTIVE"): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,
@@ -113,14 +113,14 @@ describe("the chosen ordering is remembered", () => {
     const storage = window.localStorage;
     for (const lixo of ["mais_urgentes", "MAIS_RECENTES", "status ", "", "{", "null"]) {
       storage.setItem(KEY, lixo);
-      expect(lerOrdemLembrada(storage), `valor salvo: ${JSON.stringify(lixo)}`).toBe(
-        ORDEM_PADRAO,
+      expect(readRememberedSort(storage), `valor salvo: ${JSON.stringify(lixo)}`).toBe(
+        DEFAULT_ORDER,
       );
     }
 
 
     storage.setItem(KEY, "status");
-    expect(lerOrdemLembrada(storage)).toBe("status");
+    expect(readRememberedSort(storage)).toBe("status");
 
 
     const blocked: Pick<Storage, "getItem" | "setItem"> = {
@@ -129,7 +129,7 @@ describe("the chosen ordering is remembered", () => {
       },
       setItem() {},
     };
-    expect(lerOrdemLembrada(blocked)).toBe(ORDEM_PADRAO);
-    expect(lerOrdemLembrada(null)).toBe(ORDEM_PADRAO);
+    expect(readRememberedSort(blocked)).toBe(DEFAULT_ORDER);
+    expect(readRememberedSort(null)).toBe(DEFAULT_ORDER);
   });
 });

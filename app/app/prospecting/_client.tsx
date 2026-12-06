@@ -13,20 +13,20 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  problemaNoTextoDaSaidaNoIdioma,
-  rodapeDeSaida,
-  TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
-  textoDaSaidaEfetivo,
+  optOutTextProblemInLanguage,
+  optOutFooter,
+  MAX_OPT_OUT_TEXT_LENGTH,
+  effectiveOptOutText,
 } from "@/lib/prospecting/rodape-de-saida";
 import {
-  RAZAO_NAO_SELECIONADA,
-  OFERTAS_DA_CAMPANHA,
-  ROTULOS_DAS_OFERTAS,
-  TAMANHO_MAXIMO_DO_BRIEFING,
-  TAMANHO_MINIMO_DO_BRIEFING,
+  UNSELECTED_REASON,
+  CAMPAIGN_OFFERS,
+  OFFER_LABELS,
+  MAX_BRIEFING_LENGTH,
+  MIN_BRIEFING_LENGTH,
   campaignConfigSchema,
-  etiquetasDoNicho,
-  problemaNasEtiquetas,
+  nicheTags,
+  tagProblem,
   safePublicLink,
   type CampaignConfig,
   type Prospect,
@@ -36,16 +36,16 @@ import { ProspectingAgentBuilder, type CreatedProspectingAgent } from "./_create
 import { AuditoriaDoCandidato, type PreviaDaAbordagem } from "./_auditoria-site";
 import { BaixarLista } from "./_baixar-lista";
 import type { ProspectingAgentSetupInput } from "@/lib/prospecting/agent-setup-schema";
-import { TETO_DIARIO_DE_MIDIA_POR_NUMERO } from "@/lib/prospecting/midia-da-abordagem";
-import type { PersonalizacaoProspeccao } from "@/lib/prospecting/personalizar";
+import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
+import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
 import {
-  pontuarCandidato,
-  type OfertaDaCampanha,
+  scoreCandidate,
+  type CampaignOffer,
 } from "@/lib/prospecting/estrategia-site";
-import { precisaDeRede, siteEfetivo } from "@/lib/prospecting/site-efetivo";
-import { arquivadaEm, campanhasVisiveis } from "@/lib/prospecting/arquivamento";
-import { opcoesDoPreparo } from "@/lib/prospecting/opcoes-do-preparo";
-import { previaPorGerar, previaValida } from "@/lib/prospecting/previa";
+import { needsNetwork, effectiveSite } from "@/lib/prospecting/site-efetivo";
+import { archivedAt, visibleCampaigns } from "@/lib/prospecting/arquivamento";
+import { preparationOptions } from "@/lib/prospecting/opcoes-do-preparo";
+import { pendingPreview, validPreview } from "@/lib/prospecting/previa";
 
 /** Uma linha que a importação recusou — o número é o da planilha (1 = cabeçalho). */
 type RecusadaDaLinha = { linha: number; motivo: string; telefone?: string | null; detalhe?: string };
@@ -100,7 +100,7 @@ type State = {
   agents: { id: string; name: string }[];
   /** Existe um agente padrão da organização para escrever a prévia de campanha sem agente. */
   previa_padrao?: boolean;
-  personalizacao: PersonalizacaoProspeccao;
+  personalizacao: ProspectingPersonalization;
   channels: {
     id: string;
     display_name: string | null;
@@ -155,7 +155,7 @@ const TRECHO_DA_PREVIA = 140;
  * `safeParse` que `gerarPreviaDoCandidato` faz:
  */
 function campanhaGeraPrevia(c: Campaign, previaPadrao: boolean): boolean {
-  if (!opcoesDoPreparo(c.search).gerarPrevia) return false;
+  if (!preparationOptions(c.search).gerarPrevia) return false;
   return campanhaPodeGerarPrevia(c, previaPadrao);
 }
 
@@ -187,7 +187,7 @@ function algoPorPreparar(estado: State, agoraIso: string): boolean {
           [
             c.id,
             {
-              avalia: opcoesDoPreparo(c.search).avaliarSite,
+              avalia: preparationOptions(c.search).avaliarSite,
               gera: campanhaGeraPrevia(c, estado.previa_padrao === true),
             },
           ] as const,
@@ -196,10 +196,10 @@ function algoPorPreparar(estado: State, agoraIso: string): boolean {
   return estado.candidates.some((c) => {
     const campanha = atendidas.get(c.campaign_id);
     if (campanha === undefined || c.selected === false) return false;
-    if (campanha.avalia && precisaDeRede(c.data, agoraIso)) return true;
+    if (campanha.avalia && needsNetwork(c.data, agoraIso)) return true;
     return (
       campanha.gera &&
-      previaPorGerar({ data: c.data, status: c.status ?? c.progress, selected: c.selected }, agoraIso)
+      pendingPreview({ data: c.data, status: c.status ?? c.progress, selected: c.selected }, agoraIso)
     );
   });
 }
@@ -218,7 +218,7 @@ function PreviaNaLinha({
   agoraIso: string;
 }) {
   const t = useT();
-  const pronta = previaValida(candidato.data);
+  const pronta = validPreview(candidato.data);
   if (pronta) {
     const trecho =
       pronta.texto.length > TRECHO_DA_PREVIA
@@ -252,7 +252,7 @@ function PreviaNaLinha({
       </p>
     );
   const status = candidato.status ?? candidato.progress;
-  if (previaPorGerar({ data: candidato.data, status, selected: candidato.selected }, agoraIso))
+  if (pendingPreview({ data: candidato.data, status, selected: candidato.selected }, agoraIso))
     return <p className="mt-2 text-xs text-muted-foreground">{t("Generating preview…")}</p>;
   return null;
 }
@@ -351,15 +351,15 @@ export function ProspectingClient() {
     campaignId: string;
     instruction: string;
     qualification: string;
-    ofertas: OfertaDaCampanha[];
+    ofertas: CampaignOffer[];
   } | null>(null);
   const [confirmandoBriefing, setConfirmandoBriefing] = useState(false);
   const campaign = data?.campaigns.find((c) => c.id === selected) ?? data?.campaigns[0];
   // #4359: a lista principal e o filtro das arquivadas são as duas metades do MESMO
   // conjunto.
-  const campanhasDaLista = campanhasVisiveis(data?.campaigns ?? [], verArquivadas);
+  const campanhasDaLista = visibleCampaigns(data?.campaigns ?? [], verArquivadas);
   const quantasArquivadas = (data?.campaigns ?? []).filter(
-    (c) => arquivadaEm(c.config) !== null,
+    (c) => archivedAt(c.config) !== null,
   ).length;
   // A stored config is frozen by activation; unsaved choices belong to one campaign.
   const configGuardada =
@@ -370,15 +370,15 @@ export function ProspectingClient() {
     campaign && !campaign.config && configGuardada.contact_tags === undefined
       ? {
           ...configGuardada,
-          contact_tags: etiquetasDoNicho(campaign.search?.niche ?? ""),
+          contact_tags: nicheTags(campaign.search?.niche ?? ""),
         }
       : configGuardada;
   const textoDasEtiquetas =
     (campaign && tagsDigitadas[campaign.id]) ?? (config.contact_tags ?? []).join(", ");
-  const etiquetasComProblema = problemaNasEtiquetas(textoDasEtiquetas);
+  const etiquetasComProblema = tagProblem(textoDasEtiquetas);
   // O texto da saída (#4370) é validado no IDIOMA da instalação: o schema recusa
   // o texto sem NENHUMA palavra de saída, mas só aqui se sabe qual palavra a …
-  const problemaDoTextoDaSaida = problemaNoTextoDaSaidaNoIdioma(
+  const problemaDoTextoDaSaida = optOutTextProblemInLanguage(
     config.texto_da_saida,
     data?.organization_locale,
   );
@@ -484,7 +484,7 @@ export function ProspectingClient() {
    * reversível, então o aviso basta.
    */
   async function alternarArquivamento(c: Campaign) {
-    const arquivada = arquivadaEm(c.config) !== null;
+    const arquivada = archivedAt(c.config) !== null;
     await perform(
       { action: arquivada ? "desarquivar" : "arquivar", id: c.id },
       arquivada
@@ -540,10 +540,10 @@ export function ProspectingClient() {
   // deixar a pessoa descobrir isso por um 422 depois de digitar.
   const briefingValido =
     !!briefing &&
-    briefing.instruction.trim().length >= TAMANHO_MINIMO_DO_BRIEFING &&
-    briefing.instruction.trim().length <= TAMANHO_MAXIMO_DO_BRIEFING &&
-    briefing.qualification.trim().length >= TAMANHO_MINIMO_DO_BRIEFING &&
-    briefing.qualification.trim().length <= TAMANHO_MAXIMO_DO_BRIEFING &&
+    briefing.instruction.trim().length >= MIN_BRIEFING_LENGTH &&
+    briefing.instruction.trim().length <= MAX_BRIEFING_LENGTH &&
+    briefing.qualification.trim().length >= MIN_BRIEFING_LENGTH &&
+    briefing.qualification.trim().length <= MAX_BRIEFING_LENGTH &&
     briefing.ofertas.length >= 1;
   async function salvarBriefing() {
     if (!briefing || !briefingValido) return;
@@ -701,14 +701,14 @@ export function ProspectingClient() {
   }
   const count = (states: string[]) => candidates.filter((c) => states.includes(c.progress)).length;
   // Ofertas e nicho da campanha para a estratégia (spec 24). Default = site.
-  const ofertasDaCampanha: OfertaDaCampanha[] = campaign?.config?.ofertas ?? ["site"];
+  const ofertasDaCampanha: CampaignOffer[] = campaign?.config?.ofertas ?? ["site"];
   const nichoDaCampanha = campaign?.search?.niche ?? "";
   function scoreMedio(): string {
     const valores = candidates.flatMap((c) => {
-      const site = siteEfetivo(c.data, agora);
+      const site = effectiveSite(c.data, agora);
       return site
         ? [
-            pontuarCandidato(
+            scoreCandidate(
               c.data.rating,
               c.data.reviews,
               site.classe,
@@ -761,7 +761,7 @@ export function ProspectingClient() {
     return (
       c.status === "skipped" &&
       c.selected === false &&
-      c.error === RAZAO_NAO_SELECIONADA &&
+      c.error === UNSELECTED_REASON &&
       (criaSoNoEnvio || !!c.conversation_id)
     );
   };
@@ -775,27 +775,27 @@ export function ProspectingClient() {
    * Só conta quem PRECISA DE REDE:
    */
   const pendentesDeSite = candidates.filter(
-    (c) => c.selected !== false && precisaDeRede(c.data, agora),
+    (c) => c.selected !== false && needsNetwork(c.data, agora),
   ).length;
   // O andamento do preparo automático, só sobre as marcadas (a desmarcada não será
   // abordada, então não entra em nenhuma das duas contas).
   const temAgenteNaCampanha = !!campaign && campanhaGeraPrevia(campaign, data?.previa_padrao === true);
   const podeGerarPreviaAMao = !!campaign && campanhaPodeGerarPrevia(campaign, data?.previa_padrao === true);
   const marcadas = candidates.filter((c) => c.selected !== false);
-  const opcoes = opcoesDoPreparo(campaign?.search);
+  const opcoes = preparationOptions(campaign?.search);
   const sitesVerificados = marcadas.length - pendentesDeSite;
   // WhatsApp (`lib/prospecting/whatsapp.ts`): sobre TODAS as que têm telefone — quem não
   // tem WhatsApp sai da seleção, e é justamente ela que a conta precisa mostrar.
   const comTelefone = candidates.filter((c) => !!c.data.phone);
   const whatsappVerificados = comTelefone.filter((c) => c.data.whatsapp != null).length;
   const semWhatsapp = comTelefone.filter((c) => c.data.whatsapp?.existe === false).length;
-  const previasProntas = marcadas.filter((c) => previaValida(c.data)).length;
+  const previasProntas = marcadas.filter((c) => validPreview(c.data)).length;
   /** O que o botão "Excluir desmarcadas" realmente apaga. Espelha o `where` do servidor: */
   const descartaveis = desmarcadas.filter(
     (c) =>
       !c.conversation_id &&
       !c.lead_id &&
-      (c.status === "new" || (c.status === "skipped" && c.error === RAZAO_NAO_SELECIONADA)),
+      (c.status === "new" || (c.status === "skipped" && c.error === UNSELECTED_REASON)),
   );
   const visiveis =
     canSelect && !mostrarDesmarcadas ? candidates.filter((c) => c.selected !== false) : candidates;
@@ -1349,7 +1349,7 @@ export function ProspectingClient() {
                     title={t("Disappears from the list without deleting deals or conversations")}
                     className="shrink-0 px-3 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                   >
-                    {arquivadaEm(c.config) !== null ? t("Unarchive") : t("Archive")}
+                    {archivedAt(c.config) !== null ? t("Unarchive") : t("Archive")}
                   </button>
                 </div>
               ))}
@@ -1404,7 +1404,7 @@ export function ProspectingClient() {
                     {candidates.length > 0 && <BaixarLista campaignId={campaign.id} />}
                     {/* #4359: o cartão aberto de uma campanha arquivada continua
                         acessível (a lista principal é que a esconde). */}
-                    {arquivadaEm(campaign.config) !== null && (
+                    {archivedAt(campaign.config) !== null && (
                       <Badge variant="outline">{t("Archived")}</Badge>
                     )}
                     <Button
@@ -1413,7 +1413,7 @@ export function ProspectingClient() {
                       disabled={busy}
                       onClick={() => void alternarArquivamento(campaign)}
                     >
-                      {arquivadaEm(campaign.config) !== null ? t("Unarchive") : t("Archive")}
+                      {archivedAt(campaign.config) !== null ? t("Unarchive") : t("Archive")}
                     </Button>
                   </div>
                 </div>
@@ -1457,7 +1457,7 @@ export function ProspectingClient() {
                   <p role="note" className="mt-3 rounded-md bg-muted/40 p-3 text-sm">
                     {t(
                       "Warning: this campaign sends the same file along with the first message. When many people who don't know you receive the same file, the risk of WhatsApp blocking your number goes up. For safety, each number sends the file in at most {teto} approaches per day; after that, the day's approaches go out with text only.",
-                    ).replace("{teto}", String(TETO_DIARIO_DE_MIDIA_POR_NUMERO))}
+                    ).replace("{teto}", String(DAILY_MEDIA_CAP_PER_NUMBER))}
                   </p>
                 )}
                 {candidates.length > 0 && (
@@ -1510,7 +1510,7 @@ export function ProspectingClient() {
                           {/* #4359: campanha arquivada NÃO retoma por aqui — retomar
                               a deixaria invisível e enviando, o pior desfecho. O
                               servidor recusa a retomada e a tela nem oferece. */}
-                          {arquivadaEm(campaign.config) === null ? (
+                          {archivedAt(campaign.config) === null ? (
                             <Button
                               disabled={busy}
                               onClick={() =>
@@ -1614,8 +1614,8 @@ export function ProspectingClient() {
                               setBriefing({ ...briefing, instruction: e.target.value })
                             }
                             required
-                            minLength={TAMANHO_MINIMO_DO_BRIEFING}
-                            maxLength={TAMANHO_MAXIMO_DO_BRIEFING}
+                            minLength={MIN_BRIEFING_LENGTH}
+                            maxLength={MAX_BRIEFING_LENGTH}
                             className="mt-1"
                           />
                         </div>
@@ -1630,8 +1630,8 @@ export function ProspectingClient() {
                               setBriefing({ ...briefing, qualification: e.target.value })
                             }
                             required
-                            minLength={TAMANHO_MINIMO_DO_BRIEFING}
-                            maxLength={TAMANHO_MAXIMO_DO_BRIEFING}
+                            minLength={MIN_BRIEFING_LENGTH}
+                            maxLength={MAX_BRIEFING_LENGTH}
                             className="mt-1"
                           />
                         </div>
@@ -1639,8 +1639,8 @@ export function ProspectingClient() {
                           <legend className="text-sm font-medium">
                             {t("What this campaign sells")}
                           </legend>
-                          {OFERTAS_DA_CAMPANHA.map(
-                            (valor) => [valor, t(ROTULOS_DAS_OFERTAS[valor])] as const,
+                          {CAMPAIGN_OFFERS.map(
+                            (valor) => [valor, t(OFFER_LABELS[valor])] as const,
                           ).map(([valor, rotulo]) => (
                             <label key={valor} className="flex items-start gap-2 text-sm">
                               <input
@@ -1717,7 +1717,7 @@ export function ProspectingClient() {
               {campaign.status === "draft" &&
                 campaign.search_status === "succeeded" &&
                 candidates.length > 0 &&
-                arquivadaEm(campaign.config) !== null && (
+                archivedAt(campaign.config) !== null && (
                   <Card className="p-5">
                     <p className="text-sm text-muted-foreground">
                       {t("Unarchive the campaign to start sending.")}
@@ -1727,7 +1727,7 @@ export function ProspectingClient() {
               {campaign.status === "draft" &&
                 campaign.search_status === "succeeded" &&
                 candidates.length > 0 &&
-                arquivadaEm(campaign.config) === null && (
+                archivedAt(campaign.config) === null && (
                   <Card className="p-5">
                     <h2 className="text-lg font-semibold">{t("2. Prepare the outreach")}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -1983,8 +1983,8 @@ export function ProspectingClient() {
                                     "The website audit picks the best argument for each company, in this order.",
                                   )}
                                 </p>
-                                {OFERTAS_DA_CAMPANHA.map(
-                                  (valor) => [valor, t(ROTULOS_DAS_OFERTAS[valor])] as const,
+                                {CAMPAIGN_OFFERS.map(
+                                  (valor) => [valor, t(OFFER_LABELS[valor])] as const,
                                 ).map(([valor, rotulo]) => (
                                   <label key={valor} className="flex items-start gap-2 text-sm">
                                     <input
@@ -2092,7 +2092,7 @@ export function ProspectingClient() {
                                 <span className="block text-xs text-muted-foreground">
                                   {/* A frase é a ENVIADA: idioma da organização, não da interface. */}
                                   {t("The opening already says how to stop:")}{" "}
-                                  {textoDaSaidaEfetivo(config.texto_da_saida, data?.organization_locale)}
+                                  {effectiveOptOutText(config.texto_da_saida, data?.organization_locale)}
                                 </span>
                               </span>
                             </label>
@@ -2127,10 +2127,10 @@ export function ProspectingClient() {
                               <Input
                                 id="prospecting-texto-da-saida"
                                 value={config.texto_da_saida ?? ""}
-                                maxLength={TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA}
+                                maxLength={MAX_OPT_OUT_TEXT_LENGTH}
                                 aria-invalid={problemaDoTextoDaSaida !== null}
                                 onChange={(e) => update("texto_da_saida", e.target.value)}
-                                placeholder={rodapeDeSaida(data?.organization_locale)}
+                                placeholder={optOutFooter(data?.organization_locale)}
                                 className="mt-1"
                               />
                               <p className="mt-1 text-xs text-muted-foreground">

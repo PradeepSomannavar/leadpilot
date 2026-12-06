@@ -1,8 +1,8 @@
-import { conteudoDoTitulo, temDescricaoLonga } from "@/lib/prospecting/leitura-do-html";
+import { titleContent, hasLongDescription } from "@/lib/prospecting/leitura-do-html";
 
 
 
-export const CLASSES_DE_SITE = [
+export const SITE_CLASSES = [
   "agregador",
   "sem-site",
   "site-ok",
@@ -11,27 +11,27 @@ export const CLASSES_DE_SITE = [
   "fora-do-ar",
   "nao-medido",
 ] as const;
-export type ClasseDeSite = (typeof CLASSES_DE_SITE)[number];
+export type SiteClass = (typeof SITE_CLASSES)[number];
 
-export const STATUS_DE_MEDICAO_BLOQUEADA: ReadonlySet<number> = new Set([401, 403, 406, 429, 451, 503]);
+export const BLOCKED_MEASUREMENT_STATUS: ReadonlySet<number> = new Set([401, 403, 406, 429, 451, 503]);
 
-export function statusBloqueiaMedicao(status: number): boolean {
-  return STATUS_DE_MEDICAO_BLOQUEADA.has(status);
+export function statusBlocksMeasurement(status: number): boolean {
+  return BLOCKED_MEASUREMENT_STATUS.has(status);
 }
 
-export function ehMelhoria(code: string): boolean {
+export function isImprovement(code: string): boolean {
   return code.startsWith("falta-");
 }
 
-export function problemasMedidos(problems: readonly string[]): string[] {
-  return problems.filter((p) => !ehMelhoria(p));
+export function measuredProblems(problems: readonly string[]): string[] {
+  return problems.filter((p) => !isImprovement(p));
 }
 
-export function citavelNoArgumento(site: { classe: ClasseDeSite; provisorio: boolean }): boolean {
+export function canCiteInPitch(site: { classe: SiteClass; provisorio: boolean }): boolean {
   return !site.provisorio && site.classe !== "nao-medido";
 }
 
-export const DOMINIOS_AGREGADORES = [
+export const AGGREGATOR_DOMAINS = [
   "instagram.com",
   "facebook.com",
   "linktr.ee",
@@ -48,7 +48,7 @@ export const DOMINIOS_AGREGADORES = [
   "wa.me",
 ] as const;
 
-export const DOMINIOS_DE_REDE = [
+export const SOCIAL_NETWORK_DOMAINS = [
   ["instagram.com", "instagram"],
   ["facebook.com", "facebook"],
   ["linkedin.com", "linkedin"],
@@ -80,7 +80,7 @@ const CONSTRUCTORS_BY_HTML: ReadonlyArray<readonly [string, string]> = [
   ["websitebuilder", "construtor de site"],
 ];
 
-export const ITENS_DO_RAIO_X = [
+export const AUDIT_ITEMS = [
   "whatsapp",
   "tel",
   "mailto",
@@ -91,15 +91,15 @@ export const ITENS_DO_RAIO_X = [
   "description",
   "favicon",
 ] as const;
-export type ItemDoRaioX = (typeof ITENS_DO_RAIO_X)[number];
+export type AuditItem = (typeof AUDIT_ITEMS)[number];
 
-export interface RaioXDoSite {
-  tem: ItemDoRaioX[];
-  falta: ItemDoRaioX[];
+export interface SiteAudit {
+  tem: AuditItem[];
+  falta: AuditItem[];
   inconclusivo?: boolean;
 }
 
-export function hostDeSite(url: string | null | undefined): string | null {
+export function siteHost(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url.trim());
@@ -110,17 +110,17 @@ export function hostDeSite(url: string | null | undefined): string | null {
   }
 }
 
-export function ehAgregador(url: string | null | undefined): boolean {
-  const host = hostDeSite(url);
+export function isAggregator(url: string | null | undefined): boolean {
+  const host = siteHost(url);
   if (!host) return true;
-  return DOMINIOS_AGREGADORES.some((d) => host === d || host.endsWith(`.${d}`));
+  return AGGREGATOR_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-export function ehSemSite(url: string | null | undefined): boolean {
+export function isMissingSite(url: string | null | undefined): boolean {
   return !url || url.trim() === "";
 }
 
-export function detectarConstrutor(urlFinal: string, html: string): string | null {
+export function detectSiteBuilder(urlFinal: string, html: string): string | null {
   const lowercaseUrl = (urlFinal || "").toLowerCase();
   for (const [subscription, name] of CONSTRUCTORS_BY_URL) {
     if (lowercaseUrl.includes(subscription)) return name;
@@ -134,16 +134,16 @@ export function detectarConstrutor(urlFinal: string, html: string): string | nul
 
 const TITLES_EMPTY_ITEMS = new Set(["home", "index", "início", "inicio", "untitled"]);
 
-export function montarChecklist(
+export function buildChecklist(
   html: string,
   options: { inconclusivo?: boolean } = {},
-): RaioXDoSite {
+): SiteAudit {
   if (options.inconclusivo) return { tem: [], falta: [], inconclusivo: true };
   const source = html || "";
   const lowercase = source.toLowerCase();
   const hasWhatsapp =
     lowercase.includes("wa.me/") || lowercase.includes("api.whatsapp.com");
-  const present: Array<[ItemDoRaioX, boolean]> = [
+  const present: Array<[AuditItem, boolean]> = [
     [
       "whatsapp",
       hasWhatsapp || lowercase.includes("whatsapp"),
@@ -162,11 +162,11 @@ export function montarChecklist(
     [
       "titulo",
       (() => {
-        const text = (conteudoDoTitulo(source) ?? "").replace(/\s+/g, " ").trim();
+        const text = (titleContent(source) ?? "").replace(/\s+/g, " ").trim();
         return text.length > 0 && !TITLES_EMPTY_ITEMS.has(text.toLowerCase());
       })(),
     ],
-    ["description", temDescricaoLonga(source)],
+    ["description", hasLongDescription(source)],
     ["favicon", /rel=["'](?:shortcut )?icon/i.test(lowercase)],
   ];
   return {
@@ -175,34 +175,34 @@ export function montarChecklist(
   };
 }
 
-export const MINIMO_CHARS_PAGINA_REAL = 800;
+export const MIN_REAL_PAGE_CHARS = 800;
 
-export type ErroDeRede =
+export type NetworkError =
   | { tipo: "dns" }
   | { tipo: "ssl"; codigo: string }
   | { tipo: "transitoria" }
   | { tipo: "http"; status: number };
 
-export interface EntradaDaClasse {
+export interface ClassInput {
   agregador: boolean;
   semSite: boolean;
-  erro?: ErroDeRede;
+  erro?: NetworkError;
   urlFinal: string;
   problemas: string[];
 }
 
-export function derivarClasse(entry: EntradaDaClasse): ClasseDeSite {
+export function deriveClass(entry: ClassInput): SiteClass {
   if (entry.agregador) return "agregador";
   if (entry.semSite) return "sem-site";
   if (entry.erro) {
     if (entry.erro.tipo === "dns") return "fora-do-ar";
     if (entry.erro.tipo === "transitoria") return "nao-medido";
     if (entry.erro.tipo === "ssl") return "ssl-invalido";
-    if (entry.erro.tipo === "http" && statusBloqueiaMedicao(entry.erro.status)) return "nao-medido";
+    if (entry.erro.tipo === "http" && statusBlocksMeasurement(entry.erro.status)) return "nao-medido";
     if (entry.erro.tipo === "http" && entry.erro.status >= 400) return "site-ruim";
   }
   if (entry.urlFinal.toLowerCase().startsWith("http://")) return "site-ruim";
-  return problemasMedidos(entry.problemas).length > 0 ? "site-ruim" : "site-ok";
+  return measuredProblems(entry.problemas).length > 0 ? "site-ruim" : "site-ok";
 }
 
 const DESCRIPTIONS: Record<string, string> = {
@@ -230,38 +230,38 @@ const DESCRIPTIONS: Record<string, string> = {
   favicon: "no icon on the browser tab",
 };
 
-export type TradutorDeTexto = (textLocal: string) => string;
-const WITHOUT_TRANSLATION: TradutorDeTexto = (textLocal2) => textLocal2;
+export type TextTranslator = (textLocal: string) => string;
+const WITHOUT_TRANSLATION: TextTranslator = (textLocal2) => textLocal2;
 
-export function trocarMarcadores(textLocal3: string, values: Record<string, string | number>): string {
+export function replaceMarkers(textLocal3: string, values: Record<string, string | number>): string {
   let output = textLocal3;
   for (const [nameLocal4, value] of Object.entries(values)) output = output.split(`{${nameLocal4}}`).join(String(value));
   return output;
 }
 
-export function descreverProblema(codeLocal: string, t: TradutorDeTexto = WITHOUT_TRANSLATION): string {
+export function describeProblem(codeLocal: string, t: TextTranslator = WITHOUT_TRANSLATION): string {
   if (codeLocal.startsWith("http-"))
-    return trocarMarcadores(t("the site responds with an error ({codigo})"), { codigo: codeLocal.slice("http-".length) });
+    return replaceMarkers(t("the site responds with an error ({codigo})"), { codigo: codeLocal.slice("http-".length) });
   if (codeLocal.startsWith("construtor-"))
-    return trocarMarcadores(t("built with a website builder ({nome}) — looks the same as thousands of others"), {
+    return replaceMarkers(t("built with a website builder ({nome}) — looks the same as thousands of others"), {
       nome: codeLocal.slice("construtor-".length),
     });
   if (codeLocal.startsWith("sem-atualizacao-desde-"))
-    return trocarMarcadores(t("not updated since {data}"), { data: codeLocal.slice("sem-atualizacao-desde-".length) });
+    return replaceMarkers(t("not updated since {data}"), { data: codeLocal.slice("sem-atualizacao-desde-".length) });
   if (codeLocal.startsWith("falta-")) {
     const item = codeLocal.slice("falta-".length);
     return Object.hasOwn(DESCRIPTIONS, item)
       ? t(DESCRIPTIONS[item] as string)
-      : trocarMarcadores(t("no {item}"), { item });
+      : replaceMarkers(t("no {item}"), { item });
   }
   return Object.hasOwn(DESCRIPTIONS, codeLocal) ? t(DESCRIPTIONS[codeLocal] as string) : codeLocal;
 }
 
 export interface SiteEnrichment {
   ver: 1;
-  classe: ClasseDeSite;
+  classe: SiteClass;
   problemas: string[];
-  checklist: RaioXDoSite;
+  checklist: SiteAudit;
   final_url: string | null;
   http_status: number | null;
   tempo_ms: number;
@@ -272,9 +272,9 @@ export interface SiteEnrichment {
   tentativas: number;
 }
 
-export function vereditoPuro(website: string | null | undefined, nowIso: string): SiteEnrichment | null {
-  const empty: RaioXDoSite = { tem: [], falta: [] };
-  if (ehSemSite(website)) {
+export function pureVerdict(website: string | null | undefined, nowIso: string): SiteEnrichment | null {
+  const empty: SiteAudit = { tem: [], falta: [] };
+  if (isMissingSite(website)) {
     return {
       ver: 1, classe: "sem-site", problemas: [], checklist: empty,
       final_url: null, http_status: null, tempo_ms: 0,
@@ -282,7 +282,7 @@ export function vereditoPuro(website: string | null | undefined, nowIso: string)
       provisorio: false, tentativas: 0,
     };
   }
-  if (ehAgregador(website)) {
+  if (isAggregator(website)) {
     return {
       ver: 1, classe: "agregador", problemas: [], checklist: empty,
       final_url: null, http_status: null, tempo_ms: 0,

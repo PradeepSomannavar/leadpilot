@@ -5,13 +5,13 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { emitNotification } from "@/lib/notifications/emit";
 import {
   areAlertsEnabled,
-  assinarPermissao,
+  subscribeToPermission,
   getPermission,
   requestPermission,
   setAlertsEnabled,
   type NotificationPermissionState,
 } from "@/lib/notifications/permission";
-import { encerrarPushDesteAparelho, syncPushSubscription } from "@/lib/notifications/push_client";
+import { endPushOnThisDevice, syncPushSubscription } from "@/lib/notifications/push_client";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
 import { resumeAudio } from "@/lib/notifications/sounds";
 
@@ -37,7 +37,7 @@ export function useNotificationPermission(): {
   request: () => Promise<NotificationPermissionState>;
   setEnabled: (on: boolean) => void;
 } {
-  const permission = useSyncExternalStore(assinarPermissao, getPermission, serverPermission);
+  const permission = useSyncExternalStore(subscribeToPermission, getPermission, serverPermission);
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export function useNotificationPermission(): {
       void resumeAudio();
       void ensureNotifyServiceWorker().then(() => syncPushSubscription());
     } else {
-      void encerrarPushDesteAparelho();
+      void endPushOnThisDevice();
     }
     confirmOnOs(on);
   }, []);

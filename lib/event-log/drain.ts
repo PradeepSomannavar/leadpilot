@@ -9,7 +9,7 @@ import {
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { dispatchEvent, getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 
 const MAX_ATTEMPTS = 5;
 
@@ -220,7 +220,7 @@ export async function drainEventLog(
     }
     const operating = new Set(
       ((orgs ?? []) as Array<{ id: string; status: string | null }>)
-        .filter((o) => ehOperante(o.status))
+        .filter((o) => isOperating(o.status))
         .map((o) => o.id),
     );
     for (const id of orgIds) if (!operating.has(id)) stopped.add(id);

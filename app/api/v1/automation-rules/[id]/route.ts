@@ -19,7 +19,7 @@ import {
   readActionStages,
   lostStageWithoutReasonMessage,
 } from "@/lib/automation/motivo-da-perda-na-acao";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";
 import {
@@ -153,7 +153,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch: Record<string, unknown> = {
     ...parsed.data,
     updated_at: new Date().toISOString(),
-    ...autoriaDaMudanca({ type: "user", id: user.id, role: activeOrg.role }),
+    ...changeAuthorship({ type: "user", id: user.id, role: activeOrg.role }),
   };
   if (parsed.data.actions !== undefined) {
     const safeActions = await encryptRuleActionSecrets(createAdminClient(), parsed.data.actions);

@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { esperarARevelacaoNasCargas, test, expect, type Page, type Locator } from "./helpers/test";
 import { carregarEnvLocal, credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
-import { slugDeFunil } from "../../lib/pipelines/pipeline-editing";
+import { pipelineSlug } from "../../lib/pipelines/pipeline-editing";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -318,7 +318,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
     };
     try {
       check(await admin.from("organizations").insert({ id: otherOrg, slug: `uma-vez-${otherOrg}`, legal_name: "Empresa sintética B", display_name: "Empresa sintética B" }));
-      check(await admin.from("crm_pipelines").insert({ id: pipeline, organization_id: org, name: name, slug: slugDeFunil(name) }));
+      check(await admin.from("crm_pipelines").insert({ id: pipeline, organization_id: org, name: name, slug: pipelineSlug(name) }));
       check(await admin.from("crm_stages").insert({ id: stage, organization_id: org, pipeline_id: pipeline, name: "Income", slug: "entrada", position: 1 }));
       check(await admin.from("contacts").insert(contacts.map((id, i) => ({ id, organization_id: org, name: `Contato sintético ${i}` }))));
       await login(page, creds.users.manager!.email);

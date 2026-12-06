@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
-import { MARCADOR_NAO_LIDA } from "@/lib/messaging/media/derivable";
+import { UNREAD_MARKER } from "@/lib/messaging/media/derivable";
 import type { Message } from "@/lib/types/messaging";
 
 function msg(over: Partial<Message>): Message {
@@ -79,7 +79,7 @@ describe("MediaRenderer — transcription of the audio in the balloon (#2057)", 
     expect(screen.queryByTestId("transcricao-de-audio")).not.toBeInTheDocument();
   });
   it("the unread media warning, even with 'ready', does not appear as a transcript", () => {
-    audio({ media_derived_status: "ready", media_derived_text: MARCADOR_NAO_LIDA });
+    audio({ media_derived_status: "ready", media_derived_text: UNREAD_MARKER });
     expect(screen.queryByTestId("transcricao-de-audio")).not.toBeInTheDocument();
   });
   it("in the balloon sent, the text inherits the color of the balloon (without text-muted-foreground)", () => {

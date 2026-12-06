@@ -2,9 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { RelatorioDeAtividades } from "@/lib/reports/atividades";
+import type { ActivityReport } from "@/lib/reports/atividades";
 
-export interface RelatorioComJanela extends RelatorioDeAtividades {
+export interface RelatorioComJanela extends ActivityReport {
   window: { from: string; to: string };
 }
 

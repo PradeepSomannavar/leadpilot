@@ -6,9 +6,9 @@ import { DEFAULT_VISIBILITY_MODE, VISIBILITY_MODES, type VisibilityMode } from "
 import { formatValorDoNegocio } from "@/lib/money";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
-export type ValorDoNegocio = { readonly cents: number; readonly moeda: string };
+export type DealValue = { readonly cents: number; readonly moeda: string };
 
-export type ResumoDoDia = { readonly quantidade: number; readonly totalCents: number };
+export type DailySummary = { readonly quantidade: number; readonly totalCents: number };
 
 type RowOfValue = { value_cents?: number | string | null; currency?: string | null };
 
@@ -16,17 +16,17 @@ type RowOfValue = { value_cents?: number | string | null; currency?: string | nu
  * Os negócios que alguém enxerga: `null` é a organização inteira; senão, os
  * dele e, com `semDono`, os sem dono.
  */
-export type EscopoDosNegocios = { readonly dono: string; readonly semDono: boolean } | null;
+export type DealScope = { readonly dono: string; readonly semDono: boolean } | null;
 
 
-export function modoDeVisibilidade(settings: unknown): VisibilityMode {
+export function visibilityMode(settings: unknown): VisibilityMode {
   const mode = (settings as { visibility_mode?: unknown } | null)?.visibility_mode;
   if (mode === null || mode === undefined) return DEFAULT_VISIBILITY_MODE;
   return (VISIBILITY_MODES as readonly unknown[]).includes(mode) ? (mode as VisibilityMode) : "own";
 }
 
 
-export function escopoDoPapel(role: string | null, mode: VisibilityMode, userId: string): EscopoDosNegocios {
+export function roleScope(role: string | null, mode: VisibilityMode, userId: string): DealScope {
   if (role === "viewer" || role === "manager" || role === "admin" || mode === "all") return null;
   return { dono: userId, semDono: mode === "own_and_unassigned" };
 }
@@ -35,12 +35,12 @@ export function escopoDoPapel(role: string | null, mode: VisibilityMode, userId:
  * O escopo de `userId` na organização. Leitura do papel que falha restringe ao
  * próprio: na dúvida, o push diz menos, nunca mais.
  */
-export async function escopoDeQuemRecebe(
+export async function recipientScope(
   admin: SupabaseClient,
   orgId: string,
   userId: string,
   mode: VisibilityMode,
-): Promise<EscopoDosNegocios> {
+): Promise<DealScope> {
   if (mode === "all") return null;
   try {
     const { data, error } = await admin
@@ -51,14 +51,14 @@ export async function escopoDeQuemRecebe(
       .is("revoked_at", null)
       .maybeSingle();
     const role = error ? null : ((data as { role?: string | null } | null)?.role ?? null);
-    return escopoDoPapel(role, mode, userId);
+    return roleScope(role, mode, userId);
   } catch {
-    return escopoDoPapel(null, mode, userId);
+    return roleScope(null, mode, userId);
   }
 }
 
 
-export function valorDoNegocio(row: RowOfValue | null | undefined): ValorDoNegocio | null {
+export function dealValue(row: RowOfValue | null | undefined): DealValue | null {
   const cents = Number(row?.value_cents ?? 0);
   const currency = row?.currency?.trim();
   if (!Number.isFinite(cents) || cents <= 0 || !currency) return null;
@@ -66,12 +66,12 @@ export function valorDoNegocio(row: RowOfValue | null | undefined): ValorDoNegoc
 }
 
 
-export function tituloComValor(title: string, value: ValorDoNegocio | null): string {
+export function titleWithValue(title: string, value: DealValue | null): string {
   return value ? `${title} · ${formatValorDoNegocio(value.cents, value.moeda)}` : title;
 }
 
 
-export function linhaDoDia(sentence: string, today: ResumoDoDia | null, currency: string | null): string | null {
+export function dayRow(sentence: string, today: DailySummary | null, currency: string | null): string | null {
   if (!today || today.quantidade <= 0) return null;
   const count = sentence.replace("{quantidade}", String(today.quantidade));
   if (!currency || today.totalCents <= 0) return count;
@@ -79,7 +79,7 @@ export function linhaDoDia(sentence: string, today: ResumoDoDia | null, currency
 }
 
 /** Meia-noite de hoje, no fuso da organização (fuso inválido cai no padrão). */
-export function inicioDoDia(now: Date, timezone: string | null | undefined): Date {
+export function startOfDay(now: Date, timezone: string | null | undefined): Date {
   const tz = fusoUtilizavel(timezone);
   const p = partsInTimeZone(now, tz);
   return instantFor({ ano: p.ano, mes: p.mes, dia: p.dia, hora: 0, minuto: 0, segundo: 0 }, tz);
@@ -91,13 +91,13 @@ function sumInCurrency(rows: RowOfValue[], currency: string | null): number {
 }
 
 
-export async function entradasDeHoje(
+export async function todaysEntries(
   admin: SupabaseClient,
   orgId: string,
   titleOfNotice: string,
   currency: string | null,
   since: Date,
-): Promise<ResumoDoDia | null> {
+): Promise<DailySummary | null> {
   try {
     const { data, error } = await admin
       .from("agent_inbox_items")
@@ -126,13 +126,13 @@ export async function entradasDeHoje(
 }
 
 /** Os negócios GANHOS hoje, desde a meia-noite da organização, que `escopo` enxerga. */
-export async function ganhosDeHoje(
+export async function todaysWins(
   admin: SupabaseClient,
   orgId: string,
   currency: string | null,
   since: Date,
-  scope: EscopoDosNegocios,
-): Promise<ResumoDoDia | null> {
+  scope: DealScope,
+): Promise<DailySummary | null> {
   try {
     let query = admin
       .from("crm_leads")

@@ -2,7 +2,7 @@
 import { DEFAULT_FREQUENCY } from "@/lib/leads/valor-recorrente";
 
 
-export interface NegocioComValor {
+export interface DealWithValue {
   status: string | null;
   closed_at: string | null;
   currency?: string | null;
@@ -12,7 +12,7 @@ export interface NegocioComValor {
 }
 
 
-export interface ParcelaDoPeriodo {
+export interface PeriodPortion {
 
   centavos: number | null;
 
@@ -20,7 +20,7 @@ export interface ParcelaDoPeriodo {
 }
 
 
-export interface BaldeDeMoeda {
+export interface CurrencyBucket {
   /** `null` = a organização não declarou moeda e o negócio também não. */
   moeda: string | null;
   unico_centavos: number;
@@ -29,18 +29,18 @@ export interface BaldeDeMoeda {
   negocios_com_recorrencia: number;
 }
 
-export interface ValoresDoPeriodo {
+export interface PeriodValues {
 
   base: string;
 
   moeda: string | null;
 
   moeda_mista: boolean;
-  unico: ParcelaDoPeriodo;
-  recorrente_mensal: ParcelaDoPeriodo;
+  unico: PeriodPortion;
+  recorrente_mensal: PeriodPortion;
 
   negocios_com_recorrencia: number;
-  por_moeda: BaldeDeMoeda[];
+  por_moeda: CurrencyBucket[];
 
   truncado: boolean;
 
@@ -54,7 +54,7 @@ function cents(value: number | null | undefined): number {
 }
 
 
-function wonInWindow(deal: NegocioComValor, from: number, until: number): boolean {
+function wonInWindow(deal: DealWithValue, from: number, until: number): boolean {
   if (deal.status !== "won") return false;
   if (!deal.closed_at) return false;
   const when = Date.parse(deal.closed_at);
@@ -63,19 +63,19 @@ function wonInWindow(deal: NegocioComValor, from: number, until: number): boolea
   return when >= from && when < until;
 }
 
-export function separarValoresDoPeriodo(entry: {
-  negocios: readonly NegocioComValor[];
+export function splitPeriodValues(entry: {
+  negocios: readonly DealWithValue[];
   janela: { from: string; to: string };
   /** Moeda da organização: reserva quando o negócio não traz a própria. */
   moedaDaOrganizacao?: string | null;
 
   truncado?: boolean;
-}): ValoresDoPeriodo {
+}): PeriodValues {
   const from = Date.parse(entry.janela.from);
   const until = Date.parse(entry.janela.to);
   const reservation = entry.moedaDaOrganizacao?.trim() || null;
 
-  const buckets = new Map<string, BaldeDeMoeda>();
+  const buckets = new Map<string, CurrencyBucket>();
   let dealsWithRecurrence = 0;
 
   for (const deal of entry.negocios) {

@@ -1,5 +1,5 @@
 
-export interface NegocioBruto {
+export interface RawDeal {
   id: string;
   status: string | null;
   value_cents: number | null;
@@ -9,33 +9,33 @@ export interface NegocioBruto {
   closed_at: string | null;
 }
 
-export const LIMITE_DE_LINHAS = 10;
+export const ROW_LIMIT = 10;
 
-export interface ContatoDoRelatorio {
+export interface ReportContact {
   id: string;
   display_name: string | null;
   name: string | null;
   phone_number: string | null;
 }
 
-export interface LinhaDeTag {
+export interface TagRow {
   tag: string;
   centavos: number;
   negocios: number;
 }
 
-export interface LinhaDeCliente {
+export interface CustomerRow {
   contact_id: string;
   centavos: number;
   negocios: number;
 }
 
-export interface ExcluidosDoRelatorio {
+export interface ReportExclusions {
   outra_moeda: number;
   sem_data_de_ganho: number;
 }
 
-export interface RelatorioComercial {
+export interface CommercialReport {
   janela: {
     de: string;
     ate: string;
@@ -47,19 +47,19 @@ export interface RelatorioComercial {
   moeda: string;
   negocios_ganhos: number;
   negocios_sem_valor: number;
-  tags: LinhaDeTag[];
+  tags: TagRow[];
   total_etiquetagens: number;
-  clientes: LinhaDeCliente[];
+  clientes: CustomerRow[];
   negocios_sem_contato: number;
-  excluidos: ExcluidosDoRelatorio;
+  excluidos: ReportExclusions;
   sem_dados: boolean;
   motivo: string | null;
   truncado: boolean;
   nota: string | null;
 }
 
-export interface RespostaDoRelatorioComercial extends RelatorioComercial {
-  contatos: Record<string, ContatoDoRelatorio | null>;
+export interface CommercialReportResponse extends CommercialReport {
+  contatos: Record<string, ReportContact | null>;
 }
 
 function cents(value: number | null | undefined): number {
@@ -67,7 +67,7 @@ function cents(value: number | null | undefined): number {
   return Math.max(0, Math.round(value));
 }
 
-function currencyOfDeal(deal: NegocioBruto, currencyOfOrganization: string): string {
+function currencyOfDeal(deal: RawDeal, currencyOfOrganization: string): string {
   return deal.currency?.trim() || currencyOfOrganization;
 }
 
@@ -81,7 +81,7 @@ function tagsOfDeal(tags: string[] | null): string[] {
   return [...seenItems];
 }
 
-function insideOfWindow(closedAt: string | null, window: RelatorioComercial["janela"]): boolean {
+function insideOfWindow(closedAt: string | null, window: CommercialReport["janela"]): boolean {
   if (typeof closedAt !== "string" || closedAt === "") return false;
   const when = Date.parse(closedAt);
   const of = Date.parse(window.from);
@@ -100,14 +100,14 @@ interface Accumulated {
   negocios: number;
 }
 
-export function montarRelatorioComercial(entry: {
-  negocios: readonly NegocioBruto[];
+export function buildCommercialReport(entry: {
+  negocios: readonly RawDeal[];
   moedaDaOrganizacao: string;
-  janela: RelatorioComercial["janela"];
+  janela: CommercialReport["janela"];
   padrao?: boolean;
   semDataDeGanho?: number;
   truncado?: boolean;
-}): RelatorioComercial {
+}): CommercialReport {
   const currencyLocal = entry.moedaDaOrganizacao;
   const byTag = new Map<string, Accumulated>();
   const byCustomer = new Map<string, Accumulated>();
@@ -151,15 +151,15 @@ export function montarRelatorioComercial(entry: {
     byCustomer.set(dealLocal.contact_id, customer);
   }
 
-  const tags: LinhaDeTag[] = [...byTag.entries()]
+  const tags: TagRow[] = [...byTag.entries()]
     .map(([tag, account]) => ({ tag, centavos: account.centavos, negocios: account.negocios }))
     .sort(
       (a, b) =>
         b.centavos - a.centavos || b.negocios - a.negocios || compareText(a.tag, b.tag),
     )
-    .slice(0, LIMITE_DE_LINHAS);
+    .slice(0, ROW_LIMIT);
 
-  const customers: LinhaDeCliente[] = [...byCustomer.entries()]
+  const customers: CustomerRow[] = [...byCustomer.entries()]
     .map(([contact_id, accountLocal]) => ({
       contact_id,
       centavos: accountLocal.centavos,
@@ -171,7 +171,7 @@ export function montarRelatorioComercial(entry: {
         b.negocios - a.negocios ||
         compareText(a.contact_id, b.contact_id),
     )
-    .slice(0, LIMITE_DE_LINHAS);
+    .slice(0, ROW_LIMIT);
 
   const truncated = entry.truncado === true;
   const withoutData = dealsWon === 0 && otherCurrency === 0;

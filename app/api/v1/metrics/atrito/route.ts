@@ -10,10 +10,10 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  ABANDONO_HORAS_DEFAULT,
-  lerAbandonoHoras,
-  montarPares,
-  type AtritoRaw,
+  DEFAULT_ABANDONMENT_HOURS,
+  readAbandonmentHours,
+  buildPairs,
+  type RawFriction,
 } from "@/lib/metrics/atrito";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,7 +34,7 @@ const querySchema = z.object({
  * Empty shape for an org with no data in the period. The fields that depend on
  * a denominator are born `null`, never `0` — the screen shows "—".
  */
-const EMPTY: Omit<AtritoRaw, "escopo"> = {
+const EMPTY: Omit<RawFriction, "escopo"> = {
   cliente: {
     turnos_p50: null,
     turnos_p90: null,
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const abandonmentHours = lerAbandonoHoras(orgRow?.settings);
+  const abandonmentHours = readAbandonmentHours(orgRow?.settings);
 
   const { data, error } = await supabase.rpc("fn_atrito_metrics", {
     p_org: activeOrg.orgId,
@@ -137,14 +137,14 @@ export async function GET(req: NextRequest): Promise<Response> {
       demandas_abertas: 0,
       denominador: "demandas",
     },
-  }) as unknown as AtritoRaw;
+  }) as unknown as RawFriction;
 
   return ok(
     {
       window: { from: from.toISOString(), to: to.toISOString() },
       escopo: raw.escopo,
-      regua: { abandono_horas: abandonmentHours, default: ABANDONO_HORAS_DEFAULT },
-      pares: montarPares(raw, t),
+      regua: { abandono_horas: abandonmentHours, default: DEFAULT_ABANDONMENT_HOURS },
+      pares: buildPairs(raw, t),
       // The raw components travel along: doctrine §3.4 rule 2 forbids
       // an aggregate without detail, and the drill-down comes out of here.
       componentes: { cliente: raw.cliente, empresa: raw.empresa },

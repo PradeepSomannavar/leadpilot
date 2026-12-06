@@ -11,7 +11,7 @@ vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
   receitaDe: mocks.receitaDe,
 }));
 
-import { crmConsultarReceita } from "./receitas-externas";
+import { crmQueryRevenue } from "./receitas-externas";
 import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 import type { McpContext } from "@/lib/mcp/types";
 
@@ -86,7 +86,7 @@ describe("crm_consultar_receita — isolamento by organizaçãthe", () => {
       eqCalls,
     );
 
-    await crmConsultarReceita.handler(
+    await crmQueryRevenue.handler(
       { acao: "listar", connection_id: "conn-1" },
       ctx,
     );
@@ -130,7 +130,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
       eqCalls,
     );
 
-    const res = await crmConsultarReceita.handler(
+    const res = await crmQueryRevenue.handler(
       {
         acao: "executar",
         connection_id: CONNECTION,
@@ -157,7 +157,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
     const connection = { id: CONNECTION, db_type: "mysql", receitas: [INSTANCE], max_rows: 200 };
     const ctx = ctxWithSupabase("org-1", supabaseMock(eqCalls, connection), eqCalls);
 
-    const res = await crmConsultarReceita.handler(
+    const res = await crmQueryRevenue.handler(
       { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE_ID, busca: { termos: ["casa"] } },
       ctx,
     );
@@ -182,7 +182,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
       eqCalls,
     );
 
-    await crmConsultarReceita.handler(
+    await crmQueryRevenue.handler(
       {
         acao: "executar",
         connection_id: CONNECTION,

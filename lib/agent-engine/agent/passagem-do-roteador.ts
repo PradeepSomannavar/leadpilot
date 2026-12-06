@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
-import { IDIOMA_DA_CONVERSA } from '@/lib/prospecting/idioma';
+import { CONVERSATION_LANGUAGE } from '@/lib/prospecting/idioma';
 
 
 export interface ReceivedHandoff {
@@ -58,7 +58,7 @@ export function buildRouterHandoffBlock(
     '',
     firstInstruction,
     "- Continue from where the conversation is: DON'T start over, DON'T repeat questions the history already answers and don't ask again for details the customer already gave. What the previous agent agreed with the customer still applies.",
-    `- Speak ${IDIOMA_DA_CONVERSA[language]} — this organization's language.`,
+    `- Speak ${CONVERSATION_LANGUAGE[language]} — this organization's language.`,
   ].join('\n');
 }
 

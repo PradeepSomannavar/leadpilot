@@ -16,9 +16,9 @@ describe("configurable output connected to automatic sends", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const excerpt = src.slice(start, end);
-    expect(excerpt).toContain("enviarComSaidaConfiguravel(");
+    expect(excerpt).toContain("sendWithConfigurableOptOut(");
     expect(excerpt).toContain("return sendWithPhotos(");
-    expect(excerpt.indexOf("enviarComSaidaConfiguravel(")).toBeLessThan(
+    expect(excerpt.indexOf("sendWithConfigurableOptOut(")).toBeLessThan(
       excerpt.indexOf("return sendWithPhotos("),
     );
     expect(excerpt).toContain("preview ? null");
@@ -29,7 +29,7 @@ describe("configurable output connected to automatic sends", () => {
 
   it("followup-turn uses sendWithSaidaConfigurable with template === undefined", () => {
     const src = source("lib/agent-engine/agent/followup-turn.ts");
-    const idx = src.indexOf("enviarComSaidaConfiguravel(");
+    const idx = src.indexOf("sendWithConfigurableOptOut(");
     expect(idx).toBeGreaterThan(-1);
     const excerpt = src.slice(idx, idx + 900);
     expect(excerpt).toContain("modelo === undefined ? conversationId : null");
@@ -40,12 +40,12 @@ describe("configurable output connected to automatic sends", () => {
 
   it("saida-configuravel.ts: enviarComSaidaConfiguravel chama contarEnvioAutomatico, comSaida, desfazerContagem e audita", () => {
     const src = source("lib/prospecting/saida-configuravel.ts");
-    const start = src.indexOf("export async function enviarComSaidaConfiguravel(");
+    const start = src.indexOf("export async function sendWithConfigurableOptOut(");
     expect(start).toBeGreaterThan(-1);
     const body = src.slice(start);
-    expect(body).toContain("contarEnvioAutomatico(");
-    expect(body).toContain("comSaida(");
-    expect(body).toContain("desfazerContagem(");
+    expect(body).toContain("countAutomatedSend(");
+    expect(body).toContain("withOptOut(");
+    expect(body).toContain("undoCount(");
     expect(body).toContain('"prospecting.exit_offered"');
   });
 });

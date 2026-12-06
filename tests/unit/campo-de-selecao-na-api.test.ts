@@ -28,7 +28,7 @@ vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
-  conferirCamposPersonalizados: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
+  checkCustomFields: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
     custom_fields: fieldsLocal,
     recusados: [],
   })),

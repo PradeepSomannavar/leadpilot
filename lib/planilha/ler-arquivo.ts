@@ -17,7 +17,7 @@ export const IMPORT_MAX_DATA_ROWS = 2_000;
 const XLSX_MAX_XML_BYTES = 40 * 1024 * 1024;
 const XLSX_MAX_ROW_NUMBER = 1_048_576;
 
-export type Leitura = { ok: true; sheet: SheetMatrix } | { ok: false; error: string };
+export type Read = { ok: true; sheet: SheetMatrix } | { ok: false; error: string };
 
 export function isXlsxFilename(name: string): boolean {
   return name.toLowerCase().endsWith(".xlsx");
@@ -27,13 +27,13 @@ export function isCsvFilename(name: string): boolean {
   return name.toLowerCase().endsWith(".csv");
 }
 
-export type OpcoesDeLeitura = { maxLinhas?: number };
+export type ReadOptions = { maxLinhas?: number };
 
 export async function parseImportFile(
   bytes: ArrayBuffer,
   filename: string,
-  options: OpcoesDeLeitura = {},
-): Promise<Leitura> {
+  options: ReadOptions = {},
+): Promise<Read> {
   const maxRows = options.maxLinhas ?? IMPORT_MAX_DATA_ROWS;
   if (bytes.byteLength > IMPORT_MAX_BYTES) {
     return { ok: false, error: `File larger than ${IMPORT_MAX_BYTES} bytes.` };
@@ -44,7 +44,7 @@ export async function parseImportFile(
 }
 
 
-function matrixToSpreadsheet(matrix: RowRead[], maxRows: number): Leitura {
+function matrixToSpreadsheet(matrix: RowRead[], maxRows: number): Read {
   if (matrix.length < 2) {
     return { ok: false, error: "I need a header and at least one data row." };
   }
@@ -65,7 +65,7 @@ function matrixToSpreadsheet(matrix: RowRead[], maxRows: number): Leitura {
   };
 }
 
-function parseCsvBytes(bytes: ArrayBuffer, maxRows: number): Leitura {
+function parseCsvBytes(bytes: ArrayBuffer, maxRows: number): Read {
   const decoded = decodeCsv(bytes);
   if ("erro" in decoded) return { ok: false, error: decoded.erro };
   return matrixToSpreadsheet(parseCsvWithRows(decoded.texto), maxRows);
@@ -111,7 +111,7 @@ function valueOfCell(attrs: string, body: string, shared: string[]): string {
   return Number.isFinite(n) ? String(n) : v;
 }
 
-function parseXlsx(bytes: ArrayBuffer, maxRows: number): Leitura {
+function parseXlsx(bytes: ArrayBuffer, maxRows: number): Read {
   let files: Record<string, Uint8Array>;
   let largeTooMuch = false;
   try {

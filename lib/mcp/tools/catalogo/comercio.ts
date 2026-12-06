@@ -2,9 +2,9 @@
  * Capacidades de COMÉRCIO e PRIVACIDADE — o que o cliente comprou, o que existe
  * à venda, e quem pediu para sair.
  */
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_COMERCIO = declararTools([
+export const TOOLS_COMMERCE = declareTools([
   {
     name: "crm_list_contact_orders",
     category: "read",

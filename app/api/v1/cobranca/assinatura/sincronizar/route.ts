@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { synchronize } from "@/lib/cobranca/sincronizar";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function POST() {
     {
       estado: subscription?.estado ?? null,
       assinaturas_vivas: subscription?.assinaturas_vivas ?? 0,
-      org_operante: ehOperante((org.data as { status?: string } | null)?.status),
+      org_operante: isOperating((org.data as { status?: string } | null)?.status),
     },
     { requestId },
   );

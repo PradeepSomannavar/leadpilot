@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_GOVERNANCA = declararTools([
+export const TOOLS_GOVERNANCE = declareTools([
   {
     name: "crm_get_queue_status",
     category: "read",

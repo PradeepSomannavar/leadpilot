@@ -3,14 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import type { AdAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import { PADRAO_DO_REF } from "../captura-de-clique";
-import { casarClickRef } from "./captura-de-clique";
+import { REF_PATTERN } from "../captura-de-clique";
+import { matchClickRef } from "./captura-de-clique";
 
 
-const DEFAULT_OF_TOKEN = PADRAO_DO_REF;
+const DEFAULT_OF_TOKEN = REF_PATTERN;
 
 
-export async function extrairEEstamparAtribuicaoGoogle(
+export async function extractAndStampGoogleAttribution(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
@@ -24,7 +24,7 @@ export async function extrairEEstamparAtribuicaoGoogle(
   // Inalcançável na prática: o grupo de captura é obrigatório no padrão, e
 
   if (!token) return null;
-  const matched = await casarClickRef(admin, organizationId, token, contactId);
+  const matched = await matchClickRef(admin, organizationId, token, contactId);
   if (!matched) return null;
 
   const { queryRaw, ...identifiers } = matched;

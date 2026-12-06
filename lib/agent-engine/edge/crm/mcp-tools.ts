@@ -3,19 +3,19 @@ import { claimOfJob } from '@/lib/agent-engine/queue/claim';
 
 import type { Tool } from 'ai';
 
-import { carregarServidorMcpExternoDoTurno } from '@/lib/mcp/servidor-externo/carregar';
-import { carregarServidoresDoAgenteNoTurno } from '@/lib/mcp/servidor-externo/do-agente/carregar';
+import { loadTurnExternalMcpServer } from '@/lib/mcp/servidor-externo/carregar';
+import { loadAgentServersForTurn } from '@/lib/mcp/servidor-externo/do-agente/carregar';
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from '@/lib/ai/runtime/tools';
 import { mintEphemeralToken, revokeEphemeralToken } from '@/lib/ai/runtime/mcp_token';
 import {
-  COBERTA_PELA_NATIVA,
-  IDS_DO_HARNESS,
-  motivoDoHarness,
+  COVERED_BY_NATIVE_TOOL,
+  HARNESS_IDS,
+  harnessReason,
 } from '@/lib/mcp/tools/ferramentas-do-harness';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
 import { enabledModules } from '@/lib/instalacao/modulos';
-import { capacidadesDaOrganizacao } from '@/lib/organizacao/capacidades';
+import { organizationCapabilities } from '@/lib/organizacao/capacidades';
 import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 
 import type { Logger } from '../../obs/logger';
@@ -24,7 +24,7 @@ import type { PublishedAgentConfig } from '../../agent/agent-config';
 import type { WriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
 
 
-export const BLOCKED_TOOL_IDS: ReadonlySet<string> = IDS_DO_HARNESS;
+export const BLOCKED_TOOL_IDS: ReadonlySet<string> = HARNESS_IDS;
 
 export interface McpTurnTools {
   tools: Record<string, Tool>;
@@ -77,14 +77,14 @@ export async function buildMcpTurnTools(
 
     log.warn('tools MCP bloqueadas no turno do engine (envio/handoff são do harness)', {
       blocked_tool_ids: blocked,
-      motivos: blocked.map((id) => motivoDoHarness(id)),
+      motivos: blocked.map((id) => harnessReason(id)),
     });
   }
 
 
   const nativeTools = new Set(options?.nativasDoTurno ?? []);
   const covered = allowed.filter((id) => {
-    const c = COBERTA_PELA_NATIVA[id];
+    const c = COVERED_BY_NATIVE_TOOL[id];
     return c !== undefined && nativeTools.has(c.nativa);
   });
   if (covered.length > 0) {
@@ -141,7 +141,7 @@ export async function buildMcpTurnTools(
   const handoffSignal: RuntimeHandoffSignal = { triggered: false };
 
 
-  const externalServer = await carregarServidorMcpExternoDoTurno(
+  const externalServer = await loadTurnExternalMcpServer(
     cfg.supabase,
     ids.organizationId,
     allowed,
@@ -161,7 +161,7 @@ export async function buildMcpTurnTools(
   );
 
 
-  const agentServers = await carregarServidoresDoAgenteNoTurno(
+  const agentServers = await loadAgentServersForTurn(
     cfg.supabase,
     ids.organizationId,
     agentConfig.agentId,
@@ -186,7 +186,7 @@ export async function buildMcpTurnTools(
     // omiti-lo não é neutro: `escopo ?? []` e vazio significa NENHUM.
     pipelineIds: agentConfig.pipelineIds,
     modulosLigados: await enabledModules(cfg.supabase),
-    capacidadesLigadas: await capacidadesDaOrganizacao(cfg.supabase, ids.organizationId),
+    capacidadesLigadas: await organizationCapabilities(cfg.supabase, ids.organizationId),
     ...(ids.contactId ? { contatoDoTurno: ids.contactId } : {}),
     ...(externalServer ? { servidorMcpExterno: externalServer } : {}),
     ...(agentServers.length > 0 ? { servidoresDoAgente: agentServers } : {}),

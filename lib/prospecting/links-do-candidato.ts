@@ -1,42 +1,42 @@
 import type pg from "pg";
 
 import { applyLinks, normalizeLink, type ContactLinks } from "@/lib/leads/links-de-contato";
-import { DOMINIOS_DE_REDE, ehAgregador, hostDeSite } from "./site-classify";
+import { SOCIAL_NETWORK_DOMAINS, isAggregator, siteHost } from "./site-classify";
 import type { Prospect } from "./schema";
 
-export type DadosDeLinkDoCandidato =
+export type CandidateLinkData =
   | Partial<Pick<Prospect, "website" | "socials" | "maps_url">>
   | null
   | undefined;
 
-type TypeOfNetwork = (typeof DOMINIOS_DE_REDE)[number][1];
+type TypeOfNetwork = (typeof SOCIAL_NETWORK_DOMAINS)[number][1];
 
 function networkOfHost(host: string): TypeOfNetwork | null {
-  for (const [domain, network] of DOMINIOS_DE_REDE) {
+  for (const [domain, network] of SOCIAL_NETWORK_DOMAINS) {
     if (host === domain || host.endsWith(`.${domain}`)) return network;
   }
   return null;
 }
 
-export function linksDoCandidato(data: DadosDeLinkDoCandidato): ContactLinks {
+export function candidateLinks(data: CandidateLinkData): ContactLinks {
   const links: ContactLinks = {};
 
   const socialsRaw: unknown = data?.socials;
   const socials: unknown[] = Array.isArray(socialsRaw) ? socialsRaw : [];
   for (const raw of socials) {
     const href = normalizeLink(typeof raw === "string" ? raw : null);
-    const host = hostDeSite(href);
+    const host = siteHost(href);
     const networkLocal = host ? networkOfHost(host) : null;
     if (href && networkLocal && !links[networkLocal]) links[networkLocal] = href;
   }
 
   const site = normalizeLink(data?.website);
-  const hostOfSite = hostDeSite(site);
+  const hostOfSite = siteHost(site);
   if (site && hostOfSite) {
     const networkLocal2 = networkOfHost(hostOfSite);
     if (networkLocal2) {
       if (!links[networkLocal2]) links[networkLocal2] = site;
-    } else if (ehAgregador(site)) {
+    } else if (isAggregator(site)) {
       links.outro = site;
     } else {
       links.site = site;
@@ -49,7 +49,7 @@ export function linksDoCandidato(data: DadosDeLinkDoCandidato): ContactLinks {
   return links;
 }
 
-export async function completarLinksDoContato(
+export async function completeContactLinks(
   db: pg.PoolClient,
   org: string,
   contactId: string,
@@ -69,7 +69,7 @@ export async function completarLinksDoContato(
   return (result.rowCount ?? 0) > 0;
 }
 
-export async function contatoPrecisaDeLinks(
+export async function contactNeedsLinks(
   db: pg.PoolClient,
   org: string,
   contactId: string,

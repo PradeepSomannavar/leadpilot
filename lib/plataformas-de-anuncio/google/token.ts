@@ -1,14 +1,14 @@
 /** As duas chamadas de rede do OAuth do Google Ads: trocar o código e renovar. */
 
-import { ENDERECO_DE_TOKEN, lerRespostaDeToken, type LeituraDeToken } from "./oauth";
-import type { AppDoGoogleAdsConfigurado } from "./config";
+import { TOKEN_URL, readTokenResponse, type TokenRead } from "./oauth";
+import type { ConfiguredGoogleAdsApp } from "./config";
 
 const DEADLINE_MS = 10_000;
 
-async function requestToken(body: URLSearchParams, now: Date): Promise<LeituraDeToken> {
+async function requestToken(body: URLSearchParams, now: Date): Promise<TokenRead> {
   let response: Response;
   try {
-    response = await fetch(ENDERECO_DE_TOKEN, {
+    response = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: body.toString(),
@@ -31,15 +31,15 @@ async function requestToken(body: URLSearchParams, now: Date): Promise<LeituraDe
     };
   }
 
-  return lerRespostaDeToken(raw, { agora: now });
+  return readTokenResponse(raw, { agora: now });
 }
 
 /** Troca o `code` do consentimento pelo primeiro par de tokens. */
-export async function trocarCodigoPorToken(
-  app: AppDoGoogleAdsConfigurado,
+export async function exchangeCodeForToken(
+  app: ConfiguredGoogleAdsApp,
   code: string,
   options: { agora: Date },
-): Promise<LeituraDeToken> {
+): Promise<TokenRead> {
   return requestToken(
     new URLSearchParams({
       code,
@@ -53,11 +53,11 @@ export async function trocarCodigoPorToken(
 }
 
 /** Renova o `access_token` com o `refresh_token`. */
-export async function renovarToken(
-  app: AppDoGoogleAdsConfigurado,
+export async function refreshToken(
+  app: ConfiguredGoogleAdsApp,
   refreshToken: string,
   options: { agora: Date },
-): Promise<LeituraDeToken> {
+): Promise<TokenRead> {
   return requestToken(
     new URLSearchParams({
       refresh_token: refreshToken,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
@@ -42,7 +42,7 @@ describe("sendMessageHandler × stopped organization", () => {
       vi.stubGlobal("fetch", fetchMock);
       const { supabase, mensagens: messages } = criarDubleDoHandler({ conversation: conversation, organizacao: { settings: {}, status } });
       const error = await sendMessageHandler(supabase, ctx, text).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(OrgNaoOperanteError);
+      expect(error).toBeInstanceOf(InactiveOrgError);
       expect(error).toMatchObject({ status: 403, code: "org_suspended", terminal: true });
       expect(messages).toHaveLength(0);
       expect(fetchMock).not.toHaveBeenCalled();

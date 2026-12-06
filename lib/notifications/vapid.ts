@@ -1,11 +1,11 @@
 import { env } from "@/lib/env";
 import { installationValue } from "@/lib/instalacao/config";
 
-export function vapidPronto(): boolean {
+export function isVapidReady(): boolean {
   return env.VAPID_PUBLIC_KEY.trim().length > 0 && env.VAPID_PRIVATE_KEY.trim().length > 0;
 }
 
-export function vapidPublica(): string | null {
+export function publicVapidKey(): string | null {
   const k = env.VAPID_PUBLIC_KEY.trim();
   return k.length > 0 ? k : null;
 }

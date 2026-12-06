@@ -61,7 +61,7 @@ describe("callers of sendMessageHandler × organization stopped", () => {
     for (const [file, decision] of Object.entries(CALLERS)) {
       if (decision === HANDLES) {
         const source = SOURCES.find((f) => f.arquivo === file)?.fonte ?? "";
-        expect(source, `${file} diz que trata e não cita OrgNaoOperanteError`).toContain("OrgNaoOperanteError");
+      expect(source, `${file} diz que trata e não cita OrgNaoOperanteError`).toContain("InactiveOrgError");
       } else {
         expect(decision.length, file).toBeGreaterThanOrEqual(20);
       }

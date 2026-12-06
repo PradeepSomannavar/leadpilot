@@ -26,7 +26,7 @@ function calls(name: string): ts.CallExpression[] {
 
 describe("original attachment name arrives on submission (#4457)", () => {
   it("the handler takes the SEND name passing the original name and the storage_path", () => {
-    const withTwoArguments = calls("nomeDoAnexoParaEnviar").map((inValue) =>
+    const withTwoArguments = calls("outboundAttachmentName").map((inValue) =>
       inValue.arguments.map((a) => a.getText(source)).join(", "),
     );
 

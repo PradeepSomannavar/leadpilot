@@ -5,15 +5,15 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  MINIMO_DE_CASOS,
-  calcularTaxas,
-  type AtividadeDaEtapa,
-  type Janela,
+  MIN_CASES,
+  calculateRates,
+  type StageActivity,
+  type Window,
 } from "@/lib/metrics/taxa-da-etapa";
 import {
-  agregarPorEtapa,
-  type EtapaMedida,
-  type LeadEmMedicao,
+  aggregateByStage,
+  type MeasuredStage,
+  type LeadUnderMeasurement,
 } from "@/lib/metrics/tempo-da-etapa";
 import { createClient } from "@/lib/supabase/server";
 
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const days = Number.isInteger(rawDays) && rawDays >= 1 && rawDays <= MAX_DAYS ? rawDays : DEFAULT_DAYS;
   const now = new Date();
   const windowStart = new Date(now.getTime() - days * 86400000);
-  const window: Janela = { inicio: windowStart.toISOString(), fim: now.toISOString() };
+  const window: Window = { inicio: windowStart.toISOString(), fim: now.toISOString() };
 
   const supabase = await createClient();
 
@@ -118,7 +118,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         fim: window.fim,
         dias: days,
         truncado: false,
-        minimo_de_casos: MINIMO_DE_CASOS,
+        minimo_de_casos: MIN_CASES,
         taxas: [],
         tempo_na_etapa: emptyStageTime(),
       },
@@ -128,7 +128,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Indexed by `idx_lead_activities_org_type_perf` (organization_id, type,
   // performed_at).
-  const historyRows: AtividadeDaEtapa[] = [];
+  const historyRows: StageActivity[] = [];
   let totalInWindow: number | null = null;
   let reachedEnd = false;
   for (let page = 0; page < MAX_PAGES && !reachedEnd; page++) {
@@ -171,7 +171,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const openStageIdSet = new Set(openStageIds);
   // `created_at` is NOT NULL and `stage_changed_at` has had a default and
   // backfill since migration 0071.
-  const measuredDeals: LeadEmMedicao[] = ((deals ?? []) as Array<{
+  const measuredDeals: LeadUnderMeasurement[] = ((deals ?? []) as Array<{
     stage_id: string | null;
     stage_changed_at: string | null;
     created_at: string;
@@ -185,8 +185,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Use one clock: `window.fim` is the time already reported as "now".
   // Two `new Date()` calls would measure the same screen at different times.
-  const measurements: StageTimeRow[] = agregarPorEtapa(measuredDeals, new Date(window.fim))
-    .filter((m): m is EtapaMedida => m.stageId !== null && openStageIdSet.has(m.stageId))
+  const measurements: StageTimeRow[] = aggregateByStage(measuredDeals, new Date(window.fim))
+    .filter((m): m is MeasuredStage => m.stageId !== null && openStageIdSet.has(m.stageId))
     .map((m) => ({
       etapa_id: m.stageId as string,
       quantidade: m.quantidade,
@@ -209,8 +209,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       fim: window.fim,
       dias: days,
       truncado: !reachedEnd,
-      minimo_de_casos: MINIMO_DE_CASOS,
-      taxas: calcularTaxas(historyRows, stages, window),
+      minimo_de_casos: MIN_CASES,
+      taxas: calculateRates(historyRows, stages, window),
       tempo_na_etapa: stageTime,
     },
     { requestId },

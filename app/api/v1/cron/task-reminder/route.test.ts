@@ -199,7 +199,7 @@ describe("the route writes into the TASK'S ORGANIZATION, and with the pair the l
   });
 
   it("the push goes to the ASSIGNEE, not to the organization", () => {
-    expect(source).toContain("enviarPushAoUsuario(task.organization_id, assignee");
+    expect(source).toContain("sendPushToUser(task.organization_id, assignee");
   });
 
   it("tapping the push opens the assignee's tasks", () => {

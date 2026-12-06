@@ -10,11 +10,11 @@ import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
-  listarAcessosDoContato,
-  revogarCredencialPorId,
-  type AcessoDoContato,
+  listContactAccess,
+  revokeCredentialById,
+  type ContactAccess,
 } from "@/lib/mcp/servidor-externo/do-agente/credencial";
-import { lerServidor } from "@/lib/mcp/servidor-externo/do-agente/registro";
+import { readServer } from "@/lib/mcp/servidor-externo/do-agente/registro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,11 +33,11 @@ async function requireAdmin(forWrite: boolean) {
   return { ok: true as const, user, orgId: org.orgId };
 }
 
-export async function listarAcessosMcpDoContato(contactId: string): Promise<Result<AcessoDoContato[]>> {
+export async function listarAcessosMcpDoContato(contactId: string): Promise<Result<ContactAccess[]>> {
   const g = await requireAdmin(false);
   if (!g.ok) return g;
   if (!UUID.test(contactId)) return { ok: false, error: "validation_failed" };
-  return { ok: true, data: await listarAcessosDoContato(createAdminClient(), g.orgId, contactId) };
+  return { ok: true, data: await listContactAccess(createAdminClient(), g.orgId, contactId) };
 }
 
 export async function revogarAcessoMcpDoContato(
@@ -58,9 +58,9 @@ export async function revogarAcessoMcpDoContato(
     .maybeSingle();
   const row = data as { id: string; servidor_id: string } | null;
   if (!row) return { ok: false, error: "inexistente" };
-  const server = await lerServidor(admin, g.orgId, row.servidor_id);
+  const server = await readServer(admin, g.orgId, row.servidor_id);
   if (!server) return { ok: false, error: "inexistente" };
-  const r = await revogarCredencialPorId(admin, server, row.id);
+  const r = await revokeCredentialById(admin, server, row.id);
   if (!r) return { ok: false, error: "inexistente" };
 
   await audit({

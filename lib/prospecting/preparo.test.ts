@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock("@/lib/prospecting/site-enrich", () => ({ enriquecerSitesPendentes: mocks.enriquecer }));
-vi.mock("@/lib/prospecting/previa-gerar", () => ({ gerarPreviaDoCandidato: mocks.gerar }));
+vi.mock("@/lib/prospecting/site-enrich", () => ({ enrichPendingSites: mocks.enriquecer }));
+vi.mock("@/lib/prospecting/previa-gerar", () => ({ generateCandidatePreview: mocks.gerar }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: mocks.warn, error: mocks.error, debug: vi.fn() },
 }));
 vi.mock("@/lib/prospecting/store", () => ({ withProspectingLock: mocks.withLock }));
 
-import { prepararCandidatos, TETO_PREVIAS_POR_RODADA } from "./preparo";
+import { prepareCandidates, PREVIEW_CAP_PER_ROUND } from "./preparo";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
 const AGENT = "55555555-5555-4555-8555-555555555555";
@@ -117,7 +117,7 @@ const gravacoes = (sqls: Array<{ sql: string; params: unknown[] }>) =>
   sqls.filter((s) => s.sql.startsWith("update prospecting_candidates"));
 const generatedIds = () => mocks.gerar.mock.calls.map((c) => (c[2] as { id: string }).id);
 const run = (pool: unknown, deadline = Date.now() + 60_000) =>
-  prepararCandidatos(pool as never, {} as never, ORG, "req-1", deadline);
+  prepareCandidates(pool as never, {} as never, ORG, "req-1", deadline);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -298,7 +298,7 @@ describe("B) Preview eligibility", () => {
 
 describe("C) Limits and deadlines", () => {
   it("With 20 eligible candidates, generates at most TETO_PREVIAS_POR_RODADA (8) per round", async () => {
-    expect(TETO_PREVIAS_POR_RODADA).toBe(8);
+    expect(PREVIEW_CAP_PER_ROUND).toBe(8);
     const vinte = Array.from({ length: 20 }, (_, i) => cand(`c${i}`));
     const { pool, sqls } = mount({ candidatos: { [C1]: vinte } });
     const r = await run(pool);
@@ -544,7 +544,7 @@ describe("F) prospecting.previews_generated audit", () => {
 
 describe("Step 0 — WhatsApp precedes site and preview (whatsapp.ts)", () => {
   const runWith = (pool: unknown, queryWhatsapp: unknown, enabled = true) =>
-    prepararCandidatos(pool as never, {} as never, ORG, "req-1", Date.now() + 60_000, {
+    prepareCandidates(pool as never, {} as never, ORG, "req-1", Date.now() + 60_000, {
       conferirWhatsapp: async () => enabled,
       consultaWhatsapp: queryWhatsapp as never,
       dormir: async () => {},

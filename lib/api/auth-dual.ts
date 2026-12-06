@@ -15,7 +15,7 @@ import {
   extractBearer,
   validateBearerToken,
 } from "@/lib/mcp/auth";
-import { JANELA_SEGUNDOS, TETO_DE_ESCRITA, TETO_POR_ORGANIZACAO } from "@/lib/mcp/rate-limit";
+import { WINDOW_SECONDS, WRITE_CAP, MAX_PER_ORGANIZATION } from "@/lib/mcp/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -126,22 +126,22 @@ export async function tokenWriteLimit(
 
 
 
-  const cap = await checkRateLimit(`${resource}:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
+  const cap = await checkRateLimit(`${resource}:tok:${tokenId}`, WRITE_CAP, WINDOW_SECONDS);
   if (!cap.allowed) {
     return fail("rate_limited", "Too many requests.", 429, {
       requestId,
-      headers: { "Retry-After": String(JANELA_SEGUNDOS) },
+      headers: { "Retry-After": String(WINDOW_SECONDS) },
     });
   }
   const orgCap = await checkRateLimit(
     `${resource}:org:${organizationId}`,
-    TETO_POR_ORGANIZACAO,
-    JANELA_SEGUNDOS,
+    MAX_PER_ORGANIZATION,
+    WINDOW_SECONDS,
   );
   if (!orgCap.allowed) {
     return fail("rate_limited", "Too many requests for organization.", 429, {
       requestId,
-      headers: { "Retry-After": String(JANELA_SEGUNDOS) },
+      headers: { "Retry-After": String(WINDOW_SECONDS) },
     });
   }
   return null;

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { definirPerfisDoTextoRetido } from "@/app/actions/settings/definirPerfisDoTextoRetido";
-import { PERFIS_AUTORIZAVEIS } from "@/lib/messaging/texto-retido";
+import { ELIGIBLE_ROLES } from "@/lib/messaging/texto-retido";
 import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 /**
@@ -46,7 +46,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        {PERFIS_AUTORIZAVEIS.map((papel) => (
+        {ELIGIBLE_ROLES.map((papel) => (
           <label key={papel} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

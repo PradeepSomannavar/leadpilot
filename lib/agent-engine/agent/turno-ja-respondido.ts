@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
+import { DERIVATION_FINISHED, DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
@@ -38,8 +38,8 @@ export async function noteLastSeenInbound(
       target.conversationId,
       target.jobId,
       options.apenasMidiaComTexto === true,
-      [...TIPOS_DERIVAVEIS],
-      [...DERIVACAO_TERMINADA],
+      [...DERIVABLE_TYPES],
+      [...DERIVATION_FINISHED],
     ],
   );
 }

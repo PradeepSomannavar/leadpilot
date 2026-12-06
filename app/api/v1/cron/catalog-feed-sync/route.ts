@@ -21,7 +21,7 @@ import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -82,7 +82,7 @@ export async function sincronizarFontes(
 
   // A suspended organization (suspended, redacted or archived) doesn't spend or go out to
   // the internet:
-  const suspended = sourceList.length > 0 ? new Set(await idsDeOrgsParadas(admin)) : new Set<string>();
+  const suspended = sourceList.length > 0 ? new Set(await inactiveOrgIds(admin)) : new Set<string>();
 
   for (const source of sourceList) {
     if (suspended.has(source.organization_id)) {

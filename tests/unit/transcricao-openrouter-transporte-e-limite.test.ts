@@ -16,7 +16,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 
 import { EgressBlockedError } from "@/lib/agent-engine/edge/egress";
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
 const LIMIT_DOCUMENTED_BYTES = 25_000_000;
@@ -31,7 +31,7 @@ const CONVERSATION = {
 const fetchMock = vi.fn<typeof fetch>();
 
 async function choose(keyOpenai: string | null = null) {
-  return decidirTranscricao({
+  return decideTranscription({
     conversa: CONVERSATION,
     idiomas: ["pt"],
     chaveOpenai: async () => keyOpenai,

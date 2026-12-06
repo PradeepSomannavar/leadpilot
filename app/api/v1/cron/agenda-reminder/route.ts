@@ -33,10 +33,10 @@ import {
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
-  OrgNaoOperanteError,
-  STATUS_OPERANTE,
-  ehOperante,
-  statusDaOrgEmbutida,
+  InactiveOrgError,
+  OPERATING_STATUS,
+  isOperating,
+  embeddedOrgStatus,
 } from "@/lib/organizacao/operante";
 
 // The rules lived here until the owner's reminder was added; callers importing them
@@ -328,7 +328,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .eq("status", "confirmed")
     // Stopped organizations are excluded in the database, BEFORE `limit`: filtering only in memory
     // would let them occupy the scan window while still stopped.
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .eq("calendar_event_types.reminder_enabled", true)
     .not("contact_id", "is", null)
     // ⚠️ DO NOT filter by `reminder_sent_at is null` here; its absence is the
@@ -417,7 +417,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // Before looking up the contact or conversation: a stopped org must not open a conversation or stamp
         // the appointment (the later check handles the race after stamping, at the gate …
-    if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
+    if (!isOperating(embeddedOrgStatus(linha.organizations))) {
       pular("org_nao_operante");
       continue;
     }
@@ -570,7 +570,7 @@ async function handle(req: NextRequest): Promise<Response> {
     } catch (err) {
             // The org stopped between the run's read and send: this isn't an error, it's
             // suspension (the outbound gate throws `OrgNaoOperanteError`).
-      if (err instanceof OrgNaoOperanteError) {
+      if (err instanceof InactiveOrgError) {
         pular("org_nao_operante");
         continue;
       }

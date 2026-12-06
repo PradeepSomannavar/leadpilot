@@ -1,9 +1,9 @@
 
-import type { CampanhaCrua, LinhaDeInsightCrua, MetricaIndicada, AcaoDaPlataforma } from "./insights";
-import type { LinhaDeCampanha, ResultadoDaCampanha } from "../types";
+import type { RawCampaign, RawInsightRow, IndicatedMetric, PlatformAction } from "./insights";
+import type { CampaignRow, CampaignResult } from "../types";
 
 
-export const ROTULO_POR_INDICADOR: Record<string, string> = {
+export const LABEL_BY_INDICATOR: Record<string, string> = {
   "onsite_conversion.messaging_conversation_started_7d": "Conversations started",
   "onsite_conversion.messaging_first_reply": "First replies",
   "offsite_conversion.fb_pixel_lead": "Registrations",
@@ -26,45 +26,45 @@ export const ROTULO_POR_INDICADOR: Record<string, string> = {
 };
 
 
-export function limparIndicador(indicator: string | null): string | null {
+export function cleanIndicator(indicator: string | null): string | null {
   if (!indicator) return null;
   return indicator.startsWith("actions:") ? indicator.slice("actions:".length) : indicator;
 }
 
 
-export function rotuloDoIndicador(indicator: string | null): string | null {
-  const clean = limparIndicador(indicator);
+export function indicatorLabel(indicator: string | null): string | null {
+  const clean = cleanIndicator(indicator);
   if (!clean) return null;
-  return ROTULO_POR_INDICADOR[clean] ?? clean.replace(/[._]/g, " ");
+  return LABEL_BY_INDICATOR[clean] ?? clean.replace(/[._]/g, " ");
 }
 
 
-export function numeroOuNulo(value: string | number | undefined | null): number | null {
+export function numberOrNull(value: string | number | undefined | null): number | null {
   if (value === undefined || value === null || value === "") return null;
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
 
-export function valorIndicado(metric: MetricaIndicada[] | undefined): {
+export function indicatedValue(metric: IndicatedMetric[] | undefined): {
   valor: number | null;
   indicador: string | null;
 } {
   const first = metric?.[0];
   if (!first) return { valor: null, indicador: null };
   return {
-    valor: numeroOuNulo(first.values?.[0]?.value),
+    valor: numberOrNull(first.values?.[0]?.value),
     indicador: first.indicator ?? null,
   };
 }
 
 
-export function somaDeAcoes(actions: AcaoDaPlataforma[] | undefined): number | null {
+export function sumActions(actions: PlatformAction[] | undefined): number | null {
   if (!actions || actions.length === 0) return null;
   let total = 0;
   let occurred = false;
   for (const action of actions) {
-    const n = numeroOuNulo(action.value);
+    const n = numberOrNull(action.value);
     if (n !== null) {
       total += n;
       occurred = true;
@@ -74,7 +74,7 @@ export function somaDeAcoes(actions: AcaoDaPlataforma[] | undefined): number | n
 }
 
 
-export function calcularHookRate(
+export function calculateHookRate(
   plays: number | null,
   impressions: number | null,
 ): number | null {
@@ -89,20 +89,20 @@ const TYPES_OF_VISUALIZATION_OF_PAGE = [
 ] as const;
 
 
-export function valorDaAcao(
-  actions: AcaoDaPlataforma[] | undefined,
+export function actionValue(
+  actions: PlatformAction[] | undefined,
   types: readonly string[] = TYPES_OF_VISUALIZATION_OF_PAGE,
 ): number | null {
   if (!actions || actions.length === 0) return null;
   for (const type of types) {
-    const n = numeroOuNulo(actions.find((action) => action.action_type === type)?.value);
+    const n = numberOrNull(actions.find((action) => action.action_type === type)?.value);
     if (n !== null) return n;
   }
   return null;
 }
 
 
-export function calcularConnectRate(
+export function calculateConnectRate(
   visualizationsOfPage: number | null,
   clicksInLink: number | null,
 ): number | null {
@@ -113,7 +113,7 @@ export function calcularConnectRate(
 }
 
 
-export function custoPorResultado(
+export function costPerResult(
   ofPlatform: number | null,
   spend: number | null,
   result: number | null,
@@ -123,14 +123,14 @@ export function custoPorResultado(
   return spend / result;
 }
 
-function extractResult(row: LinhaDeInsightCrua): ResultadoDaCampanha {
-  const result = valorIndicado(row.results);
-  const cost = valorIndicado(row.cost_per_result);
-  const spend = numeroOuNulo(row.spend);
+function extractResult(row: RawInsightRow): CampaignResult {
+  const result = indicatedValue(row.results);
+  const cost = indicatedValue(row.cost_per_result);
+  const spend = numberOrNull(row.spend);
 
   return {
     valor: result.valor,
-    custoPorResultado: custoPorResultado(cost.valor, spend, result.valor),
+    custoPorResultado: costPerResult(cost.valor, spend, result.valor),
 
 
     indicador: result.indicador ?? cost.indicador,
@@ -138,10 +138,10 @@ function extractResult(row: LinhaDeInsightCrua): ResultadoDaCampanha {
 }
 
 
-export type CriterioDeOrdenacao = "mais_recentes" | "mais_antigas" | "status";
+export type SortCriterion = "mais_recentes" | "mais_antigas" | "status";
 
 
-export const ORDEM_PADRAO: CriterioDeOrdenacao = "mais_recentes";
+export const DEFAULT_ORDER: SortCriterion = "mais_recentes";
 
 
 function instant(value: string | null | undefined): number | null {
@@ -164,8 +164,8 @@ function compareInstants(
 
 
 function compareByDate(
-  a: LinhaDeCampanha,
-  b: LinhaDeCampanha,
+  a: CampaignRow,
+  b: CampaignRow,
   moreRecentFirst: boolean,
 ): number {
   const byCreation = compareInstants(
@@ -178,22 +178,22 @@ function compareByDate(
 }
 
 
-function rangeOfStatus(row: LinhaDeCampanha): number {
+function rangeOfStatus(row: CampaignRow): number {
   const state = row.veiculacao ?? row.status;
   if (state === null) return 2;
   return state === "ACTIVE" ? 0 : 1;
 }
 
 
-export function ordenarCampanhas(
-  rows: readonly LinhaDeCampanha[],
-  criterion: CriterioDeOrdenacao = ORDEM_PADRAO,
-): LinhaDeCampanha[] {
+export function sortCampaigns(
+  rows: readonly CampaignRow[],
+  criterion: SortCriterion = DEFAULT_ORDER,
+): CampaignRow[] {
   const sorted = [...rows];
 
   // exemplo) cai na PADRÃO — nunca em "ordem de entrada", que é o defeito que …
-  const effective: CriterioDeOrdenacao =
-    criterion === "mais_antigas" || criterion === "status" ? criterion : ORDEM_PADRAO;
+  const effective: SortCriterion =
+    criterion === "mais_antigas" || criterion === "status" ? criterion : DEFAULT_ORDER;
   if (effective === "status") {
     sorted.sort(
       (a, b) => rangeOfStatus(a) - rangeOfStatus(b) || compareByDate(a, b, true),
@@ -205,17 +205,17 @@ export function ordenarCampanhas(
 }
 
 
-export function montarTabelaDeCampanhas(
-  campaigns: CampanhaCrua[],
-  insights: LinhaDeInsightCrua[],
-): LinhaDeCampanha[] {
-  const byId = new Map<string, CampanhaCrua>();
+export function buildCampaignTable(
+  campaigns: RawCampaign[],
+  insights: RawInsightRow[],
+): CampaignRow[] {
+  const byId = new Map<string, RawCampaign>();
   for (const campaign of campaigns) {
     if (campaign.id) byId.set(campaign.id, campaign);
   }
 
   const seen = new Set<string>();
-  const rows: LinhaDeCampanha[] = [];
+  const rows: CampaignRow[] = [];
 
   for (const insight of insights) {
     const id = insight.campaign_id;
@@ -223,13 +223,13 @@ export function montarTabelaDeCampanhas(
     seen.add(id);
     const campaign = byId.get(id);
 
-    const impressions = numeroOuNulo(insight.impressions);
-    const plays = somaDeAcoes(insight.video_play_actions);
+    const impressions = numberOrNull(insight.impressions);
+    const plays = sumActions(insight.video_play_actions);
 
 
-    const connectRate = calcularConnectRate(
-      valorDaAcao(insight.actions),
-      numeroOuNulo(insight.inline_link_clicks),
+    const connectRate = calculateConnectRate(
+      actionValue(insight.actions),
+      numberOrNull(insight.inline_link_clicks),
     );
 
     rows.push({
@@ -244,16 +244,16 @@ export function montarTabelaDeCampanhas(
       criadaEm: campaign?.created_time ?? null,
       iniciadaEm: campaign?.start_time ?? null,
       resultado: extractResult(insight),
-      gasto: numeroOuNulo(insight.spend),
+      gasto: numberOrNull(insight.spend),
       impressoes: impressions,
-      alcance: numeroOuNulo(insight.reach),
-      cpm: numeroOuNulo(insight.cpm),
-      ctr: numeroOuNulo(insight.ctr),
+      alcance: numberOrNull(insight.reach),
+      cpm: numberOrNull(insight.cpm),
+      ctr: numberOrNull(insight.ctr),
       connectRate,
-      frequencia: numeroOuNulo(insight.frequency),
-      cpc: numeroOuNulo(insight.cpc),
-      hookRate: calcularHookRate(plays, impressions),
-      thruPlays: somaDeAcoes(insight.video_thruplay_watched_actions),
+      frequencia: numberOrNull(insight.frequency),
+      cpc: numberOrNull(insight.cpc),
+      hookRate: calculateHookRate(plays, impressions),
+      thruPlays: sumActions(insight.video_thruplay_watched_actions),
     });
   }
 
@@ -281,5 +281,5 @@ export function montarTabelaDeCampanhas(
     });
   }
 
-  return ordenarCampanhas(rows);
+  return sortCampaigns(rows);
 }

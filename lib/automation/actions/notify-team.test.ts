@@ -27,7 +27,7 @@ import { getAction } from "@/lib/automation/actions";
 
 import "@/lib/automation/actions/notify-team";
 import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
-import { formatarMoeda } from "@/lib/propostas/moeda";
+import { formatCurrency } from "@/lib/propostas/moeda";
 import { actionSchema } from "@/lib/schemas/webhooks";
 import type { ActionCtx } from "@/lib/automation/types";
 
@@ -211,7 +211,7 @@ describe("notify_team — WhatsApp through the number registered by the ADMIN", 
     expect(body.split("\n")).toContain("Pontuação: 72%");
     expect(body).not.toContain("dois compromissos marcados");
     expect(body).toContain("Cliente: Maria");
-    expect(body).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
+    expect(body).toContain(`Valor: ${formatCurrency(120_000, "BRL")}`);
   });
 
   it("does NOT open a new lead conversation: the message handler stays untouched", async () => {

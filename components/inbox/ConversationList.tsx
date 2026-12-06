@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Check } from "@/lib/ui/icons";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useConversasComMencao } from "@/hooks/inbox/useConversasComMencao";
-import { desmarcarConversaMencionada } from "@/lib/notifications/mencao-na-lista";
+import { unmarkMentionedConversation } from "@/lib/notifications/mencao-na-lista";
 
 import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
 import { useMarcarComoExemplo } from "@/hooks/inbox/useMarcarComoExemplo";
@@ -58,7 +58,7 @@ export function ConversationList({
   const mentioned = useConversasComMencao();
   const openConversation = useCallback(
     (id: string) => {
-      desmarcarConversaMencionada(id);
+      unmarkMentionedConversation(id);
       onSelect(id);
     },
     [onSelect],

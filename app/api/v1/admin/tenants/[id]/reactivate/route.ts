@@ -9,7 +9,7 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { type TipoDeSuspensao } from "@/lib/organizacao/operante";
+import { type SuspensionType } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -23,8 +23,8 @@ const bodySchema = z.object({
 });
 const resultSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
 const RETRY_MESSAGE = "Another operation is in progress for this company. Try again in a moment.";
-const REQUIRED_KIND: TipoDeSuspensao = "administrativa";
-const BILLING_KIND: TipoDeSuspensao = "cobranca";
+const REQUIRED_KIND: SuspensionType = "administrativa";
+const BILLING_KIND: SuspensionType = "cobranca";
 
 export async function POST(
   req: NextRequest,

@@ -1,20 +1,20 @@
 
 import {
-  type EscolhaRemota,
-  type MarcaRemota,
-  escolhasRemotas,
-  lerToolIdRemoto,
-  toolIdRemoto,
+  type RemoteChoice,
+  type RemoteMark,
+  remoteChoices,
+  readRemoteToolId,
+  remoteToolId,
 } from "./ids";
 
 
-export function marcaDaRemota(
+export function remoteToolMark(
   toolIds: readonly string[],
   name: string,
   serverId?: string,
-): MarcaRemota | null {
+): RemoteMark | null {
   for (const id of toolIds) {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     if (choice && choice.nome === name && choice.servidorId === serverId) {
       return choice.leitura ? "leitura" : "escrita";
     }
@@ -23,17 +23,17 @@ export function marcaDaRemota(
 }
 
 
-export function marcarRemota(
+export function selectRemoteTool(
   toolIds: readonly string[],
   name: string,
-  brand: MarcaRemota,
+  brand: RemoteMark,
   serverId?: string,
 ): string[] {
-  return [...desmarcarRemota(toolIds, name, serverId), toolIdRemoto(name, brand, serverId)];
+  return [...deselectRemoteTool(toolIds, name, serverId), remoteToolId(name, brand, serverId)];
 }
 
 
-export function desmarcarRemota(
+export function deselectRemoteTool(
   toolIds: readonly string[],
   name: string,
   serverId?: string,
@@ -41,33 +41,33 @@ export function desmarcarRemota(
   // `servidorId` ausente = o servidor da organização: as escolhas de servidores
 
   return toolIds.filter((id) => {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     return choice === null || choice.nome !== name || choice.servidorId !== serverId;
   });
 }
 
 
-export function desmarcarServidor(toolIds: readonly string[], serverId: string): string[] {
-  return toolIds.filter((id) => lerToolIdRemoto(id)?.servidorId !== serverId);
+export function deselectServer(toolIds: readonly string[], serverId: string): string[] {
+  return toolIds.filter((id) => readRemoteToolId(id)?.servidorId !== serverId);
 }
 
 
-export function remotasOrfas(
+export function orphanedRemoteTools(
   toolIds: readonly string[],
   advertised: readonly string[],
-): EscolhaRemota[] {
+): RemoteChoice[] {
   const names = new Set(advertised);
-  return escolhasRemotas(toolIds).filter((choice) => !names.has(choice.nome));
+  return remoteChoices(toolIds).filter((choice) => !names.has(choice.nome));
 }
 
 
-export function removerRemotasOrfas(
+export function removeOrphanedRemoteTools(
   toolIds: readonly string[],
   advertised: readonly string[],
 ): string[] {
   const names = new Set(advertised);
   return toolIds.filter((id) => {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     // Só o servidor da organização: a órfã de um servidor do agente é medida
 
     return choice === null || choice.servidorId !== undefined || names.has(choice.nome);

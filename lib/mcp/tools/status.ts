@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { publishWhatsAppStatus } from "@/lib/channels/publicacao-de-status";
 import {
-  depsDoRitmo,
-  registrarEnvioPorToken,
-  segurarEnvioPorToken,
-  type EnvioSegurado,
+  paceDeps,
+  recordSendByToken,
+  holdSendByToken,
+  type HeldSend,
 } from "@/lib/messaging/ritmo-do-envio-por-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpToolDefinition } from "../types";
@@ -50,8 +50,8 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
   handler: async (input, ctx) => {
     // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas do
     // token não sabe de warm-up nem de teto diário do número.
-    const pacing = await depsDoRitmo(createAdminClient());
-    let reserved: EnvioSegurado = null;
+    const pacing = await paceDeps(createAdminClient());
+    let reserved: HeldSend = null;
 
     const publication = await publishWhatsAppStatus({
       db: ctx.supabase,
@@ -64,13 +64,13 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
       idempotencyKey: input.idempotency_key,
       freio: {
         segurar: async () => {
-          reserved = await segurarEnvioPorToken(pacing, {
+          reserved = await holdSendByToken(pacing, {
             organizationId: ctx.organizationId,
             channelSessionId: input.channel_session_id,
             requestId: ctx.requestId,
           });
         },
-        registrar: () => registrarEnvioPorToken(pacing, ctx.organizationId, reserved, "sent"),
+        registrar: () => recordSendByToken(pacing, ctx.organizationId, reserved, "sent"),
       },
     });
 

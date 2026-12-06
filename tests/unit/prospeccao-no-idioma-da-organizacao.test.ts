@@ -5,7 +5,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async () => "cifrado"),
 }));
 
-import { idiomaDaOrganizacao } from "@/lib/prospecting/idioma";
+import { organizationLanguage } from "@/lib/prospecting/idioma";
 import { startSearch } from "@/lib/prospecting/provider";
 import { searchSchema } from "@/lib/prospecting/schema";
 import { createSearch } from "@/lib/prospecting/store";
@@ -40,7 +40,7 @@ describe("idiomaDaOrganizacao", () => {
     [undefined, "en"],
     ["fr-FR", "en"],
   ])("locale %s → %s", async (locale, expected) => {
-    expect(await idiomaDaOrganizacao(db(locale as string | null | undefined) as never, ORG)).toBe(expected);
+    expect(await organizationLanguage(db(locale as string | null | undefined) as never, ORG)).toBe(expected);
   });
 });
 

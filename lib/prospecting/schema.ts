@@ -1,66 +1,66 @@
 import { z } from "zod";
 
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
-import type { PreviaSalva } from "@/lib/prospecting/previa";
+import type { SavedPreview } from "@/lib/prospecting/previa";
 import {
-  problemaNaMidiaDaAbordagem,
+  outreachMediaProblem,
 } from "@/lib/prospecting/midia-da-abordagem";
 import {
-  problemaNoTextoDaSaida,
-  TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
+  optOutTextProblem,
+  MAX_OPT_OUT_TEXT_LENGTH,
 } from "@/lib/prospecting/rodape-de-saida";
 import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 
 const LIMIT_DAILY = z.number().int().min(1).max(50);
 const INTERVAL_MINUTES = z.number().int().min(5).max(1440);
 
-export const TAMANHO_MINIMO_DO_BRIEFING = 10;
-export const TAMANHO_MAXIMO_DO_BRIEFING = 2000;
+export const MIN_BRIEFING_LENGTH = 10;
+export const MAX_BRIEFING_LENGTH = 2000;
 
-export const OFERTAS_DA_CAMPANHA = ["site", "automacao_crm", "automacao_n8n"] as const;
-export const ofertasDaCampanhaSchema = z
-  .array(z.enum(OFERTAS_DA_CAMPANHA))
+export const CAMPAIGN_OFFERS = ["site", "automacao_crm", "automacao_n8n"] as const;
+export const campaignOffersSchema = z
+  .array(z.enum(CAMPAIGN_OFFERS))
   .min(1)
   .max(3)
   .default(["site"]);
 
-export const briefingDaCampanhaSchema = z
+export const campaignBriefingSchema = z
   .object({
     instruction: z
       .string()
       .trim()
-      .min(TAMANHO_MINIMO_DO_BRIEFING)
-      .max(TAMANHO_MAXIMO_DO_BRIEFING),
+      .min(MIN_BRIEFING_LENGTH)
+      .max(MAX_BRIEFING_LENGTH),
     qualification: z
       .string()
       .trim()
-      .min(TAMANHO_MINIMO_DO_BRIEFING)
-      .max(TAMANHO_MAXIMO_DO_BRIEFING),
-    ofertas: z.array(z.enum(OFERTAS_DA_CAMPANHA)).min(1).max(3),
+      .min(MIN_BRIEFING_LENGTH)
+      .max(MAX_BRIEFING_LENGTH),
+    ofertas: z.array(z.enum(CAMPAIGN_OFFERS)).min(1).max(3),
   })
   .strict();
-export type OfertaDaCampanha = (typeof OFERTAS_DA_CAMPANHA)[number];
+export type CampaignOffer = (typeof CAMPAIGN_OFFERS)[number];
 
-export const ROTULOS_DAS_OFERTAS = {
+export const OFFER_LABELS = {
   site: "Professional website",
   automacao_crm: "Support automation (CRM)",
   automacao_n8n: "Automations and integrations (N8N)",
-} as const satisfies Record<OfertaDaCampanha, string>;
+} as const satisfies Record<CampaignOffer, string>;
 
-export const CONTACT_TAGS_MAXIMO = 5;
+export const MAX_CONTACT_TAGS = 5;
 const contactTagsSchema = z
   .array(z.string().max(MAX_TAG_SIZE))
-  .max(CONTACT_TAGS_MAXIMO)
+  .max(MAX_CONTACT_TAGS)
   .transform((tags) => normalizeTags(tags));
 
-export function problemaNasEtiquetas(text: string): "demais" | "longa" | null {
+export function tagProblem(text: string): "demais" | "longa" | null {
   const parts = text.split(",").map((part) => part.trim());
   if (parts.some((partLocal) => partLocal.length > MAX_TAG_SIZE)) return "longa";
-  return normalizeTags(parts).length > CONTACT_TAGS_MAXIMO ? "demais" : null;
+  return normalizeTags(parts).length > MAX_CONTACT_TAGS ? "demais" : null;
 }
 
-export function etiquetasDoNicho(nicheLocal: string): string[] {
-  return problemaNasEtiquetas(nicheLocal) === null ? normalizeTags(nicheLocal.split(",")) : [];
+export function nicheTags(nicheLocal: string): string[] {
+  return tagProblem(nicheLocal) === null ? normalizeTags(nicheLocal.split(",")) : [];
 }
 
 export const campaignConfigSchema = z
@@ -73,14 +73,14 @@ export const campaignConfigSchema = z
     instruction: z
       .string()
       .trim()
-      .min(TAMANHO_MINIMO_DO_BRIEFING)
-      .max(TAMANHO_MAXIMO_DO_BRIEFING),
+      .min(MIN_BRIEFING_LENGTH)
+      .max(MAX_BRIEFING_LENGTH),
     qualification: z
       .string()
       .trim()
-      .min(TAMANHO_MINIMO_DO_BRIEFING)
-      .max(TAMANHO_MAXIMO_DO_BRIEFING),
-    ofertas: ofertasDaCampanhaSchema,
+      .min(MIN_BRIEFING_LENGTH)
+      .max(MAX_BRIEFING_LENGTH),
+    ofertas: campaignOffersSchema,
     daily_limit: LIMIT_DAILY.default(10),
     interval_minutes: INTERVAL_MINUTES.default(15),
     legal_basis_ref: z.string().trim().min(3).max(500),
@@ -90,10 +90,10 @@ export const campaignConfigSchema = z
       .string()
       .trim()
       .max(
-        TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
-        `The stop option's text has up to ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} characters.`,
+        MAX_OPT_OUT_TEXT_LENGTH,
+        `The stop option's text has up to ${MAX_OPT_OUT_TEXT_LENGTH} characters.`,
       )
-      .refine((textLocal) => problemaNoTextoDaSaida(textLocal) === null, {
+      .refine((textLocal) => optOutTextProblem(textLocal) === null, {
         message:
           "The stop option's text must contain the word the person replies with to opt out (PARAR, BAJA or STOP) and can't have a link.",
       })
@@ -108,7 +108,7 @@ export const campaignConfigSchema = z
       })
       .strict()
       .superRefine((media, ctx) => {
-        const reason = problemaNaMidiaDaAbordagem(media);
+        const reason = outreachMediaProblem(media);
         if (reason) ctx.addIssue({ code: z.ZodIssueCode.custom, message: reason });
       })
       .optional(),
@@ -175,9 +175,9 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal("edit_briefing"),
       id: z.string().uuid(),
-      instruction: briefingDaCampanhaSchema.shape.instruction,
-      qualification: briefingDaCampanhaSchema.shape.qualification,
-      ofertas: briefingDaCampanhaSchema.shape.ofertas,
+      instruction: campaignBriefingSchema.shape.instruction,
+      qualification: campaignBriefingSchema.shape.qualification,
+      ofertas: campaignBriefingSchema.shape.ofertas,
     })
     .strict(),
   z
@@ -205,7 +205,7 @@ export type CampaignConfig = z.infer<typeof campaignConfigSchema>;
 export type CampaignPace = Pick<CampaignConfig, "daily_limit" | "interval_minutes">;
 export type CampaignBriefing = Pick<CampaignConfig, "instruction" | "qualification" | "ofertas">;
 export type SearchInput = z.infer<typeof searchSchema>;
-export interface BuscaDaPlanilha {
+export interface SpreadsheetSearch {
   origem: "importacao";
   name: string;
   niche: string;
@@ -219,7 +219,7 @@ const BOX_OF_FORM = z
   .enum(["true", "false"])
   .default("true")
   .transform((v) => v === "true");
-export const importarPlanilhaCamposSchema = z
+export const spreadsheetImportFieldsSchema = z
   .object({
     request_id: z.string().uuid(),
     name: z.string().trim().min(2).max(120),
@@ -234,12 +234,12 @@ export const importarPlanilhaCamposSchema = z
   })
   .strict()
   .transform((c) => ({ ...c, gerar_previa: c.avaliar_site && c.gerar_previa }));
-export type ImportarPlanilhaCampos = z.output<typeof importarPlanilhaCamposSchema>;
-export const RAZAO_NAO_SELECIONADA = "Not selected by the operator.";
-export function razaoDeAbordarSelecionado(selected: boolean): string | null {
-  return selected ? null : RAZAO_NAO_SELECIONADA;
+export type SpreadsheetImportFields = z.output<typeof spreadsheetImportFieldsSchema>;
+export const UNSELECTED_REASON = "Not selected by the operator.";
+export function selectedOutreachReason(selected: boolean): string | null {
+  return selected ? null : UNSELECTED_REASON;
 }
-export interface VereditoWhatsapp {
+export interface WhatsappVerdict {
   existe: boolean;
   verificado_em: string;
 }
@@ -256,8 +256,8 @@ export interface Prospect {
   emails: string[];
   socials: string[];
   site?: SiteEnrichment | null;
-  previa?: PreviaSalva | null;
-  whatsapp?: VereditoWhatsapp | null;
+  previa?: SavedPreview | null;
+  whatsapp?: WhatsappVerdict | null;
   briefing?: Partial<CampaignBriefing> | null;
 }
 
@@ -335,7 +335,7 @@ export const siteEnrichmentSchema = z.object({
   provisorio: z.boolean().default(false),
   tentativas: z.number().int().min(0).max(99).default(0),
 });
-export type SiteEnrichmentValidado = z.infer<typeof siteEnrichmentSchema>;
+export type ValidatedSiteEnrichment = z.infer<typeof siteEnrichmentSchema>;
 export const prospectEnrichmentSchema = z.object({
   name: z.string().max(200),
   category: z.string().max(500).nullable(),

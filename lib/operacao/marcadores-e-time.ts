@@ -1,9 +1,9 @@
 
 import { ApiError } from "@/lib/api/types";
 import { canonicalConversationTagsSchema } from "@/lib/schemas/settings";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 
-export interface MarcadorEmUso {
+export interface MarkerInUse {
   marcador: string;
 
   conversas: number;
@@ -12,10 +12,10 @@ export interface MarcadorEmUso {
 }
 
 
-export async function listarMarcadores(
-  deps: DepsDaOperacao,
+export async function listMarkers(
+  deps: OperationsDeps,
   opts: { limite?: number } = {},
-): Promise<MarcadorEmUso[]> {
+): Promise<MarkerInUse[]> {
   const limit = opts.limite ?? 60;
 
   const { data: org, error: orgErr } = await deps.supabase
@@ -61,7 +61,7 @@ export async function listarMarcadores(
     .slice(0, limit);
 }
 
-export interface PessoaDoTime {
+export interface TeamMember {
   user_id: string;
   papel: string;
 
@@ -70,7 +70,7 @@ export interface PessoaDoTime {
 }
 
 
-export async function listarTime(deps: DepsDaOperacao): Promise<PessoaDoTime[]> {
+export async function listTeam(deps: OperationsDeps): Promise<TeamMember[]> {
   const { data, error } = await deps.supabase
     .from("user_organizations")
     .select("user_id, role, accepted_at, created_at")

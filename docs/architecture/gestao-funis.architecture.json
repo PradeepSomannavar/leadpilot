@@ -28,7 +28,7 @@
 
     { "id": "regras", "lane": "regra", "col": 2, "type": "service", "label": "pipeline-editing.ts", "sublabel": "as recusas, em português, citando o nome" },
     { "id": "slug", "lane": "regra", "col": 1, "type": "service", "label": "stage-editing (reuso)", "sublabel": "nameKey dobra acento · slugFromName" },
-    { "id": "padrao", "lane": "regra", "col": 3, "type": "service", "label": "updatesDePadrao", "sublabel": "libera o anterior ANTES de marcar o novo" },
+    { "id": "padrao", "lane": "regra", "col": 3, "type": "service", "label": "defaultUpdates", "sublabel": "libera o anterior ANTES de marcar o novo" },
 
     { "id": "pipelines", "lane": "dados", "col": 2, "type": "database", "label": "crm_pipelines", "sublabel": "position numeric · is_archived · is_default" },
     { "id": "stages", "lane": "dados", "col": 3, "type": "database", "label": "crm_stages", "sublabel": "Novo · Em andamento · Ganho(won) · Perdido(lost)" },
@@ -55,9 +55,9 @@
     { "id": "e13", "from": "funis", "to": "leads", "label": "count por pipeline_id" },
     { "id": "e14", "from": "funis", "to": "sources", "label": "quais formulários apontam para cá" },
     { "id": "e15", "from": "funis", "to": "rules", "label": "lê TODAS e filtra em JS (jsonb sem schema)" },
-    { "id": "e16", "from": "post", "to": "regras", "label": "validarNomeDeFunil · slugDeFunil · ETAPAS_INICIAIS" },
-    { "id": "e17", "from": "patch", "to": "regras", "label": "validarNomeDeFunil · posicaoEntre" },
-    { "id": "e18", "from": "delete", "to": "regras", "label": "validarArquivamento · podeExcluirDeVez" },
+    { "id": "e16", "from": "post", "to": "regras", "label": "validatePipelineName · pipelineSlug · INITIAL_STAGES" },
+    { "id": "e17", "from": "patch", "to": "regras", "label": "validatePipelineName · posicaoEntre" },
+    { "id": "e18", "from": "delete", "to": "regras", "label": "validateArchiving · canDeletePermanently" },
     { "id": "e19", "from": "regras", "to": "slug", "label": "reusa a chave de nome e a conta de slug — sem segunda cópia" },
     { "id": "e20", "from": "patch", "to": "padrao", "label": "dois UPDATEs, em sequência" },
     { "id": "e21", "from": "padrao", "to": "pipelines", "label": "uniq_..._org_default é IMEDIATO" },

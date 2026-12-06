@@ -1,38 +1,38 @@
 
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { TOOLS_AGENDAMENTO } from "./agendamento";
-import { TOOLS_ATENDIMENTO } from "./atendimento";
-import { TOOLS_COMERCIO } from "./comercio";
-import { TOOLS_DADOS_EXTERNOS } from "./dados-externos";
-import { TOOLS_EVOLUCAO } from "./evolucao";
-import { TOOLS_ESCALACAO } from "./escalacao";
-import { TOOLS_FUNIL } from "./funil";
-import { TOOLS_GOVERNANCA } from "./governanca";
-import { TOOLS_HONORARIOS } from "./honorarios";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import { TOOLS_SCHEDULING } from "./agendamento";
+import { TOOLS_CUSTOMER_SERVICE } from "./atendimento";
+import { TOOLS_COMMERCE } from "./comercio";
+import { TOOLS_EXTERNAL_DATA } from "./dados-externos";
+import { TOOLS_EVOLUTION } from "./evolucao";
+import { TOOLS_ESCALATION } from "./escalacao";
+import { TOOLS_PIPELINE } from "./funil";
+import { TOOLS_GOVERNANCE } from "./governanca";
+import { TOOLS_PROFESSIONAL_FEES } from "./honorarios";
 import { TOOLS_MARKETING } from "./marketing";
-import { TOOLS_OPERACAO } from "./operacao";
-import { TOOLS_RECEITAS_EXTERNAS } from "./receitas-externas";
-import { TOOLS_RETENCAO } from "./retencao";
+import { TOOLS_OPERATIONS } from "./operacao";
+import { TOOLS_EXTERNAL_REVENUE } from "./receitas-externas";
+import { TOOLS_RETENTION } from "./retencao";
 import type { McpToolCatalogEntry } from "./tipos";
 
 export type { McpToolCatalogEntry } from "./tipos";
-export { declararTools } from "./tipos";
+export { declareTools } from "./tipos";
 
 export const TOOL_CATALOG: ReadonlyArray<McpToolCatalogEntry> = [
-  ...TOOLS_AGENDAMENTO,
-  ...TOOLS_ATENDIMENTO,
-  ...TOOLS_ESCALACAO,
-  ...TOOLS_FUNIL,
-  ...TOOLS_GOVERNANCA,
-  ...TOOLS_EVOLUCAO,
-  ...TOOLS_COMERCIO,
-  ...TOOLS_DADOS_EXTERNOS,
-  ...TOOLS_RECEITAS_EXTERNAS,
-  ...TOOLS_HONORARIOS,
+  ...TOOLS_SCHEDULING,
+  ...TOOLS_CUSTOMER_SERVICE,
+  ...TOOLS_ESCALATION,
+  ...TOOLS_PIPELINE,
+  ...TOOLS_GOVERNANCE,
+  ...TOOLS_EVOLUTION,
+  ...TOOLS_COMMERCE,
+  ...TOOLS_EXTERNAL_DATA,
+  ...TOOLS_EXTERNAL_REVENUE,
+  ...TOOLS_PROFESSIONAL_FEES,
   ...TOOLS_MARKETING,
-  ...TOOLS_OPERACAO,
-  ...TOOLS_RETENCAO,
+  ...TOOLS_OPERATIONS,
+  ...TOOLS_RETENTION,
 ];
 
 
@@ -55,7 +55,7 @@ export function catalogEntry(name: string): McpToolCatalogEntry | undefined {
 }
 
 
-export function deModuloDesligado(name: string, enabled: readonly OptionalModule[]): boolean {
+export function fromDisabledModule(name: string, enabled: readonly OptionalModule[]): boolean {
   const mod = catalogEntry(name)?.modulo;
   return mod !== undefined && !enabled.includes(mod);
 }
@@ -64,9 +64,9 @@ export function deModuloDesligado(name: string, enabled: readonly OptionalModule
  * A capacidade e de algo que a ORGANIZACAO desligou? Entao, para ela, a
  * ferramenta nao existe. `ligadas` vem de `capacidadesDaOrganizacao()`.
  */
-export function deCapacidadeDesligada(
+export function fromDisabledCapability(
   name: string,
-  enabledLocal: readonly CapacidadeDaOrganizacao[],
+  enabledLocal: readonly OrganizationCapability[],
 ): boolean {
   const capacity = catalogEntry(name)?.capacidade;
   return capacity !== undefined && !enabledLocal.includes(capacity);

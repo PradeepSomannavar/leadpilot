@@ -14,24 +14,24 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
 import { AuditoriaDoSite } from "@/components/prospecting/AuditoriaDoSite";
-import { descreverProblema, type ClasseDeSite } from "@/lib/prospecting/site-classify";
-import { siteEfetivo } from "@/lib/prospecting/site-efetivo";
+import { describeProblem, type SiteClass } from "@/lib/prospecting/site-classify";
+import { effectiveSite } from "@/lib/prospecting/site-efetivo";
 import {
-  pontuarCandidato,
-  rotuloDaClasse,
-  type EstrategiaDoLead,
-  type OfertaDaCampanha,
-  type Pontuacao,
+  scoreCandidate,
+  classLabel,
+  type LeadStrategy,
+  type CampaignOffer,
+  type Score,
 } from "@/lib/prospecting/estrategia-site";
 import type { Prospect } from "@/lib/prospecting/schema";
 
 /** Classes que `vereditoPuro` resolve sem rede: não há verificação a datar. */
-const SEM_REDE: ReadonlySet<ClasseDeSite> = new Set(["sem-site", "agregador"]);
+const SEM_REDE: ReadonlySet<SiteClass> = new Set(["sem-site", "agregador"]);
 
 export interface PreviaDaAbordagem {
   mensagem: string;
-  estrategia: EstrategiaDoLead;
-  score: Pontuacao;
+  estrategia: LeadStrategy;
+  score: Score;
 }
 
 /** Célula de auditoria da fila de prospecção: resumo de uma linha + modal. */
@@ -49,7 +49,7 @@ export function AuditoriaDoCandidato({
 }: {
   candidateId: string;
   data: Prospect;
-  ofertas: OfertaDaCampanha[];
+  ofertas: CampaignOffer[];
   nicho: string;
   status: string;
   disabled: boolean;
@@ -67,7 +67,7 @@ export function AuditoriaDoCandidato({
   const previaRef = useRef<HTMLDivElement | null>(null);
   // O veredito da LEITURA (morada única em `site-efetivo.ts`): o gravado ou o
   // `sem-site` derivado do `website` vazio.
-  const site = siteEfetivo(data, new Date().toISOString());
+  const site = effectiveSite(data, new Date().toISOString());
   // A1: quando a prévia chega, ela rola para a área visível da janela — o texto
   // caía fora do que o modal mostrava (medido: posição 777 numa janela de 726).
   useEffect(() => {
@@ -82,11 +82,11 @@ export function AuditoriaDoCandidato({
     );
   }
   const temInstagram = /instagram/i.test((data.socials ?? []).join(","));
-  const score = pontuarCandidato(data.rating, data.reviews, site.classe, ofertas[0] ?? "site", site.provisorio ?? false, t);
+  const score = scoreCandidate(data.rating, data.reviews, site.classe, ofertas[0] ?? "site", site.provisorio ?? false, t);
   // Resumo de UMA linha: classe + até 2 problemas. O motivo do score acompanha
   // só quando diz algo além do veredito (senão "sem site próprio" repete).
-  const rotulo = rotuloDaClasse(site.classe, t);
-  const veredito = [rotulo, ...site.problemas.slice(0, 2).map((p) => descreverProblema(p, t))].join(" · ");
+  const rotulo = classLabel(site.classe, t);
+  const veredito = [rotulo, ...site.problemas.slice(0, 2).map((p) => describeProblem(p, t))].join(" · ");
   const mostraMotivo = score.motivo !== rotulo && score.motivo.toLowerCase() !== rotulo.toLowerCase();
   const auditoria = (
     <AuditoriaDoSite

@@ -13,11 +13,11 @@ import {
   type EstadoVisto,
 } from "./aviso-de-negocio";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { entregarAviso } from "@/lib/notifications/deliver";
-import { mencaoAtingeUsuario, textoLegivelDeMencao } from "@/lib/notifications/mentions";
+import { deliverNotice } from "@/lib/notifications/deliver";
+import { mentionTargetsUser, readableMentionText } from "@/lib/notifications/mentions";
 import {
-  limparMencoesDaLista,
-  marcarConversaMencionada,
+  clearMentionsFromList,
+  markMentionedConversation,
 } from "@/lib/notifications/mencao-na-lista";
 import { buscaEventosDoNegocio } from "./eventos-do-negocio";
 
@@ -57,7 +57,7 @@ export function useCrmAlerts(): void {
     const generation = { orgId, userId: user.id, ativo: orgId !== null };
     context.current = generation;
     memories.current.clear();
-    limparMencoesDaLista();
+    clearMentionsFromList();
     return () => { generation.ativo = false; };
   }, [orgId, user.id]);
 
@@ -65,7 +65,7 @@ export function useCrmAlerts(): void {
     (leadId: string, notices: AvisoDeNegocio[], title: string, pipelineId: string | null) => {
       const href = pipelineId ? `/app/pipelines/${pipelineId}` : "/app/kanban";
       for (const notice of notices) {
-        entregarAviso({
+        deliverNotice({
           category: notice,
           kind: notice,
           title: NOTICE_TITLE[notice],
@@ -133,7 +133,7 @@ export function useCrmAlerts(): void {
       if (author === user.id) return;
       const body = str(newValue.body) ?? "";
       if (
-        !mencaoAtingeUsuario(body, {
+        !mentionTargetsUser(body, {
           id: user.id,
           email: user.email,
           full_name: user.full_name,
@@ -142,12 +142,12 @@ export function useCrmAlerts(): void {
         return;
       }
       const conversationId = str(newValue.conversation_id);
-      if (conversationId) marcarConversaMencionada(conversationId);
-      entregarAviso({
+      if (conversationId) markMentionedConversation(conversationId);
+      deliverNotice({
         category: "mention",
         kind: "mention",
         title: "You were mentioned",
-        body: textoLegivelDeMencao(body),
+        body: readableMentionText(body),
         tag: conversationId ?? undefined,
         href: conversationId ? `/app/inbox?id=${conversationId}` : "/app/inbox",
       });

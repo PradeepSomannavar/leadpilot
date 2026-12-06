@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ lerCredencial: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({ transporteDe: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({ transportFor: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";
@@ -103,7 +103,7 @@ function database(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(lerCredencial).mockResolvedValue({
+  vi.mocked(readCredential).mockResolvedValue({
     ok: true,
     credencial: {
       datasetId: "dataset-sintetico",
@@ -117,7 +117,7 @@ describe("LeadSubmitted per inbound click", () => {
   it("claim refused due to legacy sending does not call for transport or credential", async () => {
     const { rpc } = database([click(1, { status: "legacy_sent" })]);
     const send = vi.fn();
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_legado_enviado",
     );
@@ -125,7 +125,7 @@ describe("LeadSubmitted per inbound click", () => {
       p_org: ORG,
       p_click: id(1),
     });
-    expect(lerCredencial).not.toHaveBeenCalled();
+    expect(readCredential).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -133,7 +133,7 @@ describe("LeadSubmitted per inbound click", () => {
     const clicks = [click(1), click(2), click(3)];
     database(clicks);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     for (const n of [1, 2, 3])
       expect((await metaClickConversionHandler.handle(event(n))).status).toBe("ok");
     expect(send).toHaveBeenCalledTimes(3);
@@ -151,7 +151,7 @@ describe("LeadSubmitted per inbound click", () => {
   it("organic message and click redelivery do not send another conversion", async () => {
     database([click(1)]);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await metaClickConversionHandler.handle(event(1))).status).toBe("ok");
     expect((await metaClickConversionHandler.handle(event(1))).detail).toBe("ja_enviada");
     expect((await metaClickConversionHandler.handle(event(2))).detail).toBe("sem_clique_novo");
@@ -161,7 +161,7 @@ describe("LeadSubmitted per inbound click", () => {
   it("forged event without message or click identity does not start sending", async () => {
     database([click(1)]);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect(
       (
         await metaClickConversionHandler.handle({
@@ -191,7 +191,7 @@ describe("LeadSubmitted per inbound click", () => {
       .fn()
       .mockResolvedValueOnce({ tipo: "transitorio", detalhe: "503 sintético" })
       .mockResolvedValueOnce({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await metaClickConversionHandler.handle(event(1))).status).toBe("retry");
     expect(
       (
@@ -214,7 +214,7 @@ describe("LeadSubmitted per inbound click", () => {
       [ACTIVATION, "2026-10-16T11:00:00Z"],
     );
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado_no_clique",
     );
@@ -227,7 +227,7 @@ describe("LeadSubmitted per inbound click", () => {
   it("deactivation during processing blocks POST", async () => {
     const { rpc } = database([click(1)], [ACTIVATION, null]);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
+    vi.mocked(transportFor).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado",
     );

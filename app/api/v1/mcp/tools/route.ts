@@ -7,11 +7,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { allTools } from "@/lib/mcp/tools";
-import { TOOL_CATALOG, deCapacidadeDesligada, deModuloDesligado } from "@/lib/mcp/tools/catalog";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { TOOL_CATALOG, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { enabledModules as loadEnabledModules } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { juntarCatalogoComHandlers } from "@/lib/mcp/tools/catalogo-servido";
+import { joinCatalogWithHandlers } from "@/lib/mcp/tools/catalogo-servido";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   let availableTools;
   try {
-    availableTools = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
+    availableTools = joinCatalogWithHandlers(allTools, TOOL_CATALOG);
   } catch (err) {
     // A programming error, not user state: serving an unlabeled capability
     // would push the defect onto the clinic owner's screen.
@@ -42,10 +42,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
   // here, so the UI does not offer it as a choice (doc 37).
   const admin = createAdminClient();
   const enabledModules = await loadEnabledModules(admin);
-  const capabilities = await capacidadesDaOrganizacao(admin, activeOrg.orgId);
+  const capabilities = await organizationCapabilities(admin, activeOrg.orgId);
   const schemaByName = new Map(allTools.map((t) => [t.name, t.inputSchema]));
   const tools = availableTools
-    .filter((c) => !deModuloDesligado(c.id, enabledModules) && !deCapacidadeDesligada(c.id, capabilities))
+    .filter((c) => !fromDisabledModule(c.id, enabledModules) && !fromDisabledCapability(c.id, capabilities))
     .map((capability) => ({
     ...capability,
     input_schema: z.toJSONSchema(z.object(schemaByName.get(capability.id) ?? {}), {
@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   // Disabled by the ORGANIZATION does not mean "no longer exists":
   const disabled_by_organization = availableTools
-    .filter((c) => !deModuloDesligado(c.id, enabledModules) && deCapacidadeDesligada(c.id, capabilities))
+    .filter((c) => !fromDisabledModule(c.id, enabledModules) && fromDisabledCapability(c.id, capabilities))
     .map((c) => c.id);
 
   return ok({ tools, desligadas_pela_organizacao: disabled_by_organization }, { requestId });

@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { enabledModules } from "@/lib/instalacao/modulos";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TaskSourceKind } from "@/lib/tarefas/vocabulario-de-origem";
 
@@ -64,7 +64,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
   if (orgsErr) throw new Error(`query_orgs_failed: ${orgsErr.message}`);
   const modules = await enabledModules(admin);
   const enabledOrgs = new Set(
-    (orgs ?? []).filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id),
+    (orgs ?? []).filter((o) => enabledCapabilities(o.settings, modules).includes("propostas")).map((o) => o.id),
   );
 
   const found = encontrarPromessasSemProposta(

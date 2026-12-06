@@ -6,9 +6,9 @@ vi.mock("@/lib/api/auth-dual", () => ({ resolveAuthDual: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
-  depsDoRitmo: vi.fn(async () => ({})),
-  segurarEnvioPorToken: vi.fn(async () => null),
-  registrarEnvioPorToken: vi.fn(async () => {}),
+  paceDeps: vi.fn(async () => ({})),
+  holdSendByToken: vi.fn(async () => null),
+  recordSendByToken: vi.fn(async () => {}),
 }));
 vi.mock("./_handler", () => ({ sendMessageHandler: vi.fn() }));
 

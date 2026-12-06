@@ -1,7 +1,7 @@
 
 
 
-export interface RecusaDaChamada {
+export interface CallRejection {
 
   codigo: string | null;
   /** O texto devolvido ao modelo. Nunca vazio. */
@@ -26,7 +26,7 @@ function codeOf(value: unknown): string | null {
  * `null` quando a chamada NÃO recusou. Qualquer outro retorno é recusa — e
  * recusa nunca é efeito:
  */
-export function recusaDaChamada(result: unknown): RecusaDaChamada | null {
+export function callRejection(result: unknown): CallRejection | null {
   if (typeof result !== "object" || result === null || Array.isArray(result)) return null;
   const r = result as Record<string, unknown>;
 
@@ -80,7 +80,7 @@ export function recusaDaChamada(result: unknown): RecusaDaChamada | null {
 }
 
 
-export function rotuloDaRecusa(refusal: RecusaDaChamada): string {
+export function rejectionLabel(refusal: CallRejection): string {
   const prefix = refusal.origem === "permitido" ? "contato_da_conversa" : "recusa_da_ferramenta";
   return `${prefix}:${refusal.codigo ?? refusal.mensagem}`;
 }

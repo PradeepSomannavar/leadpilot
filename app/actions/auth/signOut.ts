@@ -10,7 +10,7 @@ import {
   type SessionFromCookies,
 } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { encerrarPushDeTodosOsAparelhos } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
@@ -23,7 +23,7 @@ export async function signOut(): Promise<void> {
 
   // In auth-js, `signOut()` without `scope` is `global`: it signs out ALL
   // of the user's devices.
-  if (user) await encerrarPushDeTodosOsAparelhos(user.id, requestId);
+  if (user) await endPushOnAllDevices(user.id, requestId);
 
   let session: SessionFromCookies | null = null;
   try {

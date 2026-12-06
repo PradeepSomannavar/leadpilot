@@ -1,14 +1,14 @@
 
-import { ORDEM_PADRAO, type CriterioDeOrdenacao } from "./tabela-de-campanhas";
+import { DEFAULT_ORDER, type SortCriterion } from "./tabela-de-campanhas";
 
-export const CHAVE_DA_ORDEM = "meta-ads:ordem-das-campanhas:v1";
+export const SORT_KEY = "meta-ads:ordem-das-campanhas:v1";
 
-const CRITERIA: readonly CriterioDeOrdenacao[] = ["mais_recentes", "mais_antigas", "status"];
+const CRITERIA: readonly SortCriterion[] = ["mais_recentes", "mais_antigas", "status"];
 
 type StorageLocal = Pick<Storage, "getItem" | "setItem">;
 
 
-export function armazenamentoLocal(): StorageLocal | null {
+export function getLocalStorage(): StorageLocal | null {
   try {
     return window.localStorage;
   } catch {
@@ -17,30 +17,30 @@ export function armazenamentoLocal(): StorageLocal | null {
 }
 
 
-export function criterioLembrado(value: unknown): CriterioDeOrdenacao {
+export function rememberedCriterion(value: unknown): SortCriterion {
   return typeof value === "string" && (CRITERIA as readonly string[]).includes(value)
-    ? (value as CriterioDeOrdenacao)
-    : ORDEM_PADRAO;
+    ? (value as SortCriterion)
+    : DEFAULT_ORDER;
 }
 
 
-export function lerOrdemLembrada(storage: StorageLocal | null): CriterioDeOrdenacao {
-  if (!storage) return ORDEM_PADRAO;
+export function readRememberedSort(storage: StorageLocal | null): SortCriterion {
+  if (!storage) return DEFAULT_ORDER;
   try {
-    return criterioLembrado(storage.getItem(CHAVE_DA_ORDEM));
+    return rememberedCriterion(storage.getItem(SORT_KEY));
   } catch {
-    return ORDEM_PADRAO;
+    return DEFAULT_ORDER;
   }
 }
 
 
-export function gravarOrdemLembrada(
+export function saveRememberedSort(
   storage: StorageLocal | null,
-  criterion: CriterioDeOrdenacao,
+  criterion: SortCriterion,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(CHAVE_DA_ORDEM, criterioLembrado(criterion));
+    storage.setItem(SORT_KEY, rememberedCriterion(criterion));
   } catch {
     // Aba privada ou quota cheia: a troca continua valendo até o F5.
   }

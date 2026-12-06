@@ -19,8 +19,8 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/types/messaging";
 import type { BubbleReaction } from "@/lib/inbox/reacoes-no-fio";
-import { lerMencoesDeGrupo, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
-import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
+import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
+import { readGroupSender, senderLabel as groupSenderLabel } from "@/lib/messaging/remetente-de-grupo";
 import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 import { senderFirstName } from "@/lib/inbox/nome-no-balao";
 import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/pulo-da-agenda";
@@ -29,13 +29,13 @@ import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { LocationCard } from "@/components/inbox/media/LocationCard";
-import { localizacaoDaMensagem } from "@/lib/messaging/localizacao";
-import { lerBotoesDoModelo } from "@/lib/messaging/botoes-do-modelo";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { messageLocation } from "@/lib/messaging/localizacao";
+import { readTemplateButtons } from "@/lib/messaging/botoes-do-modelo";
+import { messageRetry } from "@/lib/messaging/reenvio";
 import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
-import { marcadorDaApagada, textoDaApagadaApareceNaInbox } from "@/lib/messaging/apagada";
+import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/apagada";
 import { TextoRetidoDaMensagem } from "@/components/inbox/TextoRetidoDaMensagem";
 import { AnuncioCard } from "@/components/inbox/AnuncioCard";
 import { TextoComLinks } from "@/components/inbox/TextoComLinks";
@@ -219,12 +219,12 @@ export function MessageBubble({
       ? t("Media deleted by the retention policy ({n} days)").replace("{n}", String(daysOfRetention))
       : t("Media deleted by the retention policy.");
   const isContact = message.type === "contact";
-  const location = localizacaoDaMensagem(message);
+  const location = messageLocation(message);
   const byTemplate = message.type === "template";
-  const buttonsOfTemplate = byTemplate ? lerBotoesDoModelo(message.metadata) : [];
+  const buttonsOfTemplate = byTemplate ? readTemplateButtons(message.metadata) : [];
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
   const deleted = Boolean(message.revoked_at);
-  const textDeletedVisible = deleted && textoDaApagadaApareceNaInbox(message.direction);
+  const textDeletedVisible = deleted && deletedMessageTextAppearsInInbox(message.direction);
   const hiddenInCrm = Boolean(message.metadata?.crm_hidden_at);
   const edited = Boolean(message.edited_at) && !deleted;
   const sentByAttendant = isOutbound && ["user", "crm"].includes(message.sent_via)
@@ -241,7 +241,7 @@ export function MessageBubble({
   const cardOfDocumentVisible = hasMedia && message.type === "document"
     && !editing && !deleted && !hiddenInCrm;
   const resending = onResend
-    ? reenvioDaMensagem(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
+    ? messageRetry(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
     : "nenhum";
   const skip = calendarJumpFromMessage(message);
   const skipHref = skip ? appointmentHref(skip) : null;
@@ -288,9 +288,9 @@ export function MessageBubble({
     }
     return null;
   })();
-  const sender = !isOutbound ? lerRemetenteDeGrupo(message.metadata) : null;
-  const mentions = lerMencoesDeGrupo(message.metadata);
-  const bodyLocal = textoComMencoesResolvidas(message.body, mentions) ?? "";
+  const sender = !isOutbound ? readGroupSender(message.metadata) : null;
+  const mentions = readGroupMentions(message.metadata);
+  const bodyLocal = textWithResolvedMentions(message.body, mentions) ?? "";
   const ad = !isOutbound ? readMessageAd(message.metadata?.anuncio) : null;
   const idOfQuoted = quoted?.id ?? message.reply_to_message_id ?? null;
 
@@ -462,7 +462,7 @@ export function MessageBubble({
         )}
         {sender && (
           <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">
-            {rotuloDoRemetente(sender)}
+            {groupSenderLabel(sender)}
           </p>
         )}
         {senderLabel && (
@@ -498,7 +498,7 @@ export function MessageBubble({
           </div>
         ) : deleted ? (
           <div className="space-y-1">
-            <p className="italic leading-snug opacity-80">{t(marcadorDaApagada(message.direction))}</p>
+            <p className="italic leading-snug opacity-80">{t(deletedMessageMarker(message.direction))}</p>
             {textDeletedVisible && message.body && (
               <div className="border-t border-current/20 pt-1">
                 <p className="text-[10px] opacity-70">{t("Visible only here in the CRM")}</p>

@@ -7,7 +7,7 @@ import {
 } from "@/lib/ai/agents/capacidades-padrao";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { TETO_TOOLS_POR_AGENTE, estadoDoPacote } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP, packageState } from "@/lib/mcp/tools/selecao-por-pacote";
 
 const IDS = defaultOnboardingCapabilities();
 const CATALOG = catalogWithHandler();
@@ -21,7 +21,7 @@ describe("standard onboarding capabilities", () => {
   });
 
   it("fits ceiling by agent", () => {
-    expect(IDS.length).toBeLessThanOrEqual(TETO_TOOLS_POR_AGENTE);
+    expect(IDS.length).toBeLessThanOrEqual(TOOLS_PER_AGENT_CAP);
   });
 
   it("they all exist in the catalog — no invented id", () => {
@@ -46,7 +46,7 @@ describe("standard onboarding capabilities", () => {
   });
 
   it("connect the WHOLE package — half a package is a list that no one explains", () => {
-    expect(estadoDoPacote(IDS, CATALOG, DEFAULT_ONBOARDING_PACKAGE)).toBe("ligado");
+    expect(packageState(IDS, CATALOG, DEFAULT_ONBOARDING_PACKAGE)).toBe("ligado");
   });
 
   it("accompanies the catalog instead of freezing a copy", () => {

@@ -4,7 +4,7 @@
  */
 import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 export type ActionType =
@@ -111,7 +111,7 @@ export function acaoOferecida(tipo: ActionType, modulosLigados: readonly string[
 }
 
 /** #4409 — o gatilho que só dispara com uma capacidade da organização ligada. */
-const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, CapacidadeDaOrganizacao>> = {
+const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, OrganizationCapability>> = {
   "voice_call.missed": "telefonia",
 };
 

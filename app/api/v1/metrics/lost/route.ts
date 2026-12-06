@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { agruparPerdas, type PerdaLinha } from "@/lib/metrics/perdas";
+import { groupLosses, type LossRow } from "@/lib/metrics/perdas";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (stages.error) return fail("internal_error", stages.error.message, 500, { requestId });
 
   // DESCENDING order: if the ceiling cuts, the most RECENT period is left.
-  const rows: PerdaLinha[] = [];
+  const rows: LossRow[] = [];
   let windowTotal: number | null = null;
   let finished = false;
   for (let page = 0; page < MAX_PAGES && !finished; page++) {
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .range(start, start + PAGE_SIZE - 1);
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (page === 0) windowTotal = count;
-    const batch = (data ?? []) as PerdaLinha[];
+    const batch = (data ?? []) as LossRow[];
     rows.push(...batch);
     finished = batch.length === 0 || (windowTotal !== null && rows.length >= windowTotal);
   }
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const stageNames: Record<string, string> = {};
   for (const stage of stages.data ?? []) stageNames[stage.id] = stage.name;
 
-  const report = agruparPerdas(rows, { settingsPorFunil: settingsByPipeline, etapas: stageNames });
+  const report = groupLosses(rows, { settingsPorFunil: settingsByPipeline, etapas: stageNames });
 
   return ok(
     {

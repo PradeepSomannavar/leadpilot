@@ -1,5 +1,5 @@
 
-export interface EntradaDeProntidao {
+export interface ReadinessInput {
   temContato: boolean;
   temEscopo: boolean;
   temPrazo: boolean;
@@ -9,9 +9,9 @@ export interface EntradaDeProntidao {
   temConteudoCompleto: boolean;
 }
 
-export type StatusDeProntidao = "incompleta" | "pronta_para_revisao" | "pronta_para_envio";
+export type ReadinessStatus = "incompleta" | "pronta_para_revisao" | "pronta_para_envio";
 
-export interface ChecklistDeProntidao {
+export interface ReadinessChecklist {
   cliente: boolean;
   escopo: boolean;
   prazo: boolean;
@@ -21,13 +21,13 @@ export interface ChecklistDeProntidao {
   conteudo: boolean;
 }
 
-export interface Prontidao {
-  status: StatusDeProntidao;
-  checklist: ChecklistDeProntidao;
+export interface Readiness {
+  status: ReadinessStatus;
+  checklist: ReadinessChecklist;
 }
 
-export function calcularProntidao(entry: EntradaDeProntidao): Prontidao {
-  const checklist: ChecklistDeProntidao = {
+export function calculateReadiness(entry: ReadinessInput): Readiness {
+  const checklist: ReadinessChecklist = {
     cliente: entry.temContato,
     escopo: entry.temEscopo,
     prazo: entry.temPrazo,
@@ -40,7 +40,7 @@ export function calcularProntidao(entry: EntradaDeProntidao): Prontidao {
   const basic = checklist.cliente && checklist.escopo;
   const all = Object.values(checklist).every(Boolean);
 
-  const status: StatusDeProntidao = !basic ? "incompleta" : all ? "pronta_para_envio" : "pronta_para_revisao";
+  const status: ReadinessStatus = !basic ? "incompleta" : all ? "pronta_para_envio" : "pronta_para_revisao";
 
   return { status, checklist };
 }

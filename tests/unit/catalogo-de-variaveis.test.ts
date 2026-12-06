@@ -10,7 +10,7 @@ import {
 } from "@/lib/campanhas/renderizador";
 import { sourceValue, type VariableSource } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { substituirVariaveis } from "@/lib/propostas/documento/variaveis";
+import { replaceVariables } from "@/lib/propostas/documento/variaveis";
 import {
   ARQUIVOS_DOS_RESOLVEDORES,
   LACUNAS_CONHECIDAS,
@@ -398,7 +398,7 @@ describe("the divergence between sources is not hidden", () => {
 
 describe("what does not have a closed list is declared, not pretended", () => {
   it("proposal: resolves ANY path, and the catalog does not pretend to catalog it", () => {
-    const document = substituirVariaveis("{{cliente.nome}} — {{valor}}", {
+    const document = replaceVariables("{{cliente.nome}} — {{valor}}", {
       cliente: { nome: "Ana" },
       valor: 10,
     });

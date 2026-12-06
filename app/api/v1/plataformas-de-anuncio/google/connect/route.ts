@@ -12,9 +12,9 @@ import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google
 
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { CAMINHO_DO_CALLBACK, configuracaoDoGoogleAds } from "@/lib/plataformas-de-anuncio/google/config";
-import { emitirEstado } from "@/lib/plataformas-de-anuncio/google/estado";
-import { montarUrlDeConsentimento } from "@/lib/plataformas-de-anuncio/google/oauth";
+import { CALLBACK_PATH, googleAdsConfig } from "@/lib/plataformas-de-anuncio/google/config";
+import { issueState } from "@/lib/plataformas-de-anuncio/google/estado";
+import { buildConsentUrl } from "@/lib/plataformas-de-anuncio/google/oauth";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { withRequestId } from "@/lib/api/wrappers";
 
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .safeParse(new URL(req.url).searchParams.get("api") ?? "data_manager");
   if (!selection.success) return redirectWithError("estado_invalido", req);
   const api = selection.data;
-  const app = configuracaoDoGoogleAds(api);
+  const app = googleAdsConfig(api);
   if (!app) {
     // No audit: no connection was attempted, and an installation without a
     // key is not an organization event, just as in the Calendar counterpart.
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   let state: string;
   try {
-    state = emitirEstado(
+    state = issueState(
       { organizationId: org.orgId, userId: user.id, api, authSessionId: await authenticatedSessionId() },
       { segredo: env.INTERNAL_SECRET, agora: new Date(), nonce },
     );
@@ -63,14 +63,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // With a developer token, the same authorization allows creating conversion actions and
   // reading campaigns via the Google Ads API (0436).
   const includeGoogleAds = Boolean(env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim());
-  const resultResponse = withRequestId(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
+  const resultResponse = withRequestId(NextResponse.redirect(buildConsentUrl(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
   // `lax` and `cookieSecure()` for the same reasons as the Calendar connect route: strict
   // cookies are not sent on the return from Google, and `secure:
   resultResponse.cookies.set(NOME_DO_VINCULO, signBinding(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
-    path: CAMINHO_DO_CALLBACK,
+    path: CALLBACK_PATH,
     maxAge: BINDING_TTL_S,
   });
   return resultResponse;

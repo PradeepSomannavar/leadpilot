@@ -1,4 +1,4 @@
-export const TAREFAS_DO_RELOGIO = [
+export const CLOCK_TASKS = [
   {
     id: "event-log-drain",
     rotulo: "Read the event queue",
@@ -21,15 +21,15 @@ export const TAREFAS_DO_RELOGIO = [
   },
 ] as const;
 
-export type IdDeTarefaDoRelogio = (typeof TAREFAS_DO_RELOGIO)[number]["id"];
+export type ClockTaskId = (typeof CLOCK_TASKS)[number]["id"];
 
-export const CAMINHO_DO_TICK = "/api/v1/system/relogio/tick";
+export const TICK_PATH = "/api/v1/system/relogio/tick";
 
-export function comandoCurlDoRelogio(appUrl: string): string {
+export function clockCurlCommand(appUrl: string): string {
   const base = appUrl.replace(/\/$/, "");
-  return `curl -fsS -X POST -H "Authorization: Bearer $INTERNAL_SECRET" "${base}${CAMINHO_DO_TICK}"`;
+  return `curl -fsS -X POST -H "Authorization: Bearer $INTERNAL_SECRET" "${base}${TICK_PATH}"`;
 }
 
-export function urlDoTickDoRelogio(appUrl: string): string {
-  return `${appUrl.replace(/\/$/, "")}${CAMINHO_DO_TICK}`;
+export function clockTickUrl(appUrl: string): string {
+  return `${appUrl.replace(/\/$/, "")}${TICK_PATH}`;
 }

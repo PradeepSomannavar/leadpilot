@@ -18,7 +18,7 @@ import {
 } from "@/lib/channels";
 import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/nome-da-agenda";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +68,7 @@ async function handle(req: NextRequest): Promise<Response> {
       "id, organization_id, phone_number, wa_lid, wa_identity, name, display_name, address_book_name, organizations:organization_id!inner(status)",
     )
     // Stopped companies are excluded in the database, BEFORE limit — otherwise they would occupy the batch.
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .is("name", null)
     .is("address_book_name", null)
     .eq("kind", "person")
@@ -85,7 +85,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // The database filter decides; `ehOperante` is a belt.
-  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
+  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => isOperating(embeddedOrgStatus(c.organizations)));
   const filledByOrg = new Map<string, number>();
   let varridos = 0;
   let filled = 0;

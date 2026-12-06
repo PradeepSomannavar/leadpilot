@@ -1,12 +1,12 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { RAZAO_NAO_SELECIONADA } from "@/lib/prospecting/schema";
+import { UNSELECTED_REASON } from "@/lib/prospecting/schema";
 import {
-  DESCARTAR_DESMARCADAS_SQL,
-  FILA_DESMARCAR_SQL,
-  descartarDesmarcadas,
-  selecionarNaFila,
+  DISCARD_DESELECTED_SQL,
+  QUEUE_DESELECT_SQL,
+  discardDeselected,
+  selectInQueue,
 } from "@/lib/prospecting/store";
 
 const pool = new pg.Pool({
@@ -130,7 +130,7 @@ describe("unmark who is in the queue", () => {
     await candidate(2, PAUSED_IN_SEND, ORG, { status: "sent" });
     await candidate(3, PAUSED_IN_SEND, ORG, { status: "failed", error: "x" });
     await candidate(4, PAUSED_IN_SEND, ORG, { status: "sending" });
-    const r = await selecionarNaFila(
+    const r = await selectInQueue(
       db,
       ORG,
       PAUSED_IN_SEND,
@@ -141,7 +141,7 @@ describe("unmark who is in the queue", () => {
     expect(await state(1)).toEqual({
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
     });
     expect((await state(2))?.status).toBe("sent");
     expect((await state(3))?.status).toBe("failed");
@@ -151,7 +151,7 @@ describe("unmark who is in the queue", () => {
 
 describe("mark again", () => {
   it("in `on_send` mode, returns to the queue from which the operator took", async () => {
-    const r = await selecionarNaFila(db, ORG, PAUSED_IN_SEND, [cand(1)], true);
+    const r = await selectInQueue(db, ORG, PAUSED_IN_SEND, [cand(1)], true);
     expect(r.changed_ids).toEqual([cand(1)]);
     expect(await state(1)).toEqual({ status: "queued", selected: true, error: null });
   });
@@ -167,7 +167,7 @@ describe("mark again", () => {
       selected: true,
       error: "Contato já existe no CRM; atendimento preservado.",
     });
-    const r = await selecionarNaFila(db, ORG, PAUSED_IN_SEND, [cand(10), cand(11)], true);
+    const r = await selectInQueue(db, ORG, PAUSED_IN_SEND, [cand(10), cand(11)], true);
     expect(r.changed_ids).toEqual([]);
     expect((await state(10))?.status).toBe("skipped");
     expect((await state(11))?.status).toBe("skipped");
@@ -177,16 +177,16 @@ describe("mark again", () => {
     await candidate(20, PAUSED_TO_START, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
       conversation: null,
     });
     await candidate(21, PAUSED_TO_START, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
       conversation: await conversation(21),
     });
-    const r = await selecionarNaFila(db, ORG, PAUSED_TO_START, [cand(20), cand(21)], true);
+    const r = await selectInQueue(db, ORG, PAUSED_TO_START, [cand(20), cand(21)], true);
     expect(r.changed_ids).toEqual([cand(21)]);
     expect((await state(20))?.status).toBe("skipped");
     expect((await state(21))?.status).toBe("queued");
@@ -196,14 +196,14 @@ describe("mark again", () => {
 describe("those who cannot change the queue do not change anything", () => {
   it("campaign RUNNING: 409, and the line does not change", async () => {
     await candidate(30, RUNNING, ORG, { status: "queued" });
-    await expect(selecionarNaFila(db, ORG, RUNNING, [cand(30)], false)).rejects.toMatchObject({
+    await expect(selectInQueue(db, ORG, RUNNING, [cand(30)], false)).rejects.toMatchObject({
       status: 409,
     });
     expect((await state(30))?.status).toBe("queued");
   });
 
   it("campaign in draft: 409 (there is value in the `select` of the initial pick)", async () => {
-    await expect(selecionarNaFila(db, ORG, DRAFT, [cand(30)], false)).rejects.toMatchObject({
+    await expect(selectInQueue(db, ORG, DRAFT, [cand(30)], false)).rejects.toMatchObject({
       status: 409,
     });
   });
@@ -211,28 +211,28 @@ describe("those who cannot change the queue do not change anything", () => {
   it("another organization, with the right ids, receives 404 and nothing changes", async () => {
     await candidate(40, PAUSED_IN_SEND, ORG, { status: "queued" });
     await expect(
-      selecionarNaFila(db, ORG_B, PAUSED_IN_SEND, [cand(40)], false),
+      selectInQueue(db, ORG_B, PAUSED_IN_SEND, [cand(40)], false),
     ).rejects.toMatchObject({ status: 404 });
     expect((await state(40))?.status).toBe("queued");
   });
 
   it("raw SQL also refuses the wrong organization — the guard doesn't just reside in reading before", async () => {
-    const { rows } = await pool.query(FILA_DESMARCAR_SQL, [
+    const { rows } = await pool.query(QUEUE_DESELECT_SQL, [
       ORG_B,
       PAUSED_IN_SEND,
       [cand(40)],
-      RAZAO_NAO_SELECIONADA,
+      UNSELECTED_REASON,
     ]);
     expect(rows).toHaveLength(0);
     expect((await state(40))?.status).toBe("queued");
   });
 
   it("raw SQL does not reach candidate from ANOTHER campaign from the same organization", async () => {
-    const { rows } = await pool.query(FILA_DESMARCAR_SQL, [
+    const { rows } = await pool.query(QUEUE_DESELECT_SQL, [
       ORG,
       PAUSED_TO_START,
       [cand(40)],
-      RAZAO_NAO_SELECIONADA,
+      UNSELECTED_REASON,
     ]);
     expect(rows).toHaveLength(0);
   });
@@ -244,20 +244,20 @@ describe("delete unchecked ones", () => {
     await candidate(50, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
     });
 
     await candidate(51, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
       conversation: await conversation(51),
     });
 
     await candidate(52, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
       salt: true,
     });
 
@@ -272,12 +272,12 @@ describe("delete unchecked ones", () => {
     await candidate(55, OF_OTHER_ORG, ORG_B, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
     });
   });
 
   it("ONLY deletes the search line that the operator took and that never became a CRM record", async () => {
-    const r = await descartarDesmarcadas(db, ORG, PAUSED_IN_SEND);
+    const r = await discardDeselected(db, ORG, PAUSED_IN_SEND);
     expect(r.discarded, "só a 50 é descartável neste ponto").toBe(1);
     expect(await state(50)).toBeUndefined();
     expect(await state(51), "já tem conversa: é registro do CRM").toBeDefined();
@@ -295,10 +295,10 @@ describe("delete unchecked ones", () => {
     await candidate(56, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
-      error: RAZAO_NAO_SELECIONADA,
+      error: UNSELECTED_REASON,
       contact: contact,
     });
-    const r = await descartarDesmarcadas(db, ORG, PAUSED_IN_SEND);
+    const r = await discardDeselected(db, ORG, PAUSED_IN_SEND);
     expect(r.discarded).toBe(0);
     expect(await state(56)).toBeDefined();
   });
@@ -306,7 +306,7 @@ describe("delete unchecked ones", () => {
   it("in DRAFT, deletes the unmarked `new` and preserves the marked one", async () => {
     await candidate(60, DRAFT, ORG, { status: "new", selected: false });
     await candidate(61, DRAFT, ORG, { status: "new", selected: true });
-    const r = await descartarDesmarcadas(db, ORG, DRAFT);
+    const r = await discardDeselected(db, ORG, DRAFT);
     expect(r.discarded).toBe(1);
     expect(await state(60)).toBeUndefined();
     expect(await state(61)).toBeDefined();
@@ -317,21 +317,21 @@ describe("delete unchecked ones", () => {
   });
 
   it("raw SQL also respects organization and campaign", async () => {
-    const { rows } = await pool.query(DESCARTAR_DESMARCADAS_SQL, [
+    const { rows } = await pool.query(DISCARD_DESELECTED_SQL, [
       ORG,
       OF_OTHER_ORG,
-      RAZAO_NAO_SELECIONADA,
+      UNSELECTED_REASON,
     ]);
     expect(rows).toHaveLength(0);
     expect(await state(55)).toBeDefined();
   });
 
   it("campaign running: 409", async () => {
-    await expect(descartarDesmarcadas(db, ORG, RUNNING)).rejects.toMatchObject({ status: 409 });
+    await expect(discardDeselected(db, ORG, RUNNING)).rejects.toMatchObject({ status: 409 });
   });
 
   it("other organization: 404", async () => {
-    await expect(descartarDesmarcadas(db, ORG_B, PAUSED_IN_SEND)).rejects.toMatchObject({
+    await expect(discardDeselected(db, ORG_B, PAUSED_IN_SEND)).rejects.toMatchObject({
       status: 404,
     });
   });

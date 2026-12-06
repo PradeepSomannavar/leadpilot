@@ -1,5 +1,5 @@
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { ROTULOS_DAS_OFERTAS, campaignConfigSchema } from "./schema";
+import { OFFER_LABELS, campaignConfigSchema } from "./schema";
 
 /** Trusted operator criteria; scraped websites never become system instructions. */
 export async function prospectingConversationContext(
@@ -38,7 +38,7 @@ export async function prospectingConversationContext(
   const rowOfOffers = onlySite
     ? ""
     : `
-What this campaign sells, in order: ${c.ofertas.map((o) => ROTULOS_DAS_OFERTAS[o]).join("; ")}.`;
+What this campaign sells, in order: ${c.ofertas.map((o) => OFFER_LABELS[o]).join("; ")}.`;
   return `
 
 This conversation came from a prospecting campaign. Goal defined by the operator: ${c.instruction}

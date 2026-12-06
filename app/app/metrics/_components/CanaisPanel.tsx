@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useChannelMetrics } from "@/hooks/metrics/useChannelMetrics";
-import { formatarDuracao, rotuloCanal, totalDeConversas } from "@/lib/metrics/canais";
+import { formatDuration, channelLabel, totalConversations } from "@/lib/metrics/canais";
 
 /** A mesma célula do ranking de `MetricsClient`: "Rótulo valor" no cartão do celular. */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
@@ -53,7 +53,7 @@ export function CanaisPanel({ owner }: Props) {
   }
 
   const canais = data.data.channels;
-  const total = totalDeConversas(canais);
+  const total = totalConversations(canais);
 
   return (
     <Card>
@@ -83,7 +83,7 @@ export function CanaisPanel({ owner }: Props) {
                   className="max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-2"
                 >
                   <TableCell className="font-medium max-md:col-span-2 max-md:p-0">
-                    {rotuloCanal(c, t)}
+                    {channelLabel(c, t)}
                     {c.is_archived ? (
                       <span className="text-muted-foreground"> ({t("archived")})</span>
                     ) : null}
@@ -92,7 +92,7 @@ export function CanaisPanel({ owner }: Props) {
                     {c.conversations_handled}
                   </TableCell>
                   <TableCell data-rotulo={t("1st reply (average)")} className={CELULA_DE_NUMERO}>
-                    {formatarDuracao(c.avg_first_response_seconds)}
+                    {formatDuration(c.avg_first_response_seconds)}
                   </TableCell>
                   <TableCell data-rotulo={t("No response")} className={CELULA_DE_NUMERO}>
                     {c.sem_resposta}

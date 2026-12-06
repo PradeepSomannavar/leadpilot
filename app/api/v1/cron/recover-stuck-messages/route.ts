@@ -6,11 +6,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import {
-  emitirFalhaDeEntrega,
-  telefoneDoEmbed,
-  type EmbedDoContato,
+  emitDeliveryFailure,
+  embedPhone,
+  type ContactEmbed,
 } from "@/lib/messaging/falha-de-entrega";
-import { MAX_REENVIOS, TETO_DA_ESPERA_DA_FILA_MS } from "@/lib/messaging/reenvio-desacelerado";
+import { MAX_RETRIES, QUEUE_WAIT_CAP_MS } from "@/lib/messaging/reenvio-desacelerado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { idleResource } from "@/lib/cron/piso-ocioso";
@@ -27,7 +27,7 @@ const FORGOTTEN_WAIT_MS = 15 * 60 * 1000;
   * Deadline for `queued` messages that may have a retry scheduled. Throttled
   * resend makes up to 5 attempts (initial + `MAX_REENVIOS`), each waiting …
  */
-const WAIT_WITH_RETRY_MS = (MAX_REENVIOS + 1) * TETO_DA_ESPERA_DA_FILA_MS;
+const WAIT_WITH_RETRY_MS = (MAX_RETRIES + 1) * QUEUE_WAIT_CAP_MS;
 
 /**
   * Past this, the message leaves the radar. No one moves a `queued` message out of this
@@ -69,7 +69,7 @@ interface StuckMessage {
   contact_id: string | null;
   created_at: string;
   sent_via: string;
-  contacts: EmbedDoContato;
+  contacts: ContactEmbed;
 }
 
 export interface RecoverResult {
@@ -254,7 +254,7 @@ export async function recoverStuckMessages(
     await Promise.all(
       markedNow.map(({ id }) => {
         const m = byMessage.get(id);
-        return emitirFalhaDeEntrega(admin, {
+        return emitDeliveryFailure(admin, {
           organizationId: orgId,
           source: "recover-stuck-messages",
           requestId,
@@ -262,7 +262,7 @@ export async function recoverStuckMessages(
             message_id: id,
             conversation_id: m?.conversation_id ?? null,
             contact_id: m?.contact_id ?? null,
-            contact: telefoneDoEmbed(m?.contacts),
+            contact: embedPhone(m?.contacts),
             sent_via: m?.sent_via ?? null,
             erro: { codigo: "send_timeout", titulo: MOTIVO_DO_TIMEOUT },
           },

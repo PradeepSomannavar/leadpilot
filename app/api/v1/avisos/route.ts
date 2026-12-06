@@ -8,8 +8,8 @@ import { ifNoticesDisabled } from "@/lib/avisos/modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enviarPushDaOrg } from "@/lib/notifications/web_push";
-import { truncar } from "@/lib/notifications/push_payload";
+import { sendOrgPush } from "@/lib/notifications/web_push";
+import { truncate } from "@/lib/notifications/push_payload";
 import { translate } from "@/lib/i18n/dicionario";
 
 /**
@@ -129,9 +129,9 @@ export async function POST(req: NextRequest) {
   const shouldPublish = start <= now && (!end || end > now);
 
   if (shouldPublish) {
-    await enviarPushDaOrg(auth.org.orgId, {
+    await sendOrgPush(auth.org.orgId, {
       title: title,
-      body: truncar(text),
+      body: truncate(text),
       tag: `aviso:${announcement.id}`,
       href: "/app/inbox",
     });

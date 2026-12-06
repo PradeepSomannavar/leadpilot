@@ -6,9 +6,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { DEFAULT_GRAPH_HOST, graphBaseUrl, acceptedHost, graphHost } from "@/lib/channels/meta/graph-base";
 import {
-  HOST_PADRAO_DA_GRAPH_DE_ANUNCIO,
-  baseDaGraphDeAnuncio,
-  hostDaGraphDeAnuncio,
+  DEFAULT_ADS_GRAPH_HOST,
+  adsGraphBase,
+  adsGraphHost,
 } from "@/lib/plataformas-de-anuncio/meta/graph-base";
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -219,10 +219,10 @@ describe("rule 4: in production the OUTSIDE http goes down, the inside goes thro
     vi.stubEnv("NODE_ENV", "production");
     const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     process.env.META_ADS_GRAPH_BASE_URL = "http://receptor.exemplo.test:8080";
-    expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
+    expect(adsGraphHost()).toBe(DEFAULT_ADS_GRAPH_HOST);
     expect(notice.mock.calls.length).toBe(1);
     process.env.META_ADS_GRAPH_BASE_URL = base;
-    expect(hostDaGraphDeAnuncio()).toBe(base);
+    expect(adsGraphHost()).toBe(base);
     vi.restoreAllMocks();
   });
 });
@@ -231,7 +231,7 @@ describe("the announcement axis has YOUR knob, and it does not inherit the chann
   it("empty on both = real Meta host on both", () => {
     delete process.env.META_GRAPH_BASE_URL;
     delete process.env.META_ADS_GRAPH_BASE_URL;
-    expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
+    expect(adsGraphHost()).toBe(DEFAULT_ADS_GRAPH_HOST);
     expect(graphHost()).toBe(DEFAULT_GRAPH_HOST);
   });
 
@@ -239,25 +239,25 @@ describe("the announcement axis has YOUR knob, and it does not inherit the chann
     process.env.META_GRAPH_BASE_URL = base;
     delete process.env.META_ADS_GRAPH_BASE_URL;
     expect(graphBaseUrl()).toBe(`${base}/v19.0`);
-    expect(baseDaGraphDeAnuncio()).toBe(`${HOST_PADRAO_DA_GRAPH_DE_ANUNCIO}/v22.0`);
+    expect(adsGraphBase()).toBe(`${DEFAULT_ADS_GRAPH_HOST}/v22.0`);
 
     delete process.env.META_GRAPH_BASE_URL;
     process.env.META_ADS_GRAPH_BASE_URL = base;
     expect(graphBaseUrl()).toBe(`${DEFAULT_GRAPH_HOST}/v19.0`);
-    expect(baseDaGraphDeAnuncio()).toBe(`${base}/v22.0`);
+    expect(adsGraphBase()).toBe(`${base}/v22.0`);
   });
 
   it("the ad axis uses the FIXED version of it, not the channel variable", () => {
 
 
     process.env.META_ADS_GRAPH_BASE_URL = base;
-    expect(baseDaGraphDeAnuncio()).toBe(`${base}/v22.0`);
+    expect(adsGraphBase()).toBe(`${base}/v22.0`);
   });
 
   it("the ad gate is the same: bad value falls on the real host", () => {
     const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     process.env.META_ADS_GRAPH_BASE_URL = "nao-e-url";
-    expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
+    expect(adsGraphHost()).toBe(DEFAULT_ADS_GRAPH_HOST);
     expect(String(notice.mock.calls[0]![0])).toContain("META_ADS_GRAPH_BASE_URL");
     vi.restoreAllMocks();
   });
@@ -273,8 +273,8 @@ describe("VACUITY CONTROL — the receiver saw the request, some", () => {
     const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");
     const { sendTemplate } = await import("@/lib/channels/meta/send-template");
     const { getAdapter } = await import("@/lib/channels");
-    const { transporteMeta: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
-    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    const { metaTransport: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
+    const { buildUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
 
 
 

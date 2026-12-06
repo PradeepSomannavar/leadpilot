@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
-import type { CampoDoFunilParaRotulo } from "@/lib/propostas/documento/rotulos-das-variaveis";
+import type { PipelineFieldForLabel } from "@/lib/propostas/documento/rotulos-das-variaveis";
 import { createClient } from "@/lib/supabase/server";
 import { EditorDeModelo } from "./_client";
 
@@ -13,7 +13,7 @@ export const metadata = { title: "Proposal template" };
  * Os campos do NEGÓCIO com o rótulo que a empresa deu (#4533) — a lista que o
  * editor mostra como `{{lead.<chave>}}`.
  */
-async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<CampoDoFunilParaRotulo[]> {
+async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<PipelineFieldForLabel[]> {
   try {
     const supabase = await createClient();
     const { data } = await supabase
@@ -24,7 +24,7 @@ async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<Cam
       .order("position");
 
     const vistos = new Set<string>();
-    const saida: CampoDoFunilParaRotulo[] = [];
+    const saida: PipelineFieldForLabel[] = [];
     for (const linha of (data ?? []) as Array<{ settings?: Record<string, unknown> | null }>) {
       for (const campo of pipelineFields(linha.settings ?? null)) {
         if (vistos.has(campo.key)) continue;

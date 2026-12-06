@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
+import { otherSystemFeatures } from "@/lib/onboarding/o-que-mais-existe";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
-const PIECES = oQueMaisExiste();
+const PIECES = otherSystemFeatures();
 
 describe("what more existe", () => {
   it("mostra the punhado, nãthe the 34 telas", () => {

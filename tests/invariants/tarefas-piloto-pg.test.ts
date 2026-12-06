@@ -10,7 +10,7 @@ import { conferirResponsavel } from "@/lib/tarefas/responsavel";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushAoUsuario: vi.fn(async () => undefined),
+  sendPushToUser: vi.fn(async () => undefined),
 }));
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");

@@ -6,7 +6,7 @@ vi.mock("@/lib/audit", () => ({ audit: (e: unknown) => auditSpy(e) }));
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { crmListContactOrders, crmSearchProducts, motivoDoVazioDaBusca } from "@/lib/mcp/tools/comercio";
+import { crmListContactOrders, crmSearchProducts, emptySearchReason } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
 
 
@@ -221,16 +221,16 @@ describe("what the panel can now tell", () => {
 
 describe("reasonDoVazioDaBusca: only empty DECLARED account", () => {
   it("list with item is never empty, no matter how many times the reason appears", () => {
-    expect(motivoDoVazioDaBusca({ produtos: [product()], motivo: "nao_encontrado" })).toBeNull();
+    expect(emptySearchReason({ produtos: [product()], motivo: "nao_encontrado" })).toBeNull();
   });
 
   it("empty for no reason continues to be successful — that was what the defect required so as not to spread", () => {
-    expect(motivoDoVazioDaBusca({ produtos: [] })).toBeNull();
-    expect(motivoDoVazioDaBusca({ produtos: [], motivo: "" })).toBeNull();
-    expect(motivoDoVazioDaBusca(null)).toBeNull();
+    expect(emptySearchReason({ produtos: [] })).toBeNull();
+    expect(emptySearchReason({ produtos: [], motivo: "" })).toBeNull();
+    expect(emptySearchReason(null)).toBeNull();
   });
 
   it("empty with reason returns the reason, which is what the audit records", () => {
-    expect(motivoDoVazioDaBusca({ produtos: [], motivo: "varredura_parcial" })).toBe("varredura_parcial");
+    expect(emptySearchReason({ produtos: [], motivo: "varredura_parcial" })).toBe("varredura_parcial");
   });
 });

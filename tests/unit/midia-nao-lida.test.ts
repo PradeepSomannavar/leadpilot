@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
+import { UNREAD_MARKER as MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
 import { KIND_LABEL, kindLabel } from "@/lib/ai/agent-inbox-copy";
 
 describe("the marker the agent receives", () => {

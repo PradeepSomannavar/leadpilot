@@ -16,7 +16,7 @@ import {
 } from "@/lib/ai/decisao/pedidos";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { ehOptOutProvavel, ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
+import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -28,7 +28,7 @@ type Db = Parameters<typeof hasSessionCoverage>[0];
 
 
 export function regraDeHoje(messages: readonly string[], words: readonly string[]): RuleMatch {
-  const unsubscribe = messages.some((m) => ehPedidoDeOptOut(m) || ehOptOutProvavel(m));
+  const unsubscribe = messages.some((m) => isOptOutRequest(m) || isLikelyOptOut(m));
   return {
     humano:
       unsubscribe || messages.some((m) => detectHumanHandoffRequest(m) || matchesHandoffKeyword(m, words)),

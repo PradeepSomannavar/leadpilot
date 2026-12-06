@@ -1,6 +1,6 @@
 
 import { CONVERSATION_PROVIDERS } from "./provedores";
-import type { DecisaoDeTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import type { TranscriptionDecision } from "@/lib/messaging/media/escada-de-transcricao";
 import { POINT_BY_ID, type AiPoint } from "./registro";
 
 
@@ -114,7 +114,7 @@ export interface DecisionInput {
 
   economicoDoProvedor?: (provider: string, currentModel: string | null) => string | null;
 
-  transcricao?: DecisaoDeTranscricao | null;
+  transcricao?: TranscriptionDecision | null;
 }
 
 export interface BindingDecision {

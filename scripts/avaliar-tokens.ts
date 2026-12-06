@@ -330,7 +330,7 @@ async function run(): Promise<void> {
   const { createDefaultRegistry } = await import("@/lib/agent-engine/edge/llm/providers");
   const { getRequestPool } = await import("@/lib/agent-engine/db/request-pool");
   const { getToolByName } = await import("@/lib/mcp/tools");
-  const { ehUuidDeAterro: isUuidOfLandfill } = await import("@/lib/mcp/uuid-de-aterro");
+  const { isPlaceholderUuid: isUuidOfLandfill } = await import("@/lib/mcp/uuid-de-aterro");
 
   const deps = requestTurnDeps();
 

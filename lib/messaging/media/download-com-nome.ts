@@ -1,5 +1,5 @@
 
-export function cabecalhoDeDownload(name: string): string {
+export function downloadHeader(name: string): string {
   const withoutAccent = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const ascii = withoutAccent.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
 
@@ -14,7 +14,7 @@ export function cabecalhoDeDownload(name: string): string {
  * O SDK do Storage codifica a URL inteira depois de montar `download` com
  * URLSearchParams.
  */
-export function urlAssinadaParaDownload(urlSigned: string, name: string): string {
+export function signedDownloadUrl(urlSigned: string, name: string): string {
   const destination = new URL(urlSigned);
   destination.searchParams.set("download", name);
   return destination.toString();

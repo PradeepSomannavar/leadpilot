@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 
 import { Robot, Gear } from "@/lib/ui/icons";
-import { autorNaTela, mudadoPorAgente } from "@/lib/operacao/autoria";
+import { displayedAuthor, changedByAgent } from "@/lib/operacao/autoria";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -20,10 +20,10 @@ export function SeloDeAutoria({
 }) {
   const localeOfData = useLocaleDeData();
   const t = useT();
-  const text = autorNaTela(kind);
+  const text = displayedAuthor(kind);
   if (!text) return null;
 
-  const ofAgent = mudadoPorAgente(kind);
+  const ofAgent = changedByAgent(kind);
   const Icon = ofAgent ? Robot : Gear;
   const when = inLocal
     ? ` ${formatDistanceToNowStrict(new Date(inLocal), { addSuffix: true, locale: localeOfData })}`

@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  MOTIVOS_DO_APARELHO,
-  MOTIVOS_QUE_DESLIGAM,
-  encerrarPushDesteAparelho,
-  pushNaoEntrega,
+  DEVICE_REASONS,
+  DISABLING_REASONS,
+  endPushOnThisDevice,
+  pushDoesNotDeliver,
   syncPushSubscription,
-  type MotivoDoIgnorado,
+  type SkipReason,
 } from "./push_client";
 import { NOTIFY_UI_CATEGORIES } from "./prefs";
 
 
-const ALL_THE_REASONS: MotivoDoIgnorado[] = [
+const ALL_THE_REASONS: SkipReason[] = [
   "fora_do_navegador",
   "preferencia_do_usuario",
-  ...MOTIVOS_DO_APARELHO,
+  ...DEVICE_REASONS,
 ];
 
 const order: string[] = [];
@@ -52,7 +52,7 @@ afterEach(() => {
 describe("encerrarPushDesteAparelho", () => {
   it("manda the DELETE with the endpoint before of cancelar the inscriçãthe in the navegador", async () => {
     withServiceWorker({ endpoint: "https://push/1", unsubscribe });
-    await encerrarPushDesteAparelho();
+    await endPushOnThisDevice();
     expect(order).toEqual(["delete", "unsubscribe"]);
     const [url, init] = fetchFake.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/v1/notifications/push");
@@ -63,30 +63,30 @@ describe("encerrarPushDesteAparelho", () => {
   it("DELETE falhando nãthe prevents the cancelamento, and the promessa resolve", async () => {
     fetchFake.mockRejectedValueOnce(new Error("rede fora"));
     withServiceWorker({ endpoint: "https://push/1", unsubscribe });
-    await expect(encerrarPushDesteAparelho()).resolves.toBeUndefined();
+    await expect(endPushOnThisDevice()).resolves.toBeUndefined();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it("cancelamento falhando também nãthe lançthe", async () => {
     unsubscribe.mockRejectedValueOnce(new Error("x"));
     withServiceWorker({ endpoint: "https://push/1", unsubscribe });
-    await expect(encerrarPushDesteAparelho()).resolves.toBeUndefined();
+    await expect(endPushOnThisDevice()).resolves.toBeUndefined();
   });
 
   it("without inscriçãthe: none pedido to the server", async () => {
     withServiceWorker(null);
-    await encerrarPushDesteAparelho();
+    await endPushOnThisDevice();
     expect(fetchFake).not.toHaveBeenCalled();
   });
 
   it("without service worker in the navegador: none pedido and none lançamento", async () => {
-    await expect(encerrarPushDesteAparelho()).resolves.toBeUndefined();
+    await expect(endPushOnThisDevice()).resolves.toBeUndefined();
     expect(fetchFake).not.toHaveBeenCalled();
   });
 
   it("nãthe registra service worker for sair", async () => {
     withServiceWorker({ endpoint: "https://push/1", unsubscribe });
-    await encerrarPushDesteAparelho();
+    await endPushOnThisDevice();
     expect(register).not.toHaveBeenCalled();
   });
 });
@@ -184,7 +184,7 @@ describe("syncPushSubscription", () => {
 
       expect(result).toEqual({ situacao: "ignorado", motivo: "sem_vapid" });
 
-      expect(pushNaoEntrega(result)).toBe(false);
+      expect(pushDoesNotDeliver(result)).toBe(false);
     });
 
     it("without the service worker registrado: reason `sem_service_worker`", async () => {
@@ -197,7 +197,7 @@ describe("syncPushSubscription", () => {
       const result = await syncPushSubscription();
 
       expect(result).toEqual({ situacao: "ignorado", motivo: "sem_service_worker" });
-      expect(pushNaoEntrega(result)).toBe(false);
+      expect(pushDoesNotDeliver(result)).toBe(false);
     });
 
     it("inscriçãthe without endpoint and without the chaves: reason `inscricao_incompleta`", async () => {
@@ -208,7 +208,7 @@ describe("syncPushSubscription", () => {
       const result = await syncPushSubscription();
 
       expect(result).toEqual({ situacao: "ignorado", motivo: "inscricao_incompleta" });
-      expect(pushNaoEntrega(result)).toBe(true);
+      expect(pushDoesNotDeliver(result)).toBe(true);
     });
 
     it("the navegador rejection create the inscriçãthe: reason `navegador_recusou`, without rejeitar", async () => {
@@ -217,7 +217,7 @@ describe("syncPushSubscription", () => {
       const result = await syncPushSubscription();
 
       expect(result).toEqual({ situacao: "ignorado", motivo: "navegador_recusou" });
-      expect(pushNaoEntrega(result)).toBe(true);
+      expect(pushDoesNotDeliver(result)).toBe(true);
     });
 
     it("preferência of the pessoa (all the pushes desligados): reason `preferencia_do_usuario`", async () => {
@@ -228,7 +228,7 @@ describe("syncPushSubscription", () => {
       expect(result).toEqual({ situacao: "ignorado", motivo: "preferencia_do_usuario" });
 
 
-      expect(pushNaoEntrega(result)).toBe(false);
+      expect(pushDoesNotDeliver(result)).toBe(false);
     });
 
     it("fora of the navegador (SSR): reason `fora_do_navegador`", async () => {
@@ -239,7 +239,7 @@ describe("syncPushSubscription", () => {
         const result = await syncPushSubscription();
 
         expect(result).toEqual({ situacao: "ignorado", motivo: "fora_do_navegador" });
-        expect(pushNaoEntrega(result)).toBe(false);
+        expect(pushDoesNotDeliver(result)).toBe(false);
       } finally {
         globalThis.window = actualWindow;
       }
@@ -251,26 +251,26 @@ describe("syncPushSubscription", () => {
       const result = await syncPushSubscription();
 
       expect(result).toEqual({ situacao: "sem_rede", motivo: "" });
-      expect(pushNaoEntrega(result)).toBe(true);
+      expect(pushDoesNotDeliver(result)).toBe(true);
     });
   });
 
   describe("pushNaoEntrega — the tabela causa × interruptor", () => {
     it("`ativo` nãthe desliga; `recusado`/`sem_rede` desligam (what the #3116 já mede)", () => {
-      expect(pushNaoEntrega({ situacao: "ativo", motivo: "" })).toBe(false);
-      expect(pushNaoEntrega({ situacao: "recusado", motivo: "Invalid fields." })).toBe(true);
-      expect(pushNaoEntrega({ situacao: "sem_rede", motivo: "" })).toBe(true);
+      expect(pushDoesNotDeliver({ situacao: "ativo", motivo: "" })).toBe(false);
+      expect(pushDoesNotDeliver({ situacao: "recusado", motivo: "Invalid fields." })).toBe(true);
+      expect(pushDoesNotDeliver({ situacao: "sem_rede", motivo: "" })).toBe(true);
     });
 
     it("CONTROLE: preferência of the pessoa and `fora of the navegador` NÃthe desligam", () => {
-      expect(pushNaoEntrega({ situacao: "ignorado", motivo: "preferencia_do_usuario" })).toBe(false);
-      expect(pushNaoEntrega({ situacao: "ignorado", motivo: "fora_do_navegador" })).toBe(false);
+      expect(pushDoesNotDeliver({ situacao: "ignorado", motivo: "preferencia_do_usuario" })).toBe(false);
+      expect(pushDoesNotDeliver({ situacao: "ignorado", motivo: "fora_do_navegador" })).toBe(false);
     });
 
 
 
     it("só the navegador that rejection or returns inscriçãthe incompleta desliga; without VAPID and without service worker NÃthe", () => {
-      const expected: Record<MotivoDoIgnorado, boolean> = {
+      const expected: Record<SkipReason, boolean> = {
         fora_do_navegador: false,
         preferencia_do_usuario: false,
         sem_vapid: false,
@@ -278,16 +278,16 @@ describe("syncPushSubscription", () => {
         inscricao_incompleta: true,
         navegador_recusou: true,
       };
-      expect(MOTIVOS_DO_APARELHO.length, "a lista de motivos encolheu para nada").toBe(4);
-      expect([...MOTIVOS_QUE_DESLIGAM].sort()).toEqual(["inscricao_incompleta", "navegador_recusou"]);
+      expect(DEVICE_REASONS.length, "a lista de motivos encolheu para nada").toBe(4);
+      expect([...DISABLING_REASONS].sort()).toEqual(["inscricao_incompleta", "navegador_recusou"]);
       for (const reason of ALL_THE_REASONS) {
-        expect(pushNaoEntrega({ situacao: "ignorado", motivo: reason }), reason).toBe(expected[reason]);
+        expect(pushDoesNotDeliver({ situacao: "ignorado", motivo: reason }), reason).toBe(expected[reason]);
       }
     });
 
     it("without notícia none (undefined), nãthe mexe in the interruptor", () => {
-      expect(pushNaoEntrega(undefined)).toBe(false);
-      expect(pushNaoEntrega(null)).toBe(false);
+      expect(pushDoesNotDeliver(undefined)).toBe(false);
+      expect(pushDoesNotDeliver(null)).toBe(false);
     });
   });
 });

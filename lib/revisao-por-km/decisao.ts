@@ -1,24 +1,24 @@
 import {
-  type ConfigDeRevisaoPorKm,
-  type ResultadoDaProjecao,
-  configuracaoDeRevisaoPorKm,
-  projetarProximaRevisao,
+  type MileageReviewConfig,
+  type ProjectionResult,
+  mileageReviewConfiguration,
+  projectNextReview,
 } from "@/lib/revisao-por-km/conta";
 
-export type ResultadoDaArmacao =
-  | { status: "armada"; data: string; dia_do_aviso: string; campo: string; projecao: Extract<ResultadoDaProjecao, { status: "projetada" }> }
+export type SchedulingResult =
+  | { status: "armada"; data: string; dia_do_aviso: string; campo: string; projecao: Extract<ProjectionResult, { status: "projetada" }> }
   | { status: "nenhuma_escrita"; motivo: "ja_gravada" | "km_sem_avanco" | "sem_km" | "sem_data_de_retirada" | "sem_ritmo" | "sem_configuracao" | "configuracao_invalida" | "modulo_desligado"; detalhe?: string }
   | { status: "falhou"; motivo: "gravacao_recusada" | "gravacao_falhou"; detalhe?: string };
 
-export interface ContextoDaArmacao {
+export interface SchedulingContext {
   settings: Record<string, unknown> | null;
   campos: Record<string, unknown>;
   camposAnteriores?: Record<string, unknown>;
   hoje: string;
 }
 
-export function mexeuNaQuilometragem(
-  config: ConfigDeRevisaoPorKm,
+export function mileageChanged(
+  config: MileageReviewConfig,
   previousItems: Record<string, unknown> | undefined,
   currentItems: Record<string, unknown>,
 ): boolean {
@@ -35,11 +35,11 @@ export function mexeuNaQuilometragem(
   });
 }
 
-export async function armarProximaRevisao(
-  context: ContextoDaArmacao,
+export async function scheduleNextReview(
+  context: SchedulingContext,
   save: (fields: Record<string, unknown>) => Promise<boolean>,
-): Promise<ResultadoDaArmacao> {
-  const read = configuracaoDeRevisaoPorKm(context.settings);
+): Promise<SchedulingResult> {
+  const read = mileageReviewConfiguration(context.settings);
   if (!read.ok) {
     return read.motivo === "ausente"
       ? { status: "nenhuma_escrita", motivo: "sem_configuracao" }
@@ -51,11 +51,11 @@ export async function armarProximaRevisao(
   }
   const config = read.config;
 
-  if (!mexeuNaQuilometragem(config, context.camposAnteriores, context.campos)) {
+  if (!mileageChanged(config, context.camposAnteriores, context.campos)) {
     return { status: "nenhuma_escrita", motivo: "ja_gravada" };
   }
 
-  const projection = projetarProximaRevisao({
+  const projection = projectNextReview({
     config,
     campos: context.campos,
     hoje: context.hoje,

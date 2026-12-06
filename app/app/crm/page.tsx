@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { translate } from "@/lib/i18n/dicionario";
 import { enabledModules } from "@/lib/instalacao/modulos";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function CrmHubPage() {
   }
 
   const enabledCapabilities = activeOrg
-    ? await capacidadesDaOrganizacao(createAdminClient(), activeOrg.orgId)
+    ? await organizationCapabilities(createAdminClient(), activeOrg.orgId)
     : [];
 
   return (

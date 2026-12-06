@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
+import { TYPE_LABEL } from "@/lib/messaging/previa-da-mensagem";
 
 import { NOTIFY_KINDS } from "./kinds";
 import { NOTIFY_UI_CATEGORIES } from "./prefs";
@@ -24,7 +24,7 @@ export const pushPayloadSchema = z.object({
 
 export type PushPayload = z.infer<typeof pushPayloadSchema>;
 
-export function montarPayloadDeInbound(input: {
+export function buildInboundPayload(input: {
   brand: string;
   conversationId: string | null;
   preview: string;
@@ -34,7 +34,7 @@ export function montarPayloadDeInbound(input: {
 }): PushPayload {
   const title = input.contactName?.trim() || "New message";
   void input.brand;
-  const body = truncar(input.preview);
+  const body = truncate(input.preview);
   const prefix = NOTIFY_KINDS.message_inbound.tagPrefix;
   const tag = input.conversationId ? `${prefix}:${input.conversationId}` : prefix;
   const href = input.conversationId ? `/app/inbox?id=${input.conversationId}` : "/app/inbox";
@@ -45,16 +45,16 @@ export function montarPayloadDeInbound(input: {
 const NEW_MESSAGE = "New message";
 
 
-export function corpoDoAvisoDeMensagem(
+export function messageNoticeBody(
   type: string,
   preview: string | null | undefined,
 ): { body: string; corpoSemPrevia: string } {
-  if (type === "text") return { body: truncar(preview?.trim() || NEW_MESSAGE), corpoSemPrevia: NEW_MESSAGE };
-  const label = Object.hasOwn(ROTULO_DO_TIPO, type) ? ROTULO_DO_TIPO[type]! : NEW_MESSAGE;
+  if (type === "text") return { body: truncate(preview?.trim() || NEW_MESSAGE), corpoSemPrevia: NEW_MESSAGE };
+  const label = Object.hasOwn(TYPE_LABEL, type) ? TYPE_LABEL[type]! : NEW_MESSAGE;
   return { body: label, corpoSemPrevia: label };
 }
 
-export function truncar(text: string): string {
+export function truncate(text: string): string {
   const t = text.trim().replace(/\s+/g, " ");
   if (t.length <= PUSH_PAYLOAD_MAX) return t;
   return `${t.slice(0, PUSH_PAYLOAD_MAX - 1)}…`;

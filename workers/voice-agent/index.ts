@@ -23,7 +23,7 @@ import {
 } from "./recusa-bloqueado";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
 import { publicarLigacaoPerdida } from "@/lib/voip/evento-de-ligacao-perdida";
@@ -303,7 +303,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
     .select("status")
     .eq("id", callRow.organization_id)
     .maybeSingle();
-  if (orgErr || !ehOperante(org?.status)) {
+  if (orgErr || !isOperating(org?.status)) {
     console.warn(`[audiosocket] voz_org_suspensa org ${callRow.organization_id} — encerrando`);
     socket.end();
     return;

@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { expect, test } from "./helpers/test";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { corpoDaLocalizacao } from "../../lib/messaging/localizacao";
+import { locationBody } from "../../lib/messaging/localizacao";
 import { abreConversa, admin, captura, creds, insere, login, registra } from "./qa-l12-comum";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -146,7 +146,7 @@ test.describe("Maps in Providers", () => {
       status: "delivered",
       sent_via: "external_device",
       type: "location",
-      body: corpoDaLocalizacao(location),
+      body: locationBody(location),
       metadata: { location: location },
       sent_at: now,
     });

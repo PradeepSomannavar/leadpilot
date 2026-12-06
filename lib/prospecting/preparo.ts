@@ -4,26 +4,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { configPadraoDaOrganizacao, type ConfigPadrao } from "./config-padrao";
-import { personalizacaoDaOrganizacao } from "./personalizar";
-import { gerarPreviaDoCandidato } from "./previa-gerar";
-import { opcoesDoPreparo } from "./opcoes-do-preparo";
-import { gravarPrevia, previaPorGerar } from "./previa";
+import { defaultOrganizationConfig, type DefaultConfig } from "./config-padrao";
+import { organizationPersonalization } from "./personalizar";
+import { generateCandidatePreview } from "./previa-gerar";
+import { preparationOptions } from "./opcoes-do-preparo";
+import { savePreview, pendingPreview } from "./previa";
 import { campaignConfigSchema, type Prospect } from "./schema";
-import { enriquecerSitesPendentes } from "./site-enrich";
+import { enrichPendingSites } from "./site-enrich";
 import {
-  consultaPelaConexao,
-  TETO_DE_WHATSAPP_POR_RODADA,
-  verificarWhatsappPendentes,
-  type ConsultaWhatsapp,
+  lookupThroughConnection,
+  WHATSAPP_CAP_PER_ROUND,
+  verifyPendingWhatsapp,
+  type WhatsappLookup,
 } from "./whatsapp";
 
-export const TETO_PREVIAS_POR_RODADA = 8;
+export const PREVIEW_CAP_PER_ROUND = 8;
 const PREVIEWS_IN_PARALLEL = 3;
 const MAX_FAILURES_BY_ROUND = 3;
 const LIMIT_OF_SITES_BY_ROUND = 30;
 
-export interface ResumoDoPreparo {
+export interface PreparationSummary {
   whatsapp: number;
   sites: number;
   previas: number;
@@ -39,14 +39,14 @@ type CandidateOfPreparation = {
   contact_id: string | null;
 };
 
-export interface DependenciasDoPreparo {
+export interface PreparationDependencies {
   conferirWhatsapp: (admin: SupabaseClient) => Promise<boolean>;
-  consultaWhatsapp: typeof consultaPelaConexao;
+  consultaWhatsapp: typeof lookupThroughConnection;
   dormir?: (ms: number) => Promise<void>;
 }
-const DEPENDENCIES_DEFAULT: DependenciasDoPreparo = {
+const DEPENDENCIES_DEFAULT: PreparationDependencies = {
   conferirWhatsapp: (admin) => isModuleEnabled(admin, "conferir_whatsapp"),
-  consultaWhatsapp: consultaPelaConexao,
+  consultaWhatsapp: lookupThroughConnection,
 };
 
 const keyOfLock = (org: string) => `prospecting:${org}:preparo`;
@@ -63,15 +63,15 @@ const SQL_CANDIDATES_TO_PREVIEW =
 const messageOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
-export async function prepararCandidatos(
+export async function prepareCandidates(
   pool: pg.Pool,
   admin: SupabaseClient,
   org: string,
   requestId: string,
   deadline: number,
-  deps: DependenciasDoPreparo = DEPENDENCIES_DEFAULT,
-): Promise<ResumoDoPreparo> {
-  const summary: ResumoDoPreparo = { whatsapp: 0, sites: 0, previas: 0, pulou: false };
+  deps: PreparationDependencies = DEPENDENCIES_DEFAULT,
+): Promise<PreparationSummary> {
+  const summary: PreparationSummary = { whatsapp: 0, sites: 0, previas: 0, pulou: false };
   const db = await pool.connect();
   let locked = false;
   let errorInUnlock: Error | undefined;
@@ -113,8 +113,8 @@ async function work(
   org: string,
   requestId: string,
   deadline: number,
-  summaryLocal: ResumoDoPreparo,
-  deps: DependenciasDoPreparo,
+  summaryLocal: PreparationSummary,
+  deps: PreparationDependencies,
 ): Promise<void> {
   if (Date.now() >= deadline) return;
   const campaigns = (
@@ -125,8 +125,8 @@ async function work(
   ).rows;
 
   const check = campaigns.length > 0 && (await deps.conferirWhatsapp(admin));
-  let remainingOfWhatsapp = check ? TETO_DE_WHATSAPP_POR_RODADA : 0;
-  const queries = new Map<string, ConsultaWhatsapp | null>();
+  let remainingOfWhatsapp = check ? WHATSAPP_CAP_PER_ROUND : 0;
+  const queries = new Map<string, WhatsappLookup | null>();
   for (const c of campaigns) {
     if (remainingOfWhatsapp <= 0 || Date.now() >= deadline) break;
     try {
@@ -136,7 +136,7 @@ async function work(
         queries.set(channel ?? "", await deps.consultaWhatsapp(db, org, channel));
       const queryLocal = queries.get(channel ?? "");
       if (!queryLocal) continue;
-      const r = await verificarWhatsappPendentes(
+      const r = await verifyPendingWhatsapp(
         db,
         org,
         requestId,
@@ -162,9 +162,9 @@ async function work(
   let remainingOfSites = LIMIT_OF_SITES_BY_ROUND;
   for (const c of campaigns) {
     if (remainingOfSites <= 0 || Date.now() >= deadline) break;
-    if (!opcoesDoPreparo(c.search).avaliarSite) continue;
+    if (!preparationOptions(c.search).avaliarSite) continue;
     try {
-      const r = await enriquecerSitesPendentes(db, org, requestId, deadline, c.id, remainingOfSites);
+      const r = await enrichPendingSites(db, org, requestId, deadline, c.id, remainingOfSites);
       summaryLocal.sites += r.enriquecidos;
       remainingOfSites -= r.enriquecidos;
     } catch (error) {
@@ -177,19 +177,19 @@ async function work(
     }
   }
 
-  let defaultLocal: ConfigPadrao | null | undefined;
-  const customization = await personalizacaoDaOrganizacao(db, org);
-  let slots = TETO_PREVIAS_POR_RODADA;
+  let defaultLocal: DefaultConfig | null | undefined;
+  const customization = await organizationPersonalization(db, org);
+  let slots = PREVIEW_CAP_PER_ROUND;
   let failures = 0;
   const byCampaign: Record<string, number> = {};
 
   for (const c of campaigns) {
     if (slots <= 0 || failures >= MAX_FAILURES_BY_ROUND || Date.now() >= deadline) break;
-    if (!opcoesDoPreparo(c.search).gerarPrevia) continue;
+    if (!preparationOptions(c.search).gerarPrevia) continue;
     const cfg = campaignConfigSchema.safeParse(c.config);
     let configOfPreview: unknown = c.config;
     if (!cfg.success || !cfg.data.agent_id) {
-      if (defaultLocal === undefined) defaultLocal = await configPadraoDaOrganizacao(db, org);
+      if (defaultLocal === undefined) defaultLocal = await defaultOrganizationConfig(db, org);
       if (!defaultLocal) continue;
       configOfPreview = defaultLocal.config;
     }
@@ -198,7 +198,7 @@ async function work(
     const candidates = (
       await db.query<CandidateOfPreparation>(SQL_CANDIDATES_TO_PREVIEW, [org, c.id, slots])
     ).rows
-      .filter((x) => previaPorGerar(x, nowIso))
+      .filter((x) => pendingPreview(x, nowIso))
       .slice(0, slots);
 
     for (let i = 0; i < candidates.length; ) {
@@ -209,7 +209,7 @@ async function work(
       await Promise.all(
         batch.map(async (x) => {
           try {
-            const r = await gerarPreviaDoCandidato(
+            const r = await generateCandidatePreview(
               pool,
               org,
               {
@@ -233,7 +233,7 @@ async function work(
               });
               return;
             }
-            await gravarPrevia(db, {
+            await savePreview(db, {
               organizationId: org,
               campaignId: c.id,
               candidateId: x.id,

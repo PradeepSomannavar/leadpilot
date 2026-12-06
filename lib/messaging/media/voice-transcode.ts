@@ -10,18 +10,18 @@ export { MAX_VOICE_BYTES, VOICE_MIME } from "@/lib/messaging/media/voice-constan
 
 
 
-export const TETO_REPRODUCAO_BYTES = 5 * 1024 * 1024;
+export const PLAYBACK_CAP_BYTES = 5 * 1024 * 1024;
 
 
-export const CONVERSOES_SIMULTANEAS = 2;
+export const CONCURRENT_CONVERSIONS = 2;
 let conversionsAtCourse = 0;
 
 /** E no máximo esta quantidade por ORGANIZAÇÃO, dentro do teto acima: */
-export const CONVERSOES_POR_ORGANIZACAO = 1;
+export const CONVERSIONS_PER_ORGANIZATION = 1;
 const atCourseByOrganization = new Map<string, number>();
 
 
-export class ConversorOcupado extends Error {
+export class ConverterBusy extends Error {
   constructor() {
     super("conversor_ocupado");
     this.name = "ConversorOcupado";
@@ -40,7 +40,7 @@ function isWebm(base: string): boolean {
 }
 
 
-export function precisaTranscodificar(mime: string, noteOfVoice = false): boolean {
+export function needsTranscoding(mime: string, noteOfVoice = false): boolean {
   const base = baseOfMime(mime);
   if (isWebm(base)) return true;
   if (!noteOfVoice) return false;
@@ -48,7 +48,7 @@ export function precisaTranscodificar(mime: string, noteOfVoice = false): boolea
   return isAudio && base !== "audio/ogg" && base !== "audio/opus";
 }
 
-export interface Transcodificacao {
+export interface Transcoding {
   buffer: Buffer;
   mime: string;
 
@@ -56,7 +56,7 @@ export interface Transcodificacao {
 }
 
 
-export const ENTRADA_ACEITA = [
+export const ACCEPTED_INPUT = [
   "-protocol_whitelist", "file",
   "-format_whitelist", "ogg,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2",
 ] as const;
@@ -80,11 +80,11 @@ async function runFfmpeg(args: string[], cwd: string): Promise<void> {
 }
 
 
-export async function transcodificarNotaDeVoz(
+export async function transcodeVoiceNote(
   input: { buffer: Buffer; mime: string; notaDeVoz?: boolean },
   deps: { run?: typeof runFfmpeg } = {},
-): Promise<Transcodificacao> {
-  if (!precisaTranscodificar(input.mime, input.notaDeVoz)) {
+): Promise<Transcoding> {
+  if (!needsTranscoding(input.mime, input.notaDeVoz)) {
     return { buffer: input.buffer, mime: input.mime, convertido: false };
   }
   if (input.buffer.length > MAX_VOICE_BYTES) {
@@ -102,7 +102,7 @@ export async function transcodificarNotaDeVoz(
     const codec = isWebm(baseOfMime(input.mime))
       ? ["-c:a", "copy"]
       : ["-c:a", "libopus", "-b:a", "24k", "-ac", "1", "-ar", "48000"];
-    await execute([...ENTRADA_ACEITA, "-i", entry, "-vn", ...codec, "-f", "ogg", output], dir);
+    await execute([...ACCEPTED_INPUT, "-i", entry, "-vn", ...codec, "-f", "ogg", output], dir);
     const buffer = await readFile(output);
     if (buffer.length === 0) return { buffer: input.buffer, mime: input.mime, convertido: false };
     return { buffer, mime: VOICE_MIME, convertido: true };
@@ -114,15 +114,15 @@ export async function transcodificarNotaDeVoz(
 }
 
 
-export async function paraReproducaoAac(
+export async function toAacForPlayback(
   buffer: Buffer,
   organizationId: string,
   deps: { run?: typeof runFfmpeg } = {},
 ): Promise<Buffer> {
-  if (buffer.length > TETO_REPRODUCAO_BYTES) throw new Error("audio_grande_demais");
+  if (buffer.length > PLAYBACK_CAP_BYTES) throw new Error("audio_grande_demais");
   const fromOrganization = atCourseByOrganization.get(organizationId) ?? 0;
-  if (conversionsAtCourse >= CONVERSOES_SIMULTANEAS || fromOrganization >= CONVERSOES_POR_ORGANIZACAO) {
-    throw new ConversorOcupado();
+  if (conversionsAtCourse >= CONCURRENT_CONVERSIONS || fromOrganization >= CONVERSIONS_PER_ORGANIZATION) {
+    throw new ConverterBusy();
   }
   const execute = deps.run ?? runFfmpeg;
   conversionsAtCourse++;
@@ -134,7 +134,7 @@ export async function paraReproducaoAac(
     const output = join(dir, "out.m4a");
     await writeFile(entry, buffer);
     await execute(
-      [...ENTRADA_ACEITA, "-i", entry, "-vn", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "-f", "mp4", output],
+      [...ACCEPTED_INPUT, "-i", entry, "-vn", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "-f", "mp4", output],
       dir,
     );
     const converted = await readFile(output);

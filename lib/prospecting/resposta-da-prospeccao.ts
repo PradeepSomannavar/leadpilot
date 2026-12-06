@@ -3,28 +3,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Db } from "@/lib/db";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { normalizarTexto } from "@/lib/opt-out/deteccao";
+import { normalizeText } from "@/lib/opt-out/deteccao";
 import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
 import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
 
-export const JANELA_DA_ULTIMA_ABORDAGEM_MS = 30 * 24 * 60 * 60 * 1000;
+export const LAST_OUTREACH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface JanelaDaProspeccao {
+export interface ProspectingWindow {
   negocioAberto: { id: string; ownerUserId: string | null } | null;
   ultimaAbordagemEm: string | null;
 }
 
-export function dentroDaJanelaDaProspeccao(window: JanelaDaProspeccao, nowMs: number): boolean {
+export function withinProspectingWindow(window: ProspectingWindow, nowMs: number): boolean {
   if (window.negocioAberto) return true;
   const outreach = window.ultimaAbordagemEm ? Date.parse(window.ultimaAbordagemEm) : Number.NaN;
-  return !Number.isNaN(outreach) && nowMs - outreach <= JANELA_DA_ULTIMA_ABORDAGEM_MS;
+  return !Number.isNaN(outreach) && nowMs - outreach <= LAST_OUTREACH_WINDOW_MS;
 }
 
-export async function lerJanelaDaProspeccao(
+export async function readProspectingWindow(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
-): Promise<JanelaDaProspeccao | null> {
+): Promise<ProspectingWindow | null> {
   const [leads, outreachMessages] = await Promise.all([
     admin
       .from("crm_leads")
@@ -54,26 +54,26 @@ export async function lerJanelaDaProspeccao(
   };
 }
 
-export const TITULO_DA_RETOMADA = "Follow up on prospecting: {{contact.name}} asked to talk later";
+export const RESUMPTION_TITLE = "Follow up on prospecting: {{contact.name}} asked to talk later";
 
-export function prazoDaRetomadaEmDias(text: string): number {
+export function resumptionDeadlineInDays(text: string): number {
   return /\b(?:semana\s+que\s+(?:vem|viene)|proxima\s+semana|mais\s+tarde|mas\s+tarde)\b/u.test(
-    normalizarTexto(text),
+    normalizeText(text),
   )
     ? 7
     : 30;
 }
 
-export interface PedidoDeRetomada {
+export interface ResumptionRequest {
   organizationId: string;
   contactId: string;
   texto: string;
-  negocio: JanelaDaProspeccao["negocioAberto"];
+  negocio: ProspectingWindow["negocioAberto"];
   atendenteDaConversa: string | null;
   requestId: string;
 }
 
-export type ResultadoDaRetomada =
+export type ResumptionResult =
   | { criada: true; tarefaId: string }
   | { criada: false; motivo: "sem_responsavel" | "ja_tem_tarefa_aberta" }
   | { criada: false; motivo: "falha"; erro: string };
@@ -95,7 +95,7 @@ const SQL_OF_OWNER = `
    order by array_position(c.ids, u.user_id) nulls last, u.created_at
    limit 1`;
 
-export async function criarTarefaDeRetomada(db: Db, request: PedidoDeRetomada): Promise<ResultadoDaRetomada> {
+export async function createResumptionTask(db: Db, request: ResumptionRequest): Promise<ResumptionResult> {
   try {
     const owner = await db.queryOne<{ user_id: string }>(SQL_OF_OWNER, [
       request.organizationId,
@@ -120,8 +120,8 @@ export async function criarTarefaDeRetomada(db: Db, request: PedidoDeRetomada): 
     );
     const r = await criarTarefaInterna(db, {
       organizationId: request.organizationId,
-      titulo: translate(TITULO_DA_RETOMADA, normalizeLanguage(org?.locale)),
-      venceEmDias: prazoDaRetomadaEmDias(request.texto),
+      titulo: translate(RESUMPTION_TITLE, normalizeLanguage(org?.locale)),
+      venceEmDias: resumptionDeadlineInDays(request.texto),
       atribuirA: { usuario_id: owner.user_id },
       prioridade: "medium",
       leadId: request.negocio?.id ?? null,

@@ -15,13 +15,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { QualLista, ResumoDaLista } from "@/lib/prospecting/exportar";
+import type { ListChoice, ListSummary } from "@/lib/prospecting/exportar";
 
-type Resumo = ResumoDaLista & { truncada?: boolean };
+type Resumo = ListSummary & { truncada?: boolean };
 
 /** Os valores de `?quem=` (`LISTAS` em `lib/prospecting/exportar.ts`). */
-const SO_AS_NAO_ABORDADAS: QualLista = "nao_abordadas";
-const TODAS: QualLista = "todas";
+const SO_AS_NAO_ABORDADAS: ListChoice = "nao_abordadas";
+const TODAS: ListChoice = "todas";
 
 function ehResumo(x: unknown): x is Resumo {
   if (!x || typeof x !== "object") return false;
@@ -56,7 +56,7 @@ export function BaixarLista({ campaignId }: { campaignId: string }) {
     ? Object.values(contagem.fora_da_lista).reduce((soma, n) => soma + n, 0)
     : 0;
 
-  function item(quem: QualLista, rotulo: string, quantas: number | undefined) {
+  function item(quem: ListChoice, rotulo: string, quantas: number | undefined) {
     const texto = quantas === undefined ? rotulo : `${rotulo} (${quantas})`;
     // Só vira link com a contagem na mão e maior que zero. Lista vazia seria só
     // o cabeçalho (a rota recusa com 422);

@@ -2,14 +2,14 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 afterEach(cleanup);
 
 
-function row(adjustments: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
+function row(adjustments: Partial<CampaignRow> = {}): CampaignRow {
   return {
     campanhaId: "120254402954150350",
     nome: "Cadastro: Agenda Cheia",

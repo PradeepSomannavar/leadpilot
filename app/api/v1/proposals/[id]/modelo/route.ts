@@ -8,10 +8,10 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { resolverModelo } from "@/lib/propostas/modelos/resolver";
-import { lerSecoesEditadas } from "@/lib/propostas/documento/documento-da-proposta";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
-import { resolverAvisoDeRevisaoSeProntaOuEncerrada } from "@/lib/propostas/aviso-de-revisao";
+import { resolveTemplate } from "@/lib/propostas/modelos/resolver";
+import { readEditedSections } from "@/lib/propostas/documento/documento-da-proposta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
   const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
@@ -60,14 +60,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok({ template_slug: null }, { requestId });
   }
 
-  const template = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
+  const template = await resolveTemplate(admin, authz.org.orgId, parsed.data.template_slug);
   if (!template) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
   // §6.1 of the 21/09 spec: changing the template on an active draft loses
   // manually edited text, so require explicit confirmation.
   const current = proposal as { template_slug: string | null; secoes_editadas: unknown };
   const templateChange = current.template_slug !== null && current.template_slug !== template.slug;
-  const hasRewritten = Object.keys(lerSecoesEditadas(current.secoes_editadas)).length > 0;
+  const hasRewritten = Object.keys(readEditedSections(current.secoes_editadas)).length > 0;
   if (templateChange && hasRewritten && parsed.data.descartar_reescritas !== true) {
     return fail(
       "proposal_context_stale",
@@ -89,7 +89,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id);
   if (error) return fail("internal_error", t("Failed to confirm the template."), 500, { requestId });
 
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
+  void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
 
   void audit({
     action: "proposal.modelo_confirmado",

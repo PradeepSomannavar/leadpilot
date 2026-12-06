@@ -1,12 +1,12 @@
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 
 import { ProspectingError } from "./provider";
-import type { DadosDaExecucao, ProvedorDeBusca } from "./provedor";
+import type { ExecutionData, SearchProvider } from "./provedor";
 import type { SearchInput } from "./schema";
 
 const TIMEOUT_MS = 20_000;
 
-export function baseDoEngine(url: string): string {
+export function engineBase(url: string): string {
   const raw = url.trim().replace(/\/+$/, "");
   if (!raw) throw new ProspectingError("Enter the local search engine's URL.");
   let target: URL;
@@ -24,8 +24,8 @@ export function baseDoEngine(url: string): string {
   return raw;
 }
 
-export async function baseDoEngineDaInstalacao(): Promise<string> {
-  const base = baseDoEngine(process.env.PROSPECTING_LOCAL_HTTP_URL ?? "");
+export async function installationEngineBase(): Promise<string> {
+  const base = engineBase(process.env.PROSPECTING_LOCAL_HTTP_URL ?? "");
   const rejection = await destinationRejectionReason(base, "instalacao");
   if (rejection)
     throw new ProspectingError(
@@ -111,9 +111,9 @@ async function bodyOfJob(url: string, id: string): Promise<BodyOfJob> {
   return bodyLocal2;
 }
 
-export const provedorLocalHttp: ProvedorDeBusca = {
-  async startSearch(_url, input: SearchInput): Promise<DadosDaExecucao> {
-    const base = await baseDoEngineDaInstalacao();
+export const localHttpProvider: SearchProvider = {
+  async startSearch(_url, input: SearchInput): Promise<ExecutionData> {
+    const base = await installationEngineBase();
     const responseLocal2 = await request(base, "/api/v1/scrape", {
       method: "POST",
       body: JSON.stringify({
@@ -136,8 +136,8 @@ export const provedorLocalHttp: ProvedorDeBusca = {
       usageTotalUsd: 0,
     };
   },
-  async readSearch(_url, id: string): Promise<DadosDaExecucao> {
-    const base = await baseDoEngineDaInstalacao();
+  async readSearch(_url, id: string): Promise<ExecutionData> {
+    const base = await installationEngineBase();
     const bodyLocal4 = await bodyOfJob(base, id);
     return {
       id: bodyLocal4.job_id as string,
@@ -147,7 +147,7 @@ export const provedorLocalHttp: ProvedorDeBusca = {
     };
   },
   async readResults(_url, dataset: string, limit: number): Promise<Record<string, unknown>[]> {
-    const base = await baseDoEngineDaInstalacao();
+    const base = await installationEngineBase();
     const bodyLocal5 = await bodyOfJob(base, dataset);
     const items = Array.isArray(bodyLocal5.results) ? bodyLocal5.results : [];
     return items
@@ -157,8 +157,8 @@ export const provedorLocalHttp: ProvedorDeBusca = {
 };
 
 /** A régua de credencial deste provedor: o HEALTH CHECK do engine DA INSTALAÇÃO. */
-export async function validarCredencialLocalHttp(_key: string): Promise<void> {
-  const base = await baseDoEngineDaInstalacao();
+export async function validateLocalHttpCredential(_key: string): Promise<void> {
+  const base = await installationEngineBase();
   const responseLocal3 = await request(base, "/api/v1/health");
   let bodyLocal6: { status?: unknown };
   try {

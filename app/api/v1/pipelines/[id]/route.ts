@@ -11,14 +11,14 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  nomeOcupadoPorAtivo,
-  podeExcluirDeVez,
+  nameTakenByActivePipeline,
+  canDeletePermanently,
   posicaoEntre,
-  updatesDeMarcaExclusiva,
-  updatesDePadrao,
-  validarArquivamento,
-  validarNomeDeFunil,
-  type FunilEditavel,
+  exclusiveFlagUpdates,
+  defaultUpdates,
+  validateArchiving,
+  validatePipelineName,
+  type EditablePipeline,
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 
@@ -94,7 +94,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const supabase = await createClient();
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
     pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (requestedChanges.name !== undefined) {
-    const validation = validarNomeDeFunil(requestedChanges.name, pipelines, pipelineId);
+    const validation = validatePipelineName(requestedChanges.name, pipelines, pipelineId);
     if (!validation.ok) return fail("unprocessable_entity", validation.erro, 422, { requestId });
   }
 
@@ -159,7 +159,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
     // #2559 — UNARCHIVING ALSO CHECKS THE NAME. A combined request
     // (unarchive + rename) is intentionally rejected above, so check it here.
-    const existingName = nomeOcupadoPorAtivo(pipelines, pipelineId);
+    const existingName = nameTakenByActivePipeline(pipelines, pipelineId);
     if (existingName) {
       return fail(
         "state_conflict",
@@ -202,9 +202,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // Setting the default may require TWO updates (clear the old one, then claim its place).
   const updates: Array<{ pipelineId: string; patch: PipelinePatch }> =
     requestedChanges.is_default === true
-      ? updatesDePadrao(pipelines, pipelineId)
+      ? defaultUpdates(pipelines, pipelineId)
       : requestedChanges.is_client_pipeline === true
-        ? updatesDeMarcaExclusiva(pipelines, pipelineId, "is_client_pipeline")
+        ? exclusiveFlagUpdates(pipelines, pipelineId, "is_client_pipeline")
         : [];
 
   // Turning it off is a SIMPLE update: no old value to clear and no index entry
@@ -268,7 +268,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const supabase = await createClient();
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
     pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
@@ -285,8 +285,8 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   }
 
   const validation = permanent
-    ? podeExcluirDeVez(pipelines, pipelineId, deps)
-    : validarArquivamento(pipelines, pipelineId, deps);
+    ? canDeletePermanently(pipelines, pipelineId, deps)
+    : validateArchiving(pipelines, pipelineId, deps);
   if (!validation.ok) {
     // The COUNT GOES IN `details`, not just the message: the UI can say "this
     // pipeline has N deals" without extracting the number with a regex.

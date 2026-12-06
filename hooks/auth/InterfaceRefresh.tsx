@@ -4,7 +4,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { lerInterface } from "@/lib/navigation/interface";
+import { readInterface } from "@/lib/navigation/interface";
 import { showOrganizationMismatchNotice } from "@/lib/auth/aviso-org-divergente";
 import type { ActiveOrg } from "@/lib/auth/types";
 const isDocumentHidden = () => document.visibilityState === "hidden";
@@ -19,7 +19,7 @@ export function InterfaceRefresh({
 }) {
   const t = useT();
   const router = useRouter();
-  const expected = JSON.stringify(lerInterface(org?.interface_settings).settings);
+  const expected = JSON.stringify(readInterface(org?.interface_settings).settings);
   const epoch = useRef(0);
   const inFlight = useRef(false);
   const pending = useRef(false);

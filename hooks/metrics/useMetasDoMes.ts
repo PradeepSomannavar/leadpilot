@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
+import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
 
 export interface MetaDoMes {
   id: string;
@@ -22,7 +22,7 @@ export interface MetasDoMes {
   periodo: string;
   indicador: string;
   metas: MetaDoMes[];
-  valores_do_periodo: ValoresDoPeriodo;
+  valores_do_periodo: PeriodValues;
   motivo: "sem_meta" | null;
   explicacao: string | null;
 }

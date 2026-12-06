@@ -48,24 +48,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { applyPostInboundEffects, type MessageInbound } from "@/lib/channels/pos-entrada";
 import {
-  CHAVE_NO_METADATA,
-  TETO_DO_RESUMO,
-  atenderOuvidoriaNoWhatsApp,
-  comRascunho,
-  ehCancelamento,
-  ehConfirmacao,
-  ehFimDoRelato,
-  lerRascunho,
-  pedeOuvidoria,
-  portasDaOuvidoria,
-  resumirRelato,
-  type EntradaDaOuvidoria,
-  type PortasDaOuvidoria,
-  type RascunhoDaOuvidoria,
+  METADATA_KEY,
+  SUMMARY_CAP,
+  handleOmbudsmanOnWhatsApp,
+  withDraft,
+  isCancellation,
+  isConfirmation,
+  isEndOfReport,
+  readDraft,
+  requestsOmbudsman,
+  ombudsmanPorts,
+  summarizeReport,
+  type OmbudsmanInput,
+  type OmbudsmanPorts,
+  type OmbudsmanDraft,
 } from "@/lib/ouvidoria/whatsapp";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { DESVIOS_DA_ENTRADA } from "@/lib/modulos/desvios-da-entrada";
-import { TEXTO_MAXIMO } from "@/lib/ouvidoria/registro";
+import { INBOUND_DIVERSIONS } from "@/lib/modulos/desvios-da-entrada";
+import { MAX_TEXT_LENGTH } from "@/lib/ouvidoria/registro";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const CONVERSATION = "66666666-6666-4666-8666-666666666666";
@@ -95,7 +95,7 @@ function db(over: { ligado?: boolean; metadata?: Record<string, unknown>; channe
   return record;
 }
 
-function entry(over: Partial<EntradaDaOuvidoria> = {}): EntradaDaOuvidoria {
+function entry(over: Partial<OmbudsmanInput> = {}): OmbudsmanInput {
   return {
     organizationId: ORG_ID,
     conversationId: CONVERSATION,
@@ -112,12 +112,12 @@ function lastTextOf(coletor: Array<{ texto: string; chave: string }>): string {
 }
 
 
-function draftRecorded(record: Db): RascunhoDaOuvidoria | null {
+function draftRecorded(record: Db): OmbudsmanDraft | null {
   const row = record.tabelas.conversations[0] as { metadata?: Record<string, unknown> };
-  return lerRascunho(row?.metadata, new Date("2026-10-28T12:00:00.000Z"));
+  return readDraft(row?.metadata, new Date("2026-10-28T12:00:00.000Z"));
 }
 
-function portas(record: Db, coletor: Array<{ texto: string; chave: string }>): PortasDaOuvidoria {
+function portas(record: Db, coletor: Array<{ texto: string; chave: string }>): OmbudsmanPorts {
   return {
     async responde({ texto: text, chave: key }) {
       coletor.push({ texto: text, chave: key });
@@ -125,7 +125,7 @@ function portas(record: Db, coletor: Array<{ texto: string; chave: string }>): P
     registra(entryDoRecord) {
 
 
-      return portasDaOuvidoria(record.client as unknown as SupabaseClient, entry()).registra(
+      return ombudsmanPorts(record.client as unknown as SupabaseClient, entry()).registra(
         entryDoRecord,
       );
     },
@@ -142,43 +142,43 @@ beforeEach(() => {
 
 describe("order recognition", () => {
   it("the word from the ombudsman and the verbs of complaining open the flow", () => {
-    expect(pedeOuvidoria("Oi, gostaria de fazer uma reclamação sobre o pedido")).toBe(true);
-    expect(pedeOuvidoria("OUVIDORIA")).toBe(true);
-    expect(pedeOuvidoria("quero registrar uma manifestação")).toBe(true);
-    expect(pedeOuvidoria("vou denunciar o que aconteceu na loja")).toBe(true);
+    expect(requestsOmbudsman("Oi, gostaria de fazer uma reclamação sobre o pedido")).toBe(true);
+    expect(requestsOmbudsman("OUVIDORIA")).toBe(true);
+    expect(requestsOmbudsman("quero registrar uma manifestação")).toBe(true);
+    expect(requestsOmbudsman("vou denunciar o que aconteceu na loja")).toBe(true);
   });
 
   it("commercial conversation is NOT a request for an ombudsman", () => {
-    expect(pedeOuvidoria("qual o valor do plano?")).toBe(false);
-    expect(pedeOuvidoria("bom dia, tudo bem?")).toBe(false);
-    expect(pedeOuvidoria(null)).toBe(false);
-    expect(pedeOuvidoria("   ")).toBe(false);
+    expect(requestsOmbudsman("qual o valor do plano?")).toBe(false);
+    expect(requestsOmbudsman("bom dia, tudo bem?")).toBe(false);
+    expect(requestsOmbudsman(null)).toBe(false);
+    expect(requestsOmbudsman("   ")).toBe(false);
   });
 
   it("READY, CONFIRM and CANCEL are valid as words alone, with accent and punctuation", () => {
-    expect(ehFimDoRelato("PRONTO")).toBe(true);
-    expect(ehFimDoRelato("pronto!")).toBe(true);
-    expect(ehFimDoRelato("terminei")).toBe(true);
+    expect(isEndOfReport("PRONTO")).toBe(true);
+    expect(isEndOfReport("pronto!")).toBe(true);
+    expect(isEndOfReport("terminei")).toBe(true);
 
-    expect(ehFimDoRelato("pronto, e outra coisa: o boleto veio errado")).toBe(false);
+    expect(isEndOfReport("pronto, e outra coisa: o boleto veio errado")).toBe(false);
 
-    expect(ehConfirmacao("confirmo")).toBe(true);
-    expect(ehConfirmacao("CONFIRMAR.")).toBe(true);
-    expect(ehConfirmacao("sim")).toBe(true);
-    expect(ehConfirmacao("confirmo, mas o pedido 123 mudou")).toBe(false);
+    expect(isConfirmation("confirmo")).toBe(true);
+    expect(isConfirmation("CONFIRMAR.")).toBe(true);
+    expect(isConfirmation("sim")).toBe(true);
+    expect(isConfirmation("confirmo, mas o pedido 123 mudou")).toBe(false);
 
-    expect(ehCancelamento("cancelar")).toBe(true);
-    expect(ehCancelamento("não")).toBe(true);
-    expect(ehCancelamento("desisto")).toBe(true);
+    expect(isCancellation("cancelar")).toBe(true);
+    expect(isCancellation("não")).toBe(true);
+    expect(isCancellation("desisto")).toBe(true);
   });
 });
 
 describe("draft of the demonstration", () => {
   it("metadata without draft, or with garbage, is common conversation", () => {
-    expect(lerRascunho(null)).toBeNull();
-    expect(lerRascunho({})).toBeNull();
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: "texto" })).toBeNull();
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: { estado: "outro" } })).toBeNull();
+    expect(readDraft(null)).toBeNull();
+    expect(readDraft({})).toBeNull();
+    expect(readDraft({ [METADATA_KEY]: "texto" })).toBeNull();
+    expect(readDraft({ [METADATA_KEY]: { estado: "outro" } })).toBeNull();
   });
 
   it("⭐ draft older than 24 hours EXPIRES: abandoned report does not hijack the conversation", () => {
@@ -189,13 +189,13 @@ describe("draft of the demonstration", () => {
       atualizadoEm: "2026-10-26T12:00:00.000Z",
       ultimaMensagemId: "msg-1",
     };
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: old }, new Date("2026-10-28T12:00:00.000Z"))).toBeNull();
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: old }, new Date("2026-10-26T13:00:00.000Z"))).not.toBeNull();
+    expect(readDraft({ [METADATA_KEY]: old }, new Date("2026-10-28T12:00:00.000Z"))).toBeNull();
+    expect(readDraft({ [METADATA_KEY]: old }, new Date("2026-10-26T13:00:00.000Z"))).not.toBeNull();
   });
 
   it("saving the draft preserves the other metadata keys", () => {
     const metadata = { outra_tela: { a: 1 } };
-    const newValue = comRascunho(metadata, {
+    const newValue = withDraft(metadata, {
       estado: "coletando",
       partes: ["x"],
       resumo: null,
@@ -203,16 +203,16 @@ describe("draft of the demonstration", () => {
       ultimaMensagemId: "m",
     });
     expect(newValue.outra_tela).toEqual({ a: 1 });
-    expect((newValue[CHAVE_NO_METADATA] as RascunhoDaOuvidoria).partes).toEqual(["x"]);
-    expect(comRascunho(metadata, null)[CHAVE_NO_METADATA]).toBeNull();
+    expect((newValue[METADATA_KEY] as OmbudsmanDraft).partes).toEqual(["x"]);
+    expect(withDraft(metadata, null)[METADATA_KEY]).toBeNull();
   });
 
   it("the abstract joins the pieces, collapses spaces and cuts into the ceiling", () => {
-    expect(resumirRelato(["  o pedido   não chegou ", "e ninguém respondeu"])).toBe(
+    expect(summarizeReport(["  o pedido   não chegou ", "e ninguém respondeu"])).toBe(
       "o pedido não chegou e ninguém respondeu",
     );
-    const long = resumirRelato(["a".repeat(TETO_DO_RESUMO + 50)]);
-    expect(long.length).toBeLessThanOrEqual(TETO_DO_RESUMO + 1);
+    const long = summarizeReport(["a".repeat(SUMMARY_CAP + 50)]);
+    expect(long.length).toBeLessThanOrEqual(SUMMARY_CAP + 1);
     expect(long.endsWith("…")).toBe(true);
   });
 });
@@ -223,7 +223,7 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const recordPortas: Array<{ texto: string; chave: string }> = [];
     const report = "Oi, queria fazer uma reclamação: o pedido não chegou.";
 
-    const service = await atenderOuvidoriaNoWhatsApp(
+    const service = await handleOmbudsmanOnWhatsApp(
       record.client as unknown as SupabaseClient,
       entry({ texto: report }),
       portas(record, recordPortas),
@@ -244,14 +244,14 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "quero fazer uma reclamação", messageId: "m1" }),
       rules,
     );
     const before = recordPortas.length;
 
-    const second = await atenderOuvidoriaNoWhatsApp(
+    const second = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "o pedido atrasou duas semanas", messageId: "m2" }),
       rules,
@@ -271,12 +271,12 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: o pedido atrasou duas semanas", messageId: "m1" }),
       rules,
     );
-    const summary = await atenderOuvidoriaNoWhatsApp(
+    const summary = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "pronto", messageId: "m2" }),
       rules,
@@ -295,17 +295,17 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: cobrança indevida na fatura", messageId: "m1" }),
       rules,
     );
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "pronto", messageId: "m2" }),
       rules,
     );
-    const confirms = await atenderOuvidoriaNoWhatsApp(
+    const confirms = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "confirmo", messageId: "m3" }),
       rules,
@@ -344,14 +344,14 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: o gerente me tratou mal", messageId: "m1" }),
       rules,
     );
-    await atenderOuvidoriaNoWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
+    await handleOmbudsmanOnWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
 
-    const confirms = await atenderOuvidoriaNoWhatsApp(
+    const confirms = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "confirmar", messageId: "m3" }),
       rules,
@@ -371,7 +371,7 @@ describe("Ombudsman conversation on WhatsApp", () => {
 
 
     fail = false;
-    const retry = await atenderOuvidoriaNoWhatsApp(
+    const retry = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "confirmo", messageId: "m4" }),
       rules,
@@ -388,13 +388,13 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: quero reclamar", messageId: "m1" }),
       rules,
     );
-    await atenderOuvidoriaNoWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
-    const discard = await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
+    const discard = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "cancelar", messageId: "m3" }),
       rules,
@@ -412,12 +412,12 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
       rules,
     );
-    const denovo = await atenderOuvidoriaNoWhatsApp(
+    const denovo = await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
       rules,
@@ -434,14 +434,14 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const supabase = record.client as unknown as SupabaseClient;
     const rules = portas(record, recordPortas);
 
-    await atenderOuvidoriaNoWhatsApp(
+    await handleOmbudsmanOnWhatsApp(
       supabase,
       entry({ texto: "ouvidoria: relato longo", messageId: "m1" }),
       rules,
     );
-    const estouro = await atenderOuvidoriaNoWhatsApp(
+    const estouro = await handleOmbudsmanOnWhatsApp(
       supabase,
-      entry({ texto: "x".repeat(TEXTO_MAXIMO), messageId: "m2" }),
+      entry({ texto: "x".repeat(MAX_TEXT_LENGTH), messageId: "m2" }),
       rules,
     );
 
@@ -454,7 +454,7 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const record = db({ channel: "instagram" });
     const recordPortas: Array<{ texto: string; chave: string }> = [];
 
-    const service = await atenderOuvidoriaNoWhatsApp(
+    const service = await handleOmbudsmanOnWhatsApp(
       record.client as unknown as SupabaseClient,
       entry({ texto: "ouvidoria: quero reclamar" }),
       portas(record, recordPortas),
@@ -468,7 +468,7 @@ describe("Ombudsman conversation on WhatsApp", () => {
     const record = db({ ligado: false });
     const recordPortas: Array<{ texto: string; chave: string }> = [];
 
-    const service = await atenderOuvidoriaNoWhatsApp(
+    const service = await handleOmbudsmanOnWhatsApp(
       record.client as unknown as SupabaseClient,
       entry({ texto: "ouvidoria: quero reclamar" }),
       portas(record, recordPortas),
@@ -545,6 +545,6 @@ describe("intake deviation (#3611, slice 2)", () => {
   it("the ingestion core does not name a module: the deviation enters through the list of modules", () => {
     const source = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf8");
     expect(source).not.toMatch(/Ombudsman/i);
-    expect(DESVIOS_DA_ENTRADA.map((d) => d.modulo)).toContain("ouvidoria");
+    expect(INBOUND_DIVERSIONS.map((d) => d.modulo)).toContain("ouvidoria");
   });
 });

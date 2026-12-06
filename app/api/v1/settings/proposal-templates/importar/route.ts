@@ -15,9 +15,9 @@ import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
 import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
 import { translate } from "@/lib/i18n/dicionario";
-import { gerarModeloDoTexto } from "@/lib/propostas/modelos/importar";
-import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { generateTemplateFromText } from "@/lib/propostas/modelos/importar";
+import { validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
   const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
@@ -75,14 +75,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const template = await gerarModeloDoTexto({
+    const template = await generateTemplateFromText({
       texto: sourceText,
       pool: getSkillsPool(),
       cfg: llmEdgeConfigFromEnv(env),
       tenantId: authz.org.orgId,
     });
     if (!template) return ok({ disponivel: true, modelo: null, erros: [] }, { requestId });
-    const validationErrors = validarModelo({ nome: template.nome, descricao: null, sections: template.sections, sectionOrder: template.sectionOrder });
+    const validationErrors = validateTemplate({ nome: template.nome, descricao: null, sections: template.sections, sectionOrder: template.sectionOrder });
     void audit({
       action: "proposal_template.imported",
       actorUserId: authz.user.id,

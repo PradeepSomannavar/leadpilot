@@ -1,29 +1,29 @@
 // lib/propostas/documento/renderer.ts
-import { extrairVariaveis, substituirVariaveis } from "./variaveis";
-import type { ModeloBase, SecaoDoModelo } from "../modelos/tipos";
+import { extractVariables, replaceVariables } from "./variaveis";
+import type { BaseTemplate, TemplateSection } from "../modelos/tipos";
 
-export interface SecaoRenderizada {
+export interface RenderedSection {
   id: string;
   title: string;
   body: string;
   faltantes: string[];
 }
 
-export interface DocumentoRenderizado {
-  secoes: SecaoRenderizada[];
+export interface RenderedDocument {
+  secoes: RenderedSection[];
   variaveisFaltando: string[];
 }
 
 
-function conditionalHasAnyValue(section: SecaoDoModelo, data: Record<string, unknown>): boolean {
-  const paths = extrairVariaveis(section.body);
+function conditionalHasAnyValue(section: TemplateSection, data: Record<string, unknown>): boolean {
+  const paths = extractVariables(section.body);
   if (paths.length === 0) return true;
-  return substituirVariaveis(section.body, data).faltantes.length < paths.length;
+  return replaceVariables(section.body, data).faltantes.length < paths.length;
 }
 
-export function renderizarDocumento(template: ModeloBase, data: Record<string, unknown>): DocumentoRenderizado {
+export function renderDocument(template: BaseTemplate, data: Record<string, unknown>): RenderedDocument {
   const byId = new Map(template.sections.map((s) => [s.id, s]));
-  const sections: SecaoRenderizada[] = [];
+  const sections: RenderedSection[] = [];
   const variablesMissing: string[] = [];
 
   for (const id of template.sectionOrder) {
@@ -34,7 +34,7 @@ export function renderizarDocumento(template: ModeloBase, data: Record<string, u
       continue; // omitida por inteiro, sem rastro.
     }
 
-    const { textoRenderizado: textRendered, faltantes: missing } = substituirVariaveis(section.body, data);
+    const { textoRenderizado: textRendered, faltantes: missing } = replaceVariables(section.body, data);
     sections.push({ id: section.id, title: section.title, body: textRendered, faltantes: missing });
     variablesMissing.push(...missing);
   }

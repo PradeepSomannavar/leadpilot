@@ -8,12 +8,12 @@ import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
-  interpretarRetencao,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
+  parseRetention,
 } from "@/lib/retencao/politica";
 import { createClient } from "@/lib/supabase/server";
-import { diaIso, janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
+import { isoDay, readWindow } from "@/lib/retencao/janela-do-traco";
 import {
   TRACE_COLUMNS,
   MAX_LIMIT,
@@ -56,22 +56,22 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const { conversation_id, contact_id, job_id, status, tipo: kind, desde: from, ate: to, limite: limit } = filters.data;
   const now = new Date();
-  if (from !== undefined && from > (to ?? diaIso(now))) {
+  if (from !== undefined && from > (to ?? isoDay(now))) {
     return fail("invalid_query", t("invalid filters"), 422, { requestId });
   }
 
   // One knob, two readers: the purge (cron) and this route. Reading the SAME
   // `interpretarRetencao` is what keeps the two from diverging — the day one …
-  const retention = interpretarRetencao(env.AI_TELEMETRY_RETENTION_DAYS, {
+  const retention = parseRetention(env.AI_TELEMETRY_RETENTION_DAYS, {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
-    padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-    piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+    padrao: DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+    piso: MIN_AI_TELEMETRY_RETENTION_DAYS,
   });
-  const window = janelaDaLeitura({ desde: from, ate: to }, retention.dias, now);
+  const window = readWindow({ desde: from, ate: to }, retention.dias, now);
   const windowData = {
     janela: {
-      de: diaIso(window.de),
-      ate: diaIso(window.foraDaRetencao ? window.de : window.ate),
+      de: isoDay(window.de),
+      ate: isoDay(window.foraDaRetencao ? window.de : window.ate),
       dias: window.dias,
     },
     retencao_dias: retention.dias,

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { visibleBlocks } from "@/lib/ajuda/hub";
-import { destinosDaInterface } from "@/lib/navigation/interface";
+import { interfaceDestinations } from "@/lib/navigation/interface";
 import { BlocoDoPapel } from "./_papel";
 
 export function AjudaConteudo() {
@@ -13,7 +13,7 @@ export function AjudaConteudo() {
   const { user, activeOrg } = useAuth();
   // Same context enriched by the layout, and the same rule as the Sidebar.
   // Empty arrays are intentional: undefined would turn off these filters.
-  const destinations = destinosDaInterface(
+  const destinations = interfaceDestinations(
     activeOrg?.interface_settings,
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,

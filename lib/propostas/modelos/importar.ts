@@ -5,8 +5,8 @@ import { z } from "zod";
 
 import type { LlmEdgeConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { ROTULO_DA_VARIAVEL } from "../documento/rotulos-das-variaveis";
-import type { SecaoDoModelo } from "./tipos";
+import { VARIABLE_LABEL } from "../documento/rotulos-das-variaveis";
+import type { TemplateSection } from "./tipos";
 
 const TEXT_MAXIMUM = 30_000;
 
@@ -43,7 +43,7 @@ function idNormalized(raw: string, used: Set<string>): string {
 }
 
 function system(): string {
-  const vocabulary = Object.entries(ROTULO_DA_VARIAVEL)
+  const vocabulary = Object.entries(VARIABLE_LABEL)
     .map(([path, label]) => `{{${path}}} = ${label}`)
     .join("; ");
   return (
@@ -51,12 +51,12 @@ function system(): string {
   );
 }
 
-export async function gerarModeloDoTexto(input: {
+export async function generateTemplateFromText(input: {
   texto: string;
   pool: pg.Pool;
   cfg: LlmEdgeConfig;
   tenantId: string;
-}): Promise<{ nome: string; sections: SecaoDoModelo[]; sectionOrder: string[] } | null> {
+}): Promise<{ nome: string; sections: TemplateSection[]; sectionOrder: string[] } | null> {
   const messages: ModelMessage[] = [
     {
       role: "user",
@@ -84,7 +84,7 @@ ALWAYS call the propor_modelo tool, with the whole template.`,
   if (!parsed.success) return null;
 
   const used = new Set<string>();
-  const sections: SecaoDoModelo[] = parsed.data.secoes.map((s) => ({
+  const sections: TemplateSection[] = parsed.data.secoes.map((s) => ({
     id: idNormalized(s.id || s.title, used),
     title: s.title.trim() || "Section",
     titleEs: null,

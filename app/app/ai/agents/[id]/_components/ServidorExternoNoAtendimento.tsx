@@ -20,14 +20,14 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import {
-  desmarcarRemota,
-  marcaDaRemota,
-  marcarRemota,
-  removerRemotasOrfas,
-  remotasOrfas,
+  deselectRemoteTool,
+  remoteToolMark,
+  selectRemoteTool,
+  removeOrphanedRemoteTools,
+  orphanedRemoteTools,
 } from "@/lib/mcp/servidor-externo/escolha-do-editor";
-import { escolhasRemotas, type MarcaRemota } from "@/lib/mcp/servidor-externo/ids";
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { remoteChoices, type RemoteMark } from "@/lib/mcp/servidor-externo/ids";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
 interface Props {
   agentId: string;
@@ -70,11 +70,11 @@ export function ServidorExternoNoAtendimento({
   /** Limit rejection — the entire `tool_ids` array counts toward the Zod limit. */
   const [recusa, setRecusa] = useState<string | null>(null);
 
-  const selectedItems = escolhasRemotas(toolIds);
+  const selectedItems = remoteChoices(toolIds);
   const anunciadas = tools?.map((f) => f.nome) ?? [];
   // An item is known to be orphaned only when the list is available: an offline server does not
   // turn a saved choice into an orphan, which prevents accidentally deleting an existing choice.
-  const orfas = tools === null ? [] : remotasOrfas(toolIds, anunciadas);
+  const orfas = tools === null ? [] : orphanedRemoteTools(toolIds, anunciadas);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -127,12 +127,12 @@ export function ServidorExternoNoAtendimento({
   function toggleTool(option: OpcaoRemotaParaOEditor, checked: boolean) {
     setRecusa(null);
     if (!checked) {
-      onChangeToolIds(desmarcarRemota(toolIds, option.nome));
+      onChangeToolIds(deselectRemoteTool(toolIds, option.nome));
       return;
     }
-    if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
+    if (toolIds.length >= TOOLS_PER_AGENT_CAP) {
       setRecusa(
-        `${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t(
+        `${t("You've already turned on")} ${TOOLS_PER_AGENT_CAP} ${t(
           "capabilities. Turn one off before turning on another.",
         )}`,
       );
@@ -140,11 +140,11 @@ export function ServidorExternoNoAtendimento({
     }
   // The marker starts CHECKED: see the header — the server declaration enables the
   // `read` option; it does not select it.
-    onChangeToolIds(marcarRemota(toolIds, option.nome, "escrita"));
+    onChangeToolIds(selectRemoteTool(toolIds, option.nome, "escrita"));
   }
 
-  function changeMarker(option: OpcaoRemotaParaOEditor, marker: MarcaRemota) {
-    onChangeToolIds(marcarRemota(toolIds, option.nome, marker));
+  function changeMarker(option: OpcaoRemotaParaOEditor, marker: RemoteMark) {
+    onChangeToolIds(selectRemoteTool(toolIds, option.nome, marker));
   }
 
   return (
@@ -229,7 +229,7 @@ export function ServidorExternoNoAtendimento({
           {tools !== null && tools.length > 0 ? (
             <ul data-testid="ferramentas-do-servidor" className="flex flex-col gap-1">
               {tools.map((option) => {
-                const marker = marcaDaRemota(toolIds, option.nome);
+                const marker = remoteToolMark(toolIds, option.nome);
                 return (
                   <li
                     key={option.nome}
@@ -261,7 +261,7 @@ export function ServidorExternoNoAtendimento({
                         data-testid={`marca-${option.nome}`}
                         aria-label={`${t("Mark for this tool")}: ${option.nome}`}
                         value={marker}
-                        onChange={(e) => changeMarker(option, e.target.value as MarcaRemota)}
+                        onChange={(e) => changeMarker(option, e.target.value as RemoteMark)}
                         disabled={disabled}
                         className="rounded-md border border-border bg-background px-2 py-1 text-xs"
                       >
@@ -298,7 +298,7 @@ export function ServidorExternoNoAtendimento({
                 type="button"
                 data-testid="remover-remotas-orfas"
                 disabled={disabled}
-                onClick={() => onChangeToolIds(removerRemotasOrfas(toolIds, anunciadas))}
+                onClick={() => onChangeToolIds(removeOrphanedRemoteTools(toolIds, anunciadas))}
                 className="font-medium underline underline-offset-4 disabled:opacity-50"
               >
                 {t("Remove these tools from the version")}

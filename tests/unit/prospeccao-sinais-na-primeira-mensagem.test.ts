@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { modeBlock, formatData, type OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import {
-  estrategiaDoCandidato,
-  instrucaoDeAbordagemFria,
-  montarDadosDeAbordagem,
+  candidateStrategy,
+  coldOutreachInstruction,
+  buildOutreachData,
 } from "@/lib/prospecting/estrategia-site";
 import type { Prospect } from "@/lib/prospecting/schema";
-import { siteEfetivo } from "@/lib/prospecting/site-efetivo";
-import { fichaDoGoogle, tipoDeTelefone } from "@/lib/prospecting/sinais-da-empresa";
+import { effectiveSite } from "@/lib/prospecting/site-efetivo";
+import { googleRecord, phoneType } from "@/lib/prospecting/sinais-da-empresa";
 
 const NOW = "2026-11-12T12:00:00.000Z";
 
@@ -33,16 +33,16 @@ const WITHOUT_SITE_WITH_REPUTATION: Prospect = {
 
 
 function promptOf(p: Prospect) {
-  const site = siteEfetivo(p, NOW);
+  const site = effectiveSite(p, NOW);
   const strategy = site
-    ? estrategiaDoCandidato(p, site, {
+    ? candidateStrategy(p, site, {
         ofertas: ["site"],
         nicho: p.category ?? "",
         status: "queued",
       })
     : null;
-  const data = montarDadosDeAbordagem(p, site, null);
-  const instruction = instrucaoDeAbordagemFria(
+  const data = buildOutreachData(p, site, null);
+  const instruction = coldOutreachInstruction(
     "Escreva uma abordagem curta.",
     "segmento e dor",
     undefined,
@@ -120,16 +120,16 @@ describe("#4459 — the company WITHOUT a website takes the other signals to the
   });
 
   it("number from another country does not become a cell phone or landline — the length does not indicate the type", () => {
-    expect(tipoDeTelefone("+351912345678")).toBeNull();
-    expect(tipoDeTelefone(null)).toBeNull();
-    expect(tipoDeTelefone("+551133334444")).toBe("fixo");
-    expect(tipoDeTelefone("+5511999998888")).toBe("celular");
+    expect(phoneType("+351912345678")).toBeNull();
+    expect(phoneType(null)).toBeNull();
+    expect(phoneType("+551133334444")).toBe("fixo");
+    expect(phoneType("+5511999998888")).toBe("celular");
   });
 
   it("note and count are independent: what did not come is not written", () => {
-    expect(fichaDoGoogle({ rating: 4.9, reviews: null })).toBe("rating 4.9");
-    expect(fichaDoGoogle({ rating: null, reviews: 1 })).toBe("1 review");
-    expect(fichaDoGoogle({ rating: null, reviews: null })).toBeNull();
+    expect(googleRecord({ rating: 4.9, reviews: null })).toBe("rating 4.9");
+    expect(googleRecord({ rating: null, reviews: 1 })).toBe("1 review");
+    expect(googleRecord({ rating: null, reviews: null })).toBeNull();
   });
 
   it("the permission is from the FRIO branch: form and automation do not gain the reason for the form", () => {

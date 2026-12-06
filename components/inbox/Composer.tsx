@@ -52,10 +52,10 @@ import { continuationNotice } from "@/lib/channels/numero-do-atendente";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { mimeDaMidia, type MidiaDeTemplate } from "@/lib/templates/midias";
 import {
-  embutirMencoes,
-  podarMencoes,
-  podarMencoesDaEdicao,
-  type MencaoEscolhida,
+  embedMentions,
+  pruneMentions,
+  pruneMentionsAfterEdit,
+  type SelectedMention,
 } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
@@ -147,7 +147,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [mode, setMode] = useState<"reply" | "note">(initialMode);
   const [caret, setCaret] = useState(initialDraft.length);
-  const [mentions, setMentions] = useState<MencaoEscolhida[]>([]);
+  const [mentions, setMentions] = useState<SelectedMention[]>([]);
   const [mentionDismissed, setMentionDismissed] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [continues, setContinues] = useState<{
@@ -237,7 +237,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const newLocal = text.slice(0, triggerHere.start) + inserted + text.slice(caret);
     setText(newLocal);
     setMentions((currentLocal) => [
-      ...podarMencoesDaEdicao(text, newLocal, currentLocal),
+      ...pruneMentionsAfterEdit(text, newLocal, currentLocal),
       { id: option.membro.user_id, nome: option.rotulo, inicio: triggerHere.start },
     ]);
     const pos = triggerHere.start + inserted.length;
@@ -258,7 +258,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
     const bodyLocal =
       mode === "note"
-        ? embutirMencoes(readable, mentions)
+        ? embedMentions(readable, mentions)
         : interpolateTemplate(readable, contact, instantOfComposer());
 
     setText("");
@@ -279,7 +279,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             restoreOnError();
             const restored = restore(taRef.current?.value ?? "");
             setMentions((currentLocal2) =>
-              podarMencoes(restored, [
+              pruneMentions(restored, [
                 ...mentionsSent.map(({ id, nome: nameLocal }) => ({ id, nome: nameLocal })),
                 ...currentLocal2.filter((m) => !mentionsSent.includes(m)),
               ]),
@@ -328,7 +328,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function writeInField(content: string, focusLocal = true) {
     setText(content);
-    setMentions((currentLocal4) => podarMencoesDaEdicao(text, content, currentLocal4));
+    setMentions((currentLocal4) => pruneMentionsAfterEdit(text, content, currentLocal4));
     const ta = taRef.current;
     if (!ta) return;
     requestAnimationFrame(() => {
@@ -717,7 +717,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               const end = ta.selectionEnd ?? text.length;
               const next = text.slice(0, start) + emoji + text.slice(end);
               setText(next);
-              setMentions((currentLocal5) => podarMencoesDaEdicao(text, next, currentLocal5));
+              setMentions((currentLocal5) => pruneMentionsAfterEdit(text, next, currentLocal5));
               requestAnimationFrame(() => {
                 ta.focus();
                 ta.selectionStart = ta.selectionEnd = start + emoji.length;
@@ -742,7 +742,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               const pos = e.target.selectionStart ?? e.target.value.length;
               setCaret(pos);
               setMentionIndex(0);
-              setMentions((currentLocal6) => podarMencoesDaEdicao(text, e.target.value, currentLocal6));
+              setMentions((currentLocal6) => pruneMentionsAfterEdit(text, e.target.value, currentLocal6));
               if (!resolverMencao(e.target.value, pos)) setMentionDismissed(false);
               autoresize();
             }}

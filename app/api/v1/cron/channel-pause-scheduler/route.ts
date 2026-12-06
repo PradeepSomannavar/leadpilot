@@ -19,7 +19,7 @@ import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 
 export const dynamic = "force-dynamic";
 
@@ -251,7 +251,7 @@ export async function aplicarAgendas(
     falhas: 0,
   };
 
-  const suspended = new Set(await idsDeOrgsParadas(db));
+  const suspended = new Set(await inactiveOrgIds(db));
 
   const { data, error } = await db
     .from("channel_schedules")

@@ -1,6 +1,6 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import { DERIVACAO_TERMINADA, MARCADOR_NAO_LIDA } from "@/lib/messaging/media/derivable";
+import { DERIVATION_FINISHED, UNREAD_MARKER } from "@/lib/messaging/media/derivable";
 import type { Message } from "@/lib/types/messaging";
 
 import { AudioPlayer } from "./AudioPlayer";
@@ -30,8 +30,8 @@ export function MediaRenderer({
       const ready = message.media_derived_status === "ready";
       const transcription = message.media_derived_text?.trim();
       const text =
-        ready && transcription && transcription !== MARCADOR_NAO_LIDA ? transcription : null;
-      const finished = DERIVACAO_TERMINADA.has(message.media_derived_status ?? "");
+        ready && transcription && transcription !== UNREAD_MARKER ? transcription : null;
+      const finished = DERIVATION_FINISHED.has(message.media_derived_status ?? "");
       const pending =
         !finished &&
         (message.direction === "inbound" || message.sent_via === "external_device") &&

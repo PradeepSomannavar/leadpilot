@@ -5,7 +5,7 @@ import {
   matchSourceByTime,
   forgetTimeBasedSourceKey,
 } from "@/lib/leads/origem-por-horario";
-import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
+import { matchClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
 
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -134,7 +134,7 @@ async function yDeduzClick() {
 
 
 async function xProofClick() {
-  const casado = await casarClickRef(admin, ORG, "K7M2P9", "x");
+  const casado = await matchClickRef(admin, ORG, "K7M2P9", "x");
   expect(casado, "o código de X não casou").not.toBeNull();
   await stampPageSource(admin, ORG, "x", {
     utm: casado!.utm,

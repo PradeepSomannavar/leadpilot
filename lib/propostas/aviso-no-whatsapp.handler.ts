@@ -9,25 +9,25 @@ import { createSupabaseNoticeDb } from "@/lib/escalacao/aviso-ao-suporte";
 import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { EVENTO_PROPOSTA_PRONTA, aplicaAvisoDeProposta } from "./aviso-no-whatsapp";
-import { resolverPadroesDaProposta } from "./padroes-da-organizacao";
+import { PROPOSAL_READY_EVENT, proposalNoticeApplies } from "./aviso-no-whatsapp";
+import { resolveProposalDefaults } from "./padroes-da-organizacao";
 
-export const AVISO_DE_PROPOSTA_HANDLER_KEY = "propostas-aviso-no-whatsapp.v1";
+export const PROPOSAL_NOTICE_HANDLER_KEY = "propostas-aviso-no-whatsapp.v1";
 
-export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
-  key: AVISO_DE_PROPOSTA_HANDLER_KEY,
+export const proposalNoticeOnWhatsAppHandler: EventHandler = {
+  key: PROPOSAL_NOTICE_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_PROPOSTA_PRONTA],
+  events: [PROPOSAL_READY_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
       const ofCase = createSupabaseNoticeDb(admin);
-      const outcome = await aplicaAvisoDeProposta(
+      const outcome = await proposalNoticeApplies(
         {
           db: {
             async preferencia(orgId) {
               const { data } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-              return resolverPadroesDaProposta((data as { settings?: unknown } | null)?.settings).avisarNoWhatsApp;
+              return resolveProposalDefaults((data as { settings?: unknown } | null)?.settings).avisarNoWhatsApp;
             },
             carregaConfig: (orgId) => ofCase.carregaConfig(orgId),
 
@@ -93,13 +93,13 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
         row,
       );
       return {
-        consumer_key: AVISO_DE_PROPOSTA_HANDLER_KEY,
+        consumer_key: PROPOSAL_NOTICE_HANDLER_KEY,
         status: outcome.status,
         ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
         detail: outcome.detail,
       };
     } catch (err) {
-      return { consumer_key: AVISO_DE_PROPOSTA_HANDLER_KEY, status: "error", detail: err instanceof Error ? err.message : String(err) };
+      return { consumer_key: PROPOSAL_NOTICE_HANDLER_KEY, status: "error", detail: err instanceof Error ? err.message : String(err) };
     }
   },
 };

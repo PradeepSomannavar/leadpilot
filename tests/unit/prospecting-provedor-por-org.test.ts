@@ -7,7 +7,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
 
 import { configureCredential, createSearch, synchronizeSearch } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { provedorDeTeste } from "@/lib/prospecting/provedor-teste";
+import { testProvider } from "@/lib/prospecting/provedor-teste";
 import { searchSchema } from "@/lib/prospecting/schema";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -186,7 +186,7 @@ describe("#1758 prospecting provider chosen by organization", () => {
   });
 
   async function campaignTest(org: string): Promise<Campaign> {
-    const run = await provedorDeTeste.startSearch("chave", SEARCH);
+    const run = await testProvider.startSearch("chave", SEARCH);
     return {
       id: "22222222-2222-4222-8222-222222222222",
       organization_id: org,

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagReport } from "@/hooks/reports/useTagReport";
-import { esperaLegivel, type LinhaDeEtiqueta } from "@/lib/reports/etiquetas";
+import { readableWait, type TagRow } from "@/lib/reports/etiquetas";
 import { Tag } from "@/lib/ui/icons";
 
 /** THE QUESTION: what topic occupied the operation during this period? */
@@ -125,7 +125,7 @@ export function TagReportClient() {
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
-              {rows.map((row: LinhaDeEtiqueta) => (
+              {rows.map((row: TagRow) => (
                 <TableRow
                   key={row.etiqueta}
                   data-testid="linha-de-etiqueta"
@@ -156,7 +156,7 @@ export function TagReportClient() {
                     {row.resolvidas}
                   </TableCell>
                   <TableCell data-rotulo={t("Average wait")} className={NUMBER_CELL}>
-                    {esperaLegivel(row.espera_media_segundos)}
+                    {readableWait(row.espera_media_segundos)}
                   </TableCell>
                   <TableCell className="max-md:col-span-2 max-md:px-0">
                     <div className="flex items-center gap-2">

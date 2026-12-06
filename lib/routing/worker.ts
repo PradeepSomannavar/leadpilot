@@ -6,11 +6,11 @@ import { logger } from "@/lib/logger";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import {
   decideRouting,
-  resolverRoteamentoPorNumero,
-  type RegraDoNumero,
+  resolveRoutingByNumber,
+  type NumberRule,
 } from "@/lib/routing/decide";
-import { motivoParaNaoRotear, type MotivoDoCaso } from "@/lib/routing/caso-da-conversa";
-import { lerEsperaPelaIA, lerQualificacaoDaIA, prazoDaEspera } from "@/lib/routing/qualificacao-da-ia";
+import { reasonNotToRoute, type CaseReason } from "@/lib/routing/caso-da-conversa";
+import { readAiWait, readAiQualification, waitDeadline } from "@/lib/routing/qualificacao-da-ia";
 import { loadEligibleAttendants, InvalidRoutingChannel, InvalidRoutingSector } from "@/lib/routing/eligibles";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
@@ -194,7 +194,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     return "skipped_contato_fornecedor";
   }
 
-  const reasonOfCase = await motivoDoCasoParaRoteamento(admin, orgId, {
+  const reasonOfCase = await routingCaseReason(admin, orgId, {
     id: conversationId,
     last_inbound_at: (conv as { last_inbound_at?: string | null }).last_inbound_at ?? null,
   });
@@ -209,14 +209,14 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   const settings = (org?.settings ?? {}) as { routing?: unknown };
   const config = routingConfigSchema.parse(settings.routing ?? {});
 
-  const ruleOfNumber = await carregarRegraDoNumero(admin, orgId, conv.channel_session_id);
-  const effective = resolverRoteamentoPorNumero(config, ruleOfNumber);
+  const ruleOfNumber = await loadNumberRule(admin, orgId, conv.channel_session_id);
+  const effective = resolveRoutingByNumber(config, ruleOfNumber);
 
   const alreadyAssigned = Boolean(conv.assigned_to_user_id);
   const sectorIdRaw = strOrNull(conv.sector_id);
   const sectorId = sectorIdRaw && (await isModuleEnabled(admin, "setores")) ? sectorIdRaw : null;
   const viaDestinationDefault = !alreadyAssigned && Boolean(effective.defaultAssigneeUserId)
-    && (!sectorId || await ehMembroDaFila(admin, orgId, sectorId, effective.defaultAssigneeUserId as string));
+    && (!sectorId || await isQueueMember(admin, orgId, sectorId, effective.defaultAssigneeUserId as string));
 
   let waitByAiUntil: string | null = null;
   const minutesOfWait = ruleOfNumber?.ai_wait_minutes ?? null;
@@ -227,7 +227,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     !viaDestinationDefault &&
     (effective.mode === "round_robin" || effective.mode === "load")
   ) {
-    const qualifying = await lerQualificacaoDaIA(admin, orgId, {
+    const qualifying = await readAiQualification(admin, orgId, {
       channel_session_id: conv.channel_session_id,
       active_ai_agent_id:
         (conv as { active_ai_agent_id?: string | null }).active_ai_agent_id ?? null,
@@ -236,9 +236,9 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
       last_handoff_at: (conv as { last_handoff_at?: string | null }).last_handoff_at ?? null,
       assigned_to_user_id: conv.assigned_to_user_id ?? null,
     }, now);
-    const brand = lerEsperaPelaIA(event.metadata);
+    const brand = readAiWait(event.metadata);
     if (qualifying) {
-      const deadline = prazoDaEspera(brand, now, minutesOfWait);
+      const deadline = waitDeadline(brand, now, minutesOfWait);
       if (!deadline.vencida) {
         waitByAiUntil = deadline.ate;
         event.metadata = { ...(event.metadata ?? {}), espera_pela_ia: { desde: deadline.desde } };
@@ -326,7 +326,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
         });
         return "requeued_no_eligible";
       }
-      const leads = await adotarLeadsDoContato(
+      const leads = await adoptContactLeads(
         admin,
         orgId,
         strOrNull((conv as { contact_id?: unknown }).contact_id),
@@ -502,7 +502,7 @@ function strOrNull(v: unknown): string | null {
   return t.length > 0 ? t : null;
 }
 
-export async function ehMembroDaFila(
+export async function isQueueMember(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
   sectorId: string,
@@ -519,11 +519,11 @@ export async function ehMembroDaFila(
   return Boolean(data);
 }
 
-export async function carregarRegraDoNumero(
+export async function loadNumberRule(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
   channelSessionId: string | null,
-): Promise<RegraDoNumero | null> {
+): Promise<NumberRule | null> {
   if (!channelSessionId) return null;
   const { data, error } = await admin
     .from("channel_routing_policies")
@@ -539,17 +539,17 @@ export async function carregarRegraDoNumero(
     ai_wait_minutes?: number | null;
   };
   return {
-    distribution_mode: (row.distribution_mode ?? null) as RegraDoNumero["distribution_mode"],
+    distribution_mode: (row.distribution_mode ?? null) as NumberRule["distribution_mode"],
     default_assignee_user_id: row.default_assignee_user_id ?? null,
     ai_wait_minutes: row.ai_wait_minutes ?? null,
   };
 }
 
-export async function motivoDoCasoParaRoteamento(
+export async function routingCaseReason(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
   conversation: { id: string; last_inbound_at?: string | null },
-): Promise<MotivoDoCaso | null> {
+): Promise<CaseReason | null> {
   const { data, error } = await admin
     .from("agent_cases")
     .select("status, closed_at, updated_at")
@@ -572,7 +572,7 @@ export async function motivoDoCasoParaRoteamento(
     closed_at: string | null;
     updated_at: string | null;
   } | null;
-  return motivoParaNaoRotear(
+  return reasonNotToRoute(
     caseLocal
       ? {
           status: caseLocal.status,
@@ -584,7 +584,7 @@ export async function motivoDoCasoParaRoteamento(
   );
 }
 
-export async function adotarLeadsDoContato(
+export async function adoptContactLeads(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   contactId: string | null,

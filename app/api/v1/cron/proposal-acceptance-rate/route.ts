@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export function organizacoesComPropostas(
   orgs: { id: string; settings: unknown }[],
   modules: readonly OptionalModule[],
 ): string[] {
-  return orgs.filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id);
+  return orgs.filter((o) => enabledCapabilities(o.settings, modules).includes("propostas")).map((o) => o.id);
 }
 
 async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<TaxaDeAceiteResult> {

@@ -23,8 +23,8 @@ import { markConversationWithMessage } from "../marcar-conversa";
 import { saveMessageReaction } from "../reacao";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import type {
   AppContactSyncEvent,
   InboundMessageEvent,
@@ -84,7 +84,7 @@ function bodyOfPreview(e: InboundMessageEvent | OutboundEchoEvent): string | nul
 }
 
 function previewOf(e: InboundMessageEvent): string {
-  return previaDaMensagem(bodyOfPreview(e), e.type);
+  return messagePreview(bodyOfPreview(e), e.type);
 }
 
 export async function ingestMetaInbound(
@@ -156,7 +156,7 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `conversa: ${errorConversation?.message ?? "no id"}` };
   }
 
-  const nameOfFile = nomeDeArquivoLimpo(e.media?.filename);
+  const nameOfFile = cleanFilename(e.media?.filename);
   const { data: inserted, error: errorInsert } = await admin
     .from("messages")
     .insert({
@@ -233,7 +233,7 @@ export async function ingestMetaInbound(
 }
 
 function previewOfEcho(e: OutboundEchoEvent): string {
-  return previaDaMensagem(bodyOfPreview(e), e.type);
+  return messagePreview(bodyOfPreview(e), e.type);
 }
 
 export async function ingestMetaEcho(
@@ -291,7 +291,7 @@ export async function ingestMetaEcho(
     return { status: "failed", reason: `conversa: ${errorConversationLocal?.message ?? "no id"}` };
   }
 
-  const nameOfFileLocal = nomeDeArquivoLimpo(e.media?.filename);
+  const nameOfFileLocal = cleanFilename(e.media?.filename);
   const { data: insertedLocal, error: errorInsertLocal } = await admin
     .from("messages")
     .insert({

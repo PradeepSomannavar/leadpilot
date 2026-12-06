@@ -1,6 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { assertAgentOperationPg, operationAfterPause } from "@/lib/ai/agents/operation";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { requireCurrentAutonomousTurn, setExecutionAgentOperation } from "@/lib/atendimento/fronteira-server";
 
 import type { ChannelAdapter } from "@/lib/agent-engine/channel-adapter";
@@ -117,7 +117,7 @@ async function presentationEnabledPg(pool: Pool, organizationId: string): Promis
     "select settings from organizations where id = $1",
     [organizationId],
   );
-  return capacidadesLigadas(rows[0]?.settings, []).includes("apresentacao_do_catalogo");
+  return enabledCapabilities(rows[0]?.settings, []).includes("apresentacao_do_catalogo");
 }
 
 function failureCode(result: CatalogPresentationExecutionResult): string {

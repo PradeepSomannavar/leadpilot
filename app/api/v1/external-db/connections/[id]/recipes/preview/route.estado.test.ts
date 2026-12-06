@@ -59,7 +59,7 @@ vi.mock("@/lib/external-db/drivers", async () => {
   };
 });
 
-import { crmConsultarReceita } from "@/lib/mcp/tools/receitas-externas";
+import { crmQueryRevenue } from "@/lib/mcp/tools/receitas-externas";
 
 import { POST } from "./route";
 
@@ -180,7 +180,7 @@ describe("POST recipes/preview — state checked before the source database", ()
     const daPrevia = m.executar.mock.calls[0]![1];
 
     m.executar.mockClear();
-    await crmConsultarReceita.handler(
+    await crmQueryRevenue.handler(
       { acao: "executar", connection_id: CONNECTION_ID, instancia_id: INSTANCIA, busca },
       { organizationId: ORG, role: "agent", actor: { type: "ai_agent", id: "a" }, apiTokenId: "t", requestId: "r", supabase: database([connection]) } as unknown as McpContext,
     );

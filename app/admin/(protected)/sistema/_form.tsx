@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
+import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
 import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type {
   InstallationBudgetKey,
@@ -429,12 +429,12 @@ function WhereItAppears({
   painelEm?: string;
 }) {
   const t = useT();
-  const portas = ondeOModuloAparece(moduleKey);
+  const portas = modulePlacement(moduleKey);
 
   // No menu entry AND no declared text is the only state the screen cannot explain;
   if (portas.length === 0) {
     if (!foraDoMenu) return null;
-    const panel = panelAt ? caminhoDaPorta(panelAt) : null;
+    const panel = panelAt ? entryPointPath(panelAt) : null;
     return (
       <p className="text-sm text-muted-foreground wrap-anywhere">
         {foraDoMenu}

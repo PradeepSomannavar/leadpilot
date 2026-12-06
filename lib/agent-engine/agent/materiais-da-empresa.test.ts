@@ -8,12 +8,12 @@ import {
   prepareCompanyMaterial,
 } from "./materiais-da-empresa";
 import {
-  materialCompativelComCanal,
-  materialPertenceAOrganizacao,
-  nomeDoMaterialNaConversa,
-  nomeDoMaterialParaOCliente,
-  tipoDeMaterial,
-  TAMANHO_MAXIMO_DO_MATERIAL,
+  isMaterialCompatibleWithChannel,
+  materialBelongsToOrganization,
+  conversationMaterialName,
+  customerFacingMaterialName,
+  materialType,
+  MAX_MATERIAL_SIZE,
 } from "@/lib/materiais/materiais";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -83,7 +83,7 @@ function prepare(
 
 describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
   it("PDF sends as DOCUMENT", () => {
-    expect(tipoDeMaterial("m.pdf", "application/pdf")).toEqual({
+    expect(materialType("m.pdf", "application/pdf")).toEqual({
       ok: true,
       type: "document",
       mime: "application/pdf",
@@ -91,36 +91,36 @@ describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
   });
 
   it("image sends as IMAGE", () => {
-    expect(tipoDeMaterial("m.png", "image/png")).toMatchObject({ ok: true, type: "image" });
+    expect(materialType("m.png", "image/png")).toMatchObject({ ok: true, type: "image" });
   });
 
   it("extension decides when MIME is absent", () => {
-    expect(tipoDeMaterial("m.pdf", null)).toMatchObject({ ok: true, type: "document" });
+    expect(materialType("m.pdf", null)).toMatchObject({ ok: true, type: "document" });
   });
 
   it("`octet-stream` is NOT a type: extension decides; no extension rejects", () => {
-    expect(tipoDeMaterial("m.pdf", "application/octet-stream")).toMatchObject({
+    expect(materialType("m.pdf", "application/octet-stream")).toMatchObject({
       ok: true,
       type: "document",
     });
-    const rejected = tipoDeMaterial("arquivo", "application/octet-stream");
+    const rejected = materialType("arquivo", "application/octet-stream");
     expect(rejected.ok).toBe(false);
   });
 
   it("rejects .webm because the extension can mean audio or video", () => {
-    const r = tipoDeMaterial("m.webm", null);
+    const r = materialType("m.webm", null);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toContain("This material has no identifiable type (no recognized MIME or known extension), and isn't sent:");
   });
 
   it("declared video and audio are not company materials", () => {
-    expect(tipoDeMaterial("m.mp4", "video/mp4")).toMatchObject({ ok: false });
-    expect(tipoDeMaterial("m.ogg", "audio/ogg")).toMatchObject({ ok: false });
+    expect(materialType("m.mp4", "video/mp4")).toMatchObject({ ok: false });
+    expect(materialType("m.ogg", "audio/ogg")).toMatchObject({ ok: false });
   });
 
   it("spreadsheets and presentations pass as documents", () => {
     expect(
-      tipoDeMaterial(
+      materialType(
         "m.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       ),
@@ -130,39 +130,39 @@ describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
 
 describe("materialCompativelComCanal — Instagram only accepts PDFs and images", () => {
   it("WhatsApp accepts everything approved by the rule", () => {
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "whatsapp")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", "whatsapp")).toBe(true);
   });
 
   it("Instagram accepts PDFs and images but rejects spreadsheets", () => {
-    expect(materialCompativelComCanal("document", "application/pdf", "instagram")).toBe(true);
-    expect(materialCompativelComCanal("image", "image/png", "instagram")).toBe(true);
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "instagram")).toBe(false);
+    expect(isMaterialCompatibleWithChannel("document", "application/pdf", "instagram")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("image", "image/png", "instagram")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", "instagram")).toBe(false);
   });
 
   it("no declared channel defaults to WhatsApp rules", () => {
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", null)).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", null)).toBe(true);
   });
 });
 
 describe("materialPertenceAOrganizacao — path belongs to this organization", () => {
   it("accepts the upload route's generated format", () => {
-    expect(materialPertenceAOrganizacao(PATH, ORG)).toBe(true);
+    expect(materialBelongsToOrganization(PATH, ORG)).toBe(true);
   });
 
   it("rejects another organization's files", () => {
-    expect(materialPertenceAOrganizacao(PATH, OTHER_ORG)).toBe(false);
+    expect(materialBelongsToOrganization(PATH, OTHER_ORG)).toBe(false);
   });
 
   it("rejects names outside <uuid>.<ext>, including traversal, folders and empty names", () => {
-    expect(materialPertenceAOrganizacao(`${ORG}/../outra/x.pdf`, ORG)).toBe(false);
-    expect(materialPertenceAOrganizacao(`${ORG}/pasta/x.pdf`, ORG)).toBe(false);
-    expect(materialPertenceAOrganizacao(`${ORG}/`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/../outra/x.pdf`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/pasta/x.pdf`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/`, ORG)).toBe(false);
   });
 });
 
 describe("nomeDoMaterialNaConversa — deterministic name", () => {
   it("prefixes `material-` while retaining the file", () => {
-    expect(nomeDoMaterialNaConversa(PATH)).toBe(
+    expect(conversationMaterialName(PATH)).toBe(
       "material-11111111-2222-4333-8444-555555555555.pdf",
     );
   });
@@ -170,15 +170,15 @@ describe("nomeDoMaterialNaConversa — deterministic name", () => {
 
 describe("nomeDoMaterialParaOCliente — customers see the company's name, not the bucket name", () => {
   it("material name plus stored file extension", () => {
-    expect(nomeDoMaterialParaOCliente("Catálogo 2026", PATH)).toBe("Catálogo 2026.pdf");
+    expect(customerFacingMaterialName("Catálogo 2026", PATH)).toBe("Catálogo 2026.pdf");
   });
 
   it("does not duplicate an extension already in the name", () => {
-    expect(nomeDoMaterialParaOCliente("tabela.PDF", PATH)).toBe("tabela.PDF");
+    expect(customerFacingMaterialName("tabela.PDF", PATH)).toBe("tabela.PDF");
   });
 
   it("slashes become hyphens; the name is not cut at the last segment", () => {
-    expect(nomeDoMaterialParaOCliente("Tabela 2026/2027", PATH)).toBe("Tabela 2026-2027.pdf");
+    expect(customerFacingMaterialName("Tabela 2026/2027", PATH)).toBe("Tabela 2026-2027.pdf");
   });
 });
 
@@ -317,7 +317,7 @@ describe("prepararMaterialDaEmpresa — safeguards", () => {
   });
 
   it("files above the media cap → rejection", async () => {
-    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: TAMANHO_MAXIMO_DO_MATERIAL + 1 });
+    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: MAX_MATERIAL_SIZE + 1 });
     expect(await resultLocal5).toMatchObject({ ok: false, code: "material_grande_demais" });
   });
 

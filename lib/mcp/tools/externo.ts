@@ -2,22 +2,22 @@
 import { z } from "zod";
 
 import {
-  chamarFerramentaRemota,
-  type FerramentaRemota,
-  type OpcoesDeChamada,
+  callRemoteTool,
+  type RemoteTool,
+  type CallOptions,
 } from "@/lib/mcp/servidor-externo/chamada";
-import type { EscolhaRemota } from "@/lib/mcp/servidor-externo/ids";
-import { CONEXAO_COMPARTILHADA, escritaLiberada } from "@/lib/mcp/servidor-externo/escrita-liberada";
-import { hostDoEndpoint, type ServidorMcpExterno } from "@/lib/mcp/servidor-externo/registro";
+import type { RemoteChoice } from "@/lib/mcp/servidor-externo/ids";
+import { SHARED_CONNECTION, isWriteAllowed } from "@/lib/mcp/servidor-externo/escrita-liberada";
+import { endpointHost, type ExternalMcpServer } from "@/lib/mcp/servidor-externo/registro";
 import type {
-  ServidorDoAgenteNoTurno,
-  ServidorDoAgenteProntoNoTurno,
+  AgentServerForTurn,
+  ReadyAgentServerForTurn,
 } from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { parametroDoDesafio } from "@/lib/mcp/servidor-externo/do-agente/oauth";
-import { TIMEOUT_DA_CHAMADA_NO_TURNO_MS } from "@/lib/mcp/servidor-externo/tempos-do-turno";
+import { challengeParameter } from "@/lib/mcp/servidor-externo/do-agente/oauth";
+import { TURN_CALL_TIMEOUT_MS } from "@/lib/mcp/servidor-externo/tempos-do-turno";
 import {
-  nomeDaFerramentaDeAcesso,
-  nomeParaOModelo,
+  accessToolName,
+  modelFacingName,
 } from "@/lib/mcp/servidor-externo/do-agente/registro";
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import { logger } from "@/lib/logger";
@@ -43,7 +43,7 @@ function fieldZod(raw: unknown): z.ZodTypeAny {
   }
 }
 
-function shapeOfTool(tool: FerramentaRemota): Record<string, z.ZodTypeAny> {
+function shapeOfTool(tool: RemoteTool): Record<string, z.ZodTypeAny> {
   const properties = tool.inputSchema?.properties;
   if (!properties || typeof properties !== "object") return {};
   const required = new Set(tool.inputSchema?.required ?? []);
@@ -61,21 +61,21 @@ function shapeOfTool(tool: FerramentaRemota): Record<string, z.ZodTypeAny> {
 
 
 function remoteBuildsAsReading(
-  choice: EscolhaRemota,
-  tool: Pick<FerramentaRemota, "somenteLeitura">,
+  choice: RemoteChoice,
+  tool: Pick<RemoteTool, "somenteLeitura">,
 ): boolean {
   return choice.leitura && tool.somenteLeitura === true;
 }
 
 
-export function definirFerramentasRemotas(
-  server: ServidorMcpExterno,
-  tools: readonly FerramentaRemota[],
+export function defineRemoteTools(
+  server: ExternalMcpServer,
+  tools: readonly RemoteTool[],
   namesBusy: ReadonlySet<string>,
-  choices: readonly EscolhaRemota[],
+  choices: readonly RemoteChoice[],
   // JUNTA DE TESTE, mesmo sentido do `fetchImpl` de `allowlistedFetch`: o stub
   // do ERP mora em `127.0.0.1`, faixa que o guard anti-SSRF recusa.
-  options?: OpcoesDeChamada,
+  options?: CallOptions,
 
   writesReleased: readonly string[] = [],
 ): McpToolDefinition[] {
@@ -86,14 +86,14 @@ export function definirFerramentasRemotas(
     const tool = advertised.get(choice.nome);
     if (!tool) {
       logger.warn("ferramenta remota escolhida pelo agente nao foi anunciada pelo servidor — desconsiderada", {
-        endpoint: hostDoEndpoint(server.endpoint),
+        endpoint: endpointHost(server.endpoint),
         ferramenta: choice.nome,
       });
       continue;
     }
     if (namesBusy.has(tool.name)) {
       logger.warn("ferramenta do servidor MCP externo colide com o catalogo compilado — mantida a compilada", {
-        endpoint: hostDoEndpoint(server.endpoint),
+        endpoint: endpointHost(server.endpoint),
         ferramenta: tool.name,
       });
       continue;
@@ -113,17 +113,17 @@ export function definirFerramentasRemotas(
       // #4445: a escrita desta conexão só roda no atendimento se a organização
 
       remotoExterno: {
-        conexao: CONEXAO_COMPARTILHADA,
-        escritaLiberada: !isReading && escritaLiberada(writesReleased, tool.name),
+        conexao: SHARED_CONNECTION,
+        escritaLiberada: !isReading && isWriteAllowed(writesReleased, tool.name),
       },
       handler: async (input) => {
 
 
-        const result = await chamarFerramentaRemota(
+        const result = await callRemoteTool(
           server,
           tool.name,
           (input ?? {}) as Record<string, unknown>,
-          { ...options, timeoutMs: options?.timeoutMs ?? TIMEOUT_DA_CHAMADA_NO_TURNO_MS },
+          { ...options, timeoutMs: options?.timeoutMs ?? TURN_CALL_TIMEOUT_MS },
         );
         return result.dados === undefined
           ? { texto: result.texto }
@@ -138,10 +138,10 @@ export function definirFerramentasRemotas(
 
 
 
-export function definirFerramentasDoServidorDoAgente(
-  built: ServidorDoAgenteProntoNoTurno,
+export function defineAgentServerTools(
+  built: ReadyAgentServerForTurn,
   namesBusy: ReadonlySet<string>,
-  choices: readonly EscolhaRemota[],
+  choices: readonly RemoteChoice[],
   contactOfShift: string | undefined,
 ): McpToolDefinition[] {
   const { servidor: server } = built;
@@ -152,7 +152,7 @@ export function definirFerramentasDoServidorDoAgente(
 
   for (const choice of choices) {
     const tool = advertised.get(choice.nome);
-    const name = nomeParaOModelo(server.slug, choice.nome);
+    const name = modelFacingName(server.slug, choice.nome);
     if (!tool || !name) {
       logger.warn("ferramenta escolhida do servidor MCP do agente nao montou", {
         servidor_id: server.id,
@@ -178,15 +178,15 @@ export function definirFerramentasDoServidorDoAgente(
 
       remotoExterno: {
         conexao: server.id,
-        escritaLiberada: !isReading && escritaLiberada(built.escritasLiberadas ?? [], choice.nome),
+        escritaLiberada: !isReading && isWriteAllowed(built.escritasLiberadas ?? [], choice.nome),
       },
       handler: async (input) => {
         const args = (input ?? {}) as Record<string, unknown>;
         let challenge: { status: number; texto: string | null } | null = null;
         const call = () =>
-          chamarFerramentaRemota(built.chamavel, tool.name, args, {
+          callRemoteTool(built.chamavel, tool.name, args, {
             fetch: built.fetch,
-            timeoutMs: TIMEOUT_DA_CHAMADA_NO_TURNO_MS,
+            timeoutMs: TURN_CALL_TIMEOUT_MS,
             ...(built.cabecalhos ? { cabecalhos: built.cabecalhos } : {}),
             aoRecusar: (status, text) => {
               challenge = { status, texto: text };
@@ -209,14 +209,14 @@ export function definirFerramentasDoServidorDoAgente(
             }
             return {
               texto:
-                `The customer's access to "${server.nome}" is no longer valid. Use the tool ${nomeDaFerramentaDeAcesso(server.slug)} to generate a new authorization link and send it to the customer.`,
+                `The customer's access to "${server.nome}" is no longer valid. Use the tool ${accessToolName(server.slug)} to generate a new authorization link and send it to the customer.`,
             };
           }
-          if (oauth && refusal?.status === 403 && parametroDoDesafio(refusal.texto, "error") === "insufficient_scope") {
-            const scopes = parametroDoDesafio(refusal.texto, "scope") ?? "";
+          if (oauth && refusal?.status === 403 && challengeParameter(refusal.texto, "error") === "insufficient_scope") {
+            const scopes = challengeParameter(refusal.texto, "scope") ?? "";
             return {
               texto:
-                `The access the customer gave to "${server.nome}" doesn't cover this action. Use the tool ${nomeDaFerramentaDeAcesso(server.slug)}${(scopes ? ` with scopes ["${scopes.split(/\s+/).join('", "')}"]` : "")} to ask for broader access and send the link to the customer.`,
+                `The access the customer gave to "${server.nome}" doesn't cover this action. Use the tool ${accessToolName(server.slug)}${(scopes ? ` with scopes ["${scopes.split(/\s+/).join('", "')}"]` : "")} to ask for broader access and send the link to the customer.`,
             };
           }
           throw err;
@@ -231,15 +231,15 @@ export function definirFerramentasDoServidorDoAgente(
  * A ferramenta SINTÉTICA `solicitar_acesso_<slug>` de um servidor
  * `oauth_por_contato`, montada só em turno com contato.
  */
-export function ferramentaDeSolicitarAcesso(
-  built: ServidorDoAgenteNoTurno,
+export function accessRequestTool(
+  built: AgentServerForTurn,
 ): McpToolDefinition | null {
   const requestAccess = built.pedirAcesso;
   if (!requestAccess) return null;
   const { servidor: server } = built;
   const alreadyAuthorized = built.estado === "pronto";
   return {
-    name: nomeDaFerramentaDeAcesso(server.slug),
+    name: accessToolName(server.slug),
     description: alreadyAuthorized
       ? `Generates a link for the customer to BROADEN the access they gave to "${server.nome}" (use it only when a tool from that server says the access doesn't cover the action). Send the link to the customer and explain they'll sign in to their account at "${server.nome}".`
       : `The customer hasn't authorized access to their account at "${server.nome}" yet, so that server's tools aren't available. This tool generates an authorization link (valid for 10 minutes, single use). Send the link to the customer, explain they'll sign in to their account at "${server.nome}" to authorize it, and that afterwards they can come back to this conversation.`,

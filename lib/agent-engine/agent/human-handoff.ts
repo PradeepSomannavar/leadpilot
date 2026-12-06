@@ -28,7 +28,7 @@ import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { internalContactSql } from '@/lib/contacts/tags-internas';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
-import { ehOptOutProvavel } from '@/lib/opt-out/deteccao';
+import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
 import type { NoticeOutcome } from './aviso-de-escalacao';
@@ -169,7 +169,7 @@ export function isBotReply(
  * `lib/opt-out/deteccao.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
  */
 export function detectAmbiguousOptOut(message: string): boolean {
-  return ehOptOutProvavel(message);
+  return isLikelyOptOut(message);
 }
 
 /**

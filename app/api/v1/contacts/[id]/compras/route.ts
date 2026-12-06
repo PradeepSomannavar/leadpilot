@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
-import { camposDeCompraDaInterface } from "@/lib/navigation/interface";
+import { interfacePurchaseFields } from "@/lib/navigation/interface";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ export async function GET(
     .eq("id", contactScope.organization_id)
     .maybeSingle();
   if (orgError) return fail("internal_error", orgError.message, 500, { requestId });
-  const fieldKeys = camposDeCompraDaInterface(org?.interface_settings);
+  const fieldKeys = interfacePurchaseFields(org?.interface_settings);
 
   const { data, error } = await supabase
     .from("crm_leads")

@@ -10,7 +10,7 @@ import {
 } from "@/lib/ai/molde-de-ia";
 import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 import { logger } from "@/lib/logger";
-import { ehOperante, STATUS_OPERANTE } from "@/lib/organizacao/operante";
+import { isOperating, OPERATING_STATUS } from "@/lib/organizacao/operante";
 
 
 export async function readAiTemplate(db: SupabaseClient): Promise<string | null | undefined> {
@@ -41,7 +41,7 @@ export async function companiesForTemplate(
     const { data, error } = await db
       .from("organizations")
       .select("id, display_name, status")
-      .or(templateCurrent ? `status.eq.${STATUS_OPERANTE},id.eq.${templateCurrent}` : `status.eq.${STATUS_OPERANTE}`)
+      .or(templateCurrent ? `status.eq.${OPERATING_STATUS},id.eq.${templateCurrent}` : `status.eq.${OPERATING_STATUS}`)
       .order("display_name");
     if (error) {
       logger.warn("molde de IA: não deu para listar as empresas", { codigo: error.code, detalhe: error.message });
@@ -52,7 +52,7 @@ export async function companiesForTemplate(
     return ((data ?? []) as { id: string; display_name: string | null; status: string }[]).map((org) => ({
       id: org.id,
       nome: org.display_name?.trim() || org.id,
-      ativa: ehOperante(org.status),
+      ativa: isOperating(org.status),
     }));
   } catch (error) {
     logger.warn("molde de IA: listagem falhou", { detalhe: error instanceof Error ? error.message : String(error) });

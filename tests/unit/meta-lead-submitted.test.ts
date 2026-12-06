@@ -5,11 +5,11 @@ import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
 import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
 import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ lerCredencial: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
@@ -128,7 +128,7 @@ function admin(
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
-  vi.mocked(lerCredencial).mockResolvedValue({
+  vi.mocked(readCredential).mockResolvedValue({
     ok: true,
     credencial: {
       datasetId: "1234567890",

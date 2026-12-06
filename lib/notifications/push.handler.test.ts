@@ -3,7 +3,7 @@ import type { PushPayload } from "./push_payload";
 
 const state = { vapidPronto: false };
 vi.mock("@/lib/notifications/vapid", () => ({
-  vapidPronto: () => state.vapidPronto,
+  isVapidReady: () => state.vapidPronto,
 }));
 
 const sendPushOfOrgMock = vi.fn(async (_organizationId: string, _payload: PushPayload) => ({ sent: 1, gone: 0 }));
@@ -28,16 +28,16 @@ const loadRecipientsMock = vi.fn(
   }),
 );
 vi.mock("./destinatarios-da-mensagem", () => ({
-  carregarDestinatariosDaMensagem: (...args: unknown[]) => loadRecipientsMock(...args),
+  loadMessageRecipients: (...args: unknown[]) => loadRecipientsMock(...args),
 }));
 vi.mock("@/lib/branding/saida", () => ({
   outputBranding: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({
-  enviarPushDaOrg: (organizationId: string, payload: PushPayload) => sendPushOfOrgMock(organizationId, payload),
-  enviarPushAoUsuario: (organizationId: string, userId: string | null, payload: PushPayload) =>
+  sendOrgPush: (organizationId: string, payload: PushPayload) => sendPushOfOrgMock(organizationId, payload),
+  sendPushToUser: (organizationId: string, userId: string | null, payload: PushPayload) =>
     sendPushOnUserMock(organizationId, userId, payload),
-  enviarPushAQuemVeAConversa: (
+  sendPushToConversationViewers: (
     organizationId: string,
     conversationId: string,
     payload: PushPayload,

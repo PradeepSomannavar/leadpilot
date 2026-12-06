@@ -10,7 +10,7 @@ export function clientIp(req: NextRequest): string | null {
 }
 
 
-export { textoSemRef } from "./texto-do-ref";
+export { textWithoutRef } from "./texto-do-ref";
 
 export function whatsAppUrl(whatsappE164: string, message: string): string {
   const digits = whatsappE164.replace(/\D/g, "");
@@ -21,7 +21,7 @@ export function whatsAppUrl(whatsappE164: string, message: string): string {
  * A página de saída para todo caminho que não é o feliz. Sem CSS de marca —
  * é intencionalmente neutra, porque o dono da organização é quem decide como …
  */
-export function paginaDeSaida(destination: string | null): NextResponse {
+export function exitPage(destination: string | null): NextResponse {
   if (destination) {
     return NextResponse.redirect(destination, { status: 302 });
   }

@@ -19,9 +19,9 @@ import { usablePublicUrl } from "@/lib/escalacao/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export const EVENTO_PROPOSTA_PRONTA = "proposal.ready_for_review";
+export const PROPOSAL_READY_EVENT = "proposal.ready_for_review";
 
-export interface AvisoDePropostaDb {
+export interface ProposalNoticeDb {
   preferencia(orgId: string): Promise<boolean>;
   carregaConfig(orgId: string): Promise<NoticeConfig | null>;
   carregaProposta(orgId: string, proposalId: string): Promise<{
@@ -46,8 +46,8 @@ export interface AvisoDePropostaDb {
   marcaDaOrganizacao(orgId: string): Promise<{ nome: string; idioma: Idioma }>;
 }
 
-export interface AvisoDePropostaDeps {
-  db: AvisoDePropostaDb;
+export interface ProposalNoticeDeps {
+  db: ProposalNoticeDb;
   transporte: NoticeTransport;
   pacing: NoticePacing;
   clock: () => Date;
@@ -61,20 +61,20 @@ export interface AvisoDePropostaDeps {
   }) => void;
 }
 
-export interface DesfechoDoAvisoDeProposta {
+export interface ProposalNoticeOutcome {
   status: "ok" | "skipped" | "retry";
   detail: string;
   retry_at?: string;
 }
 
-const skipped = (detail: string): DesfechoDoAvisoDeProposta => ({ status: "skipped", detail });
-const retry = (when: Date, detail: string): DesfechoDoAvisoDeProposta => ({ status: "retry", detail, retry_at: when.toISOString() });
+const skipped = (detail: string): ProposalNoticeOutcome => ({ status: "skipped", detail });
+const retry = (when: Date, detail: string): ProposalNoticeOutcome => ({ status: "retry", detail, retry_at: when.toISOString() });
 
-export function linkDaProposta(base: string, proposalId: string): string {
+export function proposalLink(base: string, proposalId: string): string {
   return `${base.replace(/\/+$/, "")}/app/proposals/${proposalId}`;
 }
 
-export function montarAvisoDeProposta(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
+export function buildProposalNotice(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
   const t = (text: string): string => translate(text, e.idioma);
   const rows = [`📄 ${e.marca}: ${t("the AI drafted a proposal")}`, ""];
   const title = (e.titulo ?? "").trim().slice(0, 80);
@@ -92,8 +92,8 @@ function exceededLimit(row: EventRow, now: Date): boolean {
   return !Number.isNaN(issued) && now.getTime() - issued > MAX_EVENT_AGE_MS;
 }
 
-export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: EventRow): Promise<DesfechoDoAvisoDeProposta> {
-  if (row.event_type !== EVENTO_PROPOSTA_PRONTA) return skipped("evento_ignorado");
+export async function proposalNoticeApplies(deps: ProposalNoticeDeps, row: EventRow): Promise<ProposalNoticeOutcome> {
+  if (row.event_type !== PROPOSAL_READY_EVENT) return skipped("evento_ignorado");
   const now = deps.clock();
   const orgId = row.organization_id;
 
@@ -119,7 +119,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   if (!(await deps.db.avisoAberto(orgId, proposalId))) return skipped("aviso_ja_resolvido");
 
   const attempt = row.attempts + 1;
-  const failure = (code: string): DesfechoDoAvisoDeProposta => {
+  const failure = (code: string): ProposalNoticeOutcome => {
     deps.audita({
       action: "proposal.aviso_whatsapp_falhou",
       organizationId: orgId,
@@ -170,12 +170,12 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
 
   const brand = await deps.db.marcaDaOrganizacao(orgId);
   const customer = proposal.contact_id ? await deps.db.nomeDoContato(orgId, proposal.contact_id) : null;
-  const body = montarAvisoDeProposta({
+  const body = buildProposalNotice({
     marca: brand.nome,
     idioma: brand.idioma,
     titulo: proposal.titulo,
     cliente: customer,
-    link: linkDaProposta(deps.urlPublica, proposalId),
+    link: proposalLink(deps.urlPublica, proposalId),
   });
 
   try {

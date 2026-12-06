@@ -10,8 +10,8 @@ import {
   podarHistorico,
 } from "@/app/api/v1/cron/data-retention/route";
 import {
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 vi.mock("@/lib/env", () => ({
@@ -66,9 +66,9 @@ describe("cron drains shift trace with AI telemetry deadline", () => {
     const r = await podarHistorico(db, {});
 
     expect(ofPodaDoTraco(calls)).toEqual([
-      { nome: FN, dias: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO, limite: TAMANHO_DO_LOTE },
+      { nome: FN, dias: DEFAULT_AI_TELEMETRY_RETENTION_DAYS, limite: TAMANHO_DO_LOTE },
     ]);
-    expect(r.retencao_traco_dias).toBe(RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO);
+    expect(r.retencao_traco_dias).toBe(DEFAULT_AI_TELEMETRY_RETENTION_DAYS);
   });
 
   it("the telemetry knob moves BOTH prunings — the trace does not have its own window", async () => {
@@ -84,7 +84,7 @@ describe("cron drains shift trace with AI telemetry deadline", () => {
     const { db, chamadas: calls } = databaseGravador();
     const r = await podarHistorico(db, { AI_TELEMETRY_RETENTION_DAYS: "1" });
 
-    expect(ofPodaDoTraco(calls)[0]?.dias).toBe(RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO);
+    expect(ofPodaDoTraco(calls)[0]?.dias).toBe(MIN_AI_TELEMETRY_RETENTION_DAYS);
     expect(r.avisos).toEqual([expect.stringContaining("AI_TELEMETRY_RETENTION_DAYS")]);
   });
 
@@ -150,7 +150,7 @@ describe("dash SQL: family form and same numbers as TypeScript", () => {
         `create or replace function public\\.${FN}\\(\\s*p_retencao_dias int default null,\\s*p_limite int default null\\s*\\)`,
       ),
     );
-    expect(c).toContain(`greatest(coalesce(p_retencao_dias, ${RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO}), ${RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO})`);
+    expect(c).toContain(`greatest(coalesce(p_retencao_dias, ${DEFAULT_AI_TELEMETRY_RETENTION_DAYS}), ${MIN_AI_TELEMETRY_RETENTION_DAYS})`);
     expect(c).toContain("interval");
     expect(c).toContain("limit v_limite");
   });

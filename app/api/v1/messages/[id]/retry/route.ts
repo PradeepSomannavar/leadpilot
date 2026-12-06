@@ -13,7 +13,7 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { windowState } from "@/lib/channels/janela";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { messageRetry } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (readError) return fail("internal_error", t("Error fetching message."), 500, { requestId });
   if (!readRow) return fail("not_found", t("Message not found."), 404, { requestId });
 
-  const kind = reenvioDaMensagem(readRow, {
+  const kind = messageRetry(readRow, {
     userId: authz.user.id,
     podeReenviarDeOutros: roleAtLeast(authz.org.role, "manager"),
   });

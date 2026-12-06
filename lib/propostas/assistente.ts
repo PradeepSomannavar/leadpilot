@@ -2,9 +2,9 @@ import { z } from "zod";
 import type pg from "pg";
 import { tool, type ModelMessage, runModelCall, type LlmEdgeConfig } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { ProposalItemInput } from "./tipos";
-import { definirCaminho } from "./briefing-caminho";
+import { setPath } from "./briefing-caminho";
 
-export const mudancaSchema = z.discriminatedUnion("tipo", [
+export const changeSchema = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("editar_item"),
     item_id: z.string(),
@@ -30,16 +30,16 @@ export const mudancaSchema = z.discriminatedUnion("tipo", [
     para: z.string(),
   }),
 ]);
-export type Mudanca = z.infer<typeof mudancaSchema>;
+export type Change = z.infer<typeof changeSchema>;
 
 const responseShape = {
-  mudancas: z.array(mudancaSchema)
+  mudancas: z.array(changeSchema)
     .describe("The changes the instruction asks for — ONLY those, nothing that wasn't asked."),
   nao_entendido: z.string().nullable()
     .describe("Filled in when the instruction doesn't describe a change in this proposal."),
 };
 
-export interface EstadoDaProposta {
+export interface ProposalState {
   titulo: string;
   condicoes: string | null;
   valid_until: string | null;
@@ -51,8 +51,8 @@ export interface EstadoDaProposta {
  * Aplica uma lista de mudanças JÁ REVISADAS pela pessoa (vindas do POST
  * .../assistant, nunca geradas de novo aqui).
  */
-export function aplicarMudancas(state: EstadoDaProposta, changes: readonly Mudanca[]): EstadoDaProposta {
-  let newValue: EstadoDaProposta = { ...state, itens: state.itens.map((it) => ({ ...it })) };
+export function applyChanges(state: ProposalState, changes: readonly Change[]): ProposalState {
+  let newValue: ProposalState = { ...state, itens: state.itens.map((it) => ({ ...it })) };
 
   for (const m of changes) {
     if (m.tipo === "editar_item") {
@@ -66,13 +66,13 @@ export function aplicarMudancas(state: EstadoDaProposta, changes: readonly Mudan
     } else if (m.tipo === "editar_proposta") {
       newValue = { ...newValue, [m.campo]: m.para };
     } else if (m.tipo === "editar_briefing") {
-      newValue = { ...newValue, briefing: definirCaminho(newValue.briefing, m.campo, m.para) };
+      newValue = { ...newValue, briefing: setPath(newValue.briefing, m.campo, m.para) };
     }
   }
   return newValue;
 }
 
-function promptOfState(state: EstadoDaProposta): string {
+function promptOfState(state: ProposalState): string {
   const items = state.itens
     .map((it) => `- [${it.id}] ${it.descricao} — qty ${it.quantidade} × ${it.preco_unitario_cents === null ? "a definir" : `R$ ${(it.preco_unitario_cents / 100).toFixed(2)}`}, discount R$ ${(it.desconto_cents / 100).toFixed(2)}`)
     .join("\n");
@@ -87,13 +87,13 @@ function promptOfState(state: EstadoDaProposta): string {
   ].join("\n");
 }
 
-export async function gerarMudancas(input: {
+export async function generateChanges(input: {
   instrucao: string;
-  estado: EstadoDaProposta;
+  estado: ProposalState;
   pool: pg.Pool;
   cfg: LlmEdgeConfig;
   tenantId: string;
-}): Promise<{ mudancas: Mudanca[]; nao_entendido: string | null }> {
+}): Promise<{ mudancas: Change[]; nao_entendido: string | null }> {
   const messages: ModelMessage[] = [
     {
       role: "user",

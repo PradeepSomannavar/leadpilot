@@ -153,7 +153,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
   };
 });
 
-import { deriveMessageMedia, MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
+import { deriveMessageMedia, UNREAD_MARKER as MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
 import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";

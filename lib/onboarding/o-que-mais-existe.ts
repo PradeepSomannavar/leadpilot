@@ -90,7 +90,7 @@ const CURATION: {
   },
 ];
 
-export interface PecaDoSistema {
+export interface SystemFeature {
   href: string;
 
   comoChamar: string;
@@ -104,7 +104,7 @@ export interface PecaDoSistema {
   comoFunciona: string[];
 }
 
-export function oQueMaisExiste(): PecaDoSistema[] {
+export function otherSystemFeatures(): SystemFeature[] {
   const byHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
   return CURATION.flatMap((c) => {
     const d = byHref.get(c.href);

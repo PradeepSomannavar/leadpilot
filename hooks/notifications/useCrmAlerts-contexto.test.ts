@@ -18,7 +18,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   },
 }));
 vi.mock("./eventos-do-negocio", () => ({ buscaEventosDoNegocio: search }));
-vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: deliver }));
+vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliver }));
 
 import type { EventoDeNegocio } from "./aviso-de-negocio";
 import { useCrmAlerts } from "./useCrmAlerts";

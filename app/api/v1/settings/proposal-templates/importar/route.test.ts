@@ -19,12 +19,12 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   llmEdgeConfigFromEnv: vi.fn(() => ({})),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
-vi.mock("@/lib/propostas/modelos/importar", () => ({ gerarModeloDoTexto: mocks.gerarModeloDoTexto }));
+vi.mock("@/lib/propostas/modelos/importar", () => ({ generateTemplateFromText: mocks.gerarModeloDoTexto }));
 vi.mock("@/lib/ai/rag/extractors/pdf", () => ({
   PdfExtractError: class PdfExtractError extends Error {},
   extractPdfText: mocks.extractPdfText,

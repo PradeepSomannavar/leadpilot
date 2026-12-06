@@ -7,14 +7,14 @@ import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
 import { enabledModules } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { vapidPronto } from "@/lib/notifications/vapid";
+import { isVapidReady } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";
-import { googleAdsEstaConfigurado } from "@/lib/plataformas-de-anuncio/google/config";
+import { isGoogleAdsConfigured } from "@/lib/plataformas-de-anuncio/google/config";
 import { getWacallsClient } from "@/lib/wacalls/client";
 import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
 import { resolveServidorDeVideo } from "@/lib/video/jitsi";
 
-import type { FontesDeEstado } from "./catalogo";
+import type { StateSources } from "./catalogo";
 
 async function detect(id: string, read: () => boolean | Promise<boolean>): Promise<[string, boolean | null]> {
   try {
@@ -28,7 +28,7 @@ async function detect(id: string, read: () => boolean | Promise<boolean>): Promi
   }
 }
 
-export async function detectarServidor(): Promise<Record<string, boolean | null>> {
+export async function detectServer(): Promise<Record<string, boolean | null>> {
   const pairs = await Promise.all([
     detect("email", emailConfigured),
     detect("google_agenda", isGoogleConfigured),
@@ -40,17 +40,17 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
     detect("voz_whatsapp", () => getWacallsClient() !== null),
     detect("videochamada_jitsi", () => resolveServidorDeVideo(env.JITSI_SERVER_URL) !== null),
     detect("nuvemshop", nuvemshopConfigurada),
-    detect("google_ads", () => googleAdsEstaConfigurado()),
-    detect("web_push", vapidPronto),
+    detect("google_ads", () => isGoogleAdsConfigured()),
+    detect("web_push", isVapidReady),
     detect("transcricao", () => env.TRANSCRIPTION_BASE_URL.trim().length > 0),
   ]);
   return Object.fromEntries(pairs);
 }
 
-export async function fontesDaEmpresa(db: SupabaseClient, organizationId: string): Promise<FontesDeEstado> {
+export async function companySources(db: SupabaseClient, organizationId: string): Promise<StateSources> {
   const [modules, settings, telephony] = await Promise.all([
     enabledModules(db),
-    (async (): Promise<FontesDeEstado["settings"]> => {
+    (async (): Promise<StateSources["settings"]> => {
       try {
         const { data, error } = await db
           .from("organizations")

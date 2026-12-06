@@ -44,7 +44,7 @@ vi.mock("@/lib/audit", () => ({
   },
 }));
 vi.mock("@/lib/pagamentos/registrar", () => ({
-  registrarRecebimento: async (_admin: unknown, entrada: unknown) => {
+  registerReceipt: async (_admin: unknown, entrada: unknown) => {
     h.chamadas.push(entrada);
     return h.resultado;
   },

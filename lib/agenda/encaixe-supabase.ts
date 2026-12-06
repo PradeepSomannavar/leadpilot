@@ -14,7 +14,7 @@ import { spaceOutSend } from "@/lib/automation/throttle";
 import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
 import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -91,7 +91,7 @@ export async function waitlistConfig(
     .maybeSingle();
   if (error) throw new Error(error.message);
   const row = data as { settings?: Record<string, unknown> | null; status?: string } | null;
-  if (!ehOperante(row?.status)) return null;
+  if (!isOperating(row?.status)) return null;
   const config = waitlistConfigSchema.safeParse(row?.settings?.lista_de_espera);
   return config.success && config.data.ativa ? config.data : null;
 }

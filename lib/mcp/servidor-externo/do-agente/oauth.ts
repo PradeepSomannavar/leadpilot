@@ -10,10 +10,10 @@ import { z } from "zod";
 
 import { codeChallengeS256, generateCodeVerifier } from "@/lib/ai/pontos/pkce-da-assinatura";
 
-import { NOME_DO_CLIENTE_MCP, fetchDeSaida } from "../chamada";
-import type { MetadadosOauth } from "./registro";
+import { MCP_CLIENT_NAME, outboundFetch } from "../chamada";
+import type { OauthMetadata } from "./registro";
 
-export type CodigoDeErroOauth =
+export type OauthErrorCode =
   | "descoberta_falhou"
   | "sem_s256"
   | "metadados_divergentes"
@@ -23,14 +23,14 @@ export type CodigoDeErroOauth =
   | "recusado"
   | "rede";
 
-export class ErroDeOauth extends Error {
+export class OauthError extends Error {
   override readonly name = "ErroDeOauth";
-  constructor(readonly codigo: CodigoDeErroOauth) {
+  constructor(readonly codigo: OauthErrorCode) {
     super(`oauth:${codigo}`);
   }
 }
 
-export interface OpcoesDeRede {
+export interface NetworkOptions {
   /** JUNTA DE TESTE — substitui o guard anti-SSRF. Produção nunca passa. */
   fetch?: FetchLike;
   timeoutMs?: number;
@@ -38,17 +38,17 @@ export interface OpcoesDeRede {
 
 const TIMEOUT_DEFAULT_MS = 10_000;
 /** Teto do corpo JSON de qualquer resposta OAuth (metadados, registro, token). */
-export const TETO_DO_CORPO_BYTES = 64 * 1024;
+export const BODY_CAP_BYTES = 64 * 1024;
 
-function output(urls: readonly string[], options?: OpcoesDeRede): FetchLike {
-  return options?.fetch ?? fetchDeSaida(urls);
+function output(urls: readonly string[], options?: NetworkOptions): FetchLike {
+  return options?.fetch ?? outboundFetch(urls);
 }
 
 
 async function request(
   url: string,
   init: RequestInit,
-  options?: OpcoesDeRede,
+  options?: NetworkOptions,
 ): Promise<Response> {
   try {
     return await output([url], options)(url, {
@@ -56,7 +56,7 @@ async function request(
       signal: AbortSignal.timeout(options?.timeoutMs ?? TIMEOUT_DEFAULT_MS),
     });
   } catch {
-    throw new ErroDeOauth("rede");
+    throw new OauthError("rede");
   }
 }
 
@@ -65,7 +65,7 @@ async function json(response: Response): Promise<unknown> {
   const declared = Number(response.headers.get("content-length") ?? "0");
   const reader = response.body?.getReader();
   if (!reader) return null;
-  if (declared > TETO_DO_CORPO_BYTES) {
+  if (declared > BODY_CAP_BYTES) {
     await reader.cancel().catch(() => undefined);
     return null;
   }
@@ -76,7 +76,7 @@ async function json(response: Response): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       received += value.byteLength;
-      if (received > TETO_DO_CORPO_BYTES) {
+      if (received > BODY_CAP_BYTES) {
         await reader.cancel().catch(() => undefined);
         return null;
       }
@@ -91,7 +91,7 @@ async function json(response: Response): Promise<unknown> {
 
 
 /** O valor de um parâmetro do `WWW-Authenticate` (`resource_metadata`, `scope`, `error`). */
-export function parametroDoDesafio(challenge: string | null, name: string): string | null {
+export function challengeParameter(challenge: string | null, name: string): string | null {
   if (!challenge) return null;
   const re = new RegExp(`(?:^|[\\s,])${name}\\s*=\\s*(?:"([^"]*)"|([^\\s,]+))`, "i");
   const m = challenge.match(re);
@@ -143,7 +143,7 @@ function identifierNormalized(u: string): string {
 async function firstThatRespond<T>(
   urls: readonly string[],
   schema: z.ZodType<T>,
-  options?: OpcoesDeRede,
+  options?: NetworkOptions,
 ): Promise<T | null> {
   for (const url of urls) {
     let response: Response;
@@ -160,7 +160,7 @@ async function firstThatRespond<T>(
 }
 
 /** Pergunta ao endpoint MCP, sem token, onde mora o authorization server. */
-async function urlsOfResourceProtected(endpoint: string, options?: OpcoesDeRede): Promise<string[]> {
+async function urlsOfResourceProtected(endpoint: string, options?: NetworkOptions): Promise<string[]> {
   const candidates = candidatesOfResourceProtected(endpoint);
   try {
     const response = await request(
@@ -175,13 +175,13 @@ async function urlsOfResourceProtected(endpoint: string, options?: OpcoesDeRede)
           params: {
             protocolVersion: "2025-06-18",
             capabilities: {},
-            clientInfo: { name: NOME_DO_CLIENTE_MCP, version: "0.1.0" },
+            clientInfo: { name: MCP_CLIENT_NAME, version: "0.1.0" },
           },
         }),
       },
       options,
     );
-    const specified = parametroDoDesafio(response.headers.get("www-authenticate"), "resource_metadata");
+    const specified = challengeParameter(response.headers.get("www-authenticate"), "resource_metadata");
     if (specified) return [specified, ...candidates];
   } catch {
     // Endpoint mudo: os `.well-known` ainda podem responder.
@@ -190,10 +190,10 @@ async function urlsOfResourceProtected(endpoint: string, options?: OpcoesDeRede)
 }
 
 
-export async function descobrir(
+export async function discover(
   endpoint: string,
-  options?: OpcoesDeRede,
-): Promise<Omit<MetadadosOauth, "cliente_dinamico" | "descoberto_em" | "ferramentas_vistas"> & {
+  options?: NetworkOptions,
+): Promise<Omit<OauthMetadata, "cliente_dinamico" | "descoberto_em" | "ferramentas_vistas"> & {
   metodosDeAutenticacaoNoToken: string[];
 }> {
   const resource = await firstThatRespond(
@@ -201,7 +201,7 @@ export async function descobrir(
     ResourceProtectedSchema,
     options,
   );
-  if (!resource) throw new ErroDeOauth("descoberta_falhou");
+  if (!resource) throw new OauthError("descoberta_falhou");
 
 
   if (
@@ -211,16 +211,16 @@ export async function descobrir(
       configuredResource: identifierNormalized(resource.resource),
     })
   ) {
-    throw new ErroDeOauth("metadados_divergentes");
+    throw new OauthError("metadados_divergentes");
   }
   const issuer = resource.authorization_servers[0]!;
   const as = await firstThatRespond(candidatesOfServerOfAuthorization(issuer), ServerOfAuthorizationSchema, options);
-  if (!as) throw new ErroDeOauth("descoberta_falhou");
+  if (!as) throw new OauthError("descoberta_falhou");
 
   if (as.issuer && identifierNormalized(as.issuer) !== identifierNormalized(issuer)) {
-    throw new ErroDeOauth("metadados_divergentes");
+    throw new OauthError("metadados_divergentes");
   }
-  if (!(as.code_challenge_methods_supported ?? []).includes("S256")) throw new ErroDeOauth("sem_s256");
+  if (!(as.code_challenge_methods_supported ?? []).includes("S256")) throw new OauthError("sem_s256");
 
   return {
     recurso: resource.resource ?? endpoint,
@@ -238,7 +238,7 @@ export async function descobrir(
  * Os hosts com que este servidor pode falar: o MCP e os do authorization server
  * descobertos.
  */
-export function hostsDoServidor(endpoint: string, m: MetadadosOauth | null): string[] {
+export function serverHosts(endpoint: string, m: OauthMetadata | null): string[] {
   const urls = [endpoint];
   if (m) urls.push(m.authorization_endpoint, m.token_endpoint, m.registration_endpoint ?? "", m.revocation_endpoint ?? "");
   return [...new Set(urls.filter(Boolean).map((u) => new URL(u).host))];
@@ -249,10 +249,10 @@ export function hostsDoServidor(endpoint: string, m: MetadadosOauth | null): str
 const ResponseOfRegistrationSchema = z.object({ client_id: z.string().min(1) });
 
 /** Cliente PÚBLICO (`token_endpoint_auth_method: none`) — o PKCE é a prova. */
-export async function registrarCliente(
+export async function registerClient(
   registrationEndpoint: string,
   entry: { redirectUri: string; nomeDoCliente: string; escopos: readonly string[] },
-  options?: OpcoesDeRede,
+  options?: NetworkOptions,
 ): Promise<string> {
   const response = await request(
     registrationEndpoint,
@@ -270,22 +270,22 @@ export async function registrarCliente(
     },
     options,
   );
-  if (!response.ok) throw new ErroDeOauth("registro_falhou");
+  if (!response.ok) throw new OauthError("registro_falhou");
   const read = ResponseOfRegistrationSchema.safeParse(await json(response));
-  if (!read.success) throw new ErroDeOauth("registro_falhou");
+  if (!read.success) throw new OauthError("registro_falhou");
   return read.data.client_id;
 }
 
 
 
 
-export function novoState(): string {
+export function newState(): string {
   return randomBytes(32).toString("base64url");
 }
 
 export { generateCodeVerifier, codeChallengeS256 };
 
-export function montarUrlDeAutorizacao(entry: {
+export function buildAuthorizationUrl(entry: {
   authorizationEndpoint: string;
   clientId: string;
   redirectUri: string;
@@ -316,14 +316,14 @@ const ResponseOfTokenSchema = z.object({
   scope: z.string().optional(),
 });
 
-export interface TokensDoContato {
+export interface ContactTokens {
   accessToken: string;
   refreshToken: string | null;
   expiraEm: Date | null;
   escopos: string[];
 }
 
-export interface ClienteOauth {
+export interface OauthClient {
   tokenEndpoint: string;
   clientId: string;
   clientSecret?: string | null;
@@ -333,7 +333,7 @@ export interface ClienteOauth {
 }
 
 function bodyAndHeaders(
-  customer: ClienteOauth,
+  customer: OauthClient,
   fields: Record<string, string>,
 ): { body: string; headers: Record<string, string> } {
   const params = new URLSearchParams({ ...fields, resource: customer.recurso });
@@ -363,20 +363,20 @@ function bodyAndHeaders(
 }
 
 async function requestToken(
-  customer: ClienteOauth,
+  customer: OauthClient,
   fields: Record<string, string>,
   scopesPrevious: readonly string[],
-  options?: OpcoesDeRede,
-): Promise<TokensDoContato> {
+  options?: NetworkOptions,
+): Promise<ContactTokens> {
   const { body, headers } = bodyAndHeaders(customer, fields);
   const response = await request(customer.tokenEndpoint, { method: "POST", headers, body }, options);
   const bodyLocal = await json(response);
   if (!response.ok) {
     const error = (bodyLocal as { error?: unknown } | null)?.error;
-    throw new ErroDeOauth(error === "invalid_grant" ? "invalid_grant" : "recusado");
+    throw new OauthError(error === "invalid_grant" ? "invalid_grant" : "recusado");
   }
   const read = ResponseOfTokenSchema.safeParse(bodyLocal);
-  if (!read.success) throw new ErroDeOauth("recusado");
+  if (!read.success) throw new OauthError("recusado");
   return {
     accessToken: read.data.access_token,
     refreshToken: read.data.refresh_token ?? null,
@@ -385,11 +385,11 @@ async function requestToken(
   };
 }
 
-export function trocarCodigo(
-  customer: ClienteOauth,
+export function exchangeCode(
+  customer: OauthClient,
   entry: { code: string; codeVerifier: string; redirectUri: string; escopos: readonly string[] },
-  options?: OpcoesDeRede,
-): Promise<TokensDoContato> {
+  options?: NetworkOptions,
+): Promise<ContactTokens> {
   return requestToken(
     customer,
     {
@@ -404,12 +404,12 @@ export function trocarCodigo(
 }
 
 /** Renova. Sem `refresh_token` novo na resposta, o antigo continua valendo (RFC 6749 §6). */
-export async function renovar(
-  customer: ClienteOauth,
+export async function refresh(
+  customer: OauthClient,
   refreshToken: string,
   scopes: readonly string[],
-  options?: OpcoesDeRede,
-): Promise<TokensDoContato> {
+  options?: NetworkOptions,
+): Promise<ContactTokens> {
   const newValues = await requestToken(customer, { grant_type: "refresh_token", refresh_token: refreshToken }, scopes, options);
   return newValues.refreshToken ? newValues : { ...newValues, refreshToken };
 }
@@ -418,11 +418,11 @@ export async function renovar(
  * RFC 7009 — melhor esforço. `true` quando o AS confirmou (200), `false` em
  * qualquer outro desfecho; quem chama apaga o token local de qualquer jeito.
  */
-export async function revogar(
-  customer: Omit<ClienteOauth, "tokenEndpoint"> & { revocationEndpoint: string },
+export async function revoke(
+  customer: Omit<OauthClient, "tokenEndpoint"> & { revocationEndpoint: string },
   token: string,
   hint: "refresh_token" | "access_token",
-  options?: OpcoesDeRede,
+  options?: NetworkOptions,
 ): Promise<boolean> {
   const { body, headers } = bodyAndHeaders(
     { ...customer, tokenEndpoint: customer.revocationEndpoint },

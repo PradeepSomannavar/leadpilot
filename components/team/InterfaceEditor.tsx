@@ -4,11 +4,11 @@ import { useId } from "react";
 import type { Role } from "@/lib/auth/types";
 import { NAV_GROUPS, type NavDestinationId } from "@/lib/navigation/catalogo";
 import {
-  destinosDaInterface,
-  essencial,
-  interfaceTemDestino,
-  lerInterface,
-  permitidos,
+  interfaceDestinations,
+  isEssential,
+  interfaceHasDestination,
+  readInterface,
+  getAllowedNavigationItems,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 
@@ -26,9 +26,9 @@ export function InterfaceEditor({
   const t = useT();
   const id = useId();
   const selected = new Set<string>(
-    value.destinos ?? destinosDaInterface(value, false, role).map((d) => d.href),
+    value.destinos ?? interfaceDestinations(value, false, role).map((d) => d.href),
   );
-  const options = permitidos(false, role).filter((d) => !essencial(d, role));
+  const options = getAllowedNavigationItems(false, role).filter((d) => !isEssential(d, role));
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md border p-4">
       <legend className="px-1 text-sm font-medium">{t("Interface")}</legend>
@@ -44,7 +44,7 @@ export function InterfaceEditor({
         <option value="simplificada">{t("Simplified")}</option>
       </select>
       <p className="text-xs text-muted-foreground">{t("Switching profiles restores your default selection. The admin still has access to profile, security, and team settings.")}</p>
-      {lerInterface(value).needsAdjustment && (
+      {readInterface(value).needsAdjustment && (
         <p role="status" className="text-sm">{t("The selection contains outdated areas. Check it and save again.")}</p>
       )}
       <details>
@@ -88,7 +88,7 @@ export function InterfaceEditor({
           })}
         </div>
       </details>
-      {!interfaceTemDestino(value, role) || value.destinos?.length === 0 ? (
+      {!interfaceHasDestination(value, role) || value.destinos?.length === 0 ? (
         <p role="alert" className="text-sm text-destructive">{t("Select at least one work area allowed for the role.")}</p>
       ) : null}
     </fieldset>

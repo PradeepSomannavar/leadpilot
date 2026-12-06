@@ -42,7 +42,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDaLeitura>()),
-  haLeitorDaDescricao: (...args: unknown[]) => reader.haLeitorMock(...args),
+  hasDescriptionReader: (...args: unknown[]) => reader.haLeitorMock(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => reader.pool }));
 
@@ -115,7 +115,7 @@ vi.mock("@/lib/messaging/media/waha-source", () => ({
 
 import { persistMessageMedia } from "@/workers/media-persist-worker";
 import { fetchWahaMedia } from "@/lib/messaging/media/waha-source";
-import { adiarSemLeitorLigado, MOTIVO_SEM_LEITOR } from "@/lib/messaging/media/leitura-adiada";
+import { isDeferWithoutReaderEnabled, NO_READER_REASON } from "@/lib/messaging/media/leitura-adiada";
 
 function eventRow(attempts = 0) {
   return {
@@ -380,7 +380,7 @@ describe("photo with reader only (MEDIA_VISION_WITHOUT_READER)", () => {
         metadata: expect.objectContaining({
           media_status: "stored",
           derivacao_adiada: "sem_leitor",
-          media_derived_motivo: MOTIVO_SEM_LEITOR,
+          media_derived_motivo: NO_READER_REASON,
         }),
       }),
     );
@@ -452,12 +452,12 @@ describe("photo with reader only (MEDIA_VISION_WITHOUT_READER)", () => {
   it("the installation default (lib/env.ts) is the lock ON: company photo without reader does not pay vision", async () => {
     const { env: real } = await vi.importActual<typeof ModuloDeEnv>("@/lib/env");
     expect(real.MEDIA_VISION_WITHOUT_READER).toBeDefined();
-    expect(adiarSemLeitorLigado(real.MEDIA_VISION_WITHOUT_READER)).toBe(true);
+    expect(isDeferWithoutReaderEnabled(real.MEDIA_VISION_WITHOUT_READER)).toBe(true);
 
     reader.knob = real.MEDIA_VISION_WITHOUT_READER;
     const result = await persistMessageMedia(eventRow());
     expect(result).toMatchObject({ status: "ok", detail: "leitura_adiada_sem_leitor" });
     expect(pediuDerivation()).toBe(false);
-    expect(adiarSemLeitorLigado("always")).toBe(false);
+    expect(isDeferWithoutReaderEnabled("always")).toBe(false);
   });
 });

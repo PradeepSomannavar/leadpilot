@@ -6,7 +6,7 @@ import {
   SIGNAL_INTERVAL_SECONDS,
   PRESENCE_EXPIRY_SECONDS,
 } from "@/lib/atendimento/presenca";
-import { estaDePlantao } from "@/lib/routing/eligibility";
+import { isOnDuty } from "@/lib/routing/eligibility";
 import { canTakeOverNow } from "@/lib/escalacao/atendentes";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
@@ -44,7 +44,7 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
   it("the signal does NOT decide duty or eligibility: present or past due, the answer is the same", () => {
     const journey = { timezone: "America/Sao_Paulo", windows: [] };
 
-    expect(estaDePlantao({ isAvailable: true, schedule: journey }, NOW)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: journey }, NOW)).toBe(true);
 
     const base = {
       userId: "11111111-1111-4111-8111-111111111111",

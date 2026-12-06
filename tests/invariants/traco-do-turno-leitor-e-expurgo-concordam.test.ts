@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { TRACE_COLUMNS, traceReceipt } from "@/lib/agent-engine/agent/recibo-do-traco";
-import { janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
+import { readWindow } from "@/lib/retencao/janela-do-traco";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode por pnpm test:db no banco efêmero.");
 const pool = new pg.Pool({
@@ -104,7 +104,7 @@ describe("the technical reader and pruning in real Postgres", () => {
         )
       ).rows[0];
       if (!clock) throw new Error("O banco não devolveu o relógio da transação");
-      const window = janelaDaLeitura({ desde: "2000-01-01" }, 100, new Date(clock.agora));
+      const window = readWindow({ desde: "2000-01-01" }, 100, new Date(clock.agora));
 
 
       expect(window.de.getTime()).toBe(new Date(clock.corte).getTime());

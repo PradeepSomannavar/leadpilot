@@ -2,19 +2,19 @@ import { z } from "zod";
 import type pg from "pg";
 import { tool, type ModelMessage, runModelCall, type LlmEdgeConfig } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-export interface CampoParaSugestao {
+export interface FieldForSuggestion {
   caminho: string;
   rotulo: string;
 }
 
-export interface SugestaoDeValor {
+export interface ValueSuggestion {
   campo: string;
   rotulo: string;
   valor: string;
 }
 
 /** `null` para mensagem sem corpo textual (mídia sem transcrição) — nunca vira linha vazia. */
-export function linhaDaMensagem(direction: string, body: string | null): string | null {
+export function messageRow(direction: string, body: string | null): string | null {
   const text = (body ?? "").trim();
   if (text === "") return null;
   const who = direction === "inbound" ? "Client" : "Agent";
@@ -22,9 +22,9 @@ export function linhaDaMensagem(direction: string, body: string | null): string 
 }
 
 
-export function montarTranscricao(messagesLocal: Array<{ direction: string; body: string | null }>): string {
+export function buildTranscript(messagesLocal: Array<{ direction: string; body: string | null }>): string {
   return messagesLocal
-    .map((m) => linhaDaMensagem(m.direction, m.body))
+    .map((m) => messageRow(m.direction, m.body))
     .filter((row): row is string => row !== null)
     .join("\n");
 }
@@ -38,13 +38,13 @@ const responseShape = {
 };
 
 
-export async function sugerirValoresDaConversa(input: {
-  campos: CampoParaSugestao[];
+export async function suggestConversationValues(input: {
+  campos: FieldForSuggestion[];
   transcricao: string;
   pool: pg.Pool;
   cfg: LlmEdgeConfig;
   tenantId: string;
-}): Promise<SugestaoDeValor[]> {
+}): Promise<ValueSuggestion[]> {
   if (input.campos.length === 0 || input.transcricao.trim() === "") return [];
 
   const messages: ModelMessage[] = [

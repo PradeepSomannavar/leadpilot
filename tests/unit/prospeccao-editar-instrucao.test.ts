@@ -12,16 +12,16 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import {
-  TAMANHO_MAXIMO_DO_BRIEFING,
-  TAMANHO_MINIMO_DO_BRIEFING,
+  MAX_BRIEFING_LENGTH,
+  MIN_BRIEFING_LENGTH,
   prospectingInputSchema,
 } from "@/lib/prospecting/schema";
-import { previaDoAgente } from "@/lib/prospecting/previa";
+import { agentPreview } from "@/lib/prospecting/previa";
 import {
-  CONGELA_BRIEFING_DOS_ABORDADOS_SQL,
-  DESCARTA_PREVIAS_DA_FILA_SQL,
-  EDICAO_DO_BRIEFING_SQL,
-  MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR,
+  FREEZE_CONTACTED_BRIEFING_SQL,
+  DROP_QUEUED_PREVIEWS_SQL,
+  EDIT_BRIEFING_SQL,
+  CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE,
   editBriefing,
 } from "@/lib/prospecting/store";
 
@@ -45,7 +45,7 @@ function poolOfLie(campaignRow: Row | null, updates = true) {
       if (text.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
       if (text.startsWith("select status, config"))
         return { rows: campaignRow ? [campaignRow] : [] };
-      if (text === EDICAO_DO_BRIEFING_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
+      if (text === EDIT_BRIEFING_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
       return { rows: [] };
     }),
     release: vi.fn(),
@@ -53,7 +53,7 @@ function poolOfLie(campaignRow: Row | null, updates = true) {
   return { pool: { connect: async () => customer } as never, consultas: queries };
 }
 const wrote = (queries: { texto: string }[]) =>
-  queries.some((q) => q.texto === EDICAO_DO_BRIEFING_SQL);
+  queries.some((q) => q.texto === EDIT_BRIEFING_SQL);
 
 describe("editBriefing: only campaign paused, only from this organization", () => {
   it("campaign that does not exist: 404, without writing", async () => {
@@ -75,7 +75,7 @@ describe("editBriefing: only campaign paused, only from this organization", () =
         editBriefing(pool, ORG, CAMPAIGN, { ...NEW, ofertas: [...NEW.ofertas] }),
       ).rejects.toMatchObject({
         status: 409,
-        message: MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR,
+        message: CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE,
       });
       expect(wrote(queries)).toBe(false);
     },
@@ -114,7 +114,7 @@ describe("editBriefing: only campaign paused, only from this organization", () =
         ofertas: [...NEW.ofertas],
       },
     });
-    const write = queries.find((q) => q.texto === EDICAO_DO_BRIEFING_SQL);
+    const write = queries.find((q) => q.texto === EDIT_BRIEFING_SQL);
     expect(write?.params).toEqual([
       ORG,
       CAMPAIGN,
@@ -126,7 +126,7 @@ describe("editBriefing: only campaign paused, only from this organization", () =
 
 
     const texts = queries.map((q) => q.texto);
-    const congela = queries.find((q) => q.texto === CONGELA_BRIEFING_DOS_ABORDADOS_SQL);
+    const congela = queries.find((q) => q.texto === FREEZE_CONTACTED_BRIEFING_SQL);
     expect(congela?.params).toEqual([
       ORG,
       CAMPAIGN,
@@ -136,8 +136,8 @@ describe("editBriefing: only campaign paused, only from this organization", () =
         ofertas: ["site"],
       }),
     ]);
-    expect(texts.indexOf("begin")).toBeLessThan(texts.indexOf(EDICAO_DO_BRIEFING_SQL));
-    expect(texts.indexOf(DESCARTA_PREVIAS_DA_FILA_SQL)).toBeLessThan(texts.indexOf("commit"));
+    expect(texts.indexOf("begin")).toBeLessThan(texts.indexOf(EDIT_BRIEFING_SQL));
+    expect(texts.indexOf(DROP_QUEUED_PREVIEWS_SQL)).toBeLessThan(texts.indexOf("commit"));
   });
 
   it("old campaign without recorded offers: `previous` comes out null, does not disappear", async () => {
@@ -161,13 +161,13 @@ describe("editBriefing: only campaign paused, only from this organization", () =
 
     const texts = queries.map((q) => q.texto);
     expect(texts).toContain("rollback");
-    expect(texts).not.toContain(CONGELA_BRIEFING_DOS_ABORDADOS_SQL);
-    expect(texts).not.toContain(DESCARTA_PREVIAS_DA_FILA_SQL);
+    expect(texts).not.toContain(FREEZE_CONTACTED_BRIEFING_SQL);
+    expect(texts).not.toContain(DROP_QUEUED_PREVIEWS_SQL);
   });
 });
 
 describe("the update text only changes the briefing and requires pause", () => {
-  const text = EDICAO_DO_BRIEFING_SQL.replace(/\s+/g, " ");
+  const text = EDIT_BRIEFING_SQL.replace(/\s+/g, " ");
 
   it("filters by organization and id", () => {
     expect(text).toContain("where organization_id = $1 and id = $2");
@@ -238,16 +238,16 @@ describe("the route accepts edit_briefing with the sisters' closed format", () =
     expect(
       prospectingInputSchema.safeParse({
         ...valido,
-        qualification: "x".repeat(TAMANHO_MAXIMO_DO_BRIEFING),
+        qualification: "x".repeat(MAX_BRIEFING_LENGTH),
       }).success,
     ).toBe(true);
     expect(
       prospectingInputSchema.safeParse({
         ...valido,
-        qualification: "x".repeat(TAMANHO_MAXIMO_DO_BRIEFING + 1),
+        qualification: "x".repeat(MAX_BRIEFING_LENGTH + 1),
       }).success,
     ).toBe(false);
-    expect(TAMANHO_MINIMO_DO_BRIEFING).toBeGreaterThan(1);
+    expect(MIN_BRIEFING_LENGTH).toBeGreaterThan(1);
   });
 
   it("refuses additional field — connection, agent, funnel, legal basis and rhythm remain closed", () => {
@@ -270,14 +270,14 @@ describe("the route accepts edit_briefing with the sisters' closed format", () =
 
 describe("doc 358 › 1A: the new text does not reach those who have already been addressed, nor does the old draft", () => {
   it("freezes only those who have already been approached, only in this campaign, and does not overwrite the first frozen", () => {
-    const text = CONGELA_BRIEFING_DOS_ABORDADOS_SQL;
+    const text = FREEZE_CONTACTED_BRIEFING_SQL;
     expect(text).toContain("where organization_id = $1 and campaign_id = $2");
     expect(text).toContain("status in ('sending','sent')");
     expect(text).toContain("not (data ? 'briefing')");
   });
 
   it("discards the preview only for those still in the queue", () => {
-    const text = DESCARTA_PREVIAS_DA_FILA_SQL;
+    const text = DROP_QUEUED_PREVIEWS_SQL;
     expect(text).toContain("where organization_id = $1 and campaign_id = $2");
     expect(text).toContain("status in ('new','queued')");
     expect(text).toContain("data - 'previa'");
@@ -302,13 +302,13 @@ describe("doc 358 › 1A: the new text does not reach those who have already bee
   });
 
   it("campaign never edited: the preview without a stamp is still valid when sent", () => {
-    expect(previaDoAgente(preview(), AGENT, undefined)).not.toBeNull();
+    expect(agentPreview(preview(), AGENT, undefined)).not.toBeNull();
   });
 
   it("edited campaign: the preview before editing (without stamp or with the old one) does not appear", () => {
     const now = "2026-11-15T12:00:00.000Z";
-    expect(previaDoAgente(preview(), AGENT, now)).toBeNull();
-    expect(previaDoAgente(preview("2026-11-10T12:00:00.000Z"), AGENT, now)).toBeNull();
-    expect(previaDoAgente(preview(now), AGENT, now)).not.toBeNull();
+    expect(agentPreview(preview(), AGENT, now)).toBeNull();
+    expect(agentPreview(preview("2026-11-10T12:00:00.000Z"), AGENT, now)).toBeNull();
+    expect(agentPreview(preview(now), AGENT, now)).not.toBeNull();
   });
 });

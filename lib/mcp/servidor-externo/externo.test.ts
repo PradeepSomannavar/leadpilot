@@ -24,16 +24,16 @@ import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 import {
-  CABECALHOS_DO_CONTATO,
-  chamarFerramentaRemota,
-  fetchDeSaida,
-  listarFerramentasDoServidor,
+  CONTACT_HEADERS,
+  callRemoteTool,
+  outboundFetch,
+  listServerTools,
 } from "./chamada";
 import { lookup } from "node:dns/promises";
-import { carregarServidorMcpExterno, carregarServidorMcpExternoDoTurno } from "./carregar";
-import { lerEndpointMcpExterno, mesclarServidorMcpExterno } from "./registro";
-import { cifrarChaveMcpExterno } from "./segredo";
-import { toolIdRemoto } from "./ids";
+import { loadExternalMcpServer, loadTurnExternalMcpServer } from "./carregar";
+import { readExternalMcpEndpoint, mergeExternalMcpServer } from "./registro";
+import { encryptExternalMcpKey } from "./segredo";
+import { remoteToolId } from "./ids";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
@@ -154,7 +154,7 @@ beforeEach(() => {
 const server = () => ({ endpoint: base, chave: KEY });
 
 function fetchOfStub() {
-  return fetchDeSaida(base, {
+  return outboundFetch(base, {
     conferirUrl: (url) => {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
     },
@@ -174,7 +174,7 @@ describe("registro in organizations.settings.mcp_externo (#2147)", () => {
       llm: { provider: "openai" },
     };
 
-    const stored = mesclarServidorMcpExterno(settings, {
+    const stored = mergeExternalMcpServer(settings, {
       endpoint: "https://erp.loja/mcp",
       chave: KEY,
     });
@@ -189,7 +189,7 @@ describe("registro in organizations.settings.mcp_externo (#2147)", () => {
     expect(JSON.stringify(stored)).not.toContain(KEY);
 
     // E a leitura devolve o que foi gravado.
-    expect(lerEndpointMcpExterno(stored)).toBe("https://erp.loja/mcp");
+    expect(readExternalMcpEndpoint(stored)).toBe("https://erp.loja/mcp");
   });
 
   it("endpoint vazio apaga the registro and returns the outros bolsos how estavam", () => {
@@ -198,26 +198,26 @@ describe("registro in organizations.settings.mcp_externo (#2147)", () => {
       mcp_externo: { endpoint: "https://erp.loja/mcp", chave: KEY },
     };
 
-    const stored = mesclarServidorMcpExterno(settings, { endpoint: "", chave: "" });
+    const stored = mergeExternalMcpServer(settings, { endpoint: "", chave: "" });
 
     expect(stored.mcp_externo).toBeUndefined();
     expect(stored.conversions).toEqual({ meta_page_id: "111" });
-    expect(lerEndpointMcpExterno(stored)).toBeNull();
+    expect(readExternalMcpEndpoint(stored)).toBeNull();
   });
 
   it("the reading rejection what nãthe dá for chamar: without registro, URL that nãthe é http(s)", () => {
-    expect(lerEndpointMcpExterno(undefined)).toBeNull();
-    expect(lerEndpointMcpExterno(null)).toBeNull();
-    expect(lerEndpointMcpExterno({})).toBeNull();
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "erp.loja/mcp" } })).toBeNull();
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "ftp://erp.loja" } })).toBeNull();
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: 12 } })).toBeNull();
+    expect(readExternalMcpEndpoint(undefined)).toBeNull();
+    expect(readExternalMcpEndpoint(null)).toBeNull();
+    expect(readExternalMcpEndpoint({})).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: "erp.loja/mcp" } })).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: "ftp://erp.loja" } })).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: 12 } })).toBeNull();
   });
 
   it("endereçthe with SEGREDO DENTRO nãthe é registrável (item 5)", () => {
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp?token=abc" } })).toBeNull();
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp#abc" } })).toBeNull();
-    expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "***@erp.loja/mcp" } })).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: "https://erp.loja/mcp?token=abc" } })).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: "https://erp.loja/mcp#abc" } })).toBeNull();
+    expect(readExternalMcpEndpoint({ mcp_externo: { endpoint: "***@erp.loja/mcp" } })).toBeNull();
   });
 });
 
@@ -227,7 +227,7 @@ describe("descoberta of the tools anunciadas (#2147)", () => {
   function databaseWith(settings: unknown) {
     // A linha devolvida traz as QUATRO colunas cifradas: é por elas que a chave
     // abre (migration 0580) — o jsonb não tem chave nenhuma para entregar.
-    const encrypted = cifrarChaveMcpExterno(KEY);
+    const encrypted = encryptExternalMcpKey(KEY);
     const ids: Array<string | undefined> = [];
     const chain: Record<string, unknown> = {
       select: () => chain,
@@ -240,28 +240,28 @@ describe("descoberta of the tools anunciadas (#2147)", () => {
 
   it("without registro returns null and nãthe contata rede none", async () => {
     const { cliente: customer } = databaseWith({ proposals: { enabled: true } });
-    expect(await carregarServidorMcpExterno(customer, ORG)).toBeNull();
+    expect(await loadExternalMcpServer(customer, ORG)).toBeNull();
   });
 
   it("the reading é SEMPRE by the organizaçãthe of the turno, NEVER by the id vindo of fora (item 2)", async () => {
     const first = databaseWith({ mcp_externo: { endpoint: base } });
     const second = databaseWith({ mcp_externo: { endpoint: base } });
-    await carregarServidorMcpExterno(first.cliente, "00000000-0000-4000-8000-000000000001");
-    await carregarServidorMcpExterno(second.cliente, "00000000-0000-4000-8000-000000000002");
+    await loadExternalMcpServer(first.cliente, "00000000-0000-4000-8000-000000000001");
+    await loadExternalMcpServer(second.cliente, "00000000-0000-4000-8000-000000000002");
     expect(first.ids).toEqual(["00000000-0000-4000-8000-000000000001"]);
     expect(second.ids).toEqual(["00000000-0000-4000-8000-000000000002"]);
   });
 
   it("server registrado that nãthe responde returns null — the turno nãthe morre by isso", async () => {
     const { cliente: customer } = databaseWith({ mcp_externo: { endpoint: "http://127.0.0.1:1/mcp" } });
-    expect(await carregarServidorMcpExterno(customer, ORG, { fetch: fetchOfStub() })).toBeNull();
+    expect(await loadExternalMcpServer(customer, ORG, { fetch: fetchOfStub() })).toBeNull();
   });
 
   it("with registro returns endpoint + chave ABERTA of the colunas and what the server anunciou", async () => {
     // A chave foi CIFRADA no banco e aberta aqui — o jsonb não a contém, e é
     // por isso que a descoberta é a prova de ponta a ponta da migration 0580.
     const { cliente: customer, ids } = databaseWith({ mcp_externo: { endpoint: base } });
-    const built = await carregarServidorMcpExterno(customer, ORG, { fetch: fetchOfStub() });
+    const built = await loadExternalMcpServer(customer, ORG, { fetch: fetchOfStub() });
     expect(built?.servidor).toEqual({ endpoint: base, chave: KEY });
     expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
     expect(ids).toEqual([ORG]);
@@ -277,7 +277,7 @@ describe("without escolha in the agent, NADA abre rede (#2147, item 7)", () => {
       select: () => chain,
       eq: () => chain,
       maybeSingle: async () => ({
-        data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(KEY) },
+        data: { settings: { mcp_externo: { endpoint: base } }, ...encryptExternalMcpKey(KEY) },
         error: null,
       }),
     };
@@ -291,7 +291,7 @@ describe("without escolha in the agent, NADA abre rede (#2147, item 7)", () => {
   it("agent só with tools compiladas: nem database, nem fetch, nem byte in the server", async () => {
     const { consultas: queries, cliente: customer } = databaseRegistered();
     const spy = fetchSpy();
-    const built = await carregarServidorMcpExternoDoTurno(customer, ORG, ["crm_search_products"], {
+    const built = await loadTurnExternalMcpServer(customer, ORG, ["crm_search_products"], {
       fetch: spy,
     });
     expect(built).toBeNull();
@@ -303,10 +303,10 @@ describe("without escolha in the agent, NADA abre rede (#2147, item 7)", () => {
   it("with escolha remota the descoberta acontece (the gate nãthe é geral demais)", async () => {
     const { cliente: customer } = databaseRegistered();
     const spy = fetchSpy();
-    const built = await carregarServidorMcpExternoDoTurno(
+    const built = await loadTurnExternalMcpServer(
       customer,
       ORG,
-      ["crm_search_products", toolIdRemoto("erp_achar", "leitura")],
+      ["crm_search_products", remoteToolId("erp_achar", "leitura")],
       { fetch: spy },
     );
     expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
@@ -319,13 +319,13 @@ describe("without escolha in the agent, NADA abre rede (#2147, item 7)", () => {
 
 describe("invocaçãthe of the tool remota (#2147)", () => {
   it("lista the tools of the server with the chave in the cabeçalho", async () => {
-    const tools = await listarFerramentasDoServidor(server(), { fetch: fetchOfStub() });
+    const tools = await listServerTools(server(), { fetch: fetchOfStub() });
     expect(tools.map((f) => f.name)).toEqual(["erp_achar"]);
     expect(authorizationsReceived.at(-1)).toBe(`Bearer ${KEY}`);
   });
 
   it("chama and returns the frase medida in the issue, with the dados junto", async () => {
-    const result = await chamarFerramentaRemota(server(), "erp_achar", {
+    const result = await callRemoteTool(server(), "erp_achar", {
       consulta: "pelicula iphone 15",
     }, { fetch: fetchOfStub() });
 
@@ -340,7 +340,7 @@ describe("invocaçãthe of the tool remota (#2147)", () => {
 
   it("the 403 of the ERP sobe how error — the permissãthe continues morando in the server", async () => {
     await expect(
-      chamarFerramentaRemota(server(), "erp_achar", { consulta: "comissao" }, { fetch: fetchOfStub() }),
+      callRemoteTool(server(), "erp_achar", { consulta: "comissao" }, { fetch: fetchOfStub() }),
     ).rejects.toThrow(/403/);
   });
 });
@@ -350,13 +350,13 @@ describe("invocaçãthe of the tool remota (#2147)", () => {
 describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, item 4)", () => {
   it("without none opçãthe injetada, the loopback NÃthe leaves — the default é the guard", async () => {
     await expect(
-      chamarFerramentaRemota(server(), "erp_achar", { consulta: "oi" }),
+      callRemoteTool(server(), "erp_achar", { consulta: "oi" }),
     ).rejects.toThrow(/unsafe_url|private_host/);
     expect(authorizationsReceived, "saiu byte antes da conferência").toEqual([]);
   });
 
   it("literal of metadados of the nuvem é recusado in the pedaçthe textual, without rede", async () => {
-    const guard = fetchDeSaida("https://erp.loja/mcp");
+    const guard = outboundFetch("https://erp.loja/mcp");
     await expect(guard("http://169.254.169.254/latest/meta-data/")).rejects.toThrow(
       /unsafe_url/,
     );
@@ -365,7 +365,7 @@ describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, i
   it("host fora of the cadastrado failure closed, before of the DNS", async () => {
     // O guard injetado SÓ relaxa o loopback; um host diferente do registrado
     // continua caindo na allowlist.
-    const guard = fetchDeSaida(base, { conferirUrl: () => {} });
+    const guard = outboundFetch(base, { conferirUrl: () => {} });
     await expect(guard("https://fora-da-allowlist.loja/mcp")).rejects.toThrow(/egress|fora/i);
   });
 
@@ -373,7 +373,7 @@ describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, i
     // O pedaço textual aceita `erp.loja`; quem barra o rebinding é a
     // resolução. Sem a chamada a `conferirIp`, o fetch sairia.
     const outputs: string[] = [];
-    const guard = fetchDeSaida("https://erp.loja/mcp", {
+    const guard = outboundFetch("https://erp.loja/mcp", {
       conferirUrl: () => {},
       conferirIp: async (host) => {
         throw new Error(`unsafe_url:private_ip ${host}`);
@@ -390,7 +390,7 @@ describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, i
   it("without `conferirIp` injetado, the default resolve the host and barra the faixa privada", async () => {
     vi.mocked(lookup).mockResolvedValueOnce([{ address: "10.0.0.5", family: 4 }] as never);
     const outputs: string[] = [];
-    const guard = fetchDeSaida("https://erp.loja/mcp", {
+    const guard = outboundFetch("https://erp.loja/mcp", {
       conferirUrl: () => {},
       fetchImpl: (async (url: string) => {
         outputs.push(url);
@@ -405,7 +405,7 @@ describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, i
   it("controle: the same default deixa sair when the host resolve for IP público", async () => {
     vi.mocked(lookup).mockResolvedValueOnce([{ address: "93.184.216.34", family: 4 }] as never);
     const outputs: string[] = [];
-    const guard = fetchDeSaida("https://erp.loja/mcp", {
+    const guard = outboundFetch("https://erp.loja/mcp", {
       conferirUrl: () => {},
       fetchImpl: (async (url: string) => {
         outputs.push(url);
@@ -470,12 +470,12 @@ describe("the turno of the agent enxerga and chama the tool remota (#2147)", () 
       ctx: context(supabase),
       auth,
       // Item 6: a remota só entra pelo `tool_ids` do agente, com o prefixo.
-      toolIds: ["crm_search_products", toolIdRemoto("erp_achar", "leitura")],
+      toolIds: ["crm_search_products", remoteToolId("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       servidorMcpExterno: {
         servidor: { endpoint: base, chave: KEY },
-        ferramentas: await listarFerramentasDoServidor(
+        ferramentas: await listServerTools(
           { endpoint: base, chave: KEY },
           { fetch: fetchOfStub() },
         ),
@@ -531,7 +531,7 @@ describe("the turno of the agent enxerga and chama the tool remota (#2147)", () 
       supabase: supabase as never,
       ctx: context(supabase),
       auth,
-      toolIds: ["crm_search_products", toolIdRemoto("erp_achar", "escrita")],
+      toolIds: ["crm_search_products", remoteToolId("erp_achar", "escrita")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       // `servidorMcpExterno` ausente = `carregarServidorMcpExterno` devolveu
@@ -566,7 +566,7 @@ function databaseOfCustomerService(op: {
         maybeSingle: async () => {
           if (table === "organizations") {
             return {
-              data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(KEY) },
+              data: { settings: { mcp_externo: { endpoint: base } }, ...encryptExternalMcpKey(KEY) },
               error: null,
             };
           }
@@ -600,9 +600,9 @@ const contactOfOrg = { id: CONTACT, organization_id: ORG, phone_number: PHONE_IN
 /** Os três cabeçalhos de identidade como chegaram ao stub (nomes em minúsculas no fio). */
 function identityInWire(cab: IncomingHttpHeaders) {
   return {
-    id: cab[CABECALHOS_DO_CONTATO.id.toLowerCase()],
-    telefone: cab[CABECALHOS_DO_CONTATO.telefone.toLowerCase()],
-    canal: cab[CABECALHOS_DO_CONTATO.canal.toLowerCase()],
+    id: cab[CONTACT_HEADERS.id.toLowerCase()],
+    telefone: cab[CONTACT_HEADERS.telefone.toLowerCase()],
+    canal: cab[CONTACT_HEADERS.canal.toLowerCase()],
   };
 }
 
@@ -613,10 +613,10 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
       { contatoDoTurno: CONTACT },
       { contatoDoTurno: CONTACT, noAtendimento: false },
     ]) {
-      const built = await carregarServidorMcpExternoDoTurno(
+      const built = await loadTurnExternalMcpServer(
         customer,
         ORG,
-        [toolIdRemoto("erp_achar", "leitura")],
+        [remoteToolId("erp_achar", "leitura")],
         { ...options, fetch: fetchOfStub() },
       );
       expect(built).toBeNull();
@@ -627,10 +627,10 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("(b) opçãthe LIGADA + contact: listar and chamar levam the três cabeçalhos with the valores of the database", async () => {
     const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "whatsapp" });
-    const built = await carregarServidorMcpExternoDoTurno(
+    const built = await loadTurnExternalMcpServer(
       customer,
       ORG,
-      [toolIdRemoto("erp_achar", "leitura")],
+      [remoteToolId("erp_achar", "leitura")],
       { contatoDoTurno: CONTACT, noAtendimento: true, conversaDoTurno: CONVERSATION, fetch: fetchOfStub() },
     );
     expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
@@ -648,7 +648,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
       supabase: supabase as never,
       ctx: context(supabase),
       auth,
-      toolIds: [toolIdRemoto("erp_achar", "leitura")],
+      toolIds: [remoteToolId("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       contatoDoTurno: CONTACT,
@@ -671,7 +671,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("(b) contact without telefone: the cabeçalho of telefone stays AUSENTE, the outros seguem", async () => {
     const { cliente: customer } = databaseOfCustomerService({ contato: { ...contactOfOrg, phone_number: null } });
-    const built = await carregarServidorMcpExterno(customer, ORG, {
+    const built = await loadExternalMcpServer(customer, ORG, {
       contatoDoTurno: CONTACT,
       noAtendimento: true,
       fetch: fetchOfStub(),
@@ -684,7 +684,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("(c) argumento of tool nãthe muda what leaves in the fio — nem by name, nem by caixa, nem by `headers`", async () => {
     const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "whatsapp" });
-    const built = await carregarServidorMcpExterno(customer, ORG, {
+    const built = await loadExternalMcpServer(customer, ORG, {
       contatoDoTurno: CONTACT,
       noAtendimento: true,
       conversaDoTurno: CONVERSATION,
@@ -704,7 +704,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
         Authorization: "Bearer outra",
       },
     };
-    await chamarFerramentaRemota(built!.servidor, "erp_achar", forged, {
+    await callRemoteTool(built!.servidor, "erp_achar", forged, {
       fetch: fetchOfStub(),
       cabecalhos: built!.cabecalhos,
     });
@@ -729,7 +729,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
       ["4f1c2d3e-0000-4000-8000-0000000c0bbb", undefined],
     ] as const) {
       requests.length = 0;
-      const built = await carregarServidorMcpExterno(customer, ORG, {
+      const built = await loadExternalMcpServer(customer, ORG, {
         contatoDoTurno: CONTACT,
         noAtendimento: true,
         ...(conversationOfShift ? { conversaDoTurno: conversationOfShift } : {}),
@@ -744,7 +744,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("(d) contact of OUTRA organizaçãthe: nãthe carrega and nãthe abre rede", async () => {
     const { cliente: customer } = databaseOfCustomerService({ contato: { ...contactOfOrg, organization_id: OTHER_ORG } });
-    const built = await carregarServidorMcpExterno(customer, ORG, {
+    const built = await loadExternalMcpServer(customer, ORG, {
       contatoDoTurno: CONTACT,
       noAtendimento: true,
       fetch: fetchOfStub(),
@@ -755,7 +755,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("(d) reading of the contact with error: nãthe carrega and nãthe abre rede (failure fechada)", async () => {
     const { cliente: customer } = databaseOfCustomerService({ erroNoContato: true });
-    const built = await carregarServidorMcpExterno(customer, ORG, {
+    const built = await loadExternalMcpServer(customer, ORG, {
       contatoDoTurno: CONTACT,
       noAtendimento: true,
       fetch: fetchOfStub(),
@@ -766,7 +766,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
 
   it("turno without contact continues how before: carrega, and without cabeçalho of identidade", async () => {
     const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg });
-    const built = await carregarServidorMcpExterno(customer, ORG, { noAtendimento: true, fetch: fetchOfStub() });
+    const built = await loadExternalMcpServer(customer, ORG, { noAtendimento: true, fetch: fetchOfStub() });
     expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
     expect(built).not.toHaveProperty("cabecalhos");
     for (const r of requests) {
@@ -780,7 +780,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
       supabase: supabase as never,
       ctx: context(supabase),
       auth,
-      toolIds: [toolIdRemoto("erp_achar", "leitura")],
+      toolIds: [remoteToolId("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       contatoDoTurno: CONTACT,
@@ -788,7 +788,7 @@ describe("uso durante the atendimento: opçãthe of the agent + identidade of th
         servidor: { endpoint: base, chave: KEY },
         ferramentas: [{ name: "erp_achar", somenteLeitura: true }],
         contato: "00000000-0000-4000-8000-0000000000ff",
-        cabecalhos: { [CABECALHOS_DO_CONTATO.id]: "00000000-0000-4000-8000-0000000000ff" },
+        cabecalhos: { [CONTACT_HEADERS.id]: "00000000-0000-4000-8000-0000000000ff" },
       },
     });
     expect(builtLocal.erp_achar).toBeUndefined();

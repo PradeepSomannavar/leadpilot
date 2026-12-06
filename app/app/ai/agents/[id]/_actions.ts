@@ -23,7 +23,7 @@ import {
 } from "@/lib/ai/agents/validation";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { toolIdAceito } from "@/lib/mcp/servidor-externo/ids";
+import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -366,7 +366,7 @@ export async function publishAgentAction(
     return { ok: false, error: "version_not_found" };
   }
   const tools = (targetV.tool_ids ?? []) as string[];
-  const invalid = tools.filter((t) => !toolIdAceito(t, valid));
+  const invalid = tools.filter((t) => !isToolIdAccepted(t, valid));
   if (invalid.length > 0) {
     return { ok: false, error: "tool_id_invalid", details: { invalid } };
   }
@@ -466,7 +466,7 @@ export async function revertToVersionAction(
     // Mirrors the publish tool_id check.
   const tools = ((source as { tool_ids: string[] | null }).tool_ids ?? []) as string[];
   const valid = new Set<string>(VALID_TOOL_IDS as readonly string[]);
-  const invalid = tools.filter((t) => !toolIdAceito(t, valid));
+  const invalid = tools.filter((t) => !isToolIdAccepted(t, valid));
   if (invalid.length > 0) {
     return { ok: false, error: "tool_id_invalid", details: { invalid } };
   }

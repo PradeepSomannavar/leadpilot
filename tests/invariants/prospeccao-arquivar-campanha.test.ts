@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { arquivarCampanha, desarquivarCampanha } from "@/lib/prospecting/store";
+import { archiveCampaign, unarchiveCampaign } from "@/lib/prospecting/store";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -51,21 +51,21 @@ afterAll(() => pool.end());
 
 describe("archive and unarchive in a real bank", () => {
   it("unconfigured draft returns null, not {}", async () => {
-    await arquivarCampanha(db, ORG, DRAFT);
+    await archiveCampaign(db, ORG, DRAFT);
     expect(Object.keys((await row(DRAFT)).config ?? {})).toEqual(["arquivada_em"]);
-    await desarquivarCampanha(db, ORG, DRAFT);
+    await unarchiveCampaign(db, ORG, DRAFT);
     expect((await row(DRAFT)).config).toBeNull();
   });
 
   it("campaign running is paused and returns with the entire configuration", async () => {
-    await arquivarCampanha(db, ORG, RUNNING);
+    await archiveCampaign(db, ORG, RUNNING);
     expect((await row(RUNNING)).status).toBe("paused");
-    await desarquivarCampanha(db, ORG, RUNNING);
+    await unarchiveCampaign(db, ORG, RUNNING);
     expect(await row(RUNNING)).toEqual({ status: "paused", config: CONFIG });
   });
 
   it("another organization does not archive the campaign, even though it knows the ID", async () => {
-    await expect(arquivarCampanha(db, ORG_B, DRAFT)).rejects.toMatchObject({ status: 404 });
+    await expect(archiveCampaign(db, ORG_B, DRAFT)).rejects.toMatchObject({ status: 404 });
     expect((await row(DRAFT)).config).toBeNull();
   });
 });

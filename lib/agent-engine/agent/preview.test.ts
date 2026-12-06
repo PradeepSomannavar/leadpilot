@@ -14,7 +14,7 @@ import {
 import { renderNotesIndexBlock } from './lead-notes';
 import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
 import { evaluateBeforeSend, type GateContext } from '../guardrails/before-send';
-import { marcarLeituraRemota } from '@/lib/mcp/servidor-externo/leitura-remota';
+import { markRemoteRead } from '@/lib/mcp/servidor-externo/leitura-remota';
 import { PACING_DEFAULTS } from '../pacing/defaults';
 import { SPINNING_DEFAULTS } from '../spinning/defaults';
 const gate = (): GateContext => ({
@@ -121,7 +121,7 @@ describe('preview policy shares gates and contains side effects', () => {
     ];
     const tools = applyPreviewPolicy(
       {
-        buscar_produtos: marcarLeituraRemota(definition(readLocal)),
+        buscar_produtos: markRemoteRead(definition(readLocal)),
         cancelar_pedido: definition(withoutHint),
         hidden_mutation: definition(native),
       },

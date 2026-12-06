@@ -1,23 +1,23 @@
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { avisarQuePropostaPrecisaDeRevisao } from "@/lib/propostas/aviso-de-revisao";
-import { buscarPadroesDaOrganizacao } from "@/lib/propostas/padroes-da-organizacao";
+import { notifyProposalNeedsReview } from "@/lib/propostas/aviso-de-revisao";
+import { fetchOrganizationDefaults } from "@/lib/propostas/padroes-da-organizacao";
 import {
-  CATEGORIAS_DO_BRIEFING,
-  categoriasFaltando,
-  fraseConfere,
-  rotuloDaCategoria,
+  BRIEFING_CATEGORIES,
+  missingCategories,
+  phraseMatches,
+  categoryLabel,
 } from "@/lib/propostas/briefing-universal";
 import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { fusoDaOrganizacao, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
-import { rotuloDaVariavel } from "@/lib/propostas/documento/rotulos-das-variaveis";
-import { extrairVariaveis } from "@/lib/propostas/documento/variaveis";
-import { resolverItensDaProposta } from "@/lib/propostas/itens";
-import { listarModelosAtivos } from "@/lib/propostas/modelos/catalogo-da-organizacao";
-import { resolverModelo } from "@/lib/propostas/modelos/resolver";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from "@/lib/messaging/media/derivable";
+import { organizationTimeZone, addDaysInTimeZone } from "@/lib/propostas/data-no-fuso";
+import { variableLabel } from "@/lib/propostas/documento/rotulos-das-variaveis";
+import { extractVariables } from "@/lib/propostas/documento/variaveis";
+import { resolveProposalItems } from "@/lib/propostas/itens";
+import { listActiveTemplates } from "@/lib/propostas/modelos/catalogo-da-organizacao";
+import { resolveTemplate } from "@/lib/propostas/modelos/resolver";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { DERIVATION_FINISHED, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import type { Actor } from "@/lib/api/handlers/types";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 
@@ -128,8 +128,8 @@ async function batchOfShiftCurrent(
   const pending = batch.some(
     (m) =>
       !(m.body?.trim() || m.media_derived_text?.trim()) &&
-      TIPOS_DERIVAVEIS.has(m.type) &&
-      !DERIVACAO_TERMINADA.has(m.media_derived_status ?? ""),
+      DERIVABLE_TYPES.has(m.type) &&
+      !DERIVATION_FINISHED.has(m.media_derived_status ?? ""),
   );
   return { pendente: pending, textos: texts };
 }
@@ -143,7 +143,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     "Drafts a commercial proposal for this conversation's deal. It NEVER sends — it only creates the draft for a person to review and send later. Use it when the customer asks for a quote or proposal and you already know what to offer. A deal can only have ONE open draft at a time.",
   inputSchema: draftProposalInputShape,
   handler: async (input, ctx: McpContext) => {
-    if (!(await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes("propostas")) {
+    if (!(await organizationCapabilities(ctx.supabase, ctx.organizationId)).includes("propostas")) {
       return { error: "Proposals are turned off in this organization." };
     }
     const { data: lead, error: leadErr } = await ctx.supabase
@@ -187,10 +187,10 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
 
 
 
-    const missing = categoriasFaltando(input.briefing);
+    const missing = missingCategories(input.briefing);
     if (missing.length > 0) {
       return {
-        error: `Briefing categories missing: ${missing.map(rotuloDaCategoria).join(", ")}. Ask the customer before drafting.`,
+        error: `Briefing categories missing: ${missing.map(categoryLabel).join(", ")}. Ask the customer before drafting.`,
         motivo: "briefing_incompleto",
         faltando: missing,
       };
@@ -212,7 +212,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
         motivo: "transcricao_pendente",
       };
     }
-    if (!fraseConfere(sentence, batch.textos)) {
+    if (!phraseMatches(sentence, batch.textos)) {
       return {
         error:
           `I didn't find the sentence "${sentence}" among the customer's latest messages. Ask the customer for confirmation; don't repeat the tool with the same sentence.`,
@@ -221,7 +221,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }
 
     if (input.template_slug_sugerido !== undefined) {
-      const active = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
+      const active = await listActiveTemplates(ctx.supabase, ctx.organizationId);
       if (!active.some((m) => m.slug === input.template_slug_sugerido)) {
         return {
           error: `Template "${input.template_slug_sugerido}" doesn't exist in this organization. Choose one from modelos_validos.`,
@@ -264,12 +264,12 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     // D11 — a proposta nasce na moeda da organização; item de catálogo em
     // moeda diferente é recusado dentro do resolvedor, nunca convertido.
     const currency = await organizationCurrency(ctx.supabase, ctx.organizationId);
-    const resolved = await resolverItensDaProposta(ctx.supabase, ctx.organizationId, itemsNormalized, currency);
+    const resolved = await resolveProposalItems(ctx.supabase, ctx.organizationId, itemsNormalized, currency);
     if (!resolved.ok) return { error: resolved.motivo };
 
-    const defaults = await buscarPadroesDaOrganizacao(ctx.supabase, ctx.organizationId);
-    const timezone = await fusoDaOrganizacao(ctx.supabase, ctx.organizationId);
-    const validUntil = somarDiasNoFuso(new Date(), defaults.defaultValidDays, timezone);
+    const defaults = await fetchOrganizationDefaults(ctx.supabase, ctx.organizationId);
+    const timezone = await organizationTimeZone(ctx.supabase, ctx.organizationId);
+    const validUntil = addDaysInTimeZone(new Date(), defaults.defaultValidDays, timezone);
 
     const agentId = ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null;
 
@@ -327,7 +327,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       reason: `Proposal draft created by the AI: ${input.titulo}`,
     });
 
-    void avisarQuePropostaPrecisaDeRevisao(ctx.supabase, ctx.organizationId, proposal.id);
+    void notifyProposalNeedsReview(ctx.supabase, ctx.organizationId, proposal.id);
 
     const a = actorAudit(ctx.actor);
     void audit({
@@ -370,7 +370,7 @@ function variableCalculatedBySystem(path: string): boolean {
   );
 }
 
-export const crmPrepararProposta: McpToolDefinition<typeof prepareProposalInputShape> = {
+export const crmPrepareProposal: McpToolDefinition<typeof prepareProposalInputShape> = {
   name: "crm_preparar_proposta",
   category: "read",
   requiresRole: "agent",
@@ -379,13 +379,13 @@ export const crmPrepararProposta: McpToolDefinition<typeof prepareProposalInputS
     "Prepares the ground for the proposal: lists this organization's active templates, says what to ask the customer (the 7 briefing categories) and — with a template — which fields it asks for. Call it before drafting; it never creates anything.",
   inputSchema: prepareProposalInputShape,
   handler: async (input, ctx: McpContext) => {
-    if (!(await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes("propostas")) {
+    if (!(await organizationCapabilities(ctx.supabase, ctx.organizationId)).includes("propostas")) {
       return { error: "Proposals are turned off in this organization." };
     }
-    const active = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
+    const active = await listActiveTemplates(ctx.supabase, ctx.organizationId);
     const response = {
       modelos: active.map((m) => ({ slug: m.slug, nome: m.nome, origem: m.origem })),
-      categorias: CATEGORIAS_DO_BRIEFING.map((c) => ({ chave: c.chave, rotulo: c.rotulo, orientacao: c.orientacao })),
+      categorias: BRIEFING_CATEGORIES.map((c) => ({ chave: c.chave, rotulo: c.rotulo, orientacao: c.orientacao })),
       instrucao:
         "Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers. Before drafting, show a summary and ask for confirmation; 'okay' with new information is NOT confirmation — adjust the summary and ask again.",
     };
@@ -396,7 +396,7 @@ export const crmPrepararProposta: McpToolDefinition<typeof prepareProposalInputS
         modelos_validos: active.map((m) => ({ slug: m.slug, nome: m.nome })),
       };
     }
-    const template = await resolverModelo(ctx.supabase, ctx.organizationId, input.template_slug);
+    const template = await resolveTemplate(ctx.supabase, ctx.organizationId, input.template_slug);
     if (!template) {
       return {
         error: `Template "${input.template_slug}" doesn't exist in this organization. Choose one from modelos_validos.`,
@@ -407,13 +407,13 @@ export const crmPrepararProposta: McpToolDefinition<typeof prepareProposalInputS
     const paths: string[] = [];
     for (const section of template.sections) {
       for (const text of [section.title, section.body]) {
-        for (const path of extrairVariaveis(text ?? "")) {
+        for (const path of extractVariables(text ?? "")) {
           if (seen.has(path) || variableCalculatedBySystem(path)) continue;
           seen.add(path);
           paths.push(path);
         }
       }
     }
-    return { ...response, campos_do_modelo: paths.map((path) => rotuloDaVariavel(path)) };
+    return { ...response, campos_do_modelo: paths.map((path) => variableLabel(path)) };
   },
 };

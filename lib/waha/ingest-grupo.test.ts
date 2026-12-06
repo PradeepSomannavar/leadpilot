@@ -5,14 +5,14 @@ vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() 
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ accelerateEventPipeline: vi.fn() }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ stampContactAttribution: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extrairEEstamparAtribuicaoGoogle: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extractAndStampGoogleAttribution: vi.fn() }));
 
 import { audit } from "@/lib/audit";
 import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import {
   dispatchWahaEvent,
   mencoesDoGrupo,
@@ -126,7 +126,7 @@ const effectsOfConversationIndividual = [
   accelerateEventPipeline,
   pauseAiForManualCustomerService,
   stampContactAttribution,
-  extrairEEstamparAtribuicaoGoogle,
+  extractAndStampGoogleAttribution,
   audit,
 ];
 

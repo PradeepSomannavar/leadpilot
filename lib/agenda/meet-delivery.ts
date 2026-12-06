@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STATUS_OPERANTE } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS } from "@/lib/organizacao/operante";
 import { decideEligibility, buildEligibilityState, authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { AI_WITH_OWNER_KEY } from "@/lib/ai/elegibilidade/ia-com-dono";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
@@ -36,7 +36,7 @@ function requirePolicy(raw: unknown): { humanCommand: boolean; contactId: string
   const p = requireCurrentPolicy(raw);
   if (p.human_command === true) return { humanCommand: true, contactId: p.contact_id, channelSessionId: p.channel_session_id };
   const result = decideEligibility(buildEligibilityState({
-    orgStatus: STATUS_OPERANTE,
+    orgStatus: OPERATING_STATUS,
     aiGate: p.ai_gate, forceHuman: p.force_human,
     aiOptOut: p.ai_opt_out, assigneeKind: p.assignee_kind ?? null,
     metadataDaConversa: { [AI_WITH_OWNER_KEY]: p.ai_com_dono === true },

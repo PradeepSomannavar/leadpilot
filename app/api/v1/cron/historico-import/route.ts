@@ -15,7 +15,7 @@ import {
 import { runRound, DEFAULT_LIMIT } from "@/lib/channels/historico/rodada";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -112,7 +112,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("importacoes_de_historico")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
     .eq("status", "rodando")
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .order("updated_at", { ascending: true })
     .limit(BATCH);
   if (error) {
@@ -120,7 +120,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const linhas = ((data ?? []) as Row[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
+  const linhas = ((data ?? []) as Row[]).filter((l) => isOperating(embeddedOrgStatus(l.organizations)));
   let rodadas = 0;
   let puladas = 0;
   let falhas = 0;

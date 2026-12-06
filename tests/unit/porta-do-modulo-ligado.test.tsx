@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   NAV_CATALOG,
   NAV_GROUPS,
-  sobeAoMenuLateral,
+  movesToSidebar,
   type NavMetadata,
 } from "@/lib/navigation/catalogo";
-import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
+import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
 import { MODULOS_NA_TELA } from "@/app/admin/(protected)/sistema/_form";
-import { combinarInterfaces, destinosDaInterface, permitidos } from "@/lib/navigation/interface";
+import { combineInterfaces, interfaceDestinations, getAllowedNavigationItems } from "@/lib/navigation/interface";
 import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/instalacao/modulos";
 import { entradaDoCatalogo } from "@/lib/i18n/catalogos";
 
@@ -31,7 +31,7 @@ describe("connected module lights up the door even in the simplified preset", ()
 
   it.each(WITH_PORT)("%s: the door appears with the simplified preset", (mod) => {
     const port = portLocal(mod)!;
-    const seen = destinosDaInterface({ preset: "simplificada" }, false, "admin", [mod]).map(
+    const seen = interfaceDestinations({ preset: "simplificada" }, false, "admin", [mod]).map(
       (d) => d.href,
     );
     expect(seen).toContain(port);
@@ -39,7 +39,7 @@ describe("connected module lights up the door even in the simplified preset", ()
 
   it.each(WITH_PORT)("%s: OFF the door remains off (negative control)", (mod) => {
     const port = portLocal(mod)!;
-    const seen = destinosDaInterface({ preset: "simplificada" }, false, "admin", []).map(
+    const seen = interfaceDestinations({ preset: "simplificada" }, false, "admin", []).map(
       (d) => d.href,
     );
     expect(seen).not.toContain(port);
@@ -50,10 +50,10 @@ describe("connected module lights up the door even in the simplified preset", ()
 
     const mod = WITH_PORT[0]!;
     const port = portLocal(mod)!;
-    const chosen = permitidos(false, "admin")
+    const chosen = getAllowedNavigationItems(false, "admin")
       .map((d) => d.href)
       .filter((h) => h !== port);
-    const seen = destinosDaInterface(
+    const seen = interfaceDestinations(
       { preset: "completa", destinos: chosen as never },
       false,
       "admin",
@@ -68,7 +68,7 @@ describe("connected module lights up the door even in the simplified preset", ()
     const onlyOfAdmin = CATALOG.find((d) => d.modulo && d.minRole === "admin");
     const mod = onlyOfAdmin?.modulo;
     if (!onlyOfAdmin || !mod) return;
-    const seen = destinosDaInterface({ preset: "simplificada" }, false, "viewer", [
+    const seen = interfaceDestinations({ preset: "simplificada" }, false, "viewer", [
       mod,
     ]).map((d) => d.href);
     expect(seen).not.toContain(onlyOfAdmin.href);
@@ -77,21 +77,21 @@ describe("connected module lights up the door even in the simplified preset", ()
 
 describe("where the module appears: the screen can tell you what turning on will change", () => {
   it("module with port returns the path AND the menu group", () => {
-    const where = ondeOModuloAparece("crm_b2b");
+    const where = modulePlacement("crm_b2b");
     expect(where.map((p) => p.href)).toEqual(["/app/companies", "/app/people", "/app/imports"]);
     expect(where.every((p) => p.grupo === "CRM")).toBe(true);
     expect(where[0]!.label).toBe("Companies");
   });
 
   it("SEM port module in CRM returns empty list — not a guess", () => {
-    expect(ondeOModuloAparece("cobranca")).toEqual([]);
-    expect(ondeOModuloAparece("login_codex")).toEqual([]);
+    expect(modulePlacement("cobranca")).toEqual([]);
+    expect(modulePlacement("login_codex")).toEqual([]);
   });
 
   it("the group comes from the menu CATALOG, not from a second handwritten list", () => {
     const inMenu = NAV_GROUPS.flatMap((g) => [g.label, g.hub?.label]).filter(Boolean);
     for (const mod of OPTIONAL_MODULES) {
-      for (const port of ondeOModuloAparece(mod)) {
+      for (const port of modulePlacement(mod)) {
         expect(inMenu).toContain(port.grupo);
       }
     }
@@ -99,7 +99,7 @@ describe("where the module appears: the screen can tell you what turning on will
 
   it("⭐ EVERY module answers the question: either it has a port in the CRM, or it declares where it appears", () => {
     const withoutAnswer = MODULOS_NA_TELA.filter(
-      (m) => ondeOModuloAparece(m.modulo).length === 0 && !m.foraDoMenu,
+      (m) => modulePlacement(m.modulo).length === 0 && !m.foraDoMenu,
     ).map((m) => m.modulo);
     expect(withoutAnswer).toEqual([]);
 
@@ -127,14 +127,14 @@ describe("where the module appears: the screen can tell you what turning on will
 
 describe("the group is what is ON THE SCREEN, not the data model label", () => {
   it("⭐ port that lives in the hub declares the hub step", () => {
-    const where = ondeOModuloAparece("crm_b2b");
+    const where = modulePlacement("crm_b2b");
     expect(where[0]!.grupo).toBe("CRM");
     expect(where[0]!.hub).toBe("See all in CRM");
     expect(where[0]!.label).toBe("Companies");
   });
 
   it("⭐ FOOTER group does not get an extra step: the footer is already the hub", () => {
-    const where = ondeOModuloAparece("banco_externo");
+    const where = modulePlacement("banco_externo");
     expect(where[0]!.grupo).toBe("Settings");
     expect(where[0]!.hub).toBeUndefined();
     expect(where[0]!.label).toBe("External data");
@@ -143,28 +143,28 @@ describe("the group is what is ON THE SCREEN, not the data model label", () => {
   it("every module port is a hub port today — if one goes up to the menu, this case will notify you", () => {
 
 
-    const withHub = OPTIONAL_MODULES.flatMap((m) => ondeOModuloAparece(m)).filter((p) => p.hub);
-    const withoutHub = OPTIONAL_MODULES.flatMap((m) => ondeOModuloAparece(m)).filter((p) => !p.hub);
+    const withHub = OPTIONAL_MODULES.flatMap((m) => modulePlacement(m)).filter((p) => p.hub);
+    const withoutHub = OPTIONAL_MODULES.flatMap((m) => modulePlacement(m)).filter((p) => !p.hub);
 
     expect(withHub.length).toBeGreaterThan(0);
     expect(withoutHub.every((p) => p.grupo === "Settings")).toBe(true);
   });
 
   it("⭐ footer group: says 'Settings' which is what the menu writes", () => {
-    expect(ondeOModuloAparece("banco_externo")[0]!.grupo).toBe("Settings");
-    expect(ondeOModuloAparece("propostas")[0]!.grupo).toBe("Settings");
+    expect(modulePlacement("banco_externo")[0]!.grupo).toBe("Settings");
+    expect(modulePlacement("propostas")[0]!.grupo).toBe("Settings");
   });
 
   it("the other groups follow their own label (control)", () => {
-    expect(ondeOModuloAparece("crm_b2b")[0]!.grupo).toBe("CRM");
-    expect(ondeOModuloAparece("fluxos_atendimento")[0]!.grupo).toBe("AI agent");
-    expect(ondeOModuloAparece("honorarios")[0]!.grupo).toBe("Analytics");
+    expect(modulePlacement("crm_b2b")[0]!.grupo).toBe("CRM");
+    expect(modulePlacement("fluxos_atendimento")[0]!.grupo).toBe("AI agent");
+    expect(modulePlacement("honorarios")[0]!.grupo).toBe("Analytics");
   });
 });
 
 describe("module port exception survives production path", () => {
   const seen = (ofCompany: unknown, doBond: unknown, mod: OptionalModule) =>
-    destinosDaInterface(combinarInterfaces(ofCompany, doBond), false, "admin", [mod]).map(
+    interfaceDestinations(combineInterfaces(ofCompany, doBond), false, "admin", [mod]).map(
       (d) => d.href,
     );
 
@@ -194,7 +194,7 @@ describe("module port exception survives production path", () => {
 
 
     const port = portLocal("crm_b2b")!;
-    const chosen = permitidos(false, "admin")
+    const chosen = getAllowedNavigationItems(false, "admin")
       .map((d) => d.href)
       .filter((h) => h !== port);
     expect(seen({ preset: "completa", destinos: chosen }, null, "crm_b2b")).not.toContain(
@@ -204,8 +204,8 @@ describe("module port exception survives production path", () => {
 
   it("module OFF does not appear through this port (negative control)", () => {
     const port = portLocal("crm_b2b")!;
-    const without = destinosDaInterface(
-      combinarInterfaces({ preset: "simplificada" }, null),
+    const without = interfaceDestinations(
+      combineInterfaces({ preset: "simplificada" }, null),
       false,
       "admin",
       [],
@@ -220,7 +220,7 @@ describe("the e2e spec cites the path that the source produces", () => {
       join(__dirname, "..", "..", "tests", "e2e", "recursos-opcionais.spec.ts"),
       "utf8",
     );
-    const first = ondeOModuloAparece("crm_b2b")[0]!;
+    const first = modulePlacement("crm_b2b")[0]!;
     const translate = (text: string) => entradaDoCatalogo("en", text) ?? text;
     const expected = first.hub
       ? `${translate(first.grupo)} › ${translate(first.hub)} › ${translate(first.label)}`
@@ -235,7 +235,7 @@ describe("the e2e spec cites the path that the source produces", () => {
 
 describe("no menu paths are handwritten", () => {
   it("⭐ subscription login panel declares DERIVED path, with hub step", () => {
-    const where = caminhoDaPorta("/app/ai/credentials");
+    const where = entryPointPath("/app/ai/credentials");
     expect(where).not.toBeNull();
     expect(where!.grupo).toBe("AI agent");
     expect(where!.hub).toBe("See all in AI");
@@ -281,8 +281,8 @@ describe("the gaps in the path guards and the menu rule", () => {
       (d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
     );
     expect(withoutHub).toBeDefined();
-    expect(sobeAoMenuLateral(withoutHub!, true)).toBe(true);
-    expect(sobeAoMenuLateral(withoutHub!, false)).toBe(false);
+    expect(movesToSidebar(withoutHub!, true)).toBe(true);
+    expect(movesToSidebar(withoutHub!, false)).toBe(false);
   });
 
   it("COM hub group ignores the explicit choice — only `sidebar` (control) decides", () => {
@@ -290,6 +290,6 @@ describe("the gaps in the path guards and the menu rule", () => {
       (d) => !!NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
     );
     expect(withHub).toBeDefined();
-    expect(sobeAoMenuLateral(withHub!, true)).toBe(false);
+    expect(movesToSidebar(withHub!, true)).toBe(false);
   });
 });

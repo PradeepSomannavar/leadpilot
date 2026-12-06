@@ -13,7 +13,7 @@ import {
 } from "@/lib/auth/senha-provisoria";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { STATUS_OPERANTE, ehOperante } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating } from "@/lib/organizacao/operante";
 import { createClient } from "@/lib/supabase/server";
 
 export type RoleCheck =
@@ -69,7 +69,7 @@ export async function apiActiveOrganization(user: AuthUser | null, requestId?: s
   if (user && org && hasPendingTemporaryPassword(user)) {
     return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
-  if (user && org && !ehOperante(org.org_status)) {
+  if (user && org && !isOperating(org.org_status)) {
     return { ok: false, response: suspendedOrg(user, requestId) };
   }
   return { ok: true, org };
@@ -117,7 +117,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
           role: user.support.access_mode === "full" ? "admin" : "viewer",
 
 
-          org_status: STATUS_OPERANTE,
+          org_status: OPERATING_STATUS,
         }
       : membership
       ? {
@@ -174,7 +174,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
 
 
 
-  if (!allowsSuspendedOrg && !ehOperante(org.org_status)) {
+  if (!allowsSuspendedOrg && !isOperating(org.org_status)) {
     return { ok: false, response: suspendedOrg(user, requestId) };
   }
 

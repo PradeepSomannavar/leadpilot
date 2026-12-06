@@ -16,7 +16,7 @@ const contractInputShape = {
   lead_id: z.string().uuid().describe("The case (lead) whose fee contract you want to see."),
 };
 
-export const crmGetHonorariosContrato: McpToolDefinition<typeof contractInputShape> = {
+export const crmGetProfessionalFeeContract: McpToolDefinition<typeof contractInputShape> = {
   name: "crm_get_honorarios_contrato",
   description:
     "Brings a case's fee contract: model (fixed, success-based or mixed), fixed amount and/or success percentage. Use it before talking about amounts with the customer — never estimate or remember a number. If there's no contract for this case, it returns `contrato: null`: say the team will confirm, don't make up an amount. In a support conversation, only the contract of this conversation's contact's case.",
@@ -75,7 +75,7 @@ const installmentsInputShape = {
   contrato_id: z.string().uuid().describe("The contract whose installments you want to see."),
 };
 
-export const crmListHonorariosParcelas: McpToolDefinition<typeof installmentsInputShape> = {
+export const crmListProfessionalFeeInstallments: McpToolDefinition<typeof installmentsInputShape> = {
   name: "crm_list_honorarios_parcelas",
   description:
     "Lists a fee contract's installments, in order, with due date, amount and status (pending, paid or overdue). Use it to answer about an open installment, a due date or to confirm a payment was already recorded. In a support conversation, only the installments of the contract of this conversation's contact's case.",

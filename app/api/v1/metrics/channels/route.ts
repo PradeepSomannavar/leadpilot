@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { montarLinhas, type LinhaCanalBruta } from "@/lib/metrics/canais";
+import { buildRows, type RawChannelRow } from "@/lib/metrics/canais";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -27,7 +27,7 @@ const querySchema = z.object({
 });
 
 interface MetricsPayload {
-  channels: LinhaCanalBruta[];
+  channels: RawChannelRow[];
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       window: { from: from.toISOString(), to: to.toISOString() },
       owner_user_id: parsed.data.owner_user_id ?? null,
       // `montarLinhas` preserves `null` in the average (null ≠ 0) and sorts by volume.
-      channels: montarLinhas(metrics.channels),
+      channels: buildRows(metrics.channels),
     },
     { requestId },
   );

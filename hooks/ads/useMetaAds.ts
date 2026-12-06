@@ -2,16 +2,16 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ContaDeAnuncio, LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { AdAccount, CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 
 export interface ContasResposta {
-  contas: ContaDeAnuncio[];
+  contas: AdAccount[];
   conta_padrao: string | null;
 }
 
 export interface CampanhasResposta {
-  campanhas: LinhaDeCampanha[];
+  campanhas: CampaignRow[];
   periodo: { from: string; to: string };
   account_id: string;
   lido_em: string;

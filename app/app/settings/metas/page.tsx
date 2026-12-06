@@ -5,7 +5,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, canWriteAsPlatformAdmin } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { mesLocal } from "@/lib/metas/periodo";
+import { localMonth } from "@/lib/metas/periodo";
 import { createClient } from "@/lib/supabase/server";
 
 import { FormularioDaMeta } from "./_form";
@@ -22,7 +22,7 @@ export default async function MetaDeVendasPage() {
     redirect("/403");
   }
 
-  const mes = mesLocal();
+  const mes = localMonth();
   const supabase = await createClient();
   const { data } = await supabase
     .from("crm_metas")

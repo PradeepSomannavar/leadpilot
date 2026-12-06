@@ -12,7 +12,7 @@ const FRAME_COUNT = 4;
 const FRAME_SCALE = "512:-1";
 
 
-export const ENTRADA_DE_VIDEO = [
+export const VIDEO_INPUT = [
   "-protocol_whitelist", "file",
   "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
 ] as const;
@@ -49,7 +49,7 @@ export async function deriveVideoText(buffer: Buffer, deps: VideoDeriveDeps): Pr
 
     let transcript = "";
     try {
-      await run([...ENTRADA_DE_VIDEO, "-i", "in.mp4", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "audio.ogg"], dir);
+      await run([...VIDEO_INPUT, "-i", "in.mp4", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "audio.ogg"], dir);
       const audio = await readFile(join(dir, "audio.ogg"));
       if (audio.byteLength > 0) transcript = await deps.transcriber.transcribe(audio, "audio/ogg");
     } catch {
@@ -60,7 +60,7 @@ export async function deriveVideoText(buffer: Buffer, deps: VideoDeriveDeps): Pr
     let frameDescriptions: string[] = [];
     try {
       await run(
-        [...ENTRADA_DE_VIDEO, "-i", "in.mp4", "-vf", `thumbnail,scale=${FRAME_SCALE}`, "-frames:v", String(FRAME_COUNT), "frame-%02d.jpg"],
+        [...VIDEO_INPUT, "-i", "in.mp4", "-vf", `thumbnail,scale=${FRAME_SCALE}`, "-frames:v", String(FRAME_COUNT), "frame-%02d.jpg"],
         dir,
       );
       const files = (await readdir(dir)).filter((f) => f.startsWith("frame-")).sort();

@@ -4,9 +4,9 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import {
-  CONEXAO_COMPARTILHADA,
-  escritasLiberadasDaConexao,
-  lerEscritaLiberada,
+  SHARED_CONNECTION,
+  connectionWriteAllowlist,
+  readWriteAllowlist,
 } from "@/lib/mcp/servidor-externo/escrita-liberada";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CadastroDoServidorMcpExterno } from "./_components/CadastroDoServidorMcpExterno";
@@ -29,9 +29,9 @@ export default async function ServidorMcpExternoPage() {
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  const liberadasIniciais = escritasLiberadasDaConexao(
-    lerEscritaLiberada(data?.settings),
-    CONEXAO_COMPARTILHADA,
+  const liberadasIniciais = connectionWriteAllowlist(
+    readWriteAllowlist(data?.settings),
+    SHARED_CONNECTION,
   ).join("\n");
 
   const idioma = user.idioma;

@@ -7,7 +7,7 @@ vi.mock("@/lib/atendimento/origem", () => ({
 }));
 
 import { campaignConfigSchema, prospectingInputSchema } from "@/lib/prospecting/schema";
-import { AJUSTE_DE_RITMO_SQL, adjustPace } from "@/lib/prospecting/store";
+import { ADJUST_PACE_SQL, adjustPace } from "@/lib/prospecting/store";
 
 const ORG = "0a110000-0000-4000-8000-000000000001";
 const CAMPAIGN = "0a110000-1111-4000-8000-000000000001";
@@ -98,7 +98,7 @@ function poolOfLie(campaign: Row | null, updates = true) {
       queries.push({ texto: text, params });
       if (text.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
       if (text.startsWith("select status, config")) return { rows: campaign ? [campaign] : [] };
-      if (text === AJUSTE_DE_RITMO_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
+      if (text === ADJUST_PACE_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
       return { rows: [] };
     }),
     release: vi.fn(),
@@ -106,7 +106,7 @@ function poolOfLie(campaign: Row | null, updates = true) {
   return { pool: { connect: async () => customer } as never, consultas: queries };
 }
 const wrote = (queries: { texto: string }[]) =>
-  queries.some((q) => q.texto === AJUSTE_DE_RITMO_SQL);
+  queries.some((q) => q.texto === ADJUST_PACE_SQL);
 
 describe("adjustPace: only paused, only from this organization", () => {
   const rhythm = { daily_limit: 7, interval_minutes: 20 };
@@ -137,7 +137,7 @@ describe("adjustPace: only paused, only from this organization", () => {
       previous: { daily_limit: 10, interval_minutes: 5 },
       next: { daily_limit: 7, interval_minutes: 20 },
     });
-    const write = queries.find((q) => q.texto === AJUSTE_DE_RITMO_SQL);
+    const write = queries.find((q) => q.texto === ADJUST_PACE_SQL);
     expect(write?.params).toEqual([ORG, CAMPAIGN, 7, 20]);
   });
 
@@ -157,7 +157,7 @@ describe("adjustPace: only paused, only from this organization", () => {
 });
 
 describe("the update text carries the guards in the where clause itself", () => {
-  const text = AJUSTE_DE_RITMO_SQL.replace(/\s+/g, " ");
+  const text = ADJUST_PACE_SQL.replace(/\s+/g, " ");
 
   it("filters by organization and id", () => {
     expect(text).toContain("where organization_id = $1 and id = $2");

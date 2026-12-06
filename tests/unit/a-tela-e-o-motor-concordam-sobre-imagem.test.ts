@@ -6,8 +6,8 @@ import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
 import { decideBinding } from "@/lib/ai/pontos/resolver";
 import { supportsImages, effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
 import {
-  decidirTranscricao,
-  type DecisaoDeTranscricao,
+  decideTranscription,
+  type TranscriptionDecision,
 } from "@/lib/messaging/media/escada-de-transcricao";
 
 const CATALOG_WRONG = false;
@@ -76,11 +76,11 @@ const GEMINI = {
 
 
 const withKeyOpenai = () =>
-  decidirTranscricao({ conversa: GEMINI, chaveOpenai: async () => "chave-openai-de-controle" });
+  decideTranscription({ conversa: GEMINI, chaveOpenai: async () => "chave-openai-de-controle" });
 
 
 function screen(
-  ladder: DecisaoDeTranscricao | null | undefined,
+  ladder: TranscriptionDecision | null | undefined,
   padrao: { provider: string; defaultModel: string | null } = ORG_GEMINI,
 ) {
   return decideBinding({
@@ -95,7 +95,7 @@ function screen(
 
 describe("the screen and engine agree on who HEARS the audio", () => {
   it("org WITHOUT OpenAI key and conversation model with audio → the screen announces the ORG MODEL", async () => {
-    const ladder = await decidirTranscricao({
+    const ladder = await decideTranscription({
       conversa: GEMINI,
       chaveOpenai: async () => null,
     });
@@ -124,7 +124,7 @@ describe("the screen and engine agree on who HEARS the audio", () => {
   });
 
   it("without anyone transcribing → the screen does not announce any model, and gives the reason", async () => {
-    const ladder = await decidirTranscricao({
+    const ladder = await decideTranscription({
       conversa: { provider: "anthropic", apiKey: "chave-anthropic-de-controle", modelId: "claude-sonnet-5" },
       chaveOpenai: async () => null,
     });
@@ -147,11 +147,11 @@ describe("the screen and engine agree on who HEARS the audio", () => {
     const read = async (p: string) => (await import("node:fs")).readFileSync(p, "utf8");
 
     const route = await read("app/api/v1/ai/providers/route.ts");
-    expect(route, "a rota deixou de decidir a transcrição pela escada").toMatch(/decidirTranscricao\(/);
+    expect(route, "a rota deixou de decidir a transcrição pela escada").toMatch(/decideTranscription\(/);
     expect(
       route,
       "a rota voltou a anunciar o degrau OpenAI por conta própria, como se fosse o único caminho",
-    ).not.toMatch(/modeloDeTranscricaoEmVigor/);
+    ).not.toMatch(/activeTranscriptionModel/);
 
     const record = await read("lib/ai/pontos/registro.ts");
     const point = record.slice(

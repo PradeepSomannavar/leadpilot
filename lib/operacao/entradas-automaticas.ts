@@ -5,12 +5,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 import type { WebhookFormField } from "@/lib/webhooks/formulario";
 
 type SB = SupabaseClient;
 
-export interface DepsDaOperacao {
+export interface OperationsDeps {
   supabase: SB;
   organizationId: string;
   /** Resolvido de fonte confiável pelo chamador — nunca do body. */
@@ -19,7 +19,7 @@ export interface DepsDaOperacao {
 }
 
 /** A fonte como ela sai para quem lê: sem o segredo, com o fato de haver um. */
-export interface FonteVisivel {
+export interface VisibleSource {
   id: string;
   organization_id: string;
   name: string;
@@ -60,10 +60,10 @@ const COLUMNS =
   "last_change_actor_kind, last_change_at, authorize_ai_on_capture, update_existing_lead_on_capture, " +
   "reuse_open_lead_on_capture, meta_page_id, meta_lead_retrieval, meta_page_token_encrypted";
 
-function withoutSecret(row: Record<string, unknown>): FonteVisivel {
+function withoutSecret(row: Record<string, unknown>): VisibleSource {
   const { secret_encrypted, meta_page_token_encrypted: goal_page_token_encrypted, ...rest } = row;
   return {
-    ...(rest as unknown as Omit<FonteVisivel, "has_secret" | "form_fields" | "has_meta_page_token">),
+    ...(rest as unknown as Omit<VisibleSource, "has_secret" | "form_fields" | "has_meta_page_token">),
     form_fields: Array.isArray(rest.form_fields) ? (rest.form_fields as WebhookFormField[]) : [],
     has_secret: secret_encrypted !== null,
     // Dois segredos, dois fatos: o da fonte (assinatura da captação pública) e o
@@ -72,10 +72,10 @@ function withoutSecret(row: Record<string, unknown>): FonteVisivel {
   };
 }
 
-export async function listarEntradasAutomaticas(
-  deps: DepsDaOperacao,
+export async function listAutomaticIntakes(
+  deps: OperationsDeps,
   opts: { apenasAtivas?: boolean } = {},
-): Promise<FonteVisivel[]> {
+): Promise<VisibleSource[]> {
   let q = deps.supabase
     .from("webhook_sources")
     .select(COLUMNS)
@@ -90,7 +90,7 @@ export async function listarEntradasAutomaticas(
 
 /** A fonte desta organização, ou a recusa — `null` de outro tenant vira 404. */
 async function sourceOfOrg(
-  deps: DepsDaOperacao,
+  deps: OperationsDeps,
   id: string,
 ): Promise<{ id: string; name: string; path_token: string; is_active: boolean }> {
   const { data, error } = await deps.supabase
@@ -114,7 +114,7 @@ async function sourceOfOrg(
 
 /** Recusa o funil/etapa que não é desta organização — ver o aviso no topo. */
 async function destinationValid(
-  deps: DepsDaOperacao,
+  deps: OperationsDeps,
   pipelineId: string,
   stageId: string,
 ): Promise<void> {
@@ -168,7 +168,7 @@ async function destinationValid(
   }
 }
 
-export interface NovaEntradaAutomatica {
+export interface NewAutomaticIntake {
   name: string;
   default_pipeline_id: string;
   default_stage_id: string;
@@ -179,10 +179,10 @@ export interface NovaEntradaAutomatica {
   secret_encrypted?: string | null;
 }
 
-export async function criarEntradaAutomatica(
-  deps: DepsDaOperacao,
-  input: NovaEntradaAutomatica,
-): Promise<FonteVisivel> {
+export async function createAutomaticIntake(
+  deps: OperationsDeps,
+  input: NewAutomaticIntake,
+): Promise<VisibleSource> {
   await destinationValid(deps, input.default_pipeline_id, input.default_stage_id);
 
   // `path_token` é a identidade PÚBLICA da URL de captação — mesmo papel que o
@@ -202,7 +202,7 @@ export async function criarEntradaAutomatica(
       field_map: input.field_map ?? {},
       form_fields: input.form_fields ?? [],
       redirect_to: input.redirect_to ?? null,
-      ...autoriaDaMudanca(deps.actor),
+      ...changeAuthorship(deps.actor),
     })
     .select(COLUMNS)
     .single();
@@ -230,10 +230,10 @@ export async function criarEntradaAutomatica(
 }
 
 
-export async function definirEntradaAtiva(
-  deps: DepsDaOperacao,
+export async function setIntakeActive(
+  deps: OperationsDeps,
   input: { id: string; ativa: boolean },
-): Promise<FonteVisivel> {
+): Promise<VisibleSource> {
   const before = await sourceOfOrg(deps, input.id);
 
   const { data: updated, error } = await deps.supabase
@@ -241,7 +241,7 @@ export async function definirEntradaAtiva(
     .update({
       is_active: input.ativa,
       updated_at: new Date().toISOString(),
-      ...autoriaDaMudanca(deps.actor),
+      ...changeAuthorship(deps.actor),
     })
     .eq("id", input.id)
     .eq("organization_id", deps.organizationId)
@@ -275,7 +275,7 @@ export async function definirEntradaAtiva(
   return withoutSecret(updated as unknown as Record<string, unknown>);
 }
 
-export interface RecebimentoDaEntrada {
+export interface IntakeReceipt {
   id: string;
   recebido_em: string;
   assinatura_valida: boolean | null;
@@ -284,10 +284,10 @@ export interface RecebimentoDaEntrada {
 }
 
 
-export async function recebimentosDaEntrada(
-  deps: DepsDaOperacao,
+export async function intakeReceipts(
+  deps: OperationsDeps,
   input: { id: string; limite: number },
-): Promise<RecebimentoDaEntrada[]> {
+): Promise<IntakeReceipt[]> {
   const source = await sourceOfOrg(deps, input.id);
 
   const { data, error } = await deps.supabase

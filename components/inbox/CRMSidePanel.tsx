@@ -8,7 +8,7 @@ import { LeadEnrichment } from "./LeadEnrichment";
 import { AnuncioDoContato, type AnuncioDeOrigem, type AnuncioMaisRecente } from "./AnuncioDoContato";
 import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
-import type { PersonalizacaoProspeccao } from "@/lib/prospecting/personalizar";
+import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
 import type { OfferRejectionStatus } from "@/lib/lgpd/sem-interesse";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { roleAtLeast } from "@/lib/auth/types";
@@ -721,7 +721,7 @@ export function CRMSidePanel({
   const [enrichment, setEnrichment] = useState<(ProspectEnrichment & { collected_at: string }) | null>(null);
   const [enrichmentError, setEnrichmentError] = useState(false);
   const [customization, setCustomization] =
-    useState<PersonalizacaoProspeccao | null>(null);
+    useState<ProspectingPersonalization | null>(null);
   const [leads, setLeads] = useState<LeadRow[] | null>(null);
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [activities, setActivities] = useState<ActivityRow[] | null>(null);
@@ -774,7 +774,7 @@ export function CRMSidePanel({
           data: {
             enrichment?: (ProspectEnrichment & { collected_at: string }) | null;
             enrichment_error?: boolean;
-            personalizacao?: PersonalizacaoProspeccao | null;
+            personalizacao?: ProspectingPersonalization | null;
             leads: LeadRow[];
             orders: OrderRow[];
             activities: ActivityRow[];

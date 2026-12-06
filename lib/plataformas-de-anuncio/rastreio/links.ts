@@ -1,34 +1,34 @@
 import { logger } from "@/lib/logger";
-import { mensagemComRef, utmsDoLink, type LinkRastreavel, type MetricasLink } from "./contrato";
-export type { LinkRastreavel } from "./contrato";
+import { messageWithRef, linkUtms, type TrackableLink, type LinkMetrics } from "./contrato";
+export type { TrackableLink } from "./contrato";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { criarClickRef } from "../captura-de-clique";
-import { lerIdentificadoresGoogle } from "../google/identificadores";
-import { normalizarMetadadosGoogle } from "../google/metadados-da-campanha";
-import { textoSemRef, whatsAppUrl } from "../pagina-de-captura";
+import { createClickRef } from "../captura-de-clique";
+import { readGoogleIdentifiers } from "../google/identificadores";
+import { normalizeGoogleMetadata } from "../google/metadados-da-campanha";
+import { textWithoutRef, whatsAppUrl } from "../pagina-de-captura";
 
-export async function listarLinks(admin: SupabaseClient, org: string): Promise<LinkRastreavel[]> {
+export async function listLinks(admin: SupabaseClient, org: string): Promise<TrackableLink[]> {
   const { data, error } = await admin
     .from("ad_tracking_links")
     .select("id,organization_id,name,whatsapp_e164,message_template,use_case,utm,enabled")
     .eq("organization_id", org)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Couldn't read the links.");
-  return (data ?? []) as LinkRastreavel[];
+  return (data ?? []) as TrackableLink[];
 }
-export async function metricasLinks(admin: SupabaseClient, org: string): Promise<MetricasLink[]> {
+export async function linkMetrics(admin: SupabaseClient, org: string): Promise<LinkMetrics[]> {
   const { data, error } = await admin.rpc("fn_metricas_links_rastreaveis", { p_org: org });
   if (error) throw new Error("Couldn't read the links' metrics.");
-  return (data ?? []) as MetricasLink[];
+  return (data ?? []) as LinkMetrics[];
 }
 
-export async function destinoDoLink(
+export async function linkDestination(
   admin: SupabaseClient,
-  link: LinkRastreavel,
+  link: TrackableLink,
   search: URLSearchParams,
 ): Promise<string> {
-  const ids = lerIdentificadoresGoogle(Object.fromEntries(search.entries()));
-  const utm = utmsDoLink(link, search);
+  const ids = readGoogleIdentifiers(Object.fromEntries(search.entries()));
+  const utm = linkUtms(link, search);
   const fields = ids
     ? {
         gclid: ids.gclid ?? null,
@@ -37,14 +37,14 @@ export async function destinoDoLink(
         query_raw: {
 
 
-          ...normalizarMetadadosGoogle({ ...link.utm, ...Object.fromEntries(search.entries()) }),
+          ...normalizeGoogleMetadata({ ...link.utm, ...Object.fromEntries(search.entries()) }),
           ...ids,
         },
       }
     : { utm, query_raw: utm };
   let ref = null;
   try {
-    ref = await criarClickRef(
+    ref = await createClickRef(
       admin,
       ids ? "google_ads_click_refs" : "meta_ads_click_refs",
       link.organization_id,
@@ -59,7 +59,7 @@ export async function destinoDoLink(
   return whatsAppUrl(
     link.whatsapp_e164,
     ref
-      ? mensagemComRef(link.message_template).replaceAll("{token}", ref.token)
-      : textoSemRef(mensagemComRef(link.message_template)),
+      ? messageWithRef(link.message_template).replaceAll("{token}", ref.token)
+      : textWithoutRef(messageWithRef(link.message_template)),
   );
 }

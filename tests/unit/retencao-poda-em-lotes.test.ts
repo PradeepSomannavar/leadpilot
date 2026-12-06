@@ -10,26 +10,26 @@ import {
 } from "@/app/api/v1/cron/data-retention/route";
 
 import {
-  RETENCAO_AUDITORIA_DIAS_PADRAO,
-  RETENCAO_AUDITORIA_DIAS_PISO,
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
-  RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
-  RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
-  RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
-  RETENCAO_ESPELHO_AGENDA_DIAS_PISO,
-  RETENCAO_FILA_DIAS_PADRAO,
-  RETENCAO_PASSAGEM_DIAS_PADRAO,
-  RETENCAO_FILA_DIAS_PISO,
-  RETENCAO_MIDIA_DIAS_PISO,
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
-  RETENCAO_PROSPECCAO_DIAS_PADRAO,
-  RETENCAO_PROSPECCAO_DIAS_PISO,
-  RETENCAO_RASCUNHO_DIAS_PADRAO,
-  RETENCAO_RASCUNHO_DIAS_PISO,
-  RETENCAO_TETO_DIAS,
-  interpretarRetencao,
+  DEFAULT_AUDIT_RETENTION_DAYS,
+  MIN_AUDIT_RETENTION_DAYS,
+  DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
+  MIN_GOLDEN_CANDIDATE_RETENTION_DAYS,
+  DEFAULT_CASE_NOTICE_RETENTION_DAYS,
+  DEFAULT_CASE_CONVERSATION_RETENTION_DAYS,
+  DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS,
+  MIN_CALENDAR_MIRROR_RETENTION_DAYS,
+  DEFAULT_QUEUE_RETENTION_DAYS,
+  DEFAULT_HANDOFF_RETENTION_DAYS,
+  MIN_QUEUE_RETENTION_DAYS,
+  MIN_MEDIA_RETENTION_DAYS,
+  DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
+  MIN_JEV_OBSERVATION_RETENTION_DAYS,
+  DEFAULT_PROSPECTING_RETENTION_DAYS,
+  MIN_PROSPECTING_RETENTION_DAYS,
+  DEFAULT_DRAFT_RETENTION_DAYS,
+  MIN_DRAFT_RETENTION_DAYS,
+  MAX_RETENTION_DAYS,
+  parseRetention,
 } from "@/lib/retencao/politica";
 
 vi.mock("@/lib/env", () => ({
@@ -153,46 +153,46 @@ describe("interpretRetention — the knob never drops the product", () => {
 
 
     for (const bruto of [undefined, "", "   "]) {
-      const r = interpretarRetencao(bruto, { chave: "K", padrao: 90, piso: 7 });
+      const r = parseRetention(bruto, { chave: "K", padrao: 90, piso: 7 });
       expect(r).toEqual({ dias: 90, aviso: null });
     }
   });
 
   it("garbage returns the default WITH warning — never the reassuring phrase", () => {
     for (const bruto of ["noventa", "90d", "-1", "0", "1.5", "NaN"]) {
-      const r = interpretarRetencao(bruto, { chave: "K", padrao: 90, piso: 7 });
+      const r = parseRetention(bruto, { chave: "K", padrao: 90, piso: 7 });
       expect(r.dias, `entrada ${bruto}`).toBe(90);
       expect(r.aviso, `entrada ${bruto} sem aviso`).toContain("K=");
     }
   });
 
   it("value below the floor is HIGH, with warning", () => {
-    const r = interpretarRetencao("2", { chave: "K", padrao: 90, piso: 7 });
+    const r = parseRetention("2", { chave: "K", padrao: 90, piso: 7 });
     expect(r.dias).toBe(7);
     expect(r.aviso).toContain("=2 is below the floor of 7 days — using");
   });
 
   it("value above the ceiling is REDUCED to the ceiling, with a warning in the SAME format as the floor", () => {
-    const r = interpretarRetencao("9999999", {
+    const r = parseRetention("9999999", {
       chave: "AUDIT_LOG_RETENTION_DAYS",
       padrao: 90,
       piso: 7,
     });
-    expect(r.dias).toBe(RETENCAO_TETO_DIAS);
+    expect(r.dias).toBe(MAX_RETENTION_DAYS);
     expect(r.aviso).toBe(
-      `AUDIT_LOG_RETENTION_DAYS=9999999 is above the cap of ${RETENCAO_TETO_DIAS} days — ` +
-        `using ${RETENCAO_TETO_DIAS}.`,
+      `AUDIT_LOG_RETENTION_DAYS=9999999 is above the cap of ${MAX_RETENTION_DAYS} days — ` +
+        `using ${MAX_RETENTION_DAYS}.`,
     );
   });
 
   it("value NO ceiling passes intact — the ceiling is inclusive", () => {
     expect(
-      interpretarRetencao(String(RETENCAO_TETO_DIAS), { chave: "K", padrao: 90, piso: 7 }),
-    ).toEqual({ dias: RETENCAO_TETO_DIAS, aviso: null });
+      parseRetention(String(MAX_RETENTION_DAYS), { chave: "K", padrao: 90, piso: 7 }),
+    ).toEqual({ dias: MAX_RETENTION_DAYS, aviso: null });
   });
 
   it("valid value passes integer, without warning", () => {
-    expect(interpretarRetencao("400", { chave: "K", padrao: 90, piso: 7 })).toEqual({
+    expect(parseRetention("400", { chave: "K", padrao: 90, piso: 7 })).toEqual({
       dias: 400,
       aviso: null,
     });
@@ -231,12 +231,12 @@ describe("pruneHistoric — the batch loop", () => {
     const r = await podarHistorico(db, {});
     expect(calls[0]).toEqual({
       nome: "fn_podar_fila_de_jobs",
-      dias: RETENCAO_FILA_DIAS_PADRAO,
+      dias: DEFAULT_QUEUE_RETENTION_DAYS,
       limite: TAMANHO_DO_LOTE,
     });
     expect(calls[1]).toEqual({
       nome: "fn_expurgar_auditoria_vencida",
-      dias: RETENCAO_AUDITORIA_DIAS_PADRAO,
+      dias: DEFAULT_AUDIT_RETENTION_DAYS,
       limite: TAMANHO_DO_LOTE,
     });
     expect(r.avisos).toEqual([]);
@@ -248,10 +248,10 @@ describe("pruneHistoric — the batch loop", () => {
       JOB_QUEUE_RETENTION_DAYS: "1",
       AUDIT_LOG_RETENTION_DAYS: "0",
     });
-    expect(calls[0]?.dias).toBe(RETENCAO_FILA_DIAS_PISO);
+    expect(calls[0]?.dias).toBe(MIN_QUEUE_RETENTION_DAYS);
 
 
-    expect(calls[1]?.dias).toBe(RETENCAO_AUDITORIA_DIAS_PADRAO);
+    expect(calls[1]?.dias).toBe(DEFAULT_AUDIT_RETENTION_DAYS);
     expect(r.avisos).toHaveLength(2);
   });
 
@@ -262,8 +262,8 @@ describe("pruneHistoric — the batch loop", () => {
     const r = await podarHistorico(db, { PROSPECCAO_RETENTION_DAYS: "5" });
 
     const ofProspecting = calls.find((c) => c.nome === "fn_expurgar_prospeccao_vencida");
-    expect(ofProspecting?.dias).toBe(RETENCAO_PROSPECCAO_DIAS_PISO);
-    expect(r.retencao_prospeccao_dias).toBe(RETENCAO_PROSPECCAO_DIAS_PISO);
+    expect(ofProspecting?.dias).toBe(MIN_PROSPECTING_RETENTION_DAYS);
+    expect(r.retencao_prospeccao_dias).toBe(MIN_PROSPECTING_RETENTION_DAYS);
     expect(r.avisos).toHaveLength(1);
     expect(r.avisos[0]).toContain("PROSPECCAO_RETENTION_DAYS");
   });
@@ -272,15 +272,15 @@ describe("pruneHistoric — the batch loop", () => {
     const withoutKnob = databaseThatReturns({ fila: [0], auditoria: [0] });
     await podarHistorico(withoutKnob.db, {});
     expect(withoutKnob.chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
-      RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
+      DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
     );
 
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(db, { JEV_OBSERVACOES_RETENTION_DAYS: "7" });
     expect(calls.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
-      RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
+      MIN_JEV_OBSERVATION_RETENTION_DAYS,
     );
-    expect(r.retencao_observacoes_do_jev_dias).toBe(RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO);
+    expect(r.retencao_observacoes_do_jev_dias).toBe(MIN_JEV_OBSERVATION_RETENTION_DAYS);
     expect(r.avisos).toEqual([expect.stringContaining("JEV_OBSERVACOES_RETENTION_DAYS")]);
   });
 
@@ -380,11 +380,11 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
 
     expect(cortes).toHaveLength(1);
     const cut = Date.parse(cortes[0] as string);
-    const expected = before - RETENCAO_RASCUNHO_DIAS_PADRAO * 86_400_000;
+    const expected = before - DEFAULT_DRAFT_RETENTION_DAYS * 86_400_000;
     expect(Math.abs(cut - expected)).toBeLessThan(10_000);
     expect(cut).toBeLessThan(before - 29 * 86_400_000);
 
-    expect(r.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PADRAO);
+    expect(r.retencao_rascunho_dias).toBe(DEFAULT_DRAFT_RETENTION_DAYS);
     expect(r.rascunhos_apagados).toBe(0);
     expect(r.lotes_rascunhos).toBe(1);
     expect(r.rascunhos_tem_resto).toBe(false);
@@ -396,17 +396,17 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
     const bottom = databaseThatReturns({ fila: [0], auditoria: [0] });
     const elevado = await podarHistorico(bottom.db, { DRAFT_RETENTION_DAYS: "1" });
     const cutElevado = Date.parse(bottom.cortes[0] as string);
-    expect(Math.abs(cutElevado - (Date.now() - RETENCAO_RASCUNHO_DIAS_PISO * 86_400_000))).toBeLessThan(
+    expect(Math.abs(cutElevado - (Date.now() - MIN_DRAFT_RETENTION_DAYS * 86_400_000))).toBeLessThan(
       10_000,
     );
-    expect(elevado.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PISO);
+    expect(elevado.retencao_rascunho_dias).toBe(MIN_DRAFT_RETENTION_DAYS);
     expect(elevado.avisos).toEqual([expect.stringContaining("DRAFT_RETENTION_DAYS")]);
 
 
 
     const lixo = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(lixo.db, { DRAFT_RETENTION_DAYS: "trezentos" });
-    expect(r.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PADRAO);
+    expect(r.retencao_rascunho_dias).toBe(DEFAULT_DRAFT_RETENTION_DAYS);
     expect(r.avisos).toEqual([expect.stringContaining("DRAFT_RETENTION_DAYS")]);
   });
 
@@ -487,19 +487,19 @@ describe("there wasEffect — both directions", () => {
     nonces_apagados: 0,
     lotes_espelho: 0,
     espelho_tem_resto: false,
-    retencao_fila_dias: RETENCAO_FILA_DIAS_PADRAO,
-    retencao_auditoria_dias: RETENCAO_AUDITORIA_DIAS_PADRAO,
-    retencao_espelho_dias: RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
+    retencao_fila_dias: DEFAULT_QUEUE_RETENTION_DAYS,
+    retencao_auditoria_dias: DEFAULT_AUDIT_RETENTION_DAYS,
+    retencao_espelho_dias: DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS,
 
     conversa_do_caso_apagada: 0,
     lotes_conversa_do_caso: 0,
     conversa_do_caso_tem_resto: false,
-    retencao_conversa_do_caso_dias: RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
+    retencao_conversa_do_caso_dias: DEFAULT_CASE_CONVERSATION_RETENTION_DAYS,
 
     passagens_apagadas: 0,
     lotes_passagens: 0,
     passagens_tem_resto: false,
-    retencao_passagem_dias: RETENCAO_PASSAGEM_DIAS_PADRAO,
+    retencao_passagem_dias: DEFAULT_HANDOFF_RETENTION_DAYS,
 
     avisos_de_caso_apagados: 0,
     lotes_avisos_de_caso: 0,
@@ -507,33 +507,33 @@ describe("there wasEffect — both directions", () => {
     avisos_de_agendamento_apagados: 0,
     lotes_avisos_de_agendamento: 0,
     avisos_de_agendamento_tem_resto: false,
-    retencao_aviso_de_caso_dias: RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
+    retencao_aviso_de_caso_dias: DEFAULT_CASE_NOTICE_RETENTION_DAYS,
 
     prospeccao_apagada: 0,
     lotes_prospeccao: 0,
     prospeccao_tem_resto: false,
-    retencao_prospeccao_dias: RETENCAO_PROSPECCAO_DIAS_PADRAO,
+    retencao_prospeccao_dias: DEFAULT_PROSPECTING_RETENTION_DAYS,
 
     observacoes_do_jev_apagadas: 0,
     lotes_observacoes_do_jev: 0,
     observacoes_do_jev_tem_resto: false,
-    retencao_observacoes_do_jev_dias: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
+    retencao_observacoes_do_jev_dias: DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
 
     rascunhos_apagados: 0,
     lotes_rascunhos: 0,
     rascunhos_tem_resto: false,
-    retencao_rascunho_dias: RETENCAO_RASCUNHO_DIAS_PADRAO,
+    retencao_rascunho_dias: DEFAULT_DRAFT_RETENTION_DAYS,
 
     candidatos_do_golden_apagados: 0,
     lotes_candidatos_do_golden: 0,
     candidatos_do_golden_tem_resto: false,
-    retencao_candidatos_do_golden_dias: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
+    retencao_candidatos_do_golden_dias: DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
 
     midia_enfileirada: 0,
     midia_expurgada: 0,
     lotes_midia: 0,
     midia_tem_resto: false,
-    retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
+    retencao_midia_dias: MIN_MEDIA_RETENTION_DAYS,
 
 
     telemetria_de_ia_apagada: 0,
@@ -621,9 +621,9 @@ describe("TypeScript floors and SQL floors are the same numbers", () => {
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
     const block = sql.slice(sql.indexOf("-- ---- poda da fila e expurgo do audit (migration 0167)"));
     expect(block.length).toBeGreaterThan(500);
-    expect(block).toContain(`greatest(coalesce(p_retencao_dias, ${RETENCAO_FILA_DIAS_PADRAO}), ${RETENCAO_FILA_DIAS_PISO})`);
+    expect(block).toContain(`greatest(coalesce(p_retencao_dias, ${DEFAULT_QUEUE_RETENTION_DAYS}), ${MIN_QUEUE_RETENTION_DAYS})`);
     expect(block).toContain(
-      `greatest(coalesce(p_retencao_dias, ${RETENCAO_AUDITORIA_DIAS_PADRAO}), ${RETENCAO_AUDITORIA_DIAS_PISO})`,
+      `greatest(coalesce(p_retencao_dias, ${DEFAULT_AUDIT_RETENTION_DAYS}), ${MIN_AUDIT_RETENTION_DAYS})`,
     );
   });
 
@@ -634,7 +634,7 @@ describe("TypeScript floors and SQL floors are the same numbers", () => {
     const block = sql.slice(sql.indexOf("-- ---- o espelho do Google é cache com prazo: função (migration 0187)"));
     expect(block.length).toBeGreaterThan(500);
     expect(block).toContain(
-      `greatest(coalesce(p_retencao_dias, ${RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO}), ${RETENCAO_ESPELHO_AGENDA_DIAS_PISO})`,
+      `greatest(coalesce(p_retencao_dias, ${DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS}), ${MIN_CALENDAR_MIRROR_RETENTION_DAYS})`,
     );
   });
 
@@ -647,7 +647,7 @@ describe("TypeScript floors and SQL floors are the same numbers", () => {
     );
     expect(block.length).toBeGreaterThan(500);
     expect(block).toContain(
-      `greatest(coalesce(p_retencao_dias, ${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO}), ${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO})`,
+      `greatest(coalesce(p_retencao_dias, ${DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS}), ${MIN_GOLDEN_CANDIDATE_RETENTION_DAYS})`,
     );
   });
 });

@@ -2,14 +2,14 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { nomeDaTabela } from "./nome";
+import { tableName } from "./nome";
 
-export { nomeDaTabela };
-
-
+export { tableName };
 
 
-export type TipoDeCampo =
+
+
+export type FieldType =
   | "texto"
   | "texto_longo"
   | "inteiro"
@@ -18,18 +18,18 @@ export type TipoDeCampo =
   | "data_hora"
   | "dinheiro";
 
-export interface CampoDeclarado {
+export interface DeclaredField {
   slug: string;
-  tipo: TipoDeCampo;
+  tipo: FieldType;
   obrigatorio?: boolean;
 }
 
-export interface ObjetoInstalado {
+export interface InstalledObject {
 
   tabela: string;
 
   rotulo: Record<string, string>;
-  campos: CampoDeclarado[];
+  campos: DeclaredField[];
 
   refDoContato: string | null;
 }
@@ -49,10 +49,10 @@ function manifestOf(row: RowOfInstallation): Record<string, unknown> | null {
   return manifest && typeof manifest === "object" ? (manifest as Record<string, unknown>) : null;
 }
 
-export async function tabelaDoObjeto(
+export async function objectTable(
   module: string,
   object: string,
-): Promise<ObjetoInstalado | null> {
+): Promise<InstalledObject | null> {
   const admin = createAdminClient();
 
   const { data, error } = await admin
@@ -83,9 +83,9 @@ export async function tabelaDoObjeto(
   );
 
   return {
-    tabela: nomeDaTabela(row.publisher, row.name, object),
+    tabela: tableName(row.publisher, row.name, object),
     rotulo: (declared.rotulo as Record<string, string>) ?? {},
-    campos: (declared.campos as CampoDeclarado[]) ?? [],
+    campos: (declared.campos as DeclaredField[]) ?? [],
     refDoContato: ofContact ? `${String(ofContact.slug)}_id` : null,
   };
 }

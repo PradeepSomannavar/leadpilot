@@ -8,7 +8,7 @@ import {
   executionFailureForReceipt,
   resultForReceipt,
 } from "@/lib/automation/resultado-para-recibo";
-import { execucoesDasRegras } from "@/lib/operacao/regras-automaticas";
+import { ruleExecutions } from "@/lib/operacao/regras-automaticas";
 
 const state = vi.hoisted(() => ({ runs: [] as AutomationRuleRunRow[] }));
 vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
@@ -44,7 +44,7 @@ async function readInTwoSides(action: AutomationRuleRunRow["actions_result"][num
     limit: vi.fn().mockResolvedValue({ data: [run], error: null }),
   };
   const supabase = { from: vi.fn().mockReturnValue(query) } as unknown as SupabaseClient;
-  const operation = await execucoesDasRegras(
+  const operation = await ruleExecutions(
     {
       supabase,
       organizationId: run.organization_id,

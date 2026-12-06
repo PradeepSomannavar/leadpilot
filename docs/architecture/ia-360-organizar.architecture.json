@@ -257,7 +257,7 @@
       "id": "e6",
       "from": "rest",
       "to": "operacao",
-      "label": "POST /webhook-sources → criarEntradaAutomatica"
+      "label": "POST /webhook-sources → createAutomaticIntake"
     },
     {
       "id": "e7",

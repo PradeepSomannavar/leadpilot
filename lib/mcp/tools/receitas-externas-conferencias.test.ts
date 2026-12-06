@@ -54,7 +54,7 @@ vi.mock("@/lib/audit", () => ({
 
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 
-import { crmConsultarReceita } from "./receitas-externas";
+import { crmQueryRevenue } from "./receitas-externas";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -130,7 +130,7 @@ function ctx(supabase: unknown, organizationId = ORG): McpContext {
 }
 
 const execute = (supabase: unknown, org = ORG, search: unknown = { termos: ["camiseta"] }) =>
-  crmConsultarReceita.handler(
+  crmQueryRevenue.handler(
     { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE, busca: search },
     ctx(supabase, org),
   ) as Promise<Record<string, unknown>>;
@@ -226,12 +226,12 @@ describe("crm_consultar_receita — audit registra the fato, nãthe the conteúo
       busca: { termos: [TERM], preco_max: PRICE },
     };
 
-    const argsAudit = crmConsultarReceita.redigirParaAuditoria
-      ? crmConsultarReceita.redigirParaAuditoria(args)
+    const argsAudit = crmQueryRevenue.redigirParaAuditoria
+      ? crmQueryRevenue.redigirParaAuditoria(args)
       : args;
     await auditMcpToolCall({
       ctx: ctx(database([])),
-      toolName: crmConsultarReceita.name,
+      toolName: crmQueryRevenue.name,
       args: argsAudit,
       durationMs: 1,
       success: true,
@@ -248,7 +248,7 @@ describe("crm_consultar_receita — audit registra the fato, nãthe the conteúo
 
   it("the busca that nãthe é objeto nãthe chega to the audit nem how texto", () => {
     const TERM = "termo-solto-k3w";
-    const written = crmConsultarReceita.redigirParaAuditoria!({
+    const written = crmQueryRevenue.redigirParaAuditoria!({
       acao: "executar",
       connection_id: CONNECTION,
       instancia_id: INSTANCE,

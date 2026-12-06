@@ -6,10 +6,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
-import { orcamentoDeIaDisponivel } from "@/lib/propostas/orcamento-de-ia-disponivel";
+import { availableAiBudget } from "@/lib/propostas/orcamento-de-ia-disponivel";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
   const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
@@ -36,7 +36,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
   if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
-  const result = await orcamentoDeIaDisponivel(
+  const result = await availableAiBudget(
     admin,
     authz.org.orgId,
     normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),

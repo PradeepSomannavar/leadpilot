@@ -8,12 +8,12 @@ import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
-  nomeDoAgenteDeIA: vi.fn(async (supabaseLocal: unknown, org: unknown, agentId: string | null | undefined) =>
+  aiAgentName: vi.fn(async (supabaseLocal: unknown, org: unknown, agentId: string | null | undefined) =>
     agentId === "66666666-6666-4666-8666-666666666666" ? "Bia da Locação" : null,
   ),
 }));
-import { nomeDoAgenteDeIA } from "@/lib/messaging/nome-do-agente-de-ia";
-const mockedNameOfAgent = vi.mocked(nomeDoAgenteDeIA);
+import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+const mockedNameOfAgent = vi.mocked(aiAgentName);
 
 
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({

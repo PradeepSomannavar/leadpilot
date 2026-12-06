@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { resolverHierarquiaDoContato } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
+import { resolveContactHierarchy } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,7 +53,7 @@ export async function GET(
   // "this contact did not come from an ad" is an answer, not a failure.
   if (!adId) return ok(EMPTY_RESPONSE, { requestId });
 
-  const h = await resolverHierarquiaDoContato(
+  const h = await resolveContactHierarchy(
     createAdminClient(),
     contact.organization_id,
     adId,

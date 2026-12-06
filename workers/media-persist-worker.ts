@@ -14,10 +14,10 @@ import {
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { env } from "@/lib/env";
 import {
-  adiarSemLeitorLigado,
-  CHAVE_ADIADA,
-  haLeitorDaDescricao,
-  MOTIVO_SEM_LEITOR,
+  isDeferWithoutReaderEnabled,
+  DEFERRED_KEY,
+  hasDescriptionReader,
+  NO_READER_REASON,
 } from "@/lib/messaging/media/leitura-adiada";
 import { storagePathFor } from "@/lib/messaging/media/types";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
@@ -78,7 +78,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
       ...(msg.metadata ?? {}),
       media_status: average_status,
       ...(derivation ? { media_derived_motivo: derivation.motivo } : {}),
-      ...(derivation?.adiada ? { [CHAVE_ADIADA]: "sem_leitor" } : {}),
+      ...(derivation?.adiada ? { [DEFERRED_KEY]: "sem_leitor" } : {}),
     };
     const { data: gravadas, error: updErr } = await admin
       .from("messages")
@@ -222,7 +222,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
 
   if (!isGroup && !historyImported && msg.type === "image" && (await withoutReader(msg))) {
     try {
-      const recordedLocal = await markStatus("stored", {}, { status: "skipped", motivo: MOTIVO_SEM_LEITOR, adiada: true });
+      const recordedLocal = await markStatus("stored", {}, { status: "skipped", motivo: NO_READER_REASON, adiada: true });
       return recordedLocal
         ? { consumer_key, status: "ok", detail: "leitura_adiada_sem_leitor" }
         : { consumer_key, status: "skipped", detail: "message_redacted" };
@@ -261,9 +261,9 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
 
 
 async function withoutReader(msg: MessageAverageRow): Promise<boolean> {
-  if (!adiarSemLeitorLigado(env.MEDIA_VISION_WITHOUT_READER)) return false;
+  if (!isDeferWithoutReaderEnabled(env.MEDIA_VISION_WITHOUT_READER)) return false;
   try {
-    return !(await haLeitorDaDescricao(getRequestPool(), msg.organization_id));
+    return !(await hasDescriptionReader(getRequestPool(), msg.organization_id));
   } catch (err) {
     logger.warn("[media-persist] não consegui saber se a empresa lê a descrição — pedindo a derivação", {
       message_id: msg.id,

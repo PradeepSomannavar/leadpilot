@@ -12,16 +12,16 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { lerTelaBloqueada } from "@/lib/notifications/tela-bloqueada";
-import { vapidPronto, vapidPublica } from "@/lib/notifications/vapid";
-import { ehServicoDePushConhecido } from "@/lib/notifications/servicos-de-push";
+import { readLockScreen } from "@/lib/notifications/tela-bloqueada";
+import { isVapidReady, publicVapidKey } from "@/lib/notifications/vapid";
+import { isKnownPushService } from "@/lib/notifications/servicos-de-push";
 import { translate } from "@/lib/i18n/dicionario";
 import { NOTIFY_UI_CATEGORIES } from "@/lib/notifications/prefs";
 
 export const dynamic = "force-dynamic";
 
 const subSchema = z.object({
-  endpoint: z.string().url().refine(ehServicoDePushConhecido, "Push service not recognized."),
+  endpoint: z.string().url().refine(isKnownPushService, "Push service not recognized."),
   keys: z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),
@@ -34,8 +34,8 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "push_subscriptions" });
   if (!authz.ok) return authz.response;
-  const { modo: mode } = await lerTelaBloqueada(createAdminClient(), authz.org.orgId);
-  return ok({ enabled: vapidPronto(), public_key: vapidPublica(), conteudo: mode }, { requestId });
+  const { modo: mode } = await readLockScreen(createAdminClient(), authz.org.orgId);
+  return ok({ enabled: isVapidReady(), public_key: publicVapidKey(), conteudo: mode }, { requestId });
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
@@ -46,7 +46,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const authz = await requireRole("viewer", { requestId, resource: "push_subscriptions" });
   if (!authz.ok) return authz.response;
   const t = (message: string) => translate(message, authz.user.idioma);
-  if (!vapidPronto()) {
+  if (!isVapidReady()) {
     return fail("unavailable", t("Web Push isn't configured in this installation."), 503, { requestId });
   }
 

@@ -1,9 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { RelatorioDePerdas } from "@/lib/metrics/perdas";
+import type { LossReport } from "@/lib/metrics/perdas";
 
-export interface PerdasPayload extends RelatorioDePerdas {
+export interface PerdasPayload extends LossReport {
   janela: { from: string; to: string };
   truncado: boolean;
 }

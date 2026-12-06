@@ -9,7 +9,7 @@ import {
   searchKnowledge,
   resolveAgentKnowledgeCollection,
 } from "@/lib/ai/knowledge/busca";
-import { dataIsoNoFuso, fusoDaOrganizacao } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone, organizationTimeZone } from "@/lib/propostas/data-no-fuso";
 import type { McpToolDefinition } from "../types";
 
 // buscar no acervo
@@ -148,7 +148,7 @@ export const crmGetOrgMemory: McpToolDefinition<typeof readMemoryInputShape> = {
   handler: async (input, ctx) => {
     // #2369 — o prazo é decidido no fuso da ORGANIZAÇÃO (`dataIsoNoFuso`, a régua
     // de D8), e não em `new Date().toISOString()`:
-    const today = dataIsoNoFuso(new Date(), await fusoDaOrganizacao(ctx.supabase, ctx.organizationId));
+    const today = isoDateInTimeZone(new Date(), await organizationTimeZone(ctx.supabase, ctx.organizationId));
     const { data, error } = await ctx.supabase
       .from("org_memory_entries")
       .select("id, title, body, source, status, created_at, updated_at, valid_until")

@@ -31,12 +31,12 @@ import { env } from "@/lib/env";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
-import { MARCADOR_NAO_LIDA, TIPOS_DERIVAVEIS } from "@/lib/messaging/media/derivable";
+import { UNREAD_MARKER, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import { deriveVideoText } from "@/lib/messaging/media/video-derive";
 import {
-  decidirTranscricao,
-  type DecisaoDeTranscricao,
-  type OrigemDaTranscricao,
+  decideTranscription,
+  type TranscriptionDecision,
+  type TranscriptionOrigin,
 } from "@/lib/messaging/media/escada-de-transcricao";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
@@ -152,7 +152,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   }
   if (ownerOfMedia.pessoal) return markSkipped("contato pessoal");
 
-  if (!TIPOS_DERIVAVEIS.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
+  if (!DERIVABLE_TYPES.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
 
 
   if (msg.type === "video") {
@@ -179,7 +179,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   const markFailed = async (reason: string) => {
     return admin.from("messages")
       .update({
-        media_derived_text: MARCADOR_NAO_LIDA,
+        media_derived_text: UNREAD_MARKER,
         media_derived_status: "failed",
         metadata: { ...(msg.metadata ?? {}), media_derived_motivo: reason },
       })
@@ -271,7 +271,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
 
 
 
-    const decision: DecisaoDeTranscricao = await decidirTranscricao({
+    const decision: TranscriptionDecision = await decideTranscription({
       conversa:
         needsTranscription && conversation
           ? { provider: conversation.provider, apiKey: conversation.apiKey, modelId: conversation.defaultModel }
@@ -452,7 +452,7 @@ async function lerBindingDoPonto(
 
 function buildDeriveDeps(
   llm: Pick<OrgLlmConfig, "provider" | "apiKey" | "defaultModel" | "orcamento" | "orcamentoIndisponivelPorque" | "origemDaChave" | "params">,
-  decision: DecisaoDeTranscricao,
+  decision: TranscriptionDecision,
   orgId: string,
   admin: ReturnType<typeof createAdminClient>,
 
@@ -535,7 +535,7 @@ function buildDeriveDeps(
         ? `the model ${llm.defaultModel ?? "configurado"} doesn't see images`
         : `I don't know whether the model ${llm.defaultModel ?? "configurado"} sees images, so I didn't risk sending the photo — choose a model from the catalog in AI Agent → Providers`;
       await warnMediaNotRead(orgId, "imagem", reason);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
 
 
@@ -545,7 +545,7 @@ function buildDeriveDeps(
         "imagem",
         "the AI address set for this company is only used with its own credential: add the company's key in AI Agent and Providers, or remove the custom address to go back to the installation's default provider",
       );
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     if (baseUrlOfView) {
       const refusal = await destinationRejectionReason(baseUrlOfView, "organizacao");
@@ -557,13 +557,13 @@ function buildDeriveDeps(
           undefined,
           refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
     }
     const factory = registry[llm.provider];
     if (!factory) {
       await warnMediaNotRead(orgId, "imagem", `the provider ${llm.provider} isn't available on this installation`);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
 
 
@@ -578,7 +578,7 @@ function buildDeriveDeps(
         motivo: pairOfView.motivo,
       });
       await warnMediaNotRead(orgId, "imagem", pairOfView.motivo);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     const template = llm.defaultModel ?? "";
 
@@ -593,7 +593,7 @@ function buildDeriveDeps(
         origem: originTemplate,
       })
     ) {
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     const start = Date.now();
     let response: Awaited<ReturnType<typeof generateText>>;
@@ -652,7 +652,7 @@ function buildDeriveDeps(
 
 
       await warnMediaNotRead(orgId, "áudio", "an OpenAI key is missing to transcribe");
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     },
   };
 
@@ -673,7 +673,7 @@ function buildDeriveDeps(
           undefined,
           refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
       return service.transcribe(audio, mime);
     },
@@ -705,7 +705,7 @@ function buildDeriveDeps(
           origem: decision.origem,
         })
       ) {
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
       return service.transcribe(audio, mime);
     },
@@ -742,7 +742,7 @@ interface CallOfMedia {
 
 
 
-  origem_da_escolha?: OrigemDaTranscricao;
+  origem_da_escolha?: TranscriptionOrigin;
 
   status?: "erro";
   error_code?: string;
@@ -761,7 +761,7 @@ function rowOfFailure(
     provider: string;
     model: string;
     inicio: number;
-    origem?: OrigemDaTranscricao;
+    origem?: TranscriptionOrigin;
   },
 ): CallOfMedia {
   return {
@@ -865,7 +865,7 @@ function withCostRegistered(
     orgId: string;
     provider: string;
     model: string;
-    origem: OrigemDaTranscricao;
+    origem: TranscriptionOrigin;
   },
 ): TranscriptionProvider {
   return {
@@ -920,7 +920,7 @@ function withCostRegistered(
 
 
 
-export { MARCADOR_NAO_LIDA };
+export { UNREAD_MARKER };
 
 
 

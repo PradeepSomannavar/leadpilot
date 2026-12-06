@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  RAZAO_NAO_SELECIONADA,
+  UNSELECTED_REASON,
   prospectingInputSchema,
-  razaoDeAbordarSelecionado,
+  selectedOutreachReason,
 } from "@/lib/prospecting/schema";
 
 const UUID = (n: number) =>
@@ -53,12 +53,12 @@ describe("action `select` no schema", () => {
 
 describe("activation decision (pure function)", () => {
   it("the unmarked one NEVER enters the queue — it goes to Not approached with the exact reason", () => {
-    expect(razaoDeAbordarSelecionado(false)).toBe(RAZAO_NAO_SELECIONADA);
-    expect(RAZAO_NAO_SELECIONADA).toBe("Not selected by the operator.");
+    expect(selectedOutreachReason(false)).toBe(UNSELECTED_REASON);
+    expect(UNSELECTED_REASON).toBe("Not selected by the operator.");
   });
 
   it("the marked one follows the normal path (the function does not invent a reason)", () => {
-    expect(razaoDeAbordarSelecionado(true)).toBeNull();
+    expect(selectedOutreachReason(true)).toBeNull();
   });
 });
 
@@ -69,11 +69,11 @@ describe("activation pastes the decision into the queue (reading from store.ts)"
   );
 
   it("decides by the selection of EACH candidate, in `status='new'`", () => {
-    expect(source).toMatch(/razaoDeAbordarSelecionado\(p\.selected\)/);
+    expect(source).toMatch(/selectedOutreachReason\(p\.selected\)/);
   });
 
   it("the unmarked one becomes `skipped` without entering the queue, using the decided reason", () => {
-    const i = source.indexOf("razaoDeAbordarSelecionado(p.selected)");
+    const i = source.indexOf("selectedOutreachReason(p.selected)");
     const block = source.slice(i, i + 400);
     expect(block).toMatch(/update prospecting_candidates set status='skipped'/);
     expect(block).toMatch(/error=\$3/);

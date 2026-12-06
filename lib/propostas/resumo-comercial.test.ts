@@ -1,7 +1,7 @@
 // lib/propostas/resumo-comercial.test.ts
 import { describe, expect, it } from "vitest";
 
-import { gerarResumoComercial } from "./resumo-comercial";
+import { generateCommercialSummary } from "./resumo-comercial";
 
 const BASE = {
   tituloProjeto: "Site catálogo de imóveis",
@@ -15,7 +15,7 @@ const BASE = {
 
 describe("gerarResumoComercial", () => {
   it("monta projeto + investimento + prazo + pagamento + validade", () => {
-    const summary = gerarResumoComercial(BASE);
+    const summary = generateCommercialSummary(BASE);
     expect(summary).toContain("Site catálogo de imóveis");
     expect(summary).toContain("20 business days");
     expect(summary).toContain("50_50");
@@ -23,24 +23,24 @@ describe("gerarResumoComercial", () => {
   });
 
   it("preçthe 'the definir' when pricingStatus é missing — NEVER R$ 0,00 (spec-mãand §5.1)", () => {
-    const summary = gerarResumoComercial({ ...BASE, pricingStatus: "missing", totalCents: 0 });
+    const summary = generateCommercialSummary({ ...BASE, pricingStatus: "missing", totalCents: 0 });
     expect(summary).toContain("To be defined");
     expect(summary).not.toContain("R$ 0,00");
   });
 
   it("prazo ausente nãthe aparece how '0 days úteis'", () => {
-    const summary = gerarResumoComercial({ ...BASE, prazoDiasUteis: null });
+    const summary = generateCommercialSummary({ ...BASE, prazoDiasUteis: null });
     expect(summary).not.toContain("0 business days");
     expect(summary).toContain("Prazo: a combinar");
   });
 
   it("pagamento ausente mostra placeholder, nãthe string vazia solta", () => {
-    const summary = gerarResumoComercial({ ...BASE, pagamento: null });
+    const summary = generateCommercialSummary({ ...BASE, pagamento: null });
     expect(summary).toContain("Pagamento: a combinar");
   });
 
   it("validade ausente mostra placeholder", () => {
-    const summary = gerarResumoComercial({ ...BASE, validUntil: null });
+    const summary = generateCommercialSummary({ ...BASE, validUntil: null });
     expect(summary).toContain("Validade: a combinar");
   });
 });

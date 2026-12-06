@@ -9,11 +9,11 @@ import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
-import { montarDocumentoDaProposta, type PropostaParaDocumento } from "@/lib/propostas/documento/documento-da-proposta";
-import type { ContatoParaDocumento } from "@/lib/propostas/documento/montar-dados";
-import { montarTranscricao, sugerirValoresDaConversa } from "@/lib/propostas/preencher-com-conversa";
-import { orcamentoDeIaDisponivel } from "@/lib/propostas/orcamento-de-ia-disponivel";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { buildProposalDocument, type ProposalForDocument } from "@/lib/propostas/documento/documento-da-proposta";
+import type { ContactForDocument } from "@/lib/propostas/documento/montar-dados";
+import { buildTranscript, suggestConversationValues } from "@/lib/propostas/preencher-com-conversa";
+import { availableAiBudget } from "@/lib/propostas/orcamento-de-ia-disponivel";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -29,7 +29,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
   const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
@@ -42,7 +42,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
   if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  const p = proposal as PropostaParaDocumento & { status: string; conversation_id: string | null; contact_id: string | null };
+  const p = proposal as ProposalForDocument & { status: string; conversation_id: string | null; contact_id: string | null };
   if (p.status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only fill in the document of a proposal that's in draft."), 409, { requestId });
   }
@@ -51,7 +51,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     ? await admin.from("contacts").select("name, display_name").eq("organization_id", authz.org.orgId).eq("id", p.contact_id).maybeSingle()
     : { data: null };
 
-  const document = await montarDocumentoDaProposta(admin, authz.org.orgId, p, contact as ContatoParaDocumento | null);
+  const document = await buildProposalDocument(admin, authz.org.orgId, p, contact as ContactForDocument | null);
   const briefingFields = (document?.camposFaltando ?? []).filter((c) => c.onde === "briefing");
 
   // Nothing to suggest: do not query messages or call the AI (saves budget
@@ -68,10 +68,10 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .in("direction", ["inbound", "outbound"])
     .order("sent_at", { ascending: false })
     .limit(MESSAGE_LIMIT);
-  const transcricao = montarTranscricao(((messages ?? []) as Array<{ direction: string; body: string | null }>).slice().reverse());
+  const transcricao = buildTranscript(((messages ?? []) as Array<{ direction: string; body: string | null }>).slice().reverse());
 
   try {
-    const suggestions = await sugerirValoresDaConversa({
+    const suggestions = await suggestConversationValues({
       campos: briefingFields.map((c) => ({ caminho: c.caminho, rotulo: c.rotulo })),
       transcricao,
       pool: getSkillsPool(),

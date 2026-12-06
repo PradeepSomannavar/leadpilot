@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { revogarAcessosDoContato } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeContactAccess } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
 import { logger } from "@/lib/logger";
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { ApiError } from "@/lib/api/types";
@@ -1103,7 +1103,7 @@ export async function deleteContactHandler(
   }
 
   // ONE function, ONE transaction (issue #1862).
-  await revogarAcessosDoContato(createAdminClient(), ctx.organization_id, contactId).catch(
+  await revokeContactAccess(createAdminClient(), ctx.organization_id, contactId).catch(
     (err: unknown) => {
       logger.warn("revogacao dos acessos MCP do contato falhou antes da exclusao", {
         organization_id: ctx.organization_id,

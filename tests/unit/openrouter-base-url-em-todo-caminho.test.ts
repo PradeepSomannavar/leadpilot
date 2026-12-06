@@ -160,7 +160,7 @@ describe("OpenRouter organization transcript goes to variable gateway", () => {
   it("without endpoint chosen in the panel, the ladder rung talks to OPENROUTER_BASE_URL", async () => {
     vi.stubEnv("OPENROUTER_BASE_URL", PROXY);
     vi.resetModules();
-    const { decidirTranscricao: decideTranscription } = await import("@/lib/messaging/media/escada-de-transcricao");
+    const { decideTranscription: decideTranscription } = await import("@/lib/messaging/media/escada-de-transcricao");
     const decision = await decideTranscription({
       conversa: { provider: "openrouter", apiKey: "sk-or-x", modelId: "google/gemini-2.5-flash" },
       chaveOpenai: async () => null,

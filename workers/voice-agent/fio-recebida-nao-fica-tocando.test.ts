@@ -67,7 +67,7 @@ vi.mock("@/lib/ai/knowledge/busca", () => ({
   searchKnowledge: async () => ({ trechos: [] }),
   resolveAgentKnowledgeCollection: async () => [],
 }));
-vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
+vi.mock("@/lib/organizacao/operante", () => ({ isOperating: () => true }));
 
 import { handleChannelDestroyed, handleStasisStart } from "./index";
 

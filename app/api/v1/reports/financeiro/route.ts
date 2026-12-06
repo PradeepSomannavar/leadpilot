@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { periodoPassaDoTeto } from "@/lib/relatorios/janela";
+import { periodExceedsCap } from "@/lib/relatorios/janela";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // The limit and calculation are shared with `/reports/comercial`.
-  if (periodoPassaDoTeto(parsed.data.de, parsed.data.ate)) {
+  if (periodExceedsCap(parsed.data.de, parsed.data.ate)) {
     return fail("validation_failed", "The period can't be longer than 400 days.", 422, { requestId });
   }
 

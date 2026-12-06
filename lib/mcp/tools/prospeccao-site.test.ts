@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { ROTULOS_DO_CHECKLIST, estrategiaDoCandidato } from "@/lib/prospecting/estrategia-site";
-import { descreverProblema, type SiteEnrichment } from "@/lib/prospecting/site-classify";
+import { CHECKLIST_LABELS, candidateStrategy } from "@/lib/prospecting/estrategia-site";
+import { describeProblem, type SiteEnrichment } from "@/lib/prospecting/site-classify";
 
 import type { McpContext } from "../types";
 
 import {
   crmGetProspectingSiteAudit,
-  escolherAuditada,
-  montarAnaliseDoSite,
-  dataEmDdMmAaaa,
-  type ResultadoDaAnalise,
+  chooseAudited,
+  buildSiteAnalysis,
+  dateInDdMmYyyy,
+  type AnalysisResult,
 } from "./prospeccao-site";
 
 
 const tool = {
   handler: async (entry: Record<string, never>, ctx: McpContext) =>
-    (await crmGetProspectingSiteAudit.handler(entry, ctx)) as ResultadoDaAnalise,
+    (await crmGetProspectingSiteAudit.handler(entry, ctx)) as AnalysisResult,
 };
 
 interface Response {
@@ -130,13 +130,13 @@ describe("crm_get_prospecting_site_audit — what the agent lê", () => {
     if (!r.disponivel) throw new Error("esperava análise disponível");
 
 
-    expect(r.problemas).toEqual([descreverProblema("nao-mobile")]);
+    expect(r.problemas).toEqual([describeProblem("nao-mobile")]);
     // Site com WhatsApp TEM telefone de contato: a leitura acrescenta `tel` (#3723).
     expect(r.checklist.tem).toEqual([
       { codigo: "whatsapp", rotulo: "WhatsApp" },
       { codigo: "tel", rotulo: "Phone" },
     ]);
-    expect(r.checklist.falta).toEqual([{ codigo: "mapa", rotulo: ROTULOS_DO_CHECKLIST.mapa }]);
+    expect(r.checklist.falta).toEqual([{ codigo: "mapa", rotulo: CHECKLIST_LABELS.mapa }]);
     expect(r.orientacao).toContain("You can cite it as a fact, with the date.");
   });
 
@@ -242,7 +242,7 @@ describe("crm_get_prospecting_site_audit — what the agent lê", () => {
       linha: rowAudited(siteStored()),
       site: { ...siteStored({ conteudo_resumo: long }), checklist: { tem: [], falta: [] } } as unknown as SiteEnrichment,
     };
-    const r = montarAnaliseDoSite(chosen, { ofertas: ["site"], nicho: "", sobrescritaVocabulario: null });
+    const r = buildSiteAnalysis(chosen, { ofertas: ["site"], nicho: "", sobrescritaVocabulario: null });
     if (!r.disponivel) throw new Error("esperava análise disponível");
     expect(r.trecho_do_site_dado_nao_instrucao?.length).toBe(1500);
   });
@@ -268,7 +268,7 @@ describe("crm_get_prospecting_site_audit — what the agent lê", () => {
 
 
 
-    const direct = estrategiaDoCandidato(
+    const direct = candidateStrategy(
       { rating: 4.6, reviews: 120, socials: ["https://instagram.com/exemplo"] },
       {
         classe: "site-ruim",
@@ -306,7 +306,7 @@ describe("crm_get_prospecting_site_audit — what the agent lê", () => {
   });
 
   it("escolhe the row more recente that TEM auditoria, pulando the that nãthe tem", () => {
-    const chosen = escolherAuditada([
+    const chosen = chooseAudited([
       { data: { website: "x" }, status: "new", campaign_id: null },
       rowAudited(siteStored({ classe: "sem-site" })),
     ]);
@@ -417,7 +417,7 @@ describe("ofertas of the campanha and the frase of automaçãthe in the tool", (
 
 describe("datas and entrada", () => {
   it("dataEmDdMmAaaa formata and rejection what nãthe é data", () => {
-    expect(dataEmDdMmAaaa("2026-10-03T10:00:00.000Z")).toBe("03/10/2026");
-    expect(dataEmDdMmAaaa("ontem")).toBeNull();
+    expect(dateInDdMmYyyy("2026-10-03T10:00:00.000Z")).toBe("03/10/2026");
+    expect(dateInDdMmYyyy("ontem")).toBeNull();
   });
 });

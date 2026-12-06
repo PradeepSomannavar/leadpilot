@@ -1,15 +1,15 @@
 // lib/propostas/modelos/catalogo-da-organizacao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { MODELOS_BASE } from "./catalogo-base";
-import { ROTULO_DO_MODELO } from "./rotulos";
+import { BASE_TEMPLATES } from "./catalogo-base";
+import { TEMPLATE_LABEL } from "./rotulos";
 
-export type OrigemDoModelo = "plataforma" | "personalizado" | "empresa";
+export type TemplateOrigin = "plataforma" | "personalizado" | "empresa";
 
-export interface ModeloListado {
+export interface ListedTemplate {
   slug: string;
   nome: string;
-  origem: OrigemDoModelo;
+  origem: TemplateOrigin;
   secoes: number;
   version: number;
 
@@ -24,7 +24,7 @@ interface RowActive {
 }
 
 /** O que esta organização pode usar como modelo — uma leitura, um dono. */
-export async function listarModelosDaOrganizacao(db: SupabaseClient, organizationId: string): Promise<ModeloListado[]> {
+export async function listOrganizationTemplates(db: SupabaseClient, organizationId: string): Promise<ListedTemplate[]> {
   const { data } = await db
     .from("proposal_templates")
     .select("slug, nome, version, sections")
@@ -36,19 +36,19 @@ export async function listarModelosDaOrganizacao(db: SupabaseClient, organizatio
 
   const hidden = await readSlugsHidden(db, organizationId);
 
-  const ofPlatform: ModeloListado[] = Object.keys(ROTULO_DO_MODELO).map((slug) => {
+  const ofPlatform: ListedTemplate[] = Object.keys(TEMPLATE_LABEL).map((slug) => {
     const copy = bySlug.get(slug);
-    const base = MODELOS_BASE[slug]!;
+    const base = BASE_TEMPLATES[slug]!;
 
     // remove pela tela, nunca se desliga por slug.
     const hiddenLocal = hidden.has(slug);
     return copy
-      ? { slug, nome: copy.nome?.trim() || ROTULO_DO_MODELO[slug]!, origem: "personalizado", secoes: count(copy.sections), version: copy.version, oculto: hiddenLocal }
-      : { slug, nome: ROTULO_DO_MODELO[slug]!, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto: hiddenLocal };
+      ? { slug, nome: copy.nome?.trim() || TEMPLATE_LABEL[slug]!, origem: "personalizado", secoes: count(copy.sections), version: copy.version, oculto: hiddenLocal }
+      : { slug, nome: TEMPLATE_LABEL[slug]!, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto: hiddenLocal };
   });
 
-  const ofCompany: ModeloListado[] = rows
-    .filter((l) => !Object.hasOwn(ROTULO_DO_MODELO, l.slug))
+  const ofCompany: ListedTemplate[] = rows
+    .filter((l) => !Object.hasOwn(TEMPLATE_LABEL, l.slug))
     .map((l) => ({ slug: l.slug, nome: l.nome?.trim() || l.slug, origem: "empresa" as const, secoes: count(l.sections), version: l.version, oculto: false }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
@@ -56,8 +56,8 @@ export async function listarModelosDaOrganizacao(db: SupabaseClient, organizatio
 }
 
 
-export async function listarModelosAtivos(db: SupabaseClient, organizationId: string): Promise<ModeloListado[]> {
-  return (await listarModelosDaOrganizacao(db, organizationId)).filter((m) => !m.oculto);
+export async function listActiveTemplates(db: SupabaseClient, organizationId: string): Promise<ListedTemplate[]> {
+  return (await listOrganizationTemplates(db, organizationId)).filter((m) => !m.oculto);
 }
 
 function object(v: unknown): Record<string, unknown> | null {

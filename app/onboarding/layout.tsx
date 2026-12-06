@@ -11,7 +11,7 @@ import { installationBranding } from "@/lib/branding/instalacao";
 import { DRAWN_ICON, tabIcon } from "@/lib/branding/icone";
 import { outputBranding } from "@/lib/branding/saida";
 import { storageBase } from "@/lib/branding/logo";
-import { passosVisiveis } from "@/lib/onboarding/passos";
+import { visibleSteps } from "@/lib/onboarding/passos";
 import { env } from "@/lib/env";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
@@ -32,7 +32,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
 
   // Os passos que ESTA instalação oferece, com o que já foi resolvido. O
   // indicador não decide mais nada sozinho — ele desenha o que recebe.
-  const passos = passosVisiveis({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
+  const passos = visibleSteps({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
     segmento: p.segmento,
     rotulo: p.rotulo,
     cumprido: p.cumprido(state),

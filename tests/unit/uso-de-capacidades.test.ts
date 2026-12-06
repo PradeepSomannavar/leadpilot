@@ -8,7 +8,7 @@ import {
   type KnownCapability,
   type UsageRow,
 } from "@/lib/ai/agents/uso-de-capacidades";
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const CATALOG: ReadonlyArray<KnownCapability> = [
   { name: "crm_ler", rotulo: "Read the conversation", o_que_toca: "Support", risco: "seguro" },

@@ -4,7 +4,7 @@ import type { DunningAction } from "@/lib/cobranca/regua";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 
 import { applyDunning, synchronize, type BillingDependencies } from "./sincronizar";
 
@@ -139,7 +139,7 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
   }
   const languageOf = new Map<string, Idioma>(
     orgs
-      .filter((o) => ehOperante(o.status))
+      .filter((o) => isOperating(o.status))
       .map((o) => [o.id, normalizeLanguage(o.locale)]),
   );
 

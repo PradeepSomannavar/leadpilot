@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
 
-export async function recusaDeMidiaForaDaJanela(
+export async function outOfWindowMediaRejection(
   admin: SupabaseClient,
   input: { organizationId: string; conversationId: string; agora: Date },
 ): Promise<string | null> {

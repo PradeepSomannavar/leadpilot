@@ -8,7 +8,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishSchema, PUBLISH_ERROR_CODES } from "@/lib/ai/agents/validation";
-import { toolIdAceito } from "@/lib/mcp/servidor-externo/ids";
+import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { translate } from "@/lib/i18n/dicionario";
@@ -16,7 +16,7 @@ import { translate } from "@/lib/i18n/dicionario";
 const VALID_TOOL_IDS_RUNTIME = new Set<string>(VALID_TOOL_IDS as readonly string[]);
 
 /** Compiled catalog + selected remote tool (item 6) — see `toolIdAceito`. */
-const isToolIdValid = (toolId: string) => toolIdAceito(toolId, VALID_TOOL_IDS_RUNTIME);
+const isToolIdValid = (toolId: string) => isToolIdAccepted(toolId, VALID_TOOL_IDS_RUNTIME);
 
 export const dynamic = "force-dynamic";
 

@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { signInviteToken } from "@/lib/auth/invite-token";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
@@ -77,7 +77,7 @@ export async function emitirConvite(
 ): Promise<ResultadoEmissao> {
   const email = params.email.trim().toLowerCase();
   const interfaceSettings = interfaceSettingsSchema.parse(
-    params.interfaceSettings ?? INTERFACE_COMPLETA,
+    params.interfaceSettings ?? FULL_INTERFACE,
   );
 
   const { data: pending } = await admin

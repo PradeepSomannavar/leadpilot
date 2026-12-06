@@ -10,9 +10,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import {
-  rotuloDaVariavel,
-  rotulosDoNegocio,
-  type CampoDoFunilParaRotulo,
+  variableLabel,
+  dealLabels,
+  type PipelineFieldForLabel,
 } from "@/lib/propostas/documento/rotulos-das-variaveis";
 import { CHAVE_DO_MODELO_IMPORTADO } from "../_client";
 
@@ -26,7 +26,7 @@ function RotuloDaVariavel({ caminho, rotulos }: { caminho: string; rotulos: Reco
   const t = useT();
   const doFunil = rotulos[caminho];
   if (doFunil !== undefined) return <>{doFunil}</>;
-  return <>{t(rotuloDaVariavel(caminho))}</>;
+  return <>{t(variableLabel(caminho))}</>;
 }
 
 /** Variável que o sistema preenche sozinho — nunca é pergunta ao cliente. */
@@ -55,7 +55,7 @@ export function EditorDeModelo({
 }: {
   slug: string;
   /** Os campos do negócio com o rótulo da empresa (#4533) — lidos no servidor. */
-  camposDoFunil?: CampoDoFunilParaRotulo[];
+  camposDoFunil?: PipelineFieldForLabel[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -64,7 +64,7 @@ export function EditorDeModelo({
   const [ocupado, setOcupado] = useState(false);
   const importado = slug === "novo";
 
-  const rotulosDoNegocioDoFunil = useMemo(() => rotulosDoNegocio(camposDoFunil), [camposDoFunil]);
+  const rotulosDoNegocioDoFunil = useMemo(() => dealLabels(camposDoFunil), [camposDoFunil]);
 
   useEffect(() => {
     if (importado) {

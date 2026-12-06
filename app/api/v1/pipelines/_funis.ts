@@ -1,10 +1,10 @@
 /** Shared reading for pipeline routes (create, edit, archive/delete). */
 import { fail } from "@/lib/api/wrappers";
 import {
-  regrasQueApontamPara,
-  type DependenciasDoFunil,
-  type FunilEditavel,
-  type RegraDeAutomacao,
+  rulesPointingTo,
+  type PipelineDependencies,
+  type EditablePipeline,
+  type AutomationRule,
 } from "@/lib/pipelines/pipeline-editing";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -15,14 +15,14 @@ const COLUMNS =
   "id, name, slug, description, position, is_default, is_client_pipeline, is_archived";
 
 /** The organization's pipelines, in list order, including archived ones. */
-export async function lerFunis(supabase: Supabase, orgId: string): Promise<FunilEditavel[]> {
+export async function lerFunis(supabase: Supabase, orgId: string): Promise<EditablePipeline[]> {
   const { data, error } = await supabase
     .from("crm_pipelines")
     .select(COLUMNS)
     .eq("organization_id", orgId)
     .order("position", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as FunilEditavel[];
+  return (data ?? []) as unknown as EditablePipeline[];
 }
 
 /** What links the pipeline to the rest of the system. */
@@ -30,7 +30,7 @@ export async function lerDependencias(
   supabase: Supabase,
   orgId: string,
   pipelineId: string,
-): Promise<DependenciasDoFunil> {
+): Promise<PipelineDependencies> {
   const { count, error: leadsErr } = await supabase
     .from("crm_leads")
     .select("id", { count: "exact", head: true })
@@ -54,7 +54,7 @@ export async function lerDependencias(
   return {
     negocios: count ?? 0,
     fontesDeWebhook: ((sources ?? []) as Array<{ name: string }>).map((f) => f.name),
-    regrasAtivas: regrasQueApontamPara((rules ?? []) as RegraDeAutomacao[], pipelineId),
+    regrasAtivas: rulesPointingTo((rules ?? []) as AutomationRule[], pipelineId),
   };
 }
 
@@ -69,7 +69,7 @@ export interface FunilDoCorpo {
   is_client_pipeline: boolean;
 }
 
-function toUI(f: FunilEditavel): FunilDoCorpo {
+function toUI(f: EditablePipeline): FunilDoCorpo {
   return {
     id: f.id,
     name: f.name,
@@ -87,7 +87,7 @@ function toUI(f: FunilEditavel): FunilDoCorpo {
  * What the UI receives: active pipelines in list order, with archived ones
  * SEPARATE.
  */
-export function corpo(pipelines: FunilEditavel[]): {
+export function corpo(pipelines: EditablePipeline[]): {
   pipelines: FunilDoCorpo[];
   arquivados: FunilDoCorpo[];
 } {

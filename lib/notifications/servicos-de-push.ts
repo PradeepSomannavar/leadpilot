@@ -12,7 +12,7 @@ const SUFFIXES = [
   ".notify.windows.com", // Edge no Windows (WNS)
 ];
 
-export function ehServicoDePushConhecido(endpoint: string): boolean {
+export function isKnownPushService(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) return false;
   const url = new URL(endpoint);
   if (url.protocol !== "https:" || url.port !== "" || url.username !== "" || url.password !== "") return false;

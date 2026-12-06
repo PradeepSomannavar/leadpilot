@@ -10,12 +10,12 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { Faturamento } from "@/app/app/faturamento/_client";
 import { apiClient } from "@/lib/api/client";
-import type { RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
+import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
 
 const FINANCIAL = "/api/v1/reports/financeiro";
 const SALES = "/api/v1/reports/comercial";
 
-const RANKINGS: RespostaDoRelatorioComercial = {
+const RANKINGS: CommercialReportResponse = {
   janela: {
     de: "2026-01-01",
     ate: "2026-01-31",

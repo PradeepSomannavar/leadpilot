@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { destinosDaInterface } from "@/lib/navigation/interface";
+import { interfaceDestinations } from "@/lib/navigation/interface";
 
 import { useAgentInbox } from "@/hooks/ai/useAgentInbox";
 import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
@@ -12,7 +12,7 @@ import { Bell } from "@/lib/ui/icons";
 export function AlertsBell() {
   const { user, activeOrg } = useAuth();
   if (
-    !destinosDaInterface(
+    !interfaceDestinations(
       activeOrg?.interface_settings,
       user.is_platform_admin && !user.support,
       activeOrg?.role ?? null,

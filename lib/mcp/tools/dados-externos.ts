@@ -130,7 +130,7 @@ async function identifiersOfContact(
 }
 
 
-export function motivoDoVazioExterno(result: unknown): string | null {
+export function externalEmptyReason(result: unknown): string | null {
   if (result === null || typeof result !== "object") return null;
   const r = result as { erro?: unknown; linhas_devolvidas?: unknown };
   if (typeof r.erro === "string") return r.erro;
@@ -199,7 +199,7 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  motivoDoVazio: motivoDoVazioExterno,
+  motivoDoVazio: externalEmptyReason,
   handler: async (input, ctx) => {
     const resolution = await resolveConnection(ctx, input.connection_id);
     if (!resolution.ok) return resolution.resposta;
@@ -320,7 +320,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   redigirParaAuditoria: writeQuery,
-  motivoDoVazio: motivoDoVazioExterno,
+  motivoDoVazio: externalEmptyReason,
   handler: async (input, ctx) => {
     const resolution = await resolveConnection(ctx, input.connection_id);
     if (!resolution.ok) return resolution.resposta;

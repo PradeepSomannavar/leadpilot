@@ -10,9 +10,9 @@ vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/messaging/media/voice-transcode", () => ({
-  ConversorOcupado: class extends Error {},
-  TETO_REPRODUCAO_BYTES: 1024,
-  paraReproducaoAac: vi.fn(),
+  ConverterBusy: class extends Error {},
+  PLAYBACK_CAP_BYTES: 1024,
+  toAacForPlayback: vi.fn(),
 }));
 vi.mock("@/lib/channels", async () => {
   const actual = await vi.importActual<typeof Channels>("@/lib/channels");

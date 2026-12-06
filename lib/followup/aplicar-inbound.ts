@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 
 import { sendPendingFixedText } from "./enviar-texto-fixo";
 import {
@@ -135,7 +135,7 @@ export async function applyTextToFollowups(
     .eq("id", signal.organizationId)
     .maybeSingle();
   if (orgErr) throw new Error(orgErr.message);
-  if (!ehOperante((org as { status?: string } | null)?.status)) return;
+  if (!isOperating((org as { status?: string } | null)?.status)) return;
 
 
 

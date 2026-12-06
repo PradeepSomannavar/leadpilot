@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
-import { deModuloDesligado } from "@/lib/mcp/tools/catalog";
+import { fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { crmPublishWhatsappStatus as tool } from "@/lib/mcp/tools/status";
 import type { McpContext } from "@/lib/mcp/types";
 import type * as Ritmo from "@/lib/messaging/ritmo-do-envio-por-token";
@@ -19,14 +19,14 @@ vi.mock("@/lib/waha/client", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", async (original) => {
   const real = await original<typeof Ritmo>();
-  const deps: Ritmo.DepsDoRitmo = {
+  const deps: Ritmo.PaceDeps = {
     lerCanalDaConversa: async () => null,
     lerCanalDaSessao: async (_org, id) => ({ channelSessionId: id, provider: "waha" }),
     pacing: { decide: h.decide, registraEnvio: h.registraEnvio },
     sleep: async () => {},
     agora: () => new Date("2026-11-06T12:00:00Z"),
   };
-  return { ...real, depsDoRitmo: async () => deps };
+  return { ...real, paceDeps: async () => deps };
 });
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -146,11 +146,11 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
 
 describe("crm_publish_whatsapp_status: optional installation module", () => {
   it("Disabled by default: no enabled module, no tool", () => {
-    expect(deModuloDesligado("crm_publish_whatsapp_status", [])).toBe(true);
+    expect(fromDisabledModule("crm_publish_whatsapp_status", [])).toBe(true);
   });
 
   it("Enabling the module offers the tool", () => {
-    expect(deModuloDesligado("crm_publish_whatsapp_status", ["status_whatsapp"])).toBe(false);
+    expect(fromDisabledModule("crm_publish_whatsapp_status", ["status_whatsapp"])).toBe(false);
   });
 });
 

@@ -7,28 +7,28 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 import { logger } from "@/lib/logger";
 import {
-  CABECALHOS_DO_CONTATO,
-  listarFerramentasDoServidor,
-  type FerramentaRemota,
+  CONTACT_HEADERS,
+  listServerTools,
+  type RemoteTool,
 } from "./chamada";
-import { escolhasRemotas } from "./ids";
+import { remoteChoices } from "./ids";
 import {
-  CONEXAO_COMPARTILHADA,
-  escritasLiberadasDaConexao,
-  lerEscritaLiberada,
+  SHARED_CONNECTION,
+  connectionWriteAllowlist,
+  readWriteAllowlist,
 } from "./escrita-liberada";
-import { TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS } from "./tempos-do-turno";
-import { hostDoEndpoint, lerEndpointMcpExterno, type ServidorMcpExterno } from "./registro";
-import { abrirChaveMcpExterno } from "./segredo";
+import { TURN_DISCOVERY_TIMEOUT_MS } from "./tempos-do-turno";
+import { endpointHost, readExternalMcpEndpoint, type ExternalMcpServer } from "./registro";
+import { decryptExternalMcpKey } from "./segredo";
 
 /** Colunas que saem do jsonb porque a RLS entregava a chave a todo membro. */
 const COLUMNS_OF_SECRET =
   "settings, mcp_externo_chave_encrypted, mcp_externo_chave_iv, mcp_externo_chave_tag";
 
 
-export interface ServidorMcpExternoMontado {
-  servidor: ServidorMcpExterno;
-  ferramentas: readonly FerramentaRemota[];
+export interface BuiltExternalMcpServer {
+  servidor: ExternalMcpServer;
+  ferramentas: readonly RemoteTool[];
   /**
    * JUNTA DE TESTE, o mesmo `fetchImpl` opcional que `allowlistedFetch` já
    * aceita:
@@ -42,7 +42,7 @@ export interface ServidorMcpExternoMontado {
   escritasLiberadas?: readonly string[];
 }
 
-export interface OpcoesDeCarga {
+export interface LoadOptions {
 
   contatoDoTurno?: string;
 
@@ -62,7 +62,7 @@ const CHANNEL_VALID = /^[a-z_]{1,32}$/;
  * Os cabeçalhos de identidade do contato, lidos do banco pelo id E pela
  * organização do turno.
  */
-export async function cabecalhosDoContato(
+export async function contactHeaders(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
@@ -83,10 +83,10 @@ export async function cabecalhosDoContato(
     return null;
   }
 
-  const headers: Record<string, string> = { [CABECALHOS_DO_CONTATO.id]: contact.id };
+  const headers: Record<string, string> = { [CONTACT_HEADERS.id]: contact.id };
   const digits =
     typeof contact.phone_number === "string" ? contact.phone_number.replace(/\D/g, "") : "";
-  if (digits !== "") headers[CABECALHOS_DO_CONTATO.telefone] = digits;
+  if (digits !== "") headers[CONTACT_HEADERS.telefone] = digits;
 
   if (!conversationId) return headers;
   const { data: conversation } = await supabase
@@ -98,17 +98,17 @@ export async function cabecalhosDoContato(
     .maybeSingle();
   const channel = (conversation as { channel?: unknown } | null)?.channel;
   if (typeof channel === "string" && CHANNEL_VALID.test(channel)) {
-    headers[CABECALHOS_DO_CONTATO.canal] = channel;
+    headers[CONTACT_HEADERS.canal] = channel;
   }
   return headers;
 }
 
 
-export async function carregarServidorMcpExterno(
+export async function loadExternalMcpServer(
   supabase: SupabaseClient,
   organizationId: string,
-  options?: OpcoesDeCarga,
-): Promise<ServidorMcpExternoMontado | null> {
+  options?: LoadOptions,
+): Promise<BuiltExternalMcpServer | null> {
 
 
   if (options?.contatoDoTurno && options.noAtendimento !== true) return null;
@@ -135,23 +135,23 @@ export async function carregarServidorMcpExterno(
     mcp_externo_chave_tag?: unknown;
   } | null;
 
-  const endpoint = lerEndpointMcpExterno(row?.settings);
-  const key = abrirChaveMcpExterno({
+  const endpoint = readExternalMcpEndpoint(row?.settings);
+  const key = decryptExternalMcpKey({
     mcp_externo_chave_encrypted: row?.mcp_externo_chave_encrypted as string | undefined,
     mcp_externo_chave_iv: row?.mcp_externo_chave_iv as string | undefined,
     mcp_externo_chave_tag: row?.mcp_externo_chave_tag as string | undefined,
   });
   if (!endpoint || !key) return null;
-  const server: ServidorMcpExterno = { endpoint, chave: key };
+  const server: ExternalMcpServer = { endpoint, chave: key };
 
   const contact = options?.contatoDoTurno;
   const headers = contact
-    ? await cabecalhosDoContato(supabase, organizationId, contact, options?.conversaDoTurno)
+    ? await contactHeaders(supabase, organizationId, contact, options?.conversaDoTurno)
     : undefined;
   if (headers === null) return null;
 
   try {
-    const tools = await listarFerramentasDoServidor(server, {
+    const tools = await listServerTools(server, {
       ...(options?.fetch ? { fetch: options.fetch } : {}),
       ...(headers ? { cabecalhos: headers } : {}),
       ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
@@ -161,15 +161,15 @@ export async function carregarServidorMcpExterno(
         organization_id: organizationId,
 
         // logger é lido por gente que não precisa ver segredo alheio (item 5).
-        endpoint: hostDoEndpoint(endpoint),
+        endpoint: endpointHost(endpoint),
       });
       return null;
     }
 
     // linha da organização deste turno — lista explícita por conexão …
-    const writesReleased = escritasLiberadasDaConexao(
-      lerEscritaLiberada(row?.settings),
-      CONEXAO_COMPARTILHADA,
+    const writesReleased = connectionWriteAllowlist(
+      readWriteAllowlist(row?.settings),
+      SHARED_CONNECTION,
     );
     return contact && headers
       ? { servidor: server, ferramentas: tools, contato: contact, cabecalhos: headers, escritasLiberadas: writesReleased }
@@ -177,7 +177,7 @@ export async function carregarServidorMcpExterno(
   } catch (err) {
     logger.warn("servidor MCP externo registrado nao respondeu — turno segue sem as ferramentas dele", {
       organization_id: organizationId,
-      endpoint: hostDoEndpoint(endpoint),
+      endpoint: endpointHost(endpoint),
       error: err instanceof Error ? err.message : String(err),
     });
     return null;
@@ -185,17 +185,17 @@ export async function carregarServidorMcpExterno(
 }
 
 
-export async function carregarServidorMcpExternoDoTurno(
+export async function loadTurnExternalMcpServer(
   supabase: SupabaseClient,
   organizationId: string,
   toolIds: readonly string[],
-  options?: OpcoesDeCarga,
-): Promise<ServidorMcpExternoMontado | null> {
-  if (escolhasRemotas(toolIds).length === 0) return null;
+  options?: LoadOptions,
+): Promise<BuiltExternalMcpServer | null> {
+  if (remoteChoices(toolIds).length === 0) return null;
 
   // acontece ANTES do primeiro token, com o cliente esperando.
-  return carregarServidorMcpExterno(supabase, organizationId, {
+  return loadExternalMcpServer(supabase, organizationId, {
     ...options,
-    timeoutMs: options?.timeoutMs ?? TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS,
+    timeoutMs: options?.timeoutMs ?? TURN_DISCOVERY_TIMEOUT_MS,
   });
 }

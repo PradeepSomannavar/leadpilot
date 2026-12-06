@@ -50,13 +50,13 @@ import {
   type NavMetadata,
   type NavGroup,
   type NavGroupId,
-  sobeAoMenuLateral,
+  movesToSidebar,
 } from "./catalogo";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
-import { destinosDaInterface, type InterfaceSettings } from "./interface";
-export { NAV_GROUPS, GRUPO_NO_RODAPE } from "./catalogo";
+import { interfaceDestinations, type InterfaceSettings } from "./interface";
+export { NAV_GROUPS, FOOTER_GROUP } from "./catalogo";
 export type { NavGroup, NavGroupId } from "./catalogo";
 const ICONS = {
   Bell,
@@ -116,17 +116,17 @@ export function sidebarGroups(
   role: Role | null,
   settings?: InterfaceSettings,
   modules?: readonly OptionalModule[],
-  capabilities?: readonly CapacidadeDaOrganizacao[],
+  capabilities?: readonly OrganizationCapability[],
 ): Array<{ group: NavGroup; items: NavDestination[] }> {
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
+    interfaceDestinations(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   return NAV_GROUPS.map((group) => ({
     group,
     items: NAV_DESTINATIONS.filter(
       (d) =>
         d.group === group.id &&
-        sobeAoMenuLateral(d, !!settings?.destinos) &&
+        movesToSidebar(d, !!settings?.destinos) &&
         visible.has(d.href),
     ),
   })).filter(
@@ -143,11 +143,11 @@ export function hubSections(
   role: Role | null,
   settings?: InterfaceSettings,
   modules?: readonly OptionalModule[],
-  capabilities?: readonly CapacidadeDaOrganizacao[],
+  capabilities?: readonly OrganizationCapability[],
 ): Array<{ section: string; items: NavDestination[] }> {
   const bySection = new Map<string, NavDestination[]>();
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
+    interfaceDestinations(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   for (const d of NAV_DESTINATIONS) {
     if (d.group !== group || !visible.has(d.href)) continue;
@@ -165,10 +165,10 @@ export function searchable(
   role: Role | null,
   settings?: InterfaceSettings,
   modules?: readonly OptionalModule[],
-  capabilities?: readonly CapacidadeDaOrganizacao[],
+  capabilities?: readonly OrganizationCapability[],
 ): NavDestination[] {
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
+    interfaceDestinations(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   return NAV_DESTINATIONS.filter((d) => visible.has(d.href));
 }

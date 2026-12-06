@@ -13,14 +13,14 @@ import {
 } from "@/app/api/v1/cron/data-retention/route";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
-  RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-  RETENCAO_CHECKPOINTS_DIAS_PISO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+  DEFAULT_CHECKPOINT_RETENTION_DAYS,
+  MIN_CHECKPOINT_RETENTION_DAYS,
+  DEFAULT_SENT_COPY_RETENTION_DAYS,
+  MIN_SENT_COPY_RETENTION_DAYS,
+  DEFAULT_SEND_PACE_RETENTION_DAYS,
+  MIN_SEND_PACE_RETENTION_DAYS,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 vi.mock("@/lib/env", () => ({
@@ -56,26 +56,26 @@ vi.mock("@/lib/supabase/admin", () => ({
 const NEW = {
   "fn_expurgar_telemetria_de_ia_vencida": {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
-    padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-    piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+    padrao: DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+    piso: MIN_AI_TELEMETRY_RETENTION_DAYS,
     campo: "telemetria_de_ia_apagada",
   },
   "fn_expurgar_ritmo_de_envio_vencido": {
     chave: "PACING_LEDGER_RETENTION_DAYS",
-    padrao: RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-    piso: RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
+    padrao: DEFAULT_SEND_PACE_RETENTION_DAYS,
+    piso: MIN_SEND_PACE_RETENTION_DAYS,
     campo: "ritmo_de_envio_apagado",
   },
   "fn_expurgar_copias_enviadas_vencidas": {
     chave: "OUTBOUND_COPIES_RETENTION_DAYS",
-    padrao: RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-    piso: RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
+    padrao: DEFAULT_SENT_COPY_RETENTION_DAYS,
+    piso: MIN_SENT_COPY_RETENTION_DAYS,
     campo: "copias_enviadas_apagadas",
   },
   "fn_expurgar_checkpoints_superados": {
     chave: "LEAD_CHECKPOINT_RETENTION_DAYS",
-    padrao: RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-    piso: RETENCAO_CHECKPOINTS_DIAS_PISO,
+    padrao: DEFAULT_CHECKPOINT_RETENTION_DAYS,
+    piso: MIN_CHECKPOINT_RETENTION_DAYS,
     campo: "checkpoints_apagados",
   },
 } as const;
@@ -138,9 +138,9 @@ describe("pruneHistoric — the four AI prunings", () => {
     const { db } = databaseGravador();
     const r = await podarHistorico(db, { AI_TELEMETRY_RETENTION_DAYS: "500" });
     expect(r.retencao_telemetria_de_ia_dias).toBe(500);
-    expect(r.retencao_ritmo_de_envio_dias).toBe(RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO);
-    expect(r.retencao_copias_enviadas_dias).toBe(RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO);
-    expect(r.retencao_checkpoints_dias).toBe(RETENCAO_CHECKPOINTS_DIAS_PADRAO);
+    expect(r.retencao_ritmo_de_envio_dias).toBe(DEFAULT_SEND_PACE_RETENTION_DAYS);
+    expect(r.retencao_copias_enviadas_dias).toBe(DEFAULT_SENT_COPY_RETENTION_DAYS);
+    expect(r.retencao_checkpoints_dias).toBe(DEFAULT_CHECKPOINT_RETENTION_DAYS);
   });
 });
 

@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
+  DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
+  MIN_GOLDEN_CANDIDATE_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -195,13 +195,13 @@ describe("fn_expurgar_candidatos_do_golden — the deadline, with the floor on t
   const restam = () =>
     Number(lastRow(sql(`select count(*) from public.golden_candidates where skill = '${SKILL_OF_PODA}';`)));
 
-  it(`without a number, the standard applies (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO} days): only 120 days are issued, from any organization`, () => {
+  it(`without a number, the standard applies (${DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS} days): only 120 days are issued, from any organization`, () => {
     seed();
     sql("select public.fn_expurgar_candidatos_do_golden(null, 1000);");
     expect(restam()).toBe(2);
   });
 
-  it(`below the floor (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO} days) is worth the floor: asking for 1 day does not erase 10`, () => {
+  it(`below the floor (${MIN_GOLDEN_CANDIDATE_RETENTION_DAYS} days) is worth the floor: asking for 1 day does not erase 10`, () => {
     seed();
     sql("select public.fn_expurgar_candidatos_do_golden(1, 1000);");
     expect(restam()).toBe(1);

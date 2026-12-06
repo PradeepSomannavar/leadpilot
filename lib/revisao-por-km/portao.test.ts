@@ -5,12 +5,12 @@ const gate = vi.hoisted(() => ({
   ligadaComMemo: vi.fn(async () => false),
 }));
 vi.mock("@/lib/revisao-por-km/modulo", () => ({
-  revisaoPorKmLigada: gate.ligada,
-  revisaoPorKmLigadaComMemo: gate.ligadaComMemo,
+  isMileageReviewEnabled: gate.ligada,
+  isMileageReviewEnabledWithMemo: gate.ligadaComMemo,
 }));
 
-import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
-import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
+import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
+import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
 import { saveResponseOnDeal } from "@/lib/followup/atendimento";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";
@@ -69,7 +69,7 @@ beforeEach(() => {
 describe("CARD entry point with disabled module", () => {
   it("A pipeline WITHOUT rules skips the gate with no extra reads", async () => {
     const entryPoints = entryPointsCounted();
-    const r = await armarProximaRevisaoNoCard({
+    const r = await scheduleNextReviewOnCard({
       settings: { fields: SETTINGS_WITH_SCHEDULE.fields },
       campos: { km_atual: "3000" },
       portas: entryPoints,
@@ -82,7 +82,7 @@ describe("CARD entry point with disabled module", () => {
 
   it("Null settings skip without queries", async () => {
     const entryPointsLocal = entryPointsCounted();
-    const r = await armarProximaRevisaoNoCard({ settings: null, campos: { km_atual: "3000" }, portas: entryPointsLocal });
+    const r = await scheduleNextReviewOnCard({ settings: null, campos: { km_atual: "3000" }, portas: entryPointsLocal });
     expect(r.status).toBe("nenhuma_escrita");
     expect(gate.ligada).not.toHaveBeenCalled();
     expect(entryPointsLocal.fusoDaOrganizacao).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe("CARD entry point with disabled module", () => {
 
   it("A configured pipeline with disabled installation uses the gate and performs no other reads/writes", async () => {
     const entryPointsLocal2 = entryPointsCounted();
-    const r = await armarProximaRevisaoNoCard({
+    const r = await scheduleNextReviewOnCard({
       settings: SETTINGS_WITH_SCHEDULE,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: entryPointsLocal2,
@@ -104,7 +104,7 @@ describe("CARD entry point with disabled module", () => {
   it("Control: the enabled module saves the same input; the gate is not always false", async () => {
     gate.ligada.mockResolvedValue(true);
     const entryPointsLocal3 = entryPointsCounted();
-    const r = await armarProximaRevisaoNoCard({
+    const r = await scheduleNextReviewOnCard({
       settings: SETTINGS_WITH_SCHEDULE,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: entryPointsLocal3,
@@ -118,7 +118,7 @@ describe("CARD entry point with disabled module", () => {
 describe("SCRIPT entry point with disabled module", () => {
   it("Gate precedes deal reading with zero pool queries", async () => {
     const { db, consultas: queriesLocal } = countedPool();
-    const r = await armarProximaRevisaoPeloFluxo(db, { organizationId: ORG, leadId: LEAD, campoGravado: "km_atual" });
+    const r = await scheduleNextReviewFromWorkflow(db, { organizationId: ORG, leadId: LEAD, campoGravado: "km_atual" });
     expect(r).toEqual({ status: "nenhuma_escrita", motivo: "modulo_desligado" });
     expect(queriesLocal).toHaveLength(0);
     expect(gate.ligadaComMemo).toHaveBeenCalledTimes(1);
@@ -126,7 +126,7 @@ describe("SCRIPT entry point with disabled module", () => {
 
   it("Script uses the memoized hot-path read, never the unmemoized read", async () => {
     const { db } = countedPool();
-    await armarProximaRevisaoPeloFluxo(db, { organizationId: ORG, leadId: LEAD });
+    await scheduleNextReviewFromWorkflow(db, { organizationId: ORG, leadId: LEAD });
     expect(gate.ligadaComMemo).toHaveBeenCalled();
     expect(gate.ligada).not.toHaveBeenCalled();
   });

@@ -20,7 +20,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 import { sendPendingFixedText } from "./enviar-texto-fixo";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 
 const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null };
@@ -223,7 +223,7 @@ it.each(["queued","failed"])("%s neither counts sends nor advances flow",async s
 
 it("organization suspended after gate: settles done without resend or advancement", async () => {
   decide.mockResolvedValue({ permite: true, motivo: "gate_aberto", bloqueioPorAllowlist: false });
-  sendMessageHandler.mockRejectedValueOnce(new OrgNaoOperanteError("org-1"));
+  sendMessageHandler.mockRejectedValueOnce(new InactiveOrgError("org-1"));
   expect(await sendPendingFixedText(admin())).toBe(0);
   expect(completeTurnForEnrollment).not.toHaveBeenCalled();
   expect(statusUpdates).toContain("done");

@@ -10,7 +10,7 @@ import {
   type BindingRow,
 } from "@/lib/ai/pontos/resolver";
 import { validateBinding } from "@/lib/ai/pontos/validar-binding";
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };
 
@@ -37,7 +37,7 @@ describe("the menu chooses rung 0 of the transcription ladder", () => {
 
 
   it("Scribe chosen and keyed: he is the one who listens, and he is the one the screen announces", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       elevenlabsEscolhido: async () => ({ apiKey: "sk_el", modelId: "scribe_v1" }),
       chaveOpenai: async () => "sk-openai",
     });
@@ -49,7 +49,7 @@ describe("the menu chooses rung 0 of the transcription ladder", () => {
   });
 
   it("Scribe without usable key (step 0 returns null): the ladder continues, does not mute", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       elevenlabsEscolhido: async () => null,
       chaveOpenai: async () => "sk-openai",
     });

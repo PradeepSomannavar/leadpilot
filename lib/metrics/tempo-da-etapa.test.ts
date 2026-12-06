@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  agregarPorEtapa,
-  entradaNaEtapa,
-  fonteDaAncora,
-  horasNaEtapa,
-  type EtapaMedida,
-  type LeadEmMedicao,
+  aggregateByStage,
+  stageEntry,
+  anchorSource,
+  hoursInStage,
+  type MeasuredStage,
+  type LeadUnderMeasurement,
 } from "./tempo-da-etapa";
 
 const NOW = new Date("2026-10-03T12:00:00.000Z");
@@ -16,7 +16,7 @@ const CREATED_AT = "2026-09-23T12:00:00.000Z";
 
 const MOVED_AT = "2026-09-24T12:00:00.000Z";
 
-function row(over: Partial<LeadEmMedicao> = {}): LeadEmMedicao {
+function row(over: Partial<LeadUnderMeasurement> = {}): LeadUnderMeasurement {
   return {
     stage_id: "et-2",
     stage_changed_at: MOVED_AT,
@@ -25,7 +25,7 @@ function row(over: Partial<LeadEmMedicao> = {}): LeadEmMedicao {
   };
 }
 
-function stage(stages: readonly EtapaMedida[], stageId: string): EtapaMedida {
+function stage(stages: readonly MeasuredStage[], stageId: string): MeasuredStage {
   const found = stages.find((e) => e.stageId === stageId);
   if (!found) throw new Error(`a etapa ${stageId} não apareceu no relatório`);
   return found;
@@ -36,48 +36,48 @@ describe("time-of the-etapa · of qual coluna vem the relógio", () => {
   it("with carimbo: the âncora é stage_changed_at and the etapa tem 216h, nãthe 240h", () => {
     const lead = row();
 
-    expect(fonteDaAncora(lead)).toBe("stage_changed_at");
-    expect(entradaNaEtapa(lead)).toBe(MOVED_AT);
-    expect(horasNaEtapa(lead, NOW)).toBeCloseTo(216, 5);
+    expect(anchorSource(lead)).toBe("stage_changed_at");
+    expect(stageEntry(lead)).toBe(MOVED_AT);
+    expect(hoursInStage(lead, NOW)).toBeCloseTo(216, 5);
   });
 
 
   it("without carimbo: the reserva é created_at (240h), NEVER the data of atividade", () => {
     const lead = row({ stage_changed_at: null });
 
-    expect(fonteDaAncora(lead)).toBe("created_at");
-    expect(entradaNaEtapa(lead)).toBe(CREATED_AT);
-    expect(horasNaEtapa(lead, NOW)).toBeCloseTo(240, 5);
+    expect(anchorSource(lead)).toBe("created_at");
+    expect(stageEntry(lead)).toBe(CREATED_AT);
+    expect(hoursInStage(lead, NOW)).toBeCloseTo(240, 5);
   });
 
 
 
   it("last_activity_at more recente nãthe zera the relógio, with carimbo and without ele", () => {
     const withTimestamp = row({ last_activity_at: NOW.toISOString() });
-    expect(horasNaEtapa(withTimestamp, NOW)).toBeCloseTo(216, 5);
+    expect(hoursInStage(withTimestamp, NOW)).toBeCloseTo(216, 5);
 
     const withoutTimestamp = row({
       stage_changed_at: null,
       last_activity_at: NOW.toISOString(),
     });
-    expect(horasNaEtapa(withoutTimestamp, NOW)).toBeCloseTo(240, 5);
+    expect(hoursInStage(withoutTimestamp, NOW)).toBeCloseTo(240, 5);
 
 
     const activityOld = row({
       last_activity_at: "2026-06-01T12:00:00.000Z",
     });
-    expect(horasNaEtapa(activityOld, NOW)).toBeCloseTo(216, 5);
+    expect(hoursInStage(activityOld, NOW)).toBeCloseTo(216, 5);
   });
 
   it("carimbo in the futuro nãthe vira idade negativa", () => {
     const lead = row({ stage_changed_at: "2026-10-05T12:00:00.000Z" });
 
-    expect(horasNaEtapa(lead, NOW)).toBe(0);
+    expect(hoursInStage(lead, NOW)).toBe(0);
   });
 });
 
 describe("time-of the-etapa · agregarPorEtapa — quantidade and time by etapa", () => {
-  const leads: LeadEmMedicao[] = [
+  const leads: LeadUnderMeasurement[] = [
     row(),
     row({ stage_changed_at: null }),
     row({ stage_id: "et-1", stage_changed_at: "2026-10-02T12:00:00.000Z" }),
@@ -86,7 +86,7 @@ describe("time-of the-etapa · agregarPorEtapa — quantidade and time by etapa"
   ];
 
   it("conta quantos há in each etapa and mede the time of each the", () => {
-    const stages = agregarPorEtapa(leads, NOW);
+    const stages = aggregateByStage(leads, NOW);
 
 
 
@@ -117,12 +117,12 @@ describe("time-of the-etapa · agregarPorEtapa — quantidade and time by etapa"
         i % 2 === 0 ? NOW.toISOString() : "2026-01-01T00:00:00.000Z",
     }));
 
-    expect(agregarPorEtapa(withActivity, NOW)).toEqual(
-      agregarPorEtapa(leads, NOW),
+    expect(aggregateByStage(withActivity, NOW)).toEqual(
+      aggregateByStage(leads, NOW),
     );
   });
 
   it("without ninguém in the etapa nãthe há row — and nãthe há méday zero", () => {
-    expect(agregarPorEtapa([], NOW)).toEqual([]);
+    expect(aggregateByStage([], NOW)).toEqual([]);
   });
 });

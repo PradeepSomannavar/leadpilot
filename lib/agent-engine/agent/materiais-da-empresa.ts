@@ -1,17 +1,17 @@
 
 import type { Queryable } from '../queue/queue';
 import {
-  destinoDoMaterialNoConversa,
-  materialCompativelComCanal,
-  materialPertenceAOrganizacao,
-  motivoIncompativelComCanal,
-  nomeDoMaterialParaOCliente,
-  tamanhoLegivel,
-  TAMANHO_MAXIMO_DO_MATERIAL,
-  tipoDeMaterial,
-  type TipoDeMaterial,
+  conversationMaterialDestination,
+  isMaterialCompatibleWithChannel,
+  materialBelongsToOrganization,
+  incompatibleChannelReason,
+  customerFacingMaterialName,
+  readableSize,
+  MAX_MATERIAL_SIZE,
+  materialType,
+  type MaterialType,
 } from '@/lib/materiais/materiais';
-import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';
+import type { CopyMaterial } from '@/lib/materiais/copiar-no-storage';
 import { instanteDoBanco } from '@/lib/tempo/agora';
 
 
@@ -27,7 +27,7 @@ export interface OfferableMaterial {
 
   quandoEnviar: string;
   mime: string;
-  type: TipoDeMaterial;
+  type: MaterialType;
 }
 
 
@@ -35,7 +35,7 @@ export interface MaterialAttachment {
 
   storagePath: string;
   mime: string;
-  type: TipoDeMaterial;
+  type: MaterialType;
 
   filename?: string;
 }
@@ -89,10 +89,10 @@ export async function listAgentMaterials(
     if (!row.ativo) continue;
     // Caminho que não é desta organização nunca é oferecido: a cópia é service
     // role e não teria RLS para barrar o arquivo alheio.
-    if (!materialPertenceAOrganizacao(row.storage_path, input.tenantId)) continue;
-    const typeLocal = tipoDeMaterial(row.storage_path, row.mime);
+    if (!materialBelongsToOrganization(row.storage_path, input.tenantId)) continue;
+    const typeLocal = materialType(row.storage_path, row.mime);
     if (!typeLocal.ok) continue;
-    if (!materialCompativelComCanal(typeLocal.type, typeLocal.mime, input.canal)) continue;
+    if (!isMaterialCompatibleWithChannel(typeLocal.type, typeLocal.mime, input.canal)) continue;
     offerable.push({
       id: row.id,
       nome: row.nome,
@@ -176,7 +176,7 @@ export async function materialHistory(
 
 export async function prepareCompanyMaterial(
   db: Queryable,
-  copy: CopiarMaterial,
+  copy: CopyMaterial,
   input: {
     tenantId: string;
 
@@ -215,7 +215,7 @@ export async function prepareCompanyMaterial(
 
   // Defesa em profundidade: a linha é gravável pelo PostgREST e a cópia é por
   // service role. Caminho de outra organização nunca é copiado nem assinado.
-  if (!materialPertenceAOrganizacao(material.storage_path, input.tenantId)) {
+  if (!materialBelongsToOrganization(material.storage_path, input.tenantId)) {
     return {
       ok: false,
       code: 'material_fora_da_organizacao',
@@ -224,15 +224,15 @@ export async function prepareCompanyMaterial(
     };
   }
 
-  const typeLocal2 = tipoDeMaterial(material.storage_path, material.mime);
+  const typeLocal2 = materialType(material.storage_path, material.mime);
   if (!typeLocal2.ok) {
     return { ok: false, code: 'material_tipo_recusado', message: typeLocal2.motivo };
   }
-  if (!materialCompativelComCanal(typeLocal2.type, typeLocal2.mime, input.canal)) {
+  if (!isMaterialCompatibleWithChannel(typeLocal2.type, typeLocal2.mime, input.canal)) {
     return {
       ok: false,
       code: 'material_incompativel_com_canal',
-      message: motivoIncompativelComCanal(String(input.canal)),
+      message: incompatibleChannelReason(String(input.canal)),
     };
   }
 
@@ -245,12 +245,12 @@ export async function prepareCompanyMaterial(
         "this material's file is empty or has no recorded size — it isn't sent. Tell the team; reply without promising the material.",
     };
   }
-  if (size > TAMANHO_MAXIMO_DO_MATERIAL) {
+  if (size > MAX_MATERIAL_SIZE) {
     return {
       ok: false,
       code: 'material_grande_demais',
       message:
-        `this material's file is ${tamanhoLegivel(size)}, above the limit of ${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — it isn't sent. Tell the team; reply without promising the material.`,
+        `this material's file is ${readableSize(size)}, above the limit of ${readableSize(MAX_MATERIAL_SIZE)} — it isn't sent. Tell the team; reply without promising the material.`,
     };
   }
 
@@ -280,7 +280,7 @@ export async function prepareCompanyMaterial(
 
 
 
-  const destination = destinoDoMaterialNoConversa(
+  const destination = conversationMaterialDestination(
     input.tenantId,
     input.conversationId,
     material.storage_path,
@@ -294,7 +294,7 @@ export async function prepareCompanyMaterial(
     };
   }
 
-  const filename = nomeDoMaterialParaOCliente(material.nome, material.storage_path);
+  const filename = customerFacingMaterialName(material.nome, material.storage_path);
   return {
     ok: true,
     anexo: {

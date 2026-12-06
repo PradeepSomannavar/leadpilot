@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { CAMINHO_DO_TICK } from "../../lib/relogio/tarefas";
+import { TICK_PATH } from "../../lib/relogio/tarefas";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
@@ -41,7 +41,7 @@ function beatInClock(secret: string): number {
       "/dev/null",
       "-w",
       "%{http_code}",
-      `${APP_URL}${CAMINHO_DO_TICK}`,
+      `${APP_URL}${TICK_PATH}`,
     ],
     { encoding: "utf8", timeout: 90_000 },
   );

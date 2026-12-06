@@ -35,7 +35,7 @@ vi.mock("@/lib/prospecting/guard", () => ({
   assertProspectingDelivery: mocks.guard,
   assertProspectingContinuation: mocks.continuation,
 
-  vetoDoContatoAntesDaVaga: vi.fn().mockResolvedValue(null),
+  contactVetoBeforeSlot: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadChannelKnobs: mocks.knobs,
@@ -59,12 +59,12 @@ vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
-vi.mock("@/lib/prospecting/preparo", () => ({ prepararCandidatos: mocks.preparo }));
+vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }));
 
 import { recordSend } from "@/lib/agent-engine/pacing/store";
-import { assertCanalLivre } from "@/lib/prospecting/canal-da-campanha";
+import { assertChannelAvailable } from "@/lib/prospecting/canal-da-campanha";
 import { withProspectingLock, type Campaign } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { tickProspecting } from "@/lib/prospecting/worker";
@@ -314,7 +314,7 @@ describe("`assertCanalLivre`: the lock is numbered, with the name of whoever occ
   }
 
   it("OPPOSITE SIDE (a): same number remains blocked, with 409 and `prospecting_channel_busy`", async () => {
-    const error = await assertCanalLivre(
+    const error = await assertChannelAvailable(
       customer({ id: CAMPAIGN, name: "Campanha A" }),
       ORG,
       CAMPAIGN_B,
@@ -332,13 +332,13 @@ describe("`assertCanalLivre`: the lock is numbered, with the name of whoever occ
 
   it("GREEN: different number passes", async () => {
     await expect(
-      assertCanalLivre(customer(null), ORG, CAMPAIGN_B, CHANNEL_B),
+      assertChannelAvailable(customer(null), ORG, CAMPAIGN_B, CHANNEL_B),
     ).resolves.toBeUndefined();
   });
 
   it("OPPOSITE SIDE (b): paused/closed does not occupy — the query only looks at `running`", async () => {
     const db = customer(null);
-    await assertCanalLivre(db, ORG, CAMPAIGN_B, CHANNEL);
+    await assertChannelAvailable(db, ORG, CAMPAIGN_B, CHANNEL);
     const [sql, params] = (db as unknown as { query: { mock: { calls: [string, unknown[]][] } } })
       .query.mock.calls[0]!;
     expect(sql).toMatch(/status='running'/);
@@ -347,7 +347,7 @@ describe("`assertCanalLivre`: the lock is numbered, with the name of whoever occ
 
   it("OPPOSITE SIDE (c): the query belongs to the ORGANIZATION — another organization's campaign never occupies this number", async () => {
     const db = customer(null);
-    await assertCanalLivre(db, ORG, CAMPAIGN_B, CHANNEL);
+    await assertChannelAvailable(db, ORG, CAMPAIGN_B, CHANNEL);
     const [sql] = (db as unknown as { query: { mock: { calls: [string, unknown[]][] } } }).query
       .mock.calls[0]!;
     expect(sql).toMatch(/organization_id=\$1/);
@@ -356,6 +356,6 @@ describe("`assertCanalLivre`: the lock is numbered, with the name of whoever occ
 
   it("campaign without number (draft never started) is not stopped by mistake", async () => {
     const db = customer({ id: CAMPAIGN, name: "A" });
-    await expect(assertCanalLivre(db, ORG, CAMPAIGN_B, null)).resolves.toBeUndefined();
+    await expect(assertChannelAvailable(db, ORG, CAMPAIGN_B, null)).resolves.toBeUndefined();
   });
 });

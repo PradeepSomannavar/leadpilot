@@ -25,7 +25,7 @@ interface ConversationToPresence {
   channel_sessions: (ChannelSessionRef & { status: string }) | null;
 }
 
-export interface SinalizarDigitandoInput {
+export interface TypingIndicatorInput {
   /**
    * De FONTE CONFIÁVEL (row do job, cookie, token do webhook) — nunca do corpo
    * de um payload externo.
@@ -34,9 +34,9 @@ export interface SinalizarDigitandoInput {
   conversationId: string;
 }
 
-export async function sinalizarDigitando(
+export async function signalTyping(
   supabase: SupabaseClient,
-  input: SinalizarDigitandoInput,
+  input: TypingIndicatorInput,
 ): Promise<void> {
   const { data } = await supabase
     .from("conversations")
@@ -91,7 +91,7 @@ export async function sinalizarDigitando(
 /** O `external_id` da última mensagem que o cliente mandou nesta conversa. */
 async function lastMessageOfCustomer(
   supabase: SupabaseClient,
-  input: SinalizarDigitandoInput,
+  input: TypingIndicatorInput,
 ): Promise<string | null> {
   const { data } = await supabase
     .from("messages")

@@ -7,11 +7,11 @@ import { listarAcessosMcpDoContato, revogarAcessoMcpDoContato } from "@/app/acti
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { AcessoDoContato } from "@/lib/mcp/servidor-externo/do-agente/credencial";
+import type { ContactAccess } from "@/lib/mcp/servidor-externo/do-agente/credencial";
 
 export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
   const t = useT();
-  const [accesses, setAccesses] = useState<AcessoDoContato[] | null>(null);
+  const [accesses, setAccesses] = useState<ContactAccess[] | null>(null);
   const [visible, setVisible] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
 

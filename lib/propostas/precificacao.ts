@@ -8,7 +8,7 @@ interface ItemToPrice {
   preco_unitario_cents: number | null;
 }
 
-export function calcularPricingStatus(
+export function calculatePricingStatus(
   items: readonly ItemToPrice[],
 ): Exclude<PricingStatus, "approved"> {
   if (items.length === 0) return "missing";

@@ -5,8 +5,8 @@ import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
 import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 import { readConversationValue } from "@/lib/conversoes/valor-da-conversa";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
+import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -126,7 +126,7 @@ describe("whoever came from the page with Meta's UTM counts as an ad", () => {
 });
 
 describe("click-free shipping", () => {
-  const conversion = (extra: Partial<ConversaoOffline> = {}): ConversaoOffline => ({
+  const conversion = (extra: Partial<OfflineConversion> = {}): OfflineConversion => ({
     organizationId: ORG,
     leadId: LEAD,
     evento: "Purchase",
@@ -145,14 +145,14 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await transporteMeta.enviar(credential, conversion());
+    const r = await metaTransport.enviar(credential, conversion());
 
     expect(r.tipo).toBe("ok");
     const ev = bodySent(spy);
     expect(ev.action_source).toBe("system_generated");
     expect(ev.messaging_channel).toBeUndefined();
     expect(ev.user_data.ctwa_clid).toBeUndefined();
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash("5511988887777")]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash("5511988887777")]);
     expect(ev.custom_data).toEqual({ value: 497.9, currency: "BRL" });
   });
 
@@ -161,7 +161,7 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    await transporteMeta.enviar(credential, conversion({ cliqueDeOrigem: "CLIQUE" }));
+    await metaTransport.enviar(credential, conversion({ cliqueDeOrigem: "CLIQUE" }));
 
     const ev = bodySent(spy);
     expect(ev.action_source).toBe("business_messaging");
@@ -172,7 +172,7 @@ describe("click-free shipping", () => {
 
   it("without clicking and without a telephone, it is a permanent refusal, without talking to the network", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, conversion({ telefone: null }));
+    const r = await metaTransport.enviar(credential, conversion({ telefone: null }));
     expect(r.tipo).toBe("permanente");
     expect(spy).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await transporteMeta.enviar(
+    const r = await metaTransport.enviar(
       credential,
       conversion({
         telefone: null,
@@ -201,7 +201,7 @@ describe("click-free shipping", () => {
 
   it("CONTROL: without click, without `fbc` and without telephone still refused, with the usual message", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(
+    const r = await metaTransport.enviar(
       credential,
       conversion({ telefone: null, identidadeDoNavegador: { fbc: null, fbp: null } }),
     );

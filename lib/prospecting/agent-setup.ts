@@ -16,7 +16,7 @@ import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";
 import { agentSessionLock, agentSetupSessionSchema } from "./agent-session-schema";
-import { IDIOMA_DA_CONVERSA, idiomaDaOrganizacao } from "./idioma";
+import { CONVERSATION_LANGUAGE, organizationLanguage } from "./idioma";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export class AgentSetupError extends Error {
@@ -45,7 +45,7 @@ export function prospectingAgentPrompt(
     professional: "professional and consultative",
     direct: "direct and objective",
   }[input.tone];
-  return `You are ${input.name}, an AI sales assistant. Talk in ${IDIOMA_DA_CONVERSA[language]}, in a ${tone} tone, with short messages and one question at a time.
+  return `You are ${input.name}, an AI sales assistant. Talk in ${CONVERSATION_LANGUAGE[language]}, in a ${tone} tone, with short messages and one question at a time.
 Identify yourself transparently. The contact comes from research into public business information; never claim a sign-up, request or consent the person didn't confirm.
 Offer and goal defined by the person in charge:
 ${input.instruction}
@@ -348,7 +348,7 @@ export async function setupProspectingAgent(
         await isProviderOffered(admin),
       );
       const version = versionCreateSchema.parse({
-        system_prompt: prospectingAgentPrompt(input, await idiomaDaOrganizacao(db, context.orgId)),
+        system_prompt: prospectingAgentPrompt(input, await organizationLanguage(db, context.orgId)),
         provider: model.provider,
         model: model.model,
         credential_id: model.credential_id,

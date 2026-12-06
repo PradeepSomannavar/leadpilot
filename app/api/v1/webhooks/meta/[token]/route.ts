@@ -27,9 +27,9 @@ import {
 } from "@/lib/channels/meta/titular-apagado";
 import { logger } from "@/lib/logger";
 import {
-  emitirFalhaDeEntrega,
-  telefoneDoEmbed,
-  type EmbedDoContato,
+  emitDeliveryFailure,
+  embedPhone,
+  type ContactEmbed,
 } from "@/lib/messaging/falha-de-entrega";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -282,9 +282,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           error_message: string | null;
           // FK of N to 1: PostgREST returns an OBJECT at runtime,
           // although the generated typing says list. `telefoneDoEmbed` accepts both.
-          contacts: EmbedDoContato;
+          contacts: ContactEmbed;
         };
-        await emitirFalhaDeEntrega(admin, {
+        await emitDeliveryFailure(admin, {
           organizationId: session.organizationId,
           source: "meta-status-webhook",
           requestId,
@@ -292,7 +292,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
             message_id: failure.id,
             conversation_id: failure.conversation_id,
             contact_id: failure.contact_id,
-            contact: telefoneDoEmbed(failure.contacts),
+            contact: embedPhone(failure.contacts),
             sent_via: failure.sent_via,
             erro: { codigo: failure.error_code ?? "", titulo: failure.error_message },
           },

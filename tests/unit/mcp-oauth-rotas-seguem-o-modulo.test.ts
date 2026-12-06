@@ -9,9 +9,9 @@ vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: (db: unknown, m: s
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/retorno", () => ({
-  iniciarAutorizacao: (...a: unknown[]) => start(...a),
-  processarRetorno: (...a: unknown[]) => process(...a),
-  paginaDoDesfecho: () => "<html></html>",
+  startAuthorization: (...a: unknown[]) => start(...a),
+  processCallback: (...a: unknown[]) => process(...a),
+  outcomePage: () => "<html></html>",
 }));
 
 import { GET as callback } from "@/app/api/v1/mcp-oauth/callback/[servidor]/route";

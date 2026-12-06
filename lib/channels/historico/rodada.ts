@@ -12,7 +12,7 @@ import {
   resolveMessageType,
   type WahaPayload,
 } from "@/lib/waha/ingest";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
 import {
   externalIdCandidates,
@@ -642,7 +642,7 @@ function asStored(n: { linha: ImportedMessageRow; p: WahaPayload }): RoundSavedM
   return {
     linha: n.linha,
     texto: text,
-    previa: previaDaMensagem(text, resolveMessageType(n.p)),
+    previa: messagePreview(text, resolveMessageType(n.p)),
     nome: n.p.fromMe === true ? null : (notifyNameOf(n.p)?.trim().slice(0, 200) || null),
   };
 }

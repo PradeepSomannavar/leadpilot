@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
+import { readableMentionText } from "@/lib/notifications/mentions";
 
 
 export interface HumanDecision {
@@ -118,7 +118,7 @@ export async function readHumanContinuity(
     .order("created_at", { ascending: false })
     .limit(LIMIT_BY_SURFACE);
   const notes = ((notesData ?? []) as NoteRow[])
-    .map((n) => ({ autor: n.created_by_name, texto: textoLegivelDeMencao(n.body), quando: n.created_at }))
+    .map((n) => ({ autor: n.created_by_name, texto: readableMentionText(n.body), quando: n.created_at }))
     .reverse();
 
   const decisions: HumanDecision[] = events.map((e) => ({

@@ -33,9 +33,9 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: vi.fn((_text: string, m: unknown) => m),
+  embedMentions: vi.fn((body: string) => body),
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));

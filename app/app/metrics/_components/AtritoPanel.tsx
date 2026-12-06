@@ -7,11 +7,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAtritoMetrics, useSalvarReguaAbandono } from "@/hooks/metrics/useAtritoMetrics";
-import { formatarMedida, type Medida, type Par } from "@/lib/metrics/atrito";
+import { formatMeasurement, type Measurement, type Pair } from "@/lib/metrics/atrito";
 
 /** Índice de Atrito (spec 17) — a medida do PROPÓSITO. */
 
-function MedidaLinha({ m }: { m: Medida }) {
+function MedidaLinha({ m }: { m: Measurement }) {
   // Os rótulos do Atrito nascem em `lib/metrics/atrito.ts`, que é lógica pura e
   // não conhece idioma.
   const t = useT();
@@ -21,12 +21,12 @@ function MedidaLinha({ m }: { m: Medida }) {
         <p className="text-sm md:truncate">{t(m.rotulo)}</p>
         {m.nota ? <p className="mt-0.5 text-xs text-muted-foreground">{t(m.nota)}</p> : null}
       </div>
-      <span className="shrink-0 text-sm font-medium tabular-nums">{formatarMedida(m)}</span>
+      <span className="shrink-0 text-sm font-medium tabular-nums">{formatMeasurement(m)}</span>
     </div>
   );
 }
 
-function ParCard({ par }: { par: Par }) {
+function ParCard({ par }: { par: Pair }) {
   const t = useT();
   return (
     <Card>
@@ -36,7 +36,7 @@ function ParCard({ par }: { par: Par }) {
       <CardContent className="flex flex-col gap-4 sm:flex-row">
         {/* Eficiência — o que o sistema é empurrado a maximizar. */}
         <div className="sm:w-48 sm:shrink-0">
-          <p className="text-2xl font-semibold tabular-nums">{formatarMedida(par.eficiencia)}</p>
+          <p className="text-2xl font-semibold tabular-nums">{formatMeasurement(par.eficiencia)}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t(par.eficiencia.rotulo)}</p>
           {par.eficiencia.nota ? (
             <p className="mt-1 text-xs text-muted-foreground">{t(par.eficiencia.nota)}</p>

@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 
 import {
-  casarClickRef,
-  criarClickRef,
+  matchClickRef,
+  createClickRef,
 } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
-import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "33333333-3333-3333-3333-333333333333";
@@ -22,7 +22,7 @@ describe("criarClickRef", () => {
       }),
     };
 
-    const created = await criarClickRef(admin as never, ORG, "gclid-abc", { gclid: "gclid-abc" });
+    const created = await createClickRef(admin as never, ORG, "gclid-abc", { gclid: "gclid-abc" });
 
     expect(created).not.toBeNull();
     expect(created?.token).toMatch(/^[2-9A-HJ-NP-Z]{6}$/);
@@ -43,7 +43,7 @@ describe("criarClickRef", () => {
       }),
     };
 
-    const created = await criarClickRef(admin as never, ORG, "gclid-abc", {});
+    const created = await createClickRef(admin as never, ORG, "gclid-abc", {});
     expect(created).not.toBeNull();
     expect(calls).toBe(2);
   });
@@ -59,7 +59,7 @@ describe("criarClickRef", () => {
       }),
     };
 
-    const created = await criarClickRef(admin as never, ORG, "gclid-abc", {});
+    const created = await createClickRef(admin as never, ORG, "gclid-abc", {});
     expect(created).toBeNull();
 
 
@@ -89,7 +89,7 @@ describe("casarClickRef", () => {
       },
     };
 
-    const casado = await casarClickRef(admin as never, ORG, "ABC123", CONTACT);
+    const casado = await matchClickRef(admin as never, ORG, "ABC123", CONTACT);
     expect(casado).toEqual({ gclid: "gclid-xyz" });
 
 
@@ -112,7 +112,7 @@ describe("casarClickRef", () => {
       },
     };
 
-    const casado = await casarClickRef(admin as never, ORG, "ABC123", CONTACT);
+    const casado = await matchClickRef(admin as never, ORG, "ABC123", CONTACT);
     expect(casado).toBeNull();
   });
 });
@@ -122,7 +122,7 @@ describe("extrairEEstamparAtribuicaoGoogle", () => {
     const rpc = vi.fn();
     const admin = { from: () => ({}), rpc };
 
-    await extrairEEstamparAtribuicaoGoogle(admin as never, ORG, CONTACT, "Olá, quero saber mais!");
+    await extractAndStampGoogleAttribution(admin as never, ORG, CONTACT, "Olá, quero saber mais!");
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -130,7 +130,7 @@ describe("extrairEEstamparAtribuicaoGoogle", () => {
     const rpc = vi.fn();
     const admin = { from: () => ({}), rpc };
 
-    await extrairEEstamparAtribuicaoGoogle(admin as never, ORG, CONTACT, null);
+    await extractAndStampGoogleAttribution(admin as never, ORG, CONTACT, null);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -151,7 +151,7 @@ describe("extrairEEstamparAtribuicaoGoogle", () => {
       rpc,
     };
 
-    await extrairEEstamparAtribuicaoGoogle(
+    await extractAndStampGoogleAttribution(
       admin as never,
       ORG,
       CONTACT,
@@ -180,7 +180,7 @@ describe("extrairEEstamparAtribuicaoGoogle", () => {
       rpc,
     };
 
-    await extrairEEstamparAtribuicaoGoogle(
+    await extractAndStampGoogleAttribution(
       admin as never,
       ORG,
       CONTACT,
@@ -215,7 +215,7 @@ describe("preserved WhatsApp identifier when sending", () => {
         return { error: null };
       },
     };
-    await extrairEEstamparAtribuicaoGoogle(admin as never, ORG, CONTACT, "Olá [ref:7K9M2Q]");
+    await extractAndStampGoogleAttribution(admin as never, ORG, CONTACT, "Olá [ref:7K9M2Q]");
     expect(await readAttribution(admin as never, ORG, CONTACT)).toEqual({
       temAtribuicao: true,
       atribuicao: {

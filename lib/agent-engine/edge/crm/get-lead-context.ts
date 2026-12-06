@@ -5,7 +5,7 @@ import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/leg
 import { isoLocalComOffset } from '@/lib/tempo/agora';
 import { logger } from '@/lib/logger';
 import { contactName } from '@/lib/contacts/rotulo-do-contato';
-import { lerRemetenteDeGrupo } from '@/lib/messaging/remetente-de-grupo';
+import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
 
 
 import { senderFirstName } from '@/lib/inbox/nome-no-balao';
@@ -439,7 +439,7 @@ function fitToBudget(
 
 
     const sender =
-      m.direction === 'inbound' ? lerRemetenteDeGrupo(m.metadata) : outboundSender(m, teamNames);
+      m.direction === 'inbound' ? readGroupSender(m.metadata) : outboundSender(m, teamNames);
     return {
       direction: m.direction,
       body,

@@ -23,7 +23,7 @@ vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
 
 vi.mock("@/lib/notifications/web_push", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifications/web_push")>()),
-  enviarPushAoUsuario: vi.fn(async () => undefined),
+  sendPushToUser: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),

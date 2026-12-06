@@ -11,9 +11,9 @@ import { mudarStatusDaManifestacao } from "@/app/actions/ouvidoria/mudar-status-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
+import type { OmbudsmanStatus } from "@/lib/ouvidoria/registro";
 
-const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
+const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
   concluida: "Completed",
@@ -52,12 +52,12 @@ export function MudarStatus({
   opcoes,
 }: {
   id: string;
-  de: StatusDaOuvidoria;
-  opcoes: Array<{ para: StatusDaOuvidoria; reabertura: boolean }>;
+  de: OmbudsmanStatus;
+  opcoes: Array<{ para: OmbudsmanStatus; reabertura: boolean }>;
 }) {
   const t = useT();
   const router = useRouter();
-  const [escolhido, setEscolhido] = useState<StatusDaOuvidoria | null>(null);
+  const [escolhido, setEscolhido] = useState<OmbudsmanStatus | null>(null);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvo, setSalvo] = useState(false);

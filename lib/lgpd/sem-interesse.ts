@@ -1,5 +1,5 @@
 
-import { normalizarTexto } from "@/lib/opt-out/deteccao";
+import { normalizeText } from "@/lib/opt-out/deteccao";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 
 
@@ -125,7 +125,7 @@ export function notInterestedLossReason(settingsOfPipeline: unknown): string {
         ? (item as { label: string }).label
         : null;
     if (!label) continue;
-    const key = normalizarTexto(label).replace(/[^a-z ]/gu, "").replace(/\s+/gu, " ").trim();
+    const key = normalizeText(label).replace(/[^a-z ]/gu, "").replace(/\s+/gu, " ").trim();
     if (LABELS_EQUIVALENT.has(key)) return label;
   }
   return UNLABELED_LOSS_REASON;

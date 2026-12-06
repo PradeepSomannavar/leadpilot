@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adotarLeadsDoContato } from "@/lib/routing/worker";
+import { adoptContactLeads } from "@/lib/routing/worker";
 
 interface Call {
   tabela: string;
@@ -45,7 +45,7 @@ const ATTENDANT = "33333333-3333-4333-8333-333333333333";
 describe("rotation adopts the contact's lead", () => {
   it("only touches an open lead, from the contact, and without any type of owner", async () => {
     const { client, chamadas: calls } = clientDouble([{ id: "lead-1" }]);
-    const n = await adotarLeadsDoContato(client as never, ORG, CONTACT, ATTENDANT);
+    const n = await adoptContactLeads(client as never, ORG, CONTACT, ATTENDANT);
 
     expect(n).toBe(1);
     const c = calls[0]!;
@@ -71,19 +71,19 @@ describe("rotation adopts the contact's lead", () => {
 
 
     const { client, chamadas: calls } = clientDouble([{ id: "lead-1" }]);
-    await adotarLeadsDoContato(client as never, ORG, CONTACT, ATTENDANT);
+    await adoptContactLeads(client as never, ORG, CONTACT, ATTENDANT);
     expect(calls[0]!.valores?.owner_user_id).toBe(ATTENDANT);
     expect(calls[0]!.valores?.owner_kind).toBe("user");
   });
 
   it("conversation without contact does not become a query", async () => {
     const { client, chamadas: calls } = clientDouble([]);
-    expect(await adotarLeadsDoContato(client as never, ORG, null, ATTENDANT)).toBe(0);
+    expect(await adoptContactLeads(client as never, ORG, null, ATTENDANT)).toBe(0);
     expect(calls).toEqual([]);
   });
 
   it("bank failure does not overturn the attribution, which has already happened", async () => {
     const { client } = clientDouble([], { message: "boom" });
-    await expect(adotarLeadsDoContato(client as never, ORG, CONTACT, ATTENDANT)).resolves.toBe(0);
+    await expect(adoptContactLeads(client as never, ORG, CONTACT, ATTENDANT)).resolves.toBe(0);
   });
 });

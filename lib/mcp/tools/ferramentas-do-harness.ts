@@ -1,13 +1,13 @@
 /** As capacidades do catálogo que o MOTOR do agente nunca monta num turno. */
 
-export interface FerramentaDoHarness {
+export interface HarnessTool {
 
   id: string;
 
   motivo: string;
 }
 
-export const FERRAMENTAS_DO_HARNESS: ReadonlyArray<FerramentaDoHarness> = [
+export const HARNESS_TOOLS: ReadonlyArray<HarnessTool> = [
   {
     id: 'crm_send_whatsapp_message',
     motivo:
@@ -26,17 +26,17 @@ export const FERRAMENTAS_DO_HARNESS: ReadonlyArray<FerramentaDoHarness> = [
 ];
 
 
-export const IDS_DO_HARNESS: ReadonlySet<string> = new Set(
-  FERRAMENTAS_DO_HARNESS.map((f) => f.id),
+export const HARNESS_IDS: ReadonlySet<string> = new Set(
+  HARNESS_TOOLS.map((f) => f.id),
 );
 
 
-export function motivoDoHarness(id: string): string | null {
-  return FERRAMENTAS_DO_HARNESS.find((f) => f.id === id)?.motivo ?? null;
+export function harnessReason(id: string): string | null {
+  return HARNESS_TOOLS.find((f) => f.id === id)?.motivo ?? null;
 }
 
 
-export const COBERTA_PELA_NATIVA: Readonly<Record<string, { nativa: string; nota: string }>> = {
+export const COVERED_BY_NATIVE_TOOL: Readonly<Record<string, { nativa: string; nota: string }>> = {
   crm_search_knowledge: {
     nativa: 'search_knowledge',
     nota:

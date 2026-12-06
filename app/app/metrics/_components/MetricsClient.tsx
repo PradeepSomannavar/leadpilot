@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAttendantMetrics, type AttendantMetric } from "@/hooks/metrics/useAttendantMetrics";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatarDuracao } from "@/lib/metrics/canais";
+import { formatDuration } from "@/lib/metrics/canais";
 import { WarningOctagon } from "@/lib/ui/icons";
 import { AtritoPanel } from "./AtritoPanel";
 import { CanaisPanel } from "./CanaisPanel";
@@ -15,7 +15,7 @@ import { PerdasPanel } from "./PerdasPanel";
 import { PrevisaoPanel } from "./PrevisaoPanel";
 import { SeriePanel } from "./SeriePanel";
 import { useMetasDoMes } from "@/hooks/metrics/useMetasDoMes";
-import { janelaDoMes, mesLocal } from "@/lib/metas/periodo";
+import { monthWindow, localMonth } from "@/lib/metas/periodo";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -59,7 +59,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
   // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`).
-  const [janelaDaMeta] = useState(() => janelaDoMes(mesLocal()));
+  const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
   const metasDoMes = useMetasDoMes(janelaDaMeta);
   const estadoDaMeta: EstadoDaMeta = metasDoMes.isLoading
     ? "carregando"
@@ -236,8 +236,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
                       data-rotulo={t("1st reply (average / median)")}
                       className={`${CELULA_DE_NUMERO} max-md:col-span-2`}
                     >
-                      {formatarDuracao(a.avg_first_response_seconds)} ·{" "}
-                      {formatarDuracao(a.median_first_response_seconds)}
+                      {formatDuration(a.avg_first_response_seconds)} ·{" "}
+                      {formatDuration(a.median_first_response_seconds)}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -15,7 +15,7 @@ export interface TranscriptionProvider {
 }
 
 /** Os degraus da escada que chamam `/v1/audio/transcriptions` (abaixo). */
-export const ORIGENS_DA_TRANSCRICAO_POR_SERVICO = [
+export const TRANSCRIPTION_ORIGINS_BY_SERVICE = [
   "servico_da_instalacao",
   "padrao_openai_compativel",
   "padrao_openrouter",
@@ -53,7 +53,7 @@ const DEFAULT_MODEL = "whisper-1";
  * O modelo que transcreve de verdade: o de `TRANSCRIPTION_MODEL` quando a
  * instalação o define, senão `whisper-1`.
  */
-export function modeloDeTranscricaoEmVigor(ofEnvironment: {
+export function activeTranscriptionModel(ofEnvironment: {
   model: string | undefined;
   apiKey: string | undefined;
   baseUrl: string | undefined;
@@ -67,7 +67,7 @@ export function modeloDeTranscricaoEmVigor(ofEnvironment: {
  * `TRANSCRIPTION_LANGUAGES` ("es" ou "pt,es") → lista de códigos. Tolerante de
  * propósito:
  */
-export function idiomasDaTranscricao(raw: string | undefined): string[] {
+export function transcriptionLanguages(raw: string | undefined): string[] {
   return (raw ?? "")
     .split(",")
     .map((x) => x.trim().toLowerCase())
@@ -78,7 +78,7 @@ export function idiomasDaTranscricao(raw: string | undefined): string[] {
  * Como o idioma vai no corpo, conforme o modelo. Os modelos novos da OpenAI
  * (`gpt-transcribe`, `gpt-live-transcribe`) recebem a LISTA `languages[]`;
  */
-export function camposDeIdioma(model: string, languages: readonly string[]): [string, string][] {
+export function languageFields(model: string, languages: readonly string[]): [string, string][] {
   if (languages.length === 0) return [];
   return /^gpt-(live-)?transcribe\b/.test(model)
     ? languages.map((l): [string, string] => ["languages[]", l])
@@ -114,7 +114,7 @@ export function apiTranscriptionProvider(
       new Blob([new Uint8Array(audio)], { type: mime.split(";")[0]!.trim() }),
       `audio.${extFor(mime)}`,
     );
-    for (const [field, value] of camposDeIdioma(model, creds.languages ?? [])) form.append(field, value);
+    for (const [field, value] of languageFields(model, creds.languages ?? [])) form.append(field, value);
     const res = await fetchImpl(`${base}/v1/audio/transcriptions`, {
       method: "POST",
       headers: { ...creds.headers, Authorization: `Bearer ${creds.apiKey}` },

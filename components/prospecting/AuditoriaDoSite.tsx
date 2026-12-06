@@ -5,20 +5,20 @@ import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import {
-  descreverProblema,
-  type ClasseDeSite,
-  type ItemDoRaioX,
+  describeProblem,
+  type SiteClass,
+  type AuditItem,
 } from "@/lib/prospecting/site-classify";
 import {
-  montarEstrategia,
-  rotuloDaClasse,
-  rotuloDoItem,
-  ROTULOS_DO_CHECKLIST,
-  type OfertaDaCampanha,
+  buildStrategy,
+  classLabel,
+  itemLabel,
+  CHECKLIST_LABELS,
+  type CampaignOffer,
 } from "@/lib/prospecting/estrategia-site";
 
 export interface AuditoriaDoSiteDados {
-  classe: ClasseDeSite;
+  classe: SiteClass;
   problemas: string[];
   checklist: { tem: string[]; falta: string[]; inconclusivo?: boolean };
   provisorio?: boolean;
@@ -38,7 +38,7 @@ export function AuditoriaDoSite({
   nota: number | null;
   numAvaliacoes: number | null;
   temInstagram: boolean;
-  ofertas: OfertaDaCampanha[];
+  ofertas: CampaignOffer[];
   nicho: string;
   status: string;
   sobrescritaVocabulario?: Record<string, string> | null;
@@ -46,9 +46,9 @@ export function AuditoriaDoSite({
   const t = useT();
   const locale = useLocaleDeData();
   const verifiedIn = site.verificado_em ? new Date(site.verificado_em) : null;
-  const has: ItemDoRaioX[] = (site.checklist?.tem ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
-  const missing: ItemDoRaioX[] = (site.checklist?.falta ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
-  const strategy = montarEstrategia(
+  const has: AuditItem[] = (site.checklist?.tem ?? []).filter((i): i is AuditItem => i in CHECKLIST_LABELS);
+  const missing: AuditItem[] = (site.checklist?.falta ?? []).filter((i): i is AuditItem => i in CHECKLIST_LABELS);
+  const strategy = buildStrategy(
     {
       classe: site.classe,
       problemas: site.problemas,
@@ -70,7 +70,7 @@ export function AuditoriaDoSite({
       <div>
         <h4 className="font-medium">{t("Website audit")}</h4>
         <p className="mt-1 text-xs text-muted-foreground">
-          {rotuloDaClasse(site.classe, t)}
+          {classLabel(site.classe, t)}
           {site.provisorio === true
             ? ` — ${t("verification pending, don't mention in outreach")}`
             : site.classe === "nao-medido"
@@ -86,7 +86,7 @@ export function AuditoriaDoSite({
       {site.problemas.length > 0 && (
         <ul className="list-disc space-y-1 pl-4 text-xs">
           {site.problemas.map((problem) => (
-            <li key={problem}>{descreverProblema(problem, t)}</li>
+            <li key={problem}>{describeProblem(problem, t)}</li>
           ))}
         </ul>
       )}
@@ -103,7 +103,7 @@ export function AuditoriaDoSite({
             <h5 className="text-muted-foreground">{t("What the website already has")}</h5>
             <ul className="mt-1 space-y-0.5">
               {has.map((item) => (
-                <li key={item}>+ {rotuloDoItem(item, t)}</li>
+                <li key={item}>+ {itemLabel(item, t)}</li>
               ))}
             </ul>
           </div>
@@ -111,7 +111,7 @@ export function AuditoriaDoSite({
             <h5 className="text-muted-foreground">{t("What the website is missing")}</h5>
             <ul className="mt-1 space-y-0.5">
               {missing.map((item) => (
-                <li key={item}>− {rotuloDoItem(item, t)}</li>
+                <li key={item}>− {itemLabel(item, t)}</li>
               ))}
             </ul>
           </div>

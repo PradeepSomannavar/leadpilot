@@ -10,12 +10,12 @@ import { buildModel, platformKey } from "@/lib/ai/runtime/agent";
 import { loadCredential } from "@/lib/ai/credentials";
 import { slugFromName } from "@/lib/leads/stage-editing";
 import {
-  etapasParaGravar,
-  normalizarProposta,
-  validarProposta,
-  type PropostaDeFunil,
+  stagesToSave,
+  normalizeProposal,
+  validateProposal,
+  type PipelineProposal,
 } from "@/lib/onboarding/proposta-de-funil";
-import { escolherPacotePorTexto, sugerirFunil, type Sugestao } from "@/lib/onboarding/sugerir-funil";
+import { choosePackageFromText, suggestPipeline, type Suggestion } from "@/lib/onboarding/sugerir-funil";
 import { requireOnboardingCtx, patchOnboardingState, loadOnboardingState, OnboardingError } from "./_shared";
 
 /** The pipeline the trigger seeded — what the person has before this step. */
@@ -103,7 +103,7 @@ async function loadCurrentBoard(
 
 export interface DadosDoPasso {
   atual: QuadroAtual | null;
-  sugestao: Sugestao;
+  sugestao: Suggestion;
 }
 
 /** What the screen needs to render: the current board and the proposal. */
@@ -127,13 +127,13 @@ export async function dadosDoPasso(orgId: string, business: string): Promise<Dad
       atual: current,
       sugestao: {
         origem: "pacote",
-        pacote: escolherPacotePorTexto(`${business} ${businessActivity}`),
+        pacote: choosePackageFromText(`${business} ${businessActivity}`),
         porque: agentModel.erro,
       },
     };
   }
 
-  const suggestion = await sugerirFunil(ctx, async ({ system, prompt }) => {
+  const suggestion = await suggestPipeline(ctx, async ({ system, prompt }) => {
     const r = await generateText({
       model: buildModel(agentModel.provider, agentModel.apiKey, agentModel.model),
       system,
@@ -178,10 +178,10 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
 
   // Validate again here: anything submitted by a form is external input,
   // even if it came from here two minutes ago.
-  const proposal: PropostaDeFunil = normalizarProposta(
+  const proposal: PipelineProposal = normalizeProposal(
     (rawProposal ?? {}) as { nome?: unknown; etapas?: unknown },
   );
-  const verdict = validarProposta(proposal);
+  const verdict = validateProposal(proposal);
   if (!verdict.ok) return { ok: false, erro: verdict.erros.join(" ") };
 
   const admin = createAdminClient();
@@ -206,7 +206,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     p_pipeline_id: current.pipelineId,
     p_nome: proposal.nome,
     p_slug: slug,
-    p_etapas: etapasParaGravar(proposal, slugFromName).map((e) => ({
+    p_etapas: stagesToSave(proposal, slugFromName).map((e) => ({
       nome: e.nome,
       slug: e.slug,
       position: e.position,

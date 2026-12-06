@@ -6,7 +6,7 @@ import {
 } from "./pre-go-live";
 import { isInternalContact } from "@/lib/contacts/tags-internas";
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 
 import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "./ia-com-dono";
@@ -95,7 +95,7 @@ function silencedNow(until: Date | number | null, now: Date): boolean {
 
 
 export function decideEligibility(e: EligibilityState): EligibilityDecision {
-  if (!ehOperante(e.orgStatus)) {
+  if (!isOperating(e.orgStatus)) {
     return { permite: false, motivo: "org_nao_operante", bloqueioPorAllowlist: false };
   }
   if (e.canalDesativado) {

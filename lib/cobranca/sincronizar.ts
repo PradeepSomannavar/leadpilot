@@ -21,7 +21,7 @@ import { decideDunning, type DunningAction } from "@/lib/cobranca/regua";
 import type { DunningNotice, ReadError, SubscriptionState, Currency } from "@/lib/cobranca/vocabulario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 
 export interface BillingDependencies {
   adaptador?: (id: BillingProvider) => BillingAdapter;
@@ -74,7 +74,7 @@ interface Row {
   updated_at: string;
 }
 
-const SUSPENSION_OF_BILLING: TipoDeSuspensao = "cobranca";
+const SUSPENSION_OF_BILLING: SuspensionType = "cobranca";
 const REASON_OF_SUSPENSION = "Non-payment";
 const inData = (v: string | null) => (v === null ? null : new Date(v));
 const inText = (d: Date | null) => (d === null ? null : d.toISOString());

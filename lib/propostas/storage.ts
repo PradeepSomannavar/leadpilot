@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const BUCKET = "propostas";
 
 /** Upload + signed URL — mesmo padrão de `workers/lgpd-export-worker.ts` (bucket lgpd-exports). */
-export async function salvarPdfDaProposta(
+export async function saveProposalPdf(
   admin: SupabaseClient,
   input: { orgId: string; propostaId: string; buffer: Buffer },
 ): Promise<{ path: string; signedUrl: string }> {

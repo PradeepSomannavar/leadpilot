@@ -1,16 +1,16 @@
 /** Captures the Google identifier passed by the landing page button. */
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { lerIdentificadoresGoogle } from "@/lib/plataformas-de-anuncio/google/identificadores";
-import { normalizarMetadadosGoogle } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
+import { readGoogleIdentifiers } from "@/lib/plataformas-de-anuncio/google/identificadores";
+import { normalizeGoogleMetadata } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { criarClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
-import { lerConfigDaLanding } from "@/lib/plataformas-de-anuncio/landing-config";
+import { createClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
+import { readLandingConfig } from "@/lib/plataformas-de-anuncio/landing-config";
 import {
   clientIp,
-  paginaDeSaida,
-  textoSemRef,
+  exitPage,
+  textWithoutRef,
   whatsAppUrl,
 } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
 import { logger } from "@/lib/logger";
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
         .regex(/^[a-zA-Z0-9_-]+$/),
     })
     .safeParse(await ctx.params);
-  if (!params.success) return paginaDeSaida(null);
+  if (!params.success) return exitPage(null);
   const { org } = params.data;
 
   const ip = clientIp(req);
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   }
 
   const search = new URL(req.url).searchParams;
-  const ids = lerIdentificadoresGoogle(
+  const ids = readGoogleIdentifiers(
     Object.fromEntries(
       ["gclid", "gbraid", "wbraid"].flatMap((key) =>
         search.get(key) ? [[key, search.get(key)!]] : [],
@@ -76,25 +76,25 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     });
   }
   const organizationId = (organization as { id: string } | null)?.id ?? null;
-  if (!organizationId) return paginaDeSaida(null);
+  if (!organizationId) return exitPage(null);
 
-  const config = await lerConfigDaLanding(admin, "google_ads_landing_pages", organizationId);
-  if (!config) return paginaDeSaida(null);
+  const config = await readLandingConfig(admin, "google_ads_landing_pages", organizationId);
+  if (!config) return exitPage(null);
 
   // Without a valid identifier, preserve WhatsApp access without attribution.
   if (!ids) {
     logger.warn("[anuncios.google.landing] hit sem identificador Google válido", { org });
-    return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
   }
 
-  const queryRaw = normalizarMetadadosGoogle(Object.fromEntries(search.entries()));
-  const created = await criarClickRef(admin, organizationId, ids, queryRaw);
+  const queryRaw = normalizeGoogleMetadata(Object.fromEntries(search.entries()));
+  const created = await createClickRef(admin, organizationId, ids, queryRaw);
   if (!created) {
     // A click write failure uses the same rule: the person does not pay for
     // our error; only attribution is lost.
-    return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
   }
 
   const message = config.messageTemplate.replaceAll("{token}", created.token);
-  return paginaDeSaida(whatsAppUrl(config.whatsappE164, message));
+  return exitPage(whatsAppUrl(config.whatsappE164, message));
 }

@@ -4,10 +4,10 @@
  */
 import { z } from "zod";
 import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
-import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import { isRemoteToolId } from "@/lib/mcp/servidor-externo/ids";
 import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
 import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 
@@ -128,7 +128,7 @@ const versionShapeSchema = z
       .array(z.string().min(1).max(120))
       // O mesmo teto que a tela mostra ("13 de 20") é o que o servidor recusa —
       // ver `lib/mcp/tools/selecao-por-pacote.ts` para o porquê do número.
-      .max(TETO_TOOLS_POR_AGENTE)
+      .max(TOOLS_PER_AGENT_CAP)
       .default([])
       // Catálogo compilado OU ferramenta remota escolhida pelo agente (item 6,
       // `mcp_externo:<leitura|escrita>:<nome>`): recusar a remota aqui faria a
@@ -136,7 +136,7 @@ const versionShapeSchema = z
       .refine(
         (ids) =>
           ids.every((id) =>
-            ehToolIdRemoto(id) || (VALID_TOOL_IDS as readonly string[]).includes(id),
+            isRemoteToolId(id) || (VALID_TOOL_IDS as readonly string[]).includes(id),
           ),
         { message: "tool_id_invalid" },
       ),
@@ -183,7 +183,7 @@ const versionShapeSchema = z
 
     operator_tool_ids: z
       .array(z.string().min(1).max(120))
-      .max(TETO_TOOLS_POR_AGENTE)
+      .max(TOOLS_PER_AGENT_CAP)
       .default([])
       // Catálogo compilado OU ferramenta remota escolhida pelo agente (item 6,
       // `mcp_externo:<leitura|escrita>:<nome>`): recusar a remota aqui faria a
@@ -191,7 +191,7 @@ const versionShapeSchema = z
       .refine(
         (ids) =>
           ids.every((id) =>
-            ehToolIdRemoto(id) || (VALID_TOOL_IDS as readonly string[]).includes(id),
+            isRemoteToolId(id) || (VALID_TOOL_IDS as readonly string[]).includes(id),
           ),
         { message: "tool_id_invalid" },
       ),

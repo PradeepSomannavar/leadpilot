@@ -1,8 +1,8 @@
 
 
 import { queueControls, conversationWait, currentSilence, CLOSED_STATUSES } from "@/lib/inbox/comando-da-conversa";
-import { inicioDoDia } from "@/lib/notifications/push-de-venda";
-import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
+import { startOfDay } from "@/lib/notifications/push-de-venda";
+import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
 
 export interface DashboardConversation {
   id: string;
@@ -41,7 +41,7 @@ export function dashboardQueries({
   agora?: Date;
 }) {
   const filterNumber = number ? `&channel_session_id=${number}` : "";
-  const since = encodeURIComponent(inicioDoDia(now, timezone).toISOString());
+  const since = encodeURIComponent(startOfDay(now, timezone).toISOString());
   return {
     abertas: `/api/v1/conversations?exclude_finished=true&limit=100${filterNumber}`,
     fila: `/api/v1/conversations?comando=${queueControls(automaticOfOrg).join(",")}&limit=100${filterNumber}`,
@@ -84,12 +84,12 @@ export function buildColumns<C extends DashboardConversation>(
   const waiting: Array<C & { esperandoDesde: string }> = [];
   const inService: C[] = [];
   const servedToday: C[] = [];
-  const today = dataIsoNoFuso(now, timezone ?? "");
+  const today = isoDateInTimeZone(now, timezone ?? "");
 
   for (const c of new Map(conversations.map((conversation) => [conversation.id, conversation])).values()) {
     if (CLOSED_STATUSES.has(c.status)) {
       const closed = c.service_closed_at ?? c.status_changed_at;
-      if (c.status === "closed" && closed && dataIsoNoFuso(new Date(closed), timezone ?? "") === today) {
+      if (c.status === "closed" && closed && isoDateInTimeZone(new Date(closed), timezone ?? "") === today) {
         servedToday.push(c);
       }
     } else if (waitOnePerson(c, now)) {

@@ -9,9 +9,9 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { NOME_DO_VINCULO, isBindingValid } from "@/lib/agenda/google/vinculo";
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
-import { CAMINHO_DO_CALLBACK, configuracaoDoGoogleAds } from "@/lib/plataformas-de-anuncio/google/config";
-import { verificarEstado } from "@/lib/plataformas-de-anuncio/google/estado";
-import { trocarCodigoPorToken } from "@/lib/plataformas-de-anuncio/google/token";
+import { CALLBACK_PATH, googleAdsConfig } from "@/lib/plataformas-de-anuncio/google/config";
+import { verifyState } from "@/lib/plataformas-de-anuncio/google/estado";
+import { exchangeCodeForToken } from "@/lib/plataformas-de-anuncio/google/token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -28,7 +28,7 @@ function goBack(base: string, params: Record<string, string>, req: NextRequest):
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
-    path: CAMINHO_DO_CALLBACK,
+    path: CALLBACK_PATH,
     maxAge: 0,
   });
   return resultResponse;
@@ -45,9 +45,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // 2. `state` before `code`. Inside `try`: the route is public and
   // `verificarEstado` throws when `INTERNAL_SECRET` is too short; without this, 500.
-  let currentState: ReturnType<typeof verificarEstado>;
+  let currentState: ReturnType<typeof verifyState>;
   try {
-    currentState = verificarEstado(url.searchParams.get("state"), {
+    currentState = verifyState(url.searchParams.get("state"), {
       segredo: env.INTERNAL_SECRET,
       agora: new Date(),
     });
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const code = url.searchParams.get("code");
   if (!code) return goBack(base, { erro: "sem_codigo" }, req);
 
-  const app = configuracaoDoGoogleAds(currentState.api);
+  const app = googleAdsConfig(currentState.api);
   if (!app) return goBack(base, { erro: "google_ads_nao_configurado" }, req);
 
   if (!(await supportCallbackWriteAllowed(currentState.organizationId, currentState.userId, currentState.authSessionId))) {
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (nonceError) return goBack(base, { erro: "estado_invalido" }, req);
 
   // 3. Exchange only after state has been verified and consumed.
-  const readResult = await trocarCodigoPorToken(app, code, { agora: new Date() });
+  const readResult = await exchangeCodeForToken(app, code, { agora: new Date() });
   if (!readResult.ok) {
     logger.error("[plataformas-de-anuncio.google.callback] troca de código falhou", {
       organizationId: currentState.organizationId,

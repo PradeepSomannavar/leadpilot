@@ -11,7 +11,7 @@ import { cancelCallbackInCrm } from "@/lib/followup/retorno-crm";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
   const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;

@@ -1,5 +1,5 @@
 import { extFromMime } from "@/lib/messaging/media/types";
-import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
+import { originalMessageFilename } from "@/lib/messaging/media/nome-de-arquivo";
 
 export function mediaSrc(messageId: string): string {
   return `/api/v1/messages/${messageId}/media`;
@@ -10,7 +10,7 @@ export function mediaDownloadSrc(messageId: string): string {
 }
 
 export function nomeOriginalDoDocumento(metadata: unknown): string | null {
-  return nomeOriginalDaMensagem(metadata);
+  return originalMessageFilename(metadata);
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

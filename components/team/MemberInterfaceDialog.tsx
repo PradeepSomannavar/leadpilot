@@ -17,8 +17,8 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
   interfaceSettingsSchema,
-  interfaceTemDestino,
-  lerInterface,
+  interfaceHasDestination,
+  readInterface,
 } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/auth/types";
 import type { TeamMember } from "@/hooks/team/useTeamMembers";
@@ -31,7 +31,7 @@ export function MemberInterfaceDialog({
   onClose: () => void;
 }) {
   const t = useT();
-  const [settings, setSettings] = useState(lerInterface(member.interface_settings).settings);
+  const [settings, setSettings] = useState(readInterface(member.interface_settings).settings);
   const qc = useQueryClient();
   const router = useRouter();
   const save = useMutation({
@@ -52,7 +52,7 @@ export function MemberInterfaceDialog({
           <DialogTitle>{t("Interface for")} {rotuloDoMembro(member, t)}</DialogTitle>
           <DialogDescription>{t("The change applies only to this organization and appears for the member without signing out.")}</DialogDescription>
         </DialogHeader>
-        {lerInterface(member.interface_settings).needsAdjustment && (
+        {readInterface(member.interface_settings).needsAdjustment && (
           <p role="status">{t("The previous selection contains areas that no longer exist. Check it and save again.")}</p>
         )}
         <InterfaceEditor
@@ -65,7 +65,7 @@ export function MemberInterfaceDialog({
           disabled={
             save.isPending ||
             !interfaceSettingsSchema.safeParse(settings).success ||
-            !interfaceTemDestino(settings, member.role as Role)
+            !interfaceHasDestination(settings, member.role as Role)
           }
           onClick={() => save.mutate()}
         >

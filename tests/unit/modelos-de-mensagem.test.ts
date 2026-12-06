@@ -7,13 +7,13 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
-import { preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
+import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const TOKEN: Actor = { type: "api_token", id: "tok-1" };
 
-function deps(db: ReturnType<typeof makeDb>): DepsDaOperacao {
+function deps(db: ReturnType<typeof makeDb>): OperationsDeps {
   return {
     supabase: db.client as unknown as SupabaseClient,
     organizationId: ORG_ID,
@@ -53,7 +53,7 @@ describe("fill in template — {{name}} using the contactName ruler", () => {
     };
     const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t-boasvindas",
       contactId: "c-wpp",
     });
@@ -73,7 +73,7 @@ describe("fill in template — {{name}} using the contactName ruler", () => {
     };
     const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t-boasvindas",
       contactId: "c-misto",
     });
@@ -95,7 +95,7 @@ describe("fill in template — {{name}} using the contactName ruler", () => {
     };
     const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t-boasvindas",
       contactId: "c-sem-nome",
     });
@@ -115,7 +115,7 @@ describe("fill in template — {{name}} using the contactName ruler", () => {
     };
     const db = withTemplate('Olá {{nome|"aluno"}}, tudo bem?', contact);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t-boasvindas",
       contactId: "c-sem-nome",
     });
@@ -135,7 +135,7 @@ describe("fill in template — {{name}} using the contactName ruler", () => {
     };
     const db = withTemplate("{{saudacao}}, {{nome}}!", contact);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t-boasvindas",
       contactId: "c-misto",
     });

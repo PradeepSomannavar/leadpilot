@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { visibleBlocks } from "@/lib/ajuda/hub";
 import type { Role } from "@/lib/auth/types";
-import { combinarInterfaces, destinosDaInterface } from "@/lib/navigation/interface";
+import { combineInterfaces, interfaceDestinations } from "@/lib/navigation/interface";
 
 const basicos = ["/app/inbox", "/app/kanban", "/app/contacts"];
 const team = "/app/team";
@@ -15,7 +15,7 @@ const installation = "/app/settings/atualizacao";
 function blocks(role: Role, settings?: unknown, platform = false, support = false) {
   return visibleBlocks(
     platform,
-    destinosDaInterface(settings, platform && !support, role, [], []),
+    interfaceDestinations(settings, platform && !support, role, [], []),
   );
 }
 function hrefs(value: ReturnType<typeof visibleBlocks>) {
@@ -33,7 +33,7 @@ describe("Help respects the same interface as the menu", () => {
   });
 
   it("the choice of company and relationship continues to be an intersection", () => {
-    const settings = combinarInterfaces(
+    const settings = combineInterfaces(
       { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/contacts"] },
       { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/kanban"] },
     );

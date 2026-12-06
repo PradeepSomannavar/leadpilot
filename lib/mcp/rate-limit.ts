@@ -6,16 +6,16 @@ import type { McpAuthResult } from "./auth";
 import type { McpToolCategory } from "./types";
 
 
-export const TETO_POR_TOKEN = 60;
-export const TETO_POR_ORGANIZACAO = 600;
-export const TETO_DE_ESCRITA = 30;
-export const JANELA_SEGUNDOS = 60;
+export const CAP_PER_TOKEN = 60;
+export const MAX_PER_ORGANIZATION = 600;
+export const WRITE_CAP = 30;
+export const WINDOW_SECONDS = 60;
 
 
 const MCP_RATE_LIMITED = -32004;
 
 /** Cobra os tetos ANTES de a tool rodar. Estoura `McpAuthError(-32004)`. */
-export async function verificarTetoMcp(
+export async function checkMcpCap(
   auth: McpAuthResult,
   category: McpToolCategory,
 ): Promise<void> {
@@ -25,15 +25,15 @@ export async function verificarTetoMcp(
 
   const byToken = await checkRateLimit(
     `mcp:tok:${auth.apiTokenId}`,
-    TETO_POR_TOKEN,
-    JANELA_SEGUNDOS,
+    CAP_PER_TOKEN,
+    WINDOW_SECONDS,
   );
   if (!byToken.allowed) throw refusal("token");
 
   const byOrganization = await checkRateLimit(
     `mcp:org:${auth.organizationId}`,
-    TETO_POR_ORGANIZACAO,
-    JANELA_SEGUNDOS,
+    MAX_PER_ORGANIZATION,
+    WINDOW_SECONDS,
   );
   if (!byOrganization.allowed) throw refusal("organização");
 
@@ -41,8 +41,8 @@ export async function verificarTetoMcp(
 
   const byWrite = await checkRateLimit(
     `mcp:w:${auth.apiTokenId}`,
-    TETO_DE_ESCRITA,
-    JANELA_SEGUNDOS,
+    WRITE_CAP,
+    WINDOW_SECONDS,
   );
   if (!byWrite.allowed) throw refusal("escrita");
 }
@@ -52,6 +52,6 @@ function refusal(which: string): McpAuthError {
   return new McpAuthError(
     MCP_RATE_LIMITED,
     429,
-    `MCP call cap exceeded (${which}). Try again in ${JANELA_SEGUNDOS}s.`,
+    `MCP call cap exceeded (${which}). Try again in ${WINDOW_SECONDS}s.`,
   );
 }

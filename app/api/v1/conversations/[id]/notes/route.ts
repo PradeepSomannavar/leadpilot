@@ -10,10 +10,10 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  idsDeMencaoEstrutural,
-  mencaoAtingeUsuario,
-  textoLegivelDeMencao,
-  tokensDeMencao,
+  structuredMentionIds,
+  mentionTargetsUser,
+  readableMentionText,
+  mentionTokens,
 } from "@/lib/notifications/mentions";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { createNoteSchema } from "@/lib/schemas/notes";
@@ -141,8 +141,8 @@ async function emitNoteMentions(input: {
 }): Promise<void> {
   // TWO paths, and their order matters: STRUCTURAL mentions (saved by the
   // #2372 autocomplete) carry the ID in the body, so they do not depend on …
-  const structuralMentions = new Set(idsDeMencaoEstrutural(input.body));
-  const textMentions = tokensDeMencao(input.body);
+  const structuralMentions = new Set(structuredMentionIds(input.body));
+  const textMentions = mentionTokens(input.body);
   if (structuralMentions.size === 0 && textMentions.length === 0) return;
   const admin = createAdminClient();
   const { data: members } = await admin
@@ -153,7 +153,7 @@ async function emitNoteMentions(input: {
   const memberIds = ((members ?? []) as Array<{ user_id: string }>).map((member) => member.user_id).filter((memberId) => memberId !== input.fromUserId);
   // Make it readable BEFORE truncating: cutting the raw body could leave half
   // a token (`…(mencao:2f9c`) and the UI would show the debris.
-  const preview = textoLegivelDeMencao(input.body.trim()).slice(0, 140);
+  const preview = readableMentionText(input.body.trim()).slice(0, 140);
 
   const emit = (userId: string) =>
     admin.rpc("emit_event", {
@@ -187,7 +187,7 @@ async function emitNoteMentions(input: {
           ? mentionedUser.user_metadata.full_name
           : null) ?? null;
       if (
-        !mencaoAtingeUsuario(input.body, {
+        !mentionTargetsUser(input.body, {
           id: userId,
           email: mentionedUser.email,
           full_name: fullName,

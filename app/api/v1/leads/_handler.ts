@@ -2,7 +2,7 @@ import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-
 import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
+import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
 import { logger } from "@/lib/logger";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 /**
@@ -1184,7 +1184,7 @@ export async function updateLeadHandler(
           editSettings !== null && typeof editSettings === "object" && !Array.isArray(editSettings)
             ? (editSettings as Record<string, unknown>)
             : null;
-        const armacao = await armarProximaRevisaoNoCard({
+        const armacao = await scheduleNextReviewOnCard({
           settings: storeSettings,
           camposAnteriores:
             existing.custom_fields &&

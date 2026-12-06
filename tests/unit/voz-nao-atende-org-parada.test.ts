@@ -14,13 +14,13 @@ function bodyOf(name: string): string {
 
 describe("voice × stopped organization", () => {
   it("matter the single ruler", () => {
-    expect(SOURCE).toMatch(/import \{ ehOperante \} from "@\/lib\/organizacao\/operante";/);
+    expect(SOURCE).toMatch(/import \{ isOperating \} from "@\/lib\/organizacao\/operante";/);
   });
 
   it("reads org status and terminates BEFORE mounting voice agent", () => {
     const body = bodyOf("handleAudioSocketConnection");
     expect(body).toMatch(/\.from\("organizations"\)\s*\.select\("status"\)/);
-    const veto = body.indexOf("ehOperante(");
+    const veto = body.indexOf("isOperating(");
     const agent = body.indexOf("getActiveVoiceAgent(");
     expect(veto).toBeGreaterThan(-1);
     expect(agent).toBeGreaterThan(veto);

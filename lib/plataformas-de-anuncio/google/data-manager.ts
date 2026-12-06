@@ -1,9 +1,9 @@
 
 import { z } from "zod";
-import type { ConversaoOffline, CredencialDeConversao, ResultadoDeEnvio } from "../types";
-import { configuracaoDoGoogleAds } from "./config";
-import { renovarToken } from "./token";
-import { telefoneCriptografado } from "./telefone";
+import type { OfflineConversion, ConversionCredential, SendResult } from "../types";
+import { googleAdsConfig } from "./config";
+import { refreshToken } from "./token";
+import { hashedPhone } from "./telefone";
 
 const BASE = "https://datamanager.googleapis.com/v1";
 const text = z.string().min(1);
@@ -24,13 +24,13 @@ const diagnostic = z.object({
   ),
 });
 
-export function montarEvento(credential: CredencialDeConversao, conversion: ConversaoOffline) {
+export function buildEvent(credential: ConversionCredential, conversion: OfflineConversion) {
   const google = credential.google!;
   const account = (id: string) => ({ accountType: "GOOGLE_ADS", accountId: id.replace(/\D/g, "") });
   const click =
     conversion.identificadoresGoogle ??
     (conversion.cliqueDeOrigem ? { gclid: conversion.cliqueDeOrigem } : null);
-  const phone = google.enviarTelefone ? telefoneCriptografado(conversion.telefone) : null;
+  const phone = google.enviarTelefone ? hashedPhone(conversion.telefone) : null;
   return {
     destinations: [
       {
@@ -60,7 +60,7 @@ export function montarEvento(credential: CredencialDeConversao, conversion: Conv
   };
 }
 
-function errorHttp(status: number): ResultadoDeEnvio {
+function errorHttp(status: number): SendResult {
   if (status === 429 || status >= 500)
     return {
       tipo: "transitorio",
@@ -73,11 +73,11 @@ function errorHttp(status: number): ResultadoDeEnvio {
 }
 
 async function call(
-  credential: CredencialDeConversao,
+  credential: ConversionCredential,
   path: string,
   body?: unknown,
-): Promise<{ ok: true; corpo: unknown } | { ok: false; resultado: ResultadoDeEnvio }> {
-  const app = configuracaoDoGoogleAds("data_manager");
+): Promise<{ ok: true; corpo: unknown } | { ok: false; resultado: SendResult }> {
+  const app = googleAdsConfig("data_manager");
   if (!app || !credential.google)
     return {
       ok: false,
@@ -86,7 +86,7 @@ async function call(
         detalhe: "Set up Google's OAuth app on this installation.",
       },
     };
-  const token = await renovarToken(app, credential.google.refreshToken, { agora: new Date() });
+  const token = await refreshToken(app, credential.google.refreshToken, { agora: new Date() });
   if (!token.ok)
     return {
       ok: false,
@@ -121,11 +121,11 @@ async function call(
   }
 }
 
-export async function enviarDataManager(
-  credential: CredencialDeConversao,
-  conversion: ConversaoOffline,
-): Promise<ResultadoDeEnvio> {
-  const response = await call(credential, "events:ingest", montarEvento(credential, conversion));
+export async function sendToDataManager(
+  credential: ConversionCredential,
+  conversion: OfflineConversion,
+): Promise<SendResult> {
+  const response = await call(credential, "events:ingest", buildEvent(credential, conversion));
   if (!response.ok) return response.resultado;
   const read = receipt.safeParse(response.corpo);
   if (!read.success)
@@ -140,10 +140,10 @@ export async function enviarDataManager(
   };
 }
 
-export async function consultarDataManager(
-  credential: CredencialDeConversao,
+export async function queryDataManager(
+  credential: ConversionCredential,
   protocol: string,
-): Promise<ResultadoDeEnvio> {
+): Promise<SendResult> {
   const response = await call(
     credential,
     `requestStatus:retrieve?${new URLSearchParams({ requestId: protocol })}`,

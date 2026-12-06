@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { lerHierarquiaDoAnuncio } from "@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio";
+import { readAdHierarchy } from "@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio";
 
 function answerOf(status: number, body: unknown): Response {
   return {
@@ -35,7 +35,7 @@ describe("reading the hierarchy", () => {
       }),
     );
 
-    const r = await lerHierarquiaDoAnuncio("tok", "120210000000000");
+    const r = await readAdHierarchy("tok", "120210000000000");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(r).toEqual({
@@ -55,7 +55,7 @@ describe("reading the hierarchy", () => {
 
 
     const fetchMock = mockFetch(answerOf(200, { name: "X" }));
-    await lerHierarquiaDoAnuncio("segredo-do-token", "120210000000000");
+    await readAdHierarchy("segredo-do-token", "120210000000000");
 
     const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit];
     expect(url).not.toContain("segredo-do-token");
@@ -68,7 +68,7 @@ describe("reading the hierarchy", () => {
 
 
     const r = await (mockFetch(answerOf(200, { name: "  " })),
-    lerHierarquiaDoAnuncio("tok", "ad-1"));
+    readAdHierarchy("tok", "ad-1"));
     expect(r).toEqual({
       ok: true,
       dados: {
@@ -90,7 +90,7 @@ describe("the flaws, and the difference between them", () => {
         error: { code: 613, message: "Calls to this api have exceeded the rate limit" },
       }),
     );
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r.ok).toBe(false);
     expect(r).toMatchObject({ falha: "limite_de_chamadas" });
   });
@@ -99,31 +99,31 @@ describe("the flaws, and the difference between them", () => {
     mockFetch(
       answerOf(400, { error: { code: 100, message: "is not valid for fields param" } }),
     );
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "campo_invalido" });
   });
 
   it("190 is a token — whoever operates needs to reconnect", async () => {
     mockFetch(answerOf(401, { error: { code: 190, message: "Invalid OAuth token" } }));
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "token_invalido" });
   });
 
   it("5xx is instability on the other side", async () => {
     mockFetch(answerOf(500, "<html>bad gateway</html>"));
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio" });
   });
 
   it("network failure does not launch — becomes result", async () => {
     mockFetch(new Error("ECONNRESET"));
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio", detalhe: "ECONNRESET" });
   });
 
   it("200 with illegible body does not overflow the caller", async () => {
     mockFetch(answerOf(200, "isto não é json"));
-    const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
+    const r = await readAdHierarchy("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio" });
   });
 });

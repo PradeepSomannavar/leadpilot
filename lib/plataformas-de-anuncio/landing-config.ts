@@ -7,19 +7,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export type TabelaDeLanding = "google_ads_landing_pages" | "meta_ads_landing_pages";
+export type LandingTable = "google_ads_landing_pages" | "meta_ads_landing_pages";
 
-export interface ConfigDaLanding {
+export interface LandingConfig {
   whatsappE164: string;
   messageTemplate: string;
 }
 
 /** `null` tanto para "nunca configurou" quanto para "desligou" — a landing page trata os dois igual: não redireciona. */
-export async function lerConfigDaLanding(
+export async function readLandingConfig(
   admin: SupabaseClient,
-  table: TabelaDeLanding,
+  table: LandingTable,
   organizationId: string,
-): Promise<ConfigDaLanding | null> {
+): Promise<LandingConfig | null> {
   const { data, error } = await admin
     .from(table)
     .select("whatsapp_e164, message_template, enabled")
@@ -43,16 +43,16 @@ export async function lerConfigDaLanding(
 }
 
 
-export interface EstadoDaCaptura extends ConfigDaLanding {
+export interface CaptureState extends LandingConfig {
   habilitada: boolean;
 }
 
 
-export async function lerEstadoDaCaptura(
+export async function readCaptureState(
   admin: SupabaseClient,
-  table: TabelaDeLanding,
+  table: LandingTable,
   organizationId: string,
-): Promise<EstadoDaCaptura | null> {
+): Promise<CaptureState | null> {
   const { data, error } = await admin
     .from(table)
     .select("whatsapp_e164, message_template, enabled")

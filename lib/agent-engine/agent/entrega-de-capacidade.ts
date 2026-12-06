@@ -1,6 +1,6 @@
 
 import { catalogEntry } from '@/lib/mcp/tools/catalogo';
-import { PREFIXO_TOOL_ID_MCP_EXTERNO, lerToolIdRemoto } from '@/lib/mcp/servidor-externo/ids';
+import { EXTERNAL_MCP_TOOL_ID_PREFIX, readRemoteToolId } from '@/lib/mcp/servidor-externo/ids';
 
 
 export const OPERATOR_EQUIVALENT: Readonly<Record<string, readonly string[]>> = {
@@ -61,7 +61,7 @@ const RETURN_THAT_SPEAKS_WITH_CUSTOMER: readonly string[] = [
 
 
 export function canSendWithoutApproval(id: string): boolean {
-  if (id.startsWith(PREFIXO_TOOL_ID_MCP_EXTERNO)) return lerToolIdRemoto(id)?.leitura !== true;
+  if (id.startsWith(EXTERNAL_MCP_TOOL_ID_PREFIX)) return readRemoteToolId(id)?.leitura !== true;
   const inputLocal = catalogEntry(id);
   return (
     inputLocal === undefined ||

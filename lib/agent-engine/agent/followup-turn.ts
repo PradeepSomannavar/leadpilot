@@ -2,7 +2,7 @@ import {claimOfJob,type JobClaim} from "../queue/claim";
 import {followUpSendResult} from "../edge/crm/send-ledger";
 import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
  * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)
@@ -44,7 +44,7 @@ import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
 import { windowState } from '@/lib/channels/janela';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
 import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
@@ -85,7 +85,7 @@ import {
   type RawWaitProposal,
 } from './followup-flow-classify';
 import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
-import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
 import { loadDealBlock } from './negocio-do-followup';
@@ -625,7 +625,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
 
 
-        if (err instanceof OrgNaoOperanteError && payload.purpose === 'send_message') {
+        if (err instanceof InactiveOrgError && payload.purpose === 'send_message') {
           await pool.query('select public.fn_followup_turno_descartado($1, $2)', [tenantId, job.id]);
         }
         throw err;
@@ -1076,7 +1076,7 @@ type PassoSemIa =
   | { tipo: 'recusado'; motivo: string };
 
 
-export type CaptionedMedia = { url: string; type: TipoDeMidiaComLegenda; mime: string };
+export type CaptionedMedia = { url: string; type: MediaTypeWithCaption; mime: string };
 
 async function resolveFlowSendBody(
   pool: pg.Pool,
@@ -1118,7 +1118,7 @@ async function resolveFlowSendBody(
     if (input.fixedMediaUrl !== undefined) {
       const url = input.fixedMediaUrl.trim();
       if (url.length === 0) return { tipo: 'texto', body, ...(variations ? { variacoes: variations } : {}) };
-      const classified = classificarMidiaComLegenda(url);
+      const classified = classifyMediaWithCaption(url);
       if (!classified.ok) return { tipo: 'recusado', motivo: classified.motivo };
       return {
         tipo: 'texto',
@@ -1414,7 +1414,7 @@ async function sendFixedOutbound(
       : {}),
     send: (finalBody) =>
 
-      enviarComSaidaConfiguravel(
+      sendWithConfigurableOptOut(
         {
           db: pool,
           organizationId: tenantId,

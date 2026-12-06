@@ -1,10 +1,10 @@
-import type { Fragmento } from "./fragmento";
-import { montarSecao } from "./montar-secao";
+import type { Fragment } from "./fragmento";
+import { buildSection } from "./montar-secao";
 import { extractChangelogRange, extractChangelogSection } from "../system/changelog";
 
 const VERSION_SIMULATED = "9.9.9";
 
-export function tetoDoAgente(agentSh: string): number {
+export function agentCap(agentSh: string): number {
   const m = /git show\s+"?\$\{?LATEST_TAG\}?"?:CHANGELOG\.md[^\n]*head -c (\d+)/.exec(agentSh);
   if (!m) {
     throw new Error(
@@ -15,7 +15,7 @@ export function tetoDoAgente(agentSh: string): number {
   return Number(m[1]);
 }
 
-export function rotuloDeParadaDoAgente(agentSh: string): (version: string) => string {
+export function agentStopLabel(agentSh: string): (version: string) => string {
   const m = /awk -v cur="([^"]*)"/.exec(agentSh);
   if (!m?.[1]?.includes("${CURRENT#v}")) {
     throw new Error(
@@ -66,13 +66,13 @@ function asStaysInTag(raw: string, versionFuture: string): string {
   );
 }
 
-function withSectionAssembled(raw: string, fragments: readonly Fragmento[]): string {
+function withSectionAssembled(raw: string, fragments: readonly Fragment[]): string {
   const { cabecalho: headerLocal2, secoes: sectionsLocal2 } = sliceLocal(raw);
   const numberedLocal = sectionsLocal2.filter((s) => s.versao !== null);
   return (
     headerLocal2 +
     "## [Não lançado]\n\n" +
-    montarSecao(fragments, VERSION_SIMULATED, "2099-01-01").texto +
+    buildSection(fragments, VERSION_SIMULATED, "2099-01-01").texto +
     "\n\n" +
     numberedLocal.map((s) => s.texto).join("")
   );
@@ -90,7 +90,7 @@ function versionNext(textLocal: string, versionLocal2: string): string | null {
 }
 
 function asTheAgentEmits(tagged: string, installed: string, limitLocal: number, agentSh: string): string {
-  const stopped = rotuloDeParadaDoAgente(agentSh)(installed);
+  const stopped = agentStopLabel(agentSh)(installed);
   const output: string[] = [];
   for (const rowLocal of tagged.split("\n")) {
     output.push(rowLocal);
@@ -110,15 +110,15 @@ function endOfSection(textLocal2: string, versionLocal3: string): number {
   throw new Error(`seção [${versionLocal3}] não encontrada`);
 }
 
-export interface Candidata {
+export interface Candidate {
   nome: string;
   versao: string;
   texto: string;
   conserto: string;
 }
 
-export function candidatasDoPr(raw: string): Candidata[] {
-  const candidates: Candidata[] = [];
+export function prCandidates(raw: string): Candidate[] {
+  const candidates: Candidate[] = [];
   const { secoes: sectionsLocal5 } = sliceLocal(raw);
 
   const moreNew = sectionsLocal5.find((s) => s.versao !== null);
@@ -148,7 +148,7 @@ export function candidatasDoPr(raw: string): Candidata[] {
   return candidates;
 }
 
-export function candidataDoAcervo(raw: string, fragmentsLocal: readonly Fragmento[]): Candidata | null {
+export function archiveCandidate(raw: string, fragmentsLocal: readonly Fragment[]): Candidate | null {
   if (fragmentsLocal.length === 0) return null;
   return {
     nome: `a seção que os ${fragmentsLocal.length} fragmento(s) de .changes/ vão produzir`,
@@ -160,7 +160,7 @@ export function candidataDoAcervo(raw: string, fragmentsLocal: readonly Fragment
   };
 }
 
-export interface Medida {
+export interface Measurement {
   nome: string;
   conserto: string;
   /** O `head -c` do `agent.sh`. */
@@ -173,9 +173,9 @@ export interface Medida {
   avisoSobrevive: boolean | null;
 }
 
-export function medir(candidate: Candidata, agentSh: string): Medida {
+export function measure(candidate: Candidate, agentSh: string): Measurement {
   const { nome: name, conserto: fix, versao: versionLocal4, texto: textLocal3 } = candidate;
-  const limitLocal2 = tetoDoAgente(agentSh);
+  const limitLocal2 = agentCap(agentSh);
   const endLocal = endOfSection(textLocal3, versionLocal4);
 
   const { secoes: sectionsLocal6 } = sliceLocal(textLocal3);
@@ -209,12 +209,12 @@ export function medir(candidate: Candidata, agentSh: string): Medida {
   };
 }
 
-export interface VereditoDoAcervo {
+export interface ArchiveVerdict {
   reprova: boolean;
   avisa: boolean;
 }
 
-export function vereditoDoAcervo(m: Medida): VereditoDoAcervo {
+export function archiveVerdict(m: Measurement): ArchiveVerdict {
   const rejects = !m.cabe || m.completa === false || m.avisoSobrevive === false;
   return { reprova: rejects, avisa: !rejects && m.folga < m.tamanhoDaSecao };
 }

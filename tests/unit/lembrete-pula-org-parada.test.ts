@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),
@@ -77,7 +77,7 @@ describe("agenda-reminder × stopped organization", () => {
 
   it("race with the output port: OrgNaoOperanteError becomes skipped org_nao_operante, not error_no_envio", async () => {
     mocks.compromissos = [commitment("c-um", "org-um", "active"), commitment("c-dois", "org-dois", "active")];
-    mocks.enviar.mockRejectedValueOnce(new OrgNaoOperanteError("org-um", "suspended"));
+    mocks.enviar.mockRejectedValueOnce(new InactiveOrgError("org-um", "suspended"));
     const response = await GET(order());
     const { data } = await response.json();
     expect(data.motivos).toMatchObject({ org_nao_operante: 1 });

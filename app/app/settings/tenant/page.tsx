@@ -15,9 +15,9 @@ import { InboxDaEmpresaForm } from "./_inbox";
 import { TenantForm } from "./_form";
 import { InterfaceDaEmpresaForm } from "./_interface";
 import { PerfisDoTextoRetidoForm } from "./_permissoes";
-import { perfisDoTextoRetido } from "@/lib/messaging/texto-retido";
+import { retainedTextRoles } from "@/lib/messaging/texto-retido";
 import { pipelineDealFields } from "@/lib/leads/compras-do-contato";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 
 export const dynamic = "force-dynamic";
 
@@ -117,12 +117,12 @@ export default async function TenantSettingsPage() {
       {row && <InboxDaEmpresaForm initial={row.interface_settings} />}
       {/* Permissões (#4500): quem pode revelar o texto de uma mensagem que o
           contato apagou. Abre VAZIA — o admin marca e salva. */}
-      {row && <PerfisDoTextoRetidoForm inicial={perfisDoTextoRetido(row.settings)} />}
+      {row && <PerfisDoTextoRetidoForm inicial={retainedTextRoles(row.settings)} />}
       {row && (
         <CatalogoDaEmpresaForm
           inicial={{
-            apresentacao: capacidadesLigadas(row.settings, []).includes("apresentacao_do_catalogo"),
-            capacidade: capacidadesLigadas(row.settings, []).includes("capacidade_do_produto"),
+            apresentacao: enabledCapabilities(row.settings, []).includes("apresentacao_do_catalogo"),
+            capacidade: enabledCapabilities(row.settings, []).includes("capacidade_do_produto"),
           }}
         />
       )}

@@ -1,15 +1,15 @@
 // lib/propostas/precificacao.test.ts
 import { describe, expect, it } from "vitest";
-import { calcularPricingStatus } from "./precificacao";
+import { calculatePricingStatus } from "./precificacao";
 
 describe("calcularPricingStatus", () => {
   it("proposta sem item nenhum: missing", () => {
-    expect(calcularPricingStatus([])).toBe("missing");
+    expect(calculatePricingStatus([])).toBe("missing");
   });
 
   it("todo item tem preço e TODOS vêm do catálogo: catalog", () => {
     expect(
-      calcularPricingStatus([
+      calculatePricingStatus([
         { product_id: "p1", preco_unitario_cents: 1000 },
         { product_id: "p2", preco_unitario_cents: 2000 },
       ]),
@@ -18,7 +18,7 @@ describe("calcularPricingStatus", () => {
 
   it("todo item tem preço mas ao menos um é manual (sem product_id): manual", () => {
     expect(
-      calcularPricingStatus([
+      calculatePricingStatus([
         { product_id: "p1", preco_unitario_cents: 1000 },
         { product_id: null, preco_unitario_cents: 2000 },
       ]),
@@ -27,7 +27,7 @@ describe("calcularPricingStatus", () => {
 
   it("qualquer item sem preço (mesmo com outros preenchidos): missing", () => {
     expect(
-      calcularPricingStatus([
+      calculatePricingStatus([
         { product_id: "p1", preco_unitario_cents: 1000 },
         { product_id: null, preco_unitario_cents: null },
       ]),

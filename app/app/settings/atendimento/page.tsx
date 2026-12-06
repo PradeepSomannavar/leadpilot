@@ -7,7 +7,7 @@ import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/a
 import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
-import { configAssinatura } from "@/lib/messaging/assinatura";
+import { signatureConfig } from "@/lib/messaging/assinatura";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { regrasDeCliente, telefoneDeFichaVaziaLigado, nomeInformadoLigado, duplicadosPorNomeLigado } from "@/lib/schemas/settings";
 import { AssinaturaForm } from "./_assinatura-form";
@@ -55,7 +55,7 @@ export default async function AtendimentoSettingsPage() {
   const routing = routingConfigSchema.catch(routingConfigSchema.parse({})).parse(settings.routing ?? {});
   const idioma = user.idioma;
   const channels = await loadChannelRoutingSettings(supabase, activeOrg.orgId);
-  const assinatura = configAssinatura(settings);
+  const assinatura = signatureConfig(settings);
   const assinaturaInicial = {
     humanos: assinatura.humanos,
     ia: assinatura.ia,

@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import {
-  juntarCatalogoComHandlers,
-  type HandlerDeclarado,
+  joinCatalogWithHandlers,
+  type DeclaredHandler,
 } from "@/lib/mcp/tools/catalogo-servido";
 
-const HANDLER_FAKE: HandlerDeclarado = {
+const HANDLER_FAKE: DeclaredHandler = {
   name: "crm_fazer_algo",
   description: "faz algo",
   category: "read",
@@ -28,7 +28,7 @@ const ENTRY_FAKE = {
 
 describe("join the two halves of the catalog", () => {
   it("serves half of the human in snake_case, along with half of the model", () => {
-    const [servida] = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRY_FAKE]);
+    const [servida] = joinCatalogWithHandlers([HANDLER_FAKE], [ENTRY_FAKE]);
     expect(servida).toEqual({
       id: "crm_fazer_algo",
       description: "faz algo",
@@ -46,14 +46,14 @@ describe("join the two halves of the catalog", () => {
   });
 
   it("refuses to serve handler without entry in the catalog, and says which one is", () => {
-    expect(() => juntarCatalogoComHandlers([HANDLER_FAKE], [])).toThrowError(
+    expect(() => joinCatalogWithHandlers([HANDLER_FAKE], [])).toThrowError(
       /crm_fazer_algo/,
     );
   });
 
   it("Don't invent capabilities that don't have a handler", () => {
     const extra = { ...ENTRY_FAKE, name: "crm_capacidade_fantasma" };
-    const servidas = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRY_FAKE, extra]);
+    const servidas = joinCatalogWithHandlers([HANDLER_FAKE], [ENTRY_FAKE, extra]);
     expect(servidas.map((s) => s.id)).toEqual(["crm_fazer_algo"]);
   });
 });
@@ -79,7 +79,7 @@ describe("real catalog ↔ real handlers", () => {
   });
 
   it("actual catalog join does not launch and serve all capabilities", () => {
-    const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
+    const servidas = joinCatalogWithHandlers(allTools, TOOL_CATALOG);
     expect(servidas).toHaveLength(allTools.length);
     for (const s of servidas) {
       expect(s.rotulo.length, `${s.id} sem rotulo`).toBeGreaterThan(0);
@@ -88,7 +88,7 @@ describe("real catalog ↔ real handlers", () => {
   });
 
   it("every capacity served has a description — and it comes from HANDLER", () => {
-    const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
+    const servidas = joinCatalogWithHandlers(allTools, TOOL_CATALOG);
     const byName = new Map(allTools.map((t) => [t.name, t.description]));
     expect(servidas.length, "nada servido — guarda de vacuidade").toBeGreaterThan(0);
     for (const s of servidas) {

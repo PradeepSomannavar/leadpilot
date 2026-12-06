@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { NoticeContextData } from "@/lib/escalacao/membros-do-aviso";
 
-import { aplicaAvisoDeProposta, montarAvisoDeProposta, type AvisoDePropostaDeps } from "./aviso-no-whatsapp";
+import { proposalNoticeApplies, buildProposalNotice, type ProposalNoticeDeps } from "./aviso-no-whatsapp";
 
 const NOW = new Date("2026-09-26T12:00:00.000Z");
 
@@ -46,7 +46,7 @@ function deps(over: Partial<{
   const destinationIsOfOwnOrganization = vi.fn(async (_org: string, phone: string) =>
     (over.conectados ?? []).includes(phone.replace(/\D/g, "")),
   );
-  const d: AvisoDePropostaDeps = {
+  const d: ProposalNoticeDeps = {
     db: {
       preferencia: async () => over.preferencia ?? true,
       carregaConfig: async () =>
@@ -83,7 +83,7 @@ function deps(over: Partial<{
 
 describe("montarAvisoDeProposta", () => {
   it("marca, título, first name and link", () => {
-    const text = montarAvisoDeProposta({ marca: "Acme", idioma: "en", titulo: "Site catálogo", cliente: "Maria Silva", link: "https://x/app/proposals/p" });
+    const text = buildProposalNotice({ marca: "Acme", idioma: "en", titulo: "Site catálogo", cliente: "Maria Silva", link: "https://x/app/proposals/p" });
     expect(text).toContain("Acme");
     expect(text).toContain("Site catálogo");
     expect(text).toContain("Maria");
@@ -95,7 +95,7 @@ describe("montarAvisoDeProposta", () => {
 describe("aplicaAvisoDeProposta", () => {
   it("caminho feliz: envia to the número of the equipe, conta in the pacing and audita with destino mascarado", async () => {
     const { d, envia: sends, audita: audit, registraEnvio: recordSending } = deps();
-    const r = await aplicaAvisoDeProposta(d, event());
+    const r = await proposalNoticeApplies(d, event());
     expect(r.status).toBe("ok");
     expect(sends).toHaveBeenCalledWith("org-1", expect.anything(), "5511999990000@c.us", expect.stringContaining("/app/proposals/prop-1"));
     expect(recordSending).toHaveBeenCalled();
@@ -106,52 +106,52 @@ describe("aplicaAvisoDeProposta", () => {
 
   it("organizaçãthe without Aviso in the WhatsApp configurado: pula without rede", async () => {
     const { d, envia: sends } = deps({ config: null });
-    expect(await aplicaAvisoDeProposta(d, event())).toMatchObject({ status: "skipped", detail: "sem_configuracao" });
+    expect(await proposalNoticeApplies(d, event())).toMatchObject({ status: "skipped", detail: "sem_configuracao" });
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("aviso configurado mas disabled: pula", async () => {
     const { d } = deps({ config: { organization_id: "org-1", channel_session_id: "canal-1", telefone_destino: "+55", destino_jid: null, ligado: false } });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("sem_configuracao");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("sem_configuracao");
   });
 
   it("chave desligada in Configurações › Propostas: pula", async () => {
     const { d, envia: sends } = deps({ preferencia: false });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("desligado_em_propostas");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("desligado_em_propostas");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("proposta that saiu of rascunho: nãthe envia", async () => {
     const { d, envia: sends } = deps({ proposta: { titulo: "x", status: "enviada", contact_id: null } });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("proposta_fora_de_rascunho");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("proposta_fora_de_rascunho");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("aviso of the Central já resolvido: nãthe envia", async () => {
     const { d, envia: sends } = deps({ avisoAberto: false });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("aviso_ja_resolvido");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("aviso_ja_resolvido");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("evento with more of 30 minutos: nãthe envia", async () => {
     const { d, envia: sends } = deps();
-    const r = await aplicaAvisoDeProposta(d, event({ created_at: "2026-09-26T11:00:00.000Z" }));
+    const r = await proposalNoticeApplies(d, event({ created_at: "2026-09-26T11:00:00.000Z" }));
     expect(r.detail).toBe("evento_velho");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("dreno dentro of requisiçãthe: adia without tocar the rede", async () => {
     const { d, envia: sends } = deps({ origem: "request" });
-    expect((await aplicaAvisoDeProposta(d, event())).status).toBe("retry");
+    expect((await proposalNoticeApplies(d, event())).status).toBe("retry");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("channel desconectado: tenta of novo; in the 6ª tentativa desiste and audita the failure", async () => {
     const channel = { id: "canal-1", status: "STOPPED", archived_at: null, aceitaMensagemLivre: true };
     const first = deps({ canal: channel });
-    expect((await aplicaAvisoDeProposta(first.d, event())).status).toBe("retry");
+    expect((await proposalNoticeApplies(first.d, event())).status).toBe("retry");
     const last = deps({ canal: channel });
-    const r = await aplicaAvisoDeProposta(last.d, event({ attempts: 5 }));
+    const r = await proposalNoticeApplies(last.d, event({ attempts: 5 }));
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desconectado" });
     expect(last.audita).toHaveBeenCalledWith(expect.objectContaining({ action: "proposal.aviso_whatsapp_falhou" }));
   });
@@ -159,7 +159,7 @@ describe("aplicaAvisoDeProposta", () => {
   it("channel PAUSADO by the operador: nãthe envia, nãthe tenta of novo and audita the failure (#2318)", async () => {
     const channel = { id: "canal-1", status: "WORKING", archived_at: null, aceitaMensagemLivre: true, desativado: true };
     const { d, envia: sends, audita: audit } = deps({ canal: channel });
-    expect(await aplicaAvisoDeProposta(d, event())).toMatchObject({ status: "skipped", detail: "canal_desativado" });
+    expect(await proposalNoticeApplies(d, event())).toMatchObject({ status: "skipped", detail: "canal_desativado" });
     expect(sends).not.toHaveBeenCalled();
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "proposal.aviso_whatsapp_falhou" }));
   });
@@ -167,14 +167,14 @@ describe("aplicaAvisoDeProposta", () => {
   it("espaçamento anti-bloqueio: tenta of novo when the pacing libera", async () => {
     const releasesAt = new Date("2026-09-26T12:00:07.000Z");
     const { d, envia: sends } = deps({ pacing: { liberado: false, motivo: "espacamento", liberaEm: releasesAt } });
-    expect(await aplicaAvisoDeProposta(d, event())).toMatchObject({ status: "retry", retry_at: releasesAt.toISOString() });
+    expect(await proposalNoticeApplies(d, event())).toMatchObject({ status: "retry", retry_at: releasesAt.toISOString() });
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("envio recusado: tenta of novo; in the 3ª desiste and audita", async () => {
-    expect((await aplicaAvisoDeProposta(deps({ enviaFalha: true }).d, event())).status).toBe("retry");
+    expect((await proposalNoticeApplies(deps({ enviaFalha: true }).d, event())).status).toBe("retry");
     const last = deps({ enviaFalha: true });
-    expect((await aplicaAvisoDeProposta(last.d, event({ attempts: 2 }))).status).toBe("skipped");
+    expect((await proposalNoticeApplies(last.d, event({ attempts: 2 }))).status).toBe("skipped");
     expect(last.audita).toHaveBeenCalledWith(expect.objectContaining({ action: "proposal.aviso_whatsapp_falhou" }));
   });
 
@@ -197,7 +197,7 @@ describe("aplicaAvisoDeProposta", () => {
       },
       conectados: ["5531988887777"],
     });
-    expect(await aplicaAvisoDeProposta(d, event())).toMatchObject({
+    expect(await proposalNoticeApplies(d, event())).toMatchObject({
       status: "skipped",
       detail: "destino_da_propria_organizacao",
     });
@@ -214,13 +214,13 @@ describe("aplicaAvisoDeProposta", () => {
 
   it("the número fixo virou conexãthe ativa after of configurado: também nãthe envia", async () => {
     const { d, envia: sends } = deps({ conectados: ["5511999990000"] });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("destino_da_propria_organizacao");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("destino_da_propria_organizacao");
     expect(sends).not.toHaveBeenCalled();
   });
 
   it("instalaçãthe without endereçthe público: nãthe envia link that nãthe abre", async () => {
     const { d, envia: sends } = deps({ urlPublica: "http://localhost:3000" });
-    expect((await aplicaAvisoDeProposta(d, event())).detail).toBe("sem_endereco_publico");
+    expect((await proposalNoticeApplies(d, event())).detail).toBe("sem_endereco_publico");
     expect(sends).not.toHaveBeenCalled();
   });
 });

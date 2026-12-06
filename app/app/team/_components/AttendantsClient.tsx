@@ -13,7 +13,7 @@ import {
   type AttendantAvailability,
 } from "@/hooks/team/useAttendants";
 import { useAssignSector, useSectors, type Sector } from "@/hooks/team/useSectors";
-import { estaDePlantao } from "@/lib/routing/eligibility";
+import { isOnDuty } from "@/lib/routing/eligibility";
 import {
   ROUTING_MODES,
   type RoutingConfig,
@@ -184,7 +184,7 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const t = useT();
   const a = attendant.availability;
   const ligado = !!a?.is_available;
-  if (estaDePlantao({ isAvailable: ligado, schedule: a?.schedule }, now)) {
+  if (isOnDuty({ isAvailable: ligado, schedule: a?.schedule }, now)) {
     return <Badge variant="default">{t("On duty")}</Badge>;
   }
   if (ligado) {

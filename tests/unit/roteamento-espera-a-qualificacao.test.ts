@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { decideRouting, type RoutingCandidate } from "@/lib/routing/decide";
 import {
-  lerEsperaPelaIA,
-  lerQualificacaoDaIA,
-  prazoDaEspera,
-  qualificacaoEmCurso,
-  silenciadoAgora,
-  type ConversaParaQualificar,
+  readAiWait,
+  readAiQualification,
+  waitDeadline,
+  qualificationInProgress,
+  mutedNow,
+  type ConversationToQualify,
 } from "@/lib/routing/qualificacao-da-ia";
 import {
   channelRoutingPatchSchema,
@@ -20,7 +20,7 @@ const NOW = new Date("2026-11-07T12:00:00Z");
 const config = routingConfigSchema.parse({ mode: "round_robin", max_retries: 5, backoff_seconds: 60 });
 const ANA: RoutingCandidate = { userId: "ana", currentLoad: 0, lastAssignedAt: null };
 
-const conversation = (over: Partial<ConversaParaQualificar> = {}): ConversaParaQualificar => ({
+const conversation = (over: Partial<ConversationToQualify> = {}): ConversationToQualify => ({
   channel_session_id: "sessao-1",
   active_ai_agent_id: null,
   bot_silenced_until: null,
@@ -88,7 +88,7 @@ describe("decideRouting — waiting for the AI is an option, and does not defeat
 
 describe("WaitingTerm — the maximum period, counting from when the wait started", () => {
   it("first time: start now and expire in N minutes", () => {
-    expect(prazoDaEspera(null, NOW, 60)).toEqual({
+    expect(waitDeadline(null, NOW, 60)).toEqual({
       desde: "2026-11-07T12:00:00.000Z",
       ate: "2026-11-07T13:00:00.000Z",
       vencida: false,
@@ -98,27 +98,27 @@ describe("WaitingTerm — the maximum period, counting from when the wait starte
 
   it("does not restart: the old brand rules, and the deadline expires at the exact minute", () => {
     const brand = { desde: "2026-11-07T11:00:00.000Z" };
-    expect(prazoDaEspera(brand, new Date("2026-11-07T11:59:59Z"), 60).vencida).toBe(false);
-    expect(prazoDaEspera(brand, NOW, 60)).toMatchObject({ ate: "2026-11-07T12:00:00.000Z", vencida: true, avisada: false });
+    expect(waitDeadline(brand, new Date("2026-11-07T11:59:59Z"), 60).vencida).toBe(false);
+    expect(waitDeadline(brand, NOW, 60)).toMatchObject({ ate: "2026-11-07T12:00:00.000Z", vencida: true, avisada: false });
   });
 
   it("the warning already given is remembered — it is not repeated with each new attempt", () => {
-    expect(prazoDaEspera({ desde: "2026-11-07T10:00:00.000Z", avisada: true }, NOW, 60)).toMatchObject({
+    expect(waitDeadline({ desde: "2026-11-07T10:00:00.000Z", avisada: true }, NOW, 60)).toMatchObject({
       vencida: true,
       avisada: true,
     });
   });
 
   it("readWaitForAI does not trust the shape of the metadata", () => {
-    expect(lerEsperaPelaIA(null)).toBeNull();
-    expect(lerEsperaPelaIA({})).toBeNull();
-    expect(lerEsperaPelaIA({ espera_pela_ia: null })).toBeNull();
-    expect(lerEsperaPelaIA({ espera_pela_ia: { desde: "não-é-data" } })).toBeNull();
-    expect(lerEsperaPelaIA({ espera_pela_ia: { desde: "2026-11-07T11:00:00.000Z", avisada: "sim" } })).toEqual({
+    expect(readAiWait(null)).toBeNull();
+    expect(readAiWait({})).toBeNull();
+    expect(readAiWait({ espera_pela_ia: null })).toBeNull();
+    expect(readAiWait({ espera_pela_ia: { desde: "não-é-data" } })).toBeNull();
+    expect(readAiWait({ espera_pela_ia: { desde: "2026-11-07T11:00:00.000Z", avisada: "sim" } })).toEqual({
       desde: "2026-11-07T11:00:00.000Z",
       avisada: false,
     });
-    expect(lerEsperaPelaIA({ espera_pela_ia: { desde: "2026-11-07T11:00:00.000Z", avisada: true } })).toEqual({
+    expect(readAiWait({ espera_pela_ia: { desde: "2026-11-07T11:00:00.000Z", avisada: true } })).toEqual({
       desde: "2026-11-07T11:00:00.000Z",
       avisada: true,
     });
@@ -147,31 +147,31 @@ describe("qualificationEmCurso — the four conditions", () => {
   const facts = { iaAtendeOCanal: true, passouParaHumano: false, agenteCalado: false, comHumano: false };
 
   it("agent on air, no handoff, no silence ⇒ qualifying", () => {
-    expect(qualificacaoEmCurso(facts)).toBe(true);
+    expect(qualificationInProgress(facts)).toBe(true);
   });
 
   it("without an agent answering the number ⇒ distributes (those who have never had an AI don't wait)", () => {
-    expect(qualificacaoEmCurso({ ...facts, iaAtendeOCanal: false })).toBe(false);
+    expect(qualificationInProgress({ ...facts, iaAtendeOCanal: false })).toBe(false);
   });
 
   it("recorded handoff ⇒ qualification has ended and the conversation is queued", () => {
-    expect(qualificacaoEmCurso({ ...facts, passouParaHumano: true })).toBe(false);
+    expect(qualificationInProgress({ ...facts, passouParaHumano: true })).toBe(false);
   });
 
   it("silent agent (manual pause) is not an ongoing qualification", () => {
-    expect(qualificacaoEmCurso({ ...facts, agenteCalado: true })).toBe(false);
+    expect(qualificationInProgress({ ...facts, agenteCalado: true })).toBe(false);
   });
 
   it("conversation with a human is not an AI concern", () => {
-    expect(qualificacaoEmCurso({ ...facts, comHumano: true })).toBe(false);
+    expect(qualificationInProgress({ ...facts, comHumano: true })).toBe(false);
   });
 
   it("silencedNow: past is not silent, future is silent, trash is not silent", () => {
-    expect(silenciadoAgora(null, NOW)).toBe(false);
-    expect(silenciadoAgora("2026-11-07T11:59:59Z", NOW)).toBe(false);
-    expect(silenciadoAgora("2026-11-07T12:00:01Z", NOW)).toBe(true);
-    expect(silenciadoAgora("infinity", NOW)).toBe(false);
-    expect(silenciadoAgora("não-é-data", NOW)).toBe(false);
+    expect(mutedNow(null, NOW)).toBe(false);
+    expect(mutedNow("2026-11-07T11:59:59Z", NOW)).toBe(false);
+    expect(mutedNow("2026-11-07T12:00:01Z", NOW)).toBe(true);
+    expect(mutedNow("infinity", NOW)).toBe(false);
+    expect(mutedNow("não-é-data", NOW)).toBe(false);
   });
 });
 
@@ -225,12 +225,12 @@ const VERSION = { id: "versao-1", organization_id: "org-1", channel_session_id: 
 describe("readQualificacaoDaIA — the reading that feeds the decision", () => {
   it("agent published in the number, conversation without handoff ⇒ qualifying", async () => {
     const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(true);
+    await expect(readAiQualification(client, "org-1", conversation(), NOW)).resolves.toBe(true);
   });
 
   it("⭐ no agent in the organization ⇒ distributes at birth", async () => {
     const client = fakeClient({ ai_agents: [], ai_agent_versions: [] });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
   it("paused agent does not count as AI answering", async () => {
@@ -238,24 +238,24 @@ describe("readQualificacaoDaIA — the reading that feeds the decision", () => {
       ai_agents: [{ ...AGENT, paused_at: "2026-11-01T00:00:00Z" }],
       ai_agent_versions: [VERSION],
     });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
   it("the conversation that has already passed to humans does not wait again", async () => {
     const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
     const c = conversation({ last_handoff_at: "2026-11-07T11:00:00Z" });
-    await expect(lerQualificacaoDaIA(client, "org-1", c, NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", c, NOW)).resolves.toBe(false);
   });
 
   it("the muted conversation (AI pause) goes to the queue", async () => {
     const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
     const c = conversation({ bot_silenced_until: "2026-11-08T00:00:00Z" });
-    await expect(lerQualificacaoDaIA(client, "org-1", c, NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", c, NOW)).resolves.toBe(false);
   });
 
   it("read failure distributes (OPEN failure) instead of stopping the queue at all", async () => {
     const client = fakeClient({ ai_agents: new Error("banco fora") });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
   it("the engine ruler is the only one: two agents with no link to the number ⇒ undefined ⇒ distribute", async () => {
@@ -263,6 +263,6 @@ describe("readQualificacaoDaIA — the reading that feeds the decision", () => {
       ai_agents: [AGENT, { ...AGENT, id: "agente-2", published_version_id: "versao-2" }],
       ai_agent_versions: [],
     });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
+    await expect(readAiQualification(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 });

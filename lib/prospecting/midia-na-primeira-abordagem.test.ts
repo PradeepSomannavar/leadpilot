@@ -107,26 +107,26 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+  inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
 
 import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 import { tickProspecting } from "@/lib/prospecting/worker";
 import {
-  ABORDAGENS_COM_MIDIA_DESDE_SQL,
-  TETO_DIARIO_DE_MIDIA_POR_NUMERO,
-  classificarMidiaDaAbordagem,
-  problemaNaMidiaDaAbordagem,
-  TAMANHO_MAXIMO_DO_VIDEO,
-  TETO_DE_LEGENDA,
-  VALIDADE_DA_URL_DA_MIDIA_S,
+  OUTREACHES_WITH_MEDIA_SINCE_SQL,
+  DAILY_MEDIA_CAP_PER_NUMBER,
+  classifyOutreachMedia,
+  outreachMediaProblem,
+  MAX_VIDEO_SIZE,
+  CAPTION_CAP,
+  MEDIA_URL_TTL_S,
 } from "@/lib/prospecting/midia-da-abordagem";
 
 function customerOfSupa() {
@@ -230,7 +230,7 @@ function database(config: Campaign) {
         )
       )
         return { rows: [config] };
-      if (sql === ABORDAGENS_COM_MIDIA_DESDE_SQL) return { rows: [{ n: mediaToday }] };
+      if (sql === OUTREACHES_WITH_MEDIA_SINCE_SQL) return { rows: [{ n: mediaToday }] };
       if (sql.startsWith("select daily_message_limit"))
         return { rows: [{ daily_message_limit: 50 }] };
       if (sql.includes("count(*) filter"))
@@ -300,7 +300,7 @@ describe("Campaign WITH media attaches the file to first outreach", () => {
     await runOTick(true);
 
     expect(subscriptions).toEqual([
-      { bucket: "whatsapp-media", caminho: PATH_OF_MEDIA, validade: VALIDADE_DA_URL_DA_MIDIA_S },
+      { bucket: "whatsapp-media", caminho: PATH_OF_MEDIA, validade: MEDIA_URL_TTL_S },
     ]);
 
     expect(sends).toHaveLength(3);
@@ -330,7 +330,7 @@ describe("Campaign WITH media attaches the file to first outreach", () => {
     await runOTick(true);
 
     expect(sends[0]!.type).toBe("image");
-    expect(sends[0]!.body!.length).toBeLessThanOrEqual(TETO_DE_LEGENDA);
+    expect(sends[0]!.body!.length).toBeLessThanOrEqual(CAPTION_CAP);
     const textDelivered = sends.map((e) => e.body ?? "").join(" ");
     expect(textDelivered.match(/palavra/g)).toHaveLength(220);
   });
@@ -350,11 +350,11 @@ describe("Campaign WITH media attaches the file to first outreach", () => {
 
 describe("Daily media limit per number (doc 358 › 2A)", () => {
   it("Default limit is 30 media outreach messages per number per day", () => {
-    expect(TETO_DIARIO_DE_MIDIA_POR_NUMERO).toBe(30);
+    expect(DAILY_MEDIA_CAP_PER_NUMBER).toBe(30);
   });
 
   it("Below the limit, sends media and counts the NUMBER since local day start", async () => {
-    mediaToday = TETO_DIARIO_DE_MIDIA_POR_NUMERO - 1;
+    mediaToday = DAILY_MEDIA_CAP_PER_NUMBER - 1;
     mocks.knobs.mockResolvedValue({ knobs: { timezone: "America/Sao_Paulo" } });
 
     await runOTick(true);
@@ -362,7 +362,7 @@ describe("Daily media limit per number (doc 358 › 2A)", () => {
     expect(sendsWithMedia()).toHaveLength(1);
     expect(sends[0]!.type).toBe("image");
     expect(mocks.dayStart).toHaveBeenCalledWith(expect.any(Date), "America/Sao_Paulo");
-    const count = sqls.find((q) => q.sql === ABORDAGENS_COM_MIDIA_DESDE_SQL);
+    const count = sqls.find((q) => q.sql === OUTREACHES_WITH_MEDIA_SINCE_SQL);
     expect(count?.params).toEqual([id, id, new Date("2026-11-15T03:00:00.000Z")]);
     const metadata = (mocks.audit.mock.calls[0]?.[0] as { metadata: Record<string, unknown> })
       .metadata;
@@ -370,7 +370,7 @@ describe("Daily media limit per number (doc 358 › 2A)", () => {
   });
 
   it("At the limit, sends text only, continues the campaign and records why", async () => {
-    mediaToday = TETO_DIARIO_DE_MIDIA_POR_NUMERO;
+    mediaToday = DAILY_MEDIA_CAP_PER_NUMBER;
 
     await runOTick(true);
 
@@ -389,7 +389,7 @@ describe("Daily media limit per number (doc 358 › 2A)", () => {
 
   it("A campaign without media does not query counts", async () => {
     await runOTick(false);
-    expect(sqls.some((q) => q.sql === ABORDAGENS_COM_MIDIA_DESDE_SQL)).toBe(false);
+    expect(sqls.some((q) => q.sql === OUTREACHES_WITH_MEDIA_SINCE_SQL)).toBe(false);
   });
 });
 
@@ -437,19 +437,19 @@ describe("Retry never sends media twice", () => {
 describe("Outreach media rules: type and size", () => {
   it("Accepts images, video and PDF within type limits", () => {
     expect(
-      classificarMidiaDaAbordagem({ media_mime: "image/png", media_size_bytes: 200_000 }),
+      classifyOutreachMedia({ media_mime: "image/png", media_size_bytes: 200_000 }),
     ).toEqual({
       ok: true,
       tipo: "image",
       mime: "image/png",
     });
     expect(
-      classificarMidiaDaAbordagem({ media_mime: "video/mp4", media_size_bytes: 3_000_000 }),
+      classifyOutreachMedia({ media_mime: "video/mp4", media_size_bytes: 3_000_000 }),
     ).toMatchObject({
       tipo: "video",
     });
     expect(
-      classificarMidiaDaAbordagem({
+      classifyOutreachMedia({
         media_mime: "application/pdf;charset=binary",
         media_size_bytes: 900_000,
       }),
@@ -458,7 +458,7 @@ describe("Outreach media rules: type and size", () => {
 
   it("Rejects audio, non-PDF documents and unknown types", () => {
     for (const mime of ["audio/ogg", "application/zip", "text/plain", "image/bmp"]) {
-      const classified = classificarMidiaDaAbordagem({
+      const classified = classifyOutreachMedia({
         media_mime: mime,
         media_size_bytes: 1_000,
       });
@@ -469,18 +469,18 @@ describe("Outreach media rules: type and size", () => {
 
   it("Rejects above each type limit; video and image limits differ", () => {
     expect(
-      problemaNaMidiaDaAbordagem({ media_mime: "image/jpeg", media_size_bytes: 6 * 1024 * 1024 }),
+      outreachMediaProblem({ media_mime: "image/jpeg", media_size_bytes: 6 * 1024 * 1024 }),
     ).toContain("5 MB");
     expect(
-      problemaNaMidiaDaAbordagem({
+      outreachMediaProblem({
         media_mime: "video/mp4",
-        media_size_bytes: TAMANHO_MAXIMO_DO_VIDEO - 1,
+        media_size_bytes: MAX_VIDEO_SIZE - 1,
       }),
     ).toBeNull();
     expect(
-      problemaNaMidiaDaAbordagem({
+      outreachMediaProblem({
         media_mime: "video/mp4",
-        media_size_bytes: TAMANHO_MAXIMO_DO_VIDEO + 1,
+        media_size_bytes: MAX_VIDEO_SIZE + 1,
       }),
     ).toContain("16 MB");
   });

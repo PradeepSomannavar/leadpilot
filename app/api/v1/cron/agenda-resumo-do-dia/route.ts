@@ -9,7 +9,7 @@ import { applyOwnerReminders, createSupabaseOwnerReminderDb } from "@/lib/agenda
 import { ok, fail } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ async function handle(req: NextRequest): Promise<Response> {
   if (enabled.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });
 
   // A stopped organization (suspended, redacted, archived) neither spends nor speaks.
-  const stopped = new Set(await idsDeOrgsParadas(admin));
+  const stopped = new Set(await inactiveOrgIds(admin));
   const deps = await createAppointmentNoticeDeps();
   // THE REMINDER TO THE OWNER (migration 9326) runs in the SAME run and through the SAME
   // send path: whoever didn't turn on `lembrar_antes` leaves on the first step.

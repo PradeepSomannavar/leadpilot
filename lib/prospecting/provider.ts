@@ -2,20 +2,20 @@ import { z } from "zod";
 import type { SearchInput } from "./schema";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export type EscopoDaFalha = "campanha" | "candidato";
+export type FailureScope = "campanha" | "candidato";
 
 export class ProspectingError extends Error {
   constructor(
     message: string,
     public status = 422,
-    public escopo: EscopoDaFalha = "campanha",
+    public escopo: FailureScope = "campanha",
     public codigo?: string,
     public detalhes?: Record<string, unknown>,
   ) {
     super(message);
   }
 }
-export class CanalReconectandoError extends ProspectingError {
+export class ChannelReconnectingError extends ProspectingError {
   constructor(
     message: string,
     public retomarEmMs = 60_000,
@@ -63,10 +63,10 @@ export async function providerRequest(key: string, path: string, body?: unknown)
     );
   return response.json();
 }
-export interface OpcoesDaBusca {
+export interface SearchOptions {
   idioma?: Idioma;
 }
-export async function startSearch(key: string, input: SearchInput, options: OpcoesDaBusca = {}) {
+export async function startSearch(key: string, input: SearchInput, options: SearchOptions = {}) {
   const languageLocal = options.idioma ?? "pt-BR";
   // No retries on POST: an ambiguous timeout must never start another paid run.
   return runSchema.parse(

@@ -30,7 +30,7 @@ import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { filtrarNegocios } from "@/lib/propostas/filtrar-negocios";
+import { filterDeals } from "@/lib/propostas/filtrar-negocios";
 
 export interface LeadOption {
   id: string;
@@ -83,7 +83,7 @@ export function NewProposalClient({
 
   // Filtro de leads para facilitar busca caso haja muitos negócios (sem acento, #4413)
   const leadsFiltrados = useMemo(
-    () => filtrarNegocios(initialLeads, buscaLead),
+    () => filterDeals(initialLeads, buscaLead),
     [initialLeads, buscaLead],
   );
 

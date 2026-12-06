@@ -13,7 +13,7 @@ import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const supabase = await createClient();
   const parsed = readSpreadsheet(decodificado.texto, t, {
-    capacidade: (await capacidadesDaOrganizacao(supabase, orgId)).includes("capacidade_do_produto"),
+    capacidade: (await organizationCapabilities(supabase, orgId)).includes("capacidade_do_produto"),
   });
   // A FILE error (missing price column) returns 422 with the full message,
   // not a report containing 300 identical errors.

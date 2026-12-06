@@ -8,7 +8,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { existeConexaoDeLeitura } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
+import { hasReadConnection } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { FormularioDeMetaAds } from "./_form";
@@ -27,7 +27,7 @@ export default async function MetaAdsSettingsPage() {
   }
 
   const admin = createAdminClient();
-  const conexao = await existeConexaoDeLeitura(admin, activeOrg.orgId, "meta_ads");
+  const conexao = await hasReadConnection(admin, activeOrg.orgId, "meta_ads");
 
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);

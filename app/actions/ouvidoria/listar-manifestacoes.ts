@@ -1,12 +1,12 @@
 "use server";
 
 /** LIST OMBUDSMAN REPORTS (#3611, slice 3). */
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import { listarManifestacoes, type PaginaDaLista } from "@/lib/ouvidoria/tela";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import { listReports, type ListPage } from "@/lib/ouvidoria/tela";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResultadoDaListaDaOuvidoria =
-  | { ok: true; pagina: PaginaDaLista }
+  | { ok: true; pagina: ListPage }
   | {
       ok: false;
       error:
@@ -20,13 +20,13 @@ export type ResultadoDaListaDaOuvidoria =
 export async function listarManifestacoesDaOuvidoria(
   request: { status?: string | null; pagina?: string | null } = {},
 ): Promise<ResultadoDaListaDaOuvidoria> {
-  const access = await acessoDaOuvidoria();
+  const access = await ombudsmanAccess();
   if (!access.ok) return access;
 
   // Use the SESSION client on purpose: RLS from 9040 is the second guard,
   // and it only applies on this path.
   const supabase = await createClient();
-  const result = await listarManifestacoes(
+  const result = await listReports(
     { supabase, organizationId: access.org.orgId },
     { status: request.status ?? null, pagina: request.pagina ?? null },
   );

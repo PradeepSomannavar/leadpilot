@@ -7,7 +7,7 @@ const { entregarAvisoFalso: deliverFakeNotice, canais: channels, eventosDoBancoF
   eventosDoBancoFalso: vi.fn(async (_leadId: string): Promise<unknown[]> => []),
 }));
 
-vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: deliverFakeNotice }));
+vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliverFakeNotice }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ orgId: "org-1" }),
   useUser: () => ({ id: "vendedor-1", email: "vendedor@empresa.test", full_name: "Vendedor" }),

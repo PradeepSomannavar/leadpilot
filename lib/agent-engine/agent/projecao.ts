@@ -1,7 +1,7 @@
 
 import { detectInternalLeak } from '../guardrails/vazamento-interno';
 import type { LeadContext } from '../edge/crm/get-lead-context';
-import { rotuloDoRemetente } from '@/lib/messaging/remetente-de-grupo';
+import { senderLabel } from '@/lib/messaging/remetente-de-grupo';
 
 
 export function shouldProjectTurn(toolNamesOfCatalog: readonly string[]): boolean {
@@ -96,7 +96,7 @@ export function projectContext(ctx: LeadContext): ProjectedContext {
         m.type !== undefined && m.type !== null && m.type !== 'text'
           ? { ...base, anexo: `[${m.type}]` }
           : base;
-      return m.sender === undefined ? withAttachment : { ...withAttachment, quem: rotuloDoRemetente(m.sender) };
+      return m.sender === undefined ? withAttachment : { ...withAttachment, quem: senderLabel(m.sender) };
     }),
   };
 }

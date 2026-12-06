@@ -5,9 +5,9 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerCredencialDeLeitura } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
-import { lerCampanhas, lerInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
-import { montarTabelaDeCampanhas } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+import { readReadCredential } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
+import { readCampaigns, readInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
+import { buildCampaignTable } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { respostaDeFalha, respostaSemConexao } from "../_falha";
@@ -62,15 +62,15 @@ export async function GET(req: NextRequest): Promise<Response> {
   const until = parsed.data.to ?? padrao.to;
 
   const admin = createAdminClient();
-  const credencial = await lerCredencialDeLeitura(admin, org.orgId, "meta_ads");
+  const credencial = await readReadCredential(admin, org.orgId, "meta_ads");
   if (!credencial.ok) return respostaSemConexao(credencial.motivo, { requestId });
 
   const token = credencial.credencial.accessToken;
   const accountId = parsed.data.account_id;
 
   const [campaigns, insights] = await Promise.all([
-    lerCampanhas(token, accountId),
-    lerInsights(token, accountId, de, until),
+    readCampaigns(token, accountId),
+    readInsights(token, accountId, de, until),
   ]);
 
   // Report the first failure. The calls almost always fail for the SAME reason
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!campaigns.ok) return respostaDeFalha(campaigns.falha, campaigns.detalhe, { requestId });
   if (!insights.ok) return respostaDeFalha(insights.falha, insights.detalhe, { requestId });
 
-  const rows = montarTabelaDeCampanhas(campaigns.dados, insights.dados);
+  const rows = buildCampaignTable(campaigns.dados, insights.dados);
 
   return ok(
     {

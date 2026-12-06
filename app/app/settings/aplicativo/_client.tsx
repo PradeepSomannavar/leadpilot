@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { estadoDoApp, type AmbienteDoAparelho } from "@/lib/pwa/estado-da-instalacao";
-import { pedirInstalacao, usePedidoDeInstalacao } from "@/lib/pwa/pedido-de-instalacao";
+import { appState, type DeviceEnvironment } from "@/lib/pwa/estado-da-instalacao";
+import { requestInstallation, useInstallationRequest } from "@/lib/pwa/pedido-de-instalacao";
 
-type Aparelho = Omit<AmbienteDoAparelho, "temPedido">;
+type Aparelho = Omit<DeviceEnvironment, "temPedido">;
 
 interface NavegadorComExtras {
   readonly standalone?: boolean;
@@ -45,7 +45,7 @@ function Caixa({ estado, children }: { estado: string; children: ReactNode }) {
 
 export function AplicativoNoCelular() {
   const t = useT();
-  const temPedido = usePedidoDeInstalacao();
+  const temPedido = useInstallationRequest();
   const [aparelho, setAparelho] = useState<Aparelho | null>(null);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function AplicativoNoCelular() {
   }, []);
 
   if (!aparelho) return null;
-  const estado = estadoDoApp({ ...aparelho, temPedido });
+  const estado = appState({ ...aparelho, temPedido });
   const avisos = (
     <Link
       href="/app/settings/notifications"
@@ -145,7 +145,7 @@ export function AplicativoNoCelular() {
       return (
         <Caixa estado={estado}>
           <p>{t("Install the app to open it from the icon and receive alerts.")}</p>
-          <Button size="lg" className="self-start" onClick={() => void pedirInstalacao()}>
+          <Button size="lg" className="self-start" onClick={() => void requestInstallation()}>
             {t("Install app")}
           </Button>
           {avisos}

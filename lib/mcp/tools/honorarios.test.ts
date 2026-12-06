@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { crmGetHonorariosContrato, crmListHonorariosParcelas } from "./honorarios";
+import { crmGetProfessionalFeeContract, crmListProfessionalFeeInstallments } from "./honorarios";
 import type { McpContext } from "../types";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -35,7 +35,7 @@ describe("crm_get_honorarios_contrato", () => {
     const contract = { id: "c1", modelo: "fixo", valor_fixo_cents: 500000 };
     const ctx = ctxOf({ data: contract, error: null }, filters);
 
-    const result = (await crmGetHonorariosContrato.handler(
+    const result = (await crmGetProfessionalFeeContract.handler(
       { lead_id: "11111111-1111-4111-8111-111111111111" },
       ctx,
     )) as { contrato: unknown };
@@ -50,7 +50,7 @@ describe("crm_get_honorarios_contrato", () => {
   it("returns contrato: null when the case nãthe tem contrato — nãthe é error", async () => {
     const ctx = ctxOf({ data: null, error: null });
 
-    const result = (await crmGetHonorariosContrato.handler(
+    const result = (await crmGetProfessionalFeeContract.handler(
       { lead_id: "11111111-1111-4111-8111-111111111111" },
       ctx,
     )) as { contrato: unknown };
@@ -62,7 +62,7 @@ describe("crm_get_honorarios_contrato", () => {
     const ctx = ctxOf({ data: null, error: { code: "42P01", message: "relation does not exist" } });
 
     await expect(
-      crmGetHonorariosContrato.handler(
+      crmGetProfessionalFeeContract.handler(
         { lead_id: "11111111-1111-4111-8111-111111111111" },
         ctx,
       ),
@@ -79,7 +79,7 @@ describe("crm_list_honorarios_parcelas", () => {
     ];
     const ctx = ctxOf({ data: installments, error: null }, filters);
 
-    const result = (await crmListHonorariosParcelas.handler(
+    const result = (await crmListProfessionalFeeInstallments.handler(
       { contrato_id: "c1" },
       ctx,
     )) as { parcelas: unknown[] };
@@ -95,7 +95,7 @@ describe("crm_list_honorarios_parcelas", () => {
     const ctx = ctxOf({ data: null, error: { code: "42P01", message: "relation does not exist" } });
 
     await expect(
-      crmListHonorariosParcelas.handler({ contrato_id: "c1" }, ctx),
+      crmListProfessionalFeeInstallments.handler({ contrato_id: "c1" }, ctx),
     ).rejects.toThrow(/módulo de honorários não está instalado/);
   });
 });

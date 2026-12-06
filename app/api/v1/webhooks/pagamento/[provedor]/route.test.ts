@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import { novoTokenDoAviso } from "@/lib/pagamentos/assinatura";
-import type { Recebimento } from "@/lib/pagamentos/registrar";
+import { newNoticeToken } from "@/lib/pagamentos/assinatura";
+import type { Receipt } from "@/lib/pagamentos/registrar";
 
 const h = vi.hoisted(() => ({
   ligado: true,
@@ -41,9 +41,9 @@ const CURRENT_STAGE = "cccccccc-0000-4000-8000-000000000008";
 const PIPELINE = "cccccccc-0000-4000-8000-000000000009";
 
 /** The secret of THIS receipt, as the record delivered it. */
-const { token: TOKEN, hash: HASH } = novoTokenDoAviso();
+const { token: TOKEN, hash: HASH } = newNoticeToken();
 
-type Row = Recebimento & { aviso_token_hash: string };
+type Row = Receipt & { aviso_token_hash: string };
 
 /** A freshly registered receipt: NO provider id — the notification is what brings it. */
 const pending = (over: Partial<Row> = {}): Row => ({
@@ -204,7 +204,7 @@ describe("end-customer payment webhook", () => {
     });
 
     it("⭐ secret from ANOTHER receipt: 401 and nothing changes", async () => {
-      const r = await deliver({ query: `?r=${REC}&t=${novoTokenDoAviso().token}` });
+      const r = await deliver({ query: `?r=${REC}&t=${newNoticeToken().token}` });
       expect(r.status).toBe(401);
       expect(writes()).toEqual([]);
     });

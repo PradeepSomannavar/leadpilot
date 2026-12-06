@@ -1,7 +1,7 @@
 
 import { isHolidayBR } from "@/lib/lgpd/holidays-br";
 import { countryProfile } from "@/lib/legal/perfil-do-pais";
-import { dataIsoNoFuso, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone, addDaysInTimeZone } from "@/lib/propostas/data-no-fuso";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
 import type { Logger } from "../obs/logger";
@@ -30,7 +30,7 @@ function isHolidayNationalBrazilian(dataIso: string): boolean {
 
 
 export function isNationalHolidayInTimeZone(instant: Date, timeZone: string): boolean {
-  return isHolidayNationalBrazilian(dataIsoNoFuso(instant, fusoValido(timeZone) ? timeZone : FUSO_PADRAO));
+  return isHolidayNationalBrazilian(isoDateInTimeZone(instant, fusoValido(timeZone) ? timeZone : FUSO_PADRAO));
 }
 
 
@@ -44,8 +44,8 @@ export function nationalHolidayInTurn(
   if (countryProfile(countryLocal).codigo !== "BR") return null;
 
   const timeZoneInEffect = fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
-  const todayIn = dataIsoNoFuso(now, timeZoneInEffect);
-  const tomorrowIn = somarDiasNoFuso(now, 1, timeZoneInEffect);
+  const todayIn = isoDateInTimeZone(now, timeZoneInEffect);
+  const tomorrowIn = addDaysInTimeZone(now, 1, timeZoneInEffect);
 
   return {
     hojeEm: todayIn,

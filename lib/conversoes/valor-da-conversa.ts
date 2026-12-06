@@ -5,7 +5,7 @@ import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { runModelCall, tool, type ModelMessage } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
-import { montarTranscricao } from "@/lib/propostas/preencher-com-conversa";
+import { buildTranscript } from "@/lib/propostas/preencher-com-conversa";
 
 const LIMIT_OF_MESSAGES = 80;
 
@@ -117,7 +117,7 @@ export async function readConversationValue(
       .slice()
       .reverse()
       .map((m) => ({ direction: m.direction, body: m.body ?? m.media_derived_text }));
-    const transcriptionLocal3 = montarTranscricao(rows);
+    const transcriptionLocal3 = buildTranscript(rows);
     if (!transcriptionLocal3) return { ok: false, motivo: "The conversation has no text to read the amount from." };
 
     const raw = await (deps.chamarModelo ?? callTemplateDefault)(transcriptionLocal3, organizationId);

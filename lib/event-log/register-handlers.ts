@@ -30,10 +30,10 @@ import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
 import { wonDealOrderTicketHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { supportCaseNoticeHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { handoffNoticeHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
-import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
 import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
-import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
+import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
 
 let _registered = false;
@@ -89,13 +89,13 @@ export function ensureHandlersRegistered(): void {
   registerHandler(handoffNoticeHandler);
 
 
-  registerHandler(avisoDePropostaNoWhatsAppHandler);
+  registerHandler(proposalNoticeOnWhatsAppHandler);
 
 
   registerHandler(appointmentNoticeOnWhatsAppHandler);
 
 
-  registerHandler(reenvioDesaceleradoHandler);
+  registerHandler(throttledRetryHandler);
 
 
   registerHandler(saleConversionHandler);

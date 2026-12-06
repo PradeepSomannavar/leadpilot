@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  etapasParaGravar,
-  MAX_ETAPAS,
-  normalizarProposta,
-  validarProposta,
-  type PropostaDeFunil,
+  stagesToSave,
+  MAX_STAGES,
+  normalizeProposal,
+  validateProposal,
+  type PipelineProposal,
 } from "@/lib/onboarding/proposta-de-funil";
-import { PACOTES, PACOTE_PADRAO } from "@/lib/onboarding/pacotes-de-funil";
+import { PACKAGES, DEFAULT_PACKAGE } from "@/lib/onboarding/pacotes-de-funil";
 import { STEPS_REQUIRING_STAGE, pipelineCoverage } from "@/lib/leads/agent-mapping";
 import { slugFromName } from "@/lib/leads/stage-editing";
 
-const OK: PropostaDeFunil = {
+const OK: PipelineProposal = {
   nome: "Appointments",
   etapas: [
     { nome: "New contact", passo: "new" },
@@ -25,8 +25,8 @@ describe("the quadros prontos", () => {
   it("every pacote é aceito by the próprio validador", () => {
 
 
-    for (const p of PACOTES) {
-      const r = validarProposta(p.proposta);
+    for (const p of PACKAGES) {
+      const r = validateProposal(p.proposta);
       expect(r.ok ? [] : r.erros, p.id).toEqual([]);
     }
   });
@@ -34,7 +34,7 @@ describe("the quadros prontos", () => {
   it("every pacote ensina the funcionário the percorrer the quadro inteiro", () => {
 
 
-    for (const p of PACOTES) {
+    for (const p of PACKAGES) {
       const coverage = pipelineCoverage(
         p.proposta.etapas.map((e, i) => ({
           id: String(i),
@@ -53,25 +53,25 @@ describe("the quadros prontos", () => {
 
 
     const jargon = /\b(MQL|SQL|lead scoring|prospecção|prospecções|funil de topo|fundo de funil|nutri)\w*/i;
-    const dirty = PACOTES.flatMap((p) =>
+    const dirty = PACKAGES.flatMap((p) =>
       p.proposta.etapas.filter((e) => jargon.test(e.nome)).map((e) => `${p.id}: ${e.nome}`),
     );
     expect(dirty).toEqual([]);
   });
 
   it("the pacote of último recurso existe and é genérico", () => {
-    expect(PACOTE_PADRAO.id).toBe("generico");
+    expect(DEFAULT_PACKAGE.id).toBe("generico");
   });
 
   it("each pacote tem the id único", () => {
-    const ids = PACOTES.map((p) => p.id);
+    const ids = PACKAGES.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
 describe("normalizar", () => {
   it("tira espaçthe sobrando and colapsa espaçthe internal", () => {
-    const p = normalizarProposta({
+    const p = normalizeProposal({
       nome: "  Agendamentos  ",
       etapas: [{ nome: " Novo   contato ", passo: "new" }],
     });
@@ -80,7 +80,7 @@ describe("normalizar", () => {
   });
 
   it("junta the colunas that the pessoa leria how the mesma", () => {
-    const p = normalizarProposta({
+    const p = normalizeProposal({
       nome: "X",
       etapas: [
         { nome: "Pós venda", passo: "new" },
@@ -93,7 +93,7 @@ describe("normalizar", () => {
   it("the etapa by passo — the segunda perde the passo, nãthe the vaga", () => {
 
 
-    const p = normalizarProposta({
+    const p = normalizeProposal({
       nome: "X",
       etapas: [
         { nome: "Primeiro", passo: "new" },
@@ -108,7 +108,7 @@ describe("normalizar", () => {
 
   it("passo that nãthe existe in the atendimento vira coluna without passo", () => {
     // O modelo inventa token ('mql', 'follow_up'); o CHECK do banco recusaria.
-    const p = normalizarProposta({
+    const p = normalizeProposal({
       nome: "X",
       etapas: [{ nome: "Nutrição", passo: "mql" }],
     });
@@ -116,39 +116,39 @@ describe("normalizar", () => {
   });
 
   it("corta the excesso in vez of entregar the quadro that nãthe cabe in the tela", () => {
-    const p = normalizarProposta({
+    const p = normalizeProposal({
       nome: "X",
       etapas: Array.from({ length: 20 }, (_, i) => ({ nome: `Etapa ${i}`, passo: null })),
     });
-    expect(p.etapas).toHaveLength(MAX_ETAPAS);
+    expect(p.etapas).toHaveLength(MAX_STAGES);
   });
 
   it("aguenta lixo in the lugar of the lista without explodir", () => {
 
 
-    expect(normalizarProposta({ nome: 42, etapas: "nada" }).etapas).toEqual([]);
-    expect(normalizarProposta({}).etapas).toEqual([]);
-    expect(normalizarProposta({ nome: "X", etapas: [null, 7, { passo: "new" }] }).etapas).toEqual([]);
+    expect(normalizeProposal({ nome: 42, etapas: "nada" }).etapas).toEqual([]);
+    expect(normalizeProposal({}).etapas).toEqual([]);
+    expect(normalizeProposal({ nome: "X", etapas: [null, 7, { passo: "new" }] }).etapas).toEqual([]);
   });
 
   it("nãthe inventa the coluna that falta", () => {
 
 
-    const p = normalizarProposta({ nome: "X", etapas: [{ nome: "Só essa", passo: "new" }] });
+    const p = normalizeProposal({ nome: "X", etapas: [{ nome: "Só essa", passo: "new" }] });
     expect(p.etapas).toHaveLength(1);
-    expect(validarProposta(p).ok).toBe(false);
+    expect(validateProposal(p).ok).toBe(false);
   });
 });
 
 describe("validar", () => {
   it("aceita the mínimo that conta the história of venda", () => {
-    expect(validarProposta(OK).ok).toBe(true);
+    expect(validateProposal(OK).ok).toBe(true);
   });
 
   it("rejection quadro without where fechar negócio", () => {
 
     // nenhum negócio deste tenant consegue ser fechado.
-    const r = validarProposta({
+    const r = validateProposal({
       ...OK,
       etapas: OK.etapas.map((e) => (e.passo === "won" ? { ...e, passo: null } : e)),
     });
@@ -157,7 +157,7 @@ describe("validar", () => {
   });
 
   it("rejection quadro without where colocar quem desistiu", () => {
-    const r = validarProposta({
+    const r = validateProposal({
       ...OK,
       etapas: OK.etapas.map((e) => (e.passo === "lost" ? { ...e, passo: null } : e)),
     });
@@ -166,25 +166,25 @@ describe("validar", () => {
   });
 
   it("rejection quadro curto demais", () => {
-    const r = validarProposta({ nome: "X", etapas: OK.etapas.slice(0, 2) });
+    const r = validateProposal({ nome: "X", etapas: OK.etapas.slice(0, 2) });
     expect(r.ok).toBe(false);
   });
 
   it("rejection quadro without name", () => {
-    expect(validarProposta({ ...OK, nome: "" }).ok).toBe(false);
+    expect(validateProposal({ ...OK, nome: "" }).ok).toBe(false);
   });
 
   it("acusa all the problemas of the vez", () => {
 
 
-    const r = validarProposta({ nome: "", etapas: [] });
+    const r = validateProposal({ nome: "", etapas: [] });
     expect(r.ok).toBe(false);
     expect(r.ok ? 0 : r.erros.length).toBeGreaterThanOrEqual(3);
   });
 });
 
 describe("virar rows of the database", () => {
-  const rows = etapasParaGravar(OK, slugFromName);
+  const rows = stagesToSave(OK, slugFromName);
 
   it("ganho and perda saem of the passo, NEVER of the field próprio", () => {
 
@@ -204,7 +204,7 @@ describe("virar rows of the database", () => {
   it("slugs that colidiriam recebem sufixo", () => {
 
 
-    const l = etapasParaGravar(
+    const l = stagesToSave(
       {
         nome: "X",
         etapas: [

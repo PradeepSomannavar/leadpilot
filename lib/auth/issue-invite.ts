@@ -1,7 +1,7 @@
 import {
   interfaceSettingsSchema,
-  INTERFACE_COMPLETA,
-  interfaceTemDestino,
+  FULL_INTERFACE,
+  interfaceHasDestination,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 import { randomUUID } from "node:crypto";
@@ -31,9 +31,9 @@ export async function issueInvite(input: {
   idioma?: Idioma;
 }) {
   const interfaceSettings = interfaceSettingsSchema.parse(
-    input.interfaceSettings ?? INTERFACE_COMPLETA,
+    input.interfaceSettings ?? FULL_INTERFACE,
   );
-  if (!interfaceTemDestino(interfaceSettings, input.role))
+  if (!interfaceHasDestination(interfaceSettings, input.role))
     throw new Error("Select at least one area allowed for the role.");
   const email = input.email.trim().toLowerCase();
   const inviteId = input.inviteId ?? randomUUID();

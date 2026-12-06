@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { presentationOfferedInTurn } from "@/lib/catalogo/apresentacao-ligada";
 
 vi.mock("@/lib/organizacao/capacidades", () => ({
-  capacidadesDaOrganizacao: vi.fn(async () => ["apresentacao_do_catalogo"]),
+  organizationCapabilities: vi.fn(async () => ["apresentacao_do_catalogo"]),
 }));
 
 const pool = new pg.Pool({

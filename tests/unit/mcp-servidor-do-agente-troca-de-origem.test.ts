@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoEmMemoria, type BancoEmMemoria } from "@/lib/mcp/servidor-externo/do-agente/banco-em-memoria.test-helper";
+import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/servidor-externo/do-agente/banco-em-memoria.test-helper";
 import type { Tables } from "@/lib/database.types";
 import type * as Oauth from "@/lib/mcp/servidor-externo/do-agente/oauth";
 
@@ -10,7 +10,7 @@ const SERVER = "5e5e5e5e-0000-4000-8000-000000000001";
 const ID_NEW = "5e5e5e5e-0000-4000-8000-0000000000aa";
 const OLD = "https://mcp-antigo.example.com/mcp";
 
-let database: BancoEmMemoria;
+let database: InMemoryDatabase;
 
 const revocations: Array<{ servidorEndpoint: string; noBanco: unknown }> = [];
 const records: Array<{ redirectUri: string; nomeDoCliente: string }> = [];
@@ -32,14 +32,14 @@ vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "B
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
-  revogarAcessosDoServidor: async (db: unknown, server: { endpoint: string }) => {
+  revokeServerAccess: async (db: unknown, server: { endpoint: string }) => {
     revocations.push({ servidorEndpoint: server.endpoint, noBanco: database.tabelas.ai_agent_mcp_servers![0]!.endpoint });
     return 1;
   },
 }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
   ...(await original<typeof Oauth>()),
-  descobrir: async (endpoint: string) => {
+  discover: async (endpoint: string) => {
     const o = new URL(endpoint).origin;
     return {
       recurso: endpoint,
@@ -52,7 +52,7 @@ vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
       metodosDeAutenticacaoNoToken: ["none"],
     };
   },
-  registrarCliente: async (url: string, entry: { redirectUri: string; nomeDoCliente: string }) => {
+  registerClient: async (url: string, entry: { redirectUri: string; nomeDoCliente: string }) => {
     records.push({ redirectUri: entry.redirectUri, nomeDoCliente: entry.nomeDoCliente });
     return "cliente-novo";
   },
@@ -68,7 +68,7 @@ beforeEach(() => {
   revocations.length = 0;
   records.length = 0;
   const o = new URL(OLD).origin;
-  database = bancoEmMemoria({
+  database = inMemoryDatabase({
     ai_agents: [{ id: AGENT, organization_id: ORG }],
     organizations: [{ ...ORGANIZATION }],
     ai_agent_mcp_servers: [

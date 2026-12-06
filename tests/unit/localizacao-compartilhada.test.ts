@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  corpoDaLocalizacao,
-  lerLocalizacao,
-  linkDoMapa,
-  localizacaoDaMensagem,
+  locationBody,
+  readLocation,
+  mapLink,
+  messageLocation,
 } from "@/lib/messaging/localizacao";
 import { fetchZernioLocation, isLocationMarker } from "@/lib/channels/zernio/localizacao";
 
@@ -14,13 +14,13 @@ const listing = (messages: unknown[]) =>
 
 describe("reading of coordinates", () => {
   it("accepts latitude/longitude and short forms", () => {
-    expect(lerLocalizacao({ latitude: -25.3, longitude: -57.5 })).toEqual({ latitude: -25.3, longitude: -57.5 });
-    expect(lerLocalizacao({ lat: "-25.3", lng: "-57.5" })).toEqual({ latitude: -25.3, longitude: -57.5 });
+    expect(readLocation({ latitude: -25.3, longitude: -57.5 })).toEqual({ latitude: -25.3, longitude: -57.5 });
+    expect(readLocation({ lat: "-25.3", lng: "-57.5" })).toEqual({ latitude: -25.3, longitude: -57.5 });
   });
 
   it("takes name and address when the customer chose a place with a name", () => {
-    const loc = lerLocalizacao({ latitude: -25.3, longitude: -57.5, name: "Shopping del Sol", address: "Av. Aviadores del Chaco" });
-    expect(corpoDaLocalizacao(loc!)).toBe(
+    const loc = readLocation({ latitude: -25.3, longitude: -57.5, name: "Shopping del Sol", address: "Av. Aviadores del Chaco" });
+    expect(locationBody(loc!)).toBe(
       "📍 Shopping del Sol — Av. Aviadores del Chaco — https://maps.google.com/?q=-25.3,-57.5",
     );
   });
@@ -35,15 +35,15 @@ describe("reading of coordinates", () => {
       null,
       "📍 Location",
     ]) {
-      expect(lerLocalizacao(bruto)).toBeNull();
+      expect(readLocation(bruto)).toBeNull();
     }
   });
 
   it("the recorded message is only pin when the TYPE says", () => {
     const metadata = { location: { latitude: -25.3, longitude: -57.5 } };
-    expect(localizacaoDaMensagem({ type: "location", metadata })).not.toBeNull();
-    expect(localizacaoDaMensagem({ type: "text", metadata })).toBeNull();
-    expect(linkDoMapa({ latitude: -25.3, longitude: -57.5 })).toBe("https://maps.google.com/?q=-25.3,-57.5");
+    expect(messageLocation({ type: "location", metadata })).not.toBeNull();
+    expect(messageLocation({ type: "text", metadata })).toBeNull();
+    expect(mapLink({ latitude: -25.3, longitude: -57.5 })).toBe("https://maps.google.com/?q=-25.3,-57.5");
   });
 });
 

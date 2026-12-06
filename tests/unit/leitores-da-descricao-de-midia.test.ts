@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LEITORES_DA_DESCRICAO } from "@/lib/messaging/media/leitura-adiada";
+import { DESCRIPTION_READERS } from "@/lib/messaging/media/leitura-adiada";
 
 const ROOT = join(__dirname, "..", "..");
 const RAIZES = ["lib", "app", "workers", "components", "hooks"];
@@ -44,7 +44,7 @@ describe("media description readers × lock predicate", () => {
   });
 
   it("the map is exactly the set of files that touch the column", () => {
-    const mapeados = Object.keys(LEITORES_DA_DESCRICAO).sort();
+    const mapeados = Object.keys(DESCRIPTION_READERS).sort();
     expect(
       achados,
       "Arquivo novo lê media_derived_text sem entrada em LEITORES_DA_DESCRICAO " +

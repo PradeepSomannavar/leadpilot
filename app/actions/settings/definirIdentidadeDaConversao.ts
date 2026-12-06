@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { FORMA_DO_ID_META } from "@/lib/plataformas-de-anuncio/meta/identidade";
+import { META_ID_PATTERN } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ResultadoIdentidadeDaConversao =
@@ -31,7 +31,7 @@ export type ResultadoIdentidadeDaConversao =
 const idMeta = z
   .string()
   .trim()
-  .refine((v) => v === "" || FORMA_DO_ID_META.test(v), "digits only, 5 to 64");
+  .refine((v) => v === "" || META_ID_PATTERN.test(v), "digits only, 5 to 64");
 
 const entradaSchema = z.object({
   page_id: idMeta,

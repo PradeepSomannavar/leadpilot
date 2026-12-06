@@ -36,7 +36,7 @@ function urls() {
 
 describe("Help content follows the menu context", () => {
   it("delegates to the real filter with the same five parameters as the Sidebar", () => {
-    const settings = navegacao.combinarInterfaces(
+    const settings = navegacao.combineInterfaces(
       { preset: "completa", destinos: ["/app/ajuda", "/app/contacts", "/app/kanban"] },
       { preset: "completa", destinos: ["/app/ajuda", "/app/contacts"] },
     );
@@ -44,7 +44,7 @@ describe("Help content follows the menu context", () => {
     const capabilities: NonNullable<ActiveOrg["capacidades_ligadas"]> = ["propostas"];
     authRef.activeOrg = { ...authRef.activeOrg!, interface_settings: settings,
       modulos_ligados: modules, capacidades_ligadas: capabilities };
-    const filter = vi.spyOn(navegacao, "destinosDaInterface");
+    const filter = vi.spyOn(navegacao, "interfaceDestinations");
     render(<AjudaConteudo />);
     expect(filter).toHaveBeenLastCalledWith(settings, false, "manager", modules, capabilities);
     expect(urls()).toEqual(["/app/contacts"]);
@@ -81,7 +81,7 @@ describe("Help content follows the menu context", () => {
       name: "Acompanhamento sintético", locale: "pt-BR", access_mode: "support_readonly", status: "active",
     } };
     authRef.activeOrg!.role = "viewer";
-    const filter = vi.spyOn(navegacao, "destinosDaInterface");
+    const filter = vi.spyOn(navegacao, "interfaceDestinations");
     render(<AjudaConteudo />);
     expect(filter).toHaveBeenLastCalledWith(undefined, false, "viewer", [], []);
     expect(urls()).toEqual(["/app/contacts", "/app/inbox", "/app/kanban", "/app/settings/atualizacao", "/app/team"]);

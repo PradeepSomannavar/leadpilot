@@ -8,7 +8,7 @@ import { createMcpServer } from "@/lib/mcp/server";
 import { McpAuthError, validateBearerToken } from "@/lib/mcp/auth";
 import { enabledModules } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { requestKey } from "@/lib/api/idempotency";
 import { z } from "zod";
 
@@ -57,7 +57,7 @@ async function handle(req: NextRequest): Promise<Response> {
     auth,
     requestId,
     await enabledModules(admin),
-    await capacidadesDaOrganizacao(admin, auth.organizationId),
+    await organizationCapabilities(admin, auth.organizationId),
     idempotencyKey ?? undefined,
   );
 

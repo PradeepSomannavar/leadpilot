@@ -10,13 +10,13 @@ const mocks = vi.hoisted(() => ({
   orcamentoDeIaDisponivel: vi.fn(),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/propostas/orcamento-de-ia-disponivel", () => ({
-  orcamentoDeIaDisponivel: mocks.orcamentoDeIaDisponivel,
+  availableAiBudget: mocks.orcamentoDeIaDisponivel,
 }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";

@@ -6,9 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { tenantCreationFields } from "@/lib/schemas/tenant-creation";
 import { toast } from "sonner";
@@ -99,7 +99,7 @@ export function NewTenantForm({
   const idioma = useIdioma();
   const router = useRouter();
   const createTenant = useCreateTenant();
-  const [ownerInterface, setOwnerInterface] = useState(INTERFACE_COMPLETA);
+  const [ownerInterface, setOwnerInterface] = useState(FULL_INTERFACE);
   const [slugLocked, setSlugLocked] = useState(false);
   const [created, setCreated] = useState<CreateTenantResponse["data"] | null>(null);
 
@@ -424,7 +424,7 @@ export function NewTenantForm({
                 disabled={
                   isSubmitting ||
                   !interfaceSettingsSchema.safeParse(ownerInterface).success ||
-                  !interfaceTemDestino(ownerInterface, "admin")
+                  !interfaceHasDestination(ownerInterface, "admin")
                 }
               >
                 {isSubmitting ? t("Creating...") : t("Create organization")}

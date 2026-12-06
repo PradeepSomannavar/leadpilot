@@ -13,9 +13,9 @@ import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
-import { truncar } from "@/lib/notifications/push_payload";
-import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
-import { idsDeOrgsParadas, OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { truncate } from "@/lib/notifications/push_payload";
+import { sendPushToUser } from "@/lib/notifications/web_push";
+import { inactiveOrgIds, InactiveOrgError } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ANTCEDENCIAS_DE_TAREFA_MIN,
@@ -186,7 +186,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
     // A SUSPENDED ORGANIZATION READS NOTHING. Suspension has no exception in
     // CLAUDE.md, and a task reminder isn't a loophole:
-  const suspended = new Set(await idsDeOrgsParadas(admin));
+  const suspended = new Set(await inactiveOrgIds(admin));
 
   const { data: tasks, error: tasksError } = await admin
     .from("crm_tasks")
@@ -281,9 +281,9 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         // PUSH: the SAME path used for pushes on created tasks (`criarTarefaInterna`) —
         // subscribe the PERSON's device, not the organization:
     try {
-      await enviarPushAoUsuario(task.organization_id, assignee, {
+      await sendPushToUser(task.organization_id, assignee, {
         title: text.titulo,
-        body: truncar(text.corpo),
+        body: truncate(text.corpo),
         tag: `task:${task.id}`,
         href: HREF_MINHAS_TAREFAS,
       });
@@ -357,7 +357,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         } catch (err) {
                     // The organization stopped between the read and send: this isn't an error, it's
                     // suspension (the outbound gate throws `OrgNaoOperanteError`).
-          if (err instanceof OrgNaoOperanteError) {
+          if (err instanceof InactiveOrgError) {
             skip("org_nao_operante");
             continue;
           }

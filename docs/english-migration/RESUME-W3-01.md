@@ -1,4 +1,28 @@
-# W3-01 checkpoint — EXP-05 verified
+# W3-01 checkpoint — EXP-06 checked
+
+## Current map: EXP-06
+
+- EXP-05 reconciled and pushed as **`4067755ee`**. Clean tree confirmed before EXP-06.
+- EXP-06 dry run and application each reported **1,551 symbols / 1,012 files / 0 failed**.
+- Initial typecheck found missed re-exports, string-keyed spies and `senderLabel`
+  shadowing in MessageBubble. Production repairs are ready (16 files); four excluded
+  scripts repaired. Primary fixed 224 mock export keys in 118 files.
+- Test-reference repairs split by filename (unit a–l + colocated tests, unit m–z +
+  DB invariants); fifth agent owns architecture labels and dynamic audit.
+- **User changed execution strategy:** no more broad per-map test/lint repeats.
+  Remaining maps use parallel repairs, per-map typecheck, reference scans, diff review,
+  then commit/push. Full lint and full unit suite run after EXP-09, followed only by
+  affected reruns. Preserve the prior evidence; do not claim unrun gates passed.
+- Runtime-literal audit completed: **648 production files / 0 literal changes**.
+  Final typecheck **exit 0**, static import/mock scan **exit 0 / 0 findings**,
+  `git diff --check` passed. Final audit also repaired the hoisted push-client mock's
+  `endPushOnThisDevice` key and its assertion references.
+- EXP-06 is ready to commit/push under the streamlined per-map policy.
+  **No EXP-06 lint or test suite was run**; these are deferred to the EXP-09 gate.
+  Next map: EXP-07 (632 symbols / 116 declaration files).
+  Logs/helpers: approved OpenCode temp `w3-exp06-*`; backups must use `.cjs.txt`.
+
+The EXP-05 sections below are historical.
 
 ## Latest accepted-map results
 

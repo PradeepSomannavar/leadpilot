@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 export function cadencesEnabled(settings: unknown): boolean {
@@ -16,6 +16,6 @@ export async function cadencesOn(db: SupabaseClient, orgId: string): Promise<boo
   try {
   if (!(await isModuleEnabled(db, "cadencias"))) return false;
   const { data, error } = await db.from("organizations").select("settings, status").eq("id", orgId).maybeSingle();
-  return !error && ehOperante(data?.status) && cadencesEnabled(data?.settings);
+  return !error && isOperating(data?.status) && cadencesEnabled(data?.settings);
   } catch { return false; }
 }

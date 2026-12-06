@@ -16,9 +16,9 @@ import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
 
-import { crmGetConversationHistory, resolverMidiasDoHistorico } from "./conversations";
+import { crmGetConversationHistory, resolveHistoryMedia } from "./conversations";
 
 const mockedList = vi.mocked(listMessagesHandler);
 const CONVERSATION_ID = "44444444-4444-4444-8444-444444444444";
@@ -54,14 +54,14 @@ beforeEach(() => {
 
 describe("resolverMidiasDoHistorico", () => {
   it("nãthe toca in the storage when none message tem míday", async () => {
-    const r = await resolverMidiasDoHistorico([msg({ id: "a", body: "oi" })]);
+    const r = await resolveHistoryMedia([msg({ id: "a", body: "oi" })]);
     expect(r.size).toBe(0);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
   it("míday guardada vira ready with the link; still nãthe guardada vira pending", async () => {
     createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://s/x?token=1" }, error: null });
-    const r = await resolverMidiasDoHistorico([
+    const r = await resolveHistoryMedia([
       msg({
         id: "audio",
         media_storage_path: "org/conv/a.ogg",
@@ -75,14 +75,14 @@ describe("resolverMidiasDoHistorico", () => {
     expect(r.has("texto")).toBe(false);
     expect(from).toHaveBeenCalledWith("whatsapp-media");
     expect(createSignedUrl).toHaveBeenCalledTimes(1);
-    expect(createSignedUrl).toHaveBeenCalledWith("org/conv/a.ogg", VALIDADE_DO_LINK_DE_MIDIA_S);
+    expect(createSignedUrl).toHaveBeenCalledWith("org/conv/a.ogg", MEDIA_LINK_TTL_S);
   });
 
   it("failure to the assinar NEVER derruba the histórico: vira pending", async () => {
     createSignedUrl.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     createSignedUrl.mockRejectedValueOnce(new Error("rede"));
     createSignedUrl.mockResolvedValueOnce({ data: { signedUrl: "" }, error: null });
-    const r = await resolverMidiasDoHistorico([
+    const r = await resolveHistoryMedia([
       msg({ id: "a", media_storage_path: "p/a" }),
       msg({ id: "b", media_storage_path: "p/b" }),
       msg({ id: "c", media_storage_path: "p/c" }),
@@ -92,7 +92,7 @@ describe("resolverMidiasDoHistorico", () => {
   });
 
   it("míday apagada by the retençãthe leaves expired, without tocar in the storage (the mesma régua of the 410 of the rota)", async () => {
-    const r = await resolverMidiasDoHistorico([
+    const r = await resolveHistoryMedia([
       msg({
         id: "podada",
         type: "audio",
@@ -106,7 +106,7 @@ describe("resolverMidiasDoHistorico", () => {
   });
 
   it("without link: guardada vira ready without assinar nada", async () => {
-    const r = await resolverMidiasDoHistorico([msg({ id: "audio", media_storage_path: "p/a" })], {
+    const r = await resolveHistoryMedia([msg({ id: "audio", media_storage_path: "p/a" })], {
       comLink: false,
     });
     expect(r.get("audio")).toEqual({ status: "ready", signedUrl: null });

@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { dataIsoNoFuso } from '@/lib/propostas/data-no-fuso';
+import { isoDateInTimeZone } from '@/lib/propostas/data-no-fuso';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 
 export interface OrgMemoryEntry {
@@ -54,7 +54,7 @@ export async function loadOrgMemory(
       order by e.created_at asc, e.id asc`,
     [tenantId],
   );
-  const todayLocal2 = dataIsoNoFuso(deps.agora ?? new Date(), fusoUtilizavel(entryRows[0]?.fuso));
+  const todayLocal2 = isoDateInTimeZone(deps.agora ?? new Date(), fusoUtilizavel(entryRows[0]?.fuso));
   const entries = activeEntries(entryRows, todayLocal2).map(({ fuso: _timeZone, ...entry }) => entry);
   return { content: docRows[0]?.content ?? null, entries };
 }

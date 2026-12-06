@@ -15,24 +15,24 @@ import {
 import { localeDeData } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
-import { MANIFESTACOES_POR_PAGINA, type ManifestacaoNaLista } from "@/lib/ouvidoria/tela";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import { REPORTS_PER_PAGE, type ListedReport } from "@/lib/ouvidoria/tela";
 
 /** A LISTA DA OUVIDORIA (#3611, fatia 3) — quatro colunas e um link. */
 
-const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
+const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
   concluida: "Completed",
 };
 
-const STATUS_VARIANTE: Record<StatusDaOuvidoria, "default" | "secondary" | "outline"> = {
+const STATUS_VARIANTE: Record<OmbudsmanStatus, "default" | "secondary" | "outline"> = {
   recebida: "secondary",
   em_analise: "outline",
   concluida: "default",
 };
 
-const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
+const CANAL_ROTULO: Record<OmbudsmanChannel, string> = {
   whatsapp: "WhatsApp",
   web: "Website",
   email: "Email",
@@ -48,7 +48,7 @@ function dataLegivel(iso: string, idioma: Idioma): string {
   return format(data, "dd/MM/yyyy HH:mm", { locale: localeDeData(idioma) });
 }
 
-function enderecoDaLista(status: StatusDaOuvidoria | null, pagina: number): string {
+function enderecoDaLista(status: OmbudsmanStatus | null, pagina: number): string {
   const qs = new URLSearchParams();
   if (status) qs.set("status", status);
   if (pagina > 1) qs.set("pagina", String(pagina));
@@ -65,11 +65,11 @@ export function TabelaDeManifestacoes({
   idioma,
   erro,
 }: {
-  manifestacoes: ManifestacaoNaLista[];
+  manifestacoes: ListedReport[];
   pagina: number;
   total: number;
   temMais: boolean;
-  statusFiltro: StatusDaOuvidoria | null;
+  statusFiltro: OmbudsmanStatus | null;
   idioma: Idioma;
   /** `true` quando a leitura falhou — a lista vazia seria uma mentira. */
   erro?: boolean;
@@ -185,7 +185,7 @@ export function TabelaDeManifestacoes({
           <span className="text-xs text-muted-foreground">
             {t("Page")} {pagina}
             {" · "}
-            {MANIFESTACOES_POR_PAGINA} {t("per page")}
+            {REPORTS_PER_PAGE} {t("per page")}
           </span>
           <Button asChild={temMais} variant="outline" size="sm" disabled={!temMais}>
             {temMais ? (

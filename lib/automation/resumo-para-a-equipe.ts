@@ -7,7 +7,7 @@ import {
   LEAD_TEXT_CAPS,
   sanitizeLeadText,
 } from "@/lib/escalacao/sanitizar-texto-do-lead";
-import { formatarMoeda } from "@/lib/propostas/moeda";
+import { formatCurrency } from "@/lib/propostas/moeda";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
 import { sanitizeTeamSummary } from "./sanitizar-resumo-para-a-equipe";
 
@@ -54,7 +54,7 @@ export function buildTeamSummary(entry: SummaryInput): string {
   const phone = entry.contato?.phone_number?.trim() ?? "";
   const value =
     typeof entry.lead.value_cents === "number" && entry.lead.value_cents > 0
-      ? formatarMoeda(entry.lead.value_cents, (entry.lead.currency ?? "BRL").toUpperCase())
+      ? formatCurrency(entry.lead.value_cents, (entry.lead.currency ?? "BRL").toUpperCase())
       : null;
 
   if (customer) rows.push(`${t("Client")}: ${customer}`);

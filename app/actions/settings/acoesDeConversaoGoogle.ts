@@ -11,11 +11,11 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 import {
-  criarAcaoDeConversao,
-  lerConexaoGoogleParaApi,
-  listarAcoesDeConversao,
-  type AcaoDeConversao,
-  type FalhaDaApiGoogle,
+  createConversionAction,
+  readGoogleApiConnection,
+  listConversionActions,
+  type ConversionAction,
+  type GoogleApiFailure,
 } from "@/lib/plataformas-de-anuncio/google/api-google-ads";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -23,7 +23,7 @@ type AccessError =
   "validation_failed" | "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "mfa_required";
 
 export type ResultadoDaAcaoGoogle<T> =
-  { ok: true; dados: T } | { ok: false; error: AccessError | FalhaDaApiGoogle; detalhe?: string };
+  { ok: true; dados: T } | { ok: false; error: AccessError | GoogleApiFailure; detalhe?: string };
 
 async function authorize(forWrite: boolean) {
   const authUser = await loadAuthUser();
@@ -40,13 +40,13 @@ async function authorize(forWrite: boolean) {
 }
 
 export async function listarAcoesDeConversaoGoogle(): Promise<
-  ResultadoDaAcaoGoogle<AcaoDeConversao[]>
+  ResultadoDaAcaoGoogle<ConversionAction[]>
 > {
   const access = await authorize(false);
   if (!access.ok) return access;
-  const connection = await lerConexaoGoogleParaApi(createAdminClient(), access.orgId);
+  const connection = await readGoogleApiConnection(createAdminClient(), access.orgId);
   if (!connection.ok) return { ok: false, error: connection.falha, detalhe: connection.detalhe };
-  const actions = await listarAcoesDeConversao(connection.dados);
+  const actions = await listConversionActions(connection.dados);
   if (!actions.ok) return { ok: false, error: actions.falha, detalhe: actions.detalhe };
   return { ok: true, dados: actions.dados };
 }
@@ -65,9 +65,9 @@ export async function criarAcaoDeConversaoGoogle(
   const access = await authorize(true);
   if (!access.ok) return access;
 
-  const connection = await lerConexaoGoogleParaApi(createAdminClient(), access.orgId);
+  const connection = await readGoogleApiConnection(createAdminClient(), access.orgId);
   if (!connection.ok) return { ok: false, error: connection.falha, detalhe: connection.detalhe };
-  const created = await criarAcaoDeConversao(connection.dados, {
+  const created = await createConversionAction(connection.dados, {
     nome: request.data.nome,
     categoria: request.data.categoria,
     incluirEmConversoes: request.data.incluir_em_conversoes,

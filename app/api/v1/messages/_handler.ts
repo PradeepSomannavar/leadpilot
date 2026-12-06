@@ -27,7 +27,7 @@ import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consul
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
-import { assertOrgOperante } from "@/lib/organizacao/operante";
+import { assertOrgIsOperating } from "@/lib/organizacao/operante";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -39,20 +39,20 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { channelDisabled } from "@/lib/channels/desativado";
 import { definitionButtons } from "@/lib/channels/botoes-da-definicao";
 import { verifyDefinition } from "@/lib/channels/conferir-definicao";
-import { CHAVE_DOS_BOTOES_DO_MODELO } from "@/lib/messaging/botoes-do-modelo";
+import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/botoes-do-modelo";
 import { windowState } from "@/lib/channels/janela";
 import {
-  CHAVE_DO_NOME_NA_METADATA,
-  nomeDeArquivoLimpo,
-  nomeDoAnexoParaEnviar,
+  METADATA_NAME_KEY,
+  cleanFilename,
+  outboundAttachmentName,
 } from "@/lib/messaging/media/nome-de-arquivo";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 import {
-  nomeDeArquivoSeguro,
-  nomeDoDocumentoParaEnvio,
+  safeFilename,
+  outboundDocumentName,
 } from "@/lib/messaging/media/nome-para-envio";
-import { semChavesDaDerivacao } from "@/lib/messaging/media/leitura-adiada";
+import { withoutDerivationKeys } from "@/lib/messaging/media/leitura-adiada";
 import {
   buildVcard,
   normalizePhoneForDisplay,
@@ -69,13 +69,13 @@ import {
   numberOverview,
   numberVerdict,
 } from "@/lib/channels/numero-do-atendente";
-import { emitirFalhaDeEntrega } from "@/lib/messaging/falha-de-entrega";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
-import { mascararTextoRetido, perfisDoTextoRetido } from "@/lib/messaging/texto-retido";
-import { pedirReenvioDoDesacelerado, reenvioDesaceleradoAtende } from "@/lib/messaging/reenvio-desacelerado";
+import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/texto-retido";
+import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
 import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
-import { aplicarAssinatura, configAssinatura, linhaDeAssinatura } from "@/lib/messaging/assinatura";
-import { nomeDoAgenteDeIA } from "@/lib/messaging/nome-do-agente-de-ia";
+import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
+import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -336,10 +336,10 @@ export async function listMessagesHandler(
       .eq("id", ctx.organization_id)
       .limit(1);
     const settings = ((orgs ?? []) as Array<{ settings?: unknown }>)[0]?.settings ?? null;
-    gateEnabled = perfisDoTextoRetido(settings).length > 0;
+    gateEnabled = retainedTextRoles(settings).length > 0;
   }
   return {
-    messages: page.map((m) => mascararTextoRetido(m, gateEnabled)).reverse(),
+    messages: page.map((m) => maskRetainedText(m, gateEnabled)).reverse(),
     cursor,
     has_more: hasMore,
   };
@@ -354,7 +354,7 @@ export function previewFrom(input: {
   type?: string;
 }): string {
   if (!input.body && !input.media_url && !input.media_storage_path) return "";
-  return previaDaMensagem(input.body ?? null, input.type ?? "media");
+  return messagePreview(input.body ?? null, input.type ?? "media");
 }
 
 /**
@@ -380,7 +380,7 @@ export async function sendMessageHandler(
   input: SendMessageInput,
 ): Promise<Message> {
   // A stopped organization (suspended, redacted, archived) sends nothing.
-  await assertOrgOperante(supabase, ctx.organization_id);
+  await assertOrgIsOperating(supabase, ctx.organization_id);
   if (ctx.prospectingDelivery) await assertProspectingDelivery(supabase, ctx.prospectingDelivery);
   if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
   if (ctx.approvedReply) await assertApprovedReplySupabase(supabase, ctx.approvedReply);
@@ -589,7 +589,7 @@ export async function sendMessageHandler(
   // send that needs the anti-SSRF guard, before the row exists.
   if (input.media_url && !input.media_storage_path) {
     try {
-      await assertUrlDeMidiaSegura(input.media_url);
+      await assertSafeMediaUrl(input.media_url);
     } catch (error) {
       throw new ApiError(
         422,
@@ -616,7 +616,7 @@ export async function sendMessageHandler(
   // The name of the sending agent is read ONCE and serves two consumers:
   const agentName =
     origemDoEmissor === "ai" && agentId !== null
-      ? await nomeDoAgenteDeIA(supabase, ctx.organization_id, agentId)
+      ? await aiAgentName(supabase, ctx.organization_id, agentId)
       : null;
   let signature: string | null = null;
   if (origemDoEmissor === "user" || origemDoEmissor === "ai") {
@@ -625,7 +625,7 @@ export async function sendMessageHandler(
       .select("settings")
       .eq("id", ctx.organization_id)
       .maybeSingle();
-    const configAss = configAssinatura(orgSignature?.settings);
+    const configAss = signatureConfig(orgSignature?.settings);
     const coberta =
       (origemDoEmissor === "user" && configAss.humanos) ||
       (origemDoEmissor === "ai" && configAss.ia);
@@ -636,7 +636,7 @@ export async function sendMessageHandler(
       }
       // #3310: with `por_agente` enabled, AI signs with the name of the AGENT WHO
       // SENT (`ai_agents.name`) — with two agents on the same number, the customer …
-      signature = linhaDeAssinatura(
+      signature = signatureLine(
         configAss,
         origemDoEmissor,
         attendantName,
@@ -647,7 +647,7 @@ export async function sendMessageHandler(
 
   /** The body with the signature, when it applies to this origin and there's text. */
   const channelBody = (text: string | null): string | null =>
-    aplicarAssinatura(signature, text) ?? null;
+    applySignature(signature, text) ?? null;
 
   if (input.type === "contact") {
     const sharedId = input.metadata?.shared_contact_id;
@@ -795,12 +795,12 @@ export async function sendMessageHandler(
   }
 
   // The BUTTONS the model sends to the customer, stored on the row itself:
-  const { [CHAVE_DOS_BOTOES_DO_MODELO]: _customerButtons, ...metadataDeEntrada } = input.metadata ?? {};
+  const { [TEMPLATE_BUTTONS_KEY]: _customerButtons, ...metadataDeEntrada } = input.metadata ?? {};
   // The name the PERSON gave the file (#4457). The bucket path is born as
   // `out-<uuid>.<ext>`, so it has no readable name;
   const originalAttachmentName = input.media_storage_path
-    ? nomeDeArquivoLimpo(input.media_filename)
-    : nomeDeArquivoSeguro(input.media_filename);
+    ? cleanFilename(input.media_filename)
+    : safeFilename(input.media_filename);
   const sentTemplateButtons =
     input.type === "template"
       ? await definitionButtons(supabase, {
@@ -842,13 +842,13 @@ export async function sendMessageHandler(
     metadata: {
       // Media-derivation keys (drain anchor, deferred-photo marker)
       // belong to the server:
-      ...semChavesDaDerivacao(metadataDeEntrada),
+      ...withoutDerivationKeys(metadataDeEntrada),
       // Deliberately after the client's `metadata`: the file name is SEND data
       // (#4457), and the API client doesn't overwrite it via metadata.
-      ...(originalAttachmentName ? { [CHAVE_DO_NOME_NA_METADATA]: originalAttachmentName } : {}),
+      ...(originalAttachmentName ? { [METADATA_NAME_KEY]: originalAttachmentName } : {}),
       ...(ctx.actor.type === "ai_agent" ? { ai_actor_id: ctx.actor.id } : {}),
       ...(origemDoEmissor === "ai" ? { ai_actor_name: agentName } : {}),
-      ...(sentTemplateButtons.length > 0 ? { [CHAVE_DOS_BOTOES_DO_MODELO]: sentTemplateButtons } : {}),
+      ...(sentTemplateButtons.length > 0 ? { [TEMPLATE_BUTTONS_KEY]: sentTemplateButtons } : {}),
       // Both names travel STORED because the bubble doesn't join: "Fulano ·
       // via {token}" is drawn from the row itself.
       ...(ctx.onBehalfOf
@@ -1072,7 +1072,7 @@ export async function sendMessageHandler(
           throw new Error(`storage_sign_failed: ${signErr?.message ?? "no_url"}`);
         }
         // The ORIGINAL name wins over the bucket's random basename (#4457).
-        const filename = nomeDoAnexoParaEnviar(input.media_filename, input.media_storage_path);
+        const filename = outboundAttachmentName(input.media_filename, input.media_storage_path);
         await checkBoundary();
         ({ externalId } = await adapter.send({
           beforeSend: checkBoundary,
@@ -1094,7 +1094,7 @@ export async function sendMessageHandler(
       } else if (input.media_url) {
         // The commercial proposal spec already anticipated this ("Send | sendFile with
         // media_url") and it was never wired up:
-        const documentName = nomeDoDocumentoParaEnvio({
+        const documentName = outboundDocumentName({
           nomeExplicito: input.media_filename,
           metadata: input.metadata,
           url: input.media_url,
@@ -1258,7 +1258,7 @@ export async function sendMessageHandler(
       if (
         adapter.codes.throttled &&
         msg.startsWith(adapter.codes.throttled) &&
-        reenvioDesaceleradoAtende(message.sent_via ?? origemDaMensagem(ctx.actor))
+        throttledRetryApplies(message.sent_via ?? origemDaMensagem(ctx.actor))
       ) {
         const { data: queued } = await supabase
           .from("messages")
@@ -1270,7 +1270,7 @@ export async function sendMessageHandler(
           .select(MSG_COLS)
           .maybeSingle();
         if (queued) message = queued as unknown as Message;
-        await pedirReenvioDoDesacelerado(supabase, {
+        await requestThrottledRetry(supabase, {
           organizationId: ctx.organization_id,
           messageId: message.id,
           queuedReason: adapter.codes.throttled,
@@ -1306,7 +1306,7 @@ export async function sendMessageHandler(
         message = updated as unknown as Message;
         // The row became `failed` — NOW the integrator needs to know
         // (#1614). This is the path for pre-flight send failures;
-        await emitirFalhaDeEntrega(supabase, {
+        await emitDeliveryFailure(supabase, {
           organizationId: ctx.organization_id,
           source: "messages-send",
           requestId: ctx.requestId,

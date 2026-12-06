@@ -14,7 +14,7 @@ import {
   crmCreateLead,
   crmUpdateLead,
   crmMoveLeadStage,
-  crmRetomarLead,
+  crmResumeLead,
   crmProposeLeadFieldsFromDocument,
 } from "./leads";
 import { crmGetPipelineForecast, crmListPipelines } from "./pipelines";
@@ -44,9 +44,9 @@ import {
   crmSaveOrgMemory,
 } from "./evolucao";
 import { crmListContactOrders, crmSearchProducts } from "./comercio";
-import { crmGetHonorariosContrato, crmListHonorariosParcelas } from "./honorarios";
+import { crmGetProfessionalFeeContract, crmListProfessionalFeeInstallments } from "./honorarios";
 import { crmDescribeExternalData, crmQueryExternalData } from "./dados-externos";
-import { crmConsultarReceita } from "./receitas-externas";
+import { crmQueryRevenue } from "./receitas-externas";
 import { crmListPrivacyRequests } from "./privacidade";
 import { crmGetProspectingSiteAudit } from "./prospeccao-site";
 import {
@@ -86,7 +86,7 @@ import {
   crmCloseDemand,
   crmProposeReactivation,
 } from "./retencao";
-import { crmDraftProposal, crmPrepararProposta } from "./propostas";
+import { crmDraftProposal, crmPrepareProposal } from "./propostas";
 
 // Cast via `unknown` porque McpToolDefinition<TInput> nao e covariante
 // em TInput (handler usa TInput em posicao contravariante).
@@ -113,12 +113,12 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmSaveOrgMemory,
   crmListContactOrders,
   crmSearchProducts,
-  crmGetHonorariosContrato,
-  crmListHonorariosParcelas,
-  crmPrepararProposta,
+  crmGetProfessionalFeeContract,
+  crmListProfessionalFeeInstallments,
+  crmPrepareProposal,
   crmDescribeExternalData,
   crmQueryExternalData,
-  crmConsultarReceita,
+  crmQueryRevenue,
   crmListPrivacyRequests,
   crmGetProspectingSiteAudit,
   // read — organizar a operação (W4)
@@ -146,7 +146,7 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmCreateLead,
   crmUpdateLead,
   crmMoveLeadStage,
-  crmRetomarLead,
+  crmResumeLead,
   crmProposeLeadFieldsFromDocument,
   crmSendWhatsappMessage,
   // #4129 — o material cadastrado da empresa, como documento. Serve ao wire

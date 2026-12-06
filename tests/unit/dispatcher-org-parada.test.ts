@@ -10,7 +10,7 @@ import {
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { pinRetryHandler } from "@/lib/channels/zernio/pino-reintento.handler";
-import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
+import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { campaignReplyHandler } from "@/lib/campanhas/resposta.handler";
 import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
@@ -34,7 +34,7 @@ import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
 import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
 import { wonDealOrderTicketHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
-import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentiment.handler";
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";
@@ -75,7 +75,7 @@ const JUMP: EventHandler[] = [
   webPushInboundHandler,
   supportCaseNoticeHandler,
   handoffNoticeHandler,
-  avisoDePropostaNoWhatsAppHandler,
+  proposalNoticeOnWhatsAppHandler,
   appointmentNoticeOnWhatsAppHandler,
   saleConversionHandler,
   qualificationConversionHandler,
@@ -84,7 +84,7 @@ const JUMP: EventHandler[] = [
   metaClickConversionHandler,
   pinRetryHandler,
 
-  reenvioDesaceleradoHandler,
+  throttledRetryHandler,
 ];
 
 const PREFIX_OF_TEST = "teste-org-parada";

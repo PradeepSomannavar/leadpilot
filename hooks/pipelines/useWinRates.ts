@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
 
 export interface LinhaDeTempoNaEtapa {
   etapa_id: string;
@@ -29,7 +29,7 @@ export interface RespostaDasTaxas {
   dias: number;
   truncado: boolean;
   minimo_de_casos: number;
-  taxas: TaxaDaEtapa[];
+  taxas: StageRate[];
   tempo_na_etapa?: BlocoDeTempoNaEtapa;
 }
 

@@ -13,7 +13,7 @@ import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { VideoMedia } from "@/components/inbox/media/VideoMedia";
 import { TextoComLinks } from "@/components/inbox/TextoComLinks";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
-import { partesDoCorpo } from "@/lib/notifications/mentions";
+import { bodyParts } from "@/lib/notifications/mentions";
 
 export function NoteMedia({ note }: { note: Note }) {
   const t = useT();
@@ -103,7 +103,7 @@ export function NoteCard({ note, onDelete }: Props) {
         <NoteMedia note={note} />
         {note.body && (
           <p className="mt-1 whitespace-pre-wrap wrap-anywhere leading-snug">
-            {partesDoCorpo(note.body).map((part, i) =>
+            {bodyParts(note.body).map((part, i) =>
               part.mencao ? (
                 <span key={i} className="rounded-sm bg-warning/25 px-0.5 font-semibold">
                   {`@${part.mencao.nome}`}

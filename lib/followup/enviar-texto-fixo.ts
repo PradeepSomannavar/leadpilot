@@ -21,9 +21,9 @@ import { pacingDeferral } from "@/lib/followup/ritmo-do-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
-import { recusaDeMidiaForaDaJanela } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
+import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 function bridgeSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   const base = createSupabaseAdminClient(admin);
@@ -124,9 +124,9 @@ export async function sendPendingFixedText(
         typeof payload.fixed_media_url === "string" && payload.fixed_media_url.trim()
           ? payload.fixed_media_url.trim()
           : null;
-      let media: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
+      let media: { type: MediaTypeWithCaption; mime: string } | null = null;
       if (mediaUrl) {
-        const classified = classificarMidiaComLegenda(mediaUrl);
+        const classified = classifyMediaWithCaption(mediaUrl);
         if (!classified.ok) {
           logger.warn("[followup] texto fixo com mídia recusada", {
             organization_id: job.organization_id,
@@ -297,7 +297,7 @@ export async function sendPendingFixedText(
 
 
       if (media) {
-        const rejection = await recusaDeMidiaForaDaJanela(admin, {
+        const rejection = await outOfWindowMediaRejection(admin, {
           organizationId: job.organization_id as string,
           conversationId,
           agora: new Date(),
@@ -349,13 +349,13 @@ export async function sendPendingFixedText(
         if (failureOfRead) throw failureOfRead;
         revoked = fact === true;
       }
-      if (err instanceof OrgNaoOperanteError || revoked) {
+      if (err instanceof InactiveOrgError || revoked) {
 
 
         const { error: failureOfDiscard } = await admin.rpc("fn_followup_turno_descartado", { p_org: job.organization_id, p_job: job.id });
         if (failureOfDiscard) throw failureOfDiscard;
       }
-      await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof OrgNaoOperanteError,message,
+      await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof InactiveOrgError,message,
         err instanceof CalendarDeferredError
           ? { retryAt: err.protection.reavaliar_em ?? null, hold: err.protection.motivo !== "leitura_indisponivel" }
           : undefined);

@@ -4,8 +4,8 @@
 import { useT } from "@/hooks/i18n/useT";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
-import { mesLegivel } from "@/lib/metas/periodo";
+import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
+import { readableMonth } from "@/lib/metas/periodo";
 import { MOEDA_PADRAO, formatValorDoNegocio } from "@/lib/money";
 import Link from "next/link";
 
@@ -34,12 +34,12 @@ interface Props {
    * As duas parcelas do período (fatia 2, item 1, da #3602). Ausente ou
    * `null` = nada a mostrar (resposta antiga ou leitura ainda sem o bloco).
    */
-  valores?: ValoresDoPeriodo | null;
+  valores?: PeriodValues | null;
 }
 
 export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
   const t = useT();
-  const mes = mesLegivel(periodo);
+  const mes = readableMonth(periodo);
 
   return (
     <Card>

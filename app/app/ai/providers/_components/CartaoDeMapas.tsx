@@ -13,14 +13,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import type { MotivoDaFalha } from "@/lib/mapas/geocodificacao";
+import type { FailureReason } from "@/lib/mapas/geocodificacao";
 
 interface MapState {
   configurada: boolean;
   ultimos4: string | null;
 }
 
-type Teste = { ok: true; endereco: string } | { ok: false; motivo: MotivoDaFalha | "erro"; detalhe: string | null };
+type Teste = { ok: true; endereco: string } | { ok: false; motivo: FailureReason | "erro"; detalhe: string | null };
 
 async function readBody(res: Response): Promise<{ data?: unknown; error?: { message?: string } }> {
   try {
@@ -117,7 +117,7 @@ export function CartaoDeMapas() {
   const canTest = Boolean(key.trim()) || Boolean(state?.configurada);
 
 // Explain what each failure requires in plain language, not Google's status.
-  const explanation: Record<MotivoDaFalha | "erro", string> = {
+  const explanation: Record<FailureReason | "erro", string> = {
     api_desativada: t(
       "The Geocoding API is not enabled in this key's project. In Google Cloud: APIs & Services › Library › Geocoding API › Enable.",
     ),

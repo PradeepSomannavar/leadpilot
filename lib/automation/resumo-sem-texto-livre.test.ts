@@ -28,7 +28,7 @@ import "@/lib/automation/actions/notify-team";
 import "@/lib/automation/actions/send-email";
 import type { ActionCtx } from "@/lib/automation/types";
 import { sendEmail } from "@/lib/email/roteador";
-import { formatarMoeda } from "@/lib/propostas/moeda";
+import { formatCurrency } from "@/lib/propostas/moeda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MEMBER = "22222222-2222-4222-8222-222222222222";
@@ -195,7 +195,7 @@ describe.each([
     expect(output).not.toContain("da Silva");
     expect(output).toContain("Phone: +5511988887777");
     expect(output, "o título do negócio é texto livre").not.toContain("Deal:");
-    expect(output).toContain(`Value: ${formatarMoeda(120_000, "BRL")}`);
+    expect(output).toContain(`Value: ${formatCurrency(120_000, "BRL")}`);
     expect(output.split("\n")).toContain("Score: 72%");
     expect(output).toContain(`Open deal: https://crm.acme.com.br/app/leads/${LEAD}`);
   });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthUser, UserOrgMembership } from "@/lib/auth/types";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 
 const state = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
@@ -94,7 +94,7 @@ describe("orgAtivaSemPortao / resolveActiveOrg — the stopped org", () => {
     state.cookie = cookie;
     const u = user([...orgs]);
     const withoutPortao = await orgActiveWithoutPortao(u);
-    if (ehOperante(withoutPortao?.org_status)) {
+    if (isOperating(withoutPortao?.org_status)) {
       await expect(resolveActiveOrg(u)).resolves.toMatchObject({ orgId: withoutPortao!.orgId });
     } else {
       await expect(resolveActiveOrg(u)).rejects.toThrow("redirect:/account-suspended");

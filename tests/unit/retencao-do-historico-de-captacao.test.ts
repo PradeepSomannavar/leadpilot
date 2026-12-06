@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { podarHistoricoDeCaptacao } from "@/lib/webhooks/retencao-da-captacao";
 import {
-  RETENCAO_CAPTACAO_DIAS_PADRAO,
-  RETENCAO_CAPTACAO_DIAS_PISO,
+  DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
+  MIN_LEAD_CAPTURE_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 interface Order {
@@ -65,22 +65,22 @@ describe("pruning the fundraising history — the floor", () => {
   it("a horizon BELOW the floor is raised to the floor, not obeyed", () => {
     const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "1" }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PISO);
-      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PISO);
+      expect(r.diasAplicados).toBe(MIN_LEAD_CAPTURE_RETENTION_DAYS);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(MIN_LEAD_CAPTURE_RETENTION_DAYS);
     });
   });
 
   it("zero does not turn off pruning or erase everything — and it falls into the STANDARD, not the floor", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "0" }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(r.diasAplicados).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
     });
   });
 
   it("NEGATIVE also falls into the pattern — it never becomes a date in the future", () => {
     const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "-30" }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(r.diasAplicados).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
       expect(daysInLimit(orders[0]!.limiteRecebido!)).toBeGreaterThan(0);
     });
   });
@@ -94,8 +94,8 @@ describe("pruning the fundraising history — the floor", () => {
   });
 
   it("the floor is not too generous to the point of never pruning", () => {
-    expect(RETENCAO_CAPTACAO_DIAS_PISO).toBeGreaterThanOrEqual(30);
-    expect(RETENCAO_CAPTACAO_DIAS_PISO).toBeLessThan(RETENCAO_CAPTACAO_DIAS_PADRAO);
+    expect(MIN_LEAD_CAPTURE_RETENTION_DAYS).toBeGreaterThanOrEqual(30);
+    expect(MIN_LEAD_CAPTURE_RETENTION_DAYS).toBeLessThan(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
   });
 });
 
@@ -151,22 +151,22 @@ describe("pickup history pruning — the missing key and the trash", () => {
   it("key MISSING uses the default without warning — it is the path of every installation that has never edited .env", () => {
     const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: undefined }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
-      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(r.diasAplicados).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
     });
   });
 
   it("NON-NUMERIC value falls into pattern, not floor — junk does not shorten retention", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "trezentos" }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(r.diasAplicados).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
     });
   });
 
   it("silent suffix is garbage, not 365 — `365d` does not pass as a number", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365d" }).then((r) => {
-      expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(r.diasAplicados).toBe(DEFAULT_LEAD_CAPTURE_RETENTION_DAYS);
     });
   });
 });

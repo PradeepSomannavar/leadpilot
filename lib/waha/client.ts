@@ -4,7 +4,7 @@ import { describeWahaServer, type WahaServerCapabilities } from "@/lib/channels/
 
 import { logger } from "@/lib/logger";
 import { wahaPayloadSchema, type WahaPayload } from "@/lib/waha/envelope";
-import { classificarFalhaDeAlcance, explicarFalhaDeAlcance } from "@/lib/net/alcance";
+import { classifyReachabilityFailure, explainReachabilityFailure } from "@/lib/net/alcance";
 import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
 
 export const CONVERSAS_IGNORADAS = {
@@ -737,9 +737,9 @@ export class WahaClient {
 }
 
 export function wahaFriendlyError(errorLocal: unknown): string {
-  const failure = classificarFalhaDeAlcance(errorLocal);
+  const failure = classifyReachabilityFailure(errorLocal);
   if (failure !== "indeterminada") {
-    return explicarFalhaDeAlcance(failure, "o WhatsApp (WAHA)");
+    return explainReachabilityFailure(failure, "o WhatsApp (WAHA)");
   }
   const msg = errorLocal instanceof Error ? errorLocal.message : String(errorLocal ?? "unknown");
   return `Failure communicating with WhatsApp (WAHA): ${msg}`;

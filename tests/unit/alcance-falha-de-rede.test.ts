@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  alvoDe,
-  classificarFalhaDeAlcance,
-  explicarFalhaDeAlcance,
+  targetOf,
+  classifyReachabilityFailure,
+  explainReachabilityFailure,
 } from "@/lib/net/alcance";
 import { wahaFriendlyError } from "@/lib/waha/client";
 
@@ -29,38 +29,38 @@ describe("classificarFalhaDeAlcance", () => {
     expect((error as { code?: string }).code).toBeUndefined();
     expect(error.message).toBe("fetch failed");
 
-    expect(classificarFalhaDeAlcance(error)).toBe("endereco_nao_resolve");
+    expect(classifyReachabilityFailure(error)).toBe("endereco_nao_resolve");
   });
 
   it("comes down by AggregateError (host with multiple IPs)", () => {
-    expect(classificarFalhaDeAlcance(fetchFailedAgregado("ECONNREFUSED", "ECONNREFUSED"))).toBe(
+    expect(classifyReachabilityFailure(fetchFailedAgregado("ECONNREFUSED", "ECONNREFUSED"))).toBe(
       "conexao_recusada",
     );
   });
 
   it("separates non-existent address from closed door — they are opposite actions", () => {
-    const dns = classificarFalhaDeAlcance(fetchFailed("ENOTFOUND"));
-    const port = classificarFalhaDeAlcance(fetchFailed("ECONNREFUSED"));
+    const dns = classifyReachabilityFailure(fetchFailed("ENOTFOUND"));
+    const port = classifyReachabilityFailure(fetchFailed("ECONNREFUSED"));
     expect(dns).toBe("endereco_nao_resolve");
     expect(port).toBe("conexao_recusada");
     expect(dns).not.toBe(port);
   });
 
   it("classifies host unreachable and timed out", () => {
-    expect(classificarFalhaDeAlcance(fetchFailed("EHOSTUNREACH"))).toBe("host_inalcancavel");
-    expect(classificarFalhaDeAlcance(fetchFailed("UND_ERR_CONNECT_TIMEOUT"))).toBe("tempo_esgotado");
+    expect(classifyReachabilityFailure(fetchFailed("EHOSTUNREACH"))).toBe("host_inalcancavel");
+    expect(classifyReachabilityFailure(fetchFailed("UND_ERR_CONNECT_TIMEOUT"))).toBe("tempo_esgotado");
 
-    expect(classificarFalhaDeAlcance(new Error("timeout after 3000ms"))).toBe("tempo_esgotado");
+    expect(classifyReachabilityFailure(new Error("timeout after 3000ms"))).toBe("tempo_esgotado");
   });
 
   it("accepts the already flattened message, for the points that missed the raw error", () => {
-    expect(classificarFalhaDeAlcance("getaddrinfo ENOTFOUND waha")).toBe("endereco_nao_resolve");
+    expect(classifyReachabilityFailure("getaddrinfo ENOTFOUND waha")).toBe("endereco_nao_resolve");
   });
 
   it("what you don't know how to classify becomes 'indeterminate' - not a plausible cause", () => {
-    expect(classificarFalhaDeAlcance(new Error("algo completamente diferente"))).toBe("indeterminada");
-    expect(classificarFalhaDeAlcance(null)).toBe("indeterminada");
-    expect(classificarFalhaDeAlcance(undefined)).toBe("indeterminada");
+    expect(classifyReachabilityFailure(new Error("algo completamente diferente"))).toBe("indeterminada");
+    expect(classifyReachabilityFailure(null)).toBe("indeterminada");
+    expect(classifyReachabilityFailure(undefined)).toBe("indeterminada");
   });
 
   it("does not crash with cyclic `cause`", () => {
@@ -68,7 +68,7 @@ describe("classificarFalhaDeAlcance", () => {
     const b = new Error("b") as Error & { cause?: unknown };
     a.cause = b;
     b.cause = a;
-    expect(classificarFalhaDeAlcance(a)).toBe("indeterminada");
+    expect(classifyReachabilityFailure(a)).toBe("indeterminada");
   });
 });
 
@@ -83,12 +83,12 @@ describe("explicarFalhaDeAlcance", () => {
         "tls_recusado",
         "indeterminada",
       ] as const
-    ).map((f) => explicarFalhaDeAlcance(f, "o WhatsApp (WAHA)"));
+    ).map((f) => explainReachabilityFailure(f, "o WhatsApp (WAHA)"));
     expect(new Set(phrases).size).toBe(phrases.length);
   });
 
   it("non-existent address DOES NOT have the service checked — that was the defect", () => {
-    const phrase = explicarFalhaDeAlcance("endereco_nao_resolve", "o WhatsApp (WAHA)");
+    const phrase = explainReachabilityFailure("endereco_nao_resolve", "o WhatsApp (WAHA)");
     expect(phrase).toMatch(/Configuration/i);
     expect(phrase).not.toMatch(/container/i);
     expect(phrase).not.toMatch(/no ar/i);
@@ -114,14 +114,14 @@ describe("wahaFriendlyError", () => {
 
 describe("alvoDe", () => {
   it("shows protocol, host and port — and discards path and query", () => {
-    expect(alvoDe("https://waha.exemplo.com.br:3000/api/sessions?token=segredo")).toBe(
+    expect(targetOf("https://waha.exemplo.com.br:3000/api/sessions?token=segredo")).toBe(
       "https://waha.exemplo.com.br:3000",
     );
-    expect(alvoDe("http://waha:3000")).toBe("http://waha:3000");
-    expect(alvoDe("https://exemplo.com/x")).toBe("https://exemplo.com");
+    expect(targetOf("http://waha:3000")).toBe("http://waha:3000");
+    expect(targetOf("https://exemplo.com/x")).toBe("https://exemplo.com");
   });
 
   it("invalid address does not explode the health check", () => {
-    expect(alvoDe("nao-e-uma-url")).toBe("(invalid address)");
+    expect(targetOf("nao-e-uma-url")).toBe("(invalid address)");
   });
 });

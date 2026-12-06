@@ -16,12 +16,12 @@ import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 import { runRoutingWorker } from "@/lib/routing/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ResultadoDeTarefa = {
+export type TaskResult = {
   id: string;
   ok: boolean;
   detalhe?: string;
@@ -38,18 +38,18 @@ async function enqueueFollowup(job: FollowupJobRequest): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: TickDeps): Promise<number> {
+export async function applyArrivedReplies(admin: SupabaseClient, deps: TickDeps): Promise<number> {
   const { data, error } = await admin
     .from("followup_enrollments")
     .select("*, organizations:organization_id!inner(status)")
     .in("status", ["waiting_reply"])
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .limit(40);
   if (error) throw new Error(error.message);
   let n = 0;
   const rows = (data ?? []).filter((row) =>
-    ehOperante(
-      statusDaOrgEmbutida(
+    isOperating(
+      embeddedOrgStatus(
         (row as { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null })
           .organizations,
       ),
@@ -86,12 +86,12 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
   return n;
 }
 
-export async function executarTickDoRelogio(): Promise<{
-  tarefas: ResultadoDeTarefa[];
+export async function runClockTick(): Promise<{
+  tarefas: TaskResult[];
   mexeu: boolean;
 }> {
   const admin = createAdminClient();
-  const tasks: ResultadoDeTarefa[] = [];
+  const tasks: TaskResult[] = [];
   let changed = false;
 
   const one = async (id: string, fn: () => Promise<unknown>): Promise<void> => {
@@ -118,7 +118,7 @@ export async function executarTickDoRelogio(): Promise<{
       clock: () => new Date(),
       enqueueJob: enqueueFollowup,
     };
-    const wokenItems = await aplicarRespostasQueChegaram(admin, deps);
+    const wokenItems = await applyArrivedReplies(admin, deps);
     if (wokenItems > 0) {
       changed = true;
     logger.info("[relogio] follow-up avancou por resposta inbound", { acordados: wokenItems });

@@ -9,17 +9,17 @@ import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { conversationControl } from "@/lib/inbox/comando-da-conversa";
-import { resolverRoteamentoPorNumero } from "@/lib/routing/decide";
-import { estaDePlantao } from "@/lib/routing/eligibility";
-import { carregarRegraDoNumero } from "@/lib/routing/worker";
+import { resolveRoutingByNumber } from "@/lib/routing/decide";
+import { isOnDuty } from "@/lib/routing/eligibility";
+import { loadNumberRule } from "@/lib/routing/worker";
 import { availabilityScheduleSchema, routingConfigSchema } from "@/lib/schemas/routing";
 
-export type DestinatariosDaMensagem =
+export type MessageRecipients =
   | { tipo: "todos" }
   | { tipo: "restrito"; userIds: string[] }
   | { tipo: "ninguem" };
 
-export interface FatosDaAtribuicao {
+export interface AssignmentFacts {
 
   atribuidoA: string | null;
   /** `owner_user_id` de cada negócio ABERTO do contato (nulos permitidos). */
@@ -33,8 +33,8 @@ export interface FatosDaAtribuicao {
 }
 
 /** Os responsáveis pela conversa, pela precedência do cabeçalho. Vazio = sem dono. */
-export function responsaveisDaConversa(
-  facts: Pick<FatosDaAtribuicao, "atribuidoA" | "donosDeNegocioAberto">,
+export function conversationAssignees(
+  facts: Pick<AssignmentFacts, "atribuidoA" | "donosDeNegocioAberto">,
 ): string[] {
   if (facts.atribuidoA) return [facts.atribuidoA];
   const owners = facts.donosDeNegocioAberto.filter((d): d is string => typeof d === "string" && d.length > 0);
@@ -42,12 +42,12 @@ export function responsaveisDaConversa(
 }
 
 
-export function destinatariosDaMensagem(facts: FatosDaAtribuicao): DestinatariosDaMensagem {
+export function messageRecipients(facts: AssignmentFacts): MessageRecipients {
   if (facts.atribuidoA) {
     return { tipo: "restrito", userIds: [...new Set([facts.atribuidoA, ...facts.admins])] };
   }
   if (facts.iaConduz) return { tipo: "ninguem" };
-  const assignees = responsaveisDaConversa(facts);
+  const assignees = conversationAssignees(facts);
   if (assignees.length > 0) {
     return { tipo: "restrito", userIds: [...new Set([...assignees, ...facts.admins])] };
   }
@@ -60,7 +60,7 @@ export function destinatariosDaMensagem(facts: FatosDaAtribuicao): Destinatarios
 }
 
 
-export function usuarioRecebeAviso(recipients: DestinatariosDaMensagem, userId: string): boolean {
+export function userReceivesNotice(recipients: MessageRecipients, userId: string): boolean {
   if (recipients.tipo === "ninguem") return false;
   return recipients.tipo === "todos" || recipients.userIds.includes(userId);
 }
@@ -70,7 +70,7 @@ export function usuarioRecebeAviso(recipients: DestinatariosDaMensagem, userId: 
 type Result<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
 
 
-export interface LeitorDeAtribuicao {
+export interface AssignmentReader {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   from: (table: string) => any;
 }
@@ -79,13 +79,13 @@ export interface LeitorDeAtribuicao {
  * Lê os fatos e decide. Quem chama passa um client que ENXERGA tudo da
  * organização (service role):
  */
-export async function carregarDestinatariosDaMensagem(
-  db: LeitorDeAtribuicao,
+export async function loadMessageRecipients(
+  db: AssignmentReader,
   organizationId: string,
   conversationId: string,
   contactId: string | null = null,
   now: Date = new Date(),
-): Promise<DestinatariosDaMensagem | null> {
+): Promise<MessageRecipients | null> {
   const conv = (await (db
     .from("conversations")
     .select("assigned_to_user_id, contact_id, is_group, status, bot_silenced_until, channel_session_id, service_started_at")
@@ -116,8 +116,8 @@ export async function carregarDestinatariosDaMensagem(
   }
 
 
-  if (responsaveisDaConversa({ atribuidoA: conv.data.assigned_to_user_id, donosDeNegocioAberto: owners }).length === 0) {
-    return destinatariosDaMensagem({
+  if (conversationAssignees({ atribuidoA: conv.data.assigned_to_user_id, donosDeNegocioAberto: owners }).length === 0) {
+    return messageRecipients({
       atribuidoA: null,
       donosDeNegocioAberto: [],
       admins: [],
@@ -132,7 +132,7 @@ export async function carregarDestinatariosDaMensagem(
     .is("revoked_at", null) as Result<Array<{ user_id: string }>>);
   if (admins.error) throw new Error(admins.error.message);
 
-  return destinatariosDaMensagem({
+  return messageRecipients({
     atribuidoA: conv.data.assigned_to_user_id,
     donosDeNegocioAberto: owners,
     admins: (admins.data ?? []).map((a) => a.user_id),
@@ -152,7 +152,7 @@ interface ConversationRead {
 
 
 async function aiLeads(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   conversationId: string,
   conv: ConversationRead,
@@ -195,7 +195,7 @@ async function aiLeads(
 
 
 async function aiServesInNumber(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   conversationId: string,
   channelSessionId: string | null,
@@ -263,7 +263,7 @@ async function aiServesInNumber(
 
 
 async function bodyOfLastReceived(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   conversationId: string,
 ): Promise<string | null | undefined> {
@@ -282,7 +282,7 @@ async function bodyOfLastReceived(
 
 
 async function agentAlreadyRespondedInCustomerService(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   conversationId: string,
   agentId: string,
@@ -305,7 +305,7 @@ async function agentAlreadyRespondedInCustomerService(
 
 
 async function queueDistributed(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   channelSessionId: string | null,
   now: Date,
@@ -317,8 +317,8 @@ async function queueDistributed(
     .maybeSingle() as Result<{ settings: unknown }>);
   if (org.error) throw new Error(org.error.message);
   const settings = (org.data?.settings ?? {}) as { routing?: unknown };
-  const rule = await carregarRegraDoNumero(db as Pick<SupabaseClient, "from">, organizationId, channelSessionId);
-  const { mode } = resolverRoteamentoPorNumero(routingConfigSchema.parse(settings.routing ?? {}), rule);
+  const rule = await loadNumberRule(db as Pick<SupabaseClient, "from">, organizationId, channelSessionId);
+  const { mode } = resolveRoutingByNumber(routingConfigSchema.parse(settings.routing ?? {}), rule);
   if (mode !== "round_robin" && mode !== "load") return null;
 
   const allowed = await assigneesOfChannel(db, organizationId, channelSessionId);
@@ -341,7 +341,7 @@ async function queueDistributed(
   const ofOnDuty = (available.data ?? [])
     .filter((d) => active.has(d.user_id) && (allowed === null || allowed.has(d.user_id)))
     .filter((d) =>
-      estaDePlantao({ isAvailable: true, schedule: availabilityScheduleSchema.parse(d.schedule ?? {}) }, now),
+      isOnDuty({ isAvailable: true, schedule: availabilityScheduleSchema.parse(d.schedule ?? {}) }, now),
     )
     .map((d) => d.user_id);
   return { dePlantao: ofOnDuty, gestores: managers };
@@ -349,7 +349,7 @@ async function queueDistributed(
 
 
 async function assigneesOfChannel(
-  db: LeitorDeAtribuicao,
+  db: AssignmentReader,
   organizationId: string,
   channelSessionId: string | null,
 ): Promise<Set<string> | null> {

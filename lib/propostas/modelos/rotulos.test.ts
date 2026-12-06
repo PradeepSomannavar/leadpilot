@@ -1,17 +1,17 @@
 // lib/propostas/modelos/rotulos.test.ts
 import { describe, expect, it } from "vitest";
-import { MODELOS_BASE } from "./catalogo-base";
-import { ROTULO_DO_MODELO } from "./rotulos";
+import { BASE_TEMPLATES } from "./catalogo-base";
+import { TEMPLATE_LABEL } from "./rotulos";
 
 describe("ROTULO_DO_MODELO — every model of the catálogo tem rótulo amigável", () => {
   it("the duas listas of chaves sãthe exatamente iguais", () => {
-    const keysOfCatalog = Object.keys(MODELOS_BASE).sort();
-    const keysOfLabels = Object.keys(ROTULO_DO_MODELO).sort();
+    const keysOfCatalog = Object.keys(BASE_TEMPLATES).sort();
+    const keysOfLabels = Object.keys(TEMPLATE_LABEL).sort();
     expect(keysOfLabels).toEqual(keysOfCatalog);
   });
 
   it("none rótulo é vazio", () => {
-    for (const label of Object.values(ROTULO_DO_MODELO)) {
+    for (const label of Object.values(TEMPLATE_LABEL)) {
       expect(label.trim().length).toBeGreaterThan(0);
     }
   });

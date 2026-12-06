@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { GRUPO_NO_RODAPE, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
+import { FOOTER_GROUP, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
 import { Modulo, chaveDoPasso } from "./licao";
 import { Nicho, validarJornadas } from "./jornada";
 import { menuDoAdmin } from "./menu-do-admin";
@@ -111,7 +111,7 @@ if (missing.length)
 
 type MenuItem = { href: string; rotulo: string; descricao: string; modulo: string | null };
 const menu: Array<{ grupo: string; itens: MenuItem[] }> = NAV_GROUPS.map((g) => ({
-  grupo: g.id === GRUPO_NO_RODAPE && g.hub ? g.hub.label : g.label,
+  grupo: g.id === FOOTER_GROUP && g.hub ? g.hub.label : g.label,
   itens: NAV_CATALOG.filter(
     (d) =>
       d.group === g.id && (("sidebar" in d && d.sidebar) || modules.some((m) => m.tela === d.href)),

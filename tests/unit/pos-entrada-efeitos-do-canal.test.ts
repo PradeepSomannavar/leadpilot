@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MessageInbound } from "@/lib/channels/pos-entrada";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
-import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
+import { optOutWord } from "@/lib/prospecting/rodape-de-saida";
 
 const audit = vi.fn(async () => {});
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
@@ -273,10 +273,10 @@ describe("opt-out", () => {
   it("the word that the cold approach PROMISES is the one that blocks here — the return of the noose", async () => {
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
       lastUpdate = null;
-      await run({ texto: palavraDeSaida(locale) });
+      await run({ texto: optOutWord(locale) });
       expect(
         lastUpdate,
-        `o rodapé de ${locale} promete "${palavraDeSaida(locale)}" e a ingestão não bloqueou`,
+        `o rodapé de ${locale} promete "${optOutWord(locale)}" e a ingestão não bloqueou`,
       ).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
     }
   });

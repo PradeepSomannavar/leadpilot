@@ -9,7 +9,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { CLOSED_STATUSES } from "@/lib/inbox/comando-da-conversa";
-import { fusoValido } from "@/lib/reports/atividades";
+import { validTimeZone } from "@/lib/reports/atividades";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ const querySchema = z.object({
    * Reader's time zone. The window uses calendar days in the reader's time zone;
    * without a time zone, it uses UTC:
    */
-  tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
+  tz: z.string().min(1).max(64).default("UTC").refine(validTimeZone, {
     message: "Unknown time zone.",
   }),
   tags: z.string().max(4000).optional(),

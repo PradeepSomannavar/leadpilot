@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { calcularBump, type Fragmento, parseFragmento, proximaVersao } from "../lib/release/fragmento";
-import { aplicarNoChangelog, montarSecao } from "../lib/release/montar-secao";
+import { calculateBump, type Fragment, parseFragment, nextVersion } from "../lib/release/fragmento";
+import { applyToChangelog, buildSection } from "../lib/release/montar-secao";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR_FRAGMENTS = path.join(ROOT, ".changes");
@@ -25,12 +25,12 @@ export function arquivosDeFragmento(dir: string): string[] {
     .sort();
 }
 
-function readFragments(dir: string): Fragmento[] {
+function readFragments(dir: string): Fragment[] {
   const issues: string[] = [];
-  const read: Fragmento[] = [];
+  const read: Fragment[] = [];
   for (const file of arquivosDeFragmento(dir)) {
     try {
-      read.push(parseFragmento(file, fs.readFileSync(path.join(dir, file), "utf8")));
+      read.push(parseFragment(file, fs.readFileSync(path.join(dir, file), "utf8")));
     } catch (error) {
       issues.push(`  ${file}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -116,9 +116,9 @@ function main(argv: readonly string[]): number {
     return 1;
   }
 
-  const bump = calcularBump(fragments.map((f) => f.impacto), requestMajor);
-  const versao = proximaVersao(base, bump);
-  const section = montarSecao(fragments, versao, today());
+  const bump = calculateBump(fragments.map((f) => f.impacto), requestMajor);
+  const versao = nextVersion(base, bump);
+  const section = buildSection(fragments, versao, today());
 
   process.stdout.write(`${base} + ${bump} = ${versao}  (${fragments.length} fragmento(s))\n`);
   for (const f of fragments) {
@@ -130,7 +130,7 @@ function main(argv: readonly string[]): number {
     return 0;
   }
 
-  fs.writeFileSync(CHANGELOG, aplicarNoChangelog(changelog, section, base, compareUrl));
+  fs.writeFileSync(CHANGELOG, applyToChangelog(changelog, section, base, compareUrl));
   for (const f of fragments) fs.rmSync(path.join(DIR_FRAGMENTS, f.arquivo));
   process.stdout.write(`\nCHANGELOG.md atualizado; ${fragments.length} fragmento(s) consumido(s).\n`);
   process.stdout.write("A tag NÃO é criada aqui — ela nasce no CI, do merge do PR de release.\n");

@@ -1,6 +1,6 @@
 
 import { PHOTO_BUCKET, photoBelongsToProduct, photoMime } from '@/lib/catalogo/fotos';
-import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 import type { Queryable } from '../queue/queue';
@@ -21,7 +21,7 @@ export interface PhotoToSend {
   storagePath: string;
   mime: string;
 
-  type?: TipoDeMidiaComLegenda;
+  type?: MediaTypeWithCaption;
 
   filename?: string;
 }

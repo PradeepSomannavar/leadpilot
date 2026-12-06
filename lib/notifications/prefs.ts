@@ -17,7 +17,7 @@ export const NOTIFY_UI_CATEGORIES = [
  * Tipos que só existem no CELULAR: o aviso dentro do app é o da Central, com
  * som próprio (`./sons-da-org.ts`), e a coluna In-app não os governa.
  */
-export const SO_NO_CELULAR: ReadonlySet<NotifyCategory> = new Set<NotifyCategory>(["handoff", "stage_alert"]);
+export const MOBILE_ONLY: ReadonlySet<NotifyCategory> = new Set<NotifyCategory>(["handoff", "stage_alert"]);
 
 export type NotifyCategory = (typeof NOTIFY_UI_CATEGORIES)[number];
 export type NotifyChannelPref = "in_app" | "push";
@@ -26,7 +26,7 @@ export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannelPref, boole
 
 const KEY = "notify.prefs.v1";
 
-export function prefsPadrao(): NotifyPrefs {
+export function defaultPrefs(): NotifyPrefs {
   let pushMsg = true;
   if (typeof window !== "undefined") {
     try {
@@ -47,8 +47,8 @@ export function prefsPadrao(): NotifyPrefs {
   };
 }
 
-export function lerPrefs(): NotifyPrefs {
-  const base = prefsPadrao();
+export function readPrefs(): NotifyPrefs {
+  const base = defaultPrefs();
   if (typeof window === "undefined") return base;
   try {
     const raw = window.localStorage.getItem(KEY);
@@ -80,7 +80,7 @@ function deviceOutsideOfPush(): boolean {
 type PrefsListener = () => void;
 const prefsListeners = new Set<PrefsListener>();
 
-export function assinarPrefs(listener: PrefsListener): () => void {
+export function subscribeToPrefs(listener: PrefsListener): () => void {
   prefsListeners.add(listener);
   return () => {
     prefsListeners.delete(listener);
@@ -92,7 +92,7 @@ export function assinarPrefs(listener: PrefsListener): () => void {
 let prefsAtCache: NotifyPrefs | null = null;
 
 export function getPrefsSnapshot(): NotifyPrefs {
-  if (prefsAtCache === null) prefsAtCache = lerPrefs();
+  if (prefsAtCache === null) prefsAtCache = readPrefs();
   return prefsAtCache;
 }
 
@@ -110,38 +110,38 @@ const PREFS_OF_SERVER: NotifyPrefs = {
 };
 
 /** Sem `window`, `prefsPadrao()` devolve exatamente este valor — congelado aqui. */
-export function getPrefsSnapshotDoServidor(): NotifyPrefs {
+export function getServerPrefsSnapshot(): NotifyPrefs {
   return PREFS_OF_SERVER;
 }
 
-export function canalLigado(category: NotifyCategory, channel: NotifyChannelPref): boolean {
-  return pushEfetivo(lerPrefs(), category, channel);
+export function isChannelEnabled(category: NotifyCategory, channel: NotifyChannelPref): boolean {
+  return effectivePush(readPrefs(), category, channel);
 }
 
 /**
  * Cada tipo liga e desliga o próprio Push. Até 09/11/2026 o de mensagem era o
  * interruptor do aparelho, porque o servidor não separava os tipos:
  */
-export function pushEfetivo(prefs: NotifyPrefs, category: NotifyCategory, channel: NotifyChannelPref): boolean {
+export function effectivePush(prefs: NotifyPrefs, category: NotifyCategory, channel: NotifyChannelPref): boolean {
   return prefs[category][channel];
 }
 
 /** Algum tipo ainda quer o celular? Nenhum → a inscrição do aparelho sai. */
-export function algumPushLigado(prefs: NotifyPrefs): boolean {
+export function isAnyPushEnabled(prefs: NotifyPrefs): boolean {
   return NOTIFY_UI_CATEGORIES.some((cat) => prefs[cat].push);
 }
 
 /** Os tipos que este aparelho calou — o que vai para `push_subscriptions.tipos_calados`. */
-export function tiposCalados(prefs: NotifyPrefs): NotifyCategory[] {
+export function mutedTypes(prefs: NotifyPrefs): NotifyCategory[] {
   return NOTIFY_UI_CATEGORIES.filter((cat) => !prefs[cat].push);
 }
 
-export function gravarCanal(
+export function saveChannel(
   category: NotifyCategory,
   channel: NotifyChannelPref,
   on: boolean,
 ): NotifyPrefs {
-  const next = lerPrefs();
+  const next = readPrefs();
   next[category][channel] = on;
   if (typeof window !== "undefined") {
     try {
@@ -151,7 +151,7 @@ export function gravarCanal(
     }
   }
   // `alerts.enabled` (o ícone do topo) espelha "este aparelho recebe algum aviso".
-  if (channel === "push") setAlertsEnabled(algumPushLigado(next));
+  if (channel === "push") setAlertsEnabled(isAnyPushEnabled(next));
   prefsAtCache = next;
   for (const listener of prefsListeners) listener();
   return next;

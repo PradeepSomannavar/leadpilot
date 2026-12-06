@@ -5,7 +5,7 @@ import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler"
 import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
 import { recommendedMetaEvent } from "@/lib/conversoes/regras-meta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import { metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -284,7 +284,7 @@ describe("o transporte", () => {
 
   it("step event without Goal name is declined without going to the network", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, {
+    const r = await metaTransport.enviar(credential, {
       ...conversion,
       evento: KEY,
       valorCentavos: null,
@@ -295,7 +295,7 @@ describe("o transporte", () => {
 
   it("the purchase continues to require value", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, {
+    const r = await metaTransport.enviar(credential, {
       ...conversion,
       evento: "Purchase",
       eventoId: `${LEAD}:Purchase`,

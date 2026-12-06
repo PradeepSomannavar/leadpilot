@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
-import { ehOperante, type TipoDeSuspensao } from "@/lib/organizacao/operante";
+import { isOperating, type SuspensionType } from "@/lib/organizacao/operante";
 
 export interface TenantOrganization {
   id: string;
@@ -34,14 +34,14 @@ export async function readPlan(db: SupabaseClient, id: string): Promise<LoadedPl
   return (data as LoadedPlan | null) ?? null;
 }
 
-const KIND_OF_BILLING: TipoDeSuspensao = "cobranca";
+const KIND_OF_BILLING: SuspensionType = "cobranca";
 
 export async function reactivateIfSuspendedForBilling(
   db: SupabaseClient,
   org: TenantOrganization,
   actor: string,
 ): Promise<{ reativada: boolean } | null> {
-  if (ehOperante(org.status) || org.suspended_kind !== KIND_OF_BILLING) return { reativada: false };
+  if (isOperating(org.status) || org.suspended_kind !== KIND_OF_BILLING) return { reativada: false };
   const { data, error } = await db.rpc("fn_reativar_organizacao", {
     p_org: org.id,
     p_kind_exigido: KIND_OF_BILLING,

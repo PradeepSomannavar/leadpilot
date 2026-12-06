@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { NomeDoEvento } from "@/lib/plataformas-de-anuncio/types";
+import type { EventName } from "@/lib/plataformas-de-anuncio/types";
 import { processConversion } from "./envio.handler";
 import { readRecord } from "./registro-de-envio";
 import { channelMatches, leadChannel, isStageEvent, readStageRule } from "./regras-google";
@@ -22,7 +22,7 @@ async function send(
   const result = await processConversion(row, {
     ocorridoEm: occurredIn,
     googleActionId,
-    evento: event as NomeDoEvento,
+    evento: event as EventName,
   });
   return { ...result, consumer_key: KEY };
 }
@@ -38,7 +38,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
         admin,
         row.organization_id,
         row.entity_id,
-        eventLocal as NomeDoEvento,
+        eventLocal as EventName,
       );
       if (record?.status === "sent") return ignore("ja_enviada");
       if (!record?.event_occurred_at || !record.google_action_id)
@@ -58,7 +58,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       admin,
       row.organization_id,
       row.entity_id,
-      rule.eventName as NomeDoEvento,
+      rule.eventName as EventName,
     );
     if (recordLocal?.status === "sent") return ignore("ja_enviada");
     if (recordLocal?.event_occurred_at && recordLocal.google_action_id)

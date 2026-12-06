@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { marcaDaOrganizacaoParaPdf } from "./marca-da-organizacao-para-pdf";
+import { organizationBrandForPdf } from "./marca-da-organizacao-para-pdf";
 
 function buildSupabase(settings: unknown) {
   const chain = {
@@ -14,24 +14,24 @@ function buildSupabase(settings: unknown) {
 describe("marcaDaOrganizacaoParaPdf", () => {
   it("organização SEM marca configurada: tudo null (nunca cai para instalação/produto)", async () => {
     const db = buildSupabase(null);
-    expect(await marcaDaOrganizacaoParaPdf(db, "org-1")).toEqual({ appName: null, accentHex: null, logoUrl: null });
+    expect(await organizationBrandForPdf(db, "org-1")).toEqual({ appName: null, accentHex: null, logoUrl: null });
   });
 
   it("organização com app_name e accent_hex configurados: devolve os dois", async () => {
     const db = buildSupabase({ branding: { app_name: "Clínica Vale", accent_hex: "#0EA5E9", logo_path: null } });
-    const r = await marcaDaOrganizacaoParaPdf(db, "org-1");
+    const r = await organizationBrandForPdf(db, "org-1");
     expect(r.appName).toBe("Clínica Vale");
     expect(r.accentHex).toBe("#0EA5E9");
   });
 
   it("accent_hex vazio/espaços: vira null, nunca uma string vazia (Review Focus 4)", async () => {
     const db = buildSupabase({ branding: { app_name: "x", accent_hex: "   ", logo_path: null } });
-    const r = await marcaDaOrganizacaoParaPdf(db, "org-1");
+    const r = await organizationBrandForPdf(db, "org-1");
     expect(r.accentHex).toBeNull();
   });
 
   it("settings malformado: degrada para tudo null, nunca lança", async () => {
     const db = buildSupabase("string-invalida");
-    await expect(marcaDaOrganizacaoParaPdf(db, "org-1")).resolves.toEqual({ appName: null, accentHex: null, logoUrl: null });
+    await expect(organizationBrandForPdf(db, "org-1")).resolves.toEqual({ appName: null, accentHex: null, logoUrl: null });
   });
 });

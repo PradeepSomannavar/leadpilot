@@ -16,7 +16,7 @@ function isUrlSignedOfOwnStorage(url: URL): boolean {
 }
 
 
-export async function assertUrlDeMidiaSegura(raw: string): Promise<void> {
+export async function assertSafeMediaUrl(raw: string): Promise<void> {
   let url: URL;
   try {
     url = new URL(raw);

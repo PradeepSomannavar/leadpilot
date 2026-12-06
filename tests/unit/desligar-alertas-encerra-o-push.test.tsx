@@ -7,7 +7,7 @@ vi.mock("@/lib/notifications/emit", () => ({ emitNotification: vi.fn() }));
 vi.mock("@/lib/notifications/sounds", () => ({ resumeAudio: vi.fn(async () => {}) }));
 vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: vi.fn(async () => null) }));
 vi.mock("@/lib/notifications/push_client", () => ({
-  encerrarPushDesteAparelho: mocks.encerrar,
+  endPushOnThisDevice: mocks.encerrar,
   syncPushSubscription: mocks.sync,
 }));
 
