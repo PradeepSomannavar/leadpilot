@@ -545,12 +545,12 @@ describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missi
 
   it("(d4) EVERY ingestion call supplies a warning; none ignores false", () => {
     const withPause = filesOfIngestion().filter((rel) =>
-      /pausarIa(PorAtendimentoManual|Duravelmente)\(/.test(read(rel)),
+      /pauseAi(ForManualCustomerService|Durably)\(/.test(read(rel)),
     );
     expect(withPause.length, "nenhum ponto de chamada encontrado na ingestão").toBeGreaterThanOrEqual(3);
     for (const rel of withPause) {
       const text = read(rel);
-      const calls = text.match(/pausarIa(PorAtendimentoManual|Duravelmente)\(/g) ?? [];
+      const calls = text.match(/pauseAi(ForManualCustomerService|Durably)\(/g) ?? [];
       const noticesLocal3 = text.match(/avisar:/g) ?? [];
       expect(calls.length, `${rel} não chama a pausa?`).toBeGreaterThan(0);
 

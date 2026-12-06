@@ -1,4 +1,65 @@
-# W3-01 checkpoint — EXP-05 paused
+# W3-01 checkpoint — EXP-05 verified
+
+## Latest accepted-map results
+
+- EXP-05 post-alias typecheck **exit 0** and full lint **exit 0**
+  (0 errors / 1,091 warnings).
+- Main focused comparison: **732 files / 9,608 assertions**, identical
+  **9,486 passed / 122 failed**, 0 new failures, no load/coverage-validation issues.
+- Translation scanner regression tests: **4/4 passed**.
+- Supplemental source-panel tests after non-hook import aliases: **31 assertions,
+  27 passed / 4 failed on both head and clean baseline**; 0 new failures.
+  The four failures are pre-existing Portuguese-label expectations, left unchanged.
+- Evidence: `exp05/comparison.json`, `scanner-test.json`, `alias-comparison.json`,
+  plus raw logs and exact per-batch exits. Timeout and title-normalization caveats below
+  remain part of this evidence; this is NOT a full-unit or release-readiness result.
+- EXP-05 application checkpoint is `9b6bd0843`; final reconciliation is a follow-up
+  commit. Check git log/remote refs for its exact hash and push state.
+- **Next: EXP-06 dry run after final EXP-05 commit/push.**
+  EXP-06 has 1,551 symbols / 290 declaration files; inspect `senderLabel` shadowing
+  in MessageBubble, MCP barrel chains, excluded scripts and dynamic imports.
+- Full W3-01 typecheck/lint/unit gate after EXP-09 and later migration phases remain.
+
+The interruption/recovery sections below are historical.
+
+## Resumed from `9b6bd0843`
+
+- Clean checkpoint verified before resuming.
+- Missing baseline offsets 450, 525, 600, 675 completed via
+  `w3-exp05-resume-base.cjs`, which preserves the completed exit ledger and backs up
+  interrupted reports. Two workers selected because free RAM was about 1.8 GB.
+- Five agents assigned: paired regression repairs at offsets 0/75/150 and 225/300/375,
+  production safety review, missed-reference audit, and read-only EXP-06 preparation.
+- Complete coverage: 732 executed result files / 9,608 assertions on each side,
+  baseline 9,486 passed / 122 failed. No missing results or validation errors.
+- Repaired source probes in `atendimento-manual.test.ts`, cancellation/waitlist test,
+  recurrence mock export keys, and the stale queue-helper name in a production comment.
+- Added `translate`/`translateText` recognition to both translation-key scanner gates
+  and new `tests/unit/chave-dinamica.test.ts`: **4/4 cases passed**.
+- Reviewed eleven panel-reader failures: same baseline failures (`grep` ENOENT),
+  but identifier-only title changes confused direct subtraction. Exact per-file title
+  mapping is recorded in `exp05/failure-identity-rules.json`; no failures are excluded.
+- Seven-file rerun cleared functional/source-reference regressions. Two first-import
+  timeouts at ~15,020 ms were investigated rather than increasing timeout limits.
+- Isolated one-worker runs: head **32/32 passed** across both timeout files; baseline
+  first file 6/6 passed, second 25/26 with the same import timeout. This demonstrates
+  environmental flakiness, not a head-only assertion failure.
+- Final merged focused comparison uses validated whole-file head reruns (including
+  isolated head files), retains original baseline batches, and preserves all raw logs.
+  **732 files / 9,608 assertions on each side: 9,486 passed / 122 failed / 0 skipped,
+  0 new failures, 0 load errors, 0 missing files, 0 comparison-validation issues.**
+  Reviewed per-file title normalization is explicit; no failures are suppressed.
+- Scanner regression cases passed **4/4**, in addition to the original selection.
+- Final typecheck/lint are running sequentially. EXP-05 is not yet accepted;
+  EXP-06 remains unapplied. Full-unit/build/DB/E2E/shell gates are still pending.
+- Restart recovery: typecheck had completed with **exit 0**, but lint was interrupted.
+  Lint-only rerun exposed two `react-hooks/rules-of-hooks` errors: mapped ordinary
+  helpers `useCheckedColumns`/`useAllColumns` were called from callbacks.
+  `PainelDeFontes.tsx` now imports them with non-hook local aliases
+  `selectCheckedColumns`/`selectAllColumns`; export destinations and behavior unchanged.
+  Targeted component/helper tests, typecheck, and lint are rerunning after this final fix.
+  Logs: `w3-exp05-alias-tests.log`, `w3-exp05-typecheck-alias-final.log`,
+  `w3-exp05-lint-alias-final.log` in approved OpenCode temp.
 
 ## Latest stop — user requested pause
 

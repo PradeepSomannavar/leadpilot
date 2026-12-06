@@ -28,8 +28,8 @@ import {
   checkVisible,
   hasDraftChanged,
   tableWithoutCustomerColumn,
-  useCheckedColumns,
-  useAllColumns,
+  useCheckedColumns as selectCheckedColumns,
+  useAllColumns as selectAllColumns,
   type CatalogTable,
 } from "@/lib/external-db/painel-de-fontes";
 import type { SourceMode } from "@/lib/external-db/types";
@@ -133,7 +133,7 @@ function DetalheDaFonte({
             name={nomeDoGrupo}
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
             checked={!todasEFuturas}
-            onChange={() => aplicar((l) => useCheckedColumns(l, tabela, colunaDoCliente))}
+            onChange={() => aplicar((l) => selectCheckedColumns(l, tabela, colunaDoCliente))}
           />
           <span>{t("Only the checked columns (recommended)")}</span>
         </label>
@@ -143,7 +143,7 @@ function DetalheDaFonte({
             name={nomeDoGrupo}
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
             checked={todasEFuturas}
-            onChange={() => aplicar((l) => useAllColumns(l, tabela.schema, tabela.nome))}
+            onChange={() => aplicar((l) => selectAllColumns(l, tabela.schema, tabela.nome))}
           />
           <span>{t("All, including those created later")}</span>
         </label>

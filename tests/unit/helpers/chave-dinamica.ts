@@ -393,7 +393,7 @@ export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves
 
     if (rel === "lib/i18n/dicionario.ts") continue;
     const src = readFileSync(file, "utf8");
-    if (!/\bt\(|\btraduzir\(/.test(src)) continue;
+    if (!/\b(?:t|traduzir|translate|translateText)\(/.test(src)) continue;
     filesVarridos++;
     const owner = analyze(file);
     const records = (text: string, inValue: ts.Node) => {
@@ -410,7 +410,7 @@ export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves
             ? target.name.text
             : "";
         const arg = inValue.arguments[0];
-        if ((call === "t" || call === "traduzir") && arg) {
+        if (["t", "traduzir", "translate", "translateText"].includes(call) && arg) {
           const row = owner.fonte.getLineAndCharacterOfPosition(arg.getStart()).line + 1;
           if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
             records(arg.text, arg);

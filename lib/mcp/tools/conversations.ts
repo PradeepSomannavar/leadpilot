@@ -34,7 +34,7 @@ import type { McpToolDefinition } from "../types";
 function isInQueue(c: { comando_da_conversa?: string | null }): boolean {
   // Ele decide UMA coisa: vale a pena buscar as posições de fila para esta
   // página? Por isso é liberal de propósito — pergunta "não tem dono e não
-  // acabou", que cobre as três respostas que a Fila aceita em `comandosDaFila`:
+  // acabou", que cobre as três respostas que a Fila aceita em `queueControls`:
   // `aguardando`, `ninguem` (desde a #4012 o banco diz isso quando a organização
   // não tem agente no ar) e `automatico` (a janela
   // entre o deploy e a migration, em que o banco ainda devolve `automatico`).

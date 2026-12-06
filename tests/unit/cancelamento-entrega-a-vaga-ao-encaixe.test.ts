@@ -22,7 +22,7 @@ describe("Cancellation gives away the vacancy", () => {
 
   it("`cancelarAgendamentoHandler` calls the fitting with the appointment that opened", () => {
     const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
-    expect(body).toContain("aposVagaLiberada(");
+    expect(body).toContain("afterSlotReleased(");
     expect(body).toContain("appointmentId: atual.id");
   });
 
@@ -31,14 +31,14 @@ describe("Cancellation gives away the vacancy", () => {
 
 
     expect(body.indexOf("alteraComRevisao(")).toBeGreaterThan(-1);
-    expect(body.indexOf("aposVagaLiberada(")).toBeGreaterThan(
+    expect(body.indexOf("afterSlotReleased(")).toBeGreaterThan(
       body.indexOf("alteraComRevisao("),
     );
   });
 
   it("docking does not drop cancellation response", () => {
     const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
-    expect(body).toMatch(/await aposVagaLiberada\(/);
+    expect(body).toMatch(/await afterSlotReleased\(/);
   });
 });
 
@@ -47,7 +47,7 @@ describe("confirmation closes registration", () => {
 
   it("`alterarAgendamentoHandler` closes registration when the status becomes `confirmed`", () => {
     const body = bodyOfFunction(handler, "export async function alterarAgendamentoHandler");
-    expect(body).toContain("fecharEncaixeConfirmado(");
+    expect(body).toContain("closeConfirmedWaitlistOffer(");
     expect(body).toContain('"confirmed"');
   });
 });
@@ -56,7 +56,7 @@ describe("cron releases the expired offer", () => {
   const route = read("app/api/v1/cron/agenda-expira-pendentes/route.ts");
 
   it("the snap sweep runs on the same round as the pendants", () => {
-    expect(route).toContain("varrerOfertasVencidas(admin");
+    expect(route).toContain("sweepExpiredOffers(admin");
   });
 
   it("what the scan did comes back in the response body", () => {
@@ -65,10 +65,10 @@ describe("cron releases the expired offer", () => {
 
   it("the disconnected module does not touch the table: the key comes before the query", () => {
     const source = read("lib/agenda/encaixe-supabase.ts");
-    const scan = bodyOfFunction(source, "export async function varrerOfertasVencidas");
+    const scan = bodyOfFunction(source, "export async function sweepExpiredOffers");
     expect(scan.indexOf("isModuleEnabled(")).toBeGreaterThan(-1);
     expect(scan.indexOf("isModuleEnabled(")).toBeLessThan(scan.indexOf('from("calendar_waitlist")'));
-    const gancho = bodyOfFunction(source, "export async function aposVagaLiberada");
+    const gancho = bodyOfFunction(source, "export async function afterSlotReleased");
     expect(gancho.indexOf("isModuleEnabledWithMemo(")).toBeGreaterThan(-1);
     expect(gancho.indexOf("isModuleEnabledWithMemo(")).toBeLessThan(gancho.indexOf('from("calendar_waitlist")'));
   });
@@ -77,11 +77,11 @@ describe("cron releases the expired offer", () => {
 describe("every vacancy that opens calls the fit", () => {
   it("pending expiration passes each effective id", () => {
     const route = read("app/api/v1/cron/agenda-expira-pendentes/route.ts");
-    expect(route.indexOf("aposVagaLiberada(")).toBeGreaterThan(route.indexOf("efetivados"));
+    expect(route.indexOf("afterSlotReleased(")).toBeGreaterThan(route.indexOf("efetivados"));
   });
 
   it("the cancellation coming from Google too", () => {
-    expect(read("lib/agenda/google/mudanca-vinda-do-google.ts")).toContain("aposVagaLiberada(");
+    expect(read("lib/agenda/google/mudanca-vinda-do-google.ts")).toContain("afterSlotReleased(");
   });
 });
 
