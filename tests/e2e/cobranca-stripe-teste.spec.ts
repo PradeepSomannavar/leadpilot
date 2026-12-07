@@ -3,13 +3,13 @@ import { mkdirSync, readFileSync } from "node:fs";
 
 import { STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/cobranca/provedores/stripe";
 
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext } from "./helpers/test";
-import { lerChaveStripeDeTeste } from "./helpers/chave-stripe-de-teste";
+import { waitForRevealOnLoads, test, expect, type BrowserContext } from "./helpers/test";
+import { readStripeTestKey } from "./helpers/chave-stripe-de-teste";
 import {
-  assinaturaDe, criarPessoa, db, drenarAte, entrar, estadoDaOrg, fotografarChaves, inserir, restaurarChaves, type FotoDasChaves,
+  subscriptionFor, createPerson, db, drainUntil, signIn, organizationState, snapshotKeys, insert, restoreKeys, type KeySnapshot,
 } from "./helpers/cobranca";
 
-const READING = lerChaveStripeDeTeste(process.env.STRIPE_TEST_SECRET_KEY);
+const READING = readStripeTestKey(process.env.STRIPE_TEST_SECRET_KEY);
 const KEY = READING.tipo === "teste" ? READING.chave : "";
 const APP = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const suffix = randomUUID().slice(0, 8);
@@ -48,7 +48,7 @@ test.describe("billing — against Stripe for real, in test mode", () => {
 
   test("the owner connects; the customer signs, delays, pays, opens the portal and cancels at the end", async ({ page, browser, request }) => {
     mkdirSync(EVIDENCE, { recursive: true });
-    const photo: FotoDasChaves = await fotografarChaves();
+    const photo: KeySnapshot = await snapshotKeys();
     const people: string[] = [];
     const orgs: string[] = [];
     const contexts: BrowserContext[] = [];
@@ -58,13 +58,13 @@ test.describe("billing — against Stripe for real, in test mode", () => {
     let planId: string | null = null;
     let failure: unknown;
     try {
-      const owner = await criarPessoa("stripe-dono", suffix);
-      const adminB = await criarPessoa("stripe-admin-b", suffix);
+      const owner = await createPerson("stripe-dono", suffix);
+      const adminB = await createPerson("stripe-admin-b", suffix);
       emailB = adminB.email;
       people.push(owner.id, adminB.id);
       const now = new Date().toISOString();
-      const orgOwner = await inserir("organizations", { slug: `stripe-dono-${suffix}`, display_name: `Dono ${suffix}`, legal_name: "Owner", onboarded_at: now });
-      const orgB = await inserir("organizations", { slug: `stripe-b-${suffix}`, display_name: `Assinante ${suffix}`, legal_name: "Assinante", onboarded_at: now });
+      const orgOwner = await insert("organizations", { slug: `stripe-dono-${suffix}`, display_name: `Dono ${suffix}`, legal_name: "Owner", onboarded_at: now });
+      const orgB = await insert("organizations", { slug: `stripe-b-${suffix}`, display_name: `Assinante ${suffix}`, legal_name: "Assinante", onboarded_at: now });
       orgs.push(orgOwner, orgB);
       const v = await db.from("user_organizations").insert([
         { organization_id: orgOwner, user_id: owner.id, role: "admin", accepted_at: now },
@@ -76,7 +76,7 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       const league = await db.from("platform_config").upsert({ chave: "MODULO_COBRANCA", valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
       if (league.error) throw league.error;
 
-      await entrar(page, owner.email);
+      await signIn(page, owner.email);
       const connection = await page.request.post("/api/v1/admin/cobranca/conexao", { data: { provedor: "stripe", chave: KEY } });
       expect(connection.status(), "a conexão com a Stripe real falhou").toBe(200);
       expect(((await connection.json()) as { data: unknown }).data).toEqual({ modo: "teste", webhook: "automatico", publicadas: 0 });
@@ -97,11 +97,11 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       expect(assign.ok(), await assign.text()).toBe(true);
 
       const ctxB = await browser.newContext({ baseURL: APP });
-      ctxB.on("page", esperarARevelacaoNasCargas);
+      ctxB.on("page", waitForRevealOnLoads);
       contexts.push(ctxB);
       const pB = await ctxB.newPage();
       pB.setDefaultTimeout(30_000);
-      await entrar(pB, adminB.email);
+      await signIn(pB, adminB.email);
       await pB.goto("/app/settings/billing");
       await pB.getByRole("button", { name: "Subscribe", exact: true }).click();
       await pB.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
@@ -116,7 +116,7 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       await pB.waitForURL(/\/app\/settings\/billing\?voltou=1/, { timeout: 90_000 });
       await expect(pB.getByText(/1ª cobrança agendada/)).toBeVisible({ timeout: 60_000 });
       await pB.screenshot({ path: `${EVIDENCE}/stripe-real-teste-gratis.png`, fullPage: true });
-      const row = await assinaturaDe(orgB);
+      const row = await subscriptionFor(orgB);
       expect(row).toMatchObject({ estado: "trial", provedor: "stripe", modo: "teste" });
       customer = row.provedor_cliente_id;
       const subs = await stripe<{ data: Array<{ id: string; status: string }> }>("GET", `/subscriptions?customer=${customer}&status=all`);
@@ -124,8 +124,8 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       const signature = subs.data[0]!.id;
 
       await stripe("POST", `/subscriptions/${signature}`, { trial_end: "now" });
-      await drenarAte(request, "em atraso pela Stripe real", async () => {
-        const a = await assinaturaDe(orgB);
+      await drainUntil(request, "em atraso pela Stripe real", async () => {
+        const a = await subscriptionFor(orgB);
         return a.estado === "em_atraso" && a.ultimo_aviso === "venceu";
       }, 240_000);
       await pB.goto("/app/ai/inbox");
@@ -135,7 +135,7 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       const sub = await stripe<{ latest_invoice: string }>("GET", `/subscriptions/${signature}`);
       const card = await stripe<{ id: string }>("POST", "/payment_methods/pm_card_visa/attach", { customer: customer ?? "" });
       await stripe("POST", `/invoices/${sub.latest_invoice}/pay`, { payment_method: card.id });
-      await drenarAte(request, "ativa pela Stripe real", async () => (await assinaturaDe(orgB)).estado === "ativa", 240_000);
+      await drainUntil(request, "ativa pela Stripe real", async () => (await subscriptionFor(orgB)).estado === "ativa", 240_000);
       const venc = await db.from("cobranca_assinaturas").select("proximo_vencimento").eq("organization_id", orgB).single();
       const days = (new Date(String(venc.data?.proximo_vencimento)).getTime() - Date.now()) / 86_400_000;
       expect(days).toBeGreaterThan(27);
@@ -151,14 +151,14 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       await pB.getByRole("button", { name: "Confirm cancellation" }).click();
       await expect(pB.getByText(/Você mantém o acesso até \d{2}\/\d{2}/)).toBeVisible();
       expect((await stripe<{ cancel_at_period_end: boolean }>("GET", `/subscriptions/${signature}`)).cancel_at_period_end).toBe(true);
-      await drenarAte(request, "cancela no fim", async () => (await assinaturaDe(orgB)).cancela_no_fim, 240_000);
-      expect((await estadoDaOrg(orgB)).status).toBe("active");
+      await drainUntil(request, "cancela no fim", async () => (await subscriptionFor(orgB)).cancela_no_fim, 240_000);
+      expect((await organizationState(orgB)).status).toBe("active");
     } catch (error) {
       failure = error;
       throw error;
     } finally {
       try {
-        await restaurarChaves(photo);
+        await restoreKeys(photo);
       } catch (e) {
         test.info().annotations.push({ type: "cleanup", description: `chaves não restauradas: ${e instanceof Error ? e.message : String(e)}` });
       }

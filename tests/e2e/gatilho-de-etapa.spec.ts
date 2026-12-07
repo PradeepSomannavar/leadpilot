@@ -4,9 +4,9 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "gatilho-de-etapa");
@@ -34,11 +34,11 @@ function loadCreds(): Creds {
 let creds = loadCreds();
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 function secretInternal(): string {
-  const secret = carregarEnvLocal().INTERNAL_SECRET?.trim();
+  const secret = loadEnvLocal().INTERNAL_SECRET?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;
 }

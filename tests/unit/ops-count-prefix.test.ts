@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { serializeStablePrefix } from "@/lib/agent-engine/edge/llm/stable-prefix";
-import { formatarMedida, medirPrefixo } from "@/scripts/ops-count-prefix.leitura";
+import { formatMeasurement, measurePrefix } from "@/scripts/ops-count-prefix.leitura";
 
 const SECRET = "SEGREDO-DE-TESTE";
 
@@ -28,13 +28,13 @@ const blocks = [
 describe("medirPrefixo", () => {
   it("measures with the knob of the scheme it receives: turned on, the tool with uuid weighs less", async () => {
     const withUuid = { ver: tool({ description: "Lê um lead.", inputSchema: z.object({ lead_id: z.string().uuid() }) }) };
-    const enabled = await medirPrefixo({ blocos: [], ferramentas: withUuid, esquemaSemPadrao: true });
-    const disabled = await medirPrefixo({ blocos: [], ferramentas: withUuid, esquemaSemPadrao: false });
+    const enabled = await measurePrefix({ blocos: [], ferramentas: withUuid, esquemaSemPadrao: true });
+    const disabled = await measurePrefix({ blocos: [], ferramentas: withUuid, esquemaSemPadrao: false });
     expect(enabled.ferramentas[0]!.chars).toBeLessThan(disabled.ferramentas[0]!.chars);
   });
 
   it("one line per tool, from largest to smallest", async () => {
-    const m = await medirPrefixo({ blocos: blocks, ferramentas: tools });
+    const m = await measurePrefix({ blocos: blocks, ferramentas: tools });
     expect(m.ferramentas.map((l) => l.nome)).toHaveLength(3);
     const chars = m.ferramentas.map((l) => l.chars);
     expect([...chars].sort((a, b) => b - a)).toEqual(chars);
@@ -42,28 +42,28 @@ describe("medirPrefixo", () => {
   });
 
   it("the lines add up to the canonical serialization of the prefix — nothing adds up to the count", async () => {
-    const m = await medirPrefixo({ blocos: blocks, ferramentas: tools });
+    const m = await measurePrefix({ blocos: blocks, ferramentas: tools });
     expect(m.totalFerramentas.chars).toBe((await serializeStablePrefix({ tools: tools })).length);
   });
 
   it("counts o200k tokens, and empty block does not become a line", async () => {
-    const m = await medirPrefixo({ blocos: blocks, ferramentas: tools });
+    const m = await measurePrefix({ blocos: blocks, ferramentas: tools });
     expect(m.blocos.map((b) => b.nome)).toEqual(["playbook", "transparência"]);
     for (const l of [...m.blocos, ...m.ferramentas]) expect(l.tokens).toBeGreaterThan(0);
     expect(m.totalBlocos.tokens).toBe(m.blocos.reduce((n, b) => n + b.tokens, 0));
   });
 
   it("formatted output takes names and numbers, never the content", async () => {
-    const output = formatarMedida(await medirPrefixo({ blocos: blocks, ferramentas: tools }));
+    const output = formatMeasurement(await measurePrefix({ blocos: blocks, ferramentas: tools }));
     expect(output).not.toContain(SECRET);
     expect(output).toContain("playbook");
     expect(output).toContain("longa");
   });
 
   it("tool that depends on channel or option is marked `condicional`", async () => {
-    const m = await medirPrefixo({ blocos: blocks, ferramentas: tools });
+    const m = await measurePrefix({ blocos: blocks, ferramentas: tools });
     expect(m.ferramentas.find((l) => l.nome === "send_template")?.condicional).toBe(true);
     expect(m.ferramentas.find((l) => l.nome === "longa")?.condicional).toBe(false);
-    expect(formatarMedida(m)).toMatch(/send_template.*condicional/);
+    expect(formatMeasurement(m)).toMatch(/send_template.*condicional/);
   });
 });

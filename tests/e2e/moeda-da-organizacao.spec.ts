@@ -3,14 +3,14 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-let creds = lerCreds();
+let creds = readCredentials();
 const EVIDENCE = path.join(process.cwd(), "evidence", "moeda-da-organizacao");
 mkdirSync(EVIDENCE, { recursive: true });
 
 async function loginAdmin(page: Page): Promise<void> {
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 }
 
 const SUFFIX = Date.now().toString(36);

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "25420000-0000-4000-8000-000000000001";
 const ORG_B = "25420000-0000-4000-8000-000000000002";
@@ -219,7 +219,7 @@ describe("0661 — joint service: the guest sees, the owner does not change", ()
             (organization_id, conversation_id, user_id, invited_by)
           values ('${ORG}', '${CONVERSATION}', '${who}', '${ATTENDANT}');`);
       } catch (err) {
-        error = motivoDoErro(err);
+        error = errorReason(err);
       }
       expect(error, `${who} inseriu na tabela SEM erro — a escrita está exposta`).not.toBeNull();
       expect(error).toContain("permission denied");

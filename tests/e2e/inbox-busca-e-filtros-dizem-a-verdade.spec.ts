@@ -1,14 +1,14 @@
 import { expect, test } from "./helpers/test";
 
-import { esperarCacheCurtoVencer, esperarEscritaDeFora } from "./helpers/cache-curto";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/cache-curto";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const FIELD_OF_SEARCH = "Search conversations";
 
 test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(async ({ page }) => {
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
   await page.goto("/app/inbox");
   await expect(page.getByLabel(FIELD_OF_SEARCH)).toBeVisible();
 });
@@ -123,11 +123,11 @@ test("number and Unread survive recharge and remain in your organization", async
   const { randomUUID } = await import("node:crypto");
   const { mkdirSync } = await import("node:fs");
   const { createClient } = await import("@supabase/supabase-js");
-  const { credenciaisSupabaseDeTeste: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
   const c = credentialsSupabaseOfTeste();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
   const db = createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
-  const user = lerCreds().users.admin as { email: string; id: string };
+  const user = readCredentials().users.admin as { email: string; id: string };
   const orgs: string[] = [];
   const suffix = randomUUID().slice(0, 8);
   const insert = async (table: string, dateLocal: Record<string, unknown>): Promise<string> => {
@@ -166,7 +166,7 @@ test("number and Unread survive recharge and remain in your organization", async
         if (!reserve) channels.push({ org, id, nome: name });
       }
     }
-    await esperarEscritaDeFora(async () => {
+    await waitForExternalWrite(async () => {
       await page.reload();
       await page.getByTestId("tenant-switcher").click({ timeout: 3_000 });
       await expect(page.getByTestId(`tenant-switcher-item-${channels[1]!.org}`)).toBeVisible({ timeout: 3_000 });
@@ -221,6 +221,6 @@ test("number and Unread survive recharge and remain in your organization", async
   } finally {
     const limpezas = await Promise.allSettled(orgs.map((id) => db.from("organizations").delete().eq("id", id)));
     expect(limpezas.every((r) => r.status === "fulfilled" && r.value.error === null), "limpeza das organizações da própria spec").toBe(true);
-    await esperarCacheCurtoVencer();
+    await waitForShortCacheExpiry();
   }
 });

@@ -11,7 +11,7 @@ import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/pontos/registro";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 
-export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): Promise<void> {
+export async function verifyOpenRouterTranscription(page: Page, info: TestInfo): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   expect(["127.0.0.1", "localhost", "[::1]"]).toContain(new URL(url).hostname);
   expect(Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)).toBe(true);

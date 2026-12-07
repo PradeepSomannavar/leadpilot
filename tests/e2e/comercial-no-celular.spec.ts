@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 
 import { test, type Locator, type Page } from "./helpers/test";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-import { admin, creds, expect, insere, type Creds } from "./qa-l12-comum";
+import { admin, creds, expect, insertQaRecord, type Creds } from "./qa-l12-comum";
 
 const FLOOR_OF_TAP = 44;
 const BORDER_RIGHT = 375;
@@ -85,8 +85,8 @@ test.describe("sales and money on mobile", () => {
       .single();
     if (stage.error) throw stage.error;
 
-    ids.contato = await insere("contacts", { organization_id: c.org_id, name: CONTACT, tags: [] });
-    ids.negocio = await insere("crm_leads", {
+    ids.contato = await insertQaRecord("contacts", { organization_id: c.org_id, name: CONTACT, tags: [] });
+    ids.negocio = await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipeline.data.id,
       stage_id: stage.data.id,
@@ -95,7 +95,7 @@ test.describe("sales and money on mobile", () => {
       position_in_stage: 9000,
       source: "manual",
     });
-    ids.proposta = await insere("crm_proposals", {
+    ids.proposta = await insertQaRecord("crm_proposals", {
       organization_id: c.org_id,
       lead_id: ids.negocio,
       contact_id: ids.contato,
@@ -106,15 +106,15 @@ test.describe("sales and money on mobile", () => {
       ano: 2026,
       sent_at: new Date().toISOString(),
     });
-    ids.demanda = await insere("demandas", {
+    ids.demanda = await insertQaRecord("demandas", {
       organization_id: c.org_id,
       contact_id: ids.contato,
       lead_id: ids.negocio,
       origem: "manual",
       aberta_em: new Date(Date.now() - 30 * 24 * 3_600_000).toISOString(),
     });
-    ids.conta = await insere("financial_accounts", { organization_id: c.org_id, name: `Caixa ${BRAND}` });
-    ids.lancamento = await insere("financial_entries", {
+    ids.conta = await insertQaRecord("financial_accounts", { organization_id: c.org_id, name: `Caixa ${BRAND}` });
+    ids.lancamento = await insertQaRecord("financial_entries", {
       organization_id: c.org_id,
       account_id: ids.conta,
       direction: "out",
@@ -160,7 +160,7 @@ test.describe("sales and money on mobile", () => {
   });
 
   test("[P1] the manager reaches each sales action and money on his cell phone", async ({ page }, info) => {
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
     const photo = async (name: string) =>
       info.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });

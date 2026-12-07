@@ -3,15 +3,15 @@ import type pg from "pg";
 
 import { campaignConfigSchema, type CampaignOffer, type Prospect } from "../../lib/prospecting/schema";
 
-export const TEXTO_DO_PAR = "Hoje só tenho Linktree. Consulte a análise da minha empresa e me explique o que vocês oferecem.";
-export const TRES_OFERTAS: CampaignOffer[] = ["site", "automacao_crm", "automacao_n8n"];
-export const COMPLEMENTO_TRES = "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
-export const COMPLEMENTO_SEM_SITE = "Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
+export const PAIR_TEXT = "Hoje só tenho Linktree. Consulte a análise da minha empresa e me explique o que vocês oferecem.";
+export const THREE_OFFERS: CampaignOffer[] = ["site", "automacao_crm", "automacao_n8n"];
+export const THREE_OFFER_DETAILS = "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
+export const NO_WEBSITE_DETAILS = "Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 
-export async function criarFixtureDeOfertas(
+export async function createOfferFixture(
   pool: pg.Pool,
   org: string,
-  offers: CampaignOffer[] = TRES_OFERTAS,
+  offers: CampaignOffer[] = THREE_OFFERS,
 ) {
   const ids = {
     org, agent: randomUUID(), version: randomUUID(), channel: randomUUID(),
@@ -117,9 +117,9 @@ export async function criarFixtureDeOfertas(
   }
 }
 
-export type FixtureDeOfertas = Awaited<ReturnType<typeof criarFixtureDeOfertas>>;
+export type OfferFixture = Awaited<ReturnType<typeof createOfferFixture>>;
 
-export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, offers: CampaignOffer[]) {
+export async function changeOffers(pool: pg.Pool, f: OfferFixture, offers: CampaignOffer[]) {
   const result = await pool.query(
     "update prospecting_campaigns set config=jsonb_set(config,'{ofertas}',$3::jsonb) where organization_id=$1 and id=$2",
     [f.org, f.campaign, JSON.stringify(offers)],
@@ -128,7 +128,7 @@ export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, offers: C
 }
 
 
-export async function limparFixtureDeOfertas(pool: pg.Pool, f: FixtureDeOfertas) {
+export async function clearOfferFixture(pool: pg.Pool, f: OfferFixture) {
   const end = Date.now() + 10_000;
   const client = await pool.connect();
   try {

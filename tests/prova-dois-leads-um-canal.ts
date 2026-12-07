@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { CREDS, carimbar } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { CREDS, stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -16,7 +16,7 @@ const OWNER = (CREDS.users as Record<string, { id: string }>).manager!.id;
 const RUN = randomUUID().slice(0, 8);
 
 async function main(): Promise<void> {
-  carimbar(["tests/prova-dois-leads-um-canal.ts"]);
+  stamp(["tests/prova-dois-leads-um-canal.ts"]);
 
   const { data: leads } = await admin
     .from("crm_leads")

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "2542abcd-0000-4000-8000-000000000001";
 const ORG_B = "2542abcd-0000-4000-8000-000000000002";
@@ -59,7 +59,7 @@ function affect(who: string, command: string, preparar = ""): number {
       select 'SONDA=' || count(*)::text from afetadas;
       rollback;`));
   } catch (err) {
-    const reason = motivoDoErro(err);
+    const reason = errorReason(err);
 
     if (!/permission denied|row-level security/i.test(reason)) throw err;
     return 0;

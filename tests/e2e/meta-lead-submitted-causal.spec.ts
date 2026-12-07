@@ -9,9 +9,9 @@ import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
-import { esperarARevelacao, expect, test, type APIRequestContext } from "./helpers/test";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
+import { waitForReveal, expect, test, type APIRequestContext } from "./helpers/test";
 
 const GRAPH_BASE = "http://127.0.0.1:3995";
 const DATASET_ID = `qa-dataset-${randomUUID()}`;
@@ -34,14 +34,14 @@ if (
   )
 )
   throw new Error(".env.e2e sobrescreveria a guarda Graph ou a assinatura no webServer");
-if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !destinoEhLocal(process.env.NEXT_PUBLIC_SUPABASE_URL))
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !isLocalTarget(process.env.NEXT_PUBLIC_SUPABASE_URL))
   throw new Error("E2E causal recusado: Supabase não é local");
 if (process.env.WAHA_API_BASE_URL !== "http://127.0.0.1:3999")
   throw new Error("E2E causal recusado: transporte WAHA não é local");
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.INTERNAL_SECRET)
   throw new Error("E2E causal exige credenciais sintéticas e cron secret locais");
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const db = createClient<Database>(url, serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -422,7 +422,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
   });
 
   test.beforeAll(async () => {
-    creds = lerCreds() as unknown as Creds;
+    creds = readCredentials() as unknown as Creds;
     if (!creds.org_id || !creds.nascimento?.pipeline_default_id)
       throw new Error("Rode os seeds E2E de credenciais e nascimento antes da spec causal");
 
@@ -705,12 +705,12 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
     for (const field of ["claim_token", "claimed_until", "detail", "first_message_id", "event_id"])
       expect(payload.meta_ctwa_click_dispatches?.[0]).not.toHaveProperty(field);
 
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/settings/conversoes");
     const key = page.getByRole("switch", { name: "Send LeadSubmitted to Meta for each CTWA click" });
     await expect(key).toBeChecked();
     await page.getByRole("link", { name: "Submission history", exact: true }).click();
-    await esperarARevelacao(page);
+    await waitForReveal(page);
     const history = page.getByRole("main").getByTestId("historico-de-cliques-ctwa");
     await expect(history).toHaveCount(1);
     await expect(history).toBeVisible();
@@ -728,7 +728,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
     await page.reload();
     await expect(key).not.toBeChecked();
     await page.getByRole("link", { name: "Submission history", exact: true }).click();
-    await esperarARevelacao(page);
+    await waitForReveal(page);
     await expect(history).toHaveCount(1);
     await expect(history).toBeVisible();
     await expect(history.locator("li").filter({ hasText: eventId })).toHaveCount(1);
@@ -863,7 +863,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
     }
     const otherBefore = await Promise.all(otherEvents.map((name) => ledger(lead.id, name)));
 
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     const retry = await page.request.post(`/api/v1/conversions/meta-clicks/${firstRow!.id}/retry`);
     expect(retry.status(), "retry exige admin autenticado e deve ser aceito").toBe(200);
     expect((await retry.json()).data?.queued).toBe(true);

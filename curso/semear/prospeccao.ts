@@ -1,8 +1,8 @@
 import pg from "pg";
 
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
-import { exigirBancoLocal } from "../seguranca";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { requireLocalDatabase } from "../seguranca";
 
 const campaignId = (n: number) => `d1010000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const requestId = (n: number) => `d1010200-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -263,30 +263,30 @@ const COMPANIES: Company[] = [
   },
 ];
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
-  semErro(
+  assertNoError(
     await db.from("prospecting_campaigns").delete().eq("organization_id", org).in("id", CAMPAIGNS),
     "limpar campanhas de prospecção",
   );
-  semErro(
+  assertNoError(
     await db.from("prospecting_settings").delete().eq("organization_id", org),
     "limpar chave de busca",
   );
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, sessao: session, agenteId: agentId, funil: pipeline } = c;
-  await limpar(c);
+  await clear(c);
 
-  const encrypted = exigir(
+  const encrypted = requireValue(
     (await db.rpc("fn_encrypt_oauth", { plaintext: "apify_api_CURSO0FICTICIA0SEM0VALOR0000" })) as {
       data: string | null;
       error: { message: string } | null;
     },
     "cifrar a chave de busca fictícia",
   );
-  semErro(
+  assertNoError(
     await db
       .from("prospecting_settings")
       .insert({ organization_id: org, credential_encrypted: encrypted }),
@@ -295,7 +295,7 @@ export async function semear(c: Contexto) {
 
   const url = process.env.SUPABASE_DB_URL;
   if (url) {
-    const cli = new pg.Client({ connectionString: exigirBancoLocal(url) });
+    const cli = new pg.Client({ connectionString: requireLocalDatabase(url) });
     await cli.connect();
     try {
       const r = await cli.query(
@@ -308,7 +308,7 @@ export async function semear(c: Contexto) {
       await cli.end();
     }
   } else {
-    const row = exigir(
+    const row = requireValue(
       await db.from("organizations").select("settings").eq("id", org).single(),
       "settings",
     ) as {
@@ -316,7 +316,7 @@ export async function semear(c: Contexto) {
     };
     const { prospeccao: _empty, ...rest } = row.settings ?? {};
     void _empty;
-    semErro(
+    assertNoError(
       await db.from("organizations").update({ settings: rest }).eq("id", org),
       "personalização da prospecção",
     );
@@ -335,7 +335,7 @@ export async function semear(c: Contexto) {
   const accounting = search(demo("escritórios de contabilidade"), "Vila Mariana, São Paulo, SP");
   const law = search(demo("escritórios de advocacia"), "Paraíso, São Paulo, SP");
   const DAY = 24 * 60;
-  semErro(
+  assertNoError(
     await db.from("prospecting_campaigns").insert([
       {
         id: campaignId(1),
@@ -371,9 +371,9 @@ export async function semear(c: Contexto) {
         result_count: 6,
         skipped_count: 3,
         error: null,
-        next_send_at: ha(-60),
-        created_at: ha(3 * DAY),
-        updated_at: ha(2 * DAY),
+        next_send_at: timeAgo(-60),
+        created_at: timeAgo(3 * DAY),
+        updated_at: timeAgo(2 * DAY),
       },
       {
         id: campaignId(2),
@@ -389,16 +389,16 @@ export async function semear(c: Contexto) {
         result_count: 5,
         skipped_count: 2,
         error: null,
-        next_send_at: ha(90),
-        created_at: ha(90),
-        updated_at: ha(80),
+        next_send_at: timeAgo(90),
+        created_at: timeAgo(90),
+        updated_at: timeAgo(80),
       },
     ]),
     "campanhas de prospecção",
   );
 
   const rows = COMPANIES.map((e, i) => {
-    const verifiedAt = ha(70 + i);
+    const verifiedAt = timeAgo(70 + i);
     const verdict =
       e.veredito && e.website ? site(e.veredito, e.website, verifiedAt) : undefined;
     const anchor = verdict ? `${verdict.classe}@${verdict.verificado_em}` : "sem-site@derivado";
@@ -429,15 +429,15 @@ export async function semear(c: Contexto) {
               previa: {
                 texto: demo(e.previa),
                 baseada_em: anchor,
-                gerada_em: ha(60),
+                gerada_em: timeAgo(60),
                 agente_id: agentId,
               },
             }
           : {}),
       },
-      created_at: ha(e.campanha === 1 ? 3 * DAY + i : 85 + i),
-      updated_at: ha(60),
+      created_at: timeAgo(e.campanha === 1 ? 3 * DAY + i : 85 + i),
+      updated_at: timeAgo(60),
     };
   });
-  semErro(await db.from("prospecting_candidates").insert(rows), "empresas da prospecção");
+  assertNoError(await db.from("prospecting_candidates").insert(rows), "empresas da prospecção");
 }

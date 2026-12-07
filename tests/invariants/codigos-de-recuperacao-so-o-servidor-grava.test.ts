@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 const HASH = `'\\x${"ab".repeat(32)}'::bytea`;
 
@@ -17,7 +17,7 @@ function attemptOperation(role: "anon" | "authenticated", aal: "aal1" | "aal2" |
       rollback;`);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

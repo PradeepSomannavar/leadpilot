@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { waitForRevealOnLoads, test, expect } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -22,13 +22,13 @@ test("agency creates client, enters, returns and loses delegation when disabled"
   let agency = "";
   let actor = "";
   const operator = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
-  operator.on("page", esperarARevelacaoNasCargas);
+  operator.on("page", waitForRevealOnLoads);
   const clientIds: string[] = [];
   const before = await db.from("platform_config").select("valor").eq("chave", "MODULO_AGENCIAS").maybeSingle();
   if (before.error) throw before.error;
   const modulebefore = (before.data?.valor as string | null) ?? null;
   try {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
     const user = await db.auth.admin.createUser({ email, password, email_confirm: true });
     if (user.error || !user.data.user)
       throw new Error("Não foi possível criar operador sintético.");
@@ -54,7 +54,7 @@ test("agency creates client, enters, returns and loses delegation when disabled"
         accepted_at: new Date().toISOString(),
       });
     if (member.error) throw member.error;
-    await loginComoDono(page, lerCreds());
+    await loginAsOwner(page, readCredentials());
     await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
     await page.goto(`/admin/tenants/${agency}`);
     await expect(

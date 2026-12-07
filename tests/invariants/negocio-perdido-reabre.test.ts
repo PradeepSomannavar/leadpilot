@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 
 const ORG_REOPENS = "4076a000-0000-4000-8000-000000000001";

@@ -2,7 +2,7 @@
 
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 import { ApiError } from "@/lib/api/types";
 import { fail } from "@/lib/api/wrappers";
@@ -138,7 +138,7 @@ function order(csv: string, fields: Record<string, string | null> = {}) {
   if (stage !== null) body += part("stage_id", stage);
   body += `--${B}--\r\n`;
 
-  return pedidoComTamanho("http://x/api/v1/leads/import", {
+  return requestWithSize("http://x/api/v1/leads/import", {
     method: "POST",
     headers: { "content-type": `multipart/form-data; boundary=${B}` },
     body: body,

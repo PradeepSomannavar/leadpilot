@@ -1,5 +1,5 @@
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const flowId = (n: number) => `f1c00100-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const FLOWS = [1, 2].map(flowId);
@@ -47,27 +47,27 @@ function graph(triggers: string[], questions: Question[], end: Record<string, un
   };
 }
 
-export async function limpar(c: Contexto) {
-  semErro(await c.db.from("followup_flow_pointers").delete().eq("organization_id", c.org).in("id", FLOWS), "limpar roteiros");
+export async function clear(c: Context) {
+  assertNoError(await c.db.from("followup_flow_pointers").delete().eq("organization_id", c.org).in("id", FLOWS), "limpar roteiros");
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  semErro(
+  assertNoError(
     await db.from("platform_config").upsert(
       { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
     ),
     "ligar o módulo Fluxos de atendimento",
   );
-  await limpar(c);
+  await clear(c);
 
   const SCRIPTS = [
     {
       n: 1,
       nome: "Primeira consulta · cadastro do paciente",
       publicar: true,
-      atualizado: ha(3 * 24 * 60),
+      atualizado: timeAgo(3 * 24 * 60),
       grafo: graph(
         ["primeira consulta", "primeira vez", "paciente novo"],
         [
@@ -101,7 +101,7 @@ export async function semear(c: Contexto) {
       n: 2,
       nome: "Convênio · conferir a carteirinha",
       publicar: false,
-      atualizado: ha(5 * 60),
+      atualizado: timeAgo(5 * 60),
       grafo: graph(
         ["carteirinha", "guia do convênio"],
         [
@@ -114,7 +114,7 @@ export async function semear(c: Contexto) {
   ];
 
   for (const r of SCRIPTS) {
-    semErro(
+    assertNoError(
       await db.from("followup_flow_pointers").insert({
         id: flowId(r.n), organization_id: org, name: demo(r.nome), surface: "atendimento",
         trigger_config: { kind: "manual" }, draft_graph: r.grafo,
@@ -122,11 +122,11 @@ export async function semear(c: Contexto) {
       `roteiro ${r.nome}`,
     );
     if (r.publicar) {
-      exigir(
+      requireValue(
         await db.rpc("fn_publish_followup_flow_version", { p_org: org, p_pointer: flowId(r.n), p_graph: r.grafo, p_created_by: person.helena }),
         `publicar ${r.nome}`,
       );
     }
-    semErro(await db.from("followup_flow_pointers").update({ updated_at: r.atualizado }).eq("id", flowId(r.n)), `data de ${r.nome}`);
+    assertNoError(await db.from("followup_flow_pointers").update({ updated_at: r.atualizado }).eq("id", flowId(r.n)), `data de ${r.nome}`);
   }
 }

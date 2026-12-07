@@ -16,7 +16,7 @@ import {
   satisfactionSummary,
 } from "@/lib/atendimento/satisfacao";
 
-import { bancoFake } from "./_duplo-de-banco-692";
+import { fakeDbDouble } from "./_duplo-de-banco-692";
 
 import { GET as metricsDaSatisfacao } from "@/app/api/v1/metrics/satisfacao/route";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe("#4023 — the question comes out ONCE, and only with the option turned on", () => {
   it("factory switched off: does not send a question and does not create an order", async () => {
-    const database = bancoFake({ settings: {} });
+    const database = fakeDbDouble({ settings: {} });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -58,7 +58,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
   });
 
   it("on: sends the question once and stores the request waiting", async () => {
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -79,7 +79,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
   });
 
   it("closing the SAME conversation again does not send the second question", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       settings: ENABLED,
       pedidos: [
         {
@@ -105,7 +105,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
 
   it("channel that did not deliver closes the order as unrated (does not become a zero rating)", async () => {
     vi.mocked(sendMessageHandler).mockResolvedValue({ id: "msg-2", status: "failed" } as never);
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -119,7 +119,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
 
   it("organization at a standstill: doesn't ask, doesn't hold back, and the closure remains in place", async () => {
     vi.mocked(sendMessageHandler).mockRejectedValue(new InactiveOrgError(ORG, "suspended"));
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -136,7 +136,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
 
 describe("#4023 — the question passes through the gates of any customer submission", () => {
   it("blocked contact (STOP) does not receive the question and no order is created", async () => {
-    const database = bancoFake({ settings: ENABLED, contato: { is_blocked: true, is_personal: false } });
+    const database = fakeDbDouble({ settings: ENABLED, contato: { is_blocked: true, is_personal: false } });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -150,7 +150,7 @@ describe("#4023 — the question passes through the gates of any customer submis
   });
 
   it("personal contact does not receive the question and no order is born", async () => {
-    const database = bancoFake({ settings: ENABLED, contato: { is_blocked: false, is_personal: true } });
+    const database = fakeDbDouble({ settings: ENABLED, contato: { is_blocked: false, is_personal: true } });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -165,7 +165,7 @@ describe("#4023 — the question passes through the gates of any customer submis
 
   it("outside the number submission window, the question does not appear (and is not postponed)", async () => {
     vi.mocked(deferUntilWindowOpens).mockResolvedValue("2026-11-13T10:00:00.000Z");
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
     const now = new Date("2026-11-13T02:30:00.000Z");
 
     const outcome = await requestSatisfactionOnClose(database.client, {
@@ -183,7 +183,7 @@ describe("#4023 — the question passes through the gates of any customer submis
   });
 
   it("inside the window the question comes out", async () => {
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -201,7 +201,7 @@ describe("#4023 — the question passes through the gates of any customer submis
     vi.mocked(sendMessageHandler).mockRejectedValue(
       new ApiError(422, "janela_fechada", undefined, "req-1", "Janela de 24 horas fechada"),
     );
-    const database = bancoFake({ settings: ENABLED });
+    const database = fakeDbDouble({ settings: ENABLED });
 
     const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
@@ -235,7 +235,7 @@ describe("#4023 — loose number does not swallow service", () => {
   };
 
   it("the '2' right after the question is the NOTE", async () => {
-    const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
+    const database = fakeDbDouble({ pedidos: [orderOpen()], mensagens: [question] });
 
     const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
@@ -250,7 +250,7 @@ describe("#4023 — loose number does not swallow service", () => {
   });
 
   it("the '2' after the team spoke again is CONVERSATION: it does not become a note and the order closes", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       pedidos: [orderOpen()],
       mensagens: [
         question,
@@ -289,7 +289,7 @@ describe("#4023 — loose number does not swallow service", () => {
   });
 
   it("the number after the window does not become a note (limited time)", async () => {
-    const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
+    const database = fakeDbDouble({ pedidos: [orderOpen()], mensagens: [question] });
 
     const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
@@ -317,7 +317,7 @@ describe("#4023 — the response becomes an order note", () => {
   });
 
   it("save the note in the order waiting for the conversation", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       settings: ENABLED,
       pedidos: [
         {
@@ -345,7 +345,7 @@ describe("#4023 — the response becomes an order note", () => {
   });
 
   it("a SECOND answer does not overwrite the first", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       settings: ENABLED,
       pedidos: [
         {
@@ -372,7 +372,7 @@ describe("#4023 — the response becomes an order note", () => {
   });
 
   it("message that is not 1-5 is not captured (follows the normal path)", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       settings: ENABLED,
       pedidos: [
         {
@@ -399,7 +399,7 @@ describe("#4023 — the response becomes an order note", () => {
 
 describe("#4023 — averaging and counting, and refusal for those who do not manage", () => {
   it("expired order becomes unrated and is OUTSIDE the average", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       settings: ENABLED,
       pedidos: [
         {
@@ -433,7 +433,7 @@ describe("#4023 — averaging and counting, and refusal for those who do not man
   });
 
   it("without any grade the average is null, not 0", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       pedidos: [
         {
           id: "pedido-1",
@@ -452,7 +452,7 @@ describe("#4023 — averaging and counting, and refusal for those who do not man
   });
 
   it("the metrics route responds to manager", async () => {
-    const database = bancoFake({
+    const database = fakeDbDouble({
       pedidos: [
         {
           id: "pedido-1",

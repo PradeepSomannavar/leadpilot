@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, type BancoFalso, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   autorizado: true,
@@ -12,8 +12,8 @@ const h = vi.hoisted(() => ({
   resultado: {} as unknown,
   auditorias: [] as Array<Record<string, unknown>>,
   /** What the requester's SESSION reads from `conversations` (under the applied policy). */
-  leituraDaSessao: {} as Resposta,
-  sessao: undefined as unknown as BancoFalso,
+  leituraDaSessao: {} as Answer,
+  sessao: undefined as unknown as FakeDb,
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({
@@ -93,7 +93,7 @@ beforeEach(() => {
   h.auditorias = [];
   h.resultado = successFixture;
   h.leituraDaSessao = { data: { id: CONVERSATION } };
-  h.sessao = bancoFalso(() => h.leituraDaSessao);
+  h.sessao = fakeDb(() => h.leituraDaSessao);
 });
 
 describe("POST /api/v1/conversations/[id]/pagamentos", () => {

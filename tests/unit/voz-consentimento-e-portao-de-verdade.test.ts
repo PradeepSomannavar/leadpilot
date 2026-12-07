@@ -4,7 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath, REPO_ROOT } from "./helpers/varrer-codigo";
 
 const ROUTES_THAT_DEMAND_CONSENT = [
   "app/api/v1/voice/sessions/pair/route.ts",
@@ -18,7 +18,7 @@ const ROUTES_OF_OUTPUT = [
 ] as const;
 
 function callsStores(relativo: string): boolean {
-  const absoluto = path.join(RAIZ_DO_REPO, relativo);
+  const absoluto = path.join(REPO_ROOT, relativo);
   let text: string;
   try {
     text = readFileSync(absoluto, "utf8");
@@ -46,7 +46,7 @@ describe("voice call consent is required where the exposure arises", () => {
     for (const route of [...ROUTES_THAT_DEMAND_CONSENT, ...ROUTES_OF_OUTPUT]) {
       const there = (() => {
         try {
-          readFileSync(path.join(RAIZ_DO_REPO, route), "utf8");
+          readFileSync(path.join(REPO_ROOT, route), "utf8");
           return true;
         } catch {
           return false;
@@ -74,11 +74,11 @@ describe("voice call consent is required where the exposure arises", () => {
   });
 
   it("the guard never becomes an orphan again — someone in `app/` calls her", () => {
-    const callers = arquivosDeCodigo(["app"]).filter((a) =>
+    const callers = sourceFiles(["app"]).filter((a) =>
       readFileSync(a, "utf8").includes("requireVoiceEnabled("),
     );
     expect(
-      callers.map(caminhoRelativo).sort(),
+      callers.map(relativePath).sort(),
       "`exigirVozLigada` ficou sem nenhum chamador. Ela nasceu assim — definida uma vez, chamada " +
         "por ninguém — e o interruptor da tela não gateava nada.",
     ).not.toEqual([]);

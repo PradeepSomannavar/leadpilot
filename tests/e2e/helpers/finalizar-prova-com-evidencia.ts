@@ -1,4 +1,4 @@
-export async function finalizarProvaComEvidencia(
+export async function finishProofWithEvidence(
   beforeOfCleanup: () => Promise<void>,
   clean: () => Promise<void>,
   afterOfCleanup: () => Promise<void>,

@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { ORG_ID, OUTRA_ORG, PIPE, authOk, comAutoria, etapa, funil, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, authOk, withAttribution, stage, pipeline, makeDb } from "@/tests/helpers/stages-db-double";
 
 const ctx = { params: Promise.resolve({ id: PIPE }) };
 
@@ -31,7 +31,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
     });
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Follow-up" }), ctx);
     expect(res.status).toBe(401);
@@ -40,7 +40,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
   it("requires manager", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Follow-up" }), ctx);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
@@ -49,8 +49,8 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
   it("pipeline from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
-      pipelineOrg: OUTRA_ORG,
-      stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
+      pipelineOrg: OTHER_ORG,
+      stages: pipeline().map((e) => ({ ...e, organization_id: OTHER_ORG })),
     });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Follow-up" }), ctx);
@@ -62,7 +62,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
   it("name already used in the pipeline → 422 with the rule's message and no writes", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     // "proposta" differs from «Proposta» only in case; users read them as the same column.
     const res = await POST(reqPost({ name: "proposal" }), ctx);
@@ -78,7 +78,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
   it("blank name → 422 and no writes", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "   " }), ctx);
 
@@ -88,7 +88,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
   it("creates a stage at the end of the pipeline, with a slug and the tenant from the JWT", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Pós-venda" }), ctx);
 
@@ -96,7 +96,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.tipo).toBe("insert");
     expect(db.escritas[0]?.patch).toEqual(
-      comAutoria({
+      withAttribution({
         organization_id: ORG_ID,
         pipeline_id: PIPE,
         name: "Pós-venda",
@@ -122,8 +122,8 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     // `uniq_crm_stages_pipeline_slug` is NOT partial: archived stages still hold their slugs.
     const db = makeDb({
       stages: [
-        ...funil(),
-        etapa({ id: "e9", name: "Retorno antigo", slug: "follow-up", position: 9000, is_archived: true }),
+        ...pipeline(),
+        stage({ id: "e9", name: "Retorno antigo", slug: "follow-up", position: 9000, is_archived: true }),
       ],
     });
     const { POST } = await import("./route");
@@ -135,7 +135,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
   it("successful creation audits pipeline.stage_created", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Follow-up" }), ctx);
 
@@ -151,7 +151,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
   it("unique index 23505 → 409 in Portuguese without PostgreSQL text", async () => {
     authOk();
     makeDb({
-      stages: funil(),
+      stages: pipeline(),
       writeError: () => ({
         code: "23505",
         message: 'duplicate key value violates unique constraint "uniq_crm_stages_pipeline_slug"',
@@ -171,7 +171,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
   it("unexpected database error → 500 without claiming success", async () => {
     authOk();
     makeDb({
-      stages: funil(),
+      stages: pipeline(),
       writeError: () => ({ code: "08006", message: "connection failure" }),
     });
     const { POST } = await import("./route");
@@ -184,7 +184,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 describe("GET /api/v1/pipelines/[id]/stages", () => {
   it("returns the stage's saved close probability and team notice setting", async () => {
     authOk();
-    const stages = funil().map((e) =>
+    const stages = pipeline().map((e) =>
       e.id === "e2"
         ? { ...e, win_probability: 40, avisar_na_central: true }
         : e.id === "e3"
@@ -213,13 +213,13 @@ describe("GET /api/v1/pipelines/[id]/stages", () => {
 
   it("honors the tenant from the JWT (stages from other organizations are omitted)", async () => {
     authOk();
-    const stages = funil().map((e) => ({
+    const stages = pipeline().map((e) => ({
       ...e,
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
       win_probability: 50,
       avisar_na_central: true,
     }));
-    makeDb({ pipelineOrg: OUTRA_ORG, stages });
+    makeDb({ pipelineOrg: OTHER_ORG, stages });
     const { GET } = await import("./route");
     const req = new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/stages`, { method: "GET" });
     const res = await GET(req, ctx);

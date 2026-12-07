@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), aplicarRegua: vi.fn() }));
 vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
@@ -17,15 +17,15 @@ interface World {
   gasto: Record<string, number>;
 }
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 
-function reply(c: Cadeia): Resposta {
+function reply(c: Chain): Answer {
   if (c.tabela === "cobranca_planos") return { data: m.planos };
   if (c.tabela === "organizations") return { data: m.orgs };
-  if (valorDoFiltro(c, "in", "plano_id") !== undefined) return { data: m.assinaturasDePlano };
+  if (filterValue(c, "in", "plano_id") !== undefined) return { data: m.assinaturasDePlano };
   return { data: m.todas.map((organization_id) => ({ organization_id })) };
 }
-function rpc(name: string, args: Record<string, unknown>): Resposta {
+function rpc(name: string, args: Record<string, unknown>): Answer {
   if (name === "fn_cobranca_reconciliaveis") return { data: m.reconciliaveis };
   if (name === "fn_gasto_de_ia_do_mes") return { data: m.gasto[String(args.p_org)] ?? 0 };
   return { data: true };
@@ -34,7 +34,7 @@ function rpc(name: string, args: Record<string, unknown>): Resposta {
 beforeEach(() => {
   vi.clearAllMocks();
   m = { reconciliaveis: [], todas: [], planos: [], assinaturasDePlano: [], orgs: [], gasto: {} };
-  database = bancoFalso(reply, rpc);
+  database = fakeDb(reply, rpc);
   h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "ativa", mudou: false, acao: "nada" });
   h.aplicarRegua.mockResolvedValue("nada");
 });

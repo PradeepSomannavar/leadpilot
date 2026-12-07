@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
@@ -142,7 +142,7 @@ function session(role: Role, db: ReturnType<typeof makeDb>) {
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const getReq = () => new NextRequest("http://localhost/api/v1/ai/followup-flows/x/export");
 const postReq = (body: unknown) =>
-  pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
+  requestWithSize("http://localhost/api/v1/ai/followup-flows/import", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
   });

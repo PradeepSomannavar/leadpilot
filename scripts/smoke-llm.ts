@@ -14,7 +14,7 @@ import {
 import { costReportedByOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
 import { stablePrefixHash } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
-import { passoSeguinteLeuOCache } from './lib/cache-do-laco';
+import { didNextStepReadCache } from './lib/cache-do-laco';
 
 const DB_URL = process.env.SMOKE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54329/postgres';
 const MODEL = process.env.SMOKE_MODEL ?? 'claude-haiku-4-5';
@@ -325,7 +325,7 @@ async function smokeOpenRouter(db: pg.Pool): Promise<void> {
   });
   const stepsLocal = c3.result.steps ?? [];
   check(stepsLocal.length >= 2, `OpenRouter: o laço rodou ${stepsLocal.length} passos`);
-  const tail = stepsLocal[0] && stepsLocal[1] ? passoSeguinteLeuOCache(stepsLocal[0].usage, stepsLocal[1].usage) : null;
+  const tail = stepsLocal[0] && stepsLocal[1] ? didNextStepReadCache(stepsLocal[0].usage, stepsLocal[1].usage) : null;
   check(
     tail?.ok === true,
     `OpenRouter: o passo 2 leu do cache tudo o que o passo 1 deixou nele (${tail?.lido ?? '?'} ≥ ${tail?.deixado ?? '?'})`,

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  argumentos,
-  bancoFalso,
-  operacao,
-  type BancoFalso,
-  type Cadeia,
-  type Resposta,
+  args,
+  fakeDb,
+  operation,
+  type FakeDb,
+  type Chain,
+  type Answer,
 } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ erro: vi.fn(), aviso: vi.fn(), auditorias: [] as Array<Record<string, unknown>> }));
@@ -47,8 +47,8 @@ const pending = (over: Partial<Receipt> = {}): Receipt => ({
 
 interface World {
   linhas: Receipt[];
-  cas: Resposta;
-  moveu: Resposta;
+  cas: Answer;
+  moveu: Answer;
   etapa: { id: string; name: string } | null;
   lead: {
     id: string;
@@ -62,15 +62,15 @@ interface World {
   statusNoFecho?: string;
   /** `crm_pipelines.settings` — é dele que a régua de campos obrigatórios lê. */
   settings: Record<string, unknown> | null;
-  atividade: Resposta;
+  atividade: Answer;
 }
 
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 let readsOfDeal = 0;
 
-function respond(c: Cadeia): Resposta {
-  const op = operacao(c);
+function respond(c: Chain): Answer {
+  const op = operation(c);
   if (c.tabela === "pagamento_recebimentos") {
     if (op === "update") return m.cas;
     return { data: m.linhas };
@@ -88,7 +88,7 @@ function respond(c: Cadeia): Resposta {
 }
 
 const chains = (table: string) => database.cadeias.filter((c) => c.tabela === table);
-const writes = (table: string) => chains(table).filter((c) => operacao(c) !== "select");
+const writes = (table: string) => chains(table).filter((c) => operation(c) !== "select");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -103,7 +103,7 @@ beforeEach(() => {
     atividade: { data: null },
     settings: null,
   };
-  database = bancoFalso(respond);
+  database = fakeDb(respond);
 });
 
 
@@ -124,14 +124,14 @@ describe("confirmar the pagamento", () => {
 
 
 
-    const cas = argumentos(chains("pagamento_recebimentos").find((c) => operacao(c) === "update")!, "update")?.[0];
+    const cas = args(chains("pagamento_recebimentos").find((c) => operation(c) === "update")!, "update")?.[0];
     expect(cas).toMatchObject({ status: "paga", external_id: "slug-123" });
-    const filter = chains("pagamento_recebimentos").find((c) => operacao(c) === "update")!;
+    const filter = chains("pagamento_recebimentos").find((c) => operation(c) === "update")!;
     expect(filter.passos.filter((p) => p.metodo === "eq").map((p) => p.args)).toContainEqual(["status", "pendente"]);
 
 
     const rows = chains("crm_lead_activities").map(
-      (c) => argumentos(c, "insert")?.[0] as { type: string; reason: string; payload: { movimento: { moveu: boolean } } },
+      (c) => args(c, "insert")?.[0] as { type: string; reason: string; payload: { movimento: { moveu: boolean } } },
     );
     const activities = rows.find((l) => l.type === "payment_confirmed")!;
     expect(rows.filter((l) => l.type === "payment_confirmed")).toHaveLength(1);
@@ -159,9 +159,9 @@ describe("confirmar the pagamento", () => {
   it("⭐ ganhar by the pagamento é the same fecho of the botãthe Ganhar: writes the etapa of ganho, the row of encerramento and the auditoria `lead.won`", async () => {
     const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: true });
-    const patch = argumentos(writes("crm_leads")[0]!, "update")?.[0] as { stage_id: string };
+    const patch = args(writes("crm_leads")[0]!, "update")?.[0] as { stage_id: string };
     expect(patch.stage_id).toBe(STAGE_WON);
-    const types = chains("crm_lead_activities").map((c) => (argumentos(c, "insert")?.[0] as { type: string }).type);
+    const types = chains("crm_lead_activities").map((c) => (args(c, "insert")?.[0] as { type: string }).type);
     expect(types).toContain("demand_closed");
     expect(h.auditorias).toContainEqual(
       expect.objectContaining({ action: "lead.won", organizationId: ORG, resourceId: LEAD, actorUserId: null }),
@@ -182,7 +182,7 @@ describe("confirmar the pagamento", () => {
     expect(h.auditorias.filter((a) => a.action === "lead.won")).toEqual([]);
 
     const row = chains("crm_lead_activities")
-      .map((c) => argumentos(c, "insert")?.[0] as { type: string; reason: string })
+      .map((c) => args(c, "insert")?.[0] as { type: string; reason: string })
       .find((l) => l.type === "payment_confirmed")!;
     expect(row.reason).toContain("Nota fiscal");
   });
@@ -214,7 +214,7 @@ describe("confirmar the pagamento", () => {
     const r = await confirmPayment(database.cliente as never, request());
     expect(r.ok && r.efeito === "pago" && r.movido).toEqual({ moveu: false, motivo: "conflito_humano" });
 
-    const upd = chains("crm_leads").find((c) => operacao(c) === "update")!;
+    const upd = chains("crm_leads").find((c) => operation(c) === "update")!;
     const eqs = upd.passos.filter((p) => p.metodo === "eq").map((p) => p.args);
     expect(eqs).toContainEqual(["stage_id", STAGE_CURRENT]);
     expect(eqs).toContainEqual(["status", "open"]);
@@ -284,7 +284,7 @@ describe("confirmar the pagamento", () => {
 describe("achar the recebimento of the aviso", () => {
   it("⭐ by the id that veio in the URL and by the provedor — NEVER by the dado that outra company escreve", async () => {
     m.linhas = [pending()];
-    database = bancoFalso(() => ({ data: { ...pending(), aviso_token_hash: "a".repeat(64) } }));
+    database = fakeDb(() => ({ data: { ...pending(), aviso_token_hash: "a".repeat(64) } }));
     const r = await readNoticeReceipt(database.cliente as never, "infinitepay", REC);
     expect(r).toMatchObject({ ok: true, recebimento: { id: REC, aviso_token_hash: "a".repeat(64) } });
     const reading = database.cadeias[0]!;
@@ -296,7 +296,7 @@ describe("achar the recebimento of the aviso", () => {
   });
 
   it("database that nãthe respondeu: `ok: false` (the rota returns 500 and the provedor reentrega)", async () => {
-    database = bancoFalso(() => ({ error: { code: "XX000", message: "queda" } }));
+    database = fakeDb(() => ({ error: { code: "XX000", message: "queda" } }));
     expect(await readNoticeReceipt(database.cliente as never, "infinitepay", REC)).toEqual({ ok: false });
   });
 });

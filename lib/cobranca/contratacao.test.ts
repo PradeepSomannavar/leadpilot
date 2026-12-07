@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSubscriptionSignupIntent } from "./intencao-assinada";
-import { bancoFalso, filtros } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
 import { readSubscriptionSignupIntent, firstPaymentPending, INTENT_VALIDITY_MS } from "./contratacao";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -14,7 +14,7 @@ let audit: Record<string, unknown> | null;
 let moreNew: Array<Record<string, unknown>>;
 let errorLocal = false;
 function database() {
-  return bancoFalso((c) => ({
+  return fakeDb((c) => ({
     data: c.tabela === "organizations" ? org : c.tabela === "cobranca_assinaturas" ? subscription : audit ? [...moreNew, audit] : null,
     error: errorLocal ? { message: "unavailable" } : null,
   }));
@@ -32,9 +32,9 @@ describe("Audited intent to continue registration", () => {
   it("Preserves plan, person and company without writes or RPC", async () => {
     const db = database();
     expect(await readSubscriptionSignupIntent(db.cliente as unknown as SupabaseClient, USER, ORG, NOW)).toMatchObject({ planoId: PLAN });
-    expect(filtros(db.cadeias[0]!)).toContainEqual(["eq", "id", ORG]);
-    expect(filtros(db.cadeias[1]!)).toContainEqual(["eq", "organization_id", ORG]);
-    const proof = filtros(db.cadeias[2]!);
+    expect(filters(db.cadeias[0]!)).toContainEqual(["eq", "id", ORG]);
+    expect(filters(db.cadeias[1]!)).toContainEqual(["eq", "organization_id", ORG]);
+    const proof = filters(db.cadeias[2]!);
     expect(proof).toContainEqual(["eq", "actor_user_id", USER]);
     expect(proof).toContainEqual(["eq", "action", "auth.signup_requested"]);
     expect(proof).toContainEqual(["eq", "metadata->contratacao->>plano_id", PLAN]);

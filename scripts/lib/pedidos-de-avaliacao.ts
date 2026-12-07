@@ -12,19 +12,19 @@ import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { getToolByName } from "@/lib/mcp/tools";
 import { renderNow } from "@/lib/tempo/agora";
 
-import { AGORA, checkpointAnterior, contextoDaConversa, FUSO, NATIVAS_DO_TURNO, PERSONAS, type Conversa, type PersonaId } from "./corpus-de-avaliacao";
+import { NOW, previousCheckpoint, conversationContext, TIME_ZONE, NATIVE_TURN_TOOLS, PERSONAS, type Conversation, type PersonaId } from "./corpus-de-avaliacao";
 
 
-export function abertura(c: Conversa, format: HistoryFormat): string {
+export function opening(c: Conversation, format: HistoryFormat): string {
 
-  const text = buildOpeningMessage(checkpointAnterior(c), null, contextoDaConversa(c).context, "", false, [], "", undefined, undefined, "", format);
-  return `${text}\n\n${renderNow(new Date(AGORA), FUSO)}`;
+  const text = buildOpeningMessage(previousCheckpoint(c), null, conversationContext(c).context, "", false, [], "", undefined, undefined, "", format);
+  return `${text}\n\n${renderNow(new Date(NOW), TIME_ZONE)}`;
 }
 
 
-export async function pesoDasFerramentas(persona: PersonaId, withoutDefault: boolean): Promise<number> {
+export async function toolWeight(persona: PersonaId, withoutDefault: boolean): Promise<number> {
   let total = 0;
-  for (const nameLocal of NATIVAS_DO_TURNO) {
+  for (const nameLocal of NATIVE_TURN_TOOLS) {
     const d = AGENT_TOOL_DEFS[nameLocal];
     total += countTokens(JSON.stringify({ name: nameLocal, description: d.description, parameters: await schemaForProvider(d.inputSchema, { semPadrao: withoutDefault }) }));
   }
@@ -41,16 +41,16 @@ export async function pesoDasFerramentas(persona: PersonaId, withoutDefault: boo
 
 
 
-export function pedidosDoFechamento(conversations: readonly Conversa[]) {
+export function closingRequests(conversations: readonly Conversation[]) {
   return corpusSchema.parse(
     conversations.map((c) => {
       const tape = [...(c.acoes ?? []), ...c.resposta.map((body) => `send_message ${JSON.stringify({ body })} → enviada`)].join("\n");
-      const previous = checkpointAnterior(c);
+      const previous = previousCheckpoint(c);
       return {
         id: c.id,
         system: PERSONAS[c.persona].prompt,
         mensagens: [
-          { role: "user", content: abertura(c, "json") },
+          { role: "user", content: opening(c, "json") },
           { role: "assistant", content: tape },
         ],
         anterior:

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { withIdempotency, bodyHash, RESERVATION_WINDOW_MS } from "@/lib/api/idempotency";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -61,7 +61,7 @@ async function rowsOfKey(key: string): Promise<Array<{ status_code: number | nul
 describe("idempotence — the reserve closes the race (real bank)", () => {
   it("1. two SIMULTANEOUS requests with the same key: the effect happens ONCE", async () => {
     const key = randomUUID();
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     let effects = 0;
 
 
@@ -87,7 +87,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
 
   it("2. rereading the receipt is REPLAY, not conflict — the column is a real bytea", async () => {
     const key = randomUUID();
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     let effects = 0;
 
     const execute = async () => {
@@ -123,7 +123,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     const key = randomUUID();
     await writeRow(key, null, null, `now() + interval '${RESERVATION_WINDOW_MS / 1000} seconds'`);
 
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     let effects = 0;
     const outcome = await withIdempotency({
       db,
@@ -145,7 +145,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     const key = randomUUID();
     await writeRow(key, null, null, "now() - interval '5 minutes'");
 
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     let effects = 0;
     const outcome = await withIdempotency({
       db,
@@ -172,7 +172,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     const key = randomUUID();
     await writeRow(key, 201, { id: "velho" }, "now() - interval '1 hour'");
 
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     const outcome = await withIdempotency({
       db,
       organizationId: ORG,
@@ -192,7 +192,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     const key = randomUUID();
     await writeRow(key, 201, { id: "t-6" }, "now() + interval '1 hour'");
 
-    const db = pgComoSupabase(pool);
+    const db = pgAsSupabase(pool);
     let effects = 0;
     const outcome = await withIdempotency({
       db,

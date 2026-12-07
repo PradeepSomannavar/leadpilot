@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-export async function zoomAte(page: Page, target: number): Promise<void> {
+export async function zoomTo(page: Page, target: number): Promise<void> {
   const scale = async (): Promise<number> =>
     page.locator(".react-flow__viewport").evaluate((el) => {
       const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);

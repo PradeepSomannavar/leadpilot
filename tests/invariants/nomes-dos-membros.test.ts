@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const U = "93140000-0000-4000-8000";
 const u = (n: number) => `${U}-${String(n).padStart(12, "0")}`;
@@ -36,7 +36,7 @@ function denied(script: string): string {
     sql(`\\set VERBOSITY verbose\n${script}`);
     return "";
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

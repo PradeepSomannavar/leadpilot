@@ -3,13 +3,13 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 import type { Page } from "@playwright/test";
-import { esperarARevelacaoNasCargas, expect, test } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "admin-gestao-de-tenants");
@@ -39,7 +39,7 @@ async function signInHow(page: Page, email: string): Promise<void> {
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
-  await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+  await assertServerOwner(readCredentials().users.dono!.email);
 
   const { data: u, error: ue } = await db.auth.admin.createUser({
     email: EMAIL_WRONG,
@@ -75,9 +75,9 @@ test("correct the email, see the notice in the Center, edit, refuse deletion due
   test.setTimeout(300_000);
 
   const ctxAdmin = await browser.newContext();
-  ctxAdmin.on("page", esperarARevelacaoNasCargas);
+  ctxAdmin.on("page", waitForRevealOnLoads);
   const admin = await ctxAdmin.newPage();
-  await loginComoDono(admin, lerCreds());
+  await loginAsOwner(admin, readCredentials());
 
 
   await admin.goto(`/admin/tenants/${orgId}`);
@@ -97,12 +97,12 @@ test("correct the email, see the notice in the Center, edit, refuse deletion due
 
 
   const ctxNew = await browser.newContext();
-  ctxNew.on("page", esperarARevelacaoNasCargas);
+  ctxNew.on("page", waitForRevealOnLoads);
   const newValue = await ctxNew.newPage();
   await signInHow(newValue, EMAIL_RIGHT);
   await newValue.waitForURL(/\/app/, { timeout: 45_000 });
   const ctxOld = await browser.newContext();
-  ctxOld.on("page", esperarARevelacaoNasCargas);
+  ctxOld.on("page", waitForRevealOnLoads);
   const old = await ctxOld.newPage();
   await signInHow(old, EMAIL_WRONG);
   await expect(old).toHaveURL(/\/login/);

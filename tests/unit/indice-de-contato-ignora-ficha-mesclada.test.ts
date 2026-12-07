@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { relativoEmBarraNormal } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/caminho";
 
 const ROOT = join(process.cwd(), "supabase");
 const CHAIN = join(ROOT, "migrations");
@@ -40,7 +40,7 @@ function normalize(text: string): string {
   return text.toLowerCase().replace(/"/g, "").replace(/\s+/g, " ").trim();
 }
 
-export function varrer(nameDoFile: string, sql: string): Index[] {
+export function scan(nameDoFile: string, sql: string): Index[] {
   return declarations(sql).flatMap(({ texto: text, linha: row }) => {
     const n = normalize(text);
     if (!/\bon public\.contacts\b/.test(n)) return [];
@@ -65,7 +65,7 @@ const FILES = [
 ];
 
 const CORPUS = FILES.flatMap((path) =>
-  varrer(relativoEmBarraNormal(process.cwd(), path), readFileSync(path, "utf8")),
+  scan(relativeWithForwardSlashes(process.cwd(), path), readFileSync(path, "utf8")),
 );
 
 describe("unique identity index on public.contacts", () => {
@@ -92,15 +92,15 @@ describe("unique identity index on public.contacts", () => {
     const despejo =
       'CREATE UNIQUE INDEX IF NOT EXISTS "uniq_contacts_org_phone" ON "public"."contacts" USING "btree" ("organization_id", "phone_number") WHERE (("phone_number" IS NOT NULL) AND ("is_merged_into" IS NULL));\n';
 
-    const inDefect = varrer("defeito.sql", defect);
+    const inDefect = scan("defeito.sql", defect);
     expect(inDefect.map((i) => i.nome)).toEqual(["contacts_org_social_identity_unique"]);
     expect(inDefect.map((i) => i.ignoraMesclado)).toEqual([false]);
 
-    expect(varrer("conserto.sql", repair).map((i) => i.ignoraMesclado)).toEqual([true]);
-    expect(varrer("despejo.sql", despejo).map((i) => i.ignoraMesclado)).toEqual([true]);
+    expect(scan("conserto.sql", repair).map((i) => i.ignoraMesclado)).toEqual([true]);
+    expect(scan("despejo.sql", despejo).map((i) => i.ignoraMesclado)).toEqual([true]);
 
-    expect(varrer("prosa.sql", `-- ${defect}`)).toEqual([]);
-    expect(varrer("outro_alvo.sql", "create unique index if not exists x on public.contacts_arquivo (organization_id);")).toEqual(
+    expect(scan("prosa.sql", `-- ${defect}`)).toEqual([]);
+    expect(scan("outro_alvo.sql", "create unique index if not exists x on public.contacts_arquivo (organization_id);")).toEqual(
       [],
     );
   });

@@ -9,13 +9,13 @@ import pg from "pg";
 
 import { emitVetoActivity } from "@/lib/leads/veto-activity";
 
-import { BASE, CARD_ATTR, CREDS, EVIDENCE, carimbar, gotoBoard, login, loginAs, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CARD_ATTR, CREDS, EVIDENCE, stamp, gotoBoard, login, loginAs, shotPage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 
 const hashCrop = (b: Buffer): string => createHash("sha1").update(b).digest("hex").slice(0, 12);
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -222,7 +222,7 @@ async function amostrarPulso(
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const suffixStamp = carimbar([
+  const suffixStamp = stamp([
     "tests/capture-wave-3-cenarios.ts",
     "app/globals.css",
     "components/kanban/KanbanCard.tsx",

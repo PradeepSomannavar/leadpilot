@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { body as buildPipelineBody } from "@/app/api/v1/pipelines/_funis";
 import { DELETE, PATCH } from "@/app/api/v1/pipelines/[id]/route";
-import { ORG_ID, PIPE, authOk, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, authOk, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -50,8 +50,8 @@ beforeEach(() => {
 describe("archived funnel — the way back (#979)", () => {
   it("the answer separates the archived from the living, rather than hiding them", () => {
     const body = buildPipelineBody([
-      funilRow({ id: PIPE, name: "Sales" }),
-      funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
+      pipelineRow({ id: PIPE, name: "Sales" }),
+      pipelineRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
     ]);
 
 
@@ -64,8 +64,8 @@ describe("archived funnel — the way back (#979)", () => {
   it("PATCH removes the funnel from the file when the request is just this", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -81,8 +81,8 @@ describe("archived funnel — the way back (#979)", () => {
   it("the rest remain rejected: editing a funnel that disappeared from the list follows 409", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -96,8 +96,8 @@ describe("archived funnel — the way back (#979)", () => {
   it("unarchiving together with another change is rejected — the mixed request becomes an edit", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -111,11 +111,11 @@ describe("archived funnel — the way back (#979)", () => {
   it("removing from the file with the name already occupied by an ASSET is refused with the advice (#2559)", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: OCUPANTE, name: "GMN antigo" }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: OCUPANTE, name: "GMN antigo" }),
 
 
-        funilRow({ id: ARCHIVED, name: " GMN ANTIGO ", is_archived: true }),
+        pipelineRow({ id: ARCHIVED, name: " GMN ANTIGO ", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -133,8 +133,8 @@ describe("archived funnel — the way back (#979)", () => {
   it("archiving customer funnel without another marked is declined with advice (#2559)", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: CUSTOMERS, name: "Clients", is_client_pipeline: true }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: CUSTOMERS, name: "Clients", is_client_pipeline: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -153,8 +153,8 @@ describe("archived funnel — the way back (#979)", () => {
   it("archiving a funnel without a brand continues recording only is_archived", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: CUSTOMERS, name: "Clients" }),
+        pipelineRow({ id: PIPE, name: "Sales", is_default: true }),
+        pipelineRow({ id: CUSTOMERS, name: "Clients" }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);

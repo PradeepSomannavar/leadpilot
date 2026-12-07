@@ -19,9 +19,9 @@ function value(text: string, prop: string): string | undefined {
 
 const BRIDGE = block("@theme inline");
 const THEME = { claro: block(":root"), escuro: block('[data-theme="dark"]') } as const;
-export type Tema = keyof typeof THEME;
+export type Theme = keyof typeof THEME;
 
-function hexOfToken(name: string, theme: Tema): string {
+function hexOfToken(name: string, theme: Theme): string {
   let v = value(BRIDGE, `--color-${name}`);
   if (!v) throw new Error(`\`--color-${name}\` não tem ponte no @theme inline`);
   for (let i = 0; i < 5 && v.startsWith("var("); i++) {
@@ -33,7 +33,7 @@ function hexOfToken(name: string, theme: Tema): string {
 }
 
 
-export function tokenDaClasse(className: string, prefix: string): string {
+export function classToken(className: string, prefix: string): string {
   const names = [...className.matchAll(new RegExp(`(?:^|\\s)${prefix}-([a-z-]+)(?=\\s|$)`, "g"))]
     .map((m) => m[1] ?? "")
     .filter((n) => value(BRIDGE, `--color-${n}`) !== undefined);
@@ -41,6 +41,6 @@ export function tokenDaClasse(className: string, prefix: string): string {
   return names[0] as string;
 }
 
-export function contrasteNoTema(front: string, background: string, theme: Tema): number {
+export function contrastInTheme(front: string, background: string, theme: Theme): number {
   return contrastRatio(hexOfToken(front, theme), hexOfToken(background, theme));
 }

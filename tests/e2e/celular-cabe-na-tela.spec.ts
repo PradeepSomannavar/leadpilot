@@ -3,8 +3,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
-import { admin, creds as credsDaOrganizacao, insere } from "./qa-l12-comum";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
+import { admin, creds as credsDaOrganizacao, insertQaRecord } from "./qa-l12-comum";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "celular-quase-nativo-20261005");
 mkdirSync(EVIDENCE, { recursive: true });
@@ -55,7 +55,7 @@ test.beforeAll(async () => {
   if (errorOfPipeline || !pipeline) throw new Error(`funil padrão: ${errorOfPipeline?.message ?? "nenhum"}`);
   const pipelineId = (pipeline as { id: string }).id;
 
-  const stageWithChance = await insere("crm_stages", {
+  const stageWithChance = await insertQaRecord("crm_stages", {
     organization_id: c.org_id,
     pipeline_id: pipelineId,
     name: `Previsao ${BRAND}`,
@@ -74,7 +74,7 @@ test.beforeAll(async () => {
     .maybeSingle();
   let stageGains = (gains as { id: string } | null)?.id;
   if (!stageGains) {
-    stageGains = await insere("crm_stages", {
+    stageGains = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: pipelineId,
       name: `Ganho ${BRAND}`,
@@ -86,7 +86,7 @@ test.beforeAll(async () => {
   }
 
   dealsSemeados.push(
-    await insere("crm_leads", {
+    await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipelineId,
       stage_id: stageWithChance,
@@ -98,7 +98,7 @@ test.beforeAll(async () => {
     }),
   );
   dealsSemeados.push(
-    await insere("crm_leads", {
+    await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipelineId,
       stage_id: stageGains,
@@ -109,7 +109,7 @@ test.beforeAll(async () => {
     }),
   );
 
-  const channel = await insere("channel_sessions", {
+  const channel = await insertQaRecord("channel_sessions", {
     organization_id: c.org_id,
     waha_session_name: `celular-cabe-${BRAND}`,
     display_name: `Canal celular ${BRAND}`,
@@ -117,14 +117,14 @@ test.beforeAll(async () => {
     webhook_secret_encrypted: "\\x00",
   });
   channelsSemeados.push(channel);
-  const contact = await insere("contacts", {
+  const contact = await insertQaRecord("contacts", {
     organization_id: c.org_id,
     name: `Contato celular ${BRAND}`,
     phone_number: `+55119${BRAND}0`,
   });
   contactsSemeados.push(contact);
   conversationsSemeadas.push(
-    await insere("conversations", {
+    await insertQaRecord("conversations", {
       organization_id: c.org_id,
       contact_id: contact,
       channel_session_id: channel,
@@ -226,7 +226,7 @@ async function waitFooterAcomodar(page: Page): Promise<void> {
   );
 }
 
-const creds = lerCreds();
+const creds = readCredentials();
 
 async function tablesThatRolamInOwnBox(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -257,7 +257,7 @@ async function checkCardsOfPanel(page: Page): Promise<void> {
 }
 
 test("surfaces do not overflow the screen in 360 or 390px", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
 
   const estouros: string[] = [];
   for (const width of LARGURAS) {
@@ -286,7 +286,7 @@ test("surfaces do not overflow the screen in 360 or 390px", async ({ page }) => 
 });
 
 test("No panel controls are below 44px in height at 360px", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
   await page.setViewportSize({ width: 360, height: 844 });
   await open(page, "/app/metrics");
 
@@ -327,7 +327,7 @@ test("No panel controls are below 44px in height at 360px", async ({ page }) => 
 });
 
 test("the tab bar takes up the footer on mobile and NOTHING on the desktop", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "/app/kanban");
@@ -363,7 +363,7 @@ test("the tab bar takes up the footer on mobile and NOTHING on the desktop", asy
 test("when you widen the window WITHOUT reloading, the bar that comes out of sight returns the skirting board to the floor", async ({
   page,
 }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "/app/kanban");

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { isDeepStrictEqual } from "node:util";
 import { NextRequest } from "next/server";
 
@@ -109,7 +109,7 @@ function multipart(bytes: number[], fields: Record<string, string> = {}) {
   const form = new FormData();
   form.append("file", new File([new Uint8Array(bytes)], "foto.jpg", { type: "image/jpeg" }));
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
-  return pedidoComTamanho(`http://localhost/api/v1/message-templates/${TPL}/midias`, {
+  return requestWithSize(`http://localhost/api/v1/message-templates/${TPL}/midias`, {
     method: "POST",
     body: form,
   });

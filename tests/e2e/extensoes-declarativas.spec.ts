@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { access, mkdir, rm, writeFile } from "node:fs/promises";
 
 import {
-  esperarARevelacaoNasCargas,
+  waitForRevealOnLoads,
   expect as expectBase,
   test,
   type Browser,
@@ -13,10 +13,10 @@ import {
 } from "./helpers/test";
 
 import {
-  criarAtoresDasExtensoes,
-  criarCatalogoDeExtensoes,
-  type AtoresDasExtensoes,
-  type CatalogoDeExtensoes,
+  createExtensionActors,
+  createExtensionCatalog,
+  type ExtensionActors,
+  type ExtensionCatalog,
 } from "./fixtures/catalogo-extensoes";
 
 const expect = expectBase.configure({ timeout: 20_000 });
@@ -33,8 +33,8 @@ const BROWSER_OBSERVATIONS = `${EVIDENCE}/browser-observations.json`;
 
 test.use({ trace: "on" });
 
-let atores: AtoresDasExtensoes | undefined;
-let catalog: CatalogoDeExtensoes | undefined;
+let atores: ExtensionActors | undefined;
+let catalog: ExtensionCatalog | undefined;
 const contextsExtras: BrowserContext[] = [];
 
 type ObservationsBrowser = {
@@ -151,7 +151,7 @@ async function pageAutenticada(
   observations: ObservationsBrowser,
 ): Promise<Page> {
   const context = await browser.newContext();
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   contextsExtras.push(context);
   const page = await context.newPage();
   observeErrors(page, label, observations);
@@ -245,8 +245,8 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   await mkdir(EVIDENCE, { recursive: true });
   await Promise.all(SCREENSHOTS.map((screenshot) => rm(screenshot.path, { force: true })));
-  atores = await criarAtoresDasExtensoes();
-  catalog = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
+  atores = await createExtensionActors();
+  catalog = await createExtensionCatalog(atores.db, EVIDENCE);
 });
 
 test.afterAll(async () => {

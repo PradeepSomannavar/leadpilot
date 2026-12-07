@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, valorDoFiltro, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, filterValue, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ enviar: vi.fn(), aviso: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.enviar }));
@@ -18,8 +18,8 @@ const TEXT = { titulo: "We haven't detected the payment for 05/10", corpo: "Pagu
 
 const FAILURE_OF_AUTH = { data: { user: null }, error: { name: "AuthRetryableFetchError", status: 503, code: undefined } };
 
-function mount(reply: (c: Cadeia) => Resposta, { authFalhaPara: authFailureTo = [] as string[] } = {}) {
-  const database = bancoFalso(reply);
+function mount(reply: (c: Chain) => Answer, { authFalhaPara: authFailureTo = [] as string[] } = {}) {
+  const database = fakeDb(reply);
   const admin = {
     ...database.cliente,
     auth: {
@@ -41,7 +41,7 @@ describe("Send administrator notice", () => {
   it("⭐ One email per active company administrator, with the payment link in the button", async () => {
     const { admin, banco: databaseLocal } = mount(() => ({ data: [{ user_id: "ana" }, { user_id: "bia" }] }));
     await sendNoticeToAdmins(admin, { id: ORG, idioma: "en" }, TEXT, "https://invoice.stripe.com/i/x");
-    expect(filtros(databaseLocal.cadeias[0]!)).toEqual([
+    expect(filters(databaseLocal.cadeias[0]!)).toEqual([
       ["eq", "organization_id", ORG],
       ["eq", "role", "admin"],
       ["is", "revoked_at", null],
@@ -83,32 +83,32 @@ describe("Notify key change", () => {
   it("Full-access owners receive the old and new key's last 4 characters, never the key", async () => {
     const { admin, banco: databaseLocal2 } = mount(() => ({ data: [{ user_id: "dono" }] }));
     await notifyKeyChange(admin, { antigo: "1234", novo: "5678" });
-    expect(filtros(databaseLocal2.cadeias[0]!)).toEqual([["eq", "scope", "full"], ["is", "revoked_at", null]]);
+    expect(filters(databaseLocal2.cadeias[0]!)).toEqual([["eq", "scope", "full"], ["is", "revoked_at", null]]);
     expect(h.enviar.mock.calls[0]?.[0].subject).toContain("…1234 → …5678");
     expect(h.enviar.mock.calls[0]?.[0].html).toContain('href="https://crm.exemplo.com/admin/cobranca"');
   });
 });
 
 describe("emailDoAdminDaEmpresa — customer email when the owner generates a link", () => {
-  const withOwners = (owners: string[], admins: (c: Cadeia) => string[]) =>
+  const withOwners = (owners: string[], admins: (c: Chain) => string[]) =>
     mount((c) => ({ data: (c.tabela === "platform_admins" ? owners : admins(c)).map((user_id) => ({ user_id })) }));
 
   it("⭐ Returns the oldest active administrator, ordered by created_at and filtered by organization", async () => {
     const { admin, banco: databaseLocal3 } = withOwners([], () => ["ana", "bia"]);
     expect(await companyAdminEmail(admin, ORG)).toBe("ana@exemplo.com");
     const read = databaseLocal3.cadeias.find((c) => c.tabela === "user_organizations")!;
-    expect(filtros(read)).toEqual([
+    expect(filters(read)).toEqual([
       ["eq", "organization_id", ORG],
       ["eq", "role", "admin"],
       ["is", "revoked_at", null],
       ["eq", "provisional_until_handover", false],
     ]);
-    expect(argumentos(read, "order")).toEqual(["created_at"]);
-    expect(filtros(databaseLocal3.cadeias.find((c) => c.tabela === "platform_admins")!)).toEqual([["is", "revoked_at", null]]);
+    expect(args(read, "order")).toEqual(["created_at"]);
+    expect(filters(databaseLocal3.cadeias.find((c) => c.tabela === "platform_admins")!)).toEqual([["is", "revoked_at", null]]);
   });
 
   it("⭐ The owner's temporary membership is not a company administrator: pending invitation → null (409 empresa_sem_email)", async () => {
-    const { admin } = withOwners([], (c) => (valorDoFiltro(c, "eq", "provisional_until_handover") === false ? [] : ["dono"]));
+    const { admin } = withOwners([], (c) => (filterValue(c, "eq", "provisional_until_handover") === false ? [] : ["dono"]));
     expect(await companyAdminEmail(admin, ORG)).toBeNull();
     await sendNoticeToAdmins(admin, { id: ORG, idioma: "en" }, TEXT, null);
     expect(h.enviar.mock.calls.map((c) => c[0].to)).toEqual(["dono@exemplo.com"]);

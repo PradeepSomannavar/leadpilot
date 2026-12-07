@@ -18,9 +18,9 @@ import {
   ORG_ID,
   PIPE,
   authOk,
-  comAutoria,
-  etapa,
-  funil,
+  withAttribution,
+  stage,
+  pipeline,
   makeDb,
 } from "@/tests/helpers/stages-db-double";
 
@@ -93,14 +93,14 @@ beforeEach(() => {
 describe("PATCH …/stages/[stageId] — the cooling window", () => {
   it("writes `expected_duration_hours` and RETURNS it in step", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
 
     const { res: response, json } = await patch({ expected_duration_hours: 48 });
 
     expect(response.status).toBe(200);
 
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ expected_duration_hours: 48 }));
+    expect(db.escritas[0]?.patch).toEqual(withAttribution({ expected_duration_hours: 48 }));
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e2"]);
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["pipeline_id", PIPE]);
@@ -118,13 +118,13 @@ describe("PATCH …/stages/[stageId] — the cooling window", () => {
   it("`null` clears the window and the step returns to default (does not disappear from the answer)", async () => {
     authOk();
     const db = makeDb({
-      stages: funil().map((e) => (e.id === "e2" ? { ...e, expected_duration_hours: 96 } : e)),
+      stages: pipeline().map((e) => (e.id === "e2" ? { ...e, expected_duration_hours: 96 } : e)),
     });
 
     const { res: response, json } = await patch({ expected_duration_hours: null });
 
     expect(response.status).toBe(200);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ expected_duration_hours: null }));
+    expect(db.escritas[0]?.patch).toEqual(withAttribution({ expected_duration_hours: null }));
     expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.expected_duration_hours).toBeNull();
 
     expect(stageOf(json)).toHaveProperty("expected_duration_hours", null);
@@ -134,7 +134,7 @@ describe("PATCH …/stages/[stageId] — the cooling window", () => {
     "window out of range (%p) → 422, no writing, refuse for range",
     async (value) => {
       authOk();
-      const db = makeDb({ stages: funil() });
+      const db = makeDb({ stages: pipeline() });
 
       const { res: response, json } = await patch({ expected_duration_hours: value });
 
@@ -151,13 +151,13 @@ describe("PATCH …/stages/[stageId] — the cooling window", () => {
 
   it("control: PATCH without `expected_duration_hours` remains identical to today", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
 
     const { res: response, json } = await patch({ name: "Budget" });
 
     expect(response.status).toBe(200);
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
+    expect(db.escritas[0]?.patch).toEqual(withAttribution({ name: "Budget" }));
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");
 
     expect(stageOf(json)?.name).toBe("Budget");
@@ -167,40 +167,40 @@ describe("PATCH …/stages/[stageId] — the cooling window", () => {
   it("control: name, is_won, is_lost and caso_de remain exactly as they are today", async () => {
 
     authOk();
-    let db = makeDb({ stages: funil() });
+    let db = makeDb({ stages: pipeline() });
     let r = await patch({ name: "Budget" });
     expect(r.res.status).toBe(200);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
+    expect(db.escritas[0]?.patch).toEqual(withAttribution({ name: "Budget" }));
 
 
 
-    db = makeDb({ stages: funil() });
+    db = makeDb({ stages: pipeline() });
     r = await patch({ is_won: true });
     expect(r.res.status).toBe(200);
     expect(db.escritas.map((w) => w.patch)).toEqual([
-      comAutoria({ is_won: false }),
-      comAutoria({ is_won: true }),
+      withAttribution({ is_won: false }),
+      withAttribution({ is_won: true }),
     ]);
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e3"]);
     expect(db.escritas[1]?.filtros).toContainEqual(["id", "e2"]);
 
 
-    db = makeDb({ stages: funil() });
+    db = makeDb({ stages: pipeline() });
     r = await patch({ is_lost: true });
     expect(r.res.status).toBe(200);
     expect(db.escritas.map((w) => w.patch)).toEqual([
-      comAutoria({ is_lost: false }),
-      comAutoria({ is_lost: true }),
+      withAttribution({ is_lost: false }),
+      withAttribution({ is_lost: true }),
     ]);
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e4"]);
 
 
 
-    db = makeDb({ stages: funil() });
+    db = makeDb({ stages: pipeline() });
     r = await patch({ depois_de: null });
     expect(r.res.status).toBe(200);
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ position: expect.any(Number) }));
+    expect(db.escritas[0]?.patch).toEqual(withAttribution({ position: expect.any(Number) }));
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e2"]);
   });
@@ -209,7 +209,7 @@ describe("PATCH …/stages/[stageId] — the cooling window", () => {
 describe("POST and GET …/stages — the same column at the other end", () => {
   it("POST with the window writes the column in the new step", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
 
     const { res: response, json } = await post({ name: "Budget", expected_duration_hours: 72 });
 
@@ -227,7 +227,7 @@ describe("POST and GET …/stages — the same column at the other end", () => {
 
   it("control: POST without the window is born as today — without the key in the insert", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
 
     const { res: response } = await post({ name: "Budget" });
 
@@ -239,7 +239,7 @@ describe("POST and GET …/stages — the same column at the other end", () => {
 
   it("POST out of range → 422 and no writing", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
 
     const { res: response, json } = await post({ name: "Budget", expected_duration_hours: 0 });
 
@@ -252,7 +252,7 @@ describe("POST and GET …/stages — the same column at the other end", () => {
   it("GET returns the window for each step — including the `null` of the pattern", async () => {
     authOk();
     const db = makeDb({
-      stages: funil().map((e) => (e.id === "e1" ? { ...e, expected_duration_hours: 4 } : e)),
+      stages: pipeline().map((e) => (e.id === "e1" ? { ...e, expected_duration_hours: 4 } : e)),
     });
 
     const { res: response, json } = await get();

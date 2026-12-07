@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 import { expect as expectBase, test, type Page } from "./helpers/test";
 
-import { criarAtoresDasExtensoes, type AtoresDasExtensoes } from "./fixtures/catalogo-extensoes";
+import { createExtensionActors, type ExtensionActors } from "./fixtures/catalogo-extensoes";
 
 const expect = expectBase.configure({ timeout: 20_000 });
 const EVIDENCE = "evidence/extensoes-portas-novas";
@@ -19,7 +19,7 @@ test.describe.configure({ mode: "serial" });
 
 test.setTimeout(300_000);
 
-let atores: AtoresDasExtensoes | undefined;
+let atores: ExtensionActors | undefined;
 let bench: Bench | undefined;
 
 interface Bench {
@@ -160,7 +160,7 @@ async function login(page: Page, email: string, password: string): Promise<void>
 
 test.beforeAll(async () => {
   await mkdir(EVIDENCE, { recursive: true });
-  atores = await criarAtoresDasExtensoes();
+  atores = await createExtensionActors();
   bench = await buildBench();
 });
 

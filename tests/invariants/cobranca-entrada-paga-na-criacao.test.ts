@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 import {
-  chaveDeCobranca, comoServidor as asServidor, criarOrg as createOrg, criarPlano as createPlano, criarUsuarios as createUsuarios, erroDe as errorDe, numero, tornarPlatformAdmin, uuid, valor as value,
+  billingKey, asServer as asServidor, createOrganization as createOrg, createPlan as createPlano, createUsers as createUsuarios, errorFrom as errorDe, number, makePlatformAdmin, uuid, value as value,
 } from "./cobranca-helpers";
 
 const P = "c0b00660-0000-4000-8000";
@@ -20,7 +20,7 @@ function signature(orgId: string): string {
 }
 const status = (orgId: string) =>
   value(`select status || '|' || coalesce(suspended_kind, '-') from public.organizations where id = '${orgId}';`);
-const exists = (orgId: string) => numero(`select count(*) from public.organizations where id = '${orgId}';`);
+const exists = (orgId: string) => number(`select count(*) from public.organizations where id = '${orgId}';`);
 
 function orgWithChoice(id: string, plan: string): string {
   return `insert into public.organizations (id, slug, legal_name, display_name, created_by, settings)
@@ -47,11 +47,11 @@ beforeAll(() => {
     [CUSTOMER, "cliente-entrada-0660@invariant.test"],
     [OWNER, "dono-entrada-0660@invariant.test"],
   ]);
-  tornarPlatformAdmin(OWNER, "full", OWNER);
+  makePlatformAdmin(OWNER, "full", OWNER);
   createPlano({ id: PADRAO, nome: "Sign-up", trialDias: 7, padrao: true });
   createPlano({ id: OFFERED, nome: "Oferecido", trialDias: 30 });
   createPlano({ id: WITHOUTTESTE, nome: "Sem teste grátis", trialDias: 0 });
-  chaveDeCobranca("ligado");
+  billingKey("ligado");
 });
 
 describe("0679 — entry paid upon creation of the organization", () => {

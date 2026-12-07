@@ -5,7 +5,7 @@ const TYPE_OF_STAGE: Record<string, string> = {
   semTraducao: "Rótulo que a fixture vermelha deixou sem tradução",
 };
 
-export function SeletorPorEntries() {
+export function EntriesSelector() {
   return (
     <select>
       {Object.entries(TYPE_OF_STAGE).map(([value, label]) => (
@@ -17,6 +17,6 @@ export function SeletorPorEntries() {
   );
 }
 
-export function ListaPorValues() {
+export function ValuesList() {
   return <ul>{Object.values(TYPE_OF_STAGE).map((label) => <li key={label}>{t(label)}</li>)}</ul>;
 }

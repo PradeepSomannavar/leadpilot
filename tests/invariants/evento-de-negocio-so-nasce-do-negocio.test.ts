@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_LEAD, GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 const RESERVED = ["lead.won", "lead.lost", "lead.reopened", "lead.assigned"] as const;
 
@@ -24,7 +24,7 @@ function errorOf(script: string): string | null {
     sql(script);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

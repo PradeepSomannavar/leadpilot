@@ -7,13 +7,13 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "./helpers/test";
 import pg from "pg";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
 import { isModuleEnabled } from "../../lib/instalacao/modulos";
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -24,7 +24,7 @@ interface CredsOfBirth {
 }
 
 function credsWithWebhook(): CredsOfBirth {
-  lerCreds();
+  readCredentials();
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfBirth;
   if (!c.nascimento?.webhook_token) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
@@ -157,7 +157,7 @@ test("turns on the module, creates a script on the screen, the customer responds
 
   try {
     await test.step("the server owner connects the module to /admin/sistema", async () => {
-      await loginComoDono(page, lerCreds());
+      await loginAsOwner(page, readCredentials());
       await page.goto("/admin/sistema");
       const key = page.getByRole("switch", { name: "Support flows" });
       await expect(key).toBeVisible();
@@ -193,7 +193,7 @@ test("turns on the module, creates a script on the screen, the customer responds
       await page.getByTestId("palette-add-collect").click();
       await page.getByTestId("palette-add-collect").click();
       await page.getByTestId("palette-add-end").click();
-      await zoomAte(page, 0.85);
+      await zoomTo(page, 0.85);
 
       const start = await idOfIn(page, "trigger");
       const cpf = await idOfIn(page, "collect", 0);

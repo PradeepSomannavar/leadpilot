@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportarCapturas, lerIdsEsperados, type ManifestoExportavel } from "./exportacao";
+import { exportCaptures, readExpectedIds, type ExportableManifest } from "./exportacao";
 
 const temporary: string[] = [];
 const root = process.cwd();
@@ -51,8 +51,8 @@ function fixture(previous = false) {
   };
   write(path.join(course, "licoes/agenda.json"), JSON.stringify(mod));
   write(path.join(course, "demonstracoes/clinicas.json"), JSON.stringify(niche));
-  const ids = lerIdsEsperados(course);
-  const manifest: ManifestoExportavel = {
+  const ids = readExpectedIds(course);
+  const manifest: ExportableManifest = {
     largura: 1, altura: 1, idioma: "es", commit_fonte: "a".repeat(40), versao: "1.89.0", gerado_em: "2026-10-27T12:00:00.123Z", falhas: [],
     capturas: Object.fromEntries(ids.map((id, i) => [id, {
       foto: `capturas/${id}.jpg`, idioma: "es" as const, commit_fonte: (i ? "a" : "b").repeat(40),
@@ -74,7 +74,7 @@ function fixture(previous = false) {
     write(manifestDestination, JSON.stringify(old));
     for (const id of ids) write(path.join(photosDestination, `${id}.jpg`), PREVIOUS_JPEG);
   }
-  const exportArtifacts = () => exportarCapturas({ idioma: "es", saida: output, site, curso: course });
+  const exportArtifacts = () => exportCaptures({ idioma: "es", saida: output, site, curso: course });
   return { pasta: directory, curso: course, saida: output, site, ids, manifesto: manifest, salvar: save, escrever: write, canonico: canonical, destinoFotos: photosDestination, destinoManifesto: manifestDestination, exportar: exportArtifacts };
 }
 

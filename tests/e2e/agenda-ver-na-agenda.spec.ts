@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { escolherUltimoDiaCheio } from "./helpers/agenda-semana-integra";
+import { chooseLastFullDay } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -45,7 +45,7 @@ test("bookmark, click 'View in calendar', and FIND the appointment in the grid",
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: new RegExp(`^${credentialsLocal1.agenda!.tipo_nome}`) }).click();
 
-  await escolherUltimoDiaCheio(page);
+  await chooseLastFullDay(page);
 
   const schedule = page.locator('[data-testid^="horario-"]').first();
   await expect(schedule, "o dia foi escolhido e não veio horário nenhum").toBeVisible({ timeout: 15_000 });

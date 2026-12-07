@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page, type TestInfo } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { trocarIdiomaPelaTela } from "./helpers/idioma";
-const credentials = credenciaisSupabaseDeTeste();
+import { waitForRevealOnLoads, test, expect, type Page, type TestInfo } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { changeLanguageViaUi } from "./helpers/idioma";
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 const users: { id: string; email: string; role: string }[] = [], orgs: string[] = [];
@@ -129,7 +129,7 @@ test("agent opens context, returns still open, resolves and reopens; RLS and hid
     await expect(row(page, `${prefix} própria`).getByRole("link")).toBeVisible();
     for (const suffix of ["sem responsável", "another agent", "outra organização"]) await expect(row(page, `${prefix} ${suffix}`).getByRole("link")).toHaveCount(0);
   }
-  await trocarIdiomaPelaTela(page, "es");
+  await changeLanguageViaUi(page, "es");
   await expect(row(page, "Conversa própria").getByRole("link", { name: "Abrir conversación" })).toBeVisible();
   await expect(row(page, "Referência removida")).toContainText("Este contexto no está disponible para ti");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -187,7 +187,7 @@ test("returning to automatic refuses colleague and respects the bank's real CAS"
   };
   expect((await db.from("organizations").update({ settings: { visibility_mode: "all" } }).eq("id", org)).error).toBeNull();
   const context = await browser.newContext();
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   try {
     await preparar();
     const conflict = await db.rpc("fn_conversation_assign", {
@@ -200,7 +200,7 @@ test("returning to automatic refuses colleague and respects the bank's real CAS"
 
     await login(page, "agent");
     await page.goto(`/app/inbox/${conversationLocal}`);
-    await trocarIdiomaPelaTela(page, "es");
+    await changeLanguageViaUi(page, "es");
     const response = page.waitForResponse(r => r.url().endsWith(`/conversations/${conversationLocal}/reactivate-bot`) && r.request().method() === "POST");
     await page.getByTestId("devolver-ao-automatico").click();
     expect((await response).status()).toBe(403);

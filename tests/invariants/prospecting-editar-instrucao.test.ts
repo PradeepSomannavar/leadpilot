@@ -12,9 +12,9 @@ import {
 } from "@/lib/prospecting/store";
 import { campaignConfigSchema } from "@/lib/prospecting/schema";
 import {
-  criarFixtureDeOfertas,
-  limparFixtureDeOfertas,
-  type FixtureDeOfertas,
+  createOfferFixture,
+  clearOfferFixture,
+  type OfferFixture,
 } from "../support/prospeccao-ofertas-fixture";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Esta prova exige o Postgres efêmero de test:db.");
@@ -38,9 +38,9 @@ const NEW = {
   ofertas: ["site", "automacao_crm"] as const,
 };
 
-let f: FixtureDeOfertas;
+let f: OfferFixture;
 
-let running: FixtureDeOfertas;
+let running: OfferFixture;
 let orgAlheia: string;
 
 const inQueue = { candidate: randomUUID(), contact: randomUUID(), conversation: "" };
@@ -78,8 +78,8 @@ beforeAll(async () => {
       [org, slug],
     );
   }
-  f = await criarFixtureDeOfertas(pool, ORG);
-  running = await criarFixtureDeOfertas(pool, ORG_B);
+  f = await createOfferFixture(pool, ORG);
+  running = await createOfferFixture(pool, ORG_B);
 
 
   const phone = `+5511988${String(parseInt(inQueue.contact.slice(0, 8), 16)).slice(-6).padStart(6, "0")}`;
@@ -125,9 +125,9 @@ afterAll(async () => {
 
     if (inQueue.conversation)
       await pool.query("delete from conversations where id=$1", [inQueue.conversation]);
-    if (f) await limparFixtureDeOfertas(pool, f);
+    if (f) await clearOfferFixture(pool, f);
     await pool.query("delete from contacts where id=$1", [inQueue.contact]);
-    if (running) await limparFixtureDeOfertas(pool, running);
+    if (running) await clearOfferFixture(pool, running);
     for (const org of [ORG, ORG_B, orgAlheia]) {
       await pool.query("delete from organizations where id=$1", [org]);
     }
@@ -350,7 +350,7 @@ describe("those who can't edit don't change anything", () => {
   });
 
   it("campaign paused WITHOUT configuration refuses: `null || jsonb` would delete everything", async () => {
-    const empty = await criarFixtureDeOfertas(pool, f.org);
+    const empty = await createOfferFixture(pool, f.org);
     try {
       await pool.query("update prospecting_campaigns set config=null where id=$1", [empty.campaign]);
       await expect(
@@ -361,7 +361,7 @@ describe("those who can't edit don't change anything", () => {
       ).rejects.toMatchObject({ status: 409 });
       expect(await configOf(empty.campaign)).toBeNull();
     } finally {
-      await limparFixtureDeOfertas(pool, empty);
+      await clearOfferFixture(pool, empty);
     }
   });
 });

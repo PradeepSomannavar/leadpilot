@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const PORT = 3998;
@@ -77,7 +77,7 @@ test.describe("screen-mediated channel models", () => {
   test.skip(!HAS_DOUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_OF_DOUBLE} ZERNIO_ACCOUNT_ID=${ACCOUNT}`);
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

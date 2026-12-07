@@ -2,7 +2,7 @@
 import { File as NodeFile } from "node:buffer";
 import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 const mocks = vi.hoisted(() => ({
   cliente: vi.fn(), upload: vi.fn(), remover: vi.fn(), assinar: vi.fn(), audit: vi.fn(), ligada: vi.fn(), transcodificar: vi.fn(),
@@ -111,7 +111,7 @@ function requestOfFile(bytes: Buffer, name: string, type: string, expected = "nu
   const form = new FormData();
   form.set("file", new File([new Uint8Array(bytes)], name, { type: type }));
   form.set("expected_updated_at", expected);
-  return pedidoComTamanho(`http://localhost/api/v1/products/${PROD}/ai-presentation/audio`, { method: "POST", body: form });
+  return requestWithSize(`http://localhost/api/v1/products/${PROD}/ai-presentation/audio`, { method: "POST", body: form });
 }
 const OGG_CONVERTED = (() => {
   const bytes = Buffer.alloc(64);

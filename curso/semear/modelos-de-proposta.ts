@@ -1,4 +1,4 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const CLINIC_TEMPLATE = "empresa_pacote_de_nutricao_3_meses";
 const FROM_LESSONS = ["empresa_plano_de_tratamento_fisioterapia", "projeto_personalizado"];
@@ -15,28 +15,28 @@ const SECTIONS = [
   section("investimento", "Investimento", "Valor total: {{investment.total_formatted}}. Esta proposta vale {{commercial_terms.validity_days}} dias."),
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  semErro(
+  assertNoError(
     await db.from("platform_config").upsert(
       { chave: "MODULO_PROPOSTAS", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
     ),
     "ligar o módulo Propostas",
   );
-  const row = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
+  const row = requireValue(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
   const settings = row.settings ?? {};
   const proposals = (settings.proposals as Record<string, unknown> | undefined) ?? {};
-  semErro(
+  assertNoError(
     await db.from("organizations").update({ settings: { ...settings, proposals: { ...proposals, enabled: true } } }).eq("id", org),
     "ligar as propostas da empresa",
   );
 
-  semErro(
+  assertNoError(
     await db.from("proposal_templates").delete().eq("organization_id", org).in("slug", [CLINIC_TEMPLATE, ...FROM_LESSONS]),
     "limpar modelos",
   );
-  semErro(
+  assertNoError(
     await db.from("proposal_templates").insert({
       organization_id: org, slug: CLINIC_TEMPLATE, version: 1, base_slug: null, base_version: null,
       nome: "Pacote de nutrição — 3 meses",

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -42,7 +42,7 @@ test.describe("service distribution — the screen that connects rotation and vi
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    esperarARevelacaoNasCargas(page);
+    waitForRevealOnLoads(page);
     await login(page, creds.users.manager!.email);
     await page.request.patch("/api/v1/settings/routing", {
       data: { mode: "manual", max_retries: 5, backoff_seconds: 60, visibility_mode: "own_and_unassigned" },

@@ -186,7 +186,7 @@ function sourceOfCron(name: string): string {
   return readFileSync(join(DIR_CRON, name, "route.ts"), "utf8");
 }
 
-export function filtroNoCaminho(source: string, nameOfFile: string): { chamado: boolean; consumido: boolean } {
+export function filterInPath(source: string, nameOfFile: string): { chamado: boolean; consumido: boolean } {
   const file = ts.createSourceFile(nameOfFile, source, ts.ScriptTarget.Latest, true);
   let called = false;
   const recebedores: string[] = [];
@@ -238,8 +238,8 @@ describe("the filter is in the way of crons that read Google calendar", () => {
     const withResultDiscarded =
       "async function f() { await onlyFromActiveMembers(admin, calendarios); return calendarios; }\n";
 
-    expect(filtroNoCaminho(withoutCall, "sem.ts").chamado, "o detector não viu a ausência da chamada").toBe(false);
-    const discarded = filtroNoCaminho(withResultDiscarded, "descartado.ts");
+    expect(filterInPath(withoutCall, "sem.ts").chamado, "o detector não viu a ausência da chamada").toBe(false);
+    const discarded = filterInPath(withResultDiscarded, "descartado.ts");
     expect(discarded.chamado).toBe(true);
     expect(
       discarded.consumido,
@@ -247,7 +247,7 @@ describe("the filter is in the way of crons that read Google calendar", () => {
     ).toBe(false);
 
     const correct = "async function f() { const doTime = await onlyFromActiveMembers(admin, calendarios); return doTime; }\n";
-    expect(filtroNoCaminho(correct, "ok.ts"), "o detector reprova o código CERTO — reprovaria a rota que faz tudo direito").toEqual({
+    expect(filterInPath(correct, "ok.ts"), "o detector reprova o código CERTO — reprovaria a rota que faz tudo direito").toEqual({
       chamado: true,
       consumido: true,
     });
@@ -256,7 +256,7 @@ describe("the filter is in the way of crons that read Google calendar", () => {
   it.each(cronsOfCalendarOfGoogle())(
     "%s passes connections through filter before using Google token",
     (cron) => {
-      const { chamado: called, consumido: consumed } = filtroNoCaminho(sourceOfCron(cron), `${cron}/route.ts`);
+      const { chamado: called, consumido: consumed } = filterInPath(sourceOfCron(cron), `${cron}/route.ts`);
 
       expect(
         called,

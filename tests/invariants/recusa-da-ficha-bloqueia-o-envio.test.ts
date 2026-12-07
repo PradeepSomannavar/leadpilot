@@ -8,7 +8,7 @@ import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { buildContactConsentDenial } from "@/lib/webhooks/respondi";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -17,7 +17,7 @@ if (!container) {
 
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
 const pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`, max: 3 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "f2ec0000-0000-4000-8000-000000000001";
 const ORG_B = "f2ec0000-0000-4000-8000-000000000002";

@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
-export async function semear(c: Contexto) {
-  const rules = exigir(
+export async function seed(c: Context) {
+  const rules = requireValue(
     await c.db.from("channel_routing_policies").select("channel_session_id").eq("organization_id", c.org),
     "regras por número",
   ) as Array<{ channel_session_id: string }>;
@@ -20,7 +20,7 @@ export async function semear(c: Contexto) {
   const login = await session.auth.signInWithPassword({ email, password: process.env.CURSO_SENHA ?? "Curso!Demo2026" });
   if (login.error) throw new Error(`entrar como Helena: ${login.error.message}`);
   for (const r of rules) {
-    semErro(
+    assertNoError(
       await session.rpc("fn_set_channel_routing", { p_org: c.org, p_channel: r.channel_session_id, p_users: [], p_reset: true }),
       "voltar o número ao padrão da organização",
     );

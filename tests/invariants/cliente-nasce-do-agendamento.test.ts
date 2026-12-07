@@ -10,7 +10,7 @@ import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -22,7 +22,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 5,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "c11e0000-0000-4000-8000-000000000001";
 const ORG_B = "c11e0000-0000-4000-8000-000000000002";

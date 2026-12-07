@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const TABLES = ["ai_agent_mcp_servers", "mcp_oauth_pedidos", "contato_mcp_credenciais"] as const;
 
@@ -25,7 +25,7 @@ function errorUnder(role: string, command: string, user?: string): string | null
     sql(`begin;\n${jwt}\nset local role ${role};\n${command};\ncommit;`);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

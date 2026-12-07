@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 import { DELETE, GET, POST } from "@/app/api/v1/settings/sons/route";
@@ -84,7 +84,7 @@ function upload(type: string, bytes: Uint8Array<ArrayBuffer>, name = "som.mp3", 
   const form = new FormData();
   form.append("tipo", type);
   form.append("arquivo", new File([new Uint8Array(bytes)], name));
-  return pedidoComTamanho("http://localhost/api/v1/settings/sons", { method: "POST", body: form, headers });
+  return requestWithSize("http://localhost/api/v1/settings/sons", { method: "POST", body: form, headers });
 }
 
 beforeEach(() => {

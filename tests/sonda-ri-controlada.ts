@@ -2,10 +2,10 @@ import * as fs from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { escolherAlvo } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { chooseTarget } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8"));
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     const { data } = await admin
       .from("crm_leads").select("id, organization_id, title").eq("pipeline_id", pipe);
     const list = (data ?? []) as Array<{ id: string; organization_id: string; title: string }>;
-    return escolherAlvo(list, (l) => l.id, `lead do pipeline ${pipe.slice(0, 8)}`);
+    return chooseTarget(list, (l) => l.id, `lead do pipeline ${pipe.slice(0, 8)}`);
   };
   const alive = await catches(PIPE);
   const orders = await catches(ORDERS);

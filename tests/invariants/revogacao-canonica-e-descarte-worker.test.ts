@@ -5,7 +5,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { withServiceJob, guardServiceEffect, requireCurrentAutonomousTurn } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { disporJobAposFalha } from "@/workers/agent-worker/dispor-job-apos-falha";
+import { handleJobAfterFailure } from "@/workers/agent-worker/dispor-job-apos-falha";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { sql } from "./psql-transporte";
 const ORG = "06150001-0000-4000-8000-000000000001";
@@ -87,7 +87,7 @@ it.each([false,true])("taken during withServiceJob, return=%s, traverses real ca
   let effects = 0; let caught: unknown;
   try {
     await withServiceJob(pool,j,async () => { await assign(release); await guardServiceEffect(); effects++; });
-  } catch(error) { caught=error; await disporJobAposFalha(pool,j,"worker-canonico",error,error instanceof StaleServiceBoundaryError,log); }
+  } catch(error) { caught=error; await handleJobAfterFailure(pool,j,"worker-canonico",error,error instanceof StaleServiceBoundaryError,log); }
   expect(caught).toBeInstanceOf(StaleServiceBoundaryError);
   expect(effects).toBe(0);
   expect((await pool.query("select status,locked_at,locked_by,last_error from job_queue where id=$1",[j.id])).rows[0]).toEqual({status:"failed",locked_at:null,locked_by:null,last_error:"service_boundary_stale"});
@@ -96,7 +96,7 @@ it.each([false,true])("taken during withServiceJob, return=%s, traverses real ca
 it.each(["paused_handoff", "cancelled"])("worker catch preserves %s and writes only the allowed track", async status => {
   const j=await job(); const id=await enrollment(j,status); await assign(true);
   const log={warn:vi.fn()};
-  await disporJobAposFalha(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,log);
+  await handleJobAfterFailure(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,log);
   expect((await pool.query("select status from followup_enrollments where id=$1",[id])).rows[0]!.status).toBe(status);
   const events=(await pool.query("select payload from followup_enrollment_events where enrollment_id=$1 and event_type='turn_discarded'",[id])).rows;
   expect(events).toEqual(status === "cancelled" ? [] : [{payload:{job_id:j.id,motivo:"conversation_command_taken"}}]);
@@ -106,7 +106,7 @@ it.each([OTHER, CONVERSATION])("discard does not accept marker from another conv
   const j=await job(); const id=await enrollment(j);
   await pool.query("insert into event_log(organization_id,event_type,entity_kind,entity_id,payload,status) values($1,'conversation.autonomous_turn_revoked','job',$2,jsonb_build_object('conversation_id',$3::text),'done')",[conversation === CONVERSATION ? OTHER : ORG,j.id,conversation]);
   expect(await revoked(j)).toBe(false);
-  await disporJobAposFalha(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,{warn:vi.fn()});
+  await handleJobAfterFailure(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,{warn:vi.fn()});
   expect((await pool.query("select count(*)::int n from followup_enrollment_events where enrollment_id=$1",[id])).rows[0]!.n).toBe(0);
 });
 it("lease exchanged by reaper produces structured warning and does not alter or invent disposal of the new cycle", async () => {
@@ -114,7 +114,7 @@ it("lease exchanged by reaper produces structured warning and does not alter or 
   await pool.query("update job_queue set locked_by='outro-worker',locked_at=clock_timestamp() where id=$1",[j.id]);
   const before=(await pool.query("select status,locked_by,locked_at::text from job_queue where id=$1",[j.id])).rows[0];
   const log={warn:vi.fn()};
-  await disporJobAposFalha(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,log);
+  await handleJobAfterFailure(pool,j,"worker-canonico",new StaleServiceBoundaryError(),true,log);
   expect(log.warn).toHaveBeenCalledExactlyOnceWith("followup_stale_discard_lease_changed",{job_id:j.id,organization_id:ORG,kind:"followup_turn"});
   expect((await pool.query("select status,locked_by,locked_at::text from job_queue where id=$1",[j.id])).rows[0]).toEqual(before);
   expect((await pool.query("select count(*)::int n from followup_enrollment_events where payload->>'job_id'=$1",[j.id])).rows[0]!.n).toBe(0);

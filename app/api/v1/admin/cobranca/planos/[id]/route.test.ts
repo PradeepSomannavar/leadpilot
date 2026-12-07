@@ -1,14 +1,14 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   escrita: vi.fn(),
   audit: vi.fn(),
   ligada: true,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
@@ -37,15 +37,15 @@ const request = (body: unknown, id = ID) => [
   { params: Promise.resolve({ id }) },
 ] as const;
 
-let m: { atual: typeof CURRENT | null; assinantes: number; escrita: Resposta | null };
-function responder(c: Cadeia): Resposta {
+let m: { atual: typeof CURRENT | null; assinantes: number; escrita: Answer | null };
+function responder(c: Chain): Answer {
   if (c.tabela === "cobranca_assinaturas") return { count: m.assinantes };
-  if (operacao(c) === "update") {
-    return m.escrita ?? { data: { ...m.atual, ...(argumentos(c, "update")?.[0] as object) } };
+  if (operation(c) === "update") {
+    return m.escrita ?? { data: { ...m.atual, ...(args(c, "update")?.[0] as object) } };
   }
   return { data: m.atual };
 }
-const updates = () => h.banco.cadeias.filter((c) => operacao(c) === "update");
+const updates = () => h.banco.cadeias.filter((c) => operation(c) === "update");
 const queriedSubscribers = () => h.banco.cadeias.some((c) => c.tabela === "cobranca_assinaturas");
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ beforeEach(() => {
   h.ligada = true;
   h.escrita.mockResolvedValue({ user: { id: h.ator }, platformAdmin: { user_id: h.ator, scope: "full", mfa_required: false } });
   m = { atual: { ...CURRENT }, assinantes: 0, escrita: null };
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
 });
 
 describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
@@ -61,7 +61,7 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
     const res = await PATCH(...request({ nome: "Essencial" }));
     expect(res.status).toBe(200);
     expect(queriedSubscribers()).toBe(false);
-    const payload = argumentos(updates()[0]!, "update")?.[0] as Record<string, unknown>;
+    const payload = args(updates()[0]!, "update")?.[0] as Record<string, unknown>;
     expect(payload).toMatchObject({ nome: "Essencial", updated_by: h.ator });
     expect(typeof payload.updated_at).toBe("string");
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_salvo", resourceId: ID }));
@@ -73,7 +73,7 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("plano_com_assinantes");
     const subscriberCount = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas")!;
-    expect(argumentos(subscriberCount, "or")?.[0]).toBe(`plano_id.eq.${ID},plano_agendado_id.eq.${ID}`);
+    expect(args(subscriberCount, "or")?.[0]).toBe(`plano_id.eq.${ID},plano_agendado_id.eq.${ID}`);
     expect(updates()).toEqual([]);
   });
 
@@ -85,7 +85,7 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
 
   it("changing the price with NO subscribers saves", async () => {
     expect((await PATCH(...request({ preco_cents: 5990 }))).status).toBe(200);
-    expect(argumentos(updates()[0]!, "update")?.[0]).toMatchObject({ preco_cents: 5990 });
+    expect(args(updates()[0]!, "update")?.[0]).toMatchObject({ preco_cents: 5990 });
   });
 
   it("sending the SAME price does not count as a change", async () => {
@@ -96,14 +96,14 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
 
   it("archiving saves arquivado_em and audits plano_arquivado", async () => {
     expect((await PATCH(...request({ arquivado: true }))).status).toBe(200);
-    expect(typeof (argumentos(updates()[0]!, "update")?.[0] as Record<string, unknown>).arquivado_em).toBe("string");
+    expect(typeof (args(updates()[0]!, "update")?.[0] as Record<string, unknown>).arquivado_em).toBe("string");
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_arquivado" }));
   });
 
   it("unarchiving clears arquivado_em and audits plano_salvo", async () => {
     m.atual = { ...CURRENT, arquivado_em: "2026-09-01T00:00:00Z" };
     expect((await PATCH(...request({ arquivado: false }))).status).toBe(200);
-    expect(argumentos(updates()[0]!, "update")?.[0]).toMatchObject({ arquivado_em: null });
+    expect(args(updates()[0]!, "update")?.[0]).toMatchObject({ arquivado_em: null });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_salvo" }));
   });
 

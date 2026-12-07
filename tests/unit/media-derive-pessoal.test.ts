@@ -106,7 +106,7 @@ vi.mock("@/lib/escalacao/handoff-tecnico", () => ({
   reactToReferralCompletion: vi.fn(async () => {}),
 }));
 vi.mock("@/workers/media-derive-worker.pedidos", () => ({
-  avaliarPedidosFalados: vi.fn(async () => {}),
+  evaluateSpokenRequests: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

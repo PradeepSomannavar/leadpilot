@@ -3,14 +3,14 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { varrerChavesDeI18n } from "./helpers/chave-dinamica";
-import { RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { scanI18nKeys } from "./helpers/chave-dinamica";
+import { REPO_ROOT } from "./helpers/varrer-codigo";
 
 describe("i18n key scanner call names", () => {
   it.each(["t", "traduzir", "translate", "translateText"])(
     "%s detects literal, resolved dynamic and unresolved keys",
     (call) => {
-      const directory = mkdtempSync(join(RAIZ_DO_REPO, "tests", "unit", "__key-scanner-"));
+      const directory = mkdtempSync(join(REPO_ROOT, "tests", "unit", "__key-scanner-"));
       try {
         writeFileSync(
           join(directory, "source.ts"),
@@ -22,7 +22,7 @@ describe("i18n key scanner call names", () => {
           ].join("\n"),
         );
 
-        const result = varrerChavesDeI18n([relative(RAIZ_DO_REPO, directory)]);
+        const result = scanI18nKeys([relative(REPO_ROOT, directory)]);
 
         expect(result.arquivosVarridos).toBe(1);
         expect([...result.chaves.keys()].sort()).toEqual(["Literal key", "Resolved dynamic key"]);

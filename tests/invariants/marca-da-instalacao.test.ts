@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const TABLE = "platform_branding";
 
@@ -10,7 +10,7 @@ function errorUnder(role: string, command: string): string | null {
     sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 
@@ -111,7 +111,7 @@ describe("the schema contract", () => {
     try {
       sql(`insert into public.${TABLE} (id, app_name) values (2, 'segunda');`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error).toContain("platform_branding_singleton");
     sql(`delete from public.${TABLE};`);
@@ -127,7 +127,7 @@ describe("the schema contract", () => {
       try {
         sql(`update public.${TABLE} set accent_hex = '${bad}' where id = 1;`);
       } catch (err) {
-        error = motivoDoErro(err);
+        error = errorReason(err);
       }
       expect(error, `deveria recusar ${JSON.stringify(bad)}`).toContain(
         "platform_branding_accent_hex",

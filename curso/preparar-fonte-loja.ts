@@ -4,15 +4,15 @@ import path from "node:path";
 import pg from "pg";
 import { encryptPassword } from "../lib/external-db/credenciais";
 import { validateDatabaseHost } from "../lib/external-db/guardas";
-import { exigirBancoLocal } from "./seguranca";
-import { contextoDaBancada } from "./semear-jornadas";
-import { semErro } from "./semear-demonstracao";
+import { requireLocalDatabase } from "./seguranca";
+import { testBenchContext } from "./semear-jornadas";
+import { assertNoError } from "./semear-demonstracao";
 
 const DATABASE = "curso_loja_demo", ROLE = "curso_loja_leitura";
 const MARKER = "curso-jornadas:loja:v1";
 const CONNECTION = "de100000-0000-4000-8000-000000000010";
 
-export function exigirLanDaFonte(host: string | undefined): string {
+export function requireSourceLan(host: string | undefined): string {
   if (!host || isIP(host) !== 4) throw new Error("defina CURSO_FONTE_HOST com o IPv4 LAN da bancada");
   const [a, b] = host.split(".").map(Number);
   if (!(a === 10 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168))) {
@@ -22,16 +22,16 @@ export function exigirLanDaFonte(host: string | undefined): string {
 }
 
 async function main() {
-  const ctx = await contextoDaBancada();
+  const ctx = await testBenchContext();
   const existing = await ctx.db.from("external_db_connections").select("organization_id").eq("id", CONNECTION).maybeSingle();
-  semErro(existing, "conexão da fixture");
+  assertNoError(existing, "conexão da fixture");
   if (existing.data && existing.data.organization_id !== ctx.org) throw new Error("ID da conexão pertence a outra organização");
-  const host = exigirLanDaFonte(process.env.CURSO_FONTE_HOST);
+  const host = requireSourceLan(process.env.CURSO_FONTE_HOST);
   const port = Number(process.env.CURSO_FONTE_PORT ?? "5432");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("porta da fonte inválida");
   const allowed = await validateDatabaseHost(host);
   if (!allowed.ok) throw new Error("host da fonte recusado pela política do aplicativo");
-  const url = new URL(exigirBancoLocal(process.env.SUPABASE_DB_URL));
+  const url = new URL(requireLocalDatabase(process.env.SUPABASE_DB_URL));
   const password = randomBytes(24).toString("hex");
   const encrypted = encryptPassword(password);
   const admin = new pg.Client({ connectionString: url.href });
@@ -71,8 +71,8 @@ async function main() {
       await source.query("commit");
     } catch (e) { await source.query("rollback"); throw e; }
     finally { await source.end(); }
-    semErro(await ctx.db.from("platform_config").upsert({ chave: "MODULO_BANCO_EXTERNO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: ctx.pessoa.helena }, { onConflict: "chave" }), "recurso da fonte");
-    semErro(await ctx.db.from("external_db_connections").upsert({ id: CONNECTION, organization_id: ctx.org,
+    assertNoError(await ctx.db.from("platform_config").upsert({ chave: "MODULO_BANCO_EXTERNO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: ctx.pessoa.helena }, { onConflict: "chave" }), "recurso da fonte");
+    assertNoError(await ctx.db.from("external_db_connections").upsert({ id: CONNECTION, organization_id: ctx.org,
       label: "Casa das Trilhas — pedidos (demonstração)", db_type: "postgres", host, port, database_name: DATABASE, username: ROLE, ...encrypted,
       ssl_mode: "disable", enabled: true, source_mode: "list", created_by: ctx.pessoa.helena, customer_key_kind: "phone", customer_key_column: "telefone",
       sources: [{ schema: "public", tabela: "pedidos", colunas: ["telefone", "pedido", "produto", "situacao", "rastreio"], descricao: "Pedidos fictícios da loja; leitura limitada ao cliente do atendimento." }],

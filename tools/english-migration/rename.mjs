@@ -162,6 +162,10 @@ async function runSymbols() {
   if (!syms.length) return console.log("no symbols selected");
   console.time("load");
   const project = new Project({ tsConfigFilePath: join(ROOT, "tsconfig.typecheck.json") });
+  // Scripts are excluded from typecheck, but EXP-09 owns their exports and consumers.
+  if (syms.some((s) => s.file.startsWith("scripts/"))) {
+    project.addSourceFilesAtPaths(join(ROOT, "scripts/**/*.{ts,tsx}"));
+  }
   const ls = project.getLanguageService().compilerObject;
   console.timeEnd("load");
   const touched = new Set();

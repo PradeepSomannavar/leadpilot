@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { observeCrossings } from "@/lib/leads/risk-worker";
-import { apagaExatamenteUm } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { deleteExactlyOne } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const e = carregarEnvLocal();
+const e = loadEnvLocal();
 const admin = createClient(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -112,7 +112,7 @@ void main()
     if (!leadCreated) return;
 
 
-    await apagaExatamenteUm(admin, "crm_leads", leadCreated)
+    await deleteExactlyOne(admin, "crm_leads", leadCreated)
       .then(() => console.info("· cobaia removida"))
       .catch((e: unknown) =>
         console.error(`[limpeza] a cobaia ${leadCreated} ficou no banco: ${String(e)}`),

@@ -5,11 +5,11 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import type { McpContext } from "../lib/mcp/types";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-retorno", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-retorno", credentials);
 const env = {
   NEXT_PUBLIC_SUPABASE_URL: credentials.url,
   SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,

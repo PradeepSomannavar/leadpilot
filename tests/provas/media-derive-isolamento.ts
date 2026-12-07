@@ -8,7 +8,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { isLocalTarget } from "../../scripts/lib/env-de-teste";
 
 
 function pdfWithText(text: string): Buffer {
@@ -53,9 +53,9 @@ async function main(): Promise<void> {
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
   const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   assert(url && dbUrl && anon && serviceRole, "faltam credenciais locais explícitas");
-  assert(destinoEhLocal(url) && destinoEhLocal(dbUrl), "a prova exige destinos locais");
+  assert(isLocalTarget(url) && isLocalTarget(dbUrl), "a prova exige destinos locais");
   const server = process.env.SUPABASE_SERVER_URL || url;
-  assert(destinoEhLocal(server), "o transporte Supabase precisa ser local");
+  assert(isLocalTarget(server), "o transporte Supabase precisa ser local");
 
 
 

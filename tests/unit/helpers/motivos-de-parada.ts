@@ -2,46 +2,46 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-export type Ocorrencia = { motivo: string; arquivo: string; linha: number };
+export type Occurrence = { motivo: string; arquivo: string; linha: number };
 
-export type Dinamica = {
+export type DynamicReason = {
   expressao: string;
   arquivo: string;
   linha: number;
   canal: "reason" | "error";
 };
 
-export type Varredura = {
+export type Scan = {
   arquivosVarridos: number;
   resultados: number;
-  literais: Ocorrencia[];
-  dinamicas: Dinamica[];
-  isentos: Ocorrencia[];
+  literais: Occurrence[];
+  dinamicas: DynamicReason[];
+  isentos: Occurrence[];
 };
 
-export type Produtor = {
+export type Producer = {
   arquivo: string;
 
   excecoes?: { motivo: string; porque: string }[];
 };
 
-export type DeclaracaoDeOrigem = {
+export type SourceDeclaration = {
   arquivo: string;
   expressao: string;
   porque: string;
-  produtor?: Produtor;
+  produtor?: Producer;
 };
 
-export type OpcoesDaVarredura = {
+export type ScanOptions = {
   raizDoProjeto: string;
   raizes: string[];
 };
 
-export type Cobranca = {
+export type Billing = {
 
-  faltando: Ocorrencia[];
+  faltando: Occurrence[];
 
-  dinamicasSemDeclaracao: Dinamica[];
+  dinamicasSemDeclaracao: DynamicReason[];
 
   declaracoesQuebradas: string[];
 };
@@ -96,7 +96,7 @@ function analyzeResult(
   obj: ts.ObjectLiteralExpression,
   file: string,
   sf: ts.SourceFile,
-  output: Varredura,
+  output: Scan,
 ): void {
   const props = properties(obj);
   const detalhe = props.get("detail");
@@ -142,7 +142,7 @@ function analyzeResult(
   }
 }
 
-function scanFile(pathLocal: string, rootOfProject: string, output: Varredura): void {
+function scanFile(pathLocal: string, rootOfProject: string, output: Scan): void {
   const content = fs.readFileSync(pathLocal, "utf8");
   const type = pathLocal.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(pathLocal, content, ts.ScriptTarget.Latest, true, type);
@@ -154,8 +154,8 @@ function scanFile(pathLocal: string, rootOfProject: string, output: Varredura): 
   visitar(sf);
 }
 
-export function varrerMotivosDeParada(options: OpcoesDaVarredura): Varredura {
-  const output: Varredura = { arquivosVarridos: 0, resultados: 0, literais: [], dinamicas: [], isentos: [] };
+export function scanStopReasons(options: ScanOptions): Scan {
+  const output: Scan = { arquivosVarridos: 0, resultados: 0, literais: [], dinamicas: [], isentos: [] };
   const files = options.raizes
     .flatMap((root) => listSources(path.join(options.raizDoProjeto, root)))
     .sort();
@@ -167,15 +167,15 @@ export function varrerMotivosDeParada(options: OpcoesDaVarredura): Varredura {
 }
 
 
-export function literaisDoProdutor(
+export function producerLiterals(
   rootOfProject: string,
   fileOfProducer: string,
-): Ocorrencia[] {
+): Occurrence[] {
   const pathLocal = path.join(rootOfProject, fileOfProducer);
   const content = fs.readFileSync(pathLocal, "utf8");
   const type = pathLocal.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(pathLocal, content, ts.ScriptTarget.Latest, true, type);
-  const output: Ocorrencia[] = [];
+  const output: Occurrence[] = [];
   const visitar = (inValue: ts.Node): void => {
     if (ts.isObjectLiteralExpression(inValue)) {
       for (const [name, value] of properties(inValue)) {
@@ -195,12 +195,12 @@ export function literaisDoProdutor(
   return output;
 }
 
-export function cobrarFrases(
-  scan: Varredura,
+export function requirePhrases(
+  scan: Scan,
   map: Record<string, string> | Map<string, string>,
-  origens: DeclaracaoDeOrigem[],
+  origens: SourceDeclaration[],
   rootOfProject: string,
-): Cobranca {
+): Billing {
   const hasPhrase = (motivo: string): boolean =>
     map instanceof Map ? map.has(motivo) : Object.prototype.hasOwnProperty.call(map, motivo);
   const missing = scan.literais.filter((incident) => !hasPhrase(incident.motivo));
@@ -228,7 +228,7 @@ export function cobrarFrases(
     }
     if (!origin.produtor) continue;
 
-    const ofProducer = literaisDoProdutor(rootOfProject, origin.produtor.arquivo);
+    const ofProducer = producerLiterals(rootOfProject, origin.produtor.arquivo);
     const exceptions = origin.produtor.excecoes ?? [];
     for (const incident of ofProducer) {
       const exempt = exceptions.some((exception) => exception.motivo === incident.motivo);
@@ -251,7 +251,7 @@ export function cobrarFrases(
   return { faltando: missing, dinamicasSemDeclaracao: dynamicWithoutDeclaration, declaracoesQuebradas: declarationsBroken };
 }
 
-export function lerMapaDeMotivos(
+export function readReasonMap(
   rootOfProject: string,
   fileOfScreen: string,
   nameOfTable = "MOTIVO_DA_PARADA",
@@ -282,7 +282,7 @@ export function lerMapaDeMotivos(
 }
 
 
-export function descrever(incidents: Ocorrencia[]): string {
+export function describeStopReasonOccurrence(incidents: Occurrence[]): string {
   const byMotivo = new Map<string, string[]>();
   for (const incident of incidents) {
     const places = byMotivo.get(incident.motivo) ?? [];

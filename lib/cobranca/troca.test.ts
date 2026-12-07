@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, operacao, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 vi.mock("@/lib/cobranca/provedores", () => ({
   adapter: () => {
@@ -25,21 +25,21 @@ const PLANS = [
 
 interface World { linha: Record<string, unknown> | null; assentos: number; canais: number; casPerdido: boolean; falharAoRegistrarPagamento: boolean }
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 const switchInProvider = vi.fn<BillingAdapter["trocarPlano"]>();
 const expireSession = vi.fn<BillingAdapter["expirarSessao"]>();
 const startAdjustmentProportional = vi.fn<BillingAdapter["iniciarAjusteProporcional"]>();
 const readPaymentProportional = vi.fn<BillingAdapter["lerPagamentoProporcional"]>();
 
-function reply(c: Cadeia): Resposta {
-  if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === valorDoFiltro(c, "eq", "id")) ?? null };
+function reply(c: Chain): Answer {
+  if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === filterValue(c, "eq", "id")) ?? null };
   if (c.tabela === "user_organizations") return { count: m.assentos };
   if (c.tabela === "channel_sessions") return { count: m.canais };
-  if (m.falharAoRegistrarPagamento && operacao(c) === "update" && argumentos(c, "update")?.[0] &&
-      (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento") {
+  if (m.falharAoRegistrarPagamento && operation(c) === "update" && args(c, "update")?.[0] &&
+      (args(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento") {
     return { data: null, error: { message: "database unavailable" } };
   }
-  if (operacao(c) === "select") return { data: m.linha };
+  if (operation(c) === "select") return { data: m.linha };
   return m.casPerdido ? { data: null } : { data: { organization_id: ORG } };
 }
 
@@ -49,14 +49,14 @@ const switchLocal = (planId: string, source?: "empresa" | "dono") =>
     agora: () => NOW,
     origem: source,
   });
-const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
+const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
 const IN_TEST = { plano_id: "basico", plano_agendado_id: null, estado: "trial", trial_ate: "2026-10-20T00:00:00Z", provedor: null, provedor_assinatura_id: null, proximo_vencimento: null, checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null };
 const PAYING = { ...IN_TEST, estado: "ativa", provedor: "stripe", provedor_cliente_id: "cus_1", provedor_assinatura_id: "sub_1", periodo_pago_desde: "2026-10-01T00:00:00Z", proximo_vencimento: "2026-11-01T00:00:00Z" };
 
 beforeEach(() => {
   vi.clearAllMocks();
   m = { linha: { ...IN_TEST }, assentos: 1, canais: 1, casPerdido: false, falharAoRegistrarPagamento: false };
-  database = bancoFalso(reply);
+  database = fakeDb(reply);
   switchInProvider.mockResolvedValue(undefined);
   expireSession.mockResolvedValue(undefined);
   startAdjustmentProportional.mockResolvedValue({ pagamentoRef: "pay_adjustment_1", url: "https://pay.example/adjustment" });
@@ -66,8 +66,8 @@ beforeEach(() => {
 describe("Change organization plan", () => {
   it("Providerless free trial applies immediately using compare-and-set on the read plan", async () => {
     expect(await switchLocal("pro")).toMatchObject({ ok: true, changed: true, quando: "imediato", planoId: "pro" });
-    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
-    expect(filtros(writes()[0]!)).toEqual([["eq", "organization_id", ORG], ["eq", "plano_id", "basico"], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
+    expect(Object.keys(args(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
+    expect(filters(writes()[0]!)).toEqual([["eq", "organization_id", ORG], ["eq", "plano_id", "basico"], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
     expect(switchInProvider).not.toHaveBeenCalled();
   });
 
@@ -94,19 +94,19 @@ describe("Change organization plan", () => {
   it("Returning to the current plan undoes scheduling and restores provider price", async () => {
     m.linha = { ...PAYING, plano_agendado_id: "pro" };
     expect(await switchLocal("basico")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: null });
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ plano_agendado_id: null });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ plano_agendado_id: null });
   });
 
   const WITH_ADJUSTMENT = { ...PAYING, troca_id: "troca-1", plano_troca_pendente_id: "pro", troca_status: "aguardando_pagamento", troca_pagamento_ref: "pay-1", troca_reserva_ate: "2026-11-01T00:00:00Z" };
-  const clearedAChange = () => writes().some((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
+  const clearedAChange = () => writes().some((c) => (args(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
 
   it("⭐ Another plan with an open adjustment first expires the provider charge, forgets it locally and proceeds", async () => {
     m.linha = { ...WITH_ADJUSTMENT };
     expect(await switchLocal("mini")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "mini" });
     expect(expireSession).toHaveBeenCalledWith("pay-1");
     expect(expireSession.mock.invocationCallOrder[0]!).toBeLessThan(switchInProvider.mock.invocationCallOrder[0]!);
-    const cleanup = writes().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
-    expect(filtros(cleanup!)).toContainEqual(["eq", "troca_id", "troca-1"]);
+    const cleanup = writes().find((c) => (args(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
+    expect(filters(cleanup!)).toContainEqual(["eq", "troca_id", "troca-1"]);
   });
 
   it("⭐ Another plan with an ALREADY PAID adjustment cannot withdraw: 409 troca_pendente without expiration or cleanup", async () => {
@@ -173,11 +173,11 @@ describe("Change organization plan", () => {
     m.linha = { ...PAYING, provedor_cliente_id: "cus_1", periodo_pago_desde: "2026-10-01T00:00:00Z" };
     expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "pagamento_pendente", urlPagamento: "https://pay.example/adjustment" });
     expect(startAdjustmentProportional).toHaveBeenCalledOnce();
-    const save = writes().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento");
+    const save = writes().find((c) => (args(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento");
     expect(save).toBeDefined();
-    expect(filtros(save!)).toContainEqual(["eq", "troca_id", expect.any(String)]);
-    expect(filtros(save!)).toContainEqual(["eq", "troca_status", "criando"]);
-    expect(argumentos(save!, "update")?.[0]).toMatchObject({ troca_reserva_ate: "2026-11-01T00:00:00Z" });
+    expect(filters(save!)).toContainEqual(["eq", "troca_id", expect.any(String)]);
+    expect(filters(save!)).toContainEqual(["eq", "troca_status", "criando"]);
+    expect(args(save!, "update")?.[0]).toMatchObject({ troca_reserva_ate: "2026-11-01T00:00:00Z" });
     expect(expireSession).not.toHaveBeenCalled();
   });
 
@@ -232,10 +232,10 @@ describe("Change organization plan", () => {
   });
   it("⭐ Free-trial compare-and-set checks the link as read", async () => {
     await switchLocal("pro");
-    expect(filtros(writes()[0]!)).toContainEqual(["is", "checkout_expira_em", null]);
+    expect(filters(writes()[0]!)).toContainEqual(["is", "checkout_expira_em", null]);
     m.linha = { ...IN_TEST, provedor: "stripe", checkout_url: "https://checkout.stripe.com/c/pay/cs_x", checkout_expira_em: "2026-10-01T00:00:00Z" };
     await switchLocal("pro");
-    expect(filtros(writes()[1]!)).toContainEqual(["eq", "checkout_expira_em", "2026-10-01T00:00:00Z"]);
+    expect(filters(writes()[1]!)).toContainEqual(["eq", "checkout_expira_em", "2026-10-01T00:00:00Z"]);
   });
 
   it("⭐ Losing CAS after provider acceptance returns 409 and restores the database-recorded price", async () => {
@@ -245,7 +245,7 @@ describe("Change organization plan", () => {
     expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 409, code: "state_conflict" });
     expect(switchInProvider).toHaveBeenCalledTimes(2);
     expect(switchInProvider.mock.calls[1]![0].plano.id).toBe("pro");
-    expect(filtros(writes()[0]!)).toContainEqual(["is", "plano_agendado_id", null]);
+    expect(filters(writes()[0]!)).toContainEqual(["is", "plano_agendado_id", null]);
   });
 
   it("Lost CAS followed by failed rollback reports the divergence", async () => {
@@ -292,7 +292,7 @@ describe("Change organization plan", () => {
     expect(expireSession).toHaveBeenCalledOnce();
     expect(expireSession).toHaveBeenCalledWith("cs_aberta_1");
     expect(switchInProvider).not.toHaveBeenCalled();
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({
       plano_id: "pro", checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null,
     });
   });
@@ -321,7 +321,7 @@ describe("Change organization plan", () => {
   it("Free trial with an expired payment link switches immediately and removes the link", async () => {
     m.linha = { ...IN_TEST, provedor: "stripe", checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T11:00:00Z" };
     expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ plano_id: "pro", checkout_url: null, checkout_expira_em: null });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ plano_id: "pro", checkout_url: null, checkout_expira_em: null });
   });
 
   it("Undoing scheduling with usage exceeding the current plan does not return 409 plan_limit_reached", async () => {
@@ -341,12 +341,12 @@ describe("Free-trial change with an existing Asaas subscription (PR 3b)", () => 
     m.linha = { ...IN_TEST, provedor: "asaas", provedor_assinatura_id: "sub_asaas_1", checkout_url: INVOICE };
     expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
     expect(switchInProvider).toHaveBeenCalledWith({ assinaturaRef: "sub_asaas_1", plano: { id: "pro", nome: "pro", precoCents: 9990, moeda: "BRL", intervalo: "mes" } });
-    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
+    expect(Object.keys(args(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
   });
 
   it("Control: without a provider subscription, clears the pending old-price link as in PR 3a", async () => {
     m.linha = { ...IN_TEST, checkout_url: "https://checkout.stripe.com/c/pay/cs_1" };
     await switchLocal("pro");
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
   });
 });

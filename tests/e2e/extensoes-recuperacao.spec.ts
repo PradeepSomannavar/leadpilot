@@ -3,14 +3,14 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { expect as expectBase, test, type Page, type TestInfo } from "./helpers/test";
 
 import {
-  criarAtoresDasExtensoes,
-  criarCatalogoDeExtensoes,
-  type AtoresDasExtensoes,
-  type CatalogoDeExtensoes,
+  createExtensionActors,
+  createExtensionCatalog,
+  type ExtensionActors,
+  type ExtensionCatalog,
 } from "./fixtures/catalogo-extensoes";
 import {
-  iniciarCatalogoInterrompido,
-  type CatalogoInterrompido,
+  startInterruptedCatalog,
+  type InterruptedCatalog,
 } from "./fixtures/catalogo-interrompido";
 
 const expect = expectBase.configure({ timeout: 20_000 });
@@ -25,9 +25,9 @@ const CAPTURES = [
 
 test.use({ trace: "on" });
 
-let atores: AtoresDasExtensoes | undefined;
-let catalog: CatalogoDeExtensoes | undefined;
-let receiver: CatalogoInterrompido | undefined;
+let atores: ExtensionActors | undefined;
+let catalog: ExtensionCatalog | undefined;
+let receiver: InterruptedCatalog | undefined;
 
 async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
@@ -80,8 +80,8 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   await mkdir(EVIDENCE, { recursive: true });
   await Promise.all(CAPTURES.map((name) => rm(`${EVIDENCE}/${name}`, { force: true })));
-  atores = await criarAtoresDasExtensoes();
-  catalog = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
+  atores = await createExtensionActors();
+  catalog = await createExtensionCatalog(atores.db, EVIDENCE);
 });
 
 test.afterAll(async () => {
@@ -165,7 +165,7 @@ test("recovers real HTTP staging and keeps theme, language and fallback readable
 
   await test.step("cancel in another tab while the download remains open", async () => {
     await catalog!.desligar();
-    receiver = await iniciarCatalogoInterrompido(catalog!);
+    receiver = await startInterruptedCatalog(catalog!);
 
     const order = page.waitForRequest(
       (request) =>

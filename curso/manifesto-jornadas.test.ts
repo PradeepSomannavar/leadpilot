@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Captura } from "./capturar";
+import type { Capture } from "./capturar";
 
 const root = process.cwd();
 const temporary: string[] = [];
@@ -13,7 +13,7 @@ const action = "demo-clinicas-primeira-consulta--historia--acao";
 const outsideOfSlice = "demo-seguros-renovacao--historia--acao";
 const selected = [first, "demo-clinicas-primeira-consulta--historia--qualificacao", action, "demo-clinicas-primeira-consulta--historia--continuidade"];
 const lessonFailures = ["inbox/erro-de-captura: falha anterior", "api-tokens: revogação pendente"];
-type Manifest = { largura: number; altura: number; capturas: Record<string, Captura>; falhas?: string[] };
+type Manifest = { largura: number; altura: number; capturas: Record<string, Capture>; falhas?: string[] };
 const readManifest = (file: string): Manifest => JSON.parse(readFileSync(file, "utf8"));
 
 function fixture() {
@@ -135,7 +135,7 @@ describe("journey recapture with a previous manifest", () => {
   it("only releases the completed scene; the next failure blocks assembly until recapture completes", async () => {
     const f = fixture();
     f.manifesto.falhas = [outsideOfSlice]; f.salvar(f.manifesto);
-    const { abrirManifestoDaRodada: openRunManifest } = await import("./capturar-jornadas");
+    const { openRunManifest } = await import("./capturar-jornadas");
     const register = openRunManifest(f.arquivo, selected);
     const newValue = { ...f.manifesto.capturas[first]!, versao: "2.0.0", capturado_em: "2026-10-26T18:00:00.000Z" };
     await register(first, async () => {
@@ -169,9 +169,9 @@ describe("journey recapture with a previous manifest", () => {
   it("the lesson writer retains pending journeys without changing its own run's failures", async () => {
     const f = fixture();
     f.manifesto.falhas = [...lessonFailures, outsideOfSlice]; f.salvar(f.manifesto);
-    const { abrirManifestoDaRodada: openRunManifest } = await import("./capturar-jornadas");
+    const { openRunManifest } = await import("./capturar-jornadas");
     openRunManifest(f.arquivo, selected);
-    const { salvarManifestoDasLicoes: saveLessonManifest } = await import("./capturar");
+    const { saveLessonManifest: saveLessonManifest } = await import("./capturar");
     const runFailures: string[] = [];
     saveLessonManifest(f.arquivo, readManifest(f.arquivo).capturas, runFailures);
     expect(runFailures).toEqual([]);

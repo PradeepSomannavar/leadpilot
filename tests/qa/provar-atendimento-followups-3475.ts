@@ -8,7 +8,7 @@ import { chromium, expect, request, type APIRequestContext, type Browser, type B
 import pg from "pg";
 import { z } from "zod";
 
-import { esperarARevelacao } from "../e2e/helpers/test";
+import { waitForReveal } from "../e2e/helpers/test";
 import { isKnownPushService } from "../../lib/notifications/servicos-de-push";
 
 const NAMES = ["dossie", "inbox", "pausa", "assinatura", "avisos", "ack"] as const;
@@ -274,16 +274,16 @@ class Proof {
     this.paginas.push(page);
     page.setDefaultTimeout(30_000);
     await page.goto("/login");
-    await esperarARevelacao(page);
+    await waitForReveal(page);
     await page.locator("#email").fill(user.email);
     await page.locator("#password").fill(environment(user.password_env));
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app(?:\/|$|\?)/);
-    await esperarARevelacao(page);
+    await waitForReveal(page);
     return page;
   }
 
-  async goto(page: Page, url: string): Promise<void> { await page.goto(url); await esperarARevelacao(page); }
+  async goto(page: Page, url: string): Promise<void> { await page.goto(url); await waitForReveal(page); }
   async captura(page: Page, name: string): Promise<void> { await page.screenshot({ path: path.join(this.pasta, `${name}.png`), fullPage: true }); }
   async cron(name: "followup-flow-worker" | "event-log-drain" | "prospecting"): Promise<void> {
     const response = await this.api!.post(`/api/v1/cron/${name}`, { headers: { authorization: `Bearer ${environment("QA_3475_CRON_SECRET")}` } });
@@ -319,14 +319,14 @@ class Proof {
       await page.getByLabel("Search contact").fill(target.contact_name);
       await page.getByRole("link", { name: target.contact_name, exact: true }).click();
       await page.waitForURL(`**/enrollments/${target.id}`);
-      await esperarARevelacao(page);
+      await waitForReveal(page);
       await page.getByTestId("dossie-cancelar").click();
       await page.getByTestId("dossie-cancelar-confirmar").click();
       await expect(page.getByTestId("dossie-status")).toHaveText("Canceled");
       await expect(page.getByTestId("dossie-timeline")).toContainText(/cancelad/i);
       await this.captura(page, `dossie-${type}-cancelado-sem-reload`);
       await this.cancelado(target);
-      await page.reload(); await esperarARevelacao(page);
+      await page.reload(); await waitForReveal(page);
       await expect(page.getByTestId("dossie-status")).toHaveText("Canceled");
       this.check(`${type}: clique pela fila, estado/timeline imediatos, PG e reload, tick sem despertar`);
     }
@@ -344,7 +344,7 @@ class Proof {
     await section.getByTestId("parar-followup").click();
     await expect(section.getByTestId("parar-followup")).toHaveCount(0);
     await this.cancelado(e);
-    await page.reload(); await esperarARevelacao(page);
+    await page.reload(); await waitForReveal(page);
     await expect(page.getByTestId("comando-da-conversa")).toBeVisible();
     await expect(page.getByTestId("inbox-followup")).toBeVisible();
     await expect(page.getByTestId("escolher-fluxo-followup")).toBeVisible();
@@ -380,13 +380,13 @@ class Proof {
     const end = rows.find((r) => r.id === h.conversation_id)?.bot_silenced_until;
     assert(end instanceof Date && end.getTime() >= before + 299_000 && end.getTime() <= after + 301_000, "on_behalf_pause_not_five_minutes");
     assert(this.recebidos.some((r) => r.text.includes(text)) && this.recebidos.some((r) => r.text.includes(pure)), "real_receiver_did_not_receive_human_and_control");
-    await page.reload(); await esperarARevelacao(page);
+    await page.reload(); await waitForReveal(page);
     await expect(page.getByTestId("badge-atendimento-humano")).toBeVisible();
     await this.captura(page, "pausa-humana-de-cinco-minutos");
     this.check("transporte real e banco: em nome de pausa por cinco minutos, token puro não pausa, sem escopo recusa");
 
     while (Date.now() <= end.getTime() + 1_000) await new Promise((resolves) => setTimeout(resolves, Math.min(1_000, end.getTime() + 1_001 - Date.now())));
-    await page.reload(); await esperarARevelacao(page);
+    await page.reload(); await waitForReveal(page);
     await expect(page.getByTestId("badge-atendimento-humano")).toHaveCount(0);
     await expect(page.getByTestId("comando-da-conversa")).toContainText(/autom/i);
     await this.captura(page, "pausa-vencida-automatico-de-volta");
@@ -551,7 +551,7 @@ class Proof {
       await this.webhookAck(read.external_id, old);
       assert.deepEqual(await this.linhaAck(read.id), read, "late_ack_regressed_read_or_timestamps");
     }
-    await page.reload(); await esperarARevelacao(page);
+    await page.reload(); await waitForReveal(page);
     await expect(bubble(reading.texto).getByLabel("Read", { exact: true })).toBeVisible();
     await this.captura(page, "ack-lida-preservada-apos-2-1-erro-e-reload");
     this.check("envio real UI/receiver; HMAC inválido recusa; read→ACK2/1/-1 preserva estado e horas em PG/Inbox/reload");
@@ -571,7 +571,7 @@ class Proof {
       assert(recovered.delivered_at, "device_confirmation_missing_delivered_at");
       await this.webhookAck(send.linha.external_id, -1);
       assert.deepEqual(await this.linhaAck(send.linha.id), recovered, "late_error_regressed_recovered_delivery");
-      await page.reload(); await esperarARevelacao(page);
+      await page.reload(); await waitForReveal(page);
       await expect(bubble(send.texto).getByLabel(confirms === 2 ? "Delivered" : "Read", { exact: true })).toBeVisible();
       await expect(bubble(send.texto).getByTestId("motivo-da-falha")).toHaveCount(0);
       await this.captura(page, `ack-falha-recuperada-por-${confirms}`);

@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import { PROVIDER_WHERE_NUMBER_IS_CONNECTION as QR } from "@/lib/channels/capabilities";
-import { bancoFalso, filtros } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
 
 import { planOverage, readOrganizationUsage } from "./uso";
 
@@ -22,16 +22,16 @@ describe("excedenteDoPlano — required removals to fit (D-4)", () => {
 
 describe("lerUsoDaOrganizacao — same counts as limit triggers (spec §5)", () => {
   it("Counts only this organization's active nontemporary members and unarchived non-wacalls channels", async () => {
-    const b = bancoFalso((c) => ({ count: c.tabela === "user_organizations" ? 4 : 2 }));
+    const b = fakeDb((c) => ({ count: c.tabela === "user_organizations" ? 4 : 2 }));
     expect(await readOrganizationUsage(b.cliente as unknown as SupabaseClient, "org-1")).toEqual({ assentos: 4, canais: 2 });
     const members = b.cadeias.find((c) => c.tabela === "user_organizations")!;
-    expect(filtros(members)).toEqual([
+    expect(filters(members)).toEqual([
       ["eq", "organization_id", "org-1"],
       ["is", "revoked_at", null],
       ["eq", "provisional_until_handover", false],
     ]);
     const channels = b.cadeias.find((c) => c.tabela === "channel_sessions")!;
-    expect(filtros(channels)).toEqual([
+    expect(filters(channels)).toEqual([
       ["eq", "organization_id", "org-1"],
       ["is", "archived_at", null],
       ["neq", "provider", "wacalls"],
@@ -40,7 +40,7 @@ describe("lerUsoDaOrganizacao — same counts as limit triggers (spec §5)", () 
   });
 
   it("Failed reading returns null so the caller returns 500, never claims the plan fits", async () => {
-    const b = bancoFalso((c) => (c.tabela === "channel_sessions" ? { error: { message: "boom" } } : { count: 1 }));
+    const b = fakeDb((c) => (c.tabela === "channel_sessions" ? { error: { message: "boom" } } : { count: 1 }));
     expect(await readOrganizationUsage(b.cliente as unknown as SupabaseClient, "org-1")).toBeNull();
   });
 });

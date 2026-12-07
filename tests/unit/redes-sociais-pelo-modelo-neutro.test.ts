@@ -17,7 +17,7 @@ import {
   networkPorts,
 } from "@/lib/channels/social/porta";
 
-import { nomeiaProvider } from "../../scripts/lint-channels.pattern";
+import { namesProvider } from "../../scripts/lint-channels.pattern";
 
 async function refusalOf(promise: Promise<unknown>): Promise<Error> {
   try {
@@ -183,7 +183,7 @@ describe("the adapter for a port without credentials fails saying what is missin
       credencial: { conta: null, token: null },
     });
     const error = await refusalOf(adapter.send(ENVELOPE));
-    expect(nomeiaProvider(error.message)).toBe(false);
+    expect(namesProvider(error.message)).toBe(false);
     expect(error.message).not.toMatch(/zernio|waha|meta_cloud/i);
   });
 
@@ -194,7 +194,7 @@ describe("the adapter for a port without credentials fails saying what is missin
       credencial: { conta: "conta-1", token: "tok" },
     });
     for (const code of Object.values(adapter.codes)) {
-      expect(nomeiaProvider(code), `${code} nomeia fornecedor`).toBe(false);
+      expect(namesProvider(code), `${code} nomeia fornecedor`).toBe(false);
     }
     expect(adapter.codes.notConfigured).toBe("porta_sem_credencial");
   });

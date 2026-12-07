@@ -1,15 +1,15 @@
 import type { OfficialResendAccountDomain } from "@/lib/email/resend-da-organizacao";
 import type { DnsResponses } from "@/lib/email/dominio-de-envio";
 
-export const DOMINIO = "lojadaana.com";
+export const DOMAIN = "lojadaana.com";
 export const SPF = "v=spf1 include:amazonses.com ~all";
 export const DKIM = "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC7";
 export const MX = "feedback-smtp.us-east-1.amazonses.com";
-export function dominioOficial(
+export function officialDomain(
   overrides: Partial<OfficialResendAccountDomain> = {},
 ): OfficialResendAccountDomain {
   return {
-    name: DOMINIO,
+    name: DOMAIN,
     status: "verified",
     capabilities: { sending: "enabled", receiving: "disabled" },
     records: [
@@ -36,7 +36,7 @@ export function dominioOficial(
   };
 }
 
-export function respostasBoas(overrides: Partial<DnsResponses> = {}): DnsResponses {
+export function goodResponses(overrides: Partial<DnsResponses> = {}): DnsResponses {
   return {
     consultas: [
       {

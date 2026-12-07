@@ -33,7 +33,7 @@ describe("spec that depends on sending does not inherit the wall time", () => {
 
   it("the module that declares the window exists and opens 0h-24h, Sunday included", () => {
     const source = readFileSync(path.join(ROOT, SEED), "utf8");
-    expect(source).toContain("export async function garantirJanelaSempreAberta");
+    expect(source).toContain("export async function ensureWindowAlwaysOpen");
     expect(source).toMatch(/window_start_hour:\s*0/);
     expect(source).toMatch(/window_end_hour:\s*24/);
 
@@ -43,7 +43,7 @@ describe("spec that depends on sending does not inherit the wall time", () => {
 
   it("the window is opened for ALL sessions in the org, not just this seed", () => {
     const source = readFileSync(path.join(ROOT, SEED), "utf8");
-    const body = source.slice(source.indexOf("garantirJanelaSempreAberta"));
+    const body = source.slice(source.indexOf("ensureWindowAlwaysOpen"));
     expect(body).toContain('.from("channel_sessions")');
     expect(body).toMatch(/\.eq\("organization_id", orgId\)/);
   });

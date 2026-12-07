@@ -4,7 +4,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { relativoEmBarraNormal } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/caminho";
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Sidebar } from "@/components/shell/Sidebar";
@@ -159,7 +159,7 @@ describe("turnstile: `branding()` is server-only", () => {
 
   it("the `branding()` text in the CODE remains visible when scanning", () => {
     const expected = ["lib/branding.ts"];
-    const seen = varridos.filter(callsBranding).map((f) => relativoEmBarraNormal(ROOT, f));
+    const seen = varridos.filter(callsBranding).map((f) => relativeWithForwardSlashes(ROOT, f));
     expect(expected.filter((e) => !seen.includes(e))).toEqual([]);
   });
 
@@ -170,7 +170,7 @@ describe("turnstile: `branding()` is server-only", () => {
     );
 
     expect(
-      infratores.map((f) => relativoEmBarraNormal(ROOT, f)),
+      infratores.map((f) => relativeWithForwardSlashes(ROOT, f)),
       "`branding()` lê `window.__PUBLIC_ENV__` no navegador e `process.env` no\n" +
         "servidor, e as duas fontes divergem desde que o layout raiz passou a\n" +
         "injetar a marca do BANCO. Num client component isso é hydration mismatch\n" +

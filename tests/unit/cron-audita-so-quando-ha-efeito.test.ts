@@ -14,7 +14,7 @@ function routesOfCron(): string[] {
     .sort();
 }
 
-export function auditsIncondicionais(source: string, nameDoFile: string): number[] {
+export function unconditionalAudits(source: string, nameDoFile: string): number[] {
   const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
   const infratoras: number[] = [];
 
@@ -63,7 +63,7 @@ describe("cron routes × conditional audit (the CLASS)", () => {
 
   it.each(routesOfCron())("%s does not call audit() outside of condition", (route) => {
     const path = join(DIR_CRON, route, "route.ts");
-    const rows = auditsIncondicionais(readFileSync(path, "utf8"), path);
+    const rows = unconditionalAudits(readFileSync(path, "utf8"), path);
     expect(
       rows,
       `app/api/v1/cron/${route}/route.ts chama audit() incondicionalmente na(s) linha(s) ` +
@@ -81,7 +81,7 @@ describe("cron routes × conditional audit (the CLASS)", () => {
         void audit({ action: "x", metadata: r });
         return r;
       }`;
-    expect(auditsIncondicionais(sabotado, "sabotado.ts")).toHaveLength(1);
+    expect(unconditionalAudits(sabotado, "sabotado.ts")).toHaveLength(1);
   });
 
   it("audit in the try body (NORMAL path) remains an infraction", () => {
@@ -96,14 +96,14 @@ describe("cron routes × conditional audit (the CLASS)", () => {
           /* nada */
         }
       }`;
-    expect(auditsIncondicionais(sabotado, "sabotado-try.ts")).toHaveLength(1);
+    expect(unconditionalAudits(sabotado, "sabotado-try.ts")).toHaveLength(1);
   });
 
   it("the instrument does not confuse comments with code (control control)", () => {
     const prose = `
       // A regra é: só chamar audit({...}) quando houve efeito, nunca fora de if (...).
       export const x = 1;`;
-    expect(auditsIncondicionais(prose, "prosa.ts")).toEqual([]);
+    expect(unconditionalAudits(prose, "prosa.ts")).toEqual([]);
   });
 });
 

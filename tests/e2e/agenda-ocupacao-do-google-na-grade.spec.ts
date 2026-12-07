@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { goToNextWeek } from "./helpers/agenda-semana-integra";
 
 const blockOfGoogle = (page: Page) => page.locator('[data-origem="google_sync"]');
 
@@ -40,7 +40,7 @@ function readcredentials(): credentials {
 }
 
 function admin() {
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   return createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
 }
 
@@ -97,7 +97,7 @@ test.describe("Google's occupation of the calendar grid", () => {
     const owner = credentialsLocal1.users.agent!;
     await signIn(page, credentialsLocal1);
 
-    const days = await irParaASemanaSeguinte(page);
+    const days = await goToNextWeek(page);
     const target = days[3]!;
     const starts = await instanteNoday(page, target, 15);
     const ends = await instanteNoday(page, target, 16);
@@ -130,7 +130,7 @@ test.describe("Google's occupation of the calendar grid", () => {
 
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
-    const daysafter = await irParaASemanaSeguinte(page);
+    const daysafter = await goToNextWeek(page);
     expect(daysafter, "a semana desenhada mudou entre as duas passadas").toContain(target);
 
     const block = blockOfGoogle(page);
@@ -172,7 +172,7 @@ test.describe("Google's occupation of the calendar grid", () => {
     const owner = credentialsLocal1.users.agent!;
     await signIn(page, credentialsLocal1);
 
-    const days = await irParaASemanaSeguinte(page);
+    const days = await goToNextWeek(page);
     const target = days[3]!;
     const starts = await instanteNoday(page, target, 15);
     const ends = await instanteNoday(page, target, 16);
@@ -204,7 +204,7 @@ test.describe("Google's occupation of the calendar grid", () => {
 
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
-    await irParaASemanaSeguinte(page);
+    await goToNextWeek(page);
     await expect(blockOfGoogle(page)).toBeVisible({ timeout: 20_000 });
 
     await page.getByTestId("periodo-seguinte").click();
@@ -237,7 +237,7 @@ test.describe("Google's occupation of the calendar grid", () => {
     const owner = credentialsLocal1.users.agent!;
     await signIn(page, credentialsLocal1);
 
-    const days = await irParaASemanaSeguinte(page);
+    const days = await goToNextWeek(page);
     const target = days[3]!;
     const db = admin();
     const connectionId = await connectionOfGoogle(credentialsLocal1.org_id, owner.id);
@@ -289,7 +289,7 @@ test.describe("Google's occupation of the calendar grid", () => {
 
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
-    await irParaASemanaSeguinte(page);
+    await goToNextWeek(page);
 
     const ofGoogle = blockOfGoogle(page);
     const my = page.getByTestId(`agendamento-${ourId}`);

@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -30,7 +30,7 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
 test("the app screens say their own name in the tab, and none of them fall into the landing title", async ({
   page,
 }) => {
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
 
   const read: Array<{ rota: string; titulo: string }> = [];
   for (const [route, name] of SCREENS) {

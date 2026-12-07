@@ -5,7 +5,7 @@
 // `formData().get() instanceof File` works. jsdom has two File realms,
 // and the route would return 400 "Nenhum arquivo foi enviado".)
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
@@ -64,7 +64,7 @@ function uploadedFile(displayName: string, soundType: string, content: string) {
   const file = new File([content], displayName, { type: soundType });
   const form = new FormData();
   form.append("file", file);
-  return pedidoComTamanho("http://x", { method: "POST", body: form });
+  return requestWithSize("http://x", { method: "POST", body: form });
 }
 
 const LONG_TEXT = "texto ".repeat(20);

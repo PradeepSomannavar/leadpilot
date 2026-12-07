@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { unansweredInboundMessages } from "@/lib/agent-engine/agent/inbound-turn";
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import { mensagensDoClienteSemResposta } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadUnansweredCustomerMessages } from "@/workers/ai-sentiment-worker.pedidos";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -91,7 +91,7 @@ async function two(c: { contato: string; conversa: string }): Promise<{ doTurno:
   if (!context.ok) throw new Error(`o contexto do turno não foi lido: ${context.error.code}`);
   return {
     doTurno: unansweredInboundMessages(context.context.messages),
-    doJev: await mensagensDoClienteSemResposta(pool, ORG, c.conversa),
+    doJev: await loadUnansweredCustomerMessages(pool, ORG, c.conversa),
   };
 }
 

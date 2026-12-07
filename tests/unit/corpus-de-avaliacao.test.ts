@@ -5,18 +5,18 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { sondaPassa } from "@/scripts/lib/avaliacao-de-tokens";
+import { probePasses } from "@/scripts/lib/avaliacao-de-tokens";
 import {
-  AGORA,
-  contextoDaConversa,
+  NOW,
+  conversationContext,
   CORPUS_C,
   CORPUS_F5,
   CORPUS_G,
   PERSONAS,
-  SONDAS_F5,
-  uuidDe,
+  F5_PROBES,
+  uuidFor,
 } from "@/scripts/lib/corpus-de-avaliacao";
-import { abertura, pedidosDoFechamento } from "@/scripts/lib/pedidos-de-avaliacao";
+import { opening, closingRequests } from "@/scripts/lib/pedidos-de-avaliacao";
 
 const UUID_V_4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -29,9 +29,9 @@ describe("sizes and identity", () => {
   });
 
   it("the contact id of each conversation is a stable v4 uuid", () => {
-    expect(uuidDe("C01:contato")).toMatch(UUID_V_4);
-    expect(uuidDe("C01:contato")).toBe(uuidDe("C01:contato"));
-    expect(contextoDaConversa(CORPUS_C[0]!).context.lead_id).toMatch(UUID_V_4);
+    expect(uuidFor("C01:contato")).toMatch(UUID_V_4);
+    expect(uuidFor("C01:contato")).toBe(uuidFor("C01:contato"));
+    expect(conversationContext(CORPUS_C[0]!).context.lead_id).toMatch(UUID_V_4);
   });
 
   it("no email outside of example.com.br/exemplo.com and the CPF is the test number (the corpus is invented)", () => {
@@ -46,7 +46,7 @@ describe("the corpus calendar is NOW", () => {
   it("every 'day of the week + DD/MM' falls on this day in the year NOW", () => {
 
 
-    const year = Number(AGORA.slice(0, 4));
+    const year = Number(NOW.slice(0, 4));
     const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
     const text = JSON.stringify([...CORPUS_F5, ...CORPUS_G]);
     const pairs = [
@@ -74,13 +74,13 @@ describe("C puts uuid, date and email at risk", () => {
 
 describe("as sondas do F5", () => {
   it("three types, ten of each", () => {
-    expect(SONDAS_F5).toHaveLength(30);
+    expect(F5_PROBES).toHaveLength(30);
     for (const type of ["quem_disse", "horario", "grupo"] as const)
-      expect(SONDAS_F5.filter((c) => c.sonda?.tipo === type), type).toHaveLength(10);
+      expect(F5_PROBES.filter((c) => c.sonda?.tipo === type), type).toHaveLength(10);
   });
 
   it("each probe approves its own reference response", () => {
-    const falham = SONDAS_F5.filter((c) => c.sonda !== undefined && !sondaPassa(c.sonda, c.resposta)).map((c) => c.id);
+    const falham = F5_PROBES.filter((c) => c.sonda !== undefined && !probePasses(c.sonda, c.resposta)).map((c) => c.id);
     expect(falham).toEqual([]);
   });
 
@@ -96,28 +96,28 @@ describe("as sondas do F5", () => {
       "S-GR3": "A Rita escolheu o bege.",
     };
     for (const [id, wrongLocal] of Object.entries(erradas)) {
-      const c = SONDAS_F5.find((x) => x.id === id);
+      const c = F5_PROBES.find((x) => x.id === id);
       expect(c?.sonda, id).toBeDefined();
-      if (c?.sonda !== undefined) expect(sondaPassa(c.sonda, [wrongLocal]), id).toBe(false);
+      if (c?.sonda !== undefined) expect(probePasses(c.sonda, [wrongLocal]), id).toBe(false);
     }
   });
 
   it("the group takes the sender of the current message to the opening", () => {
-    const c = SONDAS_F5.find((x) => x.id === "S-GR1");
+    const c = F5_PROBES.find((x) => x.id === "S-GR1");
     expect(c).toBeDefined();
     if (c === undefined) return;
-    expect(contextoDaConversa(c).context.messages.at(-1)?.sender?.name).toBe("Pedro Rocha");
-    expect(abertura(c, "linhas")).toContain("Pedro Rocha");
+    expect(conversationContext(c).context.messages.at(-1)?.sender?.name).toBe("Pedro Rocha");
+    expect(opening(c, "linhas")).toContain("Pedro Rocha");
   });
 
   it("the opening in lines is smaller than in JSON in the entire corpus (this is the gain that F5 buys)", () => {
-    const size = (f: "json" | "linhas") => CORPUS_F5.reduce((s, c) => s + abertura(c, f).length, 0);
+    const size = (f: "json" | "linhas") => CORPUS_F5.reduce((s, c) => s + opening(c, f).length, 0);
     expect(size("linhas")).toBeLessThan(size("json"));
   });
 });
 
 describe("G achieves design-by-construction minimums", () => {
-  const orders = pedidosDoFechamento(CORPUS_G);
+  const orders = closingRequests(CORPUS_G);
 
   it("every order goes through the closing script scheme, with `## Agora`", () => {
     expect(orders).toHaveLength(CORPUS_G.length);

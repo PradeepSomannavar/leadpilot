@@ -3,8 +3,8 @@ import { join } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-import { emBarraNormal } from "./helpers/caminho";
-function files(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(item=>item.isDirectory()?files(join(dir,item.name)):[join(dir,item.name)]).map(emBarraNormal);}
+import { withForwardSlashes } from "./helpers/caminho";
+function files(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(item=>item.isDirectory()?files(join(dir,item.name)):[join(dir,item.name)]).map(withForwardSlashes);}
 
 function messageOfStoresOfSupport(uncovered: string[]): string {
  return [

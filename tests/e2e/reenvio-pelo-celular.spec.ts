@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test.describe.configure({ mode: "serial", timeout: 120_000 });
@@ -22,7 +22,7 @@ fs.mkdirSync(EVIDENCE, { recursive: true });
 
 const WIDTH = 390;
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });

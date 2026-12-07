@@ -4,10 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { waitForRevealOnLoads, test, expect, type BrowserContext, type Page } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
@@ -144,7 +144,7 @@ test("suspend cala B by the screen; the hub serves those who stayed behind; reac
     expect((await gateOfB())?.motivo).not.toBe("org_nao_operante");
 
     const ctxReading = await browser.newContext();
-    ctxReading.on("page", esperarARevelacaoNasCargas);
+    ctxReading.on("page", waitForRevealOnLoads);
     contexts.push(ctxReading);
     const pReading = await ctxReading.newPage();
     await signIn(pReading, reading.email);
@@ -175,7 +175,7 @@ test("suspend cala B by the screen; the hub serves those who stayed behind; reac
     expect((await gateOfB())?.motivo).toBe("org_nao_operante");
 
     const ctxAdminB = await browser.newContext();
-    ctxAdminB.on("page", esperarARevelacaoNasCargas);
+    ctxAdminB.on("page", waitForRevealOnLoads);
     contexts.push(ctxAdminB);
     await ctxAdminB.addCookies([{ name: "active_org", value: orgB, url: test.info().project.use.baseURL! }]);
     const pAdminB = await ctxAdminB.newPage();
@@ -219,7 +219,7 @@ test("suspend cala B by the screen; the hub serves those who stayed behind; reac
     expect(await exitsOf(orgB)).toEqual({ llm: 0, outbound: 0 });
 
     const ctxAttendant = await browser.newContext();
-    ctxAttendant.on("page", esperarARevelacaoNasCargas);
+    ctxAttendant.on("page", waitForRevealOnLoads);
     contexts.push(ctxAttendant);
     const pAttendant = await ctxAttendant.newPage();
     await signIn(pAttendant, attendantB.email);
@@ -292,7 +292,7 @@ testOfPackage.describe(
         expect(["127.0.0.1", "localhost"]).toContain(
           new URL(credentials.url).hostname,
         );
-        const { iniciarFilhoDoPacote: startChildOfPackage } = await import("./helpers/filho-do-pacote-lgpd");
+        const { startPackageChild: startChildOfPackage } = await import("./helpers/filho-do-pacote-lgpd");
         const { z } = await import("zod");
         const children: ReturnType<typeof startChildOfPackage>[] = [];
         const endOfPreparation = Date.now() + 90_000;
@@ -388,7 +388,7 @@ testOfPackage.describe(
         };
         const context = async (email: string) => {
           const ctx = await browser.newContext();
-          ctx.on("page", esperarARevelacaoNasCargas);
+          ctx.on("page", waitForRevealOnLoads);
           contexts.push(ctx);
           const p = await ctx.newPage();
           await signIn(p, email);

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
@@ -109,7 +109,7 @@ describe("document by media_url arrives with the chosen name (#4524)", () => {
     const fetchMock = answerWaha("MEDIA1");
     vi.stubGlobal("fetch", fetchMock);
 
-    const { supabase } = criarDubleDoHandler({ conversation: PLAN });
+    const { supabase } = createHandlerDouble({ conversation: PLAN });
     const msg = await sendMessageHandler(
       supabase,
       ctx,
@@ -262,5 +262,5 @@ describe("document by media_url arrives with the chosen name (#4524)", () => {
 
 
 function createSupabase() {
-  return criarDubleDoHandler({ conversation: PLAN });
+  return createHandlerDouble({ conversation: PLAN });
 }

@@ -1,4 +1,4 @@
-import { disporJobAposFalha } from "./dispor-job-apos-falha";
+import { handleJobAfterFailure } from "./dispor-job-apos-falha";
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
@@ -84,7 +84,7 @@ import {
 import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
 import { createQueueSleep } from "@/lib/agent-engine/queue/soneca";
 import { createHealthzServer } from "./healthz";
-import { desligarNoPrazo } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./desligamento-no-prazo";
 import {
   deferUntilTopUp,
   notifyOutOfCredit,
@@ -434,7 +434,7 @@ export async function startWorker(
         Sentry.captureException(err);
       }
       try {
-        await disporJobAposFalha(pool, job, workerId, err, terminal, log);
+        await handleJobAfterFailure(pool, job, workerId, err, terminal, log);
       } catch (failErr) {
         log.error("disposição do job indisponível — lease expira via reaper", {
           job_id: job.id,
@@ -478,7 +478,7 @@ export async function startWorker(
     if (shuttingDown) return;
     shuttingDown = true;
 
-    const end = await desligarNoPrazo({
+    const end = await shutdownWithinDeadline({
       prazoMs: env.SHUTDOWN_GRACE_MS,
       sinal: signal,
       emVoo: () => inFlight.size,

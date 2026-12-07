@@ -2,16 +2,16 @@
 import { Pool } from "pg";
 
 import { getLeadContext } from "../lib/agent-engine/edge/crm/get-lead-context";
-import { carimbar } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-carimbar([
+stamp([
   "tests/sonda-decisao-chega-no-agente.ts",
   "lib/agent-engine/edge/crm/get-lead-context.ts",
   "app/api/v1/leads/[id]/next-action/route.ts",
 ]);
 
-const DB = carregarEnvLocal().SUPABASE_DB_URL!;
+const DB = loadEnvLocal().SUPABASE_DB_URL!;
 
 async function main(): Promise<void> {
   const pool = new Pool({ connectionString: DB });

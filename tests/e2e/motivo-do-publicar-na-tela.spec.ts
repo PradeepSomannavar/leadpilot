@@ -3,14 +3,14 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "motivo-do-publicar-951");
 
 const REASONS_OF_LOCK =
   /sem rascunho para publicar|resolva os erros do formulário|salve o rascunho antes de publicar|esta instalação não tem chave de|escolha a chave de acesso|credencial \w+|escolha por qual número de whatsapp|número whatsapp não está conectado/i;
 
-let creds: CredsE2E = lerCreds();
+let creds: E2eCredentials = readCredentials();
 
 test.use({ locale: "pt-BR" });
 
@@ -18,7 +18,7 @@ test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 });
 
 async function createAgentBlocked(page: Page): Promise<string> {

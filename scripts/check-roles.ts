@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
-const envEffective = carregarEnvLocal();
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+const envEffective = loadEnvLocal();
 const url = envEffective.NEXT_PUBLIC_SUPABASE_URL!.trim();
 const key = envEffective.SUPABASE_SERVICE_ROLE_KEY!.trim();
 const sb = createClient(url, key, { auth: { persistSession: false } });

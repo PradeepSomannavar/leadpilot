@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const SECRET_OF_DRENO = process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo";
 

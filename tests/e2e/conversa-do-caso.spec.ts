@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence", "casos-vivos", "chat");
@@ -25,7 +25,7 @@ interface Creds {
 }
 
 const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });

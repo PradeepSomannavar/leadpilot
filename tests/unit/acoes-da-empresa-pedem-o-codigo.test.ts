@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -117,7 +117,7 @@ describe("platform admin owing the code in this session", () => {
 });
 
 describe("scanning: every action authorized by PodeAdministrarEmpresa charges mfaEmDebt", () => {
-  const actions = arquivosDeCodigo(["app/actions"]);
+  const actions = sourceFiles(["app/actions"]);
 
   it("the scan sees the actions (positive control)", () => {
     const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("podeAdministrarEmpresa("));
@@ -130,7 +130,7 @@ describe("scanning: every action authorized by PodeAdministrarEmpresa charges mf
         const code = readFileSync(f, "utf8");
         return code.includes("podeAdministrarEmpresa(") && !code.includes("isMfaOutstanding(");
       })
-      .map(caminhoRelativo);
+      .map(relativePath);
     expect(withoutRule).toEqual([]);
   });
 });

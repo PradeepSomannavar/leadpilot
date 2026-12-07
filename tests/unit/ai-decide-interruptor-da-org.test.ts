@@ -10,7 +10,7 @@ import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
 
 import "@/lib/automation/actions/ai-decide";
 
-import { lerMapaDeMotivos } from "./helpers/motivos-de-parada";
+import { readReasonMap } from "./helpers/motivos-de-parada";
 
 const decide = vi.mocked(decideAction);
 

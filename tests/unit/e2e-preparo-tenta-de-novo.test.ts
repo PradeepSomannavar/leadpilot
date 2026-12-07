@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { binariosDoSistema, BINARIOS_DO_SISTEMA } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries, SYSTEM_BINARIES } from "../helpers/path-hermetico-do-preparo";
 
 const AND_2_AND = path.resolve(__dirname, "../../.github/workflows/e2e.yml");
 
@@ -49,7 +49,7 @@ if [ "$rc" = 0 ]; then printf '#!/bin/sh\\necho " A..... aac   AAC (Advanced Aud
 exit "$rc"`,
   );
   falseValue("sudo", `echo "sudo $*" >> "${log}"`);
-  const sistema = binariosDoSistema(path.join(root, "sistema"));
+  const sistema = systemBinaries(path.join(root, "sistema"));
   const environment = {
     ...process.env,
     PATH: `${bin}:${sistema}`,
@@ -119,7 +119,7 @@ describe("e2e.yml — staging doesn't wait for apt mirror forever", () => {
 
   it("the fixture is airtight: the machine's ffmpeg doesn't live in its PATH", () => {
     const r = runLocal(FFMPEG, [0]);
-    expect(BINARIOS_DO_SISTEMA.filter((n) => ["ffmpeg", "jq", "pnpm"].includes(n))).toEqual([]);
+    expect(SYSTEM_BINARIES.filter((n) => ["ffmpeg", "jq", "pnpm"].includes(n))).toEqual([]);
     const probe = spawnSync(
       "bash",
       [

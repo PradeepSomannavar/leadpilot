@@ -1,7 +1,7 @@
 
 import { chromium } from "@playwright/test";
 
-import { BASE, carimbar, gotoBoard, login } from "./qa-helpers";
+import { BASE, stamp, gotoBoard, login } from "./qa-helpers";
 
 interface Event {
   tipo: "join" | "leave";
@@ -16,7 +16,7 @@ function family(channel: string): string {
 }
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/prova-vazamento-assinatura.ts",
     "hooks/realtime/useRealtimeChannel.ts",
     "app/app/inbox",

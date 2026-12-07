@@ -1,11 +1,11 @@
 import pg from "pg";
 
-import { carregarEnvLocal, credenciaisSupabaseDeTeste, anunciarDestino } from "./lib/env-de-teste";
+import { loadEnvLocal, testSupabaseCredentials, announceTarget } from "./lib/env-de-teste";
 import {
-  metadataComGate,
-  montarPreflights,
-  type CtxAtivacao,
-  type Resultado,
+  metadataWithGate,
+  buildPreflights,
+  type ActivationContext,
+  type Result,
   type Status,
 } from "./lib/gate-ativacao";
 import { readGateMode, authorizationTtlMs } from "../lib/ai/elegibilidade/gate";
@@ -29,9 +29,9 @@ const ICON: Record<Status, string> = { PASS: "✅", WARN: "⚠️ ", FAIL: "❌"
 
 
 
-const env = carregarEnvLocal();
-const creds = credenciaisSupabaseDeTeste();
-anunciarDestino("ativar-gate-elegibilidade-ia", creds);
+const env = loadEnvLocal();
+const creds = testSupabaseCredentials();
+announceTarget("ativar-gate-elegibilidade-ia", creds);
 
 const DB_URL = env.SUPABASE_DB_URL ?? creds.dbUrl ?? "";
 if (DB_URL === "") {
@@ -115,7 +115,7 @@ async function resolveChannel(ref: string): Promise<Channel> {
 
 
 async function applyWrite(canal: Channel): Promise<void> {
-  const depois = metadataComGate(canal.metadata, ALVO_MODO);
+  const depois = metadataWithGate(canal.metadata, ALVO_MODO);
   const cliente = await pool.connect();
   try {
     await cliente.query("begin");
@@ -198,7 +198,7 @@ async function main(): Promise<number> {
       `  TTL de autorização: ${Math.round(TTL_MS / 86_400_000)} dias (AI_ALLOWLIST_TTL_DAYS)\n`,
   );
 
-  const ctx: CtxAtivacao = {
+  const ctx: ActivationContext = {
     pool,
     organizationId: canal.organization_id,
     channelSessionId: canal.id,
@@ -216,8 +216,8 @@ async function main(): Promise<number> {
 
   let hadFail = false;
   let hadWarn = false;
-  for (const { nome: name, run } of montarPreflights(ctx)) {
-    let r: Resultado;
+  for (const { nome: name, run } of buildPreflights(ctx)) {
+    let r: Result;
     try {
       r = await run();
     } catch (e) {

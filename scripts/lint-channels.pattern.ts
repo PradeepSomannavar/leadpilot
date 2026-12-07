@@ -16,9 +16,9 @@ const SEPARATE = /(?<![a-zA-Z0-9])(waha|meta_cloud|zernio|datafy|graph\.facebook
 const PASCAL = /(Waha|Zernio|Datafy)(?![a-z0-9])/;
 
 
-export function nomeiaProvider(text: string): boolean {
+export function namesProvider(text: string): boolean {
   return SEPARATE.test(text) || PASCAL.test(text);
 }
 
 
-export const PADROES = { SEPARADO: SEPARATE, PASCAL } as const;
+export const PATTERNS = { SEPARADO: SEPARATE, PASCAL } as const;

@@ -1,5 +1,5 @@
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const versionId = (n: number) => `d1180000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DAY = 24 * 60;
@@ -43,25 +43,25 @@ const CLINIC_WORDS = ["avaliação", "encaixe"];
 type Matcher = { any_keywords: string[]; probe_keywords?: string[]; any_tags?: string[] };
 type PlatformVersion = { id: string; description: string; body: string; matcher: Matcher; created_at: string };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org } = c;
   const preparation = demo(PREPARATION_PT);
 
   const NAMES = [...new Set([APPOINTMENT, OBJECTION, PREPARATION_PT, preparation])];
-  semErro(
+  assertNoError(
     await db.from("skill_pointers").delete().eq("organization_id", org).in("name", NAMES),
     "apagar ponteiros de skill da organização",
   );
-  semErro(
+  assertNoError(
     await db.from("skill_versions").delete().eq("organization_id", org).in("name", NAMES),
     "apagar versões de skill da organização",
   );
 
-  const pointer = exigir(
+  const pointer = requireValue(
     await db.from("skill_pointers").select("version_id").is("organization_id", null).eq("name", APPOINTMENT).maybeSingle(),
     "ponteiro de plataforma de agendamento",
   ) as { version_id: string };
-  const versions = exigir(
+  const versions = requireValue(
     await db
       .from("skill_versions")
       .select("id, description, body, matcher, created_at")
@@ -76,15 +76,15 @@ export async function semear(c: Contexto) {
       "o catálogo não tem versão anterior de 'agendamento' — o aviso de versão nova não tem como aparecer nesta instalação",
     );
   }
-  exigir(
+  requireValue(
     await db.from("skill_pointers").select("name").is("organization_id", null).eq("name", OBJECTION).maybeSingle(),
     "ponteiro de plataforma de objecao-preco",
   );
 
   const wordsOfClinic = CLINIC_WORDS.map((p) => demo(p));
-  const installed = ha(60 * DAY);
-  const edited = ha(15 * DAY);
-  semErro(
+  const installed = timeAgo(60 * DAY);
+  const edited = timeAgo(15 * DAY);
+  assertNoError(
     await db.from("skill_versions").insert([
       {
         id: versionId(1),
@@ -119,15 +119,15 @@ export async function semear(c: Contexto) {
         matcher: { any_keywords: PREPARATION_WORDS.map((p) => demo(p)), any_tags: [BASE_TAG] },
         manifest: [],
         forked_from_version_id: null,
-        created_at: ha(25 * DAY),
+        created_at: timeAgo(25 * DAY),
       },
     ]),
     "versões de skill da clínica",
   );
-  semErro(
+  assertNoError(
     await db.from("skill_pointers").insert([
       { organization_id: org, name: APPOINTMENT, version_id: versionId(2), updated_at: edited },
-      { organization_id: org, name: preparation, version_id: versionId(3), updated_at: ha(25 * DAY) },
+      { organization_id: org, name: preparation, version_id: versionId(3), updated_at: timeAgo(25 * DAY) },
     ]),
     "ponteiros de skill da clínica",
   );

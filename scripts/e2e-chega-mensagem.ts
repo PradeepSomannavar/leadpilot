@@ -2,10 +2,10 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("e2e-chega-mensagem", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("e2e-chega-mensagem", credentials);
 
 const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },

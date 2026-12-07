@@ -3,15 +3,15 @@ import { randomInt, randomUUID } from "node:crypto";
 import { test, type Page } from "./helpers/test";
 
 import {
-  abreConversa,
-  abreQuadro,
+  openConversation,
+  openBoard,
   admin,
-  captura,
+  capture,
   creds,
   expect,
-  insere,
+  insertQaRecord,
   login,
-  registra,
+  recordQaEvidence,
   type Creds,
 } from "./qa-l12-comum";
 
@@ -24,20 +24,20 @@ const contacts: string[] = [];
 let pipeline = "";
 
 async function conversationOf(name: string): Promise<{ contato: string; conversa: string }> {
-  const contact = await insere("contacts", {
+  const contact = await insertQaRecord("contacts", {
     organization_id: c.org_id,
     name: name,
     phone_number: `+5511${randomInt(100000000, 1000000000)}`,
     tags: [],
   });
-  const conversation = await insere("conversations", {
+  const conversation = await insertQaRecord("conversations", {
     organization_id: c.org_id,
     contact_id: contact,
     channel_session_id: channel,
     status: "open",
     tags: [],
   });
-  await insere("messages", {
+  await insertQaRecord("messages", {
     organization_id: c.org_id,
     contact_id: contact,
     conversation_id: conversation,
@@ -64,7 +64,7 @@ async function mark(page: Page, field: string, route: string, tag: string): Prom
   await entrada.fill(tag);
   await entrada.press("Enter");
   const r = await response;
-  registra(`filtro-pela-tela · PATCH ${route} (${tag}) = ${r.status()}`);
+  recordQaEvidence(`filtro-pela-tela · PATCH ${route} (${tag}) = ${r.status()}`);
   expect(r.status(), `gravar "${tag}" pelo campo "${field}"`).toBe(200);
 }
 
@@ -82,7 +82,7 @@ test.describe("filter by marker, by screen", () => {
   test.beforeAll(async () => {
     test.setTimeout(300_000);
     c = creds();
-    channel = await insere("channel_sessions", {
+    channel = await insertQaRecord("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-filtro-tela-${randomUUID()}`,
       display_name: "Canal QA filtro por marcador",
@@ -157,7 +157,7 @@ test.describe("filter by marker, by screen", () => {
     });
 
     await login(page, c.users.manager!.email, c.password);
-    await abreConversa(page, a.conversa);
+    await openConversation(page, a.conversa);
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
     await mark(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagOfConversation);
@@ -180,35 +180,35 @@ test.describe("filter by marker, by screen", () => {
         altura: document.body.scrollHeight,
         viewport: window.innerHeight,
       }));
-      registra(
+      recordQaEvidence(
         `filtro-instrumento · ${milestone} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
       );
     };
     await looks("antes-do-screenshot");
-    await captura(page, "filtro-tela-01-inbox-uniao-dos-vocabularios");
+    await capture(page, "filtro-tela-01-inbox-uniao-dos-vocabularios");
     await looks("depois-do-screenshot");
 
     try {
       await page
         .getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })
         .click({ timeout: 15_000 });
-      registra("filtro-instrumento · clique OK");
+      recordQaEvidence("filtro-instrumento · clique OK");
     } catch (e) {
-      registra(`filtro-instrumento · clique FALHOU :: ${(e as Error).message.split("\n")[0]}`);
+      recordQaEvidence(`filtro-instrumento · clique FALHOU :: ${(e as Error).message.split("\n")[0]}`);
     }
     const filme = await page.evaluate(
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
-    registra(`filtro-instrumento · FILME (${filme.length} mutações, últimas 80):`);
-    for (const row of filme.slice(-80)) registra(`filtro-instrumento ·   ${row}`);
-    registra(`filtro-instrumento · ERROS (${errors.length}):`);
-    for (const row of errors) registra(`filtro-instrumento ·   ${row}`);
+    recordQaEvidence(`filtro-instrumento · FILME (${filme.length} mutações, últimas 80):`);
+    for (const row of filme.slice(-80)) recordQaEvidence(`filtro-instrumento ·   ${row}`);
+    recordQaEvidence(`filtro-instrumento · ERROS (${errors.length}):`);
+    for (const row of errors) recordQaEvidence(`filtro-instrumento ·   ${row}`);
     await looks("depois-do-clique");
     await page.keyboard.press("Escape");
     await expect(itemOfList(page, b.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemOfList(page, a.conversa)).toHaveCount(0);
     await expect(itemOfList(page, n.conversa)).toHaveCount(0);
-    await captura(page, "filtro-tela-02-inbox-pelo-contato");
+    await capture(page, "filtro-tela-02-inbox-pelo-contato");
 
     await selector.click();
     await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
@@ -217,7 +217,7 @@ test.describe("filter by marker, by screen", () => {
     await expect(itemOfList(page, a.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemOfList(page, b.conversa)).toHaveCount(0);
     await expect(itemOfList(page, n.conversa)).toHaveCount(0);
-    await captura(page, "filtro-tela-03-inbox-pela-conversa");
+    await capture(page, "filtro-tela-03-inbox-pela-conversa");
   });
 
   test("ABLATION (experiment): the same case WITHOUT capture() before the click", async ({
@@ -279,7 +279,7 @@ test.describe("filter by marker, by screen", () => {
     });
 
     await login(page, c.users.manager!.email, c.password);
-    await abreConversa(page, a.conversa);
+    await openConversation(page, a.conversa);
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
     await mark(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagOfConversation);
@@ -302,7 +302,7 @@ test.describe("filter by marker, by screen", () => {
         altura: document.body.scrollHeight,
         viewport: window.innerHeight,
       }));
-      registra(
+      recordQaEvidence(
         `ablacao-instrumento · ${milestone} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
       );
     };
@@ -313,26 +313,26 @@ test.describe("filter by marker, by screen", () => {
       await page
         .getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })
         .click({ timeout: 15_000 });
-      registra("ablacao-instrumento · clique OK");
+      recordQaEvidence("ablacao-instrumento · clique OK");
     } catch (e) {
       failureOfClick = e as Error;
-      registra(`ablacao-instrumento · clique FALHOU :: ${failureOfClick.message.split("\n")[0]}`);
+      recordQaEvidence(`ablacao-instrumento · clique FALHOU :: ${failureOfClick.message.split("\n")[0]}`);
     }
     const filme = await page.evaluate(
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
-    registra(`ablacao-instrumento · FILME (${filme.length} mutações, últimas 80):`);
-    for (const row of filme.slice(-80)) registra(`ablacao-instrumento ·   ${row}`);
-    registra(`ablacao-instrumento · ERROS (${errors.length}):`);
-    for (const row of errors) registra(`ablacao-instrumento ·   ${row}`);
+    recordQaEvidence(`ablacao-instrumento · FILME (${filme.length} mutações, últimas 80):`);
+    for (const row of filme.slice(-80)) recordQaEvidence(`ablacao-instrumento ·   ${row}`);
+    recordQaEvidence(`ablacao-instrumento · ERROS (${errors.length}):`);
+    for (const row of errors) recordQaEvidence(`ablacao-instrumento ·   ${row}`);
     await looks("depois-do-clique");
-    await captura(page, "ablacao-filtro-tela-01-uniao-dos-vocabularios-tardia");
+    await capture(page, "ablacao-filtro-tela-01-uniao-dos-vocabularios-tardia");
     if (failureOfClick) throw failureOfClick;
     await page.keyboard.press("Escape");
     await expect(itemOfList(page, b.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemOfList(page, a.conversa)).toHaveCount(0);
     await expect(itemOfList(page, n.conversa)).toHaveCount(0);
-    await captura(page, "ablacao-filtro-tela-02-inbox-pelo-contato");
+    await capture(page, "ablacao-filtro-tela-02-inbox-pelo-contato");
 
     await selector.click();
     await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
@@ -341,7 +341,7 @@ test.describe("filter by marker, by screen", () => {
     await expect(itemOfList(page, a.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemOfList(page, b.conversa)).toHaveCount(0);
     await expect(itemOfList(page, n.conversa)).toHaveCount(0);
-    await captura(page, "ablacao-filtro-tela-03-inbox-pela-conversa");
+    await capture(page, "ablacao-filtro-tela-03-inbox-pela-conversa");
   });
 
   test("Funnel (#1208): the contact marker AND the conversation marker filter the board", async ({
@@ -356,12 +356,12 @@ test.describe("filter by marker, by screen", () => {
     const target = await conversationOf(name);
     const neutral = await conversationOf(`Filtro Funil Neutro ${SUFFIX}`);
 
-    pipeline = await insere("crm_pipelines", {
+    pipeline = await insertQaRecord("crm_pipelines", {
       organization_id: c.org_id,
       name: `Funil filtro por marcador ${SUFFIX}`,
       slug: `qa-filtro-tela-${SUFFIX}`,
     });
-    const stage = await insere("crm_stages", {
+    const stage = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: pipeline,
       name: "Contato feito",
@@ -372,7 +372,7 @@ test.describe("filter by marker, by screen", () => {
       [cardMarcado, target.contato, 1000],
       [cardNeutral, neutral.contato, 2000],
     ] as [string, string, number][]) {
-      await insere("crm_leads", {
+      await insertQaRecord("crm_leads", {
         organization_id: c.org_id,
         pipeline_id: pipeline,
         stage_id: stage,
@@ -384,12 +384,12 @@ test.describe("filter by marker, by screen", () => {
     }
 
     await login(page, c.users.manager!.email, c.password);
-    await abreConversa(page, target.conversa);
+    await openConversation(page, target.conversa);
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
     await mark(page, "Add tag to contact", "/contacts/", tagOfContact);
     await mark(page, "Add tag to conversation", `/conversations/${target.conversa}`, onlyInConversation);
 
-    await abreQuadro(page, pipeline, cardMarcado);
+    await openBoard(page, pipeline, cardMarcado);
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toBeVisible();
 
     await page.getByRole("button", { name: "Tag: all" }).click();
@@ -397,7 +397,7 @@ test.describe("filter by marker, by screen", () => {
       timeout: 30_000,
     });
     await expect(page.getByRole("menuitemcheckbox", { name: onlyInConversation, exact: true })).toBeVisible();
-    await captura(page, "filtro-tela-04-quadro-oferece-o-do-contato-e-o-da-conversa");
+    await capture(page, "filtro-tela-04-quadro-oferece-o-do-contato-e-o-da-conversa");
 
     await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
     await page.keyboard.press("Escape");
@@ -405,7 +405,7 @@ test.describe("filter by marker, by screen", () => {
       timeout: 30_000,
     });
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toHaveCount(0);
-    await captura(page, "filtro-tela-05-quadro-filtrado-pelo-contato");
+    await capture(page, "filtro-tela-05-quadro-filtrado-pelo-contato");
 
     const rscOfPipeline = (url: URL) =>
       url.pathname === `/app/pipelines/${pipeline}` && url.searchParams.has("_rsc");
@@ -428,6 +428,6 @@ test.describe("filter by marker, by screen", () => {
     await expect(page.getByRole("button", { name: `Tag: ${onlyInConversation}`, exact: true })).toBeVisible();
     await expect(page.getByRole("group", { name: `Negócio: ${cardMarcado}` })).toBeVisible();
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toHaveCount(0);
-    await captura(page, "filtro-tela-06-quadro-filtrado-pela-conversa");
+    await capture(page, "filtro-tela-06-quadro-filtrado-pela-conversa");
   });
 });

@@ -7,7 +7,7 @@ import { join, sep } from "node:path";
 
 
 
-import { nomeiaProvider } from "./lint-channels.pattern";
+import { namesProvider } from "./lint-channels.pattern";
 
 const ROOTS = ["app", "lib", "components", "workers"];
 const ALLOWED = [
@@ -148,7 +148,7 @@ function whereNames(content: string): { linha: number; texto: string }[] {
   return content
     .split("\n")
     .map((text, i) => ({ linha: i + 1, texto: text.trim() }))
-    .filter(({ texto: textLocal }) => nomeiaProvider(textLocal))
+    .filter(({ texto: textLocal }) => namesProvider(textLocal))
     .map(({ linha: row, texto: textLocal2 }) => ({
       linha: row,
       texto: textLocal2.length > 96 ? `${textLocal2.slice(0, 96)}…` : textLocal2,
@@ -157,7 +157,7 @@ function whereNames(content: string): { linha: number; texto: string }[] {
 
 const offenders = ROOTS.flatMap(walk)
   .filter((f) => !ALLOWED.some((re) => re.test(f)))
-  .filter((f) => nomeiaProvider(readFileSync(f, "utf8")));
+  .filter((f) => namesProvider(readFileSync(f, "utf8")));
 
 const newValue = offenders.filter((f) => !DEBT.has(f));
 const stale = [...DEBT].filter((f) => !offenders.includes(f)).sort();

@@ -5,18 +5,18 @@ import { describe, expect, it } from "vitest";
 
 import { AI_POINTS } from "@/lib/ai/pontos/registro";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const CALL = /ponto:\s*["']([a-z_]+)["']/g;
 
 
 function callers(): Map<string, { arquivo: string; fonte: string }[]> {
   const map = new Map<string, { arquivo: string; fonte: string }[]>();
-  for (const abs of arquivosDeCodigo(["lib/ai/decisao"])) {
+  for (const abs of sourceFiles(["lib/ai/decisao"])) {
     const source = readFileSync(abs, "utf8");
     for (const m of source.matchAll(CALL)) {
       const list = map.get(m[1]!) ?? [];
-      list.push({ arquivo: caminhoRelativo(abs), fonte: source });
+      list.push({ arquivo: relativePath(abs), fonte: source });
       map.set(m[1]!, list);
     }
   }
@@ -82,8 +82,8 @@ describe("quick decision: registration × Jev's caller", () => {
   });
 
   it("each caller's module has people using it outside of lib/ai/decision", () => {
-    const out = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-      .map(caminhoRelativo)
+    const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+      .map(relativePath)
       .filter((c) => !c.startsWith("lib/ai/decisao/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = tagged.flatMap((p) =>
@@ -107,8 +107,8 @@ describe("quick decision: registration × Jev's caller", () => {
     expect(pointsOfCalls(`// decideAtPoint({ ponto: "x" })\nconst y = 1;`)).toEqual([]);
   });
 
-  const raizes = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-    .map(caminhoRelativo)
+  const raizes = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+    .map(relativePath)
     .filter((c) => c !== "lib/ai/decisao/ponto.ts")
     .map((c) => ({ arquivo: c, chamadas: pointsOfCalls(readFileSync(c, "utf8")) }))
     .filter((c) => c.chamadas.length > 0);
@@ -125,8 +125,8 @@ describe("quick decision: registration × Jev's caller", () => {
   it("the module that calls without a period has people using it outside of lib/ai/decisao", () => {
     const withoutPoint = raizes.filter((r) => r.chamadas.includes(null)).map((r) => r.arquivo);
     expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decisao/pedidos.ts");
-    const out = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-      .map(caminhoRelativo)
+    const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+      .map(relativePath)
       .filter((c) => !c.startsWith("lib/ai/decisao/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = withoutPoint

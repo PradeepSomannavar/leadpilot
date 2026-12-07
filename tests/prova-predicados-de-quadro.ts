@@ -2,10 +2,10 @@ import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { BASE, carimbar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -33,7 +33,7 @@ const PREDICADOS: { nome: string; f: (s: string) => boolean }[] = [
 ];
 
 async function main(): Promise<void> {
-  carimbar(["tests/prova-predicados-de-quadro.ts"]);
+  stamp(["tests/prova-predicados-de-quadro.ts"]);
   const { data: leads } = await admin
     .from("crm_leads")
     .select("id,title")

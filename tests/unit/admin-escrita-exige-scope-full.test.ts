@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const METODOS_OF_WRITE = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 const SHORTCUTS_WITH_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministrarEmpresa"]);
@@ -16,7 +16,7 @@ const EXCEPTIONS: Record<string, string> = {
     "lê is_platform_admin só para saber se a política de MFA da PLATAFORMA vale para a própria conta; não é atalho de papel nem escrita em nome de outro",
 };
 
-export interface Violacao {
+export interface Violation {
   chave: string;
   linha: number;
 }
@@ -85,12 +85,12 @@ function thatReaches(inValue: ts.Node, functions: ReturnType<typeof functionsOfT
   return r;
 }
 
-export function violacoesDeEscrita(source: string, file: string): Violacao[] {
+export function writeViolations(source: string, file: string): Violation[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
     file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const functions = functionsOfTop(sf);
   const row = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const output: Violacao[] = [];
+  const output: Violation[] = [];
 
   for (const [name, { no: inValue, exportada }] of functions) {
     if (!exportada || !METODOS_OF_WRITE.has(name)) continue;
@@ -138,8 +138,8 @@ export function violacoesDeEscrita(source: string, file: string): Violacao[] {
   return output;
 }
 
-const SOURCES = arquivosDeCodigo(["app"]).map((abs) => ({ arquivo: caminhoRelativo(abs), fonte: readFileSync(abs, "utf8") }));
-const VIOLATIONS = SOURCES.flatMap(({ arquivo: file, fonte: source }) => violacoesDeEscrita(source, file));
+const SOURCES = sourceFiles(["app"]).map((abs) => ({ arquivo: relativePath(abs), fonte: readFileSync(abs, "utf8") }));
+const VIOLATIONS = SOURCES.flatMap(({ arquivo: file, fonte: source }) => writeViolations(source, file));
 
 describe("platform admin writing requires scope full (the CLASS)", () => {
   it("the instrument sees the terrain (positive control)", () => {
@@ -174,69 +174,69 @@ describe("platform admin writing requires scope full (the CLASS)", () => {
 describe("controles do instrumento", () => {
   const imp = `import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";`;
   it("A: POST that calls requirePlatformAdmin without writing is accused; GET no", () => {
-    expect(violacoesDeEscrita(`${imp}\nexport async function POST() { await requirePlatformAdmin(); }`, "r.ts")).toHaveLength(1);
-    expect(violacoesDeEscrita(`${imp}\nexport async function GET() { await requirePlatformAdmin(); }`, "r.ts")).toEqual([]);
+    expect(writeViolations(`${imp}\nexport async function POST() { await requirePlatformAdmin(); }`, "r.ts")).toHaveLength(1);
+    expect(writeViolations(`${imp}\nexport async function GET() { await requirePlatformAdmin(); }`, "r.ts")).toEqual([]);
   });
   it("A: reads .is_platform_admin by helper from the same file, and export const is also seen", () => {
     const source = `async function gate(u: { is_platform_admin: boolean }) { return u.is_platform_admin; }
       export const PATCH = async () => gate({ is_platform_admin: true });`;
-    expect(violacoesDeEscrita(source, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:PATCH"]);
+    expect(writeViolations(source, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:PATCH"]);
   });
   it("A: POST that calls requirePlatformAdminWrite passes", () => {
-    expect(violacoesDeEscrita(`export async function POST() { await requirePlatformAdminEscrita(); }`, "r.ts")).toEqual([]);
+    expect(writeViolations(`export async function POST() { await requirePlatformAdminEscrita(); }`, "r.ts")).toEqual([]);
   });
   it("A: alias `export const POST = handle` and call `= comAlgo(async () => …)` are seen", () => {
     const alias = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = handle;`;
     const call = (f: string) => `export const POST = comAlgo(async () => { await ${f}(); });`;
-    expect(violacoesDeEscrita(alias("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(call("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(alias("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
-    expect(violacoesDeEscrita(call("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(alias("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(writeViolations(call("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(writeViolations(alias("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(call("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
   });
   it("A: `= comX(handle)` follows the handle passed as an argument", () => {
     const embrulho = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = comX(handle);`;
-    expect(violacoesDeEscrita(embrulho("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(embrulho("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(embrulho("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(writeViolations(embrulho("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
   });
   it("A: `export { h as POST }` and `export { DELETE }` are exported handlers", () => {
     const renamed = (f: string) => `export { h as POST };\nasync function h() { await ${f}(); }`;
-    expect(violacoesDeEscrita(renamed("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(renamed("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(renamed("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(writeViolations(renamed("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
     const tardio = `async function DELETE() { await requirePlatformAdmin(); }\nexport { DELETE };`;
-    expect(violacoesDeEscrita(tardio, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:DELETE"]);
+    expect(writeViolations(tardio, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:DELETE"]);
   });
   it("B: 'use server' which matters requirePlatformAdmin is accused; the writing pass", () => {
-    expect(violacoesDeEscrita(`"use server";\n${imp}`, "a.ts")).toHaveLength(1);
-    expect(violacoesDeEscrita(`"use server";\nimport { requirePlatformAdminEscrita } from "@/lib/auth/requirePlatformAdmin";`, "a.ts")).toEqual([]);
+    expect(writeViolations(`"use server";\n${imp}`, "a.ts")).toHaveLength(1);
+    expect(writeViolations(`"use server";\nimport { requirePlatformAdminEscrita } from "@/lib/auth/requirePlatformAdmin";`, "a.ts")).toEqual([]);
   });
   it("B: 'use server' which skips the role by .is_platform_admin is accused; with writesComoPlatformAdmin passes", () => {
     const shortcut = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!u.is_platform_admin && papel < 4) return; }`;
-    expect(violacoesDeEscrita(shortcut, "a.ts").map((v) => v.chave)).toEqual(["a.ts#B:flag"]);
+    expect(writeViolations(shortcut, "a.ts").map((v) => v.chave)).toEqual(["a.ts#B:flag"]);
     const withScope = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!escreveComoPlatformAdmin(u) && papel < 4) return; void u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(withScope, "a.ts")).toEqual([]);
+    expect(writeViolations(withScope, "a.ts")).toEqual([]);
     const withShortcutUnique = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, o: unknown) { if (!podeAdministrarEmpresa(u, o)) return; void u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(withShortcutUnique, "a.ts")).toEqual([]);
+    expect(writeViolations(withShortcutUnique, "a.ts")).toEqual([]);
 
-    expect(violacoesDeEscrita(shortcut.replace('"use server";\n', ""), "a.ts")).toEqual([]);
+    expect(writeViolations(shortcut.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
   it("D: 'use server' that calls requirePlatformAdminDirect Writing is accused; through the wrapper passes", () => {
     const direct = `"use server";\nexport async function salvar() { const { user } = await requirePlatformAdminEscrita(); return user; }`;
-    expect(violacoesDeEscrita(direct, "a.ts").map((v) => v.chave)).toEqual(["a.ts#D:throw"]);
+    expect(writeViolations(direct, "a.ts").map((v) => v.chave)).toEqual(["a.ts#D:throw"]);
     const byRefusal = `"use server";\nexport async function salvar() { const g = await escritaDeAdminOuRecusa(); if (!g.ok) return g; }`;
-    expect(violacoesDeEscrita(byRefusal, "a.ts")).toEqual([]);
+    expect(writeViolations(byRefusal, "a.ts")).toEqual([]);
 
-    expect(violacoesDeEscrita(direct.replace('"use server";\n', ""), "a.ts")).toEqual([]);
+    expect(writeViolations(direct.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
   it("B: The wrapper counts as writing to the .is_platform_admin shortcut", () => {
     const source = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }) { await escritaDeAdminOuRecusa(); return u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(source, "a.ts")).toEqual([]);
+    expect(writeViolations(source, "a.ts")).toEqual([]);
   });
   it("C: 'reading' in POST or in helper is accused; in GET passes", () => {
-    expect(violacoesDeEscrita(`export async function POST() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toHaveLength(1);
-    expect(violacoesDeEscrita(`async function h() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }\nexport async function GET() { return h(); }`, "r.ts")).toHaveLength(1);
-    expect(violacoesDeEscrita(`export async function GET() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toEqual([]);
+    expect(writeViolations(`export async function POST() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toHaveLength(1);
+    expect(writeViolations(`async function h() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }\nexport async function GET() { return h(); }`, "r.ts")).toHaveLength(1);
+    expect(writeViolations(`export async function GET() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toEqual([]);
   });
   it("comment does not count (control control)", () => {
-    expect(violacoesDeEscrita(`// export async function POST() { await requirePlatformAdmin(); }\nexport const x = 1;`, "r.ts")).toEqual([]);
+    expect(writeViolations(`// export async function POST() { await requirePlatformAdmin(); }\nexport const x = 1;`, "r.ts")).toEqual([]);
   });
 });

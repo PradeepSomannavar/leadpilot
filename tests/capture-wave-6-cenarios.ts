@@ -6,20 +6,20 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 
 import { ACTIVITY_LABELS, actorShape, type ActivityType } from "@/lib/leads/activity-vocabulary";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 import {
   CREDS,
   EVIDENCE,
   cardLocator,
-  carimbar,
-  casoConstruido,
-  criarPlacar,
+  stamp,
+  builtCase,
+  createScorecard,
   gotoBoard,
   login,
   shotPage,
 } from "./qa-helpers";
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -46,7 +46,7 @@ const CRITERIA = [
   "D20.pii",
   "D27",
 ];
-const { record, fechar: close } = criarPlacar("WAVE 6", CRITERIA);
+const { record, fechar: close } = createScorecard("WAVE 6", CRITERIA);
 
 function vocabularyHasEditHuman(): { tem: boolean; tipos: string[] } {
   const types = Object.keys(ACTIVITY_LABELS) as ActivityType[];
@@ -263,7 +263,7 @@ function isDelivery(bruto: string): boolean {
 
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const suffix = carimbar([
+  const suffix = stamp([
     "tests/capture-wave-6-cenarios.ts",
     "components/kanban/KanbanCard.tsx",
     "components/kanban/LeadDossier.tsx",
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
     "components/contacts/TimelineView.tsx",
     "lib/leads/activity-vocabulary.ts",
   ]);
-  casoConstruido(
+  builtCase(
     "lead sem contato e quatro atividades semeadas — o quinto ator não existe em dado",
   );
 

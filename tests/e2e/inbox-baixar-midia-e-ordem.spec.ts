@@ -6,7 +6,7 @@ import { deflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 test.use({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
 test.describe.configure({ timeout: 120_000 });
@@ -20,7 +20,7 @@ const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.js
 const EVIDENCE = path.join(process.cwd(), "evidence", "inbox-baixar-midia-e-ordem");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
 const SUFFIX = randomUUID().slice(0, 8);

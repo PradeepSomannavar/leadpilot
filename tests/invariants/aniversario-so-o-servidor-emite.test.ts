@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 function viewer(type: string): string {
   return `
@@ -23,7 +23,7 @@ describe("0551 — emit_event reserves contact.birthday to server", () => {
     try {
       sql(viewer("contact.birthday"));
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "um viewer emitiu contact.birthday SEM erro").not.toBeNull();
 

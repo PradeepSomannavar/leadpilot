@@ -2,10 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds } from "./helpers/login-admin";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { readCredentials } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const creds = lerCreds();
+const creds = readCredentials();
 const WAIT = 30_000;
 const BATCH = Date.now().toString(36).toUpperCase();
 const TARGET = `ZZZ Alvo do catalogo grande ${BATCH}`;
@@ -13,7 +13,7 @@ const TARGET = `ZZZ Alvo do catalogo grande ${BATCH}`;
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
 async function cleanCatalogOfSpec(): Promise<void> {
-  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  const { url, serviceRole } = testSupabaseCredentials();
   const db = createClient(url, serviceRole, { auth: { persistSession: false } });
   const { error } = await db.from("catalog_products").delete().like("codigo", "E2E-PAG-%");
   expect(error, "a limpeza dos produtos da spec falhou").toBeNull();

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as RequirePlatformAdmin from "@/lib/auth/requirePlatformAdmin";
 
-import { argumentos, bancoFalso, operacao, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   escrita: vi.fn(),
@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
   regua: vi.fn(),
   donos: vi.fn(),
   audit: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof RequirePlatformAdmin>()),
@@ -72,11 +72,11 @@ interface TestWorld {
 }
 let m: TestWorld;
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "cobranca_planos") return { data: [{ id: "plano-a", trial_dias: 14 }] };
-  const op = operacao(c);
-  if (op === "update") return { data: { organization_id: valorDoFiltro(c, "eq", "organization_id") } };
-  if (valorDoFiltro(c, "eq", "modo") === "teste") return { data: m.deTeste };
+  const op = operation(c);
+  if (op === "update") return { data: { organization_id: filterValue(c, "eq", "organization_id") } };
+  if (filterValue(c, "eq", "modo") === "teste") return { data: m.deTeste };
   return { data: m.comProvedor };
 }
 
@@ -95,7 +95,7 @@ beforeEach(() => {
   h.segredoAntigo = null;
   h.modoAnterior = null;
   m = { comProvedor: [], deTeste: [] };
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
   h.escrita.mockResolvedValue({ user: { id: "dono", email: "dono@exemplo.com" }, platformAdmin: { scope: "full" } });
   h.ad.testarChave.mockResolvedValue({ ok: true, modo: "teste" });
   h.ad.prepararWebhook.mockResolvedValue({ segredo: "whsec_novo", confirmar: h.confirmar, desfazer: h.desfazer });
@@ -254,8 +254,8 @@ describe("billing connection", () => {
     m.deTeste = [{ organization_id: "org-1", plano_id: "plano-a" }, { organization_id: "org-2", plano_id: "plano-a" }];
     const res = await connect({ provedor: "stripe", chave: KEY, confirmar_publicacao: true });
     expect((await res.json()).data).toMatchObject({ modo: "producao", publicadas: 2 });
-    const zeradas = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-    expect(argumentos(zeradas[0]!, "update")?.[0]).toMatchObject({ estado: "trial", provedor: null, modo: null, provedor_cliente_id: null, ultimo_aviso: null });
+    const zeradas = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
+    expect(args(zeradas[0]!, "update")?.[0]).toMatchObject({ estado: "trial", provedor: null, modo: null, provedor_cliente_id: null, ultimo_aviso: null });
     expect(h.regua.mock.calls.map((c) => c[1])).toEqual(["org-1", "org-2"]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.modo_publicado", metadata: { provedor: "stripe", convertidas: 2 } }));
   });

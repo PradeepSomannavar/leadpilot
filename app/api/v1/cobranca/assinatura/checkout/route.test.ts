@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as RequestIdLogado from "@/lib/log/request-id-logado";
-import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),
@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   logError: vi.fn(),
   logWarn: vi.fn(),
   intencao: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
@@ -53,11 +53,11 @@ const IN_TEST = {
 interface World { linha: Record<string, unknown> | null; reservaOk: boolean }
 let m: World;
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: { legal_name: "Loja Legal Ltda", display_name: "Store" } };
   if (c.tabela === "cobranca_planos") return { data: { id: "plano-a", nome: "Essencial", preco_cents: 4990, intervalo: "mes" } };
-  if (operacao(c) === "select") return { data: m.linha };
-  if (filtros(c).some((f) => f[0] === "or")) return m.reservaOk ? { data: { organization_id: ORG } } : { data: null };
+  if (operation(c) === "select") return { data: m.linha };
+  if (filters(c).some((f) => f[0] === "or")) return m.reservaOk ? { data: { organization_id: ORG } } : { data: null };
   return { data: { organization_id: ORG } };
 }
 
@@ -69,7 +69,7 @@ const subscribe = (body?: Record<string, unknown>) =>
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
   );
-const updates = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update").map((c) => argumentos(c, "update")?.[0] as Record<string, unknown>);
+const updates = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update").map((c) => args(c, "update")?.[0] as Record<string, unknown>);
 const errorBody = async (res: Response) => ((await res.json()) as { error: { code: string; details?: unknown } }).error;
 const CNPJ = ["11", "222", "333", "0001", "81"].join("");
 const readSubscription = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas");
@@ -81,7 +81,7 @@ beforeEach(() => {
   h.provedor = "stripe";
   h.taxaOk = true;
   m = { linha: { ...IN_TEST }, reservaOk: true };
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
   h.papel.mockResolvedValue({ ok: true, user: { id: "admin-1", email: "admin@loja.com" }, org: { orgId: ORG } });
   h.ad.garantirCliente.mockResolvedValue("cus_novo");
   h.emailDoAdmin.mockResolvedValue("ana@loja.com");
@@ -121,9 +121,9 @@ describe("subscription checkout", () => {
     h.intencao.mockResolvedValue({ id: KEY, planoId: "plano-a" });
     m.reservaOk = false;
     expect((await errorBody(await subscribe({ continuar_cadastro: true }))).code).toBe("checkout_em_preparo");
-    const reservation = readSubscription().find((c) => operacao(c) === "update" && filtros(c).some((f) => f[0] === "or"));
+    const reservation = readSubscription().find((c) => operation(c) === "update" && filters(c).some((f) => f[0] === "or"));
     expect(reservation).toBeDefined();
-    expect(filtros(reservation!)).toContainEqual(["eq", "plano_id", "plano-a"]);
+    expect(filters(reservation!)).toContainEqual(["eq", "plano_id", "plano-a"]);
     expect(h.ad.iniciarAssinatura).not.toHaveBeenCalled();
   });
   it("an unreadable intent is a recoverable error and does not run billing", async () => {
@@ -246,30 +246,30 @@ describe("subscription checkout", () => {
   it("⭐ releasing and saving the link only touch THIS request's reservation (a slow one does not overwrite the other's reservation)", async () => {
     h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(503, "api_error", true));
     await subscribe();
-    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-    const reservation = argumentos(writes[0]!, "update")?.[0] as { checkout_expira_em: string };
+    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
+    const reservation = args(writes[0]!, "update")?.[0] as { checkout_expira_em: string };
     const release = writes.at(-1)!;
-    expect(filtros(release)).toContainEqual(["eq", "checkout_expira_em", reservation.checkout_expira_em]);
+    expect(filters(release)).toContainEqual(["eq", "checkout_expira_em", reservation.checkout_expira_em]);
   });
 
   it("⭐ phase 3's link save also filters by this request's reservation", async () => {
     await subscribe();
-    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-    const reservation = argumentos(writes[0]!, "update")?.[0] as { checkout_expira_em: string };
-    expect(filtros(writes[1]!)).toContainEqual(["eq", "checkout_expira_em", reservation.checkout_expira_em]);
+    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
+    const reservation = args(writes[0]!, "update")?.[0] as { checkout_expira_em: string };
+    expect(filters(writes[1]!)).toContainEqual(["eq", "checkout_expira_em", reservation.checkout_expira_em]);
   });
 
   it("⭐ the link save also checks the plan that generated it", async () => {
     await subscribe();
-    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-    expect(filtros(writes[1]!)).toContainEqual(["eq", "plano_id", IN_TEST.plano_id]);
+    const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
+    expect(filters(writes[1]!)).toContainEqual(["eq", "plano_id", IN_TEST.plano_id]);
   });
 
   it("⭐ an error that is not from the provider (database in phase 3): 500 in the envelope with X-Request-Id, logged without a secret, reservation released", async () => {
     let writes = 0;
     const base = responder;
-    h.banco = bancoFalso((c) => {
-      if (c.tabela === "cobranca_assinaturas" && operacao(c) === "update" && ++writes === 2) return { data: null, error: { code: "08006", message: "db caiu sk_test_segredo" } };
+    h.banco = fakeDb((c) => {
+      if (c.tabela === "cobranca_assinaturas" && operation(c) === "update" && ++writes === 2) return { data: null, error: { code: "08006", message: "db caiu sk_test_segredo" } };
       return base(c);
     });
     const res = await subscribe();
@@ -330,9 +330,9 @@ describe("subscription checkout through Asaas (PR 3b)", () => {
     expect((await subscribe({ documento: CNPJ })).status).toBe(200);
     expect(writesBeforeStart).toBe(2);
     expect(updates()[1]).toEqual({ provedor: "asaas", modo: "teste", provedor_cliente_id: "cus_asaas_1", updated_at: expect.any(String) });
-    const customer = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update")[1]!;
-    expect(filtros(customer)).toEqual(expect.arrayContaining([["is", "checkout_url", null]]));
-    expect(filtros(customer).some((f) => f[0] === "eq" && f[1] === "checkout_expira_em")).toBe(true);
+    const customer = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update")[1]!;
+    expect(filters(customer)).toEqual(expect.arrayContaining([["is", "checkout_url", null]]));
+    expect(filters(customer).some((f) => f[0] === "eq" && f[1] === "checkout_expira_em")).toBe(true);
   });
 
   it("⭐ Asaas: phase 3 saves the subscription the provider already created (without it, the free-trial change would not reach Asaas)", async () => {
@@ -392,8 +392,8 @@ describe("#2961: paid entry and prorated adjustment vs. full checkout (both door
     h.ad.iniciarAssinatura.mockResolvedValue({ url: "https://sandbox.asaas.com/i/pay_cheio", expiraEm: null, assinaturaRef: "sub_nova" });
     expect((await subscribe()).status).toBe(200);
     expect(h.ad.expirarSessao).toHaveBeenCalledWith("pay_ajuste");
-    const desistencia = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update" && (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null)!;
-    expect(filtros(desistencia)).toContainEqual(["eq", "troca_id", "troca-1"]);
+    const desistencia = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update" && (args(c, "update")?.[0] as Record<string, unknown>).troca_id === null)!;
+    expect(filters(desistencia)).toContainEqual(["eq", "troca_id", "troca-1"]);
     expect(h.ad.expirarSessao.mock.invocationCallOrder[0]!).toBeLessThan(h.ad.iniciarAssinatura.mock.invocationCallOrder[0]!);
   });
 

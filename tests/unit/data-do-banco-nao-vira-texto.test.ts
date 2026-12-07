@@ -90,7 +90,7 @@ function nameDoTarget(expr: ts.Expression): string | null {
   return null;
 }
 
-export function varrer(file: string, source: string): { achados: Find[]; excecoes: string[] } {
+export function scan(file: string, source: string): { achados: Find[]; excecoes: string[] } {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ES2022, true);
   const achados: Find[] = [];
 
@@ -183,7 +183,7 @@ function violationsOfTree(): { violacoes: Violation[]; analisados: number; comSq
       analyzed += 1;
       if (!QUERY_SQL.test(source)) continue;
       withSql += 1;
-      for (const a of varrer(file, source).achados) {
+      for (const a of scan(file, source).achados) {
         byKey.set(key(a), [...(byKey.get(key(a)) ?? []), a.linha]);
       }
     }
@@ -228,7 +228,7 @@ describe("the Date × string class: whoever reads the date column does not decid
       if (typeof quando === "string") return new Date(quando).getTime();
       return null;
     `;
-    const find = varrer("lib/exemplo.ts", old).achados;
+    const find = scan("lib/exemplo.ts", old).achados;
     expect(find.map((a) => `${a.nome}:${a.forma}`)).toEqual(["quando:typeof"]);
 
     const consertado = `
@@ -238,17 +238,17 @@ describe("the Date × string class: whoever reads the date column does not decid
       if (quando instanceof Date) return quando.getTime();
       return null;
     `;
-    expect(varrer("lib/exemplo.ts", consertado).achados).toEqual([]);
+    expect(scan("lib/exemplo.ts", consertado).achados).toEqual([]);
 
     const parseado = `
       const { rows } = await pool.query("select sent_at from messages");
       const t = Date.parse(rows[0].sent_at);
     `;
-    expect(varrer("lib/exemplo.ts", parseado).achados.map((a) => a.forma)).toEqual(["parse"]);
+    expect(scan("lib/exemplo.ts", parseado).achados.map((a) => a.forma)).toEqual(["parse"]);
 
 
     const comentado = `// a versão antiga lia quando::text\n${old}`;
-    expect(varrer("lib/exemplo.ts", comentado).achados.map((a) => a.nome)).toEqual(["quando"]);
+    expect(scan("lib/exemplo.ts", comentado).achados.map((a) => a.nome)).toEqual(["quando"]);
   });
 
   it("the detector does not confuse email, emoji or `atual` with a date column", () => {
@@ -258,6 +258,6 @@ describe("the Date × string class: whoever reads the date column does not decid
       if (typeof r.email === "string" && typeof r.emoji === "string" && typeof atual === "string") {}
       if (typeof ate === "string") {}
     `;
-    expect(varrer("lib/exemplo.ts", legitimate).achados.map((a) => a.nome)).toEqual(["ate"]);
+    expect(scan("lib/exemplo.ts", legitimate).achados.map((a) => a.nome)).toEqual(["ate"]);
   });
 });

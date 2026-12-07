@@ -8,7 +8,7 @@ vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: isModuleEnabled })
 
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { OUTRA_ORG, ORG_ID, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
+import { OTHER_ORG, ORG_ID, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const REPORT = {
   id: "66666666-6666-4666-8666-666666666666",
@@ -115,7 +115,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
 
   it("⭐ an admin from ANOTHER company gets not_found, not the other tenant's row", async () => {
     session("admin");
-    makeDb({ manifestacoes: [{ ...REPORT, organization_id: OUTRA_ORG }] });
+    makeDb({ manifestacoes: [{ ...REPORT, organization_id: OTHER_ORG }] });
     const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({

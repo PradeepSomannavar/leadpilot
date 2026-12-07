@@ -1,11 +1,11 @@
-import { esperarARevelacaoNasCargas, expect, test } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
 test.describe("Installation extensions", () => {
   test.beforeAll(async () => {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
   });
 
   test.describe("as server owner", () => {
@@ -18,9 +18,9 @@ test.describe("Installation extensions", () => {
         baseURL: testInfo.project.use.baseURL,
         storageState: undefined,
       });
-      context.on("page", esperarARevelacaoNasCargas);
+      context.on("page", waitForRevealOnLoads);
       const page = await context.newPage();
-      await loginComoDono(page, lerCreds());
+      await loginAsOwner(page, readCredentials());
       await context.storageState({ path: session });
       await context.close();
     });
@@ -62,7 +62,7 @@ test.describe("Installation extensions", () => {
 
   test("ORGANIZATION administrator does not enter the installation screen", async ({ page }) => {
     test.setTimeout(90_000);
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
 
     await page.goto("/admin/extensoes");
     await expect(

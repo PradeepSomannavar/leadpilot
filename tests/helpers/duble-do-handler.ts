@@ -1,37 +1,37 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type LinhaDoDuble = Record<string, unknown>;
-export type FiltroDoDuble = { coluna: string; valor: unknown };
+export type DoubleRow = Record<string, unknown>;
+export type DoubleFilter = { coluna: string; valor: unknown };
 
-export interface CapturasDoDubleDoHandler {
-  patches: Record<string, LinhaDoDuble[]>;
-  filtros: Record<string, FiltroDoDuble[]>;
-  inserts: Record<string, LinhaDoDuble[]>;
+export interface HandlerDoubleCaptures {
+  patches: Record<string, DoubleRow[]>;
+  filtros: Record<string, DoubleFilter[]>;
+  inserts: Record<string, DoubleRow[]>;
   selects: Record<string, string[]>;
   rpcs: { nome: string; args: Record<string, unknown> }[];
 }
 
-export interface OpcoesDoDubleDoHandler {
-  conversation: LinhaDoDuble;
-  channelMetadata?: LinhaDoDuble;
-  templateRow?: LinhaDoDuble | null;
+export interface HandlerDoubleOptions {
+  conversation: DoubleRow;
+  channelMetadata?: DoubleRow;
+  templateRow?: DoubleRow | null;
   rpcData?: unknown | (() => unknown);
   semColunaArquivada?: boolean;
   projetarConversa?: boolean;
-  mensagensIniciais?: LinhaDoDuble[];
+  mensagensIniciais?: DoubleRow[];
   indiceUnicoMensagem?: boolean;
-  organizacao?: LinhaDoDuble;
-  agenda?: LinhaDoDuble[];
-  politicasDeNumero?: LinhaDoDuble[];
-  responsaveisDeNumero?: LinhaDoDuble[];
-  sessoesDeNumero?: LinhaDoDuble[];
-  agente?: LinhaDoDuble | null | (() => LinhaDoDuble | null);
+  organizacao?: DoubleRow;
+  agenda?: DoubleRow[];
+  politicasDeNumero?: DoubleRow[];
+  responsaveisDeNumero?: DoubleRow[];
+  sessoesDeNumero?: DoubleRow[];
+  agente?: DoubleRow | null | (() => DoubleRow | null);
 }
 
-export interface RetornoDoDubleDoHandler {
+export interface HandlerDoubleReturn {
   supabase: SupabaseClient;
-  capturas: CapturasDoDubleDoHandler;
-  mensagens: LinhaDoDuble[];
+  capturas: HandlerDoubleCaptures;
+  mensagens: DoubleRow[];
 }
 
 interface ChainAwaitable extends PromiseLike<{ error: null }> {
@@ -40,7 +40,7 @@ interface ChainAwaitable extends PromiseLike<{ error: null }> {
 
 function chainAwaitable(
   table: string,
-  capturas: CapturasDoDubleDoHandler,
+  capturas: HandlerDoubleCaptures,
 ): ChainAwaitable {
   const chain: ChainAwaitable = {
     eq: (column, value) => {
@@ -52,7 +52,7 @@ function chainAwaitable(
   return chain;
 }
 
-export function colunasDoSelect(select: string): string[] {
+export function selectColumns(select: string): string[] {
   let depth = 0;
   let current = "";
   const parts: string[] = [];
@@ -72,21 +72,21 @@ export function colunasDoSelect(select: string): string[] {
     .filter((p) => p.length > 0);
 }
 
-export function colunasDoEmbed(select: string, apelido: string): string[] {
+export function embedColumns(select: string, apelido: string): string[] {
   const m = new RegExp(`${apelido}\\s*:[^(]*\\(([^)]*)\\)`).exec(select);
   if (m === null) return [];
   return m[1]!.split(",").map((c) => c.trim()).filter(Boolean);
 }
 
-export function projetar(rowLocal: LinhaDoDuble, select: string): LinhaDoDuble {
-  const want = new Set(colunasDoSelect(select));
+export function project(rowLocal: DoubleRow, select: string): DoubleRow {
+  const want = new Set(selectColumns(select));
   return Object.fromEntries(Object.entries(rowLocal).filter(([k]) => want.has(k)));
 }
 
-export function criarDubleDoHandler(
-  options: OpcoesDoDubleDoHandler,
-): RetornoDoDubleDoHandler {
-  const capturas: CapturasDoDubleDoHandler = {
+export function createHandlerDouble(
+  options: HandlerDoubleOptions,
+): HandlerDoubleReturn {
+  const capturas: HandlerDoubleCaptures = {
     patches: { conversations: [], messages: [], contacts: [] },
     filtros: {
       conversations: [],
@@ -109,11 +109,11 @@ export function criarDubleDoHandler(
     rpcs: [],
   };
 
-  const messages: LinhaDoDuble[] = (options.mensagensIniciais ?? []).map((r) => ({ ...r }));
+  const messages: DoubleRow[] = (options.mensagensIniciais ?? []).map((r) => ({ ...r }));
   let counterOfMessages = 0;
   const filterMessages = (
-    filters: Array<(r: LinhaDoDuble) => boolean>,
-  ): LinhaDoDuble[] => messages.filter((r) => filters.every((f) => f(r)));
+    filters: Array<(r: DoubleRow) => boolean>,
+  ): DoubleRow[] => messages.filter((r) => filters.every((f) => f(r)));
 
   const client = {
     from(table: string) {
@@ -139,7 +139,7 @@ export function criarDubleDoHandler(
                 return {
                   data:
                     options.projetarConversa === true
-                      ? projetar(options.conversation, columns)
+                      ? project(options.conversation, columns)
                       : { ...options.conversation },
                   error: null,
                 };
@@ -147,7 +147,7 @@ export function criarDubleDoHandler(
             };
             return chain;
           },
-          update: (patch: LinhaDoDuble) => {
+          update: (patch: DoubleRow) => {
             capturas.patches.conversations!.push(patch);
             return chainAwaitable("conversations", capturas);
           },
@@ -155,7 +155,7 @@ export function criarDubleDoHandler(
       }
 
       if (table === "channel_sessions") {
-        const session = (options.conversation.channel_sessions ?? {}) as LinhaDoDuble;
+        const session = (options.conversation.channel_sessions ?? {}) as DoubleRow;
         const chain = {
           select: (columns = "") => {
             capturas.selects.channel_sessions!.push(columns);
@@ -226,17 +226,17 @@ export function criarDubleDoHandler(
       }
 
       if (table === "calendar_appointments") {
-        const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+        const filters: Array<(r: DoubleRow) => boolean> = [];
         const chain: {
           select: (columns?: string) => typeof chain;
           eq: (column: string, value: unknown) => typeof chain;
           in: (column: string, values: unknown[]) => typeof chain;
           order: (...args: unknown[]) => typeof chain;
           limit: (...args: unknown[]) => typeof chain;
-          maybeSingle: () => Promise<{ data: LinhaDoDuble | null; error: null }>;
-          single: () => Promise<{ data: LinhaDoDuble | null; error: null }>;
+          maybeSingle: () => Promise<{ data: DoubleRow | null; error: null }>;
+          single: () => Promise<{ data: DoubleRow | null; error: null }>;
           then: (
-            resolves: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
+            resolves: (v: { data: DoubleRow[]; error: null }) => unknown,
             reject?: (e: unknown) => unknown,
           ) => PromiseLike<unknown>;
         } = {
@@ -284,7 +284,7 @@ export function criarDubleDoHandler(
 
       if (table === "contacts") {
         return {
-          update: (patch: LinhaDoDuble) => {
+          update: (patch: DoubleRow) => {
             capturas.patches.contacts!.push(patch);
             return chainAwaitable("contacts", capturas);
           },
@@ -293,9 +293,9 @@ export function criarDubleDoHandler(
 
       if (table === "messages") {
         const resolvesUpdate = (
-          patch: LinhaDoDuble,
-          filters: Array<(r: LinhaDoDuble) => boolean>,
-        ): { data: LinhaDoDuble | null; error: { code: string; message: string } | null } => {
+          patch: DoubleRow,
+          filters: Array<(r: DoubleRow) => boolean>,
+        ): { data: DoubleRow | null; error: { code: string; message: string } | null } => {
           const alvos = filterMessages(filters);
           const externo = typeof patch.external_id === "string" ? patch.external_id : null;
           if (externo !== null && options.indiceUnicoMensagem === true) {
@@ -322,9 +322,9 @@ export function criarDubleDoHandler(
         };
 
         return {
-          insert: (row: LinhaDoDuble) => {
+          insert: (row: DoubleRow) => {
             counterOfMessages += 1;
-            const newValue: LinhaDoDuble = {
+            const newValue: DoubleRow = {
               id: `msg-${counterOfMessages}`,
               external_id: null,
               ack: null,
@@ -342,9 +342,9 @@ export function criarDubleDoHandler(
               },
             };
           },
-          update: (patch: LinhaDoDuble) => {
+          update: (patch: DoubleRow) => {
             capturas.patches.messages!.push(patch);
-            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const filters: Array<(r: DoubleRow) => boolean> = [];
             const chain = {
               eq: (column: string, value: unknown) => {
                 filters.push((r) => r[column] === value);
@@ -361,7 +361,7 @@ export function criarDubleDoHandler(
             return chain;
           },
           delete: () => {
-            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const filters: Array<(r: DoubleRow) => boolean> = [];
             const chain = {
               eq: (column: string, value: unknown) => {
                 filters.push((r) => r[column] === value);
@@ -405,7 +405,7 @@ export function criarDubleDoHandler(
           },
           select: (columns = "") => {
             capturas.selects.messages!.push(columns);
-            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const filters: Array<(r: DoubleRow) => boolean> = [];
             const chain = {
               eq: (column: string, value: unknown) => {
                 filters.push((r) => r[column] === value);
@@ -425,7 +425,7 @@ export function criarDubleDoHandler(
               order: () => chain,
               limit: () => chain,
               then: (
-                resolves: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
+                resolves: (v: { data: DoubleRow[]; error: null }) => unknown,
                 reject?: (e: unknown) => unknown,
               ) =>
                 Promise.resolve({
@@ -456,7 +456,7 @@ export function criarDubleDoHandler(
             : options.responsaveisDeNumero ?? [];
         const filters: Array<[string, unknown]> = [];
         const lists: Array<[string, unknown[]]> = [];
-        const home = (l: LinhaDoDuble) =>
+        const home = (l: DoubleRow) =>
           filters.every(([c, v]) => l[c] === v) &&
           lists.every(([c, vs]) => vs.includes(l[c]));
         const chain = {

@@ -5,7 +5,7 @@ import { applyPersonInControlToTurn } from "@/lib/followup/pessoa-no-comando-no-
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

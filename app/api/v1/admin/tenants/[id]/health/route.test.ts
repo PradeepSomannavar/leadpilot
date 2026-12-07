@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { valoresDoCheckNoBaseline } from "@/tests/helpers/baseline-check";
+import { baselineCheckValues } from "@/tests/helpers/baseline-check";
 
 import { NUVEMSHOP_CLASSIFICATION, type HealthStatus } from "./route";
 
@@ -114,7 +114,7 @@ describe("GET /api/v1/admin/tenants/[id]/health — Nuvemshop", () => {
 });
 
 describe("GET /api/v1/admin/tenants/[id]/health — status coverage", () => {
-  const DATABASE_STATUSES = valoresDoCheckNoBaseline(
+  const DATABASE_STATUSES = baselineCheckValues(
     "tenant_integrations_status_check",
   );
 

@@ -1,5 +1,5 @@
-import { type Contexto, contatoId, exigir, ha, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const id = (prefix: string) => (n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const dealId = id("be3c0000");
@@ -103,19 +103,19 @@ const RESPONSE: Record<number, string> = {
   6: "Pode sim, Marcos. Tenho terça às 8h30 com o Dr. Paulo.",
 };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, sessao: session, agenteId: agentId, funil: pipeline } = c;
 
-  semErro(await db.from("crm_lead_activities").delete().eq("organization_id", org).in("id", ACTIVITIES.map((_, i) => activityId(i + 1))), "limpar atividades");
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", DEALS.map(([n]) => dealId(n))), "limpar negócios");
-  semErro(await db.from("conversations").delete().eq("organization_id", org).in("id", CONVERSATIONS.map(([n]) => ownConversation(n))), "limpar conversas");
-  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", CONVERSATIONS.map(([n]) => ownContact(n))), "limpar contatos");
+  assertNoError(await db.from("crm_lead_activities").delete().eq("organization_id", org).in("id", ACTIVITIES.map((_, i) => activityId(i + 1))), "limpar atividades");
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", DEALS.map(([n]) => dealId(n))), "limpar negócios");
+  assertNoError(await db.from("conversations").delete().eq("organization_id", org).in("id", CONVERSATIONS.map(([n]) => ownConversation(n))), "limpar conversas");
+  assertNoError(await db.from("contacts").delete().eq("organization_id", org).in("id", CONVERSATIONS.map(([n]) => ownContact(n))), "limpar contatos");
 
-  semErro(await db.from("crm_leads").insert(DEALS.map(([n, title, contact, stage, reais, owner]) => ({
-    id: dealId(n), organization_id: org, pipeline_id: pipeline.id, stage_id: pipeline.etapas[stage]!, title, contact_id: contatoId(contact),
+  assertNoError(await db.from("crm_leads").insert(DEALS.map(([n, title, contact, stage, reais, owner]) => ({
+    id: dealId(n), organization_id: org, pipeline_id: pipeline.id, stage_id: pipeline.etapas[stage]!, title, contact_id: contactId(contact),
     value_cents: reais * 100, currency: "BRL", status: "open", owner_user_id: owner ? person[owner] : null,
   }))), "negócios");
-  const fromBase = exigir(
+  const fromBase = requireValue(
     await db.from("crm_leads").select("id, title").eq("organization_id", org).in("title", [demo(LEAD_MARIANA), demo(LEAD_FERNANDA)]),
     "negócios da base",
   ) as Array<{ id: string; title: string }>;
@@ -127,11 +127,11 @@ export async function semear(c: Contexto) {
   const leadOf = (n: Deal) =>
     n === "mariana" ? fromBaseByTitle(LEAD_MARIANA) : n === "fernanda" ? fromBaseByTitle(LEAD_FERNANDA) : dealId(n);
 
-  semErro(await db.from("crm_lead_activities").insert(ACTIVITIES.map((a, i) => {
-    const when = ha(a.min);
+  assertNoError(await db.from("crm_lead_activities").insert(ACTIVITIES.map((a, i) => {
+    const when = timeAgo(a.min);
     const human = a.quem === "helena" || a.quem === "ana" || a.quem === "carlos";
     return {
-      id: activityId(i + 1), organization_id: org, lead_id: leadOf(a.negocio), contact_id: contatoId(DEAL_CONTACT[String(a.negocio)]!),
+      id: activityId(i + 1), organization_id: org, lead_id: leadOf(a.negocio), contact_id: contactId(DEAL_CONTACT[String(a.negocio)]!),
       source_module: TYPE_MODULE[a.tipo] ?? "crm", type: a.tipo, reason: a.motivo,
       actor_kind: human ? "user" : a.quem === "bia" ? "ai" : "system",
       performed_by_user_id: human ? person[a.quem as "helena" | "ana" | "carlos"] : null,
@@ -143,17 +143,17 @@ export async function semear(c: Contexto) {
 
   for (const [n, name, tags, open, wrote, after, who] of CONVERSATIONS) {
     const contact = ownContact(n), conversation = ownConversation(n);
-    semErro(await db.from("contacts").insert({
+    assertNoError(await db.from("contacts").insert({
       id: contact, organization_id: org, name: name, phone_number: `+55119876502${String(n).padStart(2, "0")}`,
     }), `contato ${name}`);
-    semErro(await db.from("conversations").insert({
+    assertNoError(await db.from("conversations").insert({
       id: conversation, organization_id: org, contact_id: contact, channel_session_id: session, status: "open", tags: [...tags],
     }), `conversa ${name}`);
-    const messages = [{ em: ha(wrote), recebida: true, texto: QUESTION[n]! }];
-    if (after !== null) messages.push({ em: ha(wrote - after), recebida: false, texto: RESPONSE[n]! });
+    const messages = [{ em: timeAgo(wrote), recebida: true, texto: QUESTION[n]! }];
+    if (after !== null) messages.push({ em: timeAgo(wrote - after), recebida: false, texto: RESPONSE[n]! });
     for (const msg of messages) {
       const human = !msg.recebida && who !== "ia";
-      semErro(await db.from("messages").insert({
+      assertNoError(await db.from("messages").insert({
         organization_id: org, conversation_id: conversation, channel_session_id: session, contact_id: contact,
         type: "text", body: msg.texto, direction: msg.recebida ? "inbound" : "outbound",
         status: msg.recebida ? "received" : "read",
@@ -162,11 +162,11 @@ export async function semear(c: Contexto) {
         sent_at: msg.em, created_at: msg.em,
         ...(!msg.recebida && !human ? { metadata: { ai_generated: true } } : {}),
       }), `mensagem de ${name}`);
-      semErro(await db.rpc("fn_mark_conversation_message", {
+      assertNoError(await db.rpc("fn_mark_conversation_message", {
         p_conv: conversation, p_direction: msg.recebida ? "inbound" : "outbound", p_preview: msg.texto, p_at: msg.em,
       }), `carimbo de ${name}`);
     }
-    semErro(await db.from("conversations").update({
+    assertNoError(await db.from("conversations").update({
       status: open ? (who === "ia" ? "ai_handling" : "open") : "closed",
       bot_silenced_until: null, unread_count_for_assignee: 0,
     }).eq("id", conversation), `estado de ${name}`);

@@ -1,4 +1,33 @@
-# W3-01 checkpoint — EXP-08 checked
+# W3-01 checkpoint — EXP-09 application
+
+## Current map: EXP-09 (last exported-identifier map)
+
+- EXP-08 committed/pushed as **`3641fbeb3c`**.
+- Driver now explicitly loads `scripts/**/*.{ts,tsx}` whenever a symbol map owns
+  script declarations, before obtaining the language service. Root tsconfig unchanged.
+- EXP-09 dry/application each: **797 symbols / 891 files / 0 failed**.
+- Initial root typecheck found course re-export/schema collision and two test helper
+  collisions (fakeDb, exported Record vs built-in generic Record).
+- Course repairs complete, including dynamic `seed`/`clear` lookups while preserving
+  `"semear"` directories and CLI IDs. Excluded-script scan found no stale imports.
+  Repair streams are complete. Local `StageRecord` is exported as mapped `Record`,
+  avoiding shadowing of the built-in generic; fakeDb uses local alias createFakeDb.
+  Cleanup detector now recognizes testActivity; fixture keys/paths remain unchanged.
+- **Full final gate is running**, with independent captured stages in
+  `test-results/english-migration/w3-01/final-gate/exits.json`:
+  root typecheck, dedicated script typecheck, lint, full `pnpm test:unit`.
+  Runner: approved temp `w3-final-gate.cjs`, two unit workers (RAM constrained).
+  Do not repeat stages with captured completed exits after a restart.
+  This checkpoint claims no gate passed; inspect the ledger and reports before acceptance.
+- Final plan: root typecheck + dedicated script typecheck, reference/diff checks,
+  save map, then **one full lint/unit gate** for W3-01. Reuse cached baseline observations
+  (`test-results/english-migration/w3-01/baseline-index.json`: 43 reports / 1,313 unique files)
+  and run only missing baseline/failing cases as needed. Do not start W3-02 before
+  W3-01 reconciliation and acceptance.
+- Dedicated script config: approved temp `w3-scripts-typecheck.json`, extends root
+  typecheck with scripts included and incremental disabled.
+
+The EXP-08 sections below are historical.
 
 ## Current map: EXP-08
 

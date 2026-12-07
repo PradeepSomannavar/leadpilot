@@ -1,23 +1,23 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Captura } from "./capturar";
+import type { Capture } from "./capturar";
 
-export type Manifesto = {
+export type Manifest = {
   largura: number;
   altura: number;
-  capturas: Record<string, Captura>;
+  capturas: Record<string, Capture>;
   falhas?: string[];
-  idioma?: Captura["idioma"];
+  idioma?: Capture["idioma"];
   commit_fonte?: string;
   versao?: string;
   gerado_em?: string;
 };
 
-export function abrirManifestoDaRodada(file: string, keys: string[]) {
-  let manifest: Manifesto = existsSync(file)
+export function openRunManifest(file: string, keys: string[]) {
+  let manifest: Manifest = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : { largura: 1440, altura: 900, capturas: {} };
-  const save = (state: Manifesto) => {
+  const save = (state: Manifest) => {
     const temporary = path.join(
       path.dirname(file),
       `.${path.basename(file)}.${process.pid}.tmp`,
@@ -28,7 +28,7 @@ export function abrirManifestoDaRodada(file: string, keys: string[]) {
   manifest.falhas = [...(manifest.falhas ?? [])];
   for (const key of keys) if (!manifest.falhas.includes(key)) manifest.falhas.push(key);
   save(manifest);
-  return async (key: string, photograph: () => Promise<Captura>) => {
+  return async (key: string, photograph: () => Promise<Capture>) => {
     const capture = await photograph();
     const next = { ...manifest, capturas: { ...manifest.capturas, [key]: capture } };
     if (capture.idioma !== undefined) next.idioma = capture.idioma;

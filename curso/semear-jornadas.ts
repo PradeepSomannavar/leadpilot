@@ -1,21 +1,21 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { exigirHttpLocal } from "./seguranca";
-import { exigir, semErro, type Contexto } from "./semear-demonstracao";
+import { requireLocalHttp } from "./seguranca";
+import { requireValue, assertNoError, type Context } from "./semear-demonstracao";
 import {
-  idDaHistoria,
-  lerHistorias,
-  receitas,
-  evolucaoDoCaso,
-  type Historia,
-  type Receita,
+  storyId,
+  readStories,
+  recipes,
+  caseProgression,
+  type Story,
+  type Recipe,
 } from "./receitas-jornadas";
-import { textoDaDemonstracao, traducaoDaDemonstracao } from "./espanhol-demonstracao";
-import { idiomaDaCaptura } from "./configuracao";
+import { demoText, demoTranslation } from "./espanhol-demonstracao";
+import { captureLanguage } from "./configuracao";
 
-export async function contextoDaBancada(): Promise<Contexto> {
-  const url = exigirHttpLocal(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+export async function testBenchContext(): Promise<Context> {
+  const url = requireLocalHttp(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error("defina SUPABASE_SERVICE_ROLE_KEY");
   const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -23,14 +23,14 @@ export async function contextoDaBancada(): Promise<Contexto> {
     readFileSync(new URL("./saida/contas.json", import.meta.url), "utf8"),
   ) as Record<string, { email: string }>;
   const users = await db.auth.admin.listUsers({ perPage: 1000 });
-  semErro(users, "contas da bancada");
+  assertNoError(users, "contas da bancada");
   const user = (role: string) => {
     const id = users.data.users.find((u) => u.email === accounts[role]?.email)?.id;
     if (!id) throw new Error(`semeie a base primeiro: conta ${role} ausente`);
     return id;
   };
   const person = { helena: user("admin"), ana: user("agent"), carlos: user("manager") };
-  const { organization_id: org } = exigir(
+  const { organization_id: org } = requireValue(
     await db
       .from("user_organizations")
       .select("organization_id")
@@ -39,7 +39,7 @@ export async function contextoDaBancada(): Promise<Contexto> {
       .single(),
     "organização da bancada",
   ) as { organization_id: string };
-  const { id: session } = exigir(
+  const { id: session } = requireValue(
     await db
       .from("channel_sessions")
       .select("id")
@@ -50,7 +50,7 @@ export async function contextoDaBancada(): Promise<Contexto> {
       .single(),
     "canal da bancada",
   ) as { id: string };
-  const { id: agentId } = exigir(
+  const { id: agentId } = requireValue(
     await db
       .from("ai_agents")
       .select("id")
@@ -60,7 +60,7 @@ export async function contextoDaBancada(): Promise<Contexto> {
       .single(),
     "agente da bancada",
   ) as { id: string };
-  const { id: pipelineId } = exigir(
+  const { id: pipelineId } = requireValue(
     await db
       .from("crm_pipelines")
       .select("id")
@@ -69,7 +69,7 @@ export async function contextoDaBancada(): Promise<Contexto> {
       .single(),
     "funil da bancada",
   ) as { id: string };
-  const stages = exigir(
+  const stages = requireValue(
     await db
       .from("crm_stages")
       .select("id")
@@ -88,7 +88,7 @@ export async function contextoDaBancada(): Promise<Contexto> {
   };
 }
 
-export function horarioDaHistoria(rescheduled = false) {
+export function storyTime(rescheduled = false) {
   const sp = new Date(Date.now() - 3 * 3_600_000);
   return new Date(
     Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() + (rescheduled ? 2 : 1), 20),
@@ -97,7 +97,7 @@ export function horarioDaHistoria(rescheduled = false) {
 
 type WorkbenchInterval = { starts_at: string; ends_at: string };
 
-export function horarioLivreDaBancada(
+export function testBenchFreeTime(
   preferred: string,
   busy: WorkbenchInterval[],
   own?: WorkbenchInterval,
@@ -146,10 +146,10 @@ export function horarioLivreDaBancada(
   return new Date(start).toISOString();
 }
 
-export async function semearCena(
-  ctx: Contexto,
-  story: Historia,
-  recipe: Receita,
+export async function seedScene(
+  ctx: Context,
+  story: Story,
+  recipe: Recipe,
   index: number,
 ) {
   const { db, org, pessoa: person, sessao: session, agenteId: agentId, funil: pipeline } = ctx;
@@ -163,21 +163,21 @@ export async function semearCena(
       ["contacts", 1],
       ["channel_sessions", 9],
     ] as const) {
-      semErro(
+      assertNoError(
         await db
           .from(table)
           .delete()
           .eq("organization_id", org)
           .in(
             "id",
-            receitas.map((r) => idDaHistoria(r.jornada, entity)),
+            recipes.map((r) => storyId(r.jornada, entity)),
           ),
         `limpar histórias anteriores em ${table}`,
       );
     }
   }
   const scene = story.cenas[index]!;
-  const id = (entity: number) => idDaHistoria(story.id, entity);
+  const id = (entity: number) => storyId(story.id, entity);
   const conversation = id(2),
     task = id(4),
     deal = id(5),
@@ -192,13 +192,13 @@ export async function semearCena(
   let calendarAssignee = story.id === "clinicas-remarcar-sessao" ? person.ana : person.helena;
   const title =
     story.id === "clinicas-primeira-consulta"
-      ? textoDaDemonstracao("Avaliação Postural — Marina Exemplo")
+      ? demoText("Avaliação Postural — Marina Exemplo")
       : story.id === "clinicas-remarcar-sessao"
-        ? textoDaDemonstracao("Sessão de fisioterapia — Rui")
+        ? demoText("Sessão de fisioterapia — Rui")
         : story.id === "infoprodutos-acesso"
-          ? textoDaDemonstracao("Erro 403 na aula 3 — Fotografia na Prática")
-          : `${textoDaDemonstracao(story.titulo)} — ${recipe.pessoa}`;
-  const caseTitle = `${title} · ${textoDaDemonstracao("demonstração")}`;
+          ? demoText("Erro 403 na aula 3 — Fotografia na Prática")
+          : `${demoText(story.titulo)} — ${recipe.pessoa}`;
+  const caseTitle = `${title} · ${demoText("demonstração")}`;
   const now = Date.now();
   const at = (i: number) => new Date(now - (10 - i) * 60_000).toISOString();
   const automatic =
@@ -214,13 +214,13 @@ export async function semearCena(
       .eq("phone_number", "+5511000000997")
       .is("is_merged_into", null)
       .maybeSingle();
-    semErro(original, "contato da fonte fictícia");
+    assertNoError(original, "contato da fonte fictícia");
     if (original.data) {
       contact = original.data.id;
       existingContact = true;
     }
     storySession = id(9);
-    semErro(
+    assertNoError(
       await db.from("channel_sessions").upsert({
         id: storySession,
         organization_id: org,
@@ -228,13 +228,13 @@ export async function semearCena(
         waha_session_name: "curso-loja-reconstituicao",
         webhook_secret_encrypted: "\\x00",
         status: "STOPPED",
-        display_name: textoDaDemonstracao("Casa das Trilhas · demonstração sem envio"),
+        display_name: demoText("Casa das Trilhas · demonstração sem envio"),
         phone_number: null,
       }),
       "canal exclusivo da reconstituição",
     );
   }
-  semErro(
+  assertNoError(
     await db
       .from("message_templates")
       .delete()
@@ -245,11 +245,11 @@ export async function semearCena(
           "Horários da nutricionista",
           "Endereço da clínica",
           "Preparo para exame de sangue",
-        ].flatMap((title) => [title, traducaoDaDemonstracao(title) ?? title]),
+        ].flatMap((title) => [title, demoTranslation(title) ?? title]),
       ),
     "retirar respostas rápidas clínicas",
   );
-  semErro(
+  assertNoError(
     await db
       .from("organizations")
       .update({ display_name: company, legal_name: company })
@@ -257,24 +257,24 @@ export async function semearCena(
     "nome fictício da história",
   );
   if (storySession === session)
-    semErro(
+    assertNoError(
       await db
         .from("channel_sessions")
-        .update({ display_name: `${company} · ${textoDaDemonstracao("demonstração")}` })
+        .update({ display_name: `${company} · ${demoText("demonstração")}` })
         .eq("id", session)
         .eq("organization_id", org),
       "nome do canal",
     );
-  semErro(
+  assertNoError(
     await db
       .from("ai_agents")
-      .update({ name: `${textoDaDemonstracao("Assistant")} · ${company}` })
+      .update({ name: `${demoText("Assistant")} · ${company}` })
       .eq("id", agentId)
       .eq("organization_id", org),
     "nome do agente",
   );
   if (!existingContact)
-    semErro(
+    assertNoError(
       await db.from("contacts").upsert({
         id: contact,
         organization_id: org,
@@ -282,12 +282,12 @@ export async function semearCena(
         phone_number:
           story.id === "e-commerce-consultar-pedido"
             ? "+5511000000997"
-            : `+551199900${String(receitas.indexOf(recipe) + 1).padStart(4, "0")}`,
+            : `+551199900${String(recipes.indexOf(recipe) + 1).padStart(4, "0")}`,
         tags: ["exemplo-ficticio"],
       }),
       "contato fictício",
     );
-  semErro(
+  assertNoError(
     await db.from("conversations").upsert({
       id: conversation,
       organization_id: org,
@@ -298,11 +298,11 @@ export async function semearCena(
     }),
     "conversa fictícia",
   );
-  semErro(
+  assertNoError(
     await db.from("messages").delete().eq("organization_id", org).eq("conversation_id", conversation),
     "limpar mensagens da história",
   );
-  semErro(
+  assertNoError(
     await db
       .from("conversation_notes")
       .delete()
@@ -311,14 +311,14 @@ export async function semearCena(
     "limpar notas da história",
   );
   for (const [i] of story.cenas.slice(0, index + 1).entries()) {
-    semErro(
+    assertNoError(
       await db.from("messages").insert({
         organization_id: org,
         conversation_id: conversation,
         contact_id: contact,
         channel_session_id: storySession,
         type: "text",
-        body: textoDaDemonstracao(recipe.cenas[i]!.mensagem),
+        body: demoText(recipe.cenas[i]!.mensagem),
         direction: "inbound",
         status: "received",
         sent_via: "external_device",
@@ -329,14 +329,14 @@ export async function semearCena(
       "mensagem fictícia",
     );
     if (recipe.cenas[i]!.resposta)
-      semErro(
+      assertNoError(
         await db.from("messages").insert({
           organization_id: org,
           conversation_id: conversation,
           contact_id: contact,
           channel_session_id: storySession,
           type: "text",
-          body: textoDaDemonstracao(recipe.cenas[i]!.resposta),
+          body: demoText(recipe.cenas[i]!.resposta),
           direction: "outbound",
           status: "read",
           sent_via: recipe.cenas[i]!.resposta_observada ? "ai" : "user",
@@ -348,11 +348,11 @@ export async function semearCena(
         "resposta humana encenada",
       );
   }
-  semErro(
+  assertNoError(
     await db.rpc("fn_mark_conversation_message", {
       p_conv: conversation,
       p_direction: recipe.cenas[index]!.resposta ? "outbound" : "inbound",
-      p_preview: textoDaDemonstracao(
+      p_preview: demoText(
         recipe.cenas[index]!.resposta || recipe.cenas[index]!.mensagem,
       ),
       p_at: recipe.cenas[index]!.resposta
@@ -362,7 +362,7 @@ export async function semearCena(
     "resumo da conversa",
   );
   if (!automatic)
-    semErro(
+    assertNoError(
       await db.rpc("fn_conversation_assign", {
         p_organization_id: org,
         p_conversation_id: conversation,
@@ -371,7 +371,7 @@ export async function semearCena(
       }),
       "responsável da história",
     );
-  semErro(
+  assertNoError(
     await db
       .from("conversations")
       .update({
@@ -390,13 +390,13 @@ export async function semearCena(
     "pausa da demonstração",
   );
   if (index > 0)
-    semErro(
+    assertNoError(
       await db.from("conversation_notes").insert({
         organization_id: org,
         conversation_id: conversation,
         created_by_user_id: person.helena,
         created_by_name: "Helena Prado",
-        body: `${recipe.pessoa} · ${textoDaDemonstracao(scene.titulo)}\n${textoDaDemonstracao(story.contexto)} ${textoDaDemonstracao("Next step")}: ${textoDaDemonstracao(scene.valor)}`,
+        body: `${recipe.pessoa} · ${demoText(scene.titulo)}\n${demoText(story.contexto)} ${demoText("Next step")}: ${demoText(scene.valor)}`,
         created_at: at(index + 1),
       }),
       "nota da etapa",
@@ -408,13 +408,13 @@ export async function semearCena(
     ["crm_leads", deal],
     ["agent_cases", caseItem],
   ] as const) {
-    semErro(
+    assertNoError(
       await db.from(table).delete().eq("organization_id", org).eq("id", entity),
       `repor ${table}`,
     );
   }
   if (!surfaces.includes("agenda"))
-    semErro(
+    assertNoError(
       await db
         .from("calendar_appointments")
         .delete()
@@ -426,8 +426,8 @@ export async function semearCena(
     const preferred =
       story.id === "clinicas-primeira-consulta"
         ? "2026-10-27T12:30:00.000Z"
-        : horarioDaHistoria(story.id === "clinicas-remarcar-sessao" && index >= 2);
-    const existing = exigir(
+        : storyTime(story.id === "clinicas-remarcar-sessao" && index >= 2);
+    const existing = requireValue(
       await db
         .from("calendar_appointments")
         .select("id, starts_at, ends_at")
@@ -437,7 +437,7 @@ export async function semearCena(
     ) as Array<WorkbenchInterval & { id: string }>;
     let starts = preferred;
     if (story.id !== "clinicas-primeira-consulta") {
-      const busy = exigir(
+      const busy = requireValue(
         await db
           .from("calendar_appointments")
           .select("starts_at, ends_at")
@@ -447,12 +447,12 @@ export async function semearCena(
           .neq("id", appointment),
         "intervalos ocupados da bancada",
       ) as WorkbenchInterval[];
-      starts = horarioLivreDaBancada(preferred, busy, existing[0]);
+      starts = testBenchFreeTime(preferred, busy, existing[0]);
     }
     appointmentStart = starts;
     const pilot =
-      story.id === "clinicas-primeira-consulta" && idiomaDaCaptura() === "pt-BR"
-        ? (exigir(
+      story.id === "clinicas-primeira-consulta" && captureLanguage() === "pt-BR"
+        ? (requireValue(
             await db
               .from("calendar_appointments")
               .select("id, owner_user_id, starts_at, time_zone, status")
@@ -489,13 +489,13 @@ export async function semearCena(
         owner_user_id: calendarAssignee,
         location_kind: "in_person",
         location_details: company,
-        description: textoDaDemonstracao(story.contexto),
-        notes: textoDaDemonstracao(scene.operacao),
+        description: demoText(story.contexto),
+        notes: demoText(scene.operacao),
         created_by_kind: "user",
         created_by_user_id: person.helena,
         source: "ui",
       };
-      semErro(
+      assertNoError(
         existing.length
           ? await db
               .from("calendar_appointments")
@@ -508,10 +508,10 @@ export async function semearCena(
     }
   }
   if (surfaces.includes("negocio")) {
-    semErro(
+    assertNoError(
       await db
         .from("crm_pipelines")
-        .update({ name: `${company} · ${textoDaDemonstracao("oportunidades")}` })
+        .update({ name: `${company} · ${demoText("oportunidades")}` })
         .eq("organization_id", org)
         .eq("id", pipeline.id),
       "funil da história",
@@ -523,16 +523,16 @@ export async function semearCena(
       "Acompanhamento",
     ].entries()) {
       if (pipeline.etapas[i])
-        semErro(
+        assertNoError(
           await db
             .from("crm_stages")
-            .update({ name: textoDaDemonstracao(name) })
+            .update({ name: demoText(name) })
             .eq("organization_id", org)
             .eq("id", pipeline.etapas[i]),
           "etapa do funil",
         );
     }
-    semErro(
+    assertNoError(
       await db.from("crm_leads").insert({
         id: deal,
         organization_id: org,
@@ -551,25 +551,25 @@ export async function semearCena(
   if (surfaces.includes("tarefa") && !taskStatus)
     throw new Error("receita sem situação da tarefa nesta cena");
   if (surfaces.includes("tarefa"))
-    semErro(
+    assertNoError(
       await db.from("crm_tasks").insert({
         id: task,
         organization_id: org,
         title: title,
-        description: textoDaDemonstracao(scene.operacao),
+        description: demoText(scene.operacao),
         contact_id: contact,
         lead_id: surfaces.includes("negocio") ? deal : null,
         status: taskStatus,
         priority: "medium",
         assigned_to: person.helena,
         created_by: person.helena,
-        due_date: horarioDaHistoria(),
+        due_date: storyTime(),
       }),
       "tarefa da equipe",
     );
   if (surfaces.includes("caso")) {
-    const evolution = evolucaoDoCaso(recipe, index);
-    semErro(
+    const evolution = caseProgression(recipe, index);
+    assertNoError(
       await db.from("agent_cases").insert({
         id: caseItem,
         organization_id: org,
@@ -579,20 +579,20 @@ export async function semearCena(
         kind: "duvida",
         source: "agent",
         title: caseTitle,
-        summary: textoDaDemonstracao(story.contexto),
-        blocker: textoDaDemonstracao(story.cenas[1]!.operacao),
+        summary: demoText(story.contexto),
+        blocker: demoText(story.cenas[1]!.operacao),
         opened_at: at(1),
         closed_at: evolution.fechado ? at(index + 1) : null,
       }),
       "caso demonstrativo",
     );
-    semErro(
+    assertNoError(
       await db.from("agent_case_events").insert({
         organization_id: org,
         case_id: caseItem,
         kind: "opened",
         actor_kind: "system",
-        body: textoDaDemonstracao(
+        body: demoText(
           "Estado semeado para o roteiro demonstrativo; não é execução observada de IA.",
         ),
         created_at: at(1),
@@ -600,7 +600,7 @@ export async function semearCena(
       "origem do exemplo",
     );
     if (evolution.eventos.length)
-      semErro(
+      assertNoError(
         await db.from("agent_case_events").insert(
           evolution.eventos.map((event, i) => ({
             organization_id: org,
@@ -609,7 +609,7 @@ export async function semearCena(
             actor_kind: event.actor_kind,
             actor_user_id: event.actor_kind === "human" ? person.helena : null,
             human_action: event.human_action ?? null,
-            body: textoDaDemonstracao(event.body),
+            body: demoText(event.body),
             created_at: new Date(Date.parse(at(event.cena)) + i * 1000).toISOString(),
           })),
         ),
@@ -617,7 +617,7 @@ export async function semearCena(
       );
   }
   if (surfaces.includes("configuracao-externa") || surfaces.includes("fonte-externa")) {
-    semErro(
+    assertNoError(
       await db.from("platform_config").upsert(
         {
           chave: "MODULO_BANCO_EXTERNO",
@@ -650,12 +650,12 @@ export async function semearCena(
 }
 
 async function main() {
-  const story = lerHistorias().find((h) => h.id === process.argv[2]);
+  const story = readStories().find((h) => h.id === process.argv[2]);
   if (!story) throw new Error("informe o ID de uma jornada");
-  const recipe = receitas.find((r) => r.jornada === story.id)!;
+  const recipe = recipes.find((r) => r.jornada === story.id)!;
   const index = process.argv[3] ? story.cenas.findIndex((c) => c.id === process.argv[3]) : 0;
   if (index < 0) throw new Error("cena desconhecida");
-  await semearCena(await contextoDaBancada(), story, recipe, index);
+  await seedScene(await testBenchContext(), story, recipe, index);
   console.info(`estado semeado: ${story.id}/${story.cenas[index]!.id}`);
 }
 if (

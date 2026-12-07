@@ -10,7 +10,7 @@ const EXTENSIONS = [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".sh", ".py"];
 const PRAGMA = "sonda-do-baseline: primeira-de-proposito";
 
 
-export type Ancoragem = {
+export type Anchor = {
   linha: number;
   metodo: string;
   literal: string;
@@ -32,7 +32,7 @@ function filesOf(dir: string): string[] {
   return achados;
 }
 
-export function identificadoresLigados(source: string): Set<string> {
+export function boundIdentifiers(source: string): Set<string> {
   const ids = new Set<string>();
   const re = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]*)?=\s*/g;
   for (const m of source.matchAll(re)) {
@@ -64,7 +64,7 @@ function endDoLiteral(source: string, opens: number): { fim: number; ehRegex: bo
 }
 
 
-export function repeticoesDe(literal: string, isRegex: boolean, flags: string): number {
+export function repetitionsOf(literal: string, isRegex: boolean, flags: string): number {
   if (!isRegex) return BASELINE.split(literal).length - 1;
   const global = flags.includes("m") ? "gm" : "g";
   try {
@@ -75,11 +75,11 @@ export function repeticoesDe(literal: string, isRegex: boolean, flags: string): 
 }
 
 
-export function varrer(source: string): Ancoragem[] {
-  const ids = identificadoresLigados(source);
+export function scan(source: string): Anchor[] {
+  const ids = boundIdentifiers(source);
   if (ids.size === 0) return [];
   const rows = source.split("\n");
-  const defeitos: Ancoragem[] = [];
+  const defeitos: Anchor[] = [];
   const re =
     /([A-Za-z_$][\w$]*)\s*\.\s*(indexOf|lastIndexOf|search|match|matchAll)\s*\(\s*([/'`"])/g;
 
@@ -105,7 +105,7 @@ export function varrer(source: string): Ancoragem[] {
     const previous = rows[row - 2] ?? "";
     const declaration = textOfRow.includes(PRAGMA) ? textOfRow : previous.includes(PRAGMA) ? previous : "";
     const reason = declaration.slice(declaration.indexOf(PRAGMA) + PRAGMA.length).replace(/^\s*—?\s*/, "").trim();
-    const repetitions = repeticoesDe(literal, isRegex, flags);
+    const repetitions = repetitionsOf(literal, isRegex, flags);
 
 
     if (repetitions <= 1) continue;
@@ -128,7 +128,7 @@ describe("baseline probe anchors to the LAST definition (CLAUDE.md, item 10)", (
       'const comDeslocamento = baseline.indexOf("create or replace function public.fn_meet_action", viva);',
     ].join("\n");
 
-    const achadas = varrer(source);
+    const achadas = scan(source);
     expect(achadas, "a varredura devia achar a âncora de PRIMEIRA do instrumento").toHaveLength(1);
     expect(achadas[0]!.linha).toBe(2);
     expect(achadas[0]!.literal).toContain("fn_meet_action");
@@ -140,11 +140,11 @@ describe("baseline probe anchors to the LAST definition (CLAUDE.md, item 10)", (
       "fn_meet_action deixou de ter várias definições: o controle perdeu o objeto",
     ).toBeGreaterThan(1);
 
-    expect(identificadoresLigados(source).size).toBe(1);
+    expect(boundIdentifiers(source).size).toBe(1);
   });
 
   it("the repository is clean: no probe anchors on the first repeated occurrence", () => {
-    const defeitos: { onde: string; detalhe: Ancoragem }[] = [];
+    const defeitos: { onde: string; detalhe: Anchor }[] = [];
     const orfas: string[] = [];
     let read = 0;
     let ancorados = 0;
@@ -157,8 +157,8 @@ describe("baseline probe anchors to the LAST definition (CLAUDE.md, item 10)", (
 
 
       if (where === relative(ROOT, __filename)) continue;
-      const achadas = varrer(source);
-      if (identificadoresLigados(source).size > 0) ancorados += 1;
+      const achadas = scan(source);
+      if (boundIdentifiers(source).size > 0) ancorados += 1;
       for (const a of achadas) {
         if (a.declarada && a.razao.length >= 10) continue;
         defeitos.push({ onde: where, detalhe: a });

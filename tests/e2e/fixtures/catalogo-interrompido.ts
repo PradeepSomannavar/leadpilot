@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 
-import type { CatalogoDeExtensoes } from "./catalogo-extensoes";
+import type { ExtensionCatalog } from "./catalogo-extensoes";
 
 const HOST = "127.0.0.1";
 const PORT = 56331;
@@ -14,7 +14,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve: resolves };
 }
 
-export interface CatalogoInterrompido {
+export interface InterruptedCatalog {
   esperarDownloadPausado(): Promise<void>;
   downloadPausadoContinuaAberto(): boolean;
   liberarDownloadPausado(): void;
@@ -28,9 +28,9 @@ export interface CatalogoInterrompido {
   encerrar(): Promise<void>;
 }
 
-export async function iniciarCatalogoInterrompido(
-  catalog: CatalogoDeExtensoes,
-): Promise<CatalogoInterrompido> {
+export async function startInterruptedCatalog(
+  catalog: ExtensionCatalog,
+): Promise<InterruptedCatalog> {
   if (catalog.estaLigado()) {
     throw new Error("Encerre o catálogo Python próprio antes de assumir a porta de ensaio.");
   }

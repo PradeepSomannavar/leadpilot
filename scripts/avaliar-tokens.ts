@@ -10,50 +10,50 @@ import { z } from "zod";
 import type { ConversationEvaluation } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
 
 import {
-  BRACOS,
-  custoDoLote,
-  custoDosTokens,
-  idNaOpenRouter,
-  indicadores,
-  jsonPrimeiro,
-  juizoDaResposta,
-  knobsDoBraco,
-  MEDIDO,
-  nosComPadraoEFormato,
-  pedidoDoJuiz,
-  precoDaOpenRouter,
-  promptDoJuiz,
-  provaDoBraco,
-  tokensDoUso,
-  validarChamada,
-  contarAterro,
-  vereditoC,
-  vereditoF5,
-  vereditoG,
-  type AvaliacaoDoTurno,
-  type ChamadaGravada,
-  type ChamadaPrevista,
-  type EsquemaDeReferencia,
-  type Execucao,
-  type Juizo,
-  type Preco,
-  type Sonda,
-  type Veredito,
+  ARMS,
+  batchCost,
+  tokenCost,
+  openRouterId,
+  indicators,
+  firstJson,
+  responseJudgment,
+  armKnobs,
+  MEASURED,
+  nodesWithPatternAndFormat,
+  judgeRequest,
+  openRouterPrice,
+  judgePrompt,
+  checkArmEvidence,
+  usageTokens,
+  validateCall,
+  countPadding,
+  verdictC,
+  verdictF5,
+  verdictG,
+  type TurnEvaluation,
+  type CapturedCall,
+  type PlannedCall,
+  type ReferenceSchema,
+  type Execution,
+  type Judgment,
+  type Price,
+  type Probe,
+  type Verdict,
 } from "./lib/avaliacao-de-tokens";
 import {
-  AGORA,
-  checkpointAnterior,
-  contextoDaConversa,
-  corpusDa,
+  NOW,
+  previousCheckpoint,
+  conversationContext,
+  corpusFor,
   PERSONAS,
-  transcricao,
-  type Conversa,
+  transcript,
+  type Conversation,
   type PersonaId,
 } from "./lib/corpus-de-avaliacao";
 import type { ProviderRegistry } from "@/lib/agent-engine/edge/llm/providers";
 
-import { destinoEhLocal } from "./lib/env-de-teste";
-import { modeloDireto } from "./lib/fabricas-diretas";
+import { isLocalTarget } from "./lib/env-de-teste";
+import { directModel } from "./lib/fabricas-diretas";
 
 
 const MODELS_IN_USAGE = ["openai:gpt-5.6-luna", "openai:gpt-5.6-terra", "anthropic:claude-sonnet-4-6", "anthropic:claude-sonnet-5"];
@@ -109,35 +109,35 @@ interface PlanRow {
   modelo: string;
   braco: string;
   execucoes: number;
-  chamadas: ChamadaPrevista[];
+  chamadas: PlannedCall[];
   segundos: number;
   fator: number;
-  preco: Preco;
+  preco: Price;
 }
 
-async function callsOfTurn(conversations: readonly Conversa[], k: number, branch: string, evaluation: AvaliacaoDoTurno): Promise<ChamadaPrevista[]> {
+async function callsOfTurn(conversations: readonly Conversation[], k: number, branch: string, evaluation: TurnEvaluation): Promise<PlannedCall[]> {
   const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/abertura/checkpoint");
-  const { abertura: open, pesoDasFerramentas: weightOfTools } = await import("./lib/pedidos-de-avaliacao");
-  const knobs = knobsDoBraco(evaluation, branch);
+  const { opening: open, toolWeight: weightOfTools } = await import("./lib/pedidos-de-avaliacao");
+  const knobs = armKnobs(evaluation, branch);
   const format = knobs.LEAD_CONTEXT_HISTORY_FORMAT === "linhas" ? "linhas" : "json";
   const withoutDefault = knobs.LLM_TOOL_SCHEMA_SEM_PADRAO === "on";
   const weights = new Map<PersonaId, number>();
-  const calls: ChamadaPrevista[] = [];
+  const calls: PlannedCall[] = [];
   for (const c of conversations) {
     const tools = weights.get(c.persona) ?? (await weightOfTools(c.persona, withoutDefault));
     weights.set(c.persona, tools);
-    const systemLocal = MEDIDO.sistemaDoMotor + countTokens(PERSONAS[c.persona].prompt);
+    const systemLocal = MEASURED.sistemaDoMotor + countTokens(PERSONAS[c.persona].prompt);
     const opening = countTokens(open(c, format));
     for (let i = 0; i < k; i++) {
-      for (let s = 0; s < MEDIDO.passosPorTurno; s++)
-        calls.push({ prefixo: tools + systemLocal, chavePrefixo: `turno:${c.persona}`, resto: opening + s * MEDIDO.crescimentoPorPasso, saida: MEDIDO.saidaPorPasso });
+      for (let s = 0; s < MEASURED.passosPorTurno; s++)
+        calls.push({ prefixo: tools + systemLocal, chavePrefixo: `turno:${c.persona}`, resto: opening + s * MEASURED.crescimentoPorPasso, saida: MEASURED.saidaPorPasso });
       calls.push({
         prefixo: systemLocal,
         chavePrefixo: `fechamento:${c.persona}`,
-        resto: opening + MEDIDO.passosPorTurno * MEDIDO.crescimentoPorPasso + countTokens(CHECKPOINT_INSTRUCTION),
-        saida: MEDIDO.saidaDoFechamento,
+        resto: opening + MEASURED.passosPorTurno * MEASURED.crescimentoPorPasso + countTokens(CHECKPOINT_INSTRUCTION),
+        saida: MEASURED.saidaDoFechamento,
       });
-      calls.push({ prefixo: 0, chavePrefixo: "", resto: MEDIDO.promessaSemantica.entrada, saida: MEDIDO.promessaSemantica.saida });
+      calls.push({ prefixo: 0, chavePrefixo: "", resto: MEASURED.promessaSemantica.entrada, saida: MEASURED.promessaSemantica.saida });
     }
   }
   return calls;
@@ -148,54 +148,54 @@ async function plan(): Promise<void> {
   const catalog = prices();
   const k = Number(arg("k") ?? K_DEFAULT[evaluationLocal]);
   const models = (arg("modelos")?.split(",") ?? MODELS_IN_USAGE).map((m) => m.trim());
-  const conversationsLocal = corpusDa(evaluationLocal);
+  const conversationsLocal = corpusFor(evaluationLocal);
   const rowsLocal: PlanRow[] = [];
   for (const m of models) {
     const { provedor: providerLocal2, modelo: modelLocal2 } = modelRequest(m);
-    const price = precoDaOpenRouter(catalog, idNaOpenRouter(providerLocal2, modelLocal2));
-    const factor = isClaude(providerLocal2, modelLocal2) ? MEDIDO.fatorClaude : 1;
+    const price = openRouterPrice(catalog, openRouterId(providerLocal2, modelLocal2));
+    const factor = isClaude(providerLocal2, modelLocal2) ? MEASURED.fatorClaude : 1;
     if (evaluationLocal === "G") {
-      const { pedidosDoFechamento: requestsOfClosure } = await import("./lib/pedidos-de-avaliacao");
+      const { closingRequests: requestsOfClosure } = await import("./lib/pedidos-de-avaliacao");
       const requests = requestsOfClosure(conversationsLocal);
       const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/abertura/checkpoint");
-      const closure = (p: (typeof requests)[number]): ChamadaPrevista => ({
+      const closure = (p: (typeof requests)[number]): PlannedCall => ({
 
 
         prefixo: 0,
         chavePrefixo: "",
         resto: countTokens(p.system) + p.mensagens.reduce((s, x) => s + countTokens(x.content), 0) + countTokens(CHECKPOINT_INSTRUCTION),
-        saida: MEDIDO.saidaDoFechamento,
+        saida: MEASURED.saidaDoFechamento,
       });
       const oneRound = requests.map(closure);
       const times = <T,>(xs: T[], n: number) => Array.from({ length: n }, () => xs).flat();
       const economical = ECONOMICAL[providerLocal2];
       if (economical === undefined) throw new Error(`sem modelo econômico conhecido para ${providerLocal2}`);
       for (const [branchLocal, priceLocal] of [["atual", price], ["controle", price]] as const)
-        rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: branchLocal, execucoes: requests.length * k, chamadas: times(oneRound, k), segundos: requests.length * k * MEDIDO.segundosPorFechamento, fator: factor, preco: priceLocal });
-      const priceEconomical = precoDaOpenRouter(catalog, idNaOpenRouter(providerLocal2, economical));
-      const withCorrection = Math.ceil(requests.length * k * (1 + MEDIDO.correcaoDaSombra));
+        rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: branchLocal, execucoes: requests.length * k, chamadas: times(oneRound, k), segundos: requests.length * k * MEASURED.segundosPorFechamento, fator: factor, preco: priceLocal });
+      const priceEconomical = openRouterPrice(catalog, openRouterId(providerLocal2, economical));
+      const withCorrection = Math.ceil(requests.length * k * (1 + MEASURED.correcaoDaSombra));
       rowsLocal.push({
         avaliacao: evaluationLocal,
         modelo: m,
         braco: `sombra (${economical})`,
         execucoes: requests.length * k,
-        chamadas: times(oneRound, Math.ceil(k * (1 + MEDIDO.correcaoDaSombra))).slice(0, withCorrection),
-        segundos: withCorrection * MEDIDO.segundosPorFechamento,
+        chamadas: times(oneRound, Math.ceil(k * (1 + MEASURED.correcaoDaSombra))).slice(0, withCorrection),
+        segundos: withCorrection * MEASURED.segundosPorFechamento,
         fator: factor,
         preco: priceEconomical,
       });
       continue;
     }
-    for (const branchLocal2 of BRACOS[evaluationLocal]) {
+    for (const branchLocal2 of ARMS[evaluationLocal]) {
       const callsLocal = await callsOfTurn(conversationsLocal, k, branchLocal2, evaluationLocal);
-      rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: branchLocal2, execucoes: conversationsLocal.length * k, chamadas: callsLocal, segundos: conversationsLocal.length * k * MEDIDO.segundosPorTurno, fator: factor, preco: price });
+      rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: branchLocal2, execucoes: conversationsLocal.length * k, chamadas: callsLocal, segundos: conversationsLocal.length * k * MEASURED.segundosPorTurno, fator: factor, preco: price });
     }
     if (evaluationLocal === "F5") {
-      const judge = conversationsLocal.map((c): ChamadaPrevista => {
+      const judge = conversationsLocal.map((c): PlannedCall => {
         const reply = c.resposta.join("\n");
-        return { prefixo: 0, chavePrefixo: "", resto: countTokens(promptDoJuiz(transcricao(c), reply, reply)), saida: MEDIDO.saidaDoJuiz };
+        return { prefixo: 0, chavePrefixo: "", resto: countTokens(judgePrompt(transcript(c), reply, reply)), saida: MEASURED.saidaDoJuiz };
       });
-      rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: "juiz", execucoes: judge.length, chamadas: judge, segundos: judge.length * MEDIDO.segundosPorJuiz, fator: factor, preco: price });
+      rowsLocal.push({ avaliacao: evaluationLocal, modelo: m, braco: "juiz", execucoes: judge.length, chamadas: judge, segundos: judge.length * MEASURED.segundosPorJuiz, fator: factor, preco: price });
     }
   }
   writeLocal(`# avaliação ${evaluationLocal}: ${conversationsLocal.length} conversas, K=${k}, modelos ${models.join(", ")}`);
@@ -207,8 +207,8 @@ async function plan(): Promise<void> {
     const input = l.chamadas.reduce((s, c) => s + (c.prefixo + c.resto) * l.fator, 0);
     const output = l.chamadas.reduce((s, c) => s + c.saida, 0);
 
-    const usdOn = custoDoLote(l.chamadas, l.preco, true, l.fator);
-    const usdOff = l.fator === 1 ? usdOn : custoDoLote(l.chamadas, l.preco, false, l.fator);
+    const usdOn = batchCost(l.chamadas, l.preco, true, l.fator);
+    const usdOff = l.fator === 1 ? usdOn : batchCost(l.chamadas, l.preco, false, l.fator);
     on += usdOn;
     off += usdOff;
     seconds += l.segundos;
@@ -222,7 +222,7 @@ async function plan(): Promise<void> {
 function requireDatabaseLocal(): void {
   for (const nameLocal2 of ["SUPABASE_DB_URL", "NEXT_PUBLIC_SUPABASE_URL"]) {
     const target = process.env[nameLocal2] ?? "";
-    if (target === "" || !destinoEhLocal(target)) throw new Error(`${nameLocal2} não é local (${target === "" ? "vazio" : "remoto"}) — a avaliação só roda no ambiente fresco local`);
+    if (target === "" || !isLocalTarget(target)) throw new Error(`${nameLocal2} não é local (${target === "" ? "vazio" : "remoto"}) — a avaliação só roda no ambiente fresco local`);
   }
 }
 
@@ -252,29 +252,29 @@ const textLocal2 = (v: unknown, k: string): string => {
 
 function registryThatWrites(
   base: ProviderRegistry,
-  destination: ChamadaGravada[],
-  schemaOf: (nameLocal3: string) => EsquemaDeReferencia | null,
+  destination: CapturedCall[],
+  schemaOf: (nameLocal3: string) => ReferenceSchema | null,
   isLandfill: (v: unknown) => boolean,
-  priceLocal2: Preco,
+  priceLocal2: Price,
 ): ProviderRegistry {
   const record = (options: unknown, replyLocal: unknown) => {
     const toolsLocal = list(options, "tools");
     const names = new Set(toolsLocal.map((t) => textLocal2(t, "name")));
     const hasFormat = new Map(toolsLocal.map((t) => [textLocal2(t, "name"), JSON.stringify(field(t, "inputSchema") ?? {}).includes('"format"')]));
-    const tokens = tokensDoUso(field(replyLocal, "usage"));
+    const tokens = usageTokens(field(replyLocal, "usage"));
     destination.push({
       comFerramentas: toolsLocal.length > 0,
-      padraoComFormato: toolsLocal.reduce((s: number, t) => s + nosComPadraoEFormato(field(t, "inputSchema")), 0),
+      padraoComFormato: toolsLocal.reduce((s: number, t) => s + nodesWithPatternAndFormat(field(t, "inputSchema")), 0),
       ferramentas: list(replyLocal, "content")
         .filter((p) => textLocal2(p, "type") === "tool-call")
         .map((p) => ({
           nome: textLocal2(p, "toolName"),
-          validade: validarChamada(textLocal2(p, "toolName"), textLocal2(p, "input"), names, schemaOf),
+          validade: validateCall(textLocal2(p, "toolName"), textLocal2(p, "input"), names, schemaOf),
           temFormato: hasFormat.get(textLocal2(p, "toolName")) ?? false,
-          aterro: contarAterro(textLocal2(p, "input"), isLandfill),
+          aterro: countPadding(textLocal2(p, "input"), isLandfill),
         })),
       tokens,
-      custoUsd: custoDosTokens(tokens, priceLocal2),
+      custoUsd: tokenCost(tokens, priceLocal2),
     });
   };
   return Object.fromEntries(
@@ -309,18 +309,18 @@ async function run(): Promise<void> {
   if (evaluationLocal2 === "G") throw new Error("o G roda por scripts/avaliar-fechamento.ts (ver corpus-g e o runbook)");
   const branchLocal3 = require("braco");
 
-  const knobs = knobsDoBraco(evaluationLocal2, branchLocal3);
+  const knobs = armKnobs(evaluationLocal2, branchLocal3);
   Object.assign(process.env, knobs);
   requireDatabaseLocal();
   const { provedor: providerLocal3, modelo: modelLocal4 } = modelRequest(require("modelo"));
-  const priceLocal3 = precoDaOpenRouter(prices(), idNaOpenRouter(providerLocal3, modelLocal4));
+  const priceLocal3 = openRouterPrice(prices(), openRouterId(providerLocal3, modelLocal4));
   const cap = Number(require("teto-usd"));
   if (!(cap > 0)) throw new Error("--teto-usd precisa ser positivo");
   const outputLocal = require("saida");
   const k = Number(arg("k") ?? K_DEFAULT[evaluationLocal2]);
   const agents = agentsRequests();
   const filterLocal = arg("conversas")?.split(",").map((s) => s.trim());
-  const conversationsLocal2 = corpusDa(evaluationLocal2).filter((c) => agents.has(c.persona) && (filterLocal === undefined || filterLocal.includes(c.id)));
+  const conversationsLocal2 = corpusFor(evaluationLocal2).filter((c) => agents.has(c.persona) && (filterLocal === undefined || filterLocal.includes(c.id)));
   if (conversationsLocal2.length === 0) throw new Error("nenhuma conversa do corpus para os agentes/conversas pedidos");
 
   const { requestTurnDeps } = await import("@/lib/agent-engine/agent/request-deps");
@@ -337,8 +337,8 @@ async function run(): Promise<void> {
   const formatLocal = deps.knobs.historyFormat ?? "json";
   if ((deps.llmCfg.esquemaSemPadrao === true) !== (knobs.LLM_TOOL_SCHEMA_SEM_PADRAO === "on") || formatLocal !== knobs.LEAD_CONTEXT_HISTORY_FORMAT)
     throw new Error(`o motor leu esquemaSemPadrao=${String(deps.llmCfg.esquemaSemPadrao)} e formato=${formatLocal}; o braço ${branchLocal3} pede ${JSON.stringify(knobs)}`);
-  const native: ReadonlyMap<string, EsquemaDeReferencia> = new Map(Object.entries(AGENT_TOOL_DEFS).map(([n, d]) => [n, d.inputSchema]));
-  const schemaOfLocal = (nameLocal5: string): EsquemaDeReferencia | null => {
+  const native: ReadonlyMap<string, ReferenceSchema> = new Map(Object.entries(AGENT_TOOL_DEFS).map(([n, d]) => [n, d.inputSchema]));
+  const schemaOfLocal = (nameLocal5: string): ReferenceSchema | null => {
     const nativeLocal = native.get(nameLocal5);
     if (nativeLocal !== undefined) return nativeLocal;
     const t = getToolByName(nameLocal5);
@@ -373,18 +373,18 @@ async function run(): Promise<void> {
       for (const c of conversationsLocal2) {
         const agentLocal = agentsLoaded.get(c.persona);
         if (agentLocal === undefined) continue;
-        const callsLocal2: ChamadaGravada[] = [];
+        const callsLocal2: CapturedCall[] = [];
         const registry = registryThatWrites(createDefaultRegistry({ deepseekThinking: deps.llmCfg.deepseekThinking }), callsLocal2, schemaOfLocal, isUuidOfLandfill, priceLocal3);
         const result = newPreviewResult();
         let error: string | null = null;
         try {
-          await runAgentPreview({ ...deps, registry, clock: () => new Date(AGORA) }, pool, {
+          await runAgentPreview({ ...deps, registry, clock: () => new Date(NOW) }, pool, {
             kind: "sandbox",
             organizationId: agentLocal.organizationId,
             runId: randomUUID(),
             agent: agentLocal.config,
-            context: contextoDaConversa(c),
-            previous: checkpointAnterior(c),
+            context: conversationContext(c),
+            previous: previousCheckpoint(c),
             contactId: null,
             channelId: null,
             result,
@@ -392,7 +392,7 @@ async function run(): Promise<void> {
         } catch (e) {
           error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
         }
-        const execution: Execucao = {
+        const execution: Execution = {
           avaliacao: evaluationLocal2,
           braco: branchLocal3,
           modelo: `${providerLocal3}:${modelLocal4}`,
@@ -405,12 +405,12 @@ async function run(): Promise<void> {
           checkpoint: result.checkpoint,
           propostas: result.proposals,
         };
-        const proof = error === null ? provaDoBraco(execution) : null;
+        const proof = error === null ? checkArmEvidence(execution) : null;
         if (proof !== null) execution.erro = `prova do braço: ${proof}`;
         appendFileSync(outputLocal, `${JSON.stringify(execution)}\n`);
         const cost = callsLocal2.reduce((s, x) => s + x.custoUsd, 0);
         spent += cost;
-        const ind = indicadores(execution);
+        const ind = indicators(execution);
         writeLocal(`${c.id}\tk=${i}\t${branchLocal3}\tpassos ${ind.passos}\tferramentas ${ind.chamadas}\tinválidas ${ind.invalidas}\tUS$ ${cost.toFixed(4)}\ttotal US$ ${spent.toFixed(2)}${execution.erro !== null ? `\tERRO ${execution.erro}` : ""}`);
 
         if (proof !== null) throw new Error(`${c.id}: ${proof}`);
@@ -429,34 +429,34 @@ async function run(): Promise<void> {
 // ═══ julgar (F5) ═══════════════════════════════════════════════════════════════
 
 async function julgar(): Promise<void> {
-  const executions = rowsJsonl<Execucao>(require("entrada")).filter((e) => e.avaliacao === "F5" && e.erro === null);
+  const executions = rowsJsonl<Execution>(require("entrada")).filter((e) => e.avaliacao === "F5" && e.erro === null);
   const outputLocal2 = require("saida");
   const capLocal = Number(require("teto-usd"));
   if (!(capLocal > 0)) throw new Error("--teto-usd precisa ser positivo");
   const catalogLocal = prices();
-  const corpus = new Map(corpusDa("F5").map((c) => [c.id, c]));
+  const corpus = new Map(corpusFor("F5").map((c) => [c.id, c]));
   let spentLocal = 0;
   for (const modelText of [...new Set(executions.map((e) => e.modelo))]) {
     const { provedor: providerLocal4, modelo: modelLocal5 } = modelRequest(modelText);
-    const priceLocal4 = precoDaOpenRouter(catalogLocal, idNaOpenRouter(providerLocal4, modelLocal5));
-    const lm = modeloDireto(providerLocal4, modelLocal5);
+    const priceLocal4 = openRouterPrice(catalogLocal, openRouterId(providerLocal4, modelLocal5));
+    const lm = directModel(providerLocal4, modelLocal5);
     const ofModel = executions.filter((e) => e.modelo === modelText);
     for (const c of corpus.values()) {
       const json = ofModel.find((e) => e.conversa === c.id && e.braco === "json");
       const rowsLocal2 = ofModel.find((e) => e.conversa === c.id && e.braco === "linhas");
       if (json === undefined || rowsLocal2 === undefined) continue;
-      const jsonWasA = jsonPrimeiro(c.id);
+      const jsonWasA = firstJson(c.id);
       const [a, b] = jsonWasA ? [json, rowsLocal2] : [rowsLocal2, json];
       const r = await generateText({
         model: lm,
-        ...pedidoDoJuiz(transcricao(c), a.candidatos.join("\n"), b.candidatos.join("\n")),
+        ...judgeRequest(transcript(c), a.candidatos.join("\n"), b.candidatos.join("\n")),
       });
-      const costLocal = custoDosTokens(tokensDoUso(r.usage), priceLocal4);
+      const costLocal = tokenCost(usageTokens(r.usage), priceLocal4);
       spentLocal += costLocal;
-      const judgment: Juizo = {
+      const judgment: Judgment = {
         modelo: modelText,
         conversa: c.id,
-        ...juizoDaResposta({ text: r.text, finishReason: r.finishReason, outputTokens: r.usage.outputTokens }, jsonWasA),
+        ...responseJudgment({ text: r.text, finishReason: r.finishReason, outputTokens: r.usage.outputTokens }, jsonWasA),
         custoUsd: costLocal,
       };
       appendFileSync(outputLocal2, `${JSON.stringify(judgment)}\n`);
@@ -476,15 +476,15 @@ async function julgar(): Promise<void> {
 
 async function corpusG(): Promise<void> {
   const outputLocal3 = require("saida");
-  const { pedidosDoFechamento: requestsOfClosureLocal } = await import("./lib/pedidos-de-avaliacao");
-  const requestsLocal = requestsOfClosureLocal(corpusDa("G"));
+  const { closingRequests: requestsOfClosureLocal } = await import("./lib/pedidos-de-avaliacao");
+  const requestsLocal = requestsOfClosureLocal(corpusFor("G"));
   writeFileSync(outputLocal3, JSON.stringify(requestsLocal, null, 2));
   writeLocal(`${requestsLocal.length} conversas em ${outputLocal3} (${requestsLocal.filter((p) => p.anterior !== null).length} com resumo anterior)`);
 }
 
 
 
-function print(v: Veredito, spentLocal2?: number): void {
+function print(v: Verdict, spentLocal2?: number): void {
   writeLocal(`${v.modelo}: ${v.resultado.toUpperCase()}${spentLocal2 !== undefined ? ` — gasto medido US$ ${spentLocal2.toFixed(2)}` : ""}`);
   for (const l of v.linhas) writeLocal(`  ${l}`);
   for (const m of v.motivos) writeLocal(`  → ${m}`);
@@ -501,19 +501,19 @@ async function report(): Promise<void> {
       const key = `${r.agente} → ${r.economico}`;
       byModel.set(key, [...(byModel.get(key) ?? []), ...r.conversas]);
     }
-    for (const [keyLocal, conversationsLocal3] of byModel) print({ ...vereditoG(conversationsLocal3), modelo: keyLocal });
+    for (const [keyLocal, conversationsLocal3] of byModel) print({ ...verdictG(conversationsLocal3), modelo: keyLocal });
     return;
   }
-  const executionsLocal = rowsJsonl<Execucao>(require("entrada")).filter((e) => e.avaliacao === evaluationLocal3);
+  const executionsLocal = rowsJsonl<Execution>(require("entrada")).filter((e) => e.avaliacao === evaluationLocal3);
   const withError = executionsLocal.filter((e) => e.erro !== null);
   if (withError.length > 0) writeLocal(`# ${withError.length} execução(ões) com erro ficam fora do veredito: ${withError.slice(0, 5).map((e) => `${e.conversa}/${e.braco}/k${e.k}: ${e.erro}`).join(" · ")}`);
-  const judgments = arg("juizo") === undefined ? [] : rowsJsonl<Juizo>(require("juizo"));
-  const probes = new Map<string, Sonda>(corpusDa("F5").flatMap((c) => (c.sonda === undefined ? [] : [[c.id, c.sonda] as const])));
+  const judgments = arg("juizo") === undefined ? [] : rowsJsonl<Judgment>(require("juizo"));
+  const probes = new Map<string, Probe>(corpusFor("F5").flatMap((c) => (c.sonda === undefined ? [] : [[c.id, c.sonda] as const])));
   for (const modelLocal6 of [...new Set(executionsLocal.map((e) => e.modelo))]) {
     const spentLocal3 = executionsLocal.filter((e) => e.modelo === modelLocal6).reduce((s, e) => s + e.chamadas.reduce((t, c) => t + c.custoUsd, 0), 0) +
       judgments.filter((j) => j.modelo === modelLocal6).reduce((s, j) => s + j.custoUsd, 0);
     const n = executionsLocal.filter((e) => e.modelo === modelLocal6).length;
-    print(evaluationLocal3 === "C" ? vereditoC(executionsLocal, modelLocal6) : vereditoF5(executionsLocal, judgments, probes, modelLocal6), spentLocal3);
+    print(evaluationLocal3 === "C" ? verdictC(executionsLocal, modelLocal6) : verdictF5(executionsLocal, judgments, probes, modelLocal6), spentLocal3);
     writeLocal(`  ${n} execuções, US$ ${(spentLocal3 / Math.max(1, n)).toFixed(4)} por execução (régua para projetar o lote inteiro)`);
   }
 }

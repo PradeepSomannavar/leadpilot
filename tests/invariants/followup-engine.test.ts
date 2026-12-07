@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -9,8 +9,8 @@ import { leadLabels } from "@/lib/followup/etiquetas-do-lead";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { persistFollowupResponsePg } from "@/lib/followup/persistir-resposta";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 
@@ -246,7 +246,7 @@ async function getEnrollment(id: string): Promise<Record<string, unknown>> {
 function makeDeps(jobs: FollowupJobRequest[], db: AdminClient = pgAdminClient()): TickDeps {
   return {
     db,
-    clock: relogioAncoradoNoBanco(),
+    clock: dbAnchoredClock(),
     enqueueJob: async (job) => {
       jobs.push(job);
     },

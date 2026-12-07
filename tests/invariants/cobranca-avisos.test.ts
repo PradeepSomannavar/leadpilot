@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { assinar, comoAnon as asAnon, comoServidor as asServidor, comoUsuario as asUser, criarOrg as createOrg, criarPlano as createPlano, erroDe as errorDe, numero, resultado, uuid, valor as value } from "./cobranca-helpers";
+import { subscribe, asAnon as asAnon, asServer as asServidor, asUser as asUser, createOrganization as createOrg, createPlan as createPlano, errorFrom as errorDe, number, result, uuid, value as value } from "./cobranca-helpers";
 
 const P = "c0b3a003-0000-4000-8000";
 const PLAN = uuid(P, 101);
@@ -20,7 +20,7 @@ function record(org: string, notice: string, since: string | null): string {
 }
 
 const open = (org: string) =>
-  numero(`select count(*) from public.agent_inbox_items where organization_id = '${org}' and kind = 'cobranca' and ref_kind is null and status = 'open';`);
+  number(`select count(*) from public.agent_inbox_items where organization_id = '${org}' and kind = 'cobranca' and ref_kind is null and status = 'open';`);
 
 beforeAll(() => {
   createPlano({ id: PLAN, nome: "Warnings" });
@@ -28,9 +28,9 @@ beforeAll(() => {
   createOrg(ORG_IA, "cob-avisos-2");
   createOrg(EXEMPT, "cob-avisos-3");
   createOrg(DEVEDORA, "cob-avisos-4");
-  assinar(ORG, PLAN);
-  assinar(ORG_IA, PLAN);
-  assinar(DEVEDORA, PLAN);
+  subscribe(ORG, PLAN);
+  subscribe(ORG_IA, PLAN);
+  subscribe(DEVEDORA, PLAN);
 });
 
 describe("fn_cobranca_registrar_aviso", () => {
@@ -46,7 +46,7 @@ describe("fn_cobranca_registrar_aviso", () => {
     expect(record(ORG, "suspende_em_breve", yesterday())).toBe("true");
     expect(open(ORG)).toBe(1);
     expect(
-      numero(`select count(*) from public.agent_inbox_items where organization_id = '${ORG}' and kind = 'cobranca' and status = 'resolved' and resolved_at is not null;`),
+      number(`select count(*) from public.agent_inbox_items where organization_id = '${ORG}' and kind = 'cobranca' and status = 'resolved' and resolved_at is not null;`),
     ).toBe(1);
   });
 
@@ -82,7 +82,7 @@ describe("fn_cobranca_avisar_teto_de_ia", () => {
 
 describe("fn_cobranca_suspender_se_devendo", () => {
   const state = (e: string) => value(`update public.cobranca_assinaturas set estado = '${e}' where organization_id = '${DEVEDORA}'; select 1;`);
-  const suspend = () => resultado(`public.fn_cobranca_suspender_se_devendo('${DEVEDORA}', 'Falta de pagamento')`);
+  const suspend = () => result(`public.fn_cobranca_suspender_se_devendo('${DEVEDORA}', 'Falta de pagamento')`);
 
   it("⭐ anyone who has ALREADY paid between the ruler's decision and the suspension is not suspended", () => {
     state("ativa");

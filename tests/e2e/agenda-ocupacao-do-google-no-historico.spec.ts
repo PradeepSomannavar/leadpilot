@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { goToNextWeek } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 const TITULOSIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
@@ -23,7 +23,7 @@ function readcredentials(): credentials {
 }
 
 function admin() {
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   return createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
 }
 
@@ -55,7 +55,7 @@ test("Google occupation does not offer Redial or Cancel in history", async ({ pa
   const db = admin();
   await signIn(page, credentialsLocal1);
 
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   const target = days[3]!;
 
   const { data: connection } = await db
@@ -106,7 +106,7 @@ test("Google occupation does not offer Redial or Cancel in history", async ({ pa
 
   await page.reload();
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
-  await irParaASemanaSeguinte(page);
+  await goToNextWeek(page);
 
   const line = page.getByTestId(`linha-${eventId}`);
   const appearsInHistory = await line.isVisible().catch(() => false);

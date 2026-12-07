@@ -3,22 +3,22 @@
 
 
 
-export interface ContagemDaRodada {
+export interface RunCounts {
 
   existem: number;
 
   criadasAgora: number;
 }
 
-export interface EstadoDaDemonstracao {
-  regras: ContagemDaRodada & { ligadas: number };
-  execucoes: ContagemDaRodada;
+export interface DemoState {
+  regras: RunCounts & { ligadas: number };
+  execucoes: RunCounts;
   fluxo: { nome: string; ativo: boolean };
-  inscricoes: ContagemDaRodada;
+  inscricoes: RunCounts;
 }
 
 
-export const TELAS_DA_DEMONSTRACAO = [
+export const DEMO_SCREENS = [
   { tela: "Webhooks", rota: "/app/webhooks", abas: ["Automations", "Activity"] },
   { tela: "Follow-ups", rota: "/app/ai/followups", abas: ["Flows", "Queue"] },
 ] as const;
@@ -27,13 +27,13 @@ function count(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
-function thisRound(c: ContagemDaRodada, singular: string, plural: string): string {
+function thisRound(c: RunCounts, singular: string, plural: string): string {
   return `${count(c.criadasAgora, singular, plural)} created this run`;
 }
 
-export function textoDoResumo(state: EstadoDaDemonstracao): string {
+export function summaryText(state: DemoState): string {
   const { regras: rules, execucoes: executions, fluxo: flow, inscricoes: enrollments } = state;
-  const screens = TELAS_DA_DEMONSTRACAO.map(
+  const screens = DEMO_SCREENS.map(
     ({ tela: screen, rota: route, abas: tabs }) => `${screen} › tabs ${tabs.join(" and ")} (${route})`,
   ).join("; ");
   return (

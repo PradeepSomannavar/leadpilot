@@ -4,10 +4,10 @@ import * as path from "node:path";
 import { expect, test } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal, destinoEhLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const URL_SUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -47,7 +47,7 @@ function orgOfTeste(): string {
 
 test.describe("Prospecting from the spreadsheet itself (spec 30)", () => {
   test.beforeAll(async () => {
-    if (!destinoEhLocal(URL_SUPABASE)) {
+    if (!isLocalTarget(URL_SUPABASE)) {
       throw new Error(`RECUSADO: ${URL_SUPABASE} não é loopback — esta spec não escreve fora do local.`);
     }
     await cleanCampaign(orgOfTeste());
@@ -61,7 +61,7 @@ test.describe("Prospecting from the spreadsheet itself (spec 30)", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/prospecting");
 
     await page.getByRole("tab", { name: "Use my spreadsheet" }).click();

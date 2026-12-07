@@ -5,7 +5,7 @@ import { DELETE } from "@/app/api/v1/cadencias/[id]/inscricoes/[inscricaoId]/rou
 import { POST as DESCADASTRAR } from "@/app/api/v1/webhooks/cadencia-descadastro/[token]/route";
 import { signCadenceLink } from "@/lib/cadencias/token";
 import { countAs, GOV_AGENT_A, GOV_AGENT_B, GOV_CONTACT_2, GOV_CONTACT_3, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, lastLine, seedGov, sql } from "./gov-helpers";
-import { adminEmConexao, novaConexaoDeCadencias, sessaoEmConexao } from "../support/cadencias-pg";
+import { adminOnConnection, newCadenceConnection, sessionOnConnection } from "../support/cadencias-pg";
 
 const state = vi.hoisted(() => ({ admin: null as unknown, sessao: null as unknown, usuario: "" }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.admin }));
@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false
 const CAD = "ca173802-0000-4000-8000-000000000001";
 const LEAD = "ca173802-0000-4000-8000-0000000000a1";
 const LEAD_B = "ca173802-0000-4000-8000-0000000000b1";
-const admin = novaConexaoDeCadencias(); const session = novaConexaoDeCadencias();
+const admin = newCadenceConnection(); const session = newCadenceConnection();
 
 const n = (query: string) => Number(sql(query));
 function enroll(lead: string): string {
@@ -45,8 +45,8 @@ beforeAll(async () => {
       ('${LEAD_B}','${GOV_ORG}','${GOV_PIPELINE}','${GOV_STAGE}','${GOV_CONTACT_3}','Negócio de B','${GOV_AGENT_B}');
     insert into public.email_cadences(id,organization_id,name,status) values('${CAD}','${GOV_ORG}','Sequência sintética','ativa');`);
   await admin.connect(); await session.connect();
-  state.admin = adminEmConexao(admin);
-  state.sessao = sessaoEmConexao(session, () => state.usuario);
+  state.admin = adminOnConnection(admin);
+  state.sessao = sessionOnConnection(session, () => state.usuario);
 });
 afterAll(async () => { await admin.end(); await session.end(); vi.unstubAllEnvs(); });
 

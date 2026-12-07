@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 
 const CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
@@ -232,7 +232,7 @@ describe("9206 — lead.stage_stale is from the server (#4018)", () => {
           '{}'::jsonb, '{}'::jsonb, '${GOV_ORG}'::uuid);
         rollback;`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "um viewer emitiu lead.stage_stale SEM erro").not.toBeNull();
     expect(error).toContain("reserved_message_received");

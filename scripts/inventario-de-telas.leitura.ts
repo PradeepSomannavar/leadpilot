@@ -1,7 +1,7 @@
 
 
 
-export type LinhaDoInventario = {
+export type InventoryRow = {
   readonly numero: number;
 
   readonly secao: string;
@@ -14,7 +14,7 @@ export type LinhaDoInventario = {
 };
 
 
-export type SecaoDoInventario = {
+export type InventorySection = {
   readonly letra: string;
   readonly titulo: string;
 
@@ -24,7 +24,7 @@ export type SecaoDoInventario = {
 };
 
 
-export type TotaisDoInventario = {
+export type InventoryTotals = {
 
   readonly intro: number;
   readonly total: number;
@@ -36,10 +36,10 @@ export type TotaisDoInventario = {
   readonly crossTenant: number;
 };
 
-export type Inventario = {
-  readonly secoes: readonly SecaoDoInventario[];
-  readonly linhas: readonly LinhaDoInventario[];
-  readonly totais: TotaisDoInventario;
+export type Inventory = {
+  readonly secoes: readonly InventorySection[];
+  readonly linhas: readonly InventoryRow[];
+  readonly totais: InventoryTotals;
 
   readonly naoConstruido: readonly string[];
 
@@ -99,10 +99,10 @@ function listBetweenMarkers(textLocal: string, marker: string): string[] {
 }
 
 
-export function lerInventario(markdown: string): Inventario {
+export function readInventory(markdown: string): Inventory {
   const rowsOfFile = markdown.split("\n");
-  const sections: SecaoDoInventario[] = [];
-  const rows: LinhaDoInventario[] = [];
+  const sections: InventorySection[] = [];
+  const rows: InventoryRow[] = [];
 
   let letterCurrent = "";
   let columns: string[] | null = null;
@@ -201,12 +201,12 @@ export function lerInventario(markdown: string): Inventario {
 }
 
 
-export function normalizarRota(route: string): string {
+export function normalizeRoute(route: string): string {
   return route.replace(/\[[^\]]*\]/g, "[]");
 }
 
 
-export function rotasNoDisco(
+export function routesOnDisk(
   root: string,
   read: (dir: string) => readonly { readonly nome: string; readonly diretorio: boolean }[],
   prefix = "",
@@ -221,50 +221,50 @@ export function rotasNoDisco(
 
     if (input.nome.startsWith("_") || input.nome.startsWith("@")) continue;
     const segment = /^\(.*\)$/.test(input.nome) ? "" : `/${input.nome}`;
-    routesLocal.push(...rotasNoDisco(`${root}/${input.nome}`, read, `${prefix}${segment}`));
+    routesLocal.push(...routesOnDisk(`${root}/${input.nome}`, read, `${prefix}${segment}`));
   }
   return routesLocal;
 }
 
-export type Reconciliacao = {
+export type Reconciliation = {
 
-  readonly fantasmas: readonly LinhaDoInventario[];
+  readonly fantasmas: readonly InventoryRow[];
 
   readonly foraDoInventario: readonly string[];
 
   readonly curadas: readonly string[];
 
-  readonly naoDeclarados: readonly LinhaDoInventario[];
+  readonly naoDeclarados: readonly InventoryRow[];
 
   readonly inventadas: readonly string[];
 };
 
-export function reconciliar(
-  inventory: Inventario,
+export function reconcile(
+  inventory: Inventory,
   routesOfDisk: readonly string[],
-): Reconciliacao {
-  const disk = new Set(routesOfDisk.map(normalizarRota));
-  const ofDoc = new Set(inventory.linhas.map((l) => normalizarRota(l.rota)));
+): Reconciliation {
+  const disk = new Set(routesOfDisk.map(normalizeRoute));
+  const ofDoc = new Set(inventory.linhas.map((l) => normalizeRoute(l.rota)));
   const declared = new Set(
-    [...inventory.naoConstruido, ...inventory.outroMecanismo].map(normalizarRota),
+    [...inventory.naoConstruido, ...inventory.outroMecanismo].map(normalizeRoute),
   );
 
-  const phantoms = inventory.linhas.filter((l) => !disk.has(normalizarRota(l.rota)));
+  const phantoms = inventory.linhas.filter((l) => !disk.has(normalizeRoute(l.rota)));
 
   return {
     fantasmas: phantoms,
-    foraDoInventario: routesOfDisk.filter((r) => !ofDoc.has(normalizarRota(r))).sort(),
-    curadas: inventory.naoConstruido.filter((r) => disk.has(normalizarRota(r))).sort(),
-    naoDeclarados: phantoms.filter((l) => !declared.has(normalizarRota(l.rota))),
+    foraDoInventario: routesOfDisk.filter((r) => !ofDoc.has(normalizeRoute(r))).sort(),
+    curadas: inventory.naoConstruido.filter((r) => disk.has(normalizeRoute(r))).sort(),
+    naoDeclarados: phantoms.filter((l) => !declared.has(normalizeRoute(l.rota))),
     inventadas: [...inventory.naoConstruido, ...inventory.outroMecanismo]
-      .filter((r) => !ofDoc.has(normalizarRota(r)))
+      .filter((r) => !ofDoc.has(normalizeRoute(r)))
       .sort(),
   };
 }
 
 
-export function conferirVacuidade(
-  inventoryLocal: Inventario,
+export function checkNonVacuity(
+  inventoryLocal: Inventory,
   routesOfDiskLocal: readonly string[],
 ): void {
   const issues: string[] = [];

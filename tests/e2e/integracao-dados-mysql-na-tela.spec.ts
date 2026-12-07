@@ -6,11 +6,11 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 import { WRITE_NOTICE } from "../../lib/external-db/dialetos/mysql/grants";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "banco-externo-mysql-na-tela");
@@ -27,7 +27,7 @@ const KEY_MODULE = "MODULO_BANCO_EXTERNO";
 test.use({ viewport: { width: 1600, height: 900 } });
 test.describe.configure({ timeout: 300_000 });
 
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let idMysql: string;
 let idPg: string;
 let moduleBefore: string | null = null;
@@ -61,7 +61,7 @@ async function orgId(): Promise<string> {
 }
 
 test.beforeAll(async () => {
-  creds = lerCreds();
+  creds = readCredentials();
 
   const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
   if (mod.error) throw mod.error;
@@ -95,7 +95,7 @@ test.afterAll(async () => {
 
 test.describe("Engine and on-screen warning", () => {
   test("1. The list shows the engine seal and warning only where there is a warning", async ({ page }) => {
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     const cardMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_MYSQL }) });
     await expect(cardMysql.getByText("MySQL", { exact: true })).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("Engine and on-screen warning", () => {
   });
 
   test("2. edit shows the engine locked and its door", async ({ page }) => {
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     const cardMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_MYSQL }) });
     await cardMysql.getByRole("button", { name: "Edit" }).click();
@@ -120,7 +120,7 @@ test.describe("Engine and on-screen warning", () => {
   });
 
   test("3. create suggests the engine port, but does not change what the person typed", async ({ page }) => {
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     await page.getByRole("button", { name: "New connection" }).click();
     await expect(page.locator("#ext-port")).toHaveValue("5432");

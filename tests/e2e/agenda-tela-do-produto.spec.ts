@@ -1,6 +1,6 @@
-import { esperarARevelacaoNasCargas, expect, test, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 import { partsInTimeZone } from "../../lib/agenda/fuso";
 
 const wait = 60_000;
@@ -13,8 +13,8 @@ test.describe("the Agenda as the product owner uses it", () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(240_000);
     page = await browser.newPage();
-    esperarARevelacaoNasCargas(page);
-    await loginComoAdmin(page, lerCreds());
+    waitForRevealOnLoads(page);
+    await loginAsAdmin(page, readCredentials());
   });
 
   test.afterAll(async () => {

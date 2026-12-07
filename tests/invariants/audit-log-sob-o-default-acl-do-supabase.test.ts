@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
@@ -59,7 +59,7 @@ function errorOf(script: string): string | null {
     sql(script);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

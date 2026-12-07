@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "celular-f4-casca");
 
@@ -11,7 +11,7 @@ const FLOOR_OF_TAP = 44;
 
 test.describe.configure({ timeout: 120_000 });
 
-const creds = lerCreds();
+const creds = readCredentials();
 
 async function matches(
   page: Page,
@@ -46,7 +46,7 @@ test.describe("on your cell phone, with your finger", () => {
 
   test("[P1] switch, menu, drawer, tab and search have finger target", async ({ page }) => {
     mkdirSync(EVIDENCE, { recursive: true });
-    await loginComoAdmin(page, creds);
+    await loginAsAdmin(page, creds);
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
 
     await page.goto("/app/settings/notifications");
@@ -158,7 +158,7 @@ test.describe("on the computer, with the mouse", () => {
 
   test("[P1] control: the menu item remains at its usual height", async ({ page }) => {
     mkdirSync(EVIDENCE, { recursive: true });
-    await loginComoAdmin(page, creds);
+    await loginAsAdmin(page, creds);
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(false);
 
     await page.getByRole("button", { name: "User menu" }).click();

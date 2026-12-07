@@ -5,12 +5,12 @@ const LABELS = {
   emAtendimento: "In progress",
 } as const;
 
-export const tDireto = (text: string) => t(text);
+export const directTranslation = (text: string) => t(text);
 
-export function PainelDoOperador({ etapa: stage }: { etapa: keyof typeof LABELS }) {
+export function OperatorPanel({ etapa: stage }: { etapa: keyof typeof LABELS }) {
   return (
     <p>
-      {t("Fila atualizada")} · {t(LABELS[stage])} · {tDireto("sem chave nenhuma")}
+      {t("Fila atualizada")} · {t(LABELS[stage])} · {directTranslation("sem chave nenhuma")}
     </p>
   );
 }

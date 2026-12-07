@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 const h = vi.hoisted(() => ({
   guard: vi.fn(),
@@ -89,7 +89,7 @@ function multipart(bytes: number[] | Uint8Array<ArrayBuffer>, name: string, type
   const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const form = new FormData();
   form.append("file", new File([body], name, { type: type }));
-  return pedidoComTamanho(`http://localhost/api/v1/message-templates/${TPL}/midias`, {
+  return requestWithSize(`http://localhost/api/v1/message-templates/${TPL}/midias`, {
     method: "POST",
     body: form,
   });

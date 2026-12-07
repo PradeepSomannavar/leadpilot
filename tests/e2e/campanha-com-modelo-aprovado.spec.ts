@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const PORT = 3997;
 const URL_OF_DOUBLE = `http://127.0.0.1:${PORT}`;
@@ -135,7 +135,7 @@ async function login(page: Page, email: string, password: string): Promise<void>
 test.describe("Campaigns - official number sends approved model", () => {
   test.describe.configure({ mode: "serial", timeout: 240_000 });
 
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -718,8 +718,8 @@ test.describe("Campaigns - official number sends approved model", () => {
 test("text campaign prepares the reservation and the data filled by the same screen flow", async ({ page }) => {
   test.setTimeout(150_000);
   const { randomUUID } = await import("node:crypto");
-  const { credenciaisSupabaseDeTeste: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
-  const { loginComoAdmin: loginHowAdmin, lerCreds: readCreds } = await import("./helpers/login-admin");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const environment = credentialsSupabaseOfTeste();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(environment.url).hostname);
   const db = createClient(environment.url, environment.serviceRole, { auth: { persistSession: false } });

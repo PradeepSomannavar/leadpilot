@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 interface E2ECreds {
   password: string;
@@ -17,7 +17,7 @@ const creds = JSON.parse(
 ) as E2ECreds;
 const EVIDENCE = path.join(process.cwd(), "evidence", "busca-na-conversa");
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });

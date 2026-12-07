@@ -6,7 +6,7 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
-import { loginComoAdmin } from "./helpers/login-admin";
+import { loginAsAdmin } from "./helpers/login-admin";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w1");
@@ -67,7 +67,7 @@ async function login(page: Page, email: string): Promise<void> {
 }
 
 async function signInHowAdmin(page: Page): Promise<void> {
-  creds = (await loginComoAdmin(page, creds)) as typeof creds;
+  creds = (await loginAsAdmin(page, creds)) as typeof creds;
 }
 
 async function openConfiguration(page: Page): Promise<void> {

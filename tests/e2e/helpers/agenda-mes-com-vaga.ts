@@ -6,11 +6,11 @@ const MONTHS_PERCORRIDOS = 2;
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-export function mesDaChave(key: string): string {
+export function monthFromKey(key: string): string {
   return key.slice(0, 7);
 }
 
-export function mesDoGrid(firstDayOfGrid: string): string {
+export function gridMonth(firstDayOfGrid: string): string {
   const d = new Date(`${firstDayOfGrid}T00:00:00Z`);
   for (let step = 0; step < 7 && d.getUTCDate() !== 1; step++) {
     d.setUTCDate(d.getUTCDate() + 1);
@@ -18,13 +18,13 @@ export function mesDoGrid(firstDayOfGrid: string): string {
   return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}`;
 }
 
-export function distanciaEmMeses(of: string, to: string): number {
+export function monthsBetween(of: string, to: string): number {
   const [yearOf, monthOf] = of.split("-").map(Number) as [number, number];
   const [yearTo, monthTo] = to.split("-").map(Number) as [number, number];
   return yearTo * 12 + monthTo - (yearOf * 12 + monthOf);
 }
 
-export function mesSeguinte(month: string): string {
+export function nextMonth(month: string): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return number === 12 ? `${year + 1}-01` : `${year}-${two(number + 1)}`;
 }
@@ -36,26 +36,26 @@ async function keysOfCalendar(page: Page): Promise<string[]> {
   return keys.sort();
 }
 
-export async function mesVisivelNoPainel(page: Page): Promise<string> {
+export async function visibleDashboardMonth(page: Page): Promise<string> {
   const keys = await keysOfCalendar(page);
   expect(
     keys.length,
     "o mini-calendário não desenhou dia nenhum — o painel de marcação não chegou a montar",
   ).toBeGreaterThanOrEqual(28);
-  return mesDoGrid(keys[0]!);
+  return gridMonth(keys[0]!);
 }
 
-export async function diasComVagaNoMes(page: Page): Promise<string[]> {
-  const month = await mesVisivelNoPainel(page);
+export async function availableDaysInMonth(page: Page): Promise<string[]> {
+  const month = await visibleDashboardMonth(page);
   const acesos = await page
     .locator('[data-testid^="dia-"][data-disponivel="true"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")!.slice("dia-".length)));
-  return acesos.filter((key) => mesDaChave(key) === month).sort();
+  return acesos.filter((key) => monthFromKey(key) === month).sort();
 }
 
-export async function exigirMesDeAberturaComVaga(page: Page): Promise<void> {
+export async function requireOpeningMonthWithAvailability(page: Page): Promise<void> {
   await expect
-    .poll(() => diasComVagaNoMes(page), {
+    .poll(() => availableDaysInMonth(page), {
       timeout: WAIT_OF_QUERY,
       message:
         "o painel abriu num mês sem nenhum dia com vaga. A regra de `PainelDeMarcacao.tsx` " +
@@ -66,15 +66,15 @@ export async function exigirMesDeAberturaComVaga(page: Page): Promise<void> {
     .not.toEqual([]);
 }
 
-export async function irParaOMesDoPainel(page: Page, target: string): Promise<void> {
+export async function goToDashboardMonth(page: Page, target: string): Promise<void> {
   for (let step = 0; step < 12; step++) {
-    const visible = await mesVisivelNoPainel(page);
-    const distancia = distanciaEmMeses(visible, target);
+    const visible = await visibleDashboardMonth(page);
+    const distancia = monthsBetween(visible, target);
     if (distancia === 0) return;
     const button = distancia > 0 ? "mes-seguinte" : "mes-anterior";
     await page.getByTestId(button).click();
     await expect
-      .poll(() => mesVisivelNoPainel(page), {
+      .poll(() => visibleDashboardMonth(page), {
         timeout: WAIT_OF_QUERY,
         message:
           `o calendário não saiu de ${visible} depois do clique em \`${button}\` ` +
@@ -83,7 +83,7 @@ export async function irParaOMesDoPainel(page: Page, target: string): Promise<vo
       .not.toBe(visible);
   }
   expect(
-    await mesVisivelNoPainel(page),
+    await visibleDashboardMonth(page),
     `o calendário não chegou a ${target} em doze passos — o alvo está fora da janela que a tela desenha`,
   ).toBe(target);
 }
@@ -95,7 +95,7 @@ async function serveInMonthInScreen(
 ): Promise<string[]> {
   try {
     await expect
-      .poll(async () => (await diasComVagaNoMes(page)).filter(accept), {
+      .poll(async () => (await availableDaysInMonth(page)).filter(accept), {
         timeout: ceiling,
         intervals: [50, 100, 250, 500, 1_000],
       })
@@ -103,10 +103,10 @@ async function serveInMonthInScreen(
   } catch {
     return [];
   }
-  return (await diasComVagaNoMes(page)).filter(accept).sort();
+  return (await availableDaysInMonth(page)).filter(accept).sort();
 }
 
-export async function garantirDiaComVagaNoMes(
+export async function ensureAvailableDayInMonth(
   page: Page,
   accept: (day: string) => boolean,
   why: string,
@@ -119,7 +119,7 @@ export async function garantirDiaComVagaNoMes(
     const serve = await serveInMonthInScreen(page, accept, ceiling);
     if (serve.length > 0) return serve;
     if (jump === months) break;
-    await irParaOMesDoPainel(page, mesSeguinte(await mesVisivelNoPainel(page)));
+    await goToDashboardMonth(page, nextMonth(await visibleDashboardMonth(page)));
   }
 
   throw new Error(

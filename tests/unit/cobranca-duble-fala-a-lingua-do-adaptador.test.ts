@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "../e2e/fixtures/provedor-de-cobranca";
+import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
 
 const state = vi.hoisted(() => ({ base: "", chave: ["rk", "test", "contratoDoDuble0123"].join("_") }));
 
@@ -21,10 +21,10 @@ vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({
 const received: Array<{ corpo: string; assinatura: string }> = [];
 let receptor: Server;
 let urlDoReceptor = "";
-let double: ProvedorDeCobrancaFalso;
+let double: FakeBillingProvider;
 
 beforeAll(async () => {
-  double = await subirProvedorDeCobranca({ porta: 0 });
+  double = await startBillingProvider({ porta: 0 });
   state.base = double.base;
   receptor = createServer((req, response) => {
     const parts: Buffer[] = [];

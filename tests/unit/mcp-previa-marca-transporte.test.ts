@@ -13,18 +13,18 @@ import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
-import { abrirMcpDaPrevia } from "../support/mcp-previa-http";
+import { startPreviewMcp } from "../support/mcp-previa-http";
 
 const ORG = "a3564000-0000-4000-8000-000000000001";
 const CONTACT = "a3564000-0000-4000-8000-000000000002";
 const NAME = "consulta_sintetica";
-const open: Awaited<ReturnType<typeof abrirMcpDaPrevia>>[] = [];
+const open: Awaited<ReturnType<typeof startPreviewMcp>>[] = [];
 afterEach(async () => {
   const results = await Promise.allSettled(open.splice(0).map((s) => s.fechar()));
   for (const r of results) if (r.status === "rejected") throw r.reason;
 });
 async function provider(name = NAME, hint: { leitura?: boolean } = { leitura: true }) {
-  const s = await abrirMcpDaPrevia([{ name: name, leitura: hint.leitura }]); open.push(s); return s;
+  const s = await startPreviewMcp([{ name: name, leitura: hint.leitura }]); open.push(s); return s;
 }
 function gate(): GateContext {
   return { now: new Date("2026-09-07T15:00:00Z"), body: "", optedOut: false,

@@ -11,9 +11,9 @@ import {
   completeTurnForEnrollment,
   type TurnResult,
 } from "@/lib/followup/turn-bridge";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const DB_URL = env.SUPABASE_DB_URL;
 if (!DB_URL) throw new Error("Missing SUPABASE_DB_URL in .env.local");

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 const deps = vi.hoisted(() => ({ role: vi.fn(), support: vi.fn(), audit: vi.fn(), client: vi.fn(), admin: vi.fn(), modulo: vi.fn() }));
@@ -21,7 +21,7 @@ const authenticateAs = (locale: "pt-BR" | "es") =>
 
 const importFlow = async (file: unknown) =>
   POST(
-    await pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
+    await requestWithSize("http://localhost/api/v1/ai/followup-flows/import", {
       method: "POST",
       body: JSON.stringify({ file }),
       headers: { "content-type": "application/json" },
@@ -58,7 +58,7 @@ describe("POST /followup-flows/import — the request body also reads in the imp
   ] as const)("%s", async (locale, line) => {
     authenticateAs(locale);
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
+      await requestWithSize("http://localhost/api/v1/ai/followup-flows/import", {
         method: "POST",
         body: JSON.stringify({ file: FILE_WITHOUT_GRAPH, name: 5 }),
         headers: { "content-type": "application/json" },

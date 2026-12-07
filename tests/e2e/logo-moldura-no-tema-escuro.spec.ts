@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page, type Locator } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./helpers/test";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
@@ -325,7 +325,7 @@ test.describe("the logo frame in the dark theme", () => {
   test("(3) the INPUT SCREEN repeats the two measurements, without any session", async ({ browser }) => {
     for (const theme of ["dark", "light"] as const) {
       const context = await browser.newContext();
-      context.on("page", esperarARevelacaoNasCargas);
+      context.on("page", waitForRevealOnLoads);
       try {
         const pageLocal = await context.newPage();
         await pageLocal.addInitScript((t) => window.localStorage.setItem("deskcomm-theme", t), theme);
@@ -487,7 +487,7 @@ test.describe("the logo frame in the dark theme", () => {
       expect(backgroundETransparent((await measureFrame(logo)).fundo)).toBe(true);
       await page.screenshot({ path: evidence(`7-barra-${theme}.png`) });
       const context = await browser.newContext();
-      context.on("page", esperarARevelacaoNasCargas);
+      context.on("page", waitForRevealOnLoads);
       try {
         const fachada = await context.newPage();
         await fachada.addInitScript((t) => localStorage.setItem("deskcomm-theme", t), theme);
@@ -532,7 +532,7 @@ test.describe("the logo frame in the dark theme", () => {
 
   test.afterAll(async ({ browser }) => {
     const context = await browser.newContext();
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     try {
       const pageLocal = await context.newPage();
       await loginWithTotp(pageLocal, creds.users.dono!.email, secret());

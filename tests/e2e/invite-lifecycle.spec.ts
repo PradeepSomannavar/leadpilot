@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { waitForEmail, extractAuthConfirmLink, seguirLinkDeAcesso, uniqueEmail } from "./helpers/auth";
+import { waitForEmail, extractAuthConfirmLink, followAccessLink, uniqueEmail } from "./helpers/auth";
 
 import { signInviteToken } from "../../lib/auth/invite-token";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
@@ -120,7 +120,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
     await resetInvitee();
 
     const ctx = await browser.newContext();
-    ctx.on("page", esperarARevelacaoNasCargas);
+    ctx.on("page", waitForRevealOnLoads);
     const page = await ctx.newPage();
     await page.goto("/login");
     await page.locator("#email").fill(base.users.agent!.email);
@@ -137,7 +137,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
     await ctx.close();
 
     const mctx = await browser.newContext();
-    mctx.on("page", esperarARevelacaoNasCargas);
+    mctx.on("page", waitForRevealOnLoads);
     const mp = await mctx.newPage();
     await mp.goto("/login");
     await mp.locator("#email").fill(base.users.admin!.email);
@@ -149,7 +149,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
 
   test("1. happy cycle: invite → accept → become an agent → go to inbox", async ({ browser }) => {
     const adminCtx = await browser.newContext();
-    adminCtx.on("page", esperarARevelacaoNasCargas);
+    adminCtx.on("page", waitForRevealOnLoads);
     const adminPage = await adminCtx.newPage();
     await loginAdminTotp(adminPage);
     const { acceptUrl, failed } = await issueInvite(adminPage, inv.invitee_email, "agent");
@@ -160,7 +160,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
     expect(await membershipCount()).toBe(0);
 
     const inviteeCtx = await browser.newContext();
-    inviteeCtx.on("page", esperarARevelacaoNasCargas);
+    inviteeCtx.on("page", waitForRevealOnLoads);
     const page = await inviteeCtx.newPage();
     await page.goto("/login");
     await page.locator("#email").fill(inv.invitee_email);
@@ -215,7 +215,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
     const ctx = await browser.newContext();
-    ctx.on("page", esperarARevelacaoNasCargas);
+    ctx.on("page", waitForRevealOnLoads);
     const page = await ctx.newPage();
     await login(page, inv.invitee_email);
     await page.goto(`/team/accept-invite/${token}`);
@@ -230,7 +230,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
 
   test("5. already_member: reinvite someone who is already a member → failed already_member", async ({ browser }) => {
     const ctx = await browser.newContext();
-    ctx.on("page", esperarARevelacaoNasCargas);
+    ctx.on("page", waitForRevealOnLoads);
     const page = await ctx.newPage();
     await loginAdminTotp(page);
     const { failed } = await issueInvite(page, inv.invitee_email, "agent");
@@ -355,7 +355,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
     browser,
   }) => {
     const ctx = await browser.newContext();
-    ctx.on("page", esperarARevelacaoNasCargas);
+    ctx.on("page", waitForRevealOnLoads);
     const page = await ctx.newPage();
     await loginAdminTotp(page);
     const { acceptUrl } = await issueInvite(page, FRESH_EMAIL, "agent");
@@ -372,7 +372,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
 
   test("14. admin resends via line menu", async ({ browser }) => {
     const ctx = await browser.newContext();
-    ctx.on("page", esperarARevelacaoNasCargas);
+    ctx.on("page", waitForRevealOnLoads);
     const page = await ctx.newPage();
     await loginAdminTotp(page);
     await page.goto("/app/team");
@@ -393,7 +393,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
 
   test("15. admin revokes; the token ceases to be valid even within the deadline", async ({ browser }) => {
     const adminCtx = await browser.newContext();
-    adminCtx.on("page", esperarARevelacaoNasCargas);
+    adminCtx.on("page", waitForRevealOnLoads);
     const adminPage = await adminCtx.newPage();
     await loginAdminTotp(adminPage);
 
@@ -421,7 +421,7 @@ test.describe("invitation lifecycle (end-to-end + adversarial)", () => {
     await adminCtx.close();
 
     const inviteeCtx = await browser.newContext();
-    inviteeCtx.on("page", esperarARevelacaoNasCargas);
+    inviteeCtx.on("page", waitForRevealOnLoads);
     const ip = await inviteeCtx.newPage();
     await ip.goto("/login");
     await ip.locator("#email").fill(FRESH_EMAIL);
@@ -473,10 +473,10 @@ test("new invitation: toggle registration/login, confirm in Mailpit and only joi
   expect(before.error).toBeNull();
   expect(before.data.users.some((u) => u.email === email)).toBe(false);
   const adminCtx = await browser.newContext();
-  adminCtx.on("page", esperarARevelacaoNasCargas);
+  adminCtx.on("page", waitForRevealOnLoads);
   const adminPage = await adminCtx.newPage();
   const ctx = await browser.newContext();
-  ctx.on("page", esperarARevelacaoNasCargas);
+  ctx.on("page", waitForRevealOnLoads);
   const page = await ctx.newPage();
   let userId: string | undefined;
   try {
@@ -514,7 +514,7 @@ test("new invitation: toggle registration/login, confirm in Mailpit and only joi
     const html = await waitForEmail(email, "Confirm your email");
     const link = extractAuthConfirmLink(html, baseURL!);
     expect(Boolean(new URL(link).searchParams.get("token_hash"))).toBe(true);
-    await seguirLinkDeAcesso(page, link);
+    await followAccessLink(page, link);
     await expect(page).toHaveURL(/\/app\//);
     const after = await svc.auth.admin.listUsers({ page: 1, perPage: 1000 });
     expect(after.error).toBeNull();

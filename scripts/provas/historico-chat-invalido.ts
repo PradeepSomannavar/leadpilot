@@ -12,7 +12,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { runRound } from "../../lib/channels/historico/rodada";
 import { WahaClient } from "../../lib/waha/client";
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../lib/env-de-teste";
 
 const NOTICE = "0@s.whatsapp.net";
 const PHONE = "5511900000001@s.whatsapp.net";
@@ -143,9 +143,9 @@ async function main() {
     ]) {
       assert(process.env[keyLocal], `Falta ${keyLocal} no ambiente do banco descartável.`);
     }
-    const credentials = credenciaisSupabaseDeTeste();
+    const credentials = testSupabaseCredentials();
     assert(
-      destinoEhLocal(credentials.url) && destinoEhLocal(credentials.dbUrl),
+      isLocalTarget(credentials.url) && isLocalTarget(credentials.dbUrl),
       "Prova restrita ao banco local descartável.",
     );
     db = createClient(credentials.url, credentials.serviceRole, {

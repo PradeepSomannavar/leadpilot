@@ -43,7 +43,7 @@ import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifes
 import ManifestacaoPage from "@/app/app/ouvidoria/[id]/page";
 import OmbudsmanPage from "@/app/app/ouvidoria/page";
 import { createClient } from "@/lib/supabase/server";
-import { OUTRA_ORG, ORG_ID, USER_ID, makeDb, type DbOpts } from "@/tests/helpers/stages-db-double";
+import { OTHER_ORG, ORG_ID, USER_ID, makeDb, type DbOpts } from "@/tests/helpers/stages-db-double";
 
 const MAN = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -59,7 +59,7 @@ const MAN = {
 
 const MAN_B = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  organization_id: OUTRA_ORG,
+  organization_id: OTHER_ORG,
   protocolo: "OUV-20261028-BBBB2222",
   canal: "telefone",
   texto: "Relato sigiloso da empresa B.",
@@ -421,7 +421,7 @@ describe("status change", () => {
     const result = await changeReportStatus({
       id: MAN.id,
       status: "em_analise",
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
     } as never);
 
     expect(result).toEqual({ ok: false, error: "validation_failed" });

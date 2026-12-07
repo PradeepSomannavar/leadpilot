@@ -5,7 +5,7 @@ import { sendBody } from '@/lib/agent-engine/edge/crm/send-message';
 import type { HandlerCtx } from '@/lib/api/handlers/types';
 import { deriveActor } from '@/lib/mcp/auth';
 import type { SendMessageInput } from '@/lib/schemas';
-import { criarDubleDoHandler } from '@/tests/helpers/duble-do-handler';
+import { createHandlerDouble } from '@/tests/helpers/duble-do-handler';
 import { env } from '@/lib/env';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -74,7 +74,7 @@ function doubleDo(
   templateRow: Row | null = null,
   opts: { semColunaArquivada?: boolean; channelMetadata?: Row } = {},
 ) {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation,
     templateRow,
     channelMetadata: opts.channelMetadata,
@@ -220,7 +220,7 @@ describe('sendMessageHandler — the 6 send outcomes', () => {
     wahaConfigured(true);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const double = criarDubleDoHandler({ conversation: conversationRow() });
+    const double = createHandlerDouble({ conversation: conversationRow() });
 
     await expect(
       sendMessageHandler(double.supabase, ctx, textInput({ type: 'document', body: undefined, media_url: url })),
@@ -520,7 +520,7 @@ describe('sendMessageHandler — company stuff via the same media path', () => {
     wahaConfigured(true);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const double = criarDubleDoHandler({ conversation: conversationRow({ isBlocked: true }) });
+    const double = createHandlerDouble({ conversation: conversationRow({ isBlocked: true }) });
 
     await expect(sendMessageHandler(double.supabase, ctx, bodyMaterial())).rejects.toMatchObject({
       status: 403,
@@ -533,7 +533,7 @@ describe('sendMessageHandler — company stuff via the same media path', () => {
     wahaConfigured(true);
     const fetchMock = vi.fn(async (...args: unknown[]) => Response.json({ id: { _serialized: 'MAT1' } }));
     vi.stubGlobal('fetch', fetchMock);
-    const double = criarDubleDoHandler({ conversation: conversationRow() });
+    const double = createHandlerDouble({ conversation: conversationRow() });
 
     const msg = await sendMessageHandler(double.supabase, ctx, bodyMaterial());
 

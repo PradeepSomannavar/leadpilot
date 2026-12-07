@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 const SPACE = "voice-agent/audiosocket-de-entrada:";
 
 
-export function uuidDoAudioSocketDeEntrada(channelId: string): string {
+export function inboundAudioSocketUuid(channelId: string): string {
   const b = createHash("sha1")
     .update(SPACE + channelId)
     .digest()
@@ -23,6 +23,6 @@ export function uuidDoAudioSocketDeEntrada(channelId: string): string {
 
 
 
-export function idsDaLinhaDoCanal(channelId: string): string[] {
-  return [channelId, uuidDoAudioSocketDeEntrada(channelId)];
+export function channelRowIds(channelId: string): string[] {
+  return [channelId, inboundAudioSocketUuid(channelId)];
 }

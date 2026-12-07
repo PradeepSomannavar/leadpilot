@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { planejarAtualizacao, type IdiomaDoPlano } from "./atualizacao";
+import { planUpdate, type PlanLanguage } from "./atualizacao";
 
 const HELP = `Planeja a manutenção do curso entre commits, sem abrir o app ou segredos.
 
@@ -23,7 +23,7 @@ try {
     let head: string | undefined;
     let base: string | undefined;
     let output: string | undefined;
-    const languages: IdiomaDoPlano[] = [];
+    const languages: PlanLanguage[] = [];
     for (let i = 0; i < args.length; i++) {
       const key = args[i];
       if (!["--head", "--base", "--idioma", "--saida"].includes(key!)) throw new Error("opção desconhecida; use --help");
@@ -37,7 +37,7 @@ try {
         languages.push(value);
       }
     }
-    const plan = planejarAtualizacao({ repositorio: process.cwd(), head, base, idiomas: languages.length ? languages : undefined });
+    const plan = planUpdate({ repositorio: process.cwd(), head, base, idiomas: languages.length ? languages : undefined });
     const json = `${JSON.stringify(plan, null, 2)}\n`;
     if (output) {
       mkdirSync(path.dirname(path.resolve(output)), { recursive: true });

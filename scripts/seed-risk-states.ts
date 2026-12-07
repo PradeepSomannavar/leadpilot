@@ -3,12 +3,12 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { seedRiskStates } from "@/lib/leads/risk-seed";
-import { carregarEnvLocal } from "./lib/env-de-teste";
+import { loadEnvLocal } from "./lib/env-de-teste";
 
 function env(): Record<string, string> {
 
 
-  return carregarEnvLocal();
+  return loadEnvLocal();
 }
 
 async function main(): Promise<void> {

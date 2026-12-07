@@ -10,14 +10,14 @@ import {
   type AriEvent,
 } from "@/lib/voip/ariClient";
 import { AudioSocketCallBridge } from "./audioSocketBridge";
-import { montarAgendaDaVoz } from "./agenda-da-voz";
-import { idsDaLinhaDoCanal, uuidDoAudioSocketDeEntrada } from "./canal-de-entrada";
+import { buildVoiceCalendar } from "./agenda-da-voz";
+import { channelRowIds, inboundAudioSocketUuid } from "./canal-de-entrada";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveVoiceAgent } from "@/lib/ai/agents";
 import { resolveOrCreateCallerContact, type CallContact } from "@/lib/voip/resolve-caller";
 import {
-  deveRecusarChamada,
-  deveRecusarChamadaPessoal,
+  shouldRejectCall,
+  shouldRejectPersonalCall,
   END_REASON_CONTACT_BLOCKED,
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
@@ -27,7 +27,7 @@ import { isOperating } from "@/lib/organizacao/operante";
 import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
 import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
-import { linhaDaLigacao } from "./uso-da-sessao";
+import { callRow } from "./uso-da-sessao";
 
 const supabaseAdmin = createAdminClient();
 
@@ -70,7 +70,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  if (deveRecusarChamada(contatoDeQuemLiga?.is_blocked)) {
+  if (shouldRejectCall(contatoDeQuemLiga?.is_blocked)) {
     const now = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
       organization_id: routing.organization_id,
@@ -96,7 +96,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  if (deveRecusarChamadaPessoal(contatoDeQuemLiga?.is_personal)) {
+  if (shouldRejectPersonalCall(contatoDeQuemLiga?.is_personal)) {
     const now = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
       organization_id: routing.organization_id,
@@ -122,7 +122,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  const audioSocketUuid = uuidDoAudioSocketDeEntrada(channel.id);
+  const audioSocketUuid = inboundAudioSocketUuid(channel.id);
 
   const { data: callRow, error } = await supabaseAdmin
     .from("voice_calls")
@@ -251,7 +251,7 @@ async function finalizeAudioSocketCall(uuid: string) {
   const session = call.bridge.usoDaSessao();
   await recordAiCall(
     supabaseAdmin,
-    linhaDaLigacao({
+    callRow({
       organizationId: call.organizationId,
       agentId: call.agentId,
       contactId: call.contactId,
@@ -376,7 +376,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
 
     ...(agent.agendaNaLigacao && contactIdOfCall
       ? {
-          agenda: montarAgendaDaVoz({
+          agenda: buildVoiceCalendar({
             supabase: supabaseAdmin,
             organizationId: callRow.organization_id,
             callId: callRow.id,
@@ -459,7 +459,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
   const { data, error } = await supabaseAdmin
     .from("voice_calls")
     .update({ status: "ended", end_reason: "timeout", ended_at: new Date().toISOString() })
-    .in("asterisk_channel_id", idsDaLinhaDoCanal(channelId))
+    .in("asterisk_channel_id", channelRowIds(channelId))
     .eq("status", "ringing")
     .select("id, organization_id, direction, contact_id, peer_phone")
     .maybeSingle();

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ cancel: vi.fn(), fail: vi.fn(), discard: vi.fn
 vi.mock("@/lib/agent-engine/queue/queue", () => ({ cancelJob: mocks.cancel, failJob: mocks.fail }));
 vi.mock("@/lib/atendimento/descartar-followup-obsoleto", () => ({ discardStaleFollowup: mocks.discard }));
 vi.mock("@/lib/atendimento/aviso-caso-obsoleto", () => ({ notifyStaleCaseReply: mocks.notify }));
-import { disporJobAposFalha } from "@/workers/agent-worker/dispor-job-apos-falha";
+import { handleJobAfterFailure } from "@/workers/agent-worker/dispor-job-apos-falha";
 
 const pool = {} as Pool;
 const log = { warn: vi.fn() };
@@ -15,31 +15,31 @@ const job = { id: "job", organization_id: "org", kind: "followup_turn", payload:
 beforeEach(() => vi.clearAllMocks());
 
 it("the obsolete follow-up catch branch uses discard and its log, not fail/retry", async () => {
-  await disporJobAposFalha(pool, job, "worker", new StaleServiceBoundaryError(), true, log);
+  await handleJobAfterFailure(pool, job, "worker", new StaleServiceBoundaryError(), true, log);
   expect(mocks.discard).toHaveBeenCalledWith(pool, job, "worker", log);
   expect(mocks.cancel).not.toHaveBeenCalled();
   expect(mocks.fail).not.toHaveBeenCalled();
 });
 it("obsolete case warns before canceling with original lease", async () => {
   const caseValue = { ...job, kind: "case_reply_turn", payload: { case_id: "case" } } as JobRow;
-  await disporJobAposFalha(pool, caseValue, "worker", new StaleServiceBoundaryError(), true, log);
+  await handleJobAfterFailure(pool, caseValue, "worker", new StaleServiceBoundaryError(), true, log);
   expect(mocks.notify).toHaveBeenCalledWith(pool, "org", "case");
   expect(mocks.cancel).toHaveBeenCalledWith(pool, "job", "worker", "service_boundary_stale", job.claim_acquired_at);
   expect(mocks.notify.mock.invocationCallOrder[0]).toBeLessThan(mocks.cancel.mock.invocationCallOrder[0]!);
   expect(mocks.discard).not.toHaveBeenCalled();
 });
 it("another permanent veto preserves cancellation, without creating follow-up discard", async () => {
-  await disporJobAposFalha(pool, job, "worker", new Error("veto\nmais detalhes"), true, log);
+  await handleJobAfterFailure(pool, job, "worker", new Error("veto\nmais detalhes"), true, log);
   expect(mocks.cancel).toHaveBeenCalledWith(pool, "job", "worker", "veto", job.claim_acquired_at);
   expect(mocks.discard).not.toHaveBeenCalled();
 });
 it("transient failure maintains retry with lease precision", async () => {
   const error = new Error("banco indisponível");
-  await disporJobAposFalha(pool, job, "worker", error, false, log);
+  await handleJobAfterFailure(pool, job, "worker", error, false, log);
   expect(mocks.fail).toHaveBeenCalledWith(pool, "job", "worker", error, job.claim_acquired_at);
   expect(mocks.discard).not.toHaveBeenCalled();
 });
 it("storage failure propagates to double failure catch", async () => {
   mocks.discard.mockRejectedValueOnce(new Error("descarte indisponível"));
-  await expect(disporJobAposFalha(pool, job, "worker", new StaleServiceBoundaryError(), true, log)).rejects.toThrow("descarte indisponível");
+  await expect(handleJobAfterFailure(pool, job, "worker", new StaleServiceBoundaryError(), true, log)).rejects.toThrow("descarte indisponível");
 });

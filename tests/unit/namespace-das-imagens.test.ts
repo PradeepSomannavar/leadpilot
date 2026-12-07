@@ -5,11 +5,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  corridaInternaDeFork,
-  DONO_DESTE_REPO,
-  donoConfiavelDoRunner,
-  donoDo,
-  NAMESPACE_DESTE_REPO,
+  internalForkRun,
+  THIS_REPO_OWNER,
+  trustedRunnerOwner,
+  ownerOf,
+  THIS_REPO_NAMESPACE,
 } from "./_identidade-deste-repo";
 
 const ROOT = process.cwd();
@@ -55,11 +55,11 @@ function reposDoKit(): string[] {
 describe("the image namespace has one anchor, and only one", () => {
   it("IMG_NS is the literal value this repository publishes", (ctx) => {
     ctx.skip(
-      corridaInternaDeFork(),
+      internalForkRun(),
       `corrida interna do fork de ${process.env.GITHUB_REPOSITORY_OWNER}: ` +
         "o namespace das imagens é dele, não nosso",
     );
-    expect(imgNs(), RECADO_TO_FORK).toBe(NAMESPACE_DESTE_REPO);
+    expect(imgNs(), RECADO_TO_FORK).toBe(THIS_REPO_NAMESPACE);
   });
 
   it("IMG_NS has the form <registry>/<owner> — the only one that GHCR publishes", () => {
@@ -88,7 +88,7 @@ describe("compose's default says the same as the kit", () => {
 
 describe("the kit points to what the CI actually publishes", () => {
   it("code defaults and source labels point to this repository", () => {
-    const repo = `https://github.com/${DONO_DESTE_REPO}/DeskcommCRM`;
+    const repo = `https://github.com/${THIS_REPO_OWNER}/DeskcommCRM`;
     for (const script of ["install.sh", "comecar.sh"]) {
       const text = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", script), "utf8");
       expect(text).toContain(`REPO_URL="\${REPO_URL:-${repo}.git}"`);
@@ -197,7 +197,7 @@ describe("ratchet: no one repeats the namespace anymore", () => {
     try {
       output = execFileSync(
         "grep",
-        ["-rlF", NAMESPACE_DESTE_REPO, ".", ...deletesDir, ...deletesArq],
+        ["-rlF", THIS_REPO_NAMESPACE, ".", ...deletesDir, ...deletesArq],
         { cwd: ROOT, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
       );
     } catch (e) {
@@ -216,7 +216,7 @@ describe("ratchet: no one repeats the namespace anymore", () => {
 
   it("the scan sees the literal where it is — otherwise silence is worthless", () => {
     const target = "tests/unit/_identidade-deste-repo.ts";
-    const output = execFileSync("grep", ["-rlF", NAMESPACE_DESTE_REPO, target], {
+    const output = execFileSync("grep", ["-rlF", THIS_REPO_NAMESPACE, target], {
       cwd: ROOT,
       encoding: "utf8",
     });

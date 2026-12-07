@@ -26,7 +26,7 @@ function find(name: string): string | null {
   return null;
 }
 
-export function binariosDoSistema(destination: string): string {
+export function systemBinaries(destination: string): string {
   mkdirSync(destination, { recursive: true });
   const missing: string[] = [];
   for (const name of OF_SISTEMA) {
@@ -46,4 +46,4 @@ export function binariosDoSistema(destination: string): string {
   return destination;
 }
 
-export const BINARIOS_DO_SISTEMA: readonly string[] = OF_SISTEMA;
+export const SYSTEM_BINARIES: readonly string[] = OF_SISTEMA;

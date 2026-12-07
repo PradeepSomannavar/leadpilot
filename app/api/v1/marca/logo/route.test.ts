@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
@@ -131,7 +131,7 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -154,7 +154,7 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
     form.set("escopo", "organizacao");
     form.set("file", pngFile());
     const { POST } = await import("./route");
-    const res = await POST(await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }));
+    const res = await POST(await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }));
     expect(res.status).toBe(403);
     expect(spy.fromChamadas).toHaveLength(0);
   });
@@ -236,7 +236,7 @@ describe("escopo=instalacao — only the server owner can access it, without tou
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(403);
@@ -255,7 +255,7 @@ describe("escopo=instalacao — only the server owner can access it, without tou
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -281,7 +281,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -323,7 +323,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(422);
@@ -343,7 +343,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(422);

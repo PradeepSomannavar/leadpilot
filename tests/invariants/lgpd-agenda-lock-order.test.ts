@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, expect, it } from "vitest";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin } from "./followup-service-origin";
 
 const pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`, max: 5 });
 afterAll(() => pool.end());
@@ -134,7 +134,7 @@ it.each([[false, true], [true, true], [true, false]])("UPDATE raw true previous=
 });
 
 it("Real inbound uses mutex before FKs and the following cascade composes the message", async () => {
-  const f = await fixture(), boundary = await criarOrigemDeFollowup(pool, f.org, f.contact), message = randomUUID();
+  const f = await fixture(), boundary = await createFollowUpOrigin(pool, f.org, f.contact), message = randomUUID();
   const channel = (await pool.query("select channel_session_id from conversations where id=$1", [boundary.conversation_id])).rows[0].channel_session_id;
   const a = await pool.connect(), b = await pool.connect(), observer = await pool.connect();
   const apid = (await a.query("select pg_backend_pid() pid")).rows[0].pid, bpid = (await b.query("select pg_backend_pid() pid")).rows[0].pid;

@@ -6,8 +6,8 @@ import * as path from "node:path";
 import type { Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 import { expect, test } from "./helpers/test";
 
 const PORT = 3996;
@@ -30,7 +30,7 @@ const PHONE_B = `+55119813${SUFFIX.slice(-5)}`;
 const ENTRADA = "/api/v1/webhooks/canal-da-instalacao";
 const KEYS_OF_WEBHOOK = ["ZERNIO_PLATFORM_WEBHOOK_SECRET", "ZERNIO_PLATFORM_WEBHOOK_ID"];
 
-type Creds = CredsE2E & { org_id: string };
+type Creds = E2eCredentials & { org_id: string };
 
 interface Order {
   metodo: string;
@@ -179,7 +179,7 @@ test.describe("Connections — official number with one click, via the installat
     "precisa do servidor com ZERNIO_API_BASE_URL e ZERNIO_PLATFORM_API_KEY do dublê",
   );
 
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -279,7 +279,7 @@ test.describe("Connections — official number with one click, via the installat
     page,
   }) => {
     fs.mkdirSync(EVIDENCE, { recursive: true });
-    creds = { ...creds, ...(await loginComoAdmin(page, creds)) };
+    creds = { ...creds, ...(await loginAsAdmin(page, creds)) };
     await page.goto("/app/connections?aba=parceiro");
 
     const button = page.getByRole("button", { name: /^Conectar (meu|mi) WhatsApp$/ });
@@ -370,7 +370,7 @@ test.describe("Connections — official number with one click, via the installat
     page,
   }) => {
     test.skip(!sessionId, "depende do caso anterior");
-    creds = { ...creds, ...(await loginComoAdmin(page, creds)) };
+    creds = { ...creds, ...(await loginAsAdmin(page, creds)) };
     const r = await page.request.delete(`/api/v1/channel-sessions/${sessionId}`);
     expect(r.status()).toBe(200);
     expect(

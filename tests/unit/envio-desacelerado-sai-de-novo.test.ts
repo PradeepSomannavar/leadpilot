@@ -46,7 +46,7 @@ import {
 import { THROTTLED_RETRY_EVENT, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
 import { messageRetry } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -154,7 +154,7 @@ describe("sending writes `queued` and ASKS for a new attempt", () => {
       "fetch",
       vi.fn(async () => answer(429, { error: "Rate limited", code: "rate_limited" }, { "retry-after": "120" })),
     );
-    const { supabase, capturas } = criarDubleDoHandler({ conversation: conversation() });
+    const { supabase, capturas } = createHandlerDouble({ conversation: conversation() });
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-1" };
 
     const msg = await sendMessageHandler(supabase, ctx, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput);
@@ -177,7 +177,7 @@ describe("sending writes `queued` and ASKS for a new attempt", () => {
       "fetch",
       vi.fn(async () => answer(429, { error: "Rate limited", code: "rate_limited" }, { "retry-after": "120" })),
     );
-    const { supabase, capturas } = criarDubleDoHandler({ conversation: conversation() });
+    const { supabase, capturas } = createHandlerDouble({ conversation: conversation() });
     const ctx: HandlerCtx = {
       organization_id: ORG,
       actor: { type: "webhook_source", id: "campaign:c-1" },

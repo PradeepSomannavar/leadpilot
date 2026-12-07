@@ -2,16 +2,16 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, esperarARevelacao, type Locator, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, waitForReveal, type Locator, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence", "tokens-visual-2026-11-01");
 const PHONE = { width: 375, height: 812 };
 
-let creds: CredsE2E = lerCreds();
+let creds: E2eCredentials = readCredentials();
 
 function fixturesOfPublication(): { credential_id: string; channel_session_id: string } {
   const read = () =>
@@ -33,7 +33,7 @@ test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 });
 
 async function photo(page: Page, name: string): Promise<void> {
@@ -247,7 +247,7 @@ test.describe("AI Memory weight warning limit", () => {
       await photo(page, "memoria-03-375px");
 
       const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, locale: "pt-BR" });
-      ctx.on("page", esperarARevelacaoNasCargas);
+      ctx.on("page", waitForRevealOnLoads);
       try {
         const manager = await ctx.newPage();
         await manager.goto("/login");
@@ -256,7 +256,7 @@ test.describe("AI Memory weight warning limit", () => {
         await manager.getByRole("button", { name: "Log in", exact: true }).click();
         await manager.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
         await manager.goto("/app/ai/memory");
-        await esperarARevelacao(manager);
+        await waitForReveal(manager);
         const reading = manager.getByTestId("memoria-limite");
         await expect(reading).toHaveText("Mostrar o aviso de peso acima de 100 tokens");
         console.info(`[prova-memoria] gerente="${(await reading.innerText()).trim()}"`);

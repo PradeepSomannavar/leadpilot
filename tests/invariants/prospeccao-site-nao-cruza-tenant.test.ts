@@ -5,7 +5,7 @@ import pg from "pg";
 import type { McpContext } from "@/lib/mcp/types";
 import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospeccao-site";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -20,7 +20,7 @@ const pool = new pg.Pool({
   password: "postgres",
   database: "postgres",
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 afterAll(() => pool.end());
 
 function siteRecorded(classValue: string) {

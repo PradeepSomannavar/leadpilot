@@ -24,14 +24,14 @@ describe("channel sessions created by E2E", () => {
 
   it("Playwright calls cleanup even when a spec fails", () => {
     expect(CONFIG).toContain('globalTeardown: "./tests/e2e/global-teardown.ts"');
-    expect(TEARDOWN).toContain("limparSessoesDeCanalE2E");
+    expect(TEARDOWN).toContain("clearE2EChannelSessions");
   });
 
   it("cleanup refuses remote target and removes dependencies before session", () => {
     const clearsConversations = /from\("conversations"\)\s*\.delete\(\)/;
     const clearsSessions = /from\("channel_sessions"\)\s*\.delete\(\)/;
 
-    expect(CLEANUP).toContain("destinoEhLocal(credenciais.url)");
+    expect(CLEANUP).toContain("isLocalTarget(credenciais.url)");
     expect(CLEANUP).toMatch(clearsConversations);
     expect(CLEANUP).toContain('from("channel_session_health")');
     expect(CLEANUP).toMatch(clearsSessions);

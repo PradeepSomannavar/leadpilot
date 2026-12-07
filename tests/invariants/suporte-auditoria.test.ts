@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database }));
@@ -11,7 +11,7 @@ vi.mock("@/lib/env", async (original) => {
   return { ...originalModule, env: { ...originalModule.env, SUPABASE_SERVICE_ROLE_KEY: "local-test-admin" } };
 });
 const pool = new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,max:2});
-const database = pgComoSupabase(pool);
+const database = pgAsSupabase(pool);
 const actor=randomUUID(), organization=randomUUID(), session=randomUUID(), support=randomUUID();
 beforeAll(async()=>{
  await pool.query("insert into auth.users(id) values($1)",[actor]);

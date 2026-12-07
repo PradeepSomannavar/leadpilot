@@ -3,10 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-skill-versao-nova", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-skill-versao-nova", credentials);
 
 const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },

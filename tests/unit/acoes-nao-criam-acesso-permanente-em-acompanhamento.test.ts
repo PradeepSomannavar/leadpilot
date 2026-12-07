@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 import {
   PERMANENT_ACCESS_MESSAGE,
   permanentAccessError,
@@ -167,8 +167,8 @@ function withoutStores(path: string, source: string): string[] {
   return achados;
 }
 
-const ACTIONS = arquivosDeCodigo(["app/actions"]).map((abs) => ({
-  caminho: caminhoRelativo(abs),
+const ACTIONS = sourceFiles(["app/actions"]).map((abs) => ({
+  caminho: relativePath(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
 

@@ -23,7 +23,7 @@ const ALIAS: Record<string, string> = {
   float8: "double precision",
 };
 
-export function assinatura(name: string, args: string): string {
+export function signature(name: string, args: string): string {
   const types = args
     .replace(/"/g, " ")
     .split(",")
@@ -64,7 +64,7 @@ function events(sql: string): Event[] {
       achados.push({
         pos: m.index!,
         tipo: type,
-        funcao: assinatura(m[1]!, m[2]!),
+        funcao: signature(m[1]!, m[2]!),
         papeis: m[3]!.split(",").map((p) => p.trim().replace(/"/g, "").toLowerCase()),
       });
     }
@@ -82,7 +82,7 @@ function startOfAppendix(sql: string): number {
 }
 
 
-export function reconcessoesDoCorpo(sql: string): string[] {
+export function bodyRegrants(sql: string): string[] {
   const body = startOfAppendix(sql);
   const grantedIn = new Map<string, number>();
   const reaberturas: Array<[string, number, number]> = [];
@@ -123,15 +123,15 @@ describe("the instrument, against the forms of the file", () => {
   it("signature ignores argument name, quotes, and type aliases", () => {
 
 
-    expect(assinatura("fn_x", '"p_org_id" "uuid", "p_quando" "timestamptz"')).toBe(
+    expect(signature("fn_x", '"p_org_id" "uuid", "p_quando" "timestamptz"')).toBe(
       "fn_x(uuid, timestamp with time zone)",
     );
-    expect(assinatura("fn_x", "uuid, timestamptz")).toBe("fn_x(uuid, timestamp with time zone)");
-    expect(assinatura("fn_x", '"p_txt" "character varying"(120)')).toBe("fn_x(character varying)");
+    expect(signature("fn_x", "uuid, timestamptz")).toBe("fn_x(uuid, timestamp with time zone)");
+    expect(signature("fn_x", '"p_txt" "character varying"(120)')).toBe("fn_x(character varying)");
   });
 
   it("finds the grant of the body that the appendix revokes, and spares those that are not defect", () => {
-    const achados = reconcessoesDoCorpo(SINTETICO);
+    const achados = bodyRegrants(SINTETICO);
     expect(achados).toEqual([expect.stringMatching(/^fn_reaberta\(uuid, timestamp with time zone\) -> anon: /)]);
 
 
@@ -150,7 +150,7 @@ describe("baseline.sql does not renew what it revokes", () => {
 
   it("no body grants to anon/authenticated are revoked further", () => {
     expect(
-      reconcessoesDoCorpo(SQL),
+      bodyRegrants(SQL),
       "O corpo devolve um EXECUTE que o apêndice tira: num clone já apertado, a atualização REABRE a função " +
         "até o revoke chegar. Tire o GRANT do corpo (o estado final não muda) ou traga o revoke para antes.\n",
     ).toEqual([]);

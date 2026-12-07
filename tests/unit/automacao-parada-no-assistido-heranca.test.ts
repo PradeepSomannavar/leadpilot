@@ -10,10 +10,10 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
 import type { ActionCtx } from "@/lib/automation/types";
-import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, stage, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
-const ORIGIN = etapa({ id: "novo", name: "New lead", position: 1000 });
-const GAIN = etapa({ id: "ganho", name: "Won", position: 3000, is_won: true });
+const ORIGIN = stage({ id: "novo", name: "New lead", position: 1000 });
+const GAIN = stage({ id: "ganho", name: "Won", position: 3000, is_won: true });
 
 function ctx(admin: ActionCtx["admin"], metadata: Record<string, unknown>): ActionCtx {
   return {
@@ -29,9 +29,9 @@ function ctx(admin: ActionCtx["admin"], metadata: Record<string, unknown>): Acti
 
 function db() {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Funil comercial" })],
     stages: [ORIGIN, GAIN],
-    leads: [negocio("lead-1", "novo", { status: "open", updated_at: "2026-11-09T10:00:00.000Z" })],
+    leads: [deal("lead-1", "novo", { status: "open", updated_at: "2026-11-09T10:00:00.000Z" })],
   });
 }
 

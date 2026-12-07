@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/server", () => ({
   })),
 }));
 
-import { PIPE, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { PIPE, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const STAGE = "e2";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,22 +19,22 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
 
 const BOARD_DEALS = [
-  negocio("ganho-40", STAGE, { status: "won", closed_at: daysAgo(40), position_in_stage: 10 }),
-  negocio("ganho-2", STAGE, { status: "won", closed_at: daysAgo(2), position_in_stage: 20 }),
-  negocio("perdido-90", STAGE, { status: "lost", closed_at: daysAgo(90), position_in_stage: 30 }),
-  negocio("encerrado-sem-data", STAGE, {
+  deal("ganho-40", STAGE, { status: "won", closed_at: daysAgo(40), position_in_stage: 10 }),
+  deal("ganho-2", STAGE, { status: "won", closed_at: daysAgo(2), position_in_stage: 20 }),
+  deal("perdido-90", STAGE, { status: "lost", closed_at: daysAgo(90), position_in_stage: 30 }),
+  deal("encerrado-sem-data", STAGE, {
     status: "lost",
     closed_at: null,
     position_in_stage: 40,
   }),
-  negocio("aberto-40", STAGE, {
+  deal("aberto-40", STAGE, {
     status: "open",
     closed_at: null,
     created_at: daysAgo(40),
     last_activity_at: daysAgo(40),
     position_in_stage: 50,
   }),
-  negocio("ganho-2-atividade-velha", STAGE, {
+  deal("ganho-2-atividade-velha", STAGE, {
     status: "won",
     closed_at: daysAgo(2),
     last_activity_at: daysAgo(120),
@@ -55,7 +55,7 @@ const WITHOUT_CUTOFF = BOARD_DEALS.map((l) => l.id).sort();
 
 function pipelineDb(settings: Record<string, unknown>, leads = BOARD_DEALS) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Orders", settings })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings })],
     leads,
   });
 }

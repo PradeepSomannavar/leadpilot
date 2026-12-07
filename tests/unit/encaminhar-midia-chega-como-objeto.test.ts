@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
@@ -83,7 +83,7 @@ function originReceived(extra: Record<string, unknown> = {}) {
 }
 
 function doubleWith(origin: Record<string, unknown>) {
-  return criarDubleDoHandler({ conversation: conversationRow(), mensagensIniciais: [origin] });
+  return createHandlerDouble({ conversation: conversationRow(), mensagensIniciais: [origin] });
 }
 
 afterEach(() => {

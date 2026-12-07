@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 
-export function iniciarFilhoDoPacote(args: string[], deadlineMs: number) {
+export function startPackageChild(args: string[], deadlineMs: number) {
   if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0)
     throw new Error("O filho do pacote exige um prazo positivo.");
   let close!: () => void;

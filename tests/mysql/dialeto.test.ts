@@ -12,21 +12,21 @@ import { readMysqlTable } from "@/lib/external-db/dialetos/mysql/leitura";
 import type { ReadRequest } from "@/lib/external-db/types";
 
 import {
-  apagarBanco,
-  apagarUsuario,
-  conectarComoRoot,
-  conexaoDe,
-  criarUsuario,
-  erroCurto,
-  novoBanco,
-  registrar,
+  dropDatabase,
+  dropUser,
+  connectAsRoot,
+  connectionFor,
+  createUser,
+  shortError,
+  createDatabase,
+  record,
   type Root,
-  type UsuarioDeTeste,
+  type TestUser,
 } from "./ajudante";
 
 let root: Root;
 let database: string;
-const users: UsuarioDeTeste[] = [];
+const users: TestUser[] = [];
 
 const ALLOWED_ORDERS = new Set(["id", "criado", "total", "foto", "nota"]);
 
@@ -35,8 +35,8 @@ function order(extra: Partial<ReadRequest> = {}): ReadRequest {
 }
 
 beforeAll(async () => {
-  root = await conectarComoRoot();
-  database = await novoBanco(root, "dialeto");
+  root = await connectAsRoot();
+  database = await createDatabase(root, "dialeto");
   const q = (sql: string) => root.query(sql);
   await q(`create table \`${database}\`.clientes (id int not null, org int not null, nome varchar(80), primary key (org, id)) engine=InnoDB`);
   await q(
@@ -50,22 +50,22 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await closeAllMysqlPools();
-  for (const u of users) await apagarUsuario(root, u);
-  await apagarBanco(root, database);
+  for (const u of users) await dropUser(root, u);
+  await dropDatabase(root, database);
   await root.end().catch(() => undefined);
 });
 
 describe("introspection against real MySQL", () => {
   it("only lists the tables and views from the connection database, never the server catalog", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const tables = await listMysqlTables(pool, database);
     expect(tables.map((t) => t.nome).sort()).toEqual(["clientes", "pedidos", "v_pedidos"]);
     expect(tables.every((t) => t.schema === database)).toBe(true);
-    registrar("F1", `catálogo do banco de teste: ${tables.map((t) => `${t.nome}(${t.tipo})`).join(", ")}`);
+    record("F1", `catálogo do banco de teste: ${tables.map((t) => `${t.nome}(${t.tipo})`).join(", ")}`);
   });
 
   it("returns the PK composed in index order, the view type and the columns with position", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const tables = await listMysqlTables(pool, database);
     const customers = tables.find((t) => t.nome === "clientes")!;
     expect(customers.chavePrimaria).toEqual(["org", "id"]);
@@ -77,14 +77,14 @@ describe("introspection against real MySQL", () => {
   });
 
   it("another schema does not exist: describeTable returns null without consulting the server", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     await expect(describeMysqlTable(pool, database, "mysql", "user")).resolves.toBeNull();
   });
 });
 
 describe("reading against a real MySQL", () => {
   it("dates as text, bigint as text, decimal as text, binary to hex 0x", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const r = await readMysqlTable(
       pool,
       database,
@@ -101,7 +101,7 @@ describe("reading against a real MySQL", () => {
   });
 
   it("`contem` ignores case and spaces on both sides (CB 250 F Twister ← cb250)", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const r = await readMysqlTable(
       pool,
       database,
@@ -119,7 +119,7 @@ describe("reading against a real MySQL", () => {
   });
 
   it("`in`, `nulo` and the order work and respect the limit", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const two = await readMysqlTable(pool, database, order({ filtros: [{ coluna: "id", operador: "in", valor: ["2"] }] }), ALLOWED_ORDERS);
     expect(two.linhas.map((l) => l.nota)).toEqual(["João Silva"]);
     const nulo = await readMysqlTable(pool, database, order({ filtros: [{ coluna: "foto", operador: "nulo" }] }), ALLOWED_ORDERS);
@@ -129,24 +129,24 @@ describe("reading against a real MySQL", () => {
   });
 
   it("accent and case: what the server does with 'joao' against 'João' (registered, not stated)", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const contem = await readMysqlTable(pool, database, order({ filtros: [{ coluna: "nota", operador: "contem", valor: "joao" }] }), ALLOWED_ORDERS);
     const igual = await readMysqlTable(pool, database, order({ filtros: [{ coluna: "nota", operador: "eq", valor: "joão silva" }] }), ALLOWED_ORDERS);
-    registrar("F8", `'joao' contem 'João Silva' → ${contem.linhas.length} linha(s); eq 'joão silva' (minúscula) → ${igual.linhas.length} linha(s) (collation padrão do servidor)`);
+    record("F8", `'joao' contem 'João Silva' → ${contem.linhas.length} linha(s); eq 'joão silva' (minúscula) → ${igual.linhas.length} linha(s) (collation padrão do servidor)`);
     expect(contem.linhas.length).toBeGreaterThanOrEqual(0);
   });
 });
 
 describe("read-only and crashes, against a real MySQL", () => {
   it("INSERT within the READ ONLY transaction is refused and nothing is written; the pool remains usable", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     await expect(queryMysql(pool, `insert into \`${database}\`.pedidos (id) values (?)`, [99])).rejects.toMatchObject({ errno: 1792 });
     const after = await queryMysql<{ n: number | string }>(pool, `select count(*) as n from \`${database}\`.pedidos`);
     expect(Number(after.rows[0]!.n)).toBe(2);
   });
 
   it("session locks are reset with each loan", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     for (let i = 0; i < 3; i++) {
       const r = await queryMysql<{ a: number | string; b: number | string }>(
         pool,
@@ -157,58 +157,58 @@ describe("read-only and crashes, against a real MySQL", () => {
   });
 
   it("a slow SELECT does not pass the time limit (logged: the way to fail is what the server decides)", async () => {
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const start = Date.now();
     let outcome = "terminou sem erro";
     try {
       const r = await queryMysql<Record<string, unknown>>(pool, "select sleep(25) as dormiu");
       outcome = `terminou sem erro, sleep devolveu ${JSON.stringify(r.rows[0])}`;
     } catch (err) {
-      outcome = `erro ${erroCurto(err)}`;
+      outcome = `erro ${shortError(err)}`;
     }
     const duration = Date.now() - start;
-    registrar("C-tempo", `select sleep(25) com max_execution_time=10000 → ${outcome} em ${duration} ms`);
+    record("C-tempo", `select sleep(25) com max_execution_time=10000 → ${outcome} em ${duration} ms`);
     expect(duration).toBeLessThan(20_000);
   }, 40_000);
 });
 
 describe("connection test and privilege warning, against a real MySQL", () => {
-  async function newReader(grant: string): Promise<UsuarioDeTeste> {
-    const u = await criarUsuario(root, grant);
+  async function newReader(grant: string): Promise<TestUser> {
+    const u = await createUser(root, grant);
     users.push(u);
     return u;
   }
 
   it("user only-SELECT from ONE view: connects and DOES NOT warn", async () => {
     const u = await newReader(`select on \`${database}\`.v_pedidos`);
-    const r = await testMysqlConnection(conexaoDe(database, { usuario: u }));
-    registrar("D5-1", `só-SELECT de uma view → ${JSON.stringify(r)}`);
+    const r = await testMysqlConnection(connectionFor(database, { usuario: u }));
+    record("D5-1", `só-SELECT de uma view → ${JSON.stringify(r)}`);
     expect(r).toEqual({ ok: true });
   });
 
   it("user with SELECT on the entire bank: warns wide reading", async () => {
     const u = await newReader(`select on \`${database}\`.*`);
-    const r = await testMysqlConnection(conexaoDe(database, { usuario: u }));
-    registrar("D5-2", `SELECT em banco.* → ${JSON.stringify(r)}`);
+    const r = await testMysqlConnection(connectionFor(database, { usuario: u }));
+    record("D5-2", `SELECT em banco.* → ${JSON.stringify(r)}`);
     expect(r.ok && r.aviso).toBe(BROAD_READ_NOTICE);
   });
 
   it("user who writes: warns writing", async () => {
     const u = await newReader(`select, insert on \`${database}\`.pedidos`);
-    const r = await testMysqlConnection(conexaoDe(database, { usuario: u }));
-    registrar("D5-3", `SELECT+INSERT em uma tabela → ${JSON.stringify(r)}`);
+    const r = await testMysqlConnection(connectionFor(database, { usuario: u }));
+    record("D5-3", `SELECT+INSERT em uma tabela → ${JSON.stringify(r)}`);
     expect(r.ok && r.aviso).toContain(WRITE_NOTICE);
   });
 
   it("root (all powers): warns writing AND wide reading", async () => {
-    const r = await testMysqlConnection(conexaoDe(database));
-    registrar("D5-4", `root → ${JSON.stringify(r)}`);
+    const r = await testMysqlConnection(connectionFor(database));
+    record("D5-4", `root → ${JSON.stringify(r)}`);
     expect(r.ok && r.aviso).toContain(WRITE_NOTICE);
     expect(r.ok && r.aviso).toContain(BROAD_READ_NOTICE);
   });
 
   it("wrong password: short failure without password", async () => {
-    const r = await testMysqlConnection(conexaoDe(database, { password: "senha-errada-xyz" }));
+    const r = await testMysqlConnection(connectionFor(database, { password: "senha-errada-xyz" }));
     expect(r.ok).toBe(false);
     expect(JSON.stringify(r)).not.toContain("senha-errada-xyz");
   });

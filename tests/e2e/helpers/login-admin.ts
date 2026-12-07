@@ -8,7 +8,7 @@ import { generateTotp, msUntilNextTotpWindow } from "../utils/totp";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-export interface CredsE2E {
+export interface E2eCredentials {
   password: string;
   users: Record<string, { email: string }>;
   admin_totp?: { secret: string; factor_id?: string };
@@ -17,15 +17,15 @@ export interface CredsE2E {
   capacidades?: { agent_id: string; version_id: string };
 }
 
-export function lerCreds(): CredsE2E {
-  if (!fs.existsSync(CREDS_PATH)) semearCredenciais();
-  return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsE2E;
+export function readCredentials(): E2eCredentials {
+  if (!fs.existsSync(CREDS_PATH)) seedCredentials();
+  return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2eCredentials;
 }
 
-export function semearCredenciais(): CredsE2E {
+export function seedCredentials(): E2eCredentials {
   execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
-  return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsE2E;
+  return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2eCredentials;
 }
 
 let lastCodeSent: string | null = null;
@@ -55,21 +55,21 @@ async function tryMfa(page: Page, secret: string, tentativas: number): Promise<b
   return false;
 }
 
-export type PapelDeLogin = "admin" | "dono";
+export type LoginRole = "admin" | "dono";
 
-export async function loginComoAdmin(page: Page, creds: CredsE2E): Promise<CredsE2E> {
-  return loginComoPapel(page, creds, "admin");
+export async function loginAsAdmin(page: Page, creds: E2eCredentials): Promise<E2eCredentials> {
+  return loginAsRole(page, creds, "admin");
 }
 
-export async function loginComoDono(page: Page, creds: CredsE2E): Promise<CredsE2E> {
-  return loginComoPapel(page, creds, "dono");
+export async function loginAsOwner(page: Page, creds: E2eCredentials): Promise<E2eCredentials> {
+  return loginAsRole(page, creds, "dono");
 }
 
-export async function loginComoPapel(
+export async function loginAsRole(
   page: Page,
-  creds: CredsE2E,
-  role: PapelDeLogin,
-): Promise<CredsE2E> {
+  creds: E2eCredentials,
+  role: LoginRole,
+): Promise<E2eCredentials> {
   let current = creds;
 
   for (let returns = 0; returns < 2; returns++) {
@@ -93,7 +93,7 @@ export async function loginComoPapel(
     if (await tryMfa(page, factor!.secret, 3)) return current;
 
     if (returns === 0) {
-      current = semearCredenciais();
+      current = seedCredentials();
       lastCodeSent = null;
     }
   }

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
@@ -27,7 +27,7 @@ describe("sendMessageHandler — unread resets when responding", () => {
     vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
     vi.stubEnv("WAHA_API_KEY", "hash123");
 
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: {
         id: CONV,
         organization_id: ORG,
@@ -64,7 +64,7 @@ describe("sendMessageHandler — unread resets when responding", () => {
     vi.stubEnv("WAHA_API_KEY", "hash123");
     const LAST_INBOUND = "2026-09-18T10:05:00.000Z";
 
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: {
         id: CONV,
         organization_id: ORG,

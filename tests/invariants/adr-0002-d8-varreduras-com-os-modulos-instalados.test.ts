@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, GOV_AGENT_A, GOV_ORG, sql } from "./gov-helpers";
-import { provisionadorasDoCatalogo, relacoesDePublic } from "./molde-de-provisionadora";
+import { catalogProvisioners, publicRelations } from "./molde-de-provisionadora";
 
 
 
@@ -31,7 +31,7 @@ function attemptOperation(script: string): string {
 
 
 function relacoes(): string[] {
-  return relacoesDePublic();
+  return publicRelations();
 }
 
 
@@ -81,7 +81,7 @@ let PROVISIONAMENTOS: Provisioning[] = [];
 let TABLES_OF_MODULE: string[] = [];
 
 beforeAll(() => {
-  PROVISIONAMENTOS = provisionadorasDoCatalogo().map((p) => runProvisionadora(p.nome));
+  PROVISIONAMENTOS = catalogProvisioners().map((p) => runProvisionadora(p.nome));
   TABLES_OF_MODULE = PROVISIONAMENTOS.flatMap((p) => p.tabelas);
 });
 
@@ -468,7 +468,7 @@ describe("D8 — RLS, security definer and LGPD cascade scans with modules insta
   afterEach(cleanSondas);
 
   it("CONTROL: the catalog modules were actually provisioned — without this all the green below is empty", () => {
-    const catalogadas = provisionadorasDoCatalogo();
+    const catalogadas = catalogProvisioners();
     expect(catalogadas.length, "a varredura de provisionadoras não enxergou nenhuma").toBeGreaterThanOrEqual(1);
     expect(
       catalogadas.some((p) => p.nome === "fn_honorarios_provisionar"),

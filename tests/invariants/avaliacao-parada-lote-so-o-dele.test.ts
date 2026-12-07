@@ -6,12 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followup";
 import { scheduleCronJob } from "@/lib/agent-engine/cron/scheduler";
 
-import { CENARIOS, telefoneDaExecucao } from "../../scripts/lib/avaliacao-parada-apos-envio";
+import { SCENARIOS, runPhoneNumber } from "../../scripts/lib/avaliacao-parada-apos-envio";
 import {
-  cancelarRetornosDoLote,
-  gastoDoLote,
-  MOTIVO_DO_CANCELAMENTO,
-  NOME_DO_AGENTE,
+  cancelBatchFollowUps,
+  batchSpend,
+  CANCELLATION_REASON,
+  AGENT_NAME,
 } from "../../scripts/lib/avaliacao-parada-apos-envio-pg";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -33,7 +33,7 @@ const ORG = "a7a1b0b0-0000-4000-8000-000000000001";
 const AGENT_B = "a7a1b0b0-0000-4000-8000-0000000000b1";
 const AGENT_C = "a7a1b0b0-0000-4000-8000-0000000000c1";
 const SESSION = "e2e-radar-session";
-const S_2 = CENARIOS.find((c) => c.id === "S2-casos-off")!;
+const S_2 = SCENARIOS.find((c) => c.id === "S2-casos-off")!;
 const OF_BATCH = "a7a1b0b0-0000-4000-8000-000000000a01";
 const DEOTHERLOTE = "a7a1b0b0-0000-4000-8000-000000000a02";
 const OF_BATCH_CEGO = "a7a1b0b0-0000-4000-8000-000000000a03";
@@ -51,13 +51,13 @@ beforeAll(() => {
     insert into channel_sessions (organization_id, waha_session_name, display_name, status, webhook_secret_encrypted)
     values ('${ORG}', '${SESSION}', 'Avaliação da parada', 'WORKING', '\\x00');
     insert into ai_agents (id, organization_id, name, system_prompt) values
-      ('${AGENT_B}', '${ORG}', '${NOME_DO_AGENTE}', 'p'),
+      ('${AGENT_B}', '${ORG}', '${AGENT_NAME}', 'p'),
       ('${AGENT_C}', '${ORG}', 'Avaliação de tokens — clinica', 'p');
     insert into contacts (id, organization_id, name, phone_number) values
-      ('${OF_BATCH}', '${ORG}', 'lote 89', '+${telefoneDaExecucao(89, S_2, "off", 1)}'),
-      ('${DEOTHERLOTE}', '${ORG}', 'lote 90', '+${telefoneDaExecucao(90, S_2, "off", 1)}'),
-      ('${OF_BATCH_CEGO}', '${ORG}', 'lote 88', '+${telefoneDaExecucao(88, S_2, "off", 1)}'),
-      ('${OF_BATCH_2}', '${ORG}', 'lote 89 #2', '+${telefoneDaExecucao(89, S_2, "observe", 2)}'),
+      ('${OF_BATCH}', '${ORG}', 'lote 89', '+${runPhoneNumber(89, S_2, "off", 1)}'),
+      ('${DEOTHERLOTE}', '${ORG}', 'lote 90', '+${runPhoneNumber(90, S_2, "off", 1)}'),
+      ('${OF_BATCH_CEGO}', '${ORG}', 'lote 88', '+${runPhoneNumber(88, S_2, "off", 1)}'),
+      ('${OF_BATCH_2}', '${ORG}', 'lote 89 #2', '+${runPhoneNumber(89, S_2, "observe", 2)}'),
       ('${OTHER}', '${ORG}', 'cliente de verdade', '+5531999990000');
 
     insert into llm_calls (organization_id, purpose, provider, model, contact_id, agent_id, input_tokens, output_tokens, cost_cents, created_at) values
@@ -85,11 +85,11 @@ afterAll(async () => {
 describe("stop lot ceiling — adds only what is in the lot", () => {
   it("batch contact and rated agent non-contact enter; the preview of another agent, not", async () => {
 
-    expect(await gastoDoLote(pool, 89, SINCE, SESSION)).toEqual({ centavos: 13, chamadasCegas: 0 });
+    expect(await batchSpend(pool, 89, SINCE, SESSION)).toEqual({ centavos: 13, chamadasCegas: 0 });
   });
 
   it("lot call with tokens and no cost continues to blind the ceiling (closed failure)", async () => {
-    const g = await gastoDoLote(pool, 88, SINCE, SESSION);
+    const g = await batchSpend(pool, 88, SINCE, SESSION);
     expect(g.chamadasCegas).toBe(1);
   });
 });
@@ -111,8 +111,8 @@ describe("batch returns — canceled by product rule, only those in the batch", 
 
     await scheduleCronJob(pool, ORG, { leadId: OF_BATCH, spec: { kind: "every", intervalMs: 3_600_000 }, jobKind: "watchdog", staggerWindowMs: 0 });
 
-    expect(await cancelarRetornosDoLote(pool, 89, now)).toBe(2);
-    expect(await cancelarRetornosDoLote(pool, 89, now)).toBe(0);
+    expect(await cancelBatchFollowUps(pool, 89, now)).toBe(2);
+    expect(await cancelBatchFollowUps(pool, 89, now)).toBe(0);
 
     const rows = psql(`
       select c.name || '|' || j.job_kind || '|' || j.enabled::text || '|' || coalesce(j.cancel_reason, '-') || '|' || (j.cancelled_at is not null)::text
@@ -121,8 +121,8 @@ describe("batch returns — canceled by product rule, only those in the batch", 
     `).split("\n");
     expect(rows.sort()).toEqual(
       [
-        `lote 89|followup_turn|false|${MOTIVO_DO_CANCELAMENTO}|true`,
-        `lote 89 #2|followup_turn|false|${MOTIVO_DO_CANCELAMENTO}|true`,
+        `lote 89|followup_turn|false|${CANCELLATION_REASON}|true`,
+        `lote 89 #2|followup_turn|false|${CANCELLATION_REASON}|true`,
         "lote 89|watchdog|true|-|false",
         "lote 90|followup_turn|true|-|false",
         "cliente de verdade|followup_turn|true|-|false",

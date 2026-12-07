@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { Nicho } from "./jornada";
-import { Modulo, chaveDoPasso } from "./licao";
+import { Niche } from "./jornada";
+import { Module, stepKey } from "./licao";
 
 const SHA = /^[a-f0-9]{40}$/i;
 const VERSION = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -27,7 +27,7 @@ const Manifest = z.strictObject({
   gerado_em: z.string().refine((v) => validDate(v, true)), falhas: z.array(z.string()).length(0),
   capturas: z.record(z.string().regex(/^[a-z0-9-]+$/), Capture),
 });
-export type ManifestoExportavel = z.infer<typeof Manifest>;
+export type ExportableManifest = z.infer<typeof Manifest>;
 const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 const inside = (root: string, file: string) => file === root || file.startsWith(`${root}${path.sep}`);
 
@@ -73,14 +73,14 @@ function realRoot(directory: string, context: string): string {
   } catch { throw new Error(`${context}: diretório local ausente ou inválido`); }
 }
 
-function dataIds(dataLocal: { modulos: Modulo[]; nichos: Nicho[] }): string[] {
-  const ids = dataLocal.modulos.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))));
+function dataIds(dataLocal: { modulos: Module[]; nichos: Niche[] }): string[] {
+  const ids = dataLocal.modulos.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => stepKey(m.id, l.id, p.id))));
   for (const n of dataLocal.nichos) for (const j of n.jornadas) for (const c of j.cenas) ids.push(c.captura);
   if (ids.some((id) => !/^[a-z0-9-]+$/.test(id))) throw new Error("catálogo contém ID de captura inválido");
   return [...new Set(ids)].sort();
 }
 
-export function lerIdsEsperados(courseDirectory: string): string[] {
+export function readExpectedIds(courseDirectory: string): string[] {
   const load = <T>(directory: string, schema: z.ZodType<T>): T[] => {
     directories(courseDirectory, directory);
     let names: string[];
@@ -92,13 +92,13 @@ export function lerIdsEsperados(courseDirectory: string): string[] {
       return result.data;
     });
   };
-  const modules = load("licoes", Modulo);
-  const niches = load("demonstracoes", Nicho);
+  const modules = load("licoes", Module);
+  const niches = load("demonstracoes", Niche);
   if (!modules.length || !niches.length) throw new Error("catálogo local incompleto: módulos e jornadas são obrigatórios");
   return dataIds({ modulos: modules, nichos: niches });
 }
 
-export function validarManifestoExportavel(value: unknown, ids: string[], published = false): ManifestoExportavel {
+export function validateExportableManifest(value: unknown, ids: string[], published = false): ExportableManifest {
   const result = Manifest.safeParse(value);
   if (!result.success) throw new Error("manifesto incompleto ou inválido: confira idioma es, procedência, dimensões, medidas e falhas vazias");
   const manifest = result.data;
@@ -147,7 +147,7 @@ function readArtifactState(photosDirectory: string, manifest: string): Destinati
   if (!parse.success) throw new Error("manifesto anterior do site inválido; destino preservado");
   const ids = Object.keys(parse.data.capturas).sort();
   if (!ids.length) throw new Error("manifesto anterior do site vazio; destino preservado");
-  validarManifestoExportavel(raw, ids, true);
+  validateExportableManifest(raw, ids, true);
   const names = fs.readdirSync(photosDirectory).sort();
   if (JSON.stringify(names) !== JSON.stringify(ids.map((id) => `${id}.jpg`).sort())) {
     throw new Error("pasta de fotos do site contém arquivos sem vínculo com o manifesto anterior; destino preservado");
@@ -173,31 +173,31 @@ function validateCatalogOfSite(site: string, ids: string[]): string {
   const block = /<script id="dados" type="application\/json">([\s\S]*?)<\/script>/.exec(bytes.toString("utf8"));
   let dataLocal: unknown;
   try { dataLocal = JSON.parse(block?.[1] ?? ""); } catch { throw new Error("curso canônico do site sem catálogo JSON válido"); }
-  const result = z.object({ modulos: z.array(Modulo).min(1), nichos: z.array(Nicho).min(1) }).safeParse(dataLocal);
+  const result = z.object({ modulos: z.array(Module).min(1), nichos: z.array(Niche).min(1) }).safeParse(dataLocal);
   if (!result.success || JSON.stringify(dataIds(result.data)) !== JSON.stringify(ids)) {
     throw new Error("catálogo do site difere da fonte local; sincronize o conteúdo PT antes de exportar as fotos");
   }
   return hash(bytes);
 }
 
-export function exportarCapturas(options: { idioma: "es"; saida: string; site: string; curso?: string }): { idioma: "es"; capturas: number; manifesto: string; assets: string } {
+export function exportCaptures(options: { idioma: "es"; saida: string; site: string; curso?: string }): { idioma: "es"; capturas: number; manifesto: string; assets: string } {
   if (options.idioma !== "es") throw new Error("o exportador aceita somente --idioma es; o curso PT canônico não é alterado");
   const output = realRoot(options.saida, "origem das capturas");
   const site = realRoot(options.site, "clone do site");
   if (inside(output, site) || inside(site, output)) throw new Error("origem e site precisam estar em árvores separadas");
   const course = realRoot(options.curso ?? fileURLToPath(new URL(".", import.meta.url)), "catálogo do curso");
-  const ids = lerIdsEsperados(course);
+  const ids = readExpectedIds(course);
   directories(output, "capturas");
   const sourceFile = path.join(output, "capturas.json");
   const sourceBytes = readRegular(sourceFile, "manifesto da origem");
   let raw: unknown;
   try { raw = JSON.parse(sourceBytes.toString("utf8")); } catch { throw new Error("manifesto da origem não contém JSON válido"); }
-  const source = validarManifestoExportavel(raw, ids);
+  const source = validateExportableManifest(raw, ids);
   const hashes = new Map(ids.map((id) => [id, hash(readJpeg(path.join(output, "capturas", `${id}.jpg`), id))]));
   const siteCatalog = validateCatalogOfSite(site, ids);
   const previous = readDestinationState(site);
   const published = { ...source, capturas: Object.fromEntries(ids.map((id) => [id, { ...source.capturas[id]!, foto: `/curso/capturas/es/${id}.jpg` }])) };
-  validarManifestoExportavel(published, ids, true);
+  validateExportableManifest(published, ids, true);
   const json = `${JSON.stringify(published, null, 2)}\n`;
   const lock = path.join(site, ".curso-exportar-es.lock");
   try { fs.mkdirSync(lock); } catch { throw new Error("exportação ES já reservada ou clone sem permissão; confira a sessão responsável pelo lock"); }
@@ -219,7 +219,7 @@ export function exportarCapturas(options: { idioma: "es"; saida: string; site: s
     fs.writeFileSync(newManifest, json, { flag: "wx" });
     directories(output, "capturas");
     if (hash(readRegular(sourceFile, "manifesto da origem")) !== hash(sourceBytes)
-      || JSON.stringify(lerIdsEsperados(course)) !== JSON.stringify(ids)
+      || JSON.stringify(readExpectedIds(course)) !== JSON.stringify(ids)
       || ids.some((id) => hash(readJpeg(path.join(output, "capturas", `${id}.jpg`), id)) !== hashes.get(id))
       || validateCatalogOfSite(site, ids) !== siteCatalog || readDestinationState(site).assinatura !== previous.assinatura) {
       throw new Error("fonte ou destino mudou durante a preparação; trabalho concorrente preservado");

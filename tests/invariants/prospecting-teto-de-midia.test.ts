@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { outreachesWithMediaSince } from "@/lib/prospecting/midia-da-abordagem";
 import {
-  criarFixtureDeOfertas,
-  limparFixtureDeOfertas,
-  type FixtureDeOfertas,
+  createOfferFixture,
+  clearOfferFixture,
+  type OfferFixture,
 } from "../support/prospeccao-ofertas-fixture";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Esta prova exige o Postgres efêmero de test:db.");
@@ -21,7 +21,7 @@ const pool = new pg.Pool({
 });
 
 const ORG = "0a145810-0000-4000-8000-000000000001";
-let f: FixtureDeOfertas;
+let f: OfferFixture;
 
 const startOfDay = () => new Date(Date.now() - 60 * 60 * 1000);
 
@@ -36,14 +36,14 @@ beforeAll(async () => {
     "insert into organizations(id,slug,legal_name,display_name) values($1,'teto-midia-qa','Teto QA','Teto QA')",
     [ORG],
   );
-  f = await criarFixtureDeOfertas(pool, ORG);
+  f = await createOfferFixture(pool, ORG);
 
   await pool.query("update prospecting_candidates set attempted_at=now() where id=$1", [f.candidate]);
 });
 
 afterAll(async () => {
   try {
-    if (f) await limparFixtureDeOfertas(pool, f);
+    if (f) await clearOfferFixture(pool, f);
     await pool.query("delete from organizations where id=$1", [ORG]);
   } finally {
     await pool.end();

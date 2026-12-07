@@ -4,8 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page, type Locator } from "./helpers/test";
-import { carregarEnvLocal, credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./helpers/test";
+import { loadEnvLocal, testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
 import { pipelineSlug } from "../../lib/pipelines/pipeline-editing";
 
@@ -30,7 +30,7 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envOfTeste = carregarEnvLocal();
+  const envOfTeste = loadEnvLocal();
   const match = [null, envOfTeste.INTERNAL_SECRET];
   const secret = match?.[1]?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
@@ -230,7 +230,7 @@ test.describe("webhooks & automations — complete flow", () => {
       await expect(leadCard).toHaveAttribute("title", new RegExp(`Tags:.*${TAG}`));
 
       const agentContext = await browser.newContext();
-      agentContext.on("page", esperarARevelacaoNasCargas);
+      agentContext.on("page", waitForRevealOnLoads);
       const agentPage = await agentContext.newPage();
       try {
         await login(agentPage, creds.users.agent!.email);
@@ -284,7 +284,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
   testWithoutRecording.setTimeout(180_000);
 
   testWithoutRecording("persiste a opção, executa uma tarefa por contato e isola o histórico MCP", async ({ page, request }) => {
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     const admin = createClient(c.url, c.serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
     const base = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as { org_id: string; users: Record<string, { id: string }> };
     const org = base.org_id, otherOrg = randomUUID(), pipeline = randomUUID(), stage = randomUUID();

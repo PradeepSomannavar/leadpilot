@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const HANDLES = "trata";
 
@@ -39,8 +39,8 @@ const CALLERS: Record<string, string> = {
 };
 
 const PORT = "app/api/v1/messages/_handler.ts";
-const SOURCES = arquivosDeCodigo(["app", "lib", "workers"]).map((abs) => ({
-  arquivo: caminhoRelativo(abs),
+const SOURCES = sourceFiles(["app", "lib", "workers"]).map((abs) => ({
+  arquivo: relativePath(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
 const WHO_CALLS = SOURCES.filter(({ arquivo: file, fonte: source }) => file !== PORT && /\bsendMessageHandler\(/.test(source))

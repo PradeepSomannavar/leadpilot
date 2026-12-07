@@ -21,7 +21,7 @@ import {
   listAutomaticRules,
 } from "@/lib/operacao/regras-automaticas";
 import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
-import { ORG_ID, OUTRA_ORG, PIPE, USER_ID, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, USER_ID, stage, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 const AGENT: Actor = { type: "ai_agent", id: "aa11", role: "agent" };
 const PERSON: Actor = { type: "user", id: USER_ID, role: "manager" };
@@ -58,7 +58,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
   };
 
   it("creates when the funnel and stage are from the organization", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
+    const db = makeDb({ stages: [stage({ id: "e1", name: "New" })] });
     const created = await createAutomaticIntake(deps(db), ENTRY);
 
     expect(created.name).toBe("Formulário do site");
@@ -68,8 +68,8 @@ describe("create automatic contact entry — tenancy under service-role", () => 
 
   it("⭐ funnel from ANOTHER organization → decline and NO writing", async () => {
     const db = makeDb({
-      pipelineOrg: OUTRA_ORG,
-      stages: [etapa({ id: "e1", name: "New", organization_id: OUTRA_ORG })],
+      pipelineOrg: OTHER_ORG,
+      stages: [stage({ id: "e1", name: "New", organization_id: OTHER_ORG })],
     });
     const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
@@ -82,7 +82,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
 
 
     const db = makeDb({
-      stages: [etapa({ id: "e1", name: "New", pipeline_id: "outro-funil" })],
+      stages: [stage({ id: "e1", name: "New", pipeline_id: "outro-funil" })],
     });
     const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
@@ -92,7 +92,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
   });
 
   it("ARCHIVED step → decline: contacts would fall outside the frame", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "New", is_archived: true })] });
+    const db = makeDb({ stages: [stage({ id: "e1", name: "New", is_archived: true })] });
     const error = await refusal(() => createAutomaticIntake(deps(db), ENTRY));
 
     expect(error.status).toBe(422);
@@ -104,7 +104,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
     const db = makeDb({
       webhookSources: [
         { id: "w1", organization_id: ORG_ID, name: "Minha", is_active: true, secret_encrypted: null },
-        { id: "w2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, secret_encrypted: null },
+        { id: "w2", organization_id: OTHER_ORG, name: "Alheia", is_active: true, secret_encrypted: null },
       ],
     });
     const list = await listAutomaticIntakes(deps(db));
@@ -115,7 +115,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
     const db = makeDb({
       automationRules: [
         { id: "r1", organization_id: ORG_ID, name: "Minha", is_active: true, actions: [], conditions: [] },
-        { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, actions: [], conditions: [] },
+        { id: "r2", organization_id: OTHER_ORG, name: "Alheia", is_active: true, actions: [], conditions: [] },
       ],
     });
     const list = await listAutomaticRules(deps(db));
@@ -125,7 +125,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
   it("call rule from another organization → 404, and no writing", async () => {
     const db = makeDb({
       automationRules: [
-        { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: false, actions: [], conditions: [] },
+        { id: "r2", organization_id: OTHER_ORG, name: "Alheia", is_active: false, actions: [], conditions: [] },
       ],
     });
     const error = await refusal(() => setRuleActive(deps(db, AGENT), { id: "r2", ativa: true }));
@@ -138,7 +138,7 @@ describe("create automatic contact entry — tenancy under service-role", () => 
 });
 
 describe("reconnecting via MCP undergoes the same refusal as the trigger by date (#2791)", () => {
-  const pipeline = funilRow({
+  const pipeline = pipelineRow({
     id: PIPE,
     name: "Ateliê",
     settings: {
@@ -341,7 +341,7 @@ describe("configuration change authorship", () => {
   });
 
   it("Automatic input created by the agent does not invent a human owner", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
+    const db = makeDb({ stages: [stage({ id: "e1", name: "New" })] });
     await createAutomaticIntake(deps(db, AGENT), {
       name: "Website",
       default_pipeline_id: PIPE,
@@ -391,7 +391,7 @@ describe("fill in ready answer", () => {
   it("template from another organization → 404", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: OUTRA_ORG, title: "Alheio", body: "oi" },
+      { id: "t1", organization_id: OTHER_ORG, title: "Alheio", body: "oi" },
     ];
     const error = await refusal(() =>
       fillMessageTemplate(deps(db), { templateId: "t1" }),
@@ -409,7 +409,7 @@ describe("list markers", () => {
     (db.tabelas as unknown as Record<string, unknown[]>).conversations = [
       { id: "c1", organization_id: ORG_ID, tags: ["urgente", "vip"] },
       { id: "c2", organization_id: ORG_ID, tags: ["urgente"] },
-      { id: "c3", organization_id: OUTRA_ORG, tags: ["de-outra-empresa"] },
+      { id: "c3", organization_id: OTHER_ORG, tags: ["de-outra-empresa"] },
     ];
 
     const list = await listMarkers(deps(db));

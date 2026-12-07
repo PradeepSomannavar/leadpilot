@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 const root = path.dirname(new URL(import.meta.url).pathname);
-export type IdiomaDaCaptura = "pt-BR" | "es";
+export type CaptureLanguage = "pt-BR" | "es";
 
-export function idiomaDaCaptura(): IdiomaDaCaptura {
+export function captureLanguage(): CaptureLanguage {
   const language = process.env.CURSO_IDIOMA ?? "pt-BR";
   if (language !== "pt-BR" && language !== "es")
     throw new Error(
@@ -12,13 +12,13 @@ export function idiomaDaCaptura(): IdiomaDaCaptura {
   return language;
 }
 
-export function pastaDaSaida(): string {
+export function outputDirectory(): string {
   return process.env.CURSO_SAIDA
     ? path.resolve(process.env.CURSO_SAIDA)
-    : path.join(root, "saida", ...(idiomaDaCaptura() === "es" ? ["es"] : []));
+    : path.join(root, "saida", ...(captureLanguage() === "es" ? ["es"] : []));
 }
 
-export function commitDaFoto(): string {
+export function screenshotCommit(): string {
   const commit =
     process.env.CURSO_COMMIT_FOTOS ??
     execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();

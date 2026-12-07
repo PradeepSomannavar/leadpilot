@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ROLES = ["anon", "authenticated", "service_role"] as const;
 const FAMILIAS = ["functions", "sequences", "tables"] as const;
@@ -193,7 +193,7 @@ describe("Bootstrap ACL before baseline, independent of final REVOKEs (#3542)", 
       error = err;
     }
     expect(error).toBeDefined();
-    expect(motivoDoErro(error)).toMatch(/permission denied/i);
+    expect(errorReason(error)).toMatch(/permission denied/i);
   });
 
   it("a legitimate final REVOKE does not undo the previous proof; the control rolls back", () => {

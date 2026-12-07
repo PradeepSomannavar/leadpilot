@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { provisionadorasDoCatalogo, relacoesDePublic } from "./molde-de-provisionadora";
+import { catalogProvisioners, publicRelations } from "./molde-de-provisionadora";
 
 
 interface Violation {
@@ -96,10 +96,10 @@ function isInAllowlist(mod: string, table: string): boolean {
 
 function newTablesByModule(): Map<string, string[]> {
   const byModule = new Map<string, string[]>();
-  for (const p of provisionadorasDoCatalogo()) {
-    const before = new Set(relacoesDePublic());
+  for (const p of catalogProvisioners()) {
+    const before = new Set(publicRelations());
     sql(`select public.${p.nome}();`);
-    const after = relacoesDePublic();
+    const after = publicRelations();
     const newValues = after.filter((t) => !before.has(t));
     const mod = p.nome.replace(/^fn_/, "").replace(/_provisionar$/, "");
     byModule.set(mod, newValues);
@@ -176,14 +176,14 @@ describe("LGPD — module that creates a table with person data must declare sec
             where n.nspname = 'public' and p.proname = 'fn_lgpd_redigir_secoes_de_modulo';`),
     ).toBe("1");
 
-    const catalogadas = provisionadorasDoCatalogo();
+    const catalogadas = catalogProvisioners();
     expect(catalogadas.some((p) => p.nome === "fn_honorarios_provisionar"), "a varredura não enxergou fn_honorarios_provisionar").toBe(true);
   });
 
   it("the REAL set of the catalog is clean — provision of truth, catalog after", () => {
     expect(violationsOfCatalog(), "tabela de módulo real com dado da pessoa sem seção declarada").toEqual([]);
 
-    const related = relacoesDePublic();
+    const related = publicRelations();
     expect(related).toContain("honorarios_contratos");
     expect(related).toContain("honorarios_parcelas");
 

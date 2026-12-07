@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test } from "./helpers/test";
 
-import { admin, captura, creds, expect, registra, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, expect, recordQaEvidence, type Creds } from "./qa-l12-comum";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const LABEL = "Ver se o horário está livre e já marcar";
@@ -40,7 +40,7 @@ async function loginWithTotp(
       refusal.waitFor({ state: "visible", timeout: 60_000 }).then(() => "recusado" as const, () => "nada" as const),
     ]);
     if (outcome === "entrou") return;
-    registra(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${outcome}`);
+    recordQaEvidence(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${outcome}`);
     await page.waitForTimeout(msUntilNextTotpWindow() + 200);
   }
   throw new Error(`MFA falhou para ${email} (url=${page.url()})`);
@@ -62,12 +62,12 @@ test.describe("Lot 12 — #942 the capacity on the agent's screen", () => {
         .limit(1)
         .maybeSingle();
       if (error) {
-        registra(`[ambiente] leitura de ai_agents: tentativa ${i} caiu (${error.message})`);
+        recordQaEvidence(`[ambiente] leitura de ai_agents: tentativa ${i} caiu (${error.message})`);
         await new Promise((r) => setTimeout(r, 4000));
         continue;
       }
       agentId = (date as { id: string } | null)?.id ?? "";
-      registra(`#942 · agente da org = ${JSON.stringify(date)}`);
+      recordQaEvidence(`#942 · agente da org = ${JSON.stringify(date)}`);
     }
   });
 
@@ -85,38 +85,38 @@ test.describe("Lot 12 — #942 the capacity on the agent's screen", () => {
 
 
     const pkg = page.locator('[data-testid="pacote-vender"]');
-    registra(`#942 · o pacote "Vender e mover o funil" está na tela = ${await pkg.count()}`);
+    recordQaEvidence(`#942 · o pacote "Vender e mover o funil" está na tela = ${await pkg.count()}`);
     if (await pkg.count()) {
-      registra(`#942 · texto do pacote = ${JSON.stringify((await pkg.innerText()).replace(/\n/g, " | "))}`);
+      recordQaEvidence(`#942 · texto do pacote = ${JSON.stringify((await pkg.innerText()).replace(/\n/g, " | "))}`);
     }
-    await captura(page, "942-00-pacotes-do-agente");
+    await capture(page, "942-00-pacotes-do-agente");
 
     const advanced = page.locator('[data-testid="toggle-avancado"]');
     await expect(advanced).toBeVisible({ timeout: 30_000 });
-    registra(`#942 · rótulo do avançado = "${await advanced.innerText()}"`);
+    recordQaEvidence(`#942 · rótulo do avançado = "${await advanced.innerText()}"`);
     await advanced.click();
 
     const box = page.getByRole("checkbox", { name: LABEL });
     const quantas = await box.count();
-    registra(`#942 · a caixa "${LABEL}" existe na tela = ${quantas}`);
+    recordQaEvidence(`#942 · a caixa "${LABEL}" existe na tela = ${quantas}`);
     expect(quantas, "a capacidade nova tem de estar na tela de capacidades").toBeGreaterThan(0);
 
 
 
     const marked = await box.first().isChecked();
-    registra(`#942 · a capacidade está ligada nesta instalação = ${marked}`);
+    recordQaEvidence(`#942 · a capacidade está ligada nesta instalação = ${marked}`);
     const consumption = await page.locator('[data-testid="consumo-teto"]').innerText().catch(() => "?");
-    registra(`#942 · consumo do teto do agente semeado = "${consumption}"`);
-    await captura(page, "942-01-capacidade-na-tela-do-agente");
+    recordQaEvidence(`#942 · consumo do teto do agente semeado = "${consumption}"`);
+    await capture(page, "942-01-capacidade-na-tela-do-agente");
 
     const description = await page
       .getByText(/Confere o horário que o cliente pediu/)
       .count();
-    registra(`#942 · a tela explica o que a capacidade faz = ${description}`);
+    recordQaEvidence(`#942 · a tela explica o que a capacidade faz = ${description}`);
 
 
     const item = page.locator('[data-testid="capacidade-crm_find_and_book_appointment"]');
-    registra(
+    recordQaEvidence(
       `#942 · data-marcada=${await item.getAttribute("data-marcada")} data-risco=${await item.getAttribute("data-risco")} · caixa desabilitada = ${await box.first().isDisabled()}`,
     );
 
@@ -125,14 +125,14 @@ test.describe("Lot 12 — #942 the capacity on the agent's screen", () => {
 
       try {
         await box.first().click({ timeout: 15_000 });
-        registra(`#942 · depois do clique, a capacidade está ligada = ${await box.first().isChecked()}`);
+        recordQaEvidence(`#942 · depois do clique, a capacidade está ligada = ${await box.first().isChecked()}`);
       } catch (err) {
-        registra(`#942 · o clique na capacidade NÃO completou: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
+        recordQaEvidence(`#942 · o clique na capacidade NÃO completou: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
       }
-      await captura(page, "942-02-capacidade-ligada");
+      await capture(page, "942-02-capacidade-ligada");
     }
 
-    registra(
+    recordQaEvidence(
       "#942 · NÃO MEDIDO: o agente conferir e reservar numa conversa de verdade. " +
         "Falta chave de IA (AI_GATEWAY_API_KEY/ANTHROPIC_API_KEY/OPENROUTER_API_KEY) — " +
         "sem ela o motor pula toda resposta com reason='ai_gateway_key_missing', que é o " +

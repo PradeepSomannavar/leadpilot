@@ -56,7 +56,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-import { criarDubleDoHandler } from "../helpers/duble-do-handler";
+import { createHandlerDouble } from "../helpers/duble-do-handler";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-ai-message";
 import "@/lib/automation/actions/send-whatsapp";
@@ -65,7 +65,7 @@ type Row = Record<string, unknown>;
 
 
 function double() {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: {
       id: CONV,
       organization_id: ORG,

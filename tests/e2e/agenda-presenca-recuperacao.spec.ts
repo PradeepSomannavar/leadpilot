@@ -8,11 +8,11 @@ import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page, type TestInfo } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { waitForRevealOnLoads, test, expect, type Page, type TestInfo } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 import { sendPendingFixedText } from "../../lib/followup/enviar-texto-fixo";
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -310,10 +310,10 @@ test("Inbox marks customer/conversation; antique detail confirms presence with e
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", p.contact);
   await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(p.conversation);
   await page.keyboard.press("Escape");
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await page.getByRole("button", { name: /^Consulta de presença/ }).click();
-  await escolherDiaDesenhado(page, days);
+  await chooseRenderedDay(page, days);
   await page.locator('[data-testid^="horario-"]').first().click();
   const posted = page.waitForResponse(
     (r) => r.url().includes("/api/v1/agenda/agendamentos") && r.request().method() === "POST",
@@ -1126,7 +1126,7 @@ test("two sessions: rescheduling does not reauthorize cancellation in draft", as
   await detail(page, id, "Consulta concorrente");
   await page.getByLabel("Cancellation reason").fill("Decisão antes da remarcação");
   const other = await browser.newContext();
-  other.on("page", esperarARevelacaoNasCargas);
+  other.on("page", waitForRevealOnLoads);
   try {
     const colleague = await other.newPage();
     await login(colleague, f.email);

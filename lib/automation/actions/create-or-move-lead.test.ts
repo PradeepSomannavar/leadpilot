@@ -11,10 +11,10 @@ import { getAction } from "@/lib/automation/actions";
 
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
-import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio, type StageRow } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, stage, pipelineRow, makeDb, deal, type StageRow } from "@/tests/helpers/stages-db-double";
 
-const ORIGIN_STAGE = etapa({ id: "novo", name: "Novo lead — Formulário", position: 1000 });
-const DESTINATION_STAGE = etapa({ id: "triagem", name: "Triagem e classificação", position: 2000 });
+const ORIGIN_STAGE = stage({ id: "novo", name: "Novo lead — Formulário", position: 1000 });
+const DESTINATION_STAGE = stage({ id: "triagem", name: "Triagem e classificação", position: 2000 });
 
 function ctxWithLead(customFields: Record<string, unknown>, admin: ActionCtx["admin"]): ActionCtx {
   return {
@@ -60,9 +60,9 @@ describe("create_or_move_lead — scoring/classification never blocks ROUTING (m
 
   it.each(CLASSIFICATIONS)("%s → moves normally, status success", async (_name, customFields) => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "funil comercial imobiliário" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "funil comercial imobiliário" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
-      leads: [negocio("lead-1", "novo")],
+      leads: [deal("lead-1", "novo")],
     });
     const action = getAction("create_or_move_lead");
     expect(action).toBeDefined();
@@ -84,7 +84,7 @@ describe("create_or_move_lead — required-field validation reaches this path (#
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
-        funilRow({
+        pipelineRow({
           id: PIPE,
           name: "funil comercial imobiliário",
           settings: {
@@ -101,9 +101,9 @@ describe("create_or_move_lead — required-field validation reaches this path (#
       ],
       stages: [
         ORIGIN_STAGE,
-        etapa({ id: PROPOSAL_STAGE_UUID, name: "Sent proposal", position: 3000 }),
+        stage({ id: PROPOSAL_STAGE_UUID, name: "Sent proposal", position: 3000 }),
       ],
-      leads: [negocio("lead-1", "novo")],
+      leads: [deal("lead-1", "novo")],
     });
     const action = getAction("create_or_move_lead");
 
@@ -122,7 +122,7 @@ describe("create_or_move_lead — required-field validation reaches this path (#
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
-        funilRow({
+        pipelineRow({
           id: PIPE,
           name: "funil comercial imobiliário",
           settings: {
@@ -139,9 +139,9 @@ describe("create_or_move_lead — required-field validation reaches this path (#
       ],
       stages: [
         ORIGIN_STAGE,
-        etapa({ id: PROPOSAL_STAGE_UUID, name: "Sent proposal", position: 3000 }),
+        stage({ id: PROPOSAL_STAGE_UUID, name: "Sent proposal", position: 3000 }),
       ],
-      leads: [negocio("lead-1", "novo", { custom_fields: { concorrente: "ACME" } } as never)],
+      leads: [deal("lead-1", "novo", { custom_fields: { concorrente: "ACME" } } as never)],
     });
     const action = getAction("create_or_move_lead");
 
@@ -158,7 +158,7 @@ describe("create_or_move_lead — required-field validation reaches this path (#
 describe("create_or_move_lead — scoring/classification never blocks CREATION", () => {
   it("contact with class D custom_fields in context: creates the lead normally", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "funil comercial imobiliário" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "funil comercial imobiliário" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
       leads: [],
     });
@@ -213,10 +213,10 @@ describe("create_or_move_lead — contact trigger (#958)", () => {
 
   it("contact with an open deal in the destination pipeline: MOVES without duplicating", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
-      leads: [negocio("lead-1", "novo", { contact_id: "contato-1", status: "open" } as Partial<
-        Parameters<typeof negocio>[2]
+      leads: [deal("lead-1", "novo", { contact_id: "contato-1", status: "open" } as Partial<
+        Parameters<typeof deal>[2]
       >)],
     });
 
@@ -232,7 +232,7 @@ describe("create_or_move_lead — contact trigger (#958)", () => {
 
   it("contact WITHOUT a deal in the destination pipeline: creates as before", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
       leads: [],
     });
@@ -248,7 +248,7 @@ describe("create_or_move_lead — contact trigger (#958)", () => {
 
   it("the lead enters context for the next rule action — no more missing_input", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
       leads: [],
     });
@@ -265,11 +265,11 @@ describe("create_or_move_lead — contact trigger (#958)", () => {
 describe("create_or_move_lead — published context contains the full row", () => {
   it("move: deal tags survive in context for the next action", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
       leads: [
-        negocio("lead-1", "novo", { contact_id: "contato-1", status: "open", tags: ["Meta_ads"], title: "Fulano" } as Partial<
-          Parameters<typeof negocio>[2]
+        deal("lead-1", "novo", { contact_id: "contato-1", status: "open", tags: ["Meta_ads"], title: "Fulano" } as Partial<
+          Parameters<typeof deal>[2]
         >),
       ],
     });
@@ -287,7 +287,7 @@ describe("create_or_move_lead — published context contains the full row", () =
 
   it("creation: context carries the created row, not just its ID", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })],
       stages: [ORIGIN_STAGE, DESTINATION_STAGE],
       leads: [],
     });
@@ -320,7 +320,7 @@ describe("create_or_move_lead — reads no classificacao_inicial_* source keys",
 
 const SALES_PIPELINE = PIPE;
 const AFTER_SALES_PIPELINE = "66666666-4444-4444-8866-666666666666";
-const WON_STAGE = etapa({
+const WON_STAGE = stage({
   id: "pago",
   slug: "pago",
   name: "Pago",
@@ -328,7 +328,7 @@ const WON_STAGE = etapa({
   position: 3000,
   is_won: true,
 });
-const AFTER_SALES_STAGE = etapa({
+const AFTER_SALES_STAGE = stage({
   id: "pos_venda",
   slug: "pos_venda",
   name: "Pós-venda",
@@ -363,8 +363,8 @@ function dbOfWon(leads: Array<Record<string, unknown>> = [WON_DEAL], extrasOfSta
   return makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [
-      funilRow({ id: SALES_PIPELINE, name: "Sales" }),
-      funilRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
+      pipelineRow({ id: SALES_PIPELINE, name: "Sales" }),
+      pipelineRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
     ],
     stages: [WON_STAGE, AFTER_SALES_STAGE, ...extrasOfStage],
     leads: leads as never,
@@ -477,7 +477,7 @@ describe("create_or_move_lead — lead.won creates the continuation in the after
   });
 
   it("second sale to the SAME contact with the first after-sales deal active: separate card, no stage regression", async () => {
-    const inTransit = etapa({ id: "em_viagem", slug: "em_viagem", name: "Em viagem", pipeline_id: AFTER_SALES_PIPELINE, position: 8000 });
+    const inTransit = stage({ id: "em_viagem", slug: "em_viagem", name: "Em viagem", pipeline_id: AFTER_SALES_PIPELINE, position: 8000 });
     const firstPosition = {
       id: "pos-da-primeira",
       pipeline_id: AFTER_SALES_PIPELINE,
@@ -532,8 +532,8 @@ describe("create_or_move_lead — lead.won creates the continuation in the after
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
-        funilRow({ id: SALES_PIPELINE, name: "Sales" }),
-        funilRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
+        pipelineRow({ id: SALES_PIPELINE, name: "Sales" }),
+        pipelineRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
       ],
       stages: [WON_STAGE, AFTER_SALES_STAGE],
       leads: [WON_DEAL] as never,
@@ -551,7 +551,7 @@ describe("create_or_move_lead — lead.won creates the continuation in the after
   });
 
   it("destination IS a closing stage: rejects rather than creating an already-won card", async () => {
-    const stageOfWonInDestination = etapa({
+    const stageOfWonInDestination = stage({
       id: "renovou",
       slug: "renovou",
       name: "Renovou",
@@ -580,7 +580,7 @@ describe("create_or_move_lead — lead.won creates the continuation in the after
 
 it("derived CRM propagates the original reference without observing or opening customer service", async () => {
   originRpc.mockClear();
-  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [ORIGIN_STAGE, DESTINATION_STAGE], leads: [negocio("lead-1", "novo")] });
+  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })], stages: [ORIGIN_STAGE, DESTINATION_STAGE], leads: [deal("lead-1", "novo")] });
   const ctx = ctxWithLead({}, db.client as unknown as ActionCtx["admin"]);
   ctx.event = { id: "evento-original", event_type: "message.received" } as ActionCtx["event"];
   ctx.context.contact = { id: "contato-1" };

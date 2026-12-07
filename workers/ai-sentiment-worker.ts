@@ -32,7 +32,7 @@ import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { aConversaAgora, perguntarOsPedidosDoCliente } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
 
 const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5"
 const CLASSIFY_TIMEOUT_MS = 5_000;
@@ -224,7 +224,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
     const orders: Promise<ObservedRequests | null> = ordersToThisContact
-      ? perguntarOsPedidosDoCliente(admin, {
+      ? extractCustomerRequests(admin, {
           organizationId: event.organization_id,
           messageId,
           conversationId: conversation?.id ?? null,
@@ -487,7 +487,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       const observados = await orders;
       if (observados) {
         await notifyTeam(admin, observados, { chamouUmaPessoa: climateCalledOnePerson }, () =>
-          aConversaAgora(
+          loadCurrentConversation(
             admin,
             event.organization_id,
             observados.entrada.conversationId,

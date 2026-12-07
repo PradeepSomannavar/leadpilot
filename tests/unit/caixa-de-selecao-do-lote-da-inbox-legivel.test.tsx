@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
-import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 
 
 
@@ -34,11 +34,11 @@ function listFalse() {
 
 
 function checkBorder(box: HTMLElement, where: string) {
-  const border = tokenDaClasse(box.className, "border");
+  const border = classToken(box.className, "border");
   for (const theme of TOPICS) {
     for (const background of ["surface", "background"] as const) {
       expect(
-        contrasteNoTema(border, background, theme),
+        contrastInTheme(border, background, theme),
         `${where}: ${border} sobre ${background} no ${theme}`,
       ).toBeGreaterThanOrEqual(FLOOR_OF_CONTROL);
     }

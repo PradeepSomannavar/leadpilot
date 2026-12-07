@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 
-import { esperarARevelacaoNasCargas, test, expect, type Browser, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Browser, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
-let creds: CredsE2E = lerCreds();
+let creds: E2eCredentials = readCredentials();
 
 test.use({ locale: "pt-BR" });
 test.describe.configure({ timeout: 240_000 });
@@ -15,11 +15,11 @@ let page: Page;
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext({ locale: "pt-BR" });
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   page = await context.newPage();
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
   execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
-  creds = lerCreds();
+  creds = readCredentials();
 });
 
 test.afterAll(async () => {

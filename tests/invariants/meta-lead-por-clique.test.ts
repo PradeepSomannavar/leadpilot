@@ -8,7 +8,7 @@ import {
   seedGov,
   sql,
 } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 beforeAll(seedGov);
 
@@ -321,7 +321,7 @@ describe("meta_ctwa_click_dispatches: browser does not read or write", () => {
       sql(`set role ${role};\n${command};\nreset role;`);
       return null;
     } catch (err) {
-      return motivoDoErro(err);
+      return errorReason(err);
     }
   }
   const COMMANDS: ReadonlyArray<readonly [string, string]> = [

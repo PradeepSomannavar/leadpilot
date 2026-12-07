@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  ESPELHO,
-  FONTE,
-  divergencias,
-  listarSkills,
-  orfasNoEspelho,
+  MIRROR,
+  SOURCE,
+  discrepancies,
+  listSkills,
+  orphanedMirrorSkills,
 } from "../../scripts/skills-embutidas/espelho";
 
 const ROOT = process.cwd();
-const SKILLS = listarSkills(ROOT);
+const SKILLS = listSkills(ROOT);
 
 
 const NAME_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -23,7 +23,7 @@ const BODY_MAX_ROWS = 500;
 const BUDGET_DESCRIPTIONS = 6000;
 
 function readSkill(nameLocal: string) {
-  const text = readFileSync(join(ROOT, FONTE, nameLocal, "SKILL.md"), "utf8");
+  const text = readFileSync(join(ROOT, SOURCE, nameLocal, "SKILL.md"), "utf8");
   const rows = text.split("\n");
   expect(rows[0], `${nameLocal}: SKILL.md não abre com '---'`).toBe("---");
   const end = rows.indexOf("---", 1);
@@ -101,7 +101,7 @@ describe("built-in skills — header in the standard that the five CLIs accept",
   });
 
   it.each(SKILLS)("%s: agents/openai.yaml (Codex metadata) present and with implicit invocation", (nameLocal) => {
-    const path = join(ROOT, FONTE, nameLocal, "agents", "openai.yaml");
+    const path = join(ROOT, SOURCE, nameLocal, "agents", "openai.yaml");
     expect(existsSync(path), `${nameLocal}: falta agents/openai.yaml`).toBe(true);
     const yaml = readFileSync(path, "utf8");
     expect(yaml).toMatch(/^\s*display_name:/m);
@@ -112,11 +112,11 @@ describe("built-in skills — header in the standard that the five CLIs accept",
   });
 
   it.each(SKILLS)("%s: all references/, scripts/ and assets/ mentioned in SKILL.md exist", (nameLocal) => {
-    const text = readFileSync(join(ROOT, FONTE, nameLocal, "SKILL.md"), "utf8");
+    const text = readFileSync(join(ROOT, SOURCE, nameLocal, "SKILL.md"), "utf8");
     const cited = [...text.matchAll(/(?:references|scripts|assets)\/[A-Za-z0-9_./-]+/g)]
       .map((m) => m[0].replace(/[.,;:)]+$/, ""))
       .filter((c) => !c.endsWith("/"));
-    const mortos = [...new Set(cited)].filter((c) => !existsSync(join(ROOT, FONTE, nameLocal, c)));
+    const mortos = [...new Set(cited)].filter((c) => !existsSync(join(ROOT, SOURCE, nameLocal, c)));
     expect(mortos, `${nameLocal} cita arquivo que não existe`).toEqual([]);
   });
 });
@@ -124,20 +124,20 @@ describe("built-in skills — header in the standard that the five CLIs accept",
 describe("built-in skills — Claude's mirror is true to the source", () => {
   it.each(SKILLS)("%s: .claude/skills is byte-for-byte the same as .agents/skills", (nameLocal) => {
     expect(
-      divergencias(ROOT, nameLocal),
+      discrepancies(ROOT, nameLocal),
       `espelho desatualizado — rode: pnpm skills:sync`,
     ).toEqual([]);
   });
 
   it("no skills tracked in .claude/skills were left without a source", () => {
-    expect(orfasNoEspelho(ROOT), "a fonte é .agents/skills; apague ou crie a fonte").toEqual([]);
+    expect(orphanedMirrorSkills(ROOT), "a fonte é .agents/skills; apague ou crie a fonte").toEqual([]);
   });
 
   it.each(SKILLS)("%s: both copies are tracked by git (.gitignore didn't hide either)", (nameLocal) => {
-    expect(rastreado(`${FONTE}/${nameLocal}/SKILL.md`), `${FONTE}/${nameLocal} fora do git`).toBe(true);
+    expect(rastreado(`${SOURCE}/${nameLocal}/SKILL.md`), `${SOURCE}/${nameLocal} fora do git`).toBe(true);
     expect(
-      rastreado(`${ESPELHO}/${nameLocal}/SKILL.md`),
-      `${ESPELHO}/${nameLocal} fora do git — o .gitignore libera .claude/skills por allowlist; acrescente o padrão`,
+      rastreado(`${MIRROR}/${nameLocal}/SKILL.md`),
+      `${MIRROR}/${nameLocal} fora do git — o .gitignore libera .claude/skills por allowlist; acrescente o padrão`,
     ).toBe(true);
   });
 });

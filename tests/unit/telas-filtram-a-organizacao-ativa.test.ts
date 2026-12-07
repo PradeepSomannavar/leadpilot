@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { relativoEmBarraNormal } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/caminho";
 
 const ROOT = process.cwd();
 
@@ -53,7 +53,7 @@ function queries(): Query[] {
   const out: Query[] = [];
   for (const file of screensOfServer(path.join(ROOT, "app/app"))) {
     const source = fs.readFileSync(file, "utf8");
-    const rel = relativoEmBarraNormal(ROOT, file);
+    const rel = relativeWithForwardSlashes(ROOT, file);
     for (const m of source.matchAll(/\.from\("([a-z_]+)"\)/g)) {
       const table = m[1] as string;
       if (!TENANT.has(table)) continue;

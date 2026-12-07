@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   ad: { lerSituacao: vi.fn(), garantirCliente: vi.fn(), iniciarAssinatura: vi.fn() },
   taxaOk: true,
   audit: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
@@ -46,11 +46,11 @@ const EM_TESTE = {
 const EXEMPT_MESSAGE = "This company is exempt: assign a plan before generating the link.";
 
 let m: { linha: Record<string, unknown> | null; reservaOk: boolean };
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: { legal_name: "Loja Legal Ltda", display_name: "Store" } };
   if (c.tabela === "cobranca_planos") return { data: { id: "plano-a", nome: "Essencial", preco_cents: 4990, intervalo: "mes" } };
-  if (operacao(c) === "select") return { data: m.linha };
-  if (filtros(c).some((f) => f[0] === "or")) return m.reservaOk ? { data: { organization_id: TENANT } } : { data: null };
+  if (operation(c) === "select") return { data: m.linha };
+  if (filters(c).some((f) => f[0] === "or")) return m.reservaOk ? { data: { organization_id: TENANT } } : { data: null };
   return { data: { organization_id: TENANT } };
 }
 
@@ -65,7 +65,7 @@ const makeRequest = (responseBody: Record<string, unknown> = {}, id = TENANT, id
     ctx(id),
   );
 const subscriptionQuery = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas");
-const updates = () => subscriptionQuery().filter((c) => operacao(c) === "update").map((c) => argumentos(c, "update")?.[0] as Record<string, unknown>);
+const updates = () => subscriptionQuery().filter((c) => operation(c) === "update").map((c) => args(c, "update")?.[0] as Record<string, unknown>);
 const errorResponse = async (res: Response) => ((await res.json()) as { error: { code: string; message: string; details?: unknown } }).error;
 
 beforeEach(() => {
@@ -74,7 +74,7 @@ beforeEach(() => {
   h.provedor = "stripe";
   h.taxaOk = true;
   m = { linha: { ...EM_TESTE }, reservaOk: true };
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
   h.escrita.mockResolvedValue({
     user: { id: h.ator, email: "dono@instalacao.com" },
     platformAdmin: { user_id: h.ator, scope: "full", mfa_required: false },
@@ -94,12 +94,12 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
     expect((await res.json()).data).toEqual({ url: "https://sandbox.asaas.com/i/pay_1" });
     // Read, reservation, Asaas customer, and phase 3.
     expect(subscriptionQuery()).toHaveLength(4);
-    for (const c of subscriptionQuery()) expect(filtros(c)).toContainEqual(["eq", "organization_id", TENANT]);
+    for (const c of subscriptionQuery()) expect(filters(c)).toContainEqual(["eq", "organization_id", TENANT]);
     const org = h.banco.cadeias.find((c) => c.tabela === "organizations")!;
-    expect(filtros(org)).toEqual([["eq", "id", TENANT]]);
+    expect(filters(org)).toEqual([["eq", "id", TENANT]]);
     expect(h.email).toHaveBeenCalledWith(h.banco.cliente, TENANT);
 
-    h.banco = bancoFalso(responder);
+    h.banco = fakeDb(responder);
     const intruso = await makeRequest({ organization_id: "cccccccc-0000-4000-8000-000000000001" });
     expect(intruso.status).toBe(400);
     expect((await errorResponse(intruso)).code).toBe("validation_failed");
@@ -214,7 +214,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
     expect((await errorResponse(rejected)).code).toBe("documento_recusado");
     expect(updates().at(-1)).toEqual({ checkout_expira_em: null });
 
-    h.banco = bancoFalso(responder);
+    h.banco = fakeDb(responder);
     h.provedor = "stripe";
     h.ad.garantirCliente.mockResolvedValue("cus_novo");
     h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(503, "api_error", true));
@@ -276,7 +276,7 @@ describe("checks after identity verification", () => {
     const res = await makeRequest();
     expect(res.status).toBe(404);
     expect(await errorResponse(res)).toEqual({ code: "not_found", message: EXEMPT_MESSAGE });
-    expect(subscriptionQuery().map(operacao)).toEqual(["select"]);
+    expect(subscriptionQuery().map(operation)).toEqual(["select"]);
     expect(h.ad.garantirCliente).not.toHaveBeenCalled();
   });
 

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const POLICY = "app/legal/privacy/page.tsx";
 
@@ -18,12 +18,12 @@ const SCOPES_DECLARED: Record<string, string> = {
 
 function scopesOrdersByCode(): Map<string, string[]> {
   const achados = new Map<string, string[]>();
-  for (const file of arquivosDeCodigo(["app", "lib"])) {
+  for (const file of sourceFiles(["app", "lib"])) {
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/googleapis\.com\/auth\/([a-z][a-z0-9._-]*)/g)) {
       const scope = m[1];
       if (!scope) continue;
-      achados.set(scope, [...(achados.get(scope) ?? []), caminhoRelativo(file)]);
+      achados.set(scope, [...(achados.get(scope) ?? []), relativePath(file)]);
     }
   }
   return achados;
@@ -31,7 +31,7 @@ function scopesOrdersByCode(): Map<string, string[]> {
 
 describe("the privacy policy covers access to Google", () => {
   const orders = scopesOrdersByCode();
-  const policy = readFileSync(path.join(RAIZ_DO_REPO, POLICY), "utf8");
+  const policy = readFileSync(path.join(REPO_ROOT, POLICY), "utf8");
 
   it("the scan found the scopes that the product asks for (control against vacuum zero)", () => {
     expect([...orders.keys()].sort()).toEqual(

@@ -4,10 +4,10 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import {
-  colunasDoEmbed,
-  colunasDoSelect,
-  criarDubleDoHandler,
-  projetar,
+  embedColumns,
+  selectColumns,
+  createHandlerDouble,
+  project,
 } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -115,7 +115,7 @@ function conversationComplete(shape: Shape = {}): Row {
 }
 
 function doubleOf(rowComplete: Row, mirrorTemplate: Row | null = null) {
-  const { supabase, capturas } = criarDubleDoHandler({
+  const { supabase, capturas } = createHandlerDouble({
     conversation: rowComplete,
     templateRow: mirrorTemplate,
     projetarConversa: true,
@@ -176,10 +176,10 @@ afterEach(() => {
 describe("the stuntman's projector is discriminating (vacuity guard)", () => {
   it("column outside the select is not enough — without this, every case below would pass by accident", () => {
     const row = conversationComplete({ providerConversationId: THREAD });
-    expect(projetar(row, "id, group_chat_id, provider_conversation_id")).toHaveProperty(
+    expect(project(row, "id, group_chat_id, provider_conversation_id")).toHaveProperty(
       "provider_conversation_id",
     );
-    expect(projetar(row, "id, group_chat_id")).not.toHaveProperty("provider_conversation_id");
+    expect(project(row, "id, group_chat_id")).not.toHaveProperty("provider_conversation_id");
   });
 
   it("the contact embed requests `wa_lid` — without it, the @lid contact loses correlation", async () => {
@@ -189,13 +189,13 @@ describe("the stuntman's projector is discriminating (vacuity guard)", () => {
     const { supabase, estado: state } = doubleOf(conversationComplete({ providerConversationId: THREAD }));
     await sendMessageHandler(supabase, ctx, text());
     expect(state.selects.length, "guarda de vacuidade: o handler consultou a conversa").toBeGreaterThan(0);
-    expect(state.selects.every((sel) => colunasDoEmbed(sel, "contacts").includes("wa_lid"))).toBe(
+    expect(state.selects.every((sel) => embedColumns(sel, "contacts").includes("wa_lid"))).toBe(
       true,
     );
   });
 
   it("embed enters by NAME, as PostgREST returns", () => {
-    expect(colunasDoSelect("id, contacts:contact_id(phone_number, wa_identity), status")).toEqual([
+    expect(selectColumns("id, contacts:contact_id(phone_number, wa_identity), status")).toEqual([
       "id",
       "contacts",
       "status",
@@ -221,7 +221,7 @@ describe("the provider thread traverses the three links until the transport", ()
     expect(url).not.toContain("595991733685");
 
 
-    expect(state.selects.every((s) => colunasDoSelect(s).includes("provider_conversation_id"))).toBe(
+    expect(state.selects.every((s) => selectColumns(s).includes("provider_conversation_id"))).toBe(
       true,
     );
   });

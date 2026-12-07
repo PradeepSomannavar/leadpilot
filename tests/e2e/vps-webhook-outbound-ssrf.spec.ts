@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 
 import { test, expect, type Page, type Locator } from "./helpers/test";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -23,7 +23,7 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envOfTeste = carregarEnvLocal();
+  const envOfTeste = loadEnvLocal();
   const secret = envOfTeste.INTERNAL_SECRET;
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;

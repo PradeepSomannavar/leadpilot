@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
-import { iniciarFilhoDoTurno } from "../e2e/helpers/filho-do-turno-local";
+import { startTurnChild } from "../e2e/helpers/filho-do-turno-local";
 
 async function finishedUntil(promise: Promise<unknown>, deadline: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -19,7 +19,7 @@ async function finishedUntil(promise: Promise<unknown>, deadline: number): Promi
 
 describe("isolated shift of the test: deadline and joining before cleaning", () => {
   it("closes a stopped child for the term, with closed streams and missing PID", async () => {
-    const child = iniciarFilhoDoTurno(
+    const child = startTurnChild(
       ["-e", 'process.stdout.write("PARADO\\n"); process.kill(process.pid, "SIGSTOP");'],
       1500,
     );
@@ -49,7 +49,7 @@ describe("isolated shift of the test: deadline and joining before cleaning", () 
   });
 
   it("cleanup stops and joins the active child before its deadline", async () => {
-    const child = iniciarFilhoDoTurno(
+    const child = startTurnChild(
       ["-e", 'process.stdout.write("ATIVO\\n"); setInterval(() => {}, 1000);'],
       30_000,
     );
@@ -77,7 +77,7 @@ describe("isolated shift of the test: deadline and joining before cleaning", () 
   });
 
   it("child failure leads to error in the exit code and tail of stderr, without the credential", async () => {
-    const child = iniciarFilhoDoTurno(
+    const child = startTurnChild(
       [
         "-e",
         'process.stderr.write("conectando em postgres://postgres:senha-secreta@127.0.0.1:54322/postgres\\n"); ' +

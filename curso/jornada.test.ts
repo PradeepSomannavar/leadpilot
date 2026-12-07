@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Nicho, validarJornadas } from "./jornada";
+import { Niche, validateJourneys } from "./jornada";
 
 const scene = { id: "chegada", titulo: "Chegada", cliente: "Question", operacao: "Equipe atende", valor: "Contexto disponível", captura: "foto" };
 const story = { id: "consulta", titulo: "Consultation", empresa: "Empresa fictícia", contexto: "Exemplo", resultado: "Support", tipo: "roteiro-demonstrativo", nota: "Dados fictícios", dependencias: "Canal configurado", montagem: [{ modulo: "inbox", licao: "ler", porque: "Ver a conversa" }], cenas: [scene] };
@@ -9,49 +9,49 @@ const captures = { foto: { foto: "fotos/foto.png", destaques: [] } };
 
 describe("journey contract", () => {
   it("accepts valid content and an empty catalog during assembly", () => {
-    expect(Nicho.parse(niche).id).toBe("clinicas");
-    expect(() => validarJornadas([niche], modules, captures)).not.toThrow();
-    expect(() => validarJornadas([], modules, captures)).not.toThrow();
+    expect(Niche.parse(niche).id).toBe("clinicas");
+    expect(() => validateJourneys([niche], modules, captures)).not.toThrow();
+    expect(() => validateJourneys([], modules, captures)).not.toThrow();
   });
   it("rejects unknown fields, unsafe IDs, and stories without scenes", () => {
-    expect(Nicho.safeParse({ ...niche, privado: "segredo" }).success).toBe(false);
-    expect(Nicho.safeParse({ ...niche, id: "clinicas.<script>" }).success).toBe(false);
-    expect(Nicho.safeParse({ ...niche, jornadas: [{ ...story, cenas: [] }] }).success).toBe(false);
+    expect(Niche.safeParse({ ...niche, privado: "segredo" }).success).toBe(false);
+    expect(Niche.safeParse({ ...niche, id: "clinicas.<script>" }).success).toBe(false);
+    expect(Niche.safeParse({ ...niche, jornadas: [{ ...story, cenas: [] }] }).success).toBe(false);
   });
   it("rejects duplicate IDs within each scope", () => {
-    expect(() => validarJornadas([niche, niche], modules, captures)).toThrow(/repetid/);
-    expect(() => validarJornadas([{ ...niche, jornadas: [story, story] }], modules, captures)).toThrow(/repetid/);
-    expect(() => validarJornadas([{ ...niche, jornadas: [{ ...story, cenas: [scene, scene] }] }], modules, captures)).toThrow(/repetid/);
+    expect(() => validateJourneys([niche, niche], modules, captures)).toThrow(/repetid/);
+    expect(() => validateJourneys([{ ...niche, jornadas: [story, story] }], modules, captures)).toThrow(/repetid/);
+    expect(() => validateJourneys([{ ...niche, jornadas: [{ ...story, cenas: [scene, scene] }] }], modules, captures)).toThrow(/repetid/);
   });
   it("rejects missing lesson references", () => {
-    expect(() => validarJornadas([niche], [], captures)).toThrow(/lição/);
-    expect(() => validarJornadas([niche], [{ id: "inbox", licoes: [] }], captures)).toThrow(/lição/);
+    expect(() => validateJourneys([niche], [], captures)).toThrow(/lição/);
+    expect(() => validateJourneys([niche], [{ id: "inbox", licoes: [] }], captures)).toThrow(/lição/);
   });
   it("rejects missing photos, external URLs, and inherited keys", () => {
-    expect(() => validarJornadas([niche], modules, {})).toThrow(/foto/);
-    expect(() => validarJornadas([niche], modules, { foto: { foto: "https://example.com/foto.png" } })).toThrow(/foto/);
-    expect(() => validarJornadas([{ ...niche, jornadas: [{ ...story, cenas: [{ ...scene, captura: "constructor" }] }] }], modules, captures)).toThrow(/foto/);
+    expect(() => validateJourneys([niche], modules, {})).toThrow(/foto/);
+    expect(() => validateJourneys([niche], modules, { foto: { foto: "https://example.com/foto.png" } })).toThrow(/foto/);
+    expect(() => validateJourneys([{ ...niche, jornadas: [{ ...story, cenas: [{ ...scene, captura: "constructor" }] }] }], modules, captures)).toThrow(/foto/);
   });
 });
 
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
-import { Modulo, chaveDoPasso } from "./licao";
-import { receitas, chaveDaCena } from "./receitas-jornadas";
+import { Module, stepKey } from "./licao";
+import { recipes, sceneKey } from "./receitas-jornadas";
 
 describe("public journey catalog", () => {
   const directory = path.join(process.cwd(), "curso");
   const files = readdirSync(path.join(directory, "demonstracoes")).filter((f) => f.endsWith(".json")).sort();
-  const niches = files.map((f) => Nicho.parse(JSON.parse(readFileSync(path.join(directory, "demonstracoes", f), "utf8"))));
-  const lessons = readdirSync(path.join(directory, "licoes")).filter((f) => f.endsWith(".json")).map((f) => Modulo.parse(JSON.parse(readFileSync(path.join(directory, "licoes", f), "utf8"))));
+  const niches = files.map((f) => Niche.parse(JSON.parse(readFileSync(path.join(directory, "demonstracoes", f), "utf8"))));
+  const lessons = readdirSync(path.join(directory, "licoes")).filter((f) => f.endsWith(".json")).map((f) => Module.parse(JSON.parse(readFileSync(path.join(directory, "licoes", f), "utf8"))));
   const photos = Object.fromEntries(lessons.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => {
-    const key = chaveDoPasso(m.id, l.id, p.id);
+    const key = stepKey(m.id, l.id, p.id);
     return [key, { foto: `capturas/${key}.jpg` }];
   }))));
 
-  for (const r of receitas) for (const c of r.cenas) {
-    const key = chaveDaCena(r.jornada, c.id);
+  for (const r of recipes) for (const c of r.cenas) {
+    const key = sceneKey(r.jornada, c.id);
     photos[key] = { foto: `capturas/${key}.jpg` };
   }
 
@@ -76,7 +76,7 @@ describe("public journey catalog", () => {
   });
 
   it("links lessons and capture keys to existing course steps", () => {
-    expect(() => validarJornadas(niches, lessons, photos)).not.toThrow();
+    expect(() => validateJourneys(niches, lessons, photos)).not.toThrow();
   });
 
   it("declares its demonstration purpose and distinguishes real photos, characters, and engine proof", () => {

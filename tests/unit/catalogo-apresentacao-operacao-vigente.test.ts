@@ -12,7 +12,7 @@ import { planCatalogPresentation } from "@/lib/catalogo/plano-de-apresentacao";
 import { prepareCatalogPresentationPayloads } from "@/lib/catalogo/preparo-de-apresentacao";
 import { resumePersistedCatalogPresentation, type CatalogPresentationResumeDeps } from "@/lib/catalogo/retomada-de-apresentacao";
 import { PRESENTATION_SNAPSHOT_KEY } from "@/lib/catalogo/snapshot-de-apresentacao";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 import { endTurnWithPresentation, presentationEndsTurn } from "@/lib/catalogo/terminalidade-de-apresentacao";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
@@ -54,7 +54,7 @@ const JOB: JobRow = {
 function world(change?: (state: ReturnType<typeof stateOfAgent>) => void, currentLease = true) {
   const state = stateOfAgent();
   const boundary = () => ({ ...BOUNDARY, status: "open", demanda_fechada_em: null });
-  const { supabase, mensagens: messages } = criarDubleDoHandler({
+  const { supabase, mensagens: messages } = createHandlerDouble({
     conversation: { id: CONV, organization_id: ORG, contact_id: CONTACT, channel_session_id: SESSION,
       is_group: false, group_chat_id: null,
       contacts: { phone_number: "+5531999998888", wa_identity: null, wa_lid: null, is_blocked: false },

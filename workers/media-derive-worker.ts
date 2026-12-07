@@ -47,7 +47,7 @@ import { destinationRejectionReason } from "@/lib/automation/destinos-internos-a
 import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
-import { avaliarPedidosFalados } from "@/workers/media-derive-worker.pedidos";
+import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5;
@@ -370,7 +370,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       !SENT_BY_PERSON.has(msg.sent_via ?? "") &&
       text.trim() !== ""
     ) {
-      await avaliarPedidosFalados(admin, {
+      await evaluateSpokenRequests(admin, {
         organizationId: msg.organization_id,
         messageId: msg.id,
         conversationId: msg.conversation_id,
@@ -927,7 +927,7 @@ export { UNREAD_MARKER };
 
 
 
-export function textoDoAvisoDeMidiaNaoLida(notice: {
+export function unreadMediaNoticeText(notice: {
   tipo: string;
   motivo: string;
   consequencia: string;
@@ -976,7 +976,7 @@ async function warnMediaNotRead(
       organization_id: organizationId,
       kind: "midia_nao_lida",
       severity: "warn",
-      ...textoDoAvisoDeMidiaNaoLida({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
+      ...unreadMediaNoticeText({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
     });
 
 

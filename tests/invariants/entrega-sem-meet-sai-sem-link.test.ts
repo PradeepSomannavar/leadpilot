@@ -4,10 +4,10 @@ import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { meetPgSupabase } from "../support/meet-pg-supabase";
-import { ehVistoAzul } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
 const pool = new pg.Pool({
@@ -100,7 +100,7 @@ async function deliver(f: Awaited<ReturnType<typeof scenario>>): Promise<string[
   expect(jid, "o gatilho não enfileirou — o defeito é antes do worker").toBeTruthy();
   const texts: string[] = [];
   const receiver = createServer(async (req, res) => {
-    if (ehVistoAzul(req.url)) {
+    if (isBlueReadReceipt(req.url)) {
       res.end("{}");
       return;
     }

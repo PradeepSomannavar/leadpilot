@@ -2,13 +2,13 @@ import type { Page } from "@playwright/test";
 
 const CEILING_OF_MESSAGES = 50;
 
-export interface InstrumentoDaPagina {
+export interface PageInstrument {
   readonly erros: string[];
   readonly console: string[];
   encerrar(): void;
 }
 
-export function instalarInstrumento(page: Page): InstrumentoDaPagina {
+export function installInstrument(page: Page): PageInstrument {
   const errors: string[] = [];
   const console: string[] = [];
   const store = (list: string[], text: string): void => {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 const h = vi.hoisted(() => ({
@@ -146,7 +146,7 @@ function blueprint(entries: Row[], header: Row = {}) {
 }
 
 function request(body: unknown): Promise<NextRequest> {
-  return pedidoComTamanho("http://localhost/api/v1/message-templates/importar", {
+  return requestWithSize("http://localhost/api/v1/message-templates/importar", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { "Content-Type": "application/json" },

@@ -7,7 +7,7 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SESSION_NAME = "e2e-numero-conectado";
@@ -20,8 +20,8 @@ interface Creds {
 async function main(): Promise<void> {
 
 
-  const credentials = credenciaisSupabaseDeTeste();
-  anunciarDestino("seed-e2e-numero-conectado", credentials);
+  const credentials = testSupabaseCredentials();
+  announceTarget("seed-e2e-numero-conectado", credentials);
   const admin = createClient(credentials.url, credentials.serviceRole, {
     auth: { persistSession: false },
   });
@@ -63,11 +63,11 @@ async function main(): Promise<void> {
   fs.writeFileSync(CREDS_PATH, JSON.stringify(creds, null, 2));
   console.log(`[seed] número conectado (WORKING): ${id}`);
 
-  await garantirJanelaSempreAberta(admin, orgId);
+  await ensureWindowAlwaysOpen(admin, orgId);
 }
 
 
-export async function garantirJanelaSempreAberta(
+export async function ensureWindowAlwaysOpen(
   admin: ReturnType<typeof createClient>,
   orgId: string,
 ): Promise<void> {

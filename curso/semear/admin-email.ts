@@ -1,11 +1,11 @@
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const r = await c.db.from("platform_smtp_settings").select("smtp_host, from_email, smtp_username, smtp_password_encrypted, from_name").eq("id", 1).maybeSingle();
-  semErro(r, "ler platform_smtp_settings");
+  assertNoError(r, "ler platform_smtp_settings");
   const row = r.data as Record<string, string | null> | null;
   if (row && Object.values(row).some(Boolean)) {
-    semErro(
+    assertNoError(
       await c.db.from("platform_smtp_settings").update({
         smtp_host: null, smtp_port: 587, smtp_security: "starttls", smtp_username: null,
         smtp_password_encrypted: null, from_email: null, from_name: null,

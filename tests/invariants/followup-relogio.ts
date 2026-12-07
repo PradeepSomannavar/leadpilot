@@ -1,6 +1,6 @@
 
-export const ATRASO_DO_RELOGIO_DE_TESTE_MS = 250;
+export const TEST_CLOCK_DELAY_MS = 250;
 
-export function relogioAncoradoNoBanco(): () => Date {
-  return () => new Date(Date.now() - ATRASO_DO_RELOGIO_DE_TESTE_MS);
+export function dbAnchoredClock(): () => Date {
+  return () => new Date(Date.now() - TEST_CLOCK_DELAY_MS);
 }

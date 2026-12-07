@@ -10,7 +10,7 @@ import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
 
 
-export async function disporJobAposFalha(
+export async function handleJobAfterFailure(
   pool: Pool,
   job: JobRow,
   workerId: string,

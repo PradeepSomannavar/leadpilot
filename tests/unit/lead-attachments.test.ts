@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 type Row = Record<string, unknown>;
@@ -166,7 +166,7 @@ function postFile(lead: string, fieldKey: string): Promise<NextRequest> {
   const form = new FormData();
   form.append("field_key", fieldKey);
   form.append("file", new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "voucher.pdf", { type: "application/pdf" }));
-  return pedidoComTamanho(`http://localhost/api/v1/leads/${lead}/attachments`, { method: "POST", body: form });
+  return requestWithSize(`http://localhost/api/v1/leads/${lead}/attachments`, { method: "POST", body: form });
 }
 
 function deleteAttachment(lead: string, attachmentId: string): NextRequest {

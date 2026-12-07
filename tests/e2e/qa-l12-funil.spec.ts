@@ -2,13 +2,13 @@ import { test } from "./helpers/test";
 
 import {
   admin,
-  captura,
+  capture,
   creds,
   expect,
-  abreQuadro,
+  openBoard,
   login,
-  registra,
-  transbordoDaPagina,
+  recordQaEvidence,
+  pageOverflow,
   type Creds,
 } from "./qa-l12-comum";
 
@@ -116,7 +116,7 @@ test.describe("Lot 12 — funnel frame", () => {
 
   test("#938 path 1 — card MENU: the window asks for the reason for the FUNNEL and records", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `Menu ${SUFFIX}`);
+    await openBoard(page, pipelineId, `Menu ${SUFFIX}`);
     const card = page.getByRole("group", { name: `Negócio: Menu ${SUFFIX}` });
 
     await card.getByRole("button", { name: "Deal actions" }).click();
@@ -127,9 +127,9 @@ test.describe("Lot 12 — funnel frame", () => {
     const values = await page
       .locator('input[name="lost-reason"]')
       .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
-    registra(`#938 menu · motivos oferecidos = ${JSON.stringify(values)}`);
+    recordQaEvidence(`#938 menu · motivos oferecidos = ${JSON.stringify(values)}`);
     expect(values).toEqual([...REASONS, "other"]);
-    await captura(page, "938-01-menu-motivos-do-funil");
+    await capture(page, "938-01-menu-motivos-do-funil");
 
     await page.locator('input[name="lost-reason"][value="Sem orçamento"]').check();
     const response = page.waitForResponse(
@@ -137,7 +137,7 @@ test.describe("Lot 12 — funnel frame", () => {
     );
     await page.getByRole("button", { name: "Confirm" }).click();
     const r = await response;
-    registra(`#938 menu · POST /lose = ${r.status()}`);
+    recordQaEvidence(`#938 menu · POST /lose = ${r.status()}`);
     expect(r.status()).toBe(200);
 
     const { data: date } = await admin
@@ -145,33 +145,33 @@ test.describe("Lot 12 — funnel frame", () => {
       .select("status, lost_reason")
       .eq("id", leads.menu)
       .single();
-    registra(`#938 menu · banco = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#938 menu · banco = ${JSON.stringify(date)}`);
     expect(date).toMatchObject({ status: "lost", lost_reason: "No budget" });
-    await captura(page, "938-02-menu-card-perdido");
+    await capture(page, "938-02-menu-card-perdido");
   });
 
   test("#938 \"Other\" — with details outside the list is REFUSED before clicking; no details pass", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `Outro ${SUFFIX}`);
+    await openBoard(page, pipelineId, `Outro ${SUFFIX}`);
     const card = page.getByRole("group", { name: `Negócio: Outro ${SUFFIX}` });
     await card.getByRole("button", { name: "Deal actions" }).click();
     await page.getByRole("menuitem", { name: "Mark as lost" }).click();
 
     await page.locator('input[name="lost-reason"][value="other"]').check();
     const confirm = page.getByRole("button", { name: "Confirm" });
-    registra(`#938 outro · vazio, Confirmar habilitado = ${await confirm.isEnabled()}`);
+    recordQaEvidence(`#938 outro · vazio, Confirmar habilitado = ${await confirm.isEnabled()}`);
     expect(await confirm.isEnabled()).toBe(true);
     await expect(page.getByText(/cadastre em CRM › Ver tudo em CRM › Etapas do funil/)).toBeVisible();
 
     await page.getByLabel(/Detalhe \(opcional\)/).fill("Mudou de ideia");
     await expect(page.getByRole("alert")).toBeVisible();
-    registra(
+    recordQaEvidence(
       `#938 outro · com texto fora da lista: alerta="${await page.getByRole("alert").innerText()}" · Confirmar habilitado = ${await confirm.isEnabled()}`,
     );
     expect(await confirm.isEnabled()).toBe(false);
-    await captura(page, "938-03-outro-texto-recusado");
+    await capture(page, "938-03-outro-texto-recusado");
 
     await page.getByLabel(/Detalhe \(opcional\)/).fill("");
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -180,23 +180,23 @@ test.describe("Lot 12 — funnel frame", () => {
     );
     await confirm.click();
     const r = await response;
-    registra(`#938 outro · vazio → POST /lose = ${r.status()}`);
+    recordQaEvidence(`#938 outro · vazio → POST /lose = ${r.status()}`);
     expect(r.status()).toBe(200);
     const { data: date } = await admin
       .from("crm_leads")
       .select("status, lost_reason")
       .eq("id", leads.outro)
       .single();
-    registra(`#938 outro · banco = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#938 outro · banco = ${JSON.stringify(date)}`);
     expect(date).toMatchObject({ status: "lost", lost_reason: "other" });
-    await captura(page, "938-04-outro-vazio-gravado");
+    await capture(page, "938-04-outro-vazio-gravado");
   });
 
   test("#935 path 2 — DRAG to the loss step: the window asks for the reason, and the move records with it", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `Arrasto ${SUFFIX}`);
+    await openBoard(page, pipelineId, `Arrasto ${SUFFIX}`);
     const card = page.getByRole("group", { name: `Negócio: Arrasto ${SUFFIX}` });
 
     const moves: string[] = [];
@@ -214,9 +214,9 @@ test.describe("Lot 12 — funnel frame", () => {
 
     const dialog = page.getByRole("dialog", { name: "Mark as lost" });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    registra(`#935 arrasto · janela aberta · POSTs /move antes do motivo = ${moves.length}`);
+    recordQaEvidence(`#935 arrasto · janela aberta · POSTs /move antes do motivo = ${moves.length}`);
     expect(moves).toEqual([]);
-    await captura(page, "935-05-arrasto-pede-o-motivo");
+    await capture(page, "935-05-arrasto-pede-o-motivo");
 
     await page.locator('input[name="lost-reason"][value="Fora do perfil"]').check();
     const response = page.waitForResponse(
@@ -224,7 +224,7 @@ test.describe("Lot 12 — funnel frame", () => {
     );
     await page.getByRole("button", { name: "Confirm" }).click();
     const r = await response;
-    registra(`#935 arrasto · POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
+    recordQaEvidence(`#935 arrasto · POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
     expect(r.status()).toBe(200);
     expect(JSON.parse(r.request().postData() ?? "{}")).toMatchObject({
       stage_id: stages.Perdido,
@@ -236,13 +236,13 @@ test.describe("Lot 12 — funnel frame", () => {
       .select("status, stage_id, lost_reason")
       .eq("id", leads.arrasto)
       .single();
-    registra(`#935 arrasto · banco = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#935 arrasto · banco = ${JSON.stringify(date)}`);
     expect(date).toMatchObject({ status: "lost", stage_id: stages.Perdido, lost_reason: "Fora do perfil" });
   });
 
   test("#935 path 3 — LOT until the loss stage: refuses 422 naming the cards", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `LoteA ${SUFFIX}`);
+    await openBoard(page, pipelineId, `LoteA ${SUFFIX}`);
     const a = page.getByRole("group", { name: `Negócio: LoteA ${SUFFIX}` });
 
     await a.hover();
@@ -254,7 +254,7 @@ test.describe("Lot 12 — funnel frame", () => {
       "data-lote-selecionados",
       "2",
     );
-    await captura(page, "935-06-lote-dois-selecionados");
+    await capture(page, "935-06-lote-dois-selecionados");
 
     const response = page.waitForResponse(
       (r) => r.url().includes("/leads/bulk") && r.request().method() === "POST",
@@ -263,19 +263,19 @@ test.describe("Lot 12 — funnel frame", () => {
     await page.getByRole("menuitem", { name: "Lost" }).click();
     const r = await response;
     const body = await r.text();
-    registra(`#935 lote · POST /leads/bulk = ${r.status()} · corpo = ${body}`);
+    recordQaEvidence(`#935 lote · POST /leads/bulk = ${r.status()} · corpo = ${body}`);
     expect(r.status()).toBe(422);
     expect(body).toContain("lost_reason_required");
     expect(body).toContain(leads["lote-a"]);
     expect(body).toContain(leads["lote-b"]);
     await expect(page.getByText("use “Marcar como perdido” no menu do card")).toBeVisible({ timeout: 10_000 });
-    await captura(page, "935-07-lote-recusado");
+    await capture(page, "935-07-lote-recusado");
 
     const { data: date } = await admin
       .from("crm_leads")
       .select("id, status, stage_id")
       .in("id", [leads["lote-a"], leads["lote-b"]]);
-    registra(`#935 lote · banco INTACTO = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#935 lote · banco INTACTO = ${JSON.stringify(date)}`);
     for (const l of (date ?? []) as { status: string; stage_id: string }[]) {
       expect(l.status).toBe("open");
       expect(l.stage_id).toBe(stages.Entrada);
@@ -286,7 +286,7 @@ test.describe("Lot 12 — funnel frame", () => {
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `LoteA ${SUFFIX}`);
+    await openBoard(page, pipelineId, `LoteA ${SUFFIX}`);
     const a = page.getByRole("group", { name: `Negócio: LoteA ${SUFFIX}` });
     await a.hover();
     await page.getByRole("checkbox", { name: `Selecionar: LoteA ${SUFFIX}` }).check();
@@ -305,22 +305,22 @@ test.describe("Lot 12 — funnel frame", () => {
       .select("tags")
       .eq("pipeline_id", pipelineId);
     const universo = [...new Set(((ofBoard ?? []) as { tags: string[] }[]).flatMap((l) => l.tags))];
-    registra(
+    recordQaEvidence(
       `#948 · o quadro tem ${universo.length} tags distintas; o menu oferece ${offered.length}: ${JSON.stringify(offered)}`,
     );
     expect(universo.length, "a J4.39 pede o quadro com ≥12 tags distintas").toBeGreaterThanOrEqual(12);
     expect(offered.length, "o menu mostra no máximo 10").toBeLessThanOrEqual(10);
-    await captura(page, "948-08-tags-existentes-no-menu");
+    await capture(page, "948-08-tags-existentes-no-menu");
 
     await field.click();
     await page.keyboard.type("verão", { delay: 60 });
     const written = await field.inputValue();
-    registra(`#948 · digitei "verão" com "vip" na lista → campo = "${written}"`);
+    recordQaEvidence(`#948 · digitei "verão" com "vip" na lista → campo = "${written}"`);
     expect(written).toBe("verão");
     const filtradas = await page.getByRole("menuitem").allInnerTexts();
-    registra(`#948 · filtro "verão" → ${JSON.stringify(filtradas)}`);
+    recordQaEvidence(`#948 · filtro "verão" → ${JSON.stringify(filtradas)}`);
     expect(filtradas).toEqual(["verão"]);
-    await captura(page, "948-09-typeahead-nao-rouba-o-foco");
+    await capture(page, "948-09-typeahead-nao-rouba-o-foco");
 
     const response = page.waitForResponse(
       (r) => r.url().includes("/leads/bulk") && r.request().method() === "POST",
@@ -328,7 +328,7 @@ test.describe("Lot 12 — funnel frame", () => {
     await page.keyboard.press("Enter");
     const r = await response;
     const body = JSON.parse(r.request().postData() ?? "{}");
-    registra(`#948 · Enter enviou = ${JSON.stringify(body)} → ${r.status()}`);
+    recordQaEvidence(`#948 · Enter enviou = ${JSON.stringify(body)} → ${r.status()}`);
     expect(body.params.add).toEqual(["verão"]);
     expect(r.status()).toBe(200);
 
@@ -336,28 +336,28 @@ test.describe("Lot 12 — funnel frame", () => {
       .from("crm_leads")
       .select("id, tags")
       .in("id", [leads["lote-a"], leads["lote-b"]]);
-    registra(`#948 · banco = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#948 · banco = ${JSON.stringify(date)}`);
     for (const l of (date ?? []) as { tags: string[] }[]) expect(l.tags).toContain("verão");
-    await captura(page, "948-10-tag-aplicada");
+    await capture(page, "948-10-tag-aplicada");
   });
 
   test("#911 — delete via the card menu itself, with the destructive warning", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreQuadro(page, pipelineId, `Excluir ${SUFFIX}`);
+    await openBoard(page, pipelineId, `Excluir ${SUFFIX}`);
     const card = page.getByRole("group", { name: `Negócio: Excluir ${SUFFIX}` });
 
     await card.getByRole("button", { name: "Deal actions" }).click();
     const items = await page.getByRole("menuitem").allInnerTexts();
-    registra(`#911 · itens do menu do card (manager) = ${JSON.stringify(items)}`);
+    recordQaEvidence(`#911 · itens do menu do card (manager) = ${JSON.stringify(items)}`);
     expect(items).toContain("Delete");
 
     await page.getByRole("menuitem", { name: "Delete" }).click();
     const notice = page.getByRole("alertdialog");
     await expect(notice).toBeVisible();
-    registra(`#911 · aviso = "${(await notice.innerText()).replace(/\n/g, " | ")}"`);
+    recordQaEvidence(`#911 · aviso = "${(await notice.innerText()).replace(/\n/g, " | ")}"`);
     await expect(notice.getByText(`Excluir "Excluir ${SUFFIX}"?`)).toBeVisible();
     await expect(notice.getByText(/não pode ser desfeita/)).toBeVisible();
-    await captura(page, "911-11-excluir-aviso-destrutivo");
+    await capture(page, "911-11-excluir-aviso-destrutivo");
 
     const response = page.waitForResponse(
       (r) => r.url().includes("/leads/bulk") && r.request().method() === "POST",
@@ -365,14 +365,14 @@ test.describe("Lot 12 — funnel frame", () => {
     await notice.getByRole("button", { name: "Delete" }).click();
     const r = await response;
     const body = JSON.parse(r.request().postData() ?? "{}");
-    registra(`#911 · POST = ${JSON.stringify(body)} → ${r.status()}`);
+    recordQaEvidence(`#911 · POST = ${JSON.stringify(body)} → ${r.status()}`);
     expect(body.action).toBe("delete");
     expect(r.status()).toBe(200);
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     const { data: date } = await admin.from("crm_leads").select("id").eq("id", leads.excluir);
-    registra(`#911 · banco depois = ${JSON.stringify(date)}`);
+    recordQaEvidence(`#911 · banco depois = ${JSON.stringify(date)}`);
     expect(date).toEqual([]);
-    await captura(page, "911-12-card-excluido");
+    await capture(page, "911-12-card-excluido");
   });
 });
 
@@ -433,23 +433,23 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
 
   test("the actions button is visible without hover, and the menu displays Delete", async ({ page }) => {
     await login(page, cc.users.manager!.email, cc.password);
-    await abreQuadro(page, pid, `Toque ${ST}`);
+    await openBoard(page, pid, `Toque ${ST}`);
 
     const button = page.getByRole("button", { name: "Deal actions" }).first();
     await expect(button).toBeVisible({ timeout: 30_000 });
     const opacity = await button.evaluate((el) => getComputedStyle(el).opacity);
-    registra(`#911 toque · opacity COMPUTADA do botão sem hover (390px, hasTouch) = ${opacity}`);
+    recordQaEvidence(`#911 toque · opacity COMPUTADA do botão sem hover (390px, hasTouch) = ${opacity}`);
     expect(Number(opacity)).toBeGreaterThan(0.9);
-    await captura(page, "911-13-toque-botao-visivel");
+    await capture(page, "911-13-toque-botao-visivel");
 
     await button.click();
     const items = await page.getByRole("menuitem").allInnerTexts();
-    registra(`#911 toque · itens do menu = ${JSON.stringify(items)}`);
+    recordQaEvidence(`#911 toque · itens do menu = ${JSON.stringify(items)}`);
     expect(items).toContain("Delete");
-    await captura(page, "911-14-toque-menu-com-excluir");
+    await capture(page, "911-14-toque-menu-com-excluir");
 
-    const pageLocal = await transbordoDaPagina(page);
-    registra(`#911 toque · documento 390px: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
+    const pageLocal = await pageOverflow(page);
+    recordQaEvidence(`#911 toque · documento 390px: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
   });
 
   test("Move to… via card menu: 44px area, top of entire step and motif window", async ({ page }) => {
@@ -509,7 +509,7 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
       }
 
       await login(page, cc.users.agent!.email, cc.password);
-      await abreQuadro(page, fid, `Mover ${ST}`);
+      await openBoard(page, fid, `Mover ${ST}`);
       const card = page.getByRole("group", { name: `Negócio: Mover ${ST}` });
       const button = card.getByRole("button", { name: "Deal actions" });
 
@@ -524,9 +524,9 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
           acertos: [matches(cx - 21, cy), matches(cx + 21, cy), matches(cx, cy - 21), matches(cx, cy + 21)],
         };
       });
-      registra(`mover toque · botão ${target.largura}x${target.altura} · acerta a ±21px (esq, dir, cima, baixo) = ${JSON.stringify(target.acertos)}`);
+      recordQaEvidence(`mover toque · botão ${target.largura}x${target.altura} · acerta a ±21px (esq, dir, cima, baixo) = ${JSON.stringify(target.acertos)}`);
       expect(target.acertos).toEqual([true, true, true, true]);
-      await captura(page, "mover-01-card-no-celular");
+      await capture(page, "mover-01-card-no-celular");
 
       await button.click();
       await expect(page.getByText("Move to…", { exact: true })).toBeVisible();
@@ -536,7 +536,7 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
           const b = el.getBoundingClientRect();
           return { altura: b.height, direita: b.right };
         });
-        registra(`mover toque · item "${name}" altura=${r.altura} direita=${r.direita}`);
+        recordQaEvidence(`mover toque · item "${name}" altura=${r.altura} direita=${r.direita}`);
         expect(r.altura).toBeGreaterThanOrEqual(44);
         expect(r.direita).toBeLessThanOrEqual(390);
       }
@@ -544,16 +544,16 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
         scrollWidth: document.body.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));
-      registra(`mover toque · menu aberto: body.scrollWidth=${width.scrollWidth} clientWidth=${width.clientWidth}`);
+      recordQaEvidence(`mover toque · menu aberto: body.scrollWidth=${width.scrollWidth} clientWidth=${width.clientWidth}`);
       expect(width.scrollWidth).toBeLessThanOrEqual(width.clientWidth + 1);
-      await captura(page, "mover-02-menu-com-etapas");
+      await capture(page, "mover-02-menu-com-etapas");
 
       const response = page.waitForResponse(
         (r) => r.url().includes(`/leads/${ids.movido}/move`) && r.request().method() === "POST",
       );
       await page.getByRole("menuitem", { name: "Contact", exact: true }).click();
       const r = await response;
-      registra(`mover toque · Contato → POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
+      recordQaEvidence(`mover toque · Contato → POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
       expect(r.status()).toBe(200);
       await expect(
         page.locator(`[data-rfd-droppable-id="${et.Contato}"] [role="group"][aria-label^="Negócio:"]`).first(),
@@ -563,10 +563,10 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
         .select("stage_id, position_in_stage")
         .eq("id", ids.movido)
         .single();
-      registra(`mover toque · banco depois de Contato = ${JSON.stringify(inContact)}`);
+      recordQaEvidence(`mover toque · banco depois de Contato = ${JSON.stringify(inContact)}`);
       expect((inContact as { stage_id: string }).stage_id).toBe(et.Contato);
       expect((inContact as { position_in_stage: number }).position_in_stage).toBeLessThan(5000);
-      await captura(page, "mover-03-no-topo-do-contato");
+      await capture(page, "mover-03-no-topo-do-contato");
 
       const moves: string[] = [];
       page.on("request", (req) => {
@@ -576,9 +576,9 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
       await page.getByRole("menuitem", { name: "Lost", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Mark as lost" });
       await expect(dialog).toBeVisible();
-      registra(`mover toque · Perdido → janela aberta · POSTs /move antes do motivo = ${moves.length}`);
+      recordQaEvidence(`mover toque · Perdido → janela aberta · POSTs /move antes do motivo = ${moves.length}`);
       expect(moves).toEqual([]);
-      await captura(page, "mover-04-janela-do-motivo");
+      await capture(page, "mover-04-janela-do-motivo");
 
       await page.locator('input[name="lost-reason"]').first().check();
       const loss = page.waitForResponse(
@@ -586,17 +586,17 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
       );
       await page.getByRole("button", { name: "Confirm" }).click();
       const rp = await loss;
-      registra(`mover toque · Confirmar → POST /move = ${rp.status()} · enviado = ${rp.request().postData()}`);
+      recordQaEvidence(`mover toque · Confirmar → POST /move = ${rp.status()} · enviado = ${rp.request().postData()}`);
       expect(rp.status()).toBe(200);
       const { data: lost } = await admin
         .from("crm_leads")
         .select("status, stage_id, lost_reason")
         .eq("id", ids.movido)
         .single();
-      registra(`mover toque · banco depois de Perdido = ${JSON.stringify(lost)}`);
+      recordQaEvidence(`mover toque · banco depois de Perdido = ${JSON.stringify(lost)}`);
       expect((lost as { stage_id: string }).stage_id).toBe(et.Perdido);
       expect((lost as { lost_reason: string | null }).lost_reason).not.toBeNull();
-      await captura(page, "mover-05-perdido-com-motivo");
+      await capture(page, "mover-05-perdido-com-motivo");
     } finally {
       await admin.from("crm_lead_activities").delete().eq("pipeline_id", fid);
       await admin.from("crm_leads").delete().eq("pipeline_id", fid);
@@ -609,10 +609,10 @@ test.describe("Lot 12 — #911 on TAP (no hover)", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.setViewportSize({ width: 400, height: 860 });
     await login(page, cc.users.manager!.email, cc.password);
-    await abreQuadro(page, pid, `Toque ${ST}`);
-    const pageLocal = await transbordoDaPagina(page);
-    registra(`#911 escuro · quadro 400px tema escuro: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
-    await captura(page, "911-15-quadro-400px-escuro");
+    await openBoard(page, pid, `Toque ${ST}`);
+    const pageLocal = await pageOverflow(page);
+    recordQaEvidence(`#911 escuro · quadro 400px tema escuro: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
+    await capture(page, "911-15-quadro-400px-escuro");
   });
 });
 
@@ -622,11 +622,11 @@ test("next generic action preserves the previous proposal and null clears by tur
   const { randomUUID } = await import("node:crypto");
   const { mkdirSync } = await import("node:fs");
   const pg = (await import("pg")).default;
-  const { credenciaisSupabaseDeTeste: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
-  const { loginComoAdmin: loginHowAdmin, lerCreds: readCreds } = await import("./helpers/login-admin");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const { applyLeadStateUpdate } = await import("../../lib/agent-engine/agent/lead-state");
   const { seedPlatformPlaybook } = await import("../../lib/agent-engine/agent/playbook-seed");
-  const { iniciarFilhoDoTurno: startChildOfShift } = await import("./helpers/filho-do-turno-local");
+  const { startTurnChild: startChildOfShift } = await import("./helpers/filho-do-turno-local");
   const children: ReturnType<typeof startChildOfShift>[] = [];
   const endOfShifts = Date.now() + 120_000;
   const environment = credentialsSupabaseOfTeste();

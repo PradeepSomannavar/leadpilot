@@ -5,7 +5,7 @@ import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { JUMP_KEY } from "@/lib/inbox/pulo-da-agenda";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -49,7 +49,7 @@ describe("jump for commitment in the cut recheck", () => {
         return new Response(JSON.stringify({ id: { id: "3EB0X" } }), { status: 200 });
       }),
     );
-    const { supabase, mensagens: messages } = criarDubleDoHandler({
+    const { supabase, mensagens: messages } = createHandlerDouble({
       agenda: calendar,
       conversation: {
         id: CONV,

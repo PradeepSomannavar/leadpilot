@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 import type { Status } from "@/lib/cobranca/provedores/contrato";
 
@@ -114,22 +114,22 @@ interface World {
   linha: Record<string, unknown> | null;
 }
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 
-function reply(c: Cadeia): Resposta {
+function reply(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: m.empresa };
   if (c.tabela === "api_audit_log") return { data: [] };
   if (c.tabela === "tenant_integrations") return { data: null };
   if (c.tabela === "agent_inbox_items") return { data: null };
   if (c.tabela !== "cobranca_assinaturas") throw new Error(`tabela inesperada: ${c.tabela}`);
-  if (operacao(c) === "select") return { data: m.linha };
-  const fields = argumentos(c, "update")?.[0] as Record<string, unknown>;
+  if (operation(c) === "select") return { data: m.linha };
+  const fields = args(c, "update")?.[0] as Record<string, unknown>;
   if (m.linha) m.linha = { ...m.linha, ...fields };
   h.ordem.push("gravacao");
   return { data: { organization_id: ORG } };
 }
 
-function rpc(name: string): Resposta {
+function rpc(name: string): Answer {
   if (name === "fn_arquivos_da_organizacao" || name === "fn_logins_sem_vinculo") return { data: [] };
   if (name !== "fn_excluir_organizacao") throw new Error(`rpc inesperada: ${name}`);
   h.ordem.push("trava");
@@ -180,7 +180,7 @@ beforeEach(() => {
   h.viuNaTrava = null;
   h.ler.mockReset();
   m = { empresa: { ...COMPANY }, linha: { ...STORED } };
-  database = bancoFalso(reply, rpc);
+  database = fakeDb(reply, rpc);
 });
 
 describe("Dashboard tenant deletion rereads provider before live-subscription lock", () => {

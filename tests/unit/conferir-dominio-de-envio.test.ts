@@ -25,9 +25,9 @@ import { checkSendingDomain } from "@/app/actions/settings/conferirDominioDeEnvi
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { dominioOficial } from "@/tests/fixtures/email-dominio-oficial";
+import { officialDomain } from "@/tests/fixtures/email-dominio-oficial";
 const ACCOUNT = { apiKey: "re_fixture_apenas_unit", fromEmail: "contato@lojadaana.com" };
-const DOMINIO = dominioOficial();
+const DOMINIO = officialDomain();
 const DIAGNOSIS = {
   dominio: "lojadaana.com",
   registros: [],

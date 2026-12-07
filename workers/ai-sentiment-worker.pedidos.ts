@@ -27,7 +27,7 @@ type Db = Parameters<typeof hasSessionCoverage>[0];
 
 
 
-export function regraDeHoje(messages: readonly string[], words: readonly string[]): RuleMatch {
+export function applyCurrentRule(messages: readonly string[], words: readonly string[]): RuleMatch {
   const unsubscribe = messages.some((m) => isOptOutRequest(m) || isLikelyOptOut(m));
   return {
     humano:
@@ -40,7 +40,7 @@ export function regraDeHoje(messages: readonly string[], words: readonly string[
 
 
 
-export async function mensagensDoClienteSemResposta(
+export async function loadUnansweredCustomerMessages(
   db: Db,
   organizationId: string,
   conversationId: string,
@@ -69,7 +69,7 @@ export async function mensagensDoClienteSemResposta(
     .filter((body) => body.trim() !== "");
 }
 
-export interface MensagemDoCliente {
+export interface CustomerMessage {
   organizationId: string;
   messageId: string;
   conversationId: string | null;
@@ -92,9 +92,9 @@ export interface MensagemDoCliente {
 
 
 
-export async function perguntarOsPedidosDoCliente(
+export async function extractCustomerRequests(
   admin: Admin,
-  c: MensagemDoCliente,
+  c: CustomerMessage,
 ): Promise<ObservedRequests | null> {
   try {
     if (
@@ -119,7 +119,7 @@ export async function perguntarOsPedidosDoCliente(
       isLeadInHandoff(pool, c.organizationId, contactId, { conversationId }),
       c.sessaoId === null ? null : hasSessionCoverage(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
       coverageLabels(pool, c.organizationId, c.sessaoId, conversationId).then(handoffKeywords),
-      mensagensDoClienteSemResposta(pool, c.organizationId, conversationId),
+      loadUnansweredCustomerMessages(pool, c.organizationId, conversationId),
     ]);
     return await observeRequests(admin, {
       organizationId: c.organizationId,
@@ -131,7 +131,7 @@ export async function perguntarOsPedidosDoCliente(
       idioma: c.idioma,
       config: c.config,
 
-      regraPegou: regraDeHoje([...withoutAnswer, c.mensagem], words),
+      regraPegou: applyCurrentRule([...withoutAnswer, c.mensagem], words),
       turno: {
         atendimentoExterno: c.atendimentoExterno,
         sessaoTemQuemAtenda: agoWho === true,
@@ -151,7 +151,7 @@ export async function perguntarOsPedidosDoCliente(
 }
 
 
-export async function aConversaAgora(
+export async function loadCurrentConversation(
   admin: Admin,
   organizationId: string,
   conversationId: string,

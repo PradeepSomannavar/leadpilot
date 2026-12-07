@@ -1,4 +1,4 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const dealId = (n: number) => `a7e30000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -14,13 +14,13 @@ const WON: Array<{ titulo: string; reais: number; dono: "helena" | "ana" | "carl
   { titulo: "Restauração dentária — Elaine Rocha", reais: 450, dono: "carlos", dias: 17 },
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, funil: pipeline } = c;
 
-  semErro(await db.from("crm_metas").delete().eq("organization_id", org), "limpar metas");
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", WON.map((_, i) => dealId(i + 1))), "limpar negócios");
+  assertNoError(await db.from("crm_metas").delete().eq("organization_id", org), "limpar metas");
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", WON.map((_, i) => dealId(i + 1))), "limpar negócios");
 
-  const won = exigir(
+  const won = requireValue(
     await db.from("crm_stages").select("id").eq("pipeline_id", pipeline.id).eq("is_won", true).limit(1).single(),
     "etapa de ganho",
   ) as { id: string };
@@ -32,7 +32,7 @@ export async function semear(c: Contexto) {
     const when = days > 0
       ? new Date(Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() - days, 14 + 3, 10 + i)).toISOString()
       : new Date(Date.now() - (i + 1) * 60_000).toISOString();
-    semErro(await db.from("crm_leads").insert({
+    assertNoError(await db.from("crm_leads").insert({
       id: dealId(i + 1), organization_id: org, pipeline_id: pipeline.id, stage_id: won.id,
       title: x.titulo, value_cents: x.reais * 100, currency: "BRL", status: "won", closed_at: when,
       owner_user_id: person[x.dono], owner_kind: "user", assigned_at: when,

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 import { ASAAS_API_BASE, createAsaasAdapter } from "@/lib/cobranca/provedores/asaas";
 
-import { gerarCpf, hojeEmSaoPaulo, somarCiclo } from "../tests/e2e/fixtures/provedor-de-cobranca-asaas";
+import { generateCpf, todayInSaoPaulo, addBillingCycle } from "../tests/e2e/fixtures/provedor-de-cobranca-asaas";
 
 const key = process.env.ASAAS_SANDBOX_API_KEY ?? "";
 if (!key) {
@@ -62,7 +62,7 @@ const adapter = createAsaasAdapter({ lerChave: async () => key, marca: `smoke-${
 const plan = { id: randomUUID(), nome: "Smoke mensal", precoCents: 4990, moeda: "BRL" as const, intervalo: "mes" as const };
 const newValue = { id: randomUUID(), nome: "Smoke maior", precoCents: 9990, moeda: "BRL" as const, intervalo: "mes" as const };
 const urlOfWebhook = `https://example.com/api/v1/webhooks/cobranca/asaas-smoke-${orgId}`;
-const document = gerarCpf();
+const document = generateCpf();
 let customerLocal: string | null = null;
 let subscription: string | null = null;
 let webhook: string | null = null;
@@ -113,7 +113,7 @@ try {
   ok(`dateCreated da assinatura = ${String(sub.dateCreated)} (a ordenação assume AAAA-MM-DD; registre no PR)`);
   const generated = await billsFromSubscription(subscription);
   const first = [...generated].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  if (!first || first.dueDate !== hojeEmSaoPaulo()) failure(`1ª cobrança vence ${first?.dueDate}, esperado hoje em SP (${hojeEmSaoPaulo()})`);
+  if (!first || first.dueDate !== todayInSaoPaulo()) failure(`1ª cobrança vence ${first?.dueDate}, esperado hoje em SP (${todayInSaoPaulo()})`);
   ok(`geração: ${generated.length} cobranças logo de saída; 1ª vence ${first.dueDate}; nextDueDate da assinatura = ${String(sub.nextDueDate)}`);
 
 
@@ -130,9 +130,9 @@ try {
 
 
 
-  const expires35 = daysAfter(hojeEmSaoPaulo(), 35);
+  const expires35 = daysAfter(todayInSaoPaulo(), 35);
   customerFuture = String(
-    (await sandbox("POST", "/customers", { name: "Smoke futuro", cpfCnpj: gerarCpf(), externalReference: `${orgId}-futuro`, notificationDisabled: true })).id,
+    (await sandbox("POST", "/customers", { name: "Smoke futuro", cpfCnpj: generateCpf(), externalReference: `${orgId}-futuro`, notificationDisabled: true })).id,
   );
   futureSubscription = String(
     (await sandbox("POST", "/subscriptions", { customer: customerFuture, billingType: "UNDEFINED", value: 49.9, cycle: "MONTHLY", nextDueDate: expires35, description: "Smoke futuro" })).id,
@@ -162,9 +162,9 @@ try {
   ok("trocarPlano recusa com o período em uso pendente (pagamento_do_periodo_pendente)");
 
 
-  await sandbox("POST", `/payments/${first.id}/receiveInCash`, { paymentDate: hojeEmSaoPaulo(), value: first.value, notifyCustomer: false });
+  await sandbox("POST", `/payments/${first.id}/receiveInCash`, { paymentDate: todayInSaoPaulo(), value: first.value, notifyCustomer: false });
   const paid = await adapter.lerSituacao({ clienteRef: customerLocal });
-  const endExpected = endOfDay(somarCiclo(first.dueDate, "MONTHLY"));
+  const endExpected = endOfDay(addBillingCycle(first.dueDate, "MONTHLY"));
   if (!paid.existe || !paid.jaPagou || paid.emAtraso) failure(`lerSituacao depois do pagamento: ${paid.statusBruto}`);
   if (paid.proximoVencimento?.toISOString() !== endExpected) {
     failure(`proximoVencimento ${paid.proximoVencimento?.toISOString()} ≠ ${endExpected} (vencimento pago + 1 mês, 23:59:59 em São Paulo)`);

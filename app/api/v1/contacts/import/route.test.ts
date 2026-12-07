@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -104,7 +104,7 @@ async function importRows(rows: string[]): Promise<Summary> {
     "contatos.csv",
     { type: "text/csv" },
   ));
-  const response = await POST(await pedidoComTamanho("http://localhost/api/v1/contacts/import", {
+  const response = await POST(await requestWithSize("http://localhost/api/v1/contacts/import", {
     method: "POST",
     body: form,
   }));
@@ -324,7 +324,7 @@ describe("POST /api/v1/contacts/import — the spreadsheet follows the organizat
       "contatos.csv",
       { type: "text/csv" },
     ));
-    const response = await POST(await pedidoComTamanho("http://localhost/api/v1/contacts/import", {
+    const response = await POST(await requestWithSize("http://localhost/api/v1/contacts/import", {
       method: "POST",
       body: form,
     }));
@@ -377,7 +377,7 @@ describe("POST /api/v1/contacts/import — CPF writes BOTH fields or neither (#2
       "contatos.csv",
       { type: "text/csv" },
     ));
-    const response = await POST(await pedidoComTamanho("http://localhost/api/v1/contacts/import", {
+    const response = await POST(await requestWithSize("http://localhost/api/v1/contacts/import", {
       method: "POST",
       body: form,
     }));

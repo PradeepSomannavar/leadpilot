@@ -66,21 +66,21 @@ import { resolveLeadOwner } from "@/lib/kanban/owner";
 import type { Lead } from "@/lib/types/leads";
 import {
   ORG_ID,
-  OUTRA_ORG,
+  OTHER_ORG,
   PIPE,
-  etapa,
-  funilRow,
+  stage,
+  pipelineRow,
   makeDb,
-  negocio,
+  deal,
   type LeadRow,
-  type Registro,
+  type Record,
 } from "@/tests/helpers/stages-db-double";
 
 const STAGE = "e1";
 
 /** An OPEN deal with a human owner (the board reads it with `.neq("status", "archived")`). */
 function ownedDeal(id: string, userId: string, position: number): LeadRow {
-  return negocio(id, STAGE, {
+  return deal(id, STAGE, {
     status: "open",
     owner_kind: "user",
     owner_user_id: userId,
@@ -96,10 +96,10 @@ const memberFixture = (user_id: string, full_name: string | null, over: Partial<
   ...over,
 });
 
-function boardDb(leads: LeadRow[]): Registro {
+function boardDb(leads: LeadRow[]): Record {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: STAGE, name: "New" })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [stage({ id: STAGE, name: "New" })],
     leads,
   });
 }
@@ -158,7 +158,7 @@ describe("GET /board — human owner's name (#3945, part 2)", () => {
   it("⭐ another organization's name does not appear, and email is never exposed", async () => {
     admin.membros = [
       // Only linked to the other organization.
-      memberFixture("u-carla", "Carla Externa", { org: OUTRA_ORG }),
+      memberFixture("u-carla", "Carla Externa", { org: OTHER_ORG }),
       // Control case.
       memberFixture("u-duda", "Duda Real"),
     ];
@@ -204,9 +204,9 @@ describe("GET /board — human owner's name (#3945, part 2)", () => {
 
   it("board without a human owner does not look up any names", async () => {
     makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
-      stages: [etapa({ id: STAGE, name: "New" })],
-      leads: [negocio("n-1", STAGE, { status: "open", position_in_stage: 10 })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+      stages: [stage({ id: STAGE, name: "New" })],
+      leads: [deal("n-1", STAGE, { status: "open", position_in_stage: 10 })],
     });
 
     const { status } = await readBoard();

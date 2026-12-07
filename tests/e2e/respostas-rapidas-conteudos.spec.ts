@@ -5,9 +5,9 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { Pool, type PoolClient } from "pg";
 
-import { test, expect, esperarARevelacao } from "./helpers/test";
-import { finalizarProvaComEvidencia } from "./helpers/finalizar-prova-com-evidencia";
-import { destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { test, expect, waitForReveal } from "./helpers/test";
+import { finishProofWithEvidence } from "./helpers/finalizar-prova-com-evidencia";
+import { isLocalTarget } from "../../scripts/lib/env-de-teste";
 import { doesMediaBelongToTemplate, type TemplateMedia } from "../../lib/templates/midias";
 import { isMediaPathInOrganization, isMediaPathOwnedBy } from "../../lib/messaging/media/upload-validation";
 
@@ -53,7 +53,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
   const dbUrl = process.env.SUPABASE_DB_URL ?? "";
   expect(Boolean(baseURL && url && anon && serviceRole && receptorUrl && dbUrl), "ambiente explícito incompleto").toBe(true);
   for (const target of [baseURL!, url, receptorUrl, dbUrl, process.env.SUPABASE_SERVER_URL || url]) {
-    expect(destinoEhLocal(target), "a prova exige destinos locais").toBe(true);
+    expect(isLocalTarget(target), "a prova exige destinos locais").toBe(true);
   }
   let signOfCleanup: AbortSignal | undefined;
   const fetchWithDeadline: typeof fetch = (target, options) => fetch(target, {
@@ -150,7 +150,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
     expect(r.error === null, "leitura própria recusada").toBe(true);
     return r.data as Template;
   }
-  async function browse(destination: string) { await page.goto(destination); await esperarARevelacao(page); }
+  async function browse(destination: string) { await page.goto(destination); await waitForReveal(page); }
   const row = (titulo: string) => page.getByRole("listitem").filter({ has: page.getByText(titulo, { exact: true }) });
   async function edit(template: Template) {
     await browse("/app/templates");
@@ -527,7 +527,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
     if (!completed) await capturar("falha-antes-da-limpeza.png").catch(() => { receipt.falhaNaCaptura = true; });
     const startCleanup = performance.now();
     receipt.execucaoMs = Math.round(startCleanup - start - receipt.preparoMs);
-    await finalizarProvaComEvidencia(
+    await finishProofWithEvidence(
       () => storeReceipt("recibo-antes-da-limpeza.json"),
       async () => {
         signOfCleanup = AbortSignal.timeout(20_000);

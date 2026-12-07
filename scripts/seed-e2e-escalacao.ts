@@ -8,11 +8,11 @@ import pg from "pg";
 import { openCase } from "../lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "../lib/agent-engine/agent/human-handoff";
 import { buildHandoffBriefing } from "../lib/escalacao/briefing-da-passagem";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-escalacao", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-escalacao", credentials);
 const env = {
   NEXT_PUBLIC_SUPABASE_URL: credentials.url,
   SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,

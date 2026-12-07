@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   waitForEmail,
   extractAuthConfirmLink,
-  seguirLinkDeAcesso,
+  followAccessLink,
   uniqueEmail,
   loadEnvLocal,
 } from "./helpers/auth";
@@ -69,7 +69,7 @@ test("recover password: forgot → email → new password → login with new", a
 
   const html = await waitForEmail(email, "Redefinir senha");
   const link = extractAuthConfirmLink(html, baseURL!);
-  await seguirLinkDeAcesso(page, link);
+  await followAccessLink(page, link);
   await expect(page).toHaveURL(/\/login\/reset/);
 
   await page.getByLabel("New password", { exact: true }).fill(newPassword);

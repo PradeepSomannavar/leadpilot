@@ -6,7 +6,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
-import { grafoDeFluxo } from "@/tests/helpers/stages-db-double";
+import { flowGraph } from "@/tests/helpers/stages-db-double";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -300,7 +300,7 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
         },
       ],
       flowVersions: [
-        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: grafoDeFluxo() },
+        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: flowGraph() },
       ],
     });
     const { GET } = await import("./route");
@@ -424,7 +424,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
         },
       ],
       flowVersions: [
-        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: grafoDeFluxo() },
+        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: flowGraph() },
       ],
     });
     const { PUT } = await import("./route");

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { chunkText, computeContentHash } from "../../lib/ai/rag/chunker";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const BUCKET = "ai-policy";
 const TEMPLATE = "openai/text-embedding-3-small";
@@ -79,7 +79,7 @@ function vector(text: string): string {
 
 const translate = (pairs: Pair[]) => pairs.map((p) => ({ q: demo(p.q), a: demo(p.a) }));
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
   const created = ((await db
     .from("ai_knowledge_sources")
@@ -89,17 +89,17 @@ export async function limpar(c: Contexto) {
   const createdFiles = created.map((f) => f.source_metadata?.blob_path).filter((p): p is string => typeof p === "string");
   if (createdFiles.length) await db.storage.from(BUCKET).remove(createdFiles);
   if (created.length)
-    semErro(await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", created.map((f) => f.id)), "limpar materiais das lições");
-  semErro(
+    assertNoError(await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", created.map((f) => f.id)), "limpar materiais das lições");
+  assertNoError(
     await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", [1, 2, 3, 4, 5].map(sourceId)),
     "limpar materiais",
   );
   await db.storage.from(BUCKET).remove([`${org}/${PREPARATION_FILE}`]);
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org } = c;
-  await limpar(c);
+  await clear(c);
 
   const preparationPath = `${org}/${PREPARATION_FILE}`;
   const preparationText = demo(EXAM_PREPARATION);
@@ -135,13 +135,13 @@ export async function semear(c: Contexto) {
     {
       n: 1, name: demo("Perguntas frequentes da recepção"), source_type: "faq", criadoHa: 9 * DAYS,
       status: "ready", is_active: true, source_metadata: {},
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(9 * DAYS - 1),
+      last_index_status: "success", last_index_error: null, last_indexed_at: timeAgo(9 * DAYS - 1),
       chunks_count: ready(1).trechos.length, content_hash: hashOf(ready(1)),
     },
     {
       n: 2, name: demo("Preparo para exames"), source_type: "documento", criadoHa: 12 * DAYS,
       status: "ready", is_active: true, source_metadata: { blob_path: preparationPath, ext: "md", origem: "texto_colado" },
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(12 * DAYS - 1),
+      last_index_status: "success", last_index_error: null, last_indexed_at: timeAgo(12 * DAYS - 1),
       chunks_count: ready(2).trechos.length, content_hash: hashOf(ready(2)),
     },
     {
@@ -159,21 +159,21 @@ export async function semear(c: Contexto) {
     {
       n: 5, name: demo("Horários de fim de ano 2025"), source_type: "faq", criadoHa: 300 * DAYS,
       status: "archived", is_active: false, source_metadata: {},
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(300 * DAYS - 1),
+      last_index_status: "success", last_index_error: null, last_indexed_at: timeAgo(300 * DAYS - 1),
       chunks_count: ready(5).trechos.length, content_hash: hashOf(ready(5)),
     },
   ];
 
-  semErro(
+  assertNoError(
     await db.from("ai_knowledge_sources").insert(
       SOURCES.map(({ n, criadoHa: createdAgo, ...f }) => ({
         ...f,
         id: sourceId(n),
         organization_id: org,
         agent_id: null,
-        ingested_at: ha(createdAgo),
-        created_at: ha(createdAgo),
-        updated_at: n === 5 ? ha(40 * DAYS) : ha(Math.max(createdAgo - 2, 0)),
+        ingested_at: timeAgo(createdAgo),
+        created_at: timeAgo(createdAgo),
+        updated_at: n === 5 ? timeAgo(40 * DAYS) : timeAgo(Math.max(createdAgo - 2, 0)),
       })),
     ),
     "materiais",
@@ -197,13 +197,13 @@ export async function semear(c: Contexto) {
       tags: [],
       locale: "pt-BR",
       position,
-      created_at: ha(createdAgo),
-      updated_at: ha(createdAgo),
+      created_at: timeAgo(createdAgo),
+      updated_at: timeAgo(createdAgo),
     })),
   );
-  semErro(await db.from("ai_faq_items").insert(items), "perguntas e respostas");
+  assertNoError(await db.from("ai_faq_items").insert(items), "perguntas e respostas");
 
-  semErro(
+  assertNoError(
     await db.from("ai_knowledge_versions").insert([
       ...READY.map((p) => ({
         id: versionId(p.n),
@@ -217,9 +217,9 @@ export async function semear(c: Contexto) {
         total_chunks: p.trechos.length,
         embedding_model: TEMPLATE,
         embedding_dims: 1536,
-        created_at: ha(p.preparadoHa),
-        indexed_at: ha(p.preparadoHa - 1),
-        activated_at: ha(p.preparadoHa - 1),
+        created_at: timeAgo(p.preparadoHa),
+        indexed_at: timeAgo(p.preparadoHa - 1),
+        activated_at: timeAgo(p.preparadoHa - 1),
       })),
       {
         id: versionId(3),
@@ -234,7 +234,7 @@ export async function semear(c: Contexto) {
         embedding_model: TEMPLATE,
         embedding_dims: 1536,
         error_message: `embed@lote 0-3: ${OPENAI_REFUSAL}`,
-        created_at: ha(4 * DAYS - 1),
+        created_at: timeAgo(4 * DAYS - 1),
       },
     ]),
     "versões de índice",
@@ -253,13 +253,13 @@ export async function semear(c: Contexto) {
       token_count: Math.ceil(t.content.length / 4),
       embedding: vector(t.content),
       metadata: t.metadata,
-      created_at: ha(p.preparadoHa - 1),
+      created_at: timeAgo(p.preparadoHa - 1),
     })),
   );
-  semErro(await db.from("ai_chunks").insert(segments), "trechos");
+  assertNoError(await db.from("ai_chunks").insert(segments), "trechos");
 
   for (const p of READY)
-    semErro(
+    assertNoError(
       await db.from("ai_knowledge_sources").update({ active_kb_version_id: versionId(p.n) }).eq("organization_id", org).eq("id", sourceId(p.n)),
       "versão ativa",
     );

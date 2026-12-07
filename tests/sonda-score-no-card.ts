@@ -3,10 +3,10 @@ import * as fs from "node:fs";
 import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 
-import { BASE, CARD_ATTR, carimbar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CARD_ATTR, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const suffix = carimbar([
+const suffix = stamp([
   "tests/sonda-score-no-card.ts",
   "components/kanban/ScoreSlot.tsx",
   "lib/kanban/card-state.ts",
@@ -14,7 +14,7 @@ const suffix = carimbar([
   "app/api/v1/pipelines/[id]/board/route.ts",
 ]);
 
-const DB = carregarEnvLocal().SUPABASE_DB_URL!;
+const DB = loadEnvLocal().SUPABASE_DB_URL!;
 
 const RESIDUO = "evidence/.sonda-score-residuo.json";
 

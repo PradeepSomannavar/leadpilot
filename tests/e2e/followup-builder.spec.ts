@@ -4,9 +4,9 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -35,7 +35,7 @@ function loadCreds(): Creds {
 let creds = loadCreds();
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 async function login(page: Page, email: string): Promise<void> {
@@ -239,7 +239,7 @@ test.describe("followup flow builder — visual canvas (Task 6.2)", () => {
     await expect(actionCard).toBeVisible();
     await expect(endCard).toBeVisible();
 
-    await zoomAte(page, 0.85);
+    await zoomTo(page, 0.85);
 
     const triggerId = await page
       .locator('.react-flow__node[data-id^="trigger-"]')
@@ -282,7 +282,7 @@ test.describe("followup flow builder — visual canvas (Task 6.2)", () => {
     await page.getByTestId("palette-add-action").click();
     await page.getByTestId("palette-add-end").click();
 
-    await zoomAte(page, 0.85);
+    await zoomTo(page, 0.85);
 
     const triggerId = await page
       .locator('.react-flow__node[data-id^="trigger-"]')
@@ -397,7 +397,7 @@ test.describe("followup flow builder — visual canvas (Task 6.2)", () => {
     await page.getByTestId("palette-add-action").click();
     await page.getByTestId("palette-add-end").click();
 
-    await zoomAte(page, 0.85);
+    await zoomTo(page, 0.85);
 
     const triggerId = await page
       .locator('.react-flow__node[data-id^="trigger-"]')
@@ -531,7 +531,7 @@ test.describe("followup flow builder — visual canvas (Task 6.2)", () => {
 
     await page.getByTestId("palette-add-trigger").click();
     await page.getByTestId("palette-add-end").click();
-    await zoomAte(page, 0.85);
+    await zoomTo(page, 0.85);
     const triggerId = await page
       .locator('.react-flow__node[data-id^="trigger-"]')
       .getAttribute("data-id");
@@ -624,7 +624,7 @@ test.describe("followup flow builder — edge condition editor / ai_classify (Ta
       throw new Error("node ids ausentes");
     }
 
-    await zoomAte(page, 0.7);
+    await zoomTo(page, 0.7);
     await page.waitForTimeout(300);
 
     const canvasBox = await page.getByTestId("flow-canvas").boundingBox();

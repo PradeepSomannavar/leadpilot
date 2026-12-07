@@ -7,7 +7,7 @@ export const END_REASON_CONTACT_BLOCKED = "contact_blocked";
 export const END_REASON_CONTACT_PERSONAL = "contato_pessoal";
 
 
-export function deveRecusarChamada(isBlocked: boolean | null | undefined): boolean {
+export function shouldRejectCall(isBlocked: boolean | null | undefined): boolean {
   return isBlocked === true;
 }
 
@@ -15,6 +15,6 @@ export function deveRecusarChamada(isBlocked: boolean | null | undefined): boole
 
 
 
-export function deveRecusarChamadaPessoal(isPersonal: boolean | null | undefined): boolean {
+export function shouldRejectPersonalCall(isPersonal: boolean | null | undefined): boolean {
   return isPersonal === true;
 }

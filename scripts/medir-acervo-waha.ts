@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
-export interface Opcoes {
+export interface Options {
   storeDir: string;
   wahaUrl: string;
   apiKey: string;
@@ -18,13 +18,13 @@ export interface Opcoes {
 }
 
 
-export interface Registro {
+export interface Record {
   falhas: string[];
   avisos: string[];
 }
 
-export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): Opcoes {
-  const opts: Opcoes = {
+export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): Options {
+  const opts: Options = {
     storeDir: env.WAHA_STORE_DIR || "/app/.sessions",
     wahaUrl: (env.WAHA_API_BASE_URL || "").replace(/\/+$/, ""),
     apiKey: env.WAHA_API_KEY || "",
@@ -55,7 +55,7 @@ function messageOf(error: unknown): string {
   return causeLocal ? `${error.message} (${causeLocal})` : error.message;
 }
 
-export function medirDiretorio(dir: string, reg: Registro): { diretorio: string; arquivos: number; bytes: number } | null {
+export function measureDirectory(dir: string, reg: Record): { diretorio: string; arquivos: number; bytes: number } | null {
   const target = path.resolve(dir);
   if (!fs.existsSync(target)) {
     reg.falhas.push(`a pasta do store não existe: ${target} — o disco não foi medido`);
@@ -97,7 +97,7 @@ const UNITS: Record<string, number> = {
 };
 
 
-export function bytesDoDocker(textLocal: string): number | null {
+export function dockerBytes(textLocal: string): number | null {
   const m = /^([\d.]+)\s*([A-Za-z]+)$/.exec(textLocal.trim());
   const factor = m ? UNITS[m[2] ?? ""] : undefined;
   if (!m || factor === undefined) return null;
@@ -111,7 +111,7 @@ function docker(args: string[]): string {
 
 type Memory = { origem: string; bytes: number; limiteBytes: number | null };
 
-function measureMemory(opts: Opcoes, reg: Registro): Memory | null {
+function measureMemory(opts: Options, reg: Record): Memory | null {
   if (opts.pid) {
     try {
       const statm = fs.readFileSync(`/proc/${Number(opts.pid)}/statm`, "utf8").trim().split(/\s+/);
@@ -140,9 +140,9 @@ function measureMemory(opts: Opcoes, reg: Registro): Memory | null {
   }
   try {
     const [usage = "", limitLocal = ""] = docker(["stats", "--no-stream", "--format", "{{.MemUsage}}", targetLocal]).split("/");
-    const bytes = bytesDoDocker(usage);
+    const bytes = dockerBytes(usage);
     if (bytes === null) throw new Error(`MemUsage ilegível: ${usage}`);
-    return { origem: `contêiner ${targetLocal}`, bytes, limiteBytes: bytesDoDocker(limitLocal) };
+    return { origem: `contêiner ${targetLocal}`, bytes, limiteBytes: dockerBytes(limitLocal) };
   } catch (errorLocal5) {
     reg.falhas.push(`não li a memória do contêiner ${targetLocal}: ${messageOf(errorLocal5)}`);
     return null;
@@ -203,7 +203,7 @@ async function paginate(url: string, apiKey: string, cap: number): Promise<{ ite
   return { itens: items.slice(0, cap), atingiuTeto: true };
 }
 
-export interface MedidaWaha {
+export interface WahaMeasurement {
   url: string;
   versao: string | null;
   sessoes: number;
@@ -212,7 +212,7 @@ export interface MedidaWaha {
   porSessao: Array<{ nome: string; status: string; chats: number; mensagens: number }>;
 }
 
-export async function medirWaha(opts: Opcoes, reg: Registro): Promise<MedidaWaha | null> {
+export async function measureWaha(opts: Options, reg: Record): Promise<WahaMeasurement | null> {
   const base = opts.wahaUrl;
   if (!base) {
     reg.avisos.push("sem WAHA_API_BASE_URL: medindo só o disco");
@@ -232,7 +232,7 @@ export async function medirWaha(opts: Opcoes, reg: Registro): Promise<MedidaWaha
     reg.falhas.push(`GET /api/sessions: ${messageOf(errorLocal7)}`);
     return null;
   }
-  const measurement: MedidaWaha = { url: base, versao: versionLocal, sessoes: list.length, mensagens: 0, atingiuTeto: false, porSessao: [] };
+  const measurement: WahaMeasurement = { url: base, versao: versionLocal, sessoes: list.length, mensagens: 0, atingiuTeto: false, porSessao: [] };
   for (const s of list) {
     const sessionLocal = asObject(s);
     const nameLocal = asText(sessionLocal?.name) || asText(sessionLocal?.session);
@@ -278,10 +278,10 @@ export async function medirWaha(opts: Opcoes, reg: Registro): Promise<MedidaWaha
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const opts = parseArgs(argv);
-  const reg: Registro = { falhas: [], avisos: [] };
-  const store = medirDiretorio(opts.storeDir, reg);
+  const reg: Record = { falhas: [], avisos: [] };
+  const store = measureDirectory(opts.storeDir, reg);
   const memory = measureMemory(opts, reg);
-  const waha = await medirWaha(opts, reg);
+  const waha = await measureWaha(opts, reg);
 
   const messagesLocal = waha?.mensagens ?? 0;
   const by1000 = (bytes: number | undefined) =>

@@ -7,7 +7,7 @@ import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
 import { embedPhone } from "@/lib/messaging/falha-de-entrega";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -67,7 +67,7 @@ describe("delivery failure issues message.failed", () => {
     vi.stubEnv("META_SYSTEM_USER_TOKEN", "tok");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("conexao recusada")));
 
-    const { supabase, capturas } = criarDubleDoHandler({ conversation: conversation() });
+    const { supabase, capturas } = createHandlerDouble({ conversation: conversation() });
     const msg = await sendMessageHandler(supabase, ctxToken, {
       conversation_id: CONV,
       type: "text",

@@ -6,10 +6,10 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.hoisted(() => { process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY="; });
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 import { GOV_AGENT_A, seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
-import { abrirMcpDaPrevia } from "../support/mcp-previa-http";
+import { startPreviewMcp } from "../support/mcp-previa-http";
 import * as carga from "@/lib/mcp/servidor-externo/carregar";
 import * as ponte from "@/lib/ai/runtime/tools";
 import * as politica from "@/lib/agent-engine/agent/preview";
@@ -35,7 +35,7 @@ const pool = new pg.Pool(limits);
 const poolOfAdapter = new pg.Pool({ ...limits, max: 1, types: {
   getTypeParser: (oid, formato) => oid === 17 ? (value: string) => value : pg.types.getTypeParser(oid, formato),
 } });
-const base = pgComoSupabase(poolOfAdapter);
+const base = pgAsSupabase(poolOfAdapter);
 const admin = { ...base, from(table: string) {
   const builder = base.from(table);
   if (table !== "api_tokens") return builder;
@@ -50,7 +50,7 @@ const admin = { ...base, from(table: string) {
 
 const NAME = "consulta_sintetica";
 const orgs: string[] = [];
-let provider: Awaited<ReturnType<typeof abrirMcpDaPrevia>> | undefined;
+let provider: Awaited<ReturnType<typeof startPreviewMcp>> | undefined;
 let copying = false;
 let contactMounted: string | undefined;
 let nameOfCase = NAME;
@@ -143,7 +143,7 @@ async function execute(kind: politica.TurnPreview["kind"], options: {
 } = {}) {
   if (provider) await provider.fechar();
   nameOfCase = options.nome ?? NAME;
-  provider = await abrirMcpDaPrevia([{ name: nameOfCase, leitura: "hint" in options ? options.hint : true }]);
+  provider = await startPreviewMcp([{ name: nameOfCase, leitura: "hint" in options ? options.hint : true }]);
   if (options.recusar) provider.recusar();
   const f = await replyFixture(pool); orgs.push(f.org);
   const encrypted = encryptExternalMcpKey(provider.chave);
@@ -257,7 +257,7 @@ async function runOfAgent(options: {
   if (provider) await provider.fechar();
 
   nameOfCase = NAMEDOMODELO;
-  provider = await abrirMcpDaPrevia([
+  provider = await startPreviewMcp([
     { name: NAME, ...(options.hint === "ausente" ? {} : { leitura: options.hint ?? true }) },
   ]);
   const f = await replyFixture(pool); orgs.push(f.org);

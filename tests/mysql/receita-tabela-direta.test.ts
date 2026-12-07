@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
 import { DIRECT_TABLE_RECIPE } from "@/lib/external-db/receitas/tabela-direta";
 
-import { apagarBanco, conectarComoRoot, conexaoDe, novoBanco, registrar } from "./ajudante";
+import { dropDatabase, connectAsRoot, connectionFor, createDatabase, record } from "./ajudante";
 import type { Root } from "./ajudante";
 
 let root: Root;
@@ -111,7 +111,7 @@ async function query(
   search: Record<string, unknown>,
   limit = 5,
 ): Promise<Record<string, unknown>[]> {
-  const pool = getMysqlPool(conexaoDe(database, { sslMode: "disable" }));
+  const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
   const { sql, valores: values } = DIRECT_TABLE_RECIPE.montar(fixed, search, limit);
   const connection = await pool.getConnection();
   try {
@@ -134,20 +134,20 @@ const titles = (rows: Record<string, unknown>[]) =>
 
 describe("direct-table recipe against real MySQL 8", () => {
   beforeAll(async () => {
-    root = await conectarComoRoot();
-    database = await novoBanco(root, "tabela-direta");
+    root = await connectAsRoot();
+    database = await createDatabase(root, "tabela-direta");
     await createTables(root, database);
     await seeds(root, database);
   });
 
   afterAll(async () => {
-    await apagarBanco(root, database);
+    await dropDatabase(root, database);
     await root.end().catch(() => undefined);
   });
 
   it("only published: draft never appears, even without filter", async () => {
     const rows = await query(FIXED_CCT, {}, 20);
-    registrar(
+    record(
       "C1-tabela-direta-sso-publicados",
       `sem filtro → ${titles(rows).join(", ")}`,
     );
@@ -206,7 +206,7 @@ describe("direct-table recipe against real MySQL 8", () => {
 
   it("another niche (cars): same recipe, different table", async () => {
     const rows = await query(FIXED_CARROS, {}, 20);
-    registrar(
+    record(
       "C1-tabela-direta-carros",
       `carros sem filtro → ${titles(rows).join(", ")}`,
     );

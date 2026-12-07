@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
@@ -132,13 +132,13 @@ describe("fence: the guard's catch does not swallow the named refusal", () => {
     return found;
   }
 
-  const routes = arquivosDeCodigo(["app/api"]).filter((f) => f.endsWith("/route.ts"));
+  const routes = sourceFiles(["app/api"]).filter((f) => f.endsWith("/route.ts"));
   const stored: { arquivo: string; traduz: boolean }[] = [];
   for (const file of routes) {
     const sf = ts.createSourceFile(file, readFileSync(file, "utf-8"), ts.ScriptTarget.Latest, true);
     const visit = (n: ts.Node): void => {
       if (ts.isTryStatement(n) && n.catchClause && contem(n.tryBlock, GUARDS, true)) {
-        stored.push({ arquivo: caminhoRelativo(file), traduz: contem(n.catchClause, TRADUTORES, false) });
+        stored.push({ arquivo: relativePath(file), traduz: contem(n.catchClause, TRADUTORES, false) });
       }
       ts.forEachChild(n, visit);
     };

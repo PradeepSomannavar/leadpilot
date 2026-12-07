@@ -1,16 +1,16 @@
 import { expect, test } from "./helpers/test";
 
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
 test.describe("Fees: Set up and record a payment", () => {
   test.beforeAll(async () => {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
   });
 
   test("from the panel menu to checkout, without paying double", async ({ page }) => {
     test.setTimeout(180_000);
-    await loginComoDono(page, lerCreds());
+    await loginAsOwner(page, readCredentials());
 
     await page.goto("/admin/dashboard");
     const port = page.locator('a[href="/admin/modulos"]').first();

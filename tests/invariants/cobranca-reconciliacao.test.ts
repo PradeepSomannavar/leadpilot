@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, erroDe, uuid, valor } from "./cobranca-helpers";
+import { subscribe, asAnon, asServer, asUser, createOrganization, createPlan, errorFrom, uuid, value } from "./cobranca-helpers";
 
 const P = "c0b3a002-0000-4000-8000";
 const PLAN = uuid(P, 101);
@@ -37,8 +37,8 @@ function suspend(org: string, kind: "administrativa" | "cobranca"): void {
 
 
 function selected(): Map<string, boolean> {
-  const raw = valor(
-    comoServidor(
+  const raw = value(
+    asServer(
       `select coalesce(string_agg(organization_id::text || '=' || precisa_reler::text, ','), '') from public.fn_cobranca_reconciliaveis()`,
     ),
   );
@@ -54,17 +54,17 @@ function selected(): Map<string, boolean> {
 }
 
 beforeAll(() => {
-  criarPlano({ id: PLAN, nome: "Reconciliação" });
+  createPlan({ id: PLAN, nome: "Reconciliação" });
   const orgs = [
     NEVER_READ, CANCELED_SUSPENDED, CANCELED_CHECKOUT_RECENT, CANCELED_OLD, WITHOUTPROVEDOR,
     READ_NOW, NOTICE_END, ONLY_WON, READ_AGO_7_H, CANCELED_ADMINISTRATIVE,
   ];
-  orgs.forEach((org, i) => criarOrg(org, `cob-rec-${i + 1}`));
+  orgs.forEach((org, i) => createOrganization(org, `cob-rec-${i + 1}`));
   withProvider(NEVER_READ, 1, "ativa");
   withProvider(CANCELED_SUSPENDED, 2, "cancelada", { relidaHa: "1 day" });
   withProvider(CANCELED_CHECKOUT_RECENT, 3, "cancelada", { relidaHa: "1 day", checkoutHa: "10 days" });
   withProvider(CANCELED_OLD, 4, "cancelada", { relidaHa: "1 day", checkoutHa: "40 days" });
-  assinar(WITHOUTPROVEDOR, PLAN);
+  subscribe(WITHOUTPROVEDOR, PLAN);
   withProvider(READ_NOW, 6, "ativa", { relidaHa: "5 minutes" });
   withProvider(NOTICE_END, 7, "em_atraso", { relidaHa: "2 hours", aviso: "suspende_em_breve" });
   withProvider(ONLY_WON, 8, "em_atraso", { relidaHa: "2 hours", aviso: "venceu" });
@@ -107,12 +107,12 @@ describe("inv. 10 — reconciliation reaches those who may have paid without the
 
   it("EXECUTE from server only: session and anon receive permission denied", () => {
     for (const e of [
-      erroDe(comoUsuario(uuid(P, 99), "select * from public.fn_cobranca_reconciliaveis()")),
-      erroDe(comoAnon("select * from public.fn_cobranca_reconciliaveis()")),
+      errorFrom(asUser(uuid(P, 99), "select * from public.fn_cobranca_reconciliaveis()")),
+      errorFrom(asAnon("select * from public.fn_cobranca_reconciliaveis()")),
     ]) {
       expect(e).toContain("42501");
       expect(e).toContain("permission denied for function fn_cobranca_reconciliaveis");
     }
-    expect(valor(`select has_function_privilege('service_role', 'public.fn_cobranca_reconciliaveis()', 'execute')::text;`)).toBe("true");
+    expect(value(`select has_function_privilege('service_role', 'public.fn_cobranca_reconciliaveis()', 'execute')::text;`)).toBe("true");
   });
 });

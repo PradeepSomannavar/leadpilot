@@ -2,10 +2,10 @@
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { CARD_ATTR, CREDS, carimbar, escolherAlvo, gotoBoard, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { CARD_ATTR, CREDS, stamp, chooseTarget, gotoBoard, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -21,7 +21,7 @@ function claims(jwt: string | undefined): { role?: string; sub?: string; exp?: n
 }
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/prova-canal-board.ts",
     "hooks/realtime/useRealtimeChannel.ts",
     "hooks/kanban/useBoard.ts",
@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     .eq("status", "open")
     .order("id")
     .limit(1);
-  const target = escolherAlvo(
+  const target = chooseTarget(
     (leads ?? []) as { id: string; title: string; stage_id: string }[],
     (l) => l.id,
     "lead do board para o gatilho",

@@ -9,7 +9,7 @@ vi.mock("@/lib/branding/saida", () => ({ OUTPUT_NEUTRALS: { fundo: "#ffffff" } }
 import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
 import { logger } from "@/lib/logger";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
-import { lerPng } from "../helpers/png-sintetico";
+import { readPng } from "../helpers/png-sintetico";
 
 const path = "platform/00000000-0000-4000-8000-000000000001.png";
 
@@ -100,7 +100,7 @@ describe("Actual PNG of the application", () => {
     );
     expect(body.readUInt32BE(16)).toBe(side);
     expect(body.readUInt32BE(20)).toBe(side);
-    const { rgba } = lerPng(body);
+    const { rgba } = readPng(body);
     const pixel = (x: number, y: number) => [...rgba.subarray(4 * (y * side + x), 4 * (y * side + x) + 3)];
     const medium = Math.floor(side / 2);
 
@@ -111,7 +111,7 @@ describe("Actual PNG of the application", () => {
     const body = Buffer.from(
       await generateAppIcon(192, brand, `data:image/png;base64,${png.toString("base64")}`),
     );
-    const { rgba } = lerPng(body);
+    const { rgba } = readPng(body);
     const i = 4 * (96 * 192 + 4);
     expect([...rgba.subarray(i, i + 3)]).toEqual([255, 0, 0]);
   });

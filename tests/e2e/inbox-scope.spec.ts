@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type Response as BrowserResponse } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
 
 interface E2ECreds {
   org_id: string;
@@ -26,7 +26,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -268,7 +268,7 @@ for (const origem of ["contato", "negocio"] as const) {
     test(`registration of ${origem}, ${quantityOfChannels} channel(s): saves, assumes and opens in own`, async ({
       page,
     }) => {
-      expect(destinoEhLocal(credentials.url), "esta semeadura só pode usar Supabase local").toBe(
+      expect(isLocalTarget(credentials.url), "esta semeadura só pode usar Supabase local").toBe(
         true,
       );
       const marcador = randomUUID().replaceAll("-", "");

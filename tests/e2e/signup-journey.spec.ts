@@ -1,6 +1,6 @@
 import { test, expect } from "./helpers/test";
 
-import { waitForEmail, extractAuthConfirmLink, seguirLinkDeAcesso, uniqueEmail } from "./helpers/auth";
+import { waitForEmail, extractAuthConfirmLink, followAccessLink, uniqueEmail } from "./helpers/auth";
 
 test("create account: signup → confirmation email → onboarding → re-login", async ({
   page,
@@ -24,7 +24,7 @@ test("create account: signup → confirmation email → onboarding → re-login"
 
   const html = await waitForEmail(email, "Confirm your email");
   const link = extractAuthConfirmLink(html, baseURL!);
-  await seguirLinkDeAcesso(page, link);
+  await followAccessLink(page, link);
 
   await expect(page).toHaveURL(/\/onboarding\/welcome/);
   await expect(page.getByText("Boas-vindas ao DeskcommCRM")).toBeVisible();

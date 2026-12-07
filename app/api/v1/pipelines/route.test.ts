@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { ORG_ID, OUTRA_ORG, PIPE, authOk, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, authOk, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 function reqPost(body: unknown) {
   return new NextRequest("http://localhost/api/v1/pipelines", {
@@ -19,7 +19,7 @@ function reqPost(body: unknown) {
   });
 }
 
-const onePipeline = () => [funilRow({ id: PIPE, name: "Orders", slug: "pedidos", is_default: true })];
+const onePipeline = () => [pipelineRow({ id: PIPE, name: "Orders", slug: "pedidos", is_default: true })];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -116,7 +116,7 @@ describe("POST /api/v1/pipelines", () => {
     const db = makeDb({
       pipelines: [
         ...onePipeline(),
-        funilRow({ id: "f-velho", name: "Antiga clínica", slug: "clinica", is_archived: true }),
+        pipelineRow({ id: "f-velho", name: "Antiga clínica", slug: "clinica", is_archived: true }),
       ],
     });
     const { POST } = await import("./route");
@@ -178,8 +178,8 @@ describe("POST /api/v1/pipelines", () => {
     authOk();
     const db = makeDb({
       pipelines: [
-        funilRow({ id: "p-minha", name: "Orders" }),
-        funilRow({ id: "p-alheia", name: "Funil da outra empresa", organization_id: OUTRA_ORG }),
+        pipelineRow({ id: "p-minha", name: "Orders" }),
+        pipelineRow({ id: "p-alheia", name: "Funil da outra empresa", organization_id: OTHER_ORG }),
       ],
     });
     const { GET } = await import("./route");

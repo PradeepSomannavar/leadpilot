@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { bancoFalso, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 
-const h = vi.hoisted(() => ({ sincronizar: vi.fn(), linha: null as { relida_em: string | null } | null, banco: undefined as unknown as BancoFalso }));
+const h = vi.hoisted(() => ({ sincronizar: vi.fn(), linha: null as { relida_em: string | null } | null, banco: undefined as unknown as FakeDb }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar }));
 
@@ -17,7 +17,7 @@ const row = (): EventRow => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.banco = bancoFalso(() => ({ data: h.linha }));
+  h.banco = fakeDb(() => ({ data: h.linha }));
   h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "ativa", mudou: true, acao: "reativar" });
 });
 

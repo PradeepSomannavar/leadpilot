@@ -10,7 +10,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptRuleActionSecrets: async (_admin: unknown, actions: unknown) => actions,
 }));
 
-import { ORG_ID, PIPE, authOk, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, authOk, stage, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 const LOSS_STAGE = "55555555-5555-4555-8555-555555555555";
 const COMMON_STAGE = "66666666-6666-4666-8666-666666666666";
@@ -34,10 +34,10 @@ function rule(stageId: string, extra: Record<string, unknown> = {}) {
 
 function dbWithStages() {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Funil comercial" })],
     stages: [
-      etapa({ id: COMMON_STAGE, name: "Triagem", position: 1000 }),
-      etapa({ id: LOSS_STAGE, name: "Lost", position: 2000, is_lost: true }),
+      stage({ id: COMMON_STAGE, name: "Triagem", position: 1000 }),
+      stage({ id: LOSS_STAGE, name: "Lost", position: 2000, is_lost: true }),
     ],
   });
 }
@@ -94,10 +94,10 @@ describe("PATCH /api/v1/automation-rules/[id] — a loss stage requires a reason
 
   function dbWithRule() {
     return makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Funil comercial" })],
       stages: [
-        etapa({ id: COMMON_STAGE, name: "Triagem", position: 1000 }),
-        etapa({ id: LOSS_STAGE, name: "Lost", position: 2000, is_lost: true }),
+        stage({ id: COMMON_STAGE, name: "Triagem", position: 1000 }),
+        stage({ id: LOSS_STAGE, name: "Lost", position: 2000, is_lost: true }),
       ],
       automationRules: [
         {

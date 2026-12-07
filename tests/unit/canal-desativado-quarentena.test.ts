@@ -337,7 +337,7 @@ describe("send — channel disabled refuses without touching the network", () =>
     const fetchMock = vi.fn(async () => Response.json({ key: { id: "TEXT1" } }));
     vi.stubGlobal("fetch", fetchMock);
     try {
-      const { criarDubleDoHandler: createDoubleOfHandler } = await import("@/tests/helpers/duble-do-handler");
+      const { createHandlerDouble: createDoubleOfHandler } = await import("@/tests/helpers/duble-do-handler");
       const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");
       const { supabase } = createDoubleOfHandler({
         conversation: conversation({ disabled: true }),
@@ -362,7 +362,7 @@ describe("send — channel disabled refuses without touching the network", () =>
     const fetchMock = vi.fn(async () => Response.json({ key: { id: "TEXT1" } }));
     vi.stubGlobal("fetch", fetchMock);
     try {
-      const { criarDubleDoHandler: createDoubleOfHandler } = await import("@/tests/helpers/duble-do-handler");
+      const { createHandlerDouble: createDoubleOfHandler } = await import("@/tests/helpers/duble-do-handler");
       const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");
       const { supabase } = createDoubleOfHandler({
         conversation: conversation({}),

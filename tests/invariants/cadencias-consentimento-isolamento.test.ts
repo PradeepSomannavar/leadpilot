@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { countAs, GOV_ORG, GOV_CONTACT_1, GOV_CONTACT_2, GOV_LEAD, GOV_AGENT_A, lastLine, seedGov, sql } from "./gov-helpers";
-import { sqlDestinatarioDaInscricao } from "../support/cadencias-pg";
+import { enrollmentRecipientSql } from "../support/cadencias-pg";
 const CAD = "ca173800-0000-4000-8000-000000000001";
 const INS = "ca173800-0000-4000-8000-000000000002";
 const USER_B = "ca173800-0000-4000-8000-000000000004";
@@ -53,7 +53,7 @@ describe("authorized opening at the bank, without recipient session", () => {
   it("Unregistering a completed registration creates suppression even when the company is disconnected and is idempotent", () => {
     preparar(); sql(`update public.email_cadence_enrollments set status='concluida' where id='${INS}'; update public.organizations set settings='{}'::jsonb where id='${GOV_ORG}';`);
     sql(`update public.contacts set email='consentimento@synthetic.test' where id='${GOV_CONTACT_1}';`);
-    const recipient = sql(sqlDestinatarioDaInscricao(INS));
+    const recipient = sql(enrollmentRecipientSql(INS));
     expect(sql(`select public.fn_cadencia_descadastrar('${recipient}')->>'inscricoes_paradas'`)).toBe("1");
     expect(sql(`select public.fn_cadencia_descadastrar('${recipient}')->>'inscricoes_paradas'`)).toBe("0");
     expect(sql(`select count(*) from public.email_cadence_suppressions where organization_id='${GOV_ORG}' and contact_id='${GOV_CONTACT_1}'`)).toBe("1");

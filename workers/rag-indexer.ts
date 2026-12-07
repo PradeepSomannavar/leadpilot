@@ -287,7 +287,7 @@ async function credentialsOfStore(
 
 
 
-export async function indexarFonte(
+export async function indexSource(
   source: FonteRow,
   key: EmbeddingKey,
 ): Promise<Result> {
@@ -558,7 +558,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
 
     await markSource(row.organization_id, source.id, { last_index_status: "indexando" });
 
-    const result = await indexarFonte(source, key);
+    const result = await indexSource(source, key);
 
     if (result.tipo === "ok") {
       await markSource(row.organization_id, source.id, {

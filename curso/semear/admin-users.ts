@@ -1,4 +1,4 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const ORG = {
   odonto: "a9100000-0000-4000-8000-000000000001",
@@ -13,13 +13,13 @@ const PEOPLE: Array<{ email: string; nome: string; vinculos: Array<{ org: string
   { email: "marina.lopes@consultoriasaude.com.br", nome: "Marina Lopes", vinculos: [{ org: ORG.fisio, role: "manager" }, { org: ORG.odonto, role: "viewer" }] },
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db } = c;
-  const primary = exigir(await db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
+  const primary = requireValue(await db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
   const after = (min: number) => new Date(Math.min(new Date(primary.created_at).getTime() + min * 60_000, Date.now() - (10 - min) * 1000)).toISOString();
 
-  semErro(await db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
-  semErro(
+  assertNoError(await db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
+  assertNoError(
     await db.from("organizations").insert([
       {
         id: ORG.odonto, slug: "odonto-sorriso-leve", display_name: "Odonto Sorriso Leve",
@@ -53,5 +53,5 @@ export async function semear(c: Contexto) {
       });
     }
   }
-  semErro(await db.from("user_organizations").insert(links), "equipes das empresas de exemplo");
+  assertNoError(await db.from("user_organizations").insert(links), "equipes das empresas de exemplo");
 }

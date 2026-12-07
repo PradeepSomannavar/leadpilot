@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 
 import { BulkActionsBar } from "./BarraDeAcoesEmLote";
 
@@ -65,11 +65,11 @@ describe("Conversation batch action bar", () => {
   it("The count exceeds 4.5:1 against the bar background in both themes", () => {
     render(<BulkActionsBar quantidade={3} pendente={false} {...hand()} />);
     const bar = screen.getByTestId("barra-de-acoes-em-lote");
-    const background = tokenDaClasse(bar.className, "bg");
-    const front = tokenDaClasse(screen.getByText("3 conversations selected").className, "text");
+    const background = classToken(bar.className, "bg");
+    const front = classToken(screen.getByText("3 conversations selected").className, "text");
     for (const theme of ["claro", "escuro"] as const) {
       expect(
-        contrasteNoTema(front, background, theme),
+        contrastInTheme(front, background, theme),
         `${front} sobre ${background} no ${theme}`,
       ).toBeGreaterThanOrEqual(4.5);
     }

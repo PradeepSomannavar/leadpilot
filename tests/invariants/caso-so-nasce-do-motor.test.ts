@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "02790000-0000-4000-8000-000000000001";
 const AGENT = "02790000-1111-4000-8000-000000000001";
@@ -44,7 +44,7 @@ function errorOf(script: string): string | null {
     sql(script);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

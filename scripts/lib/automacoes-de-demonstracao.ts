@@ -1,41 +1,41 @@
 
 
-export interface CondicaoDeDemonstracao {
+export interface DemoCondition {
   field: string;
   op: "eq" | "neq" | "contains";
   value: string;
 }
 
-export interface AcaoDeDemonstracao {
+export interface DemoAction {
   type: string;
   config: Record<string, unknown>;
 }
 
-export interface RegraDeDemonstracao {
+export interface DemoRule {
   name: string;
   trigger_event: string;
-  conditions: CondicaoDeDemonstracao[];
-  actions: AcaoDeDemonstracao[];
+  conditions: DemoCondition[];
+  actions: DemoAction[];
 }
 
-export const REGRA_VIP = "Lead VIP ganha prioridade e cai com o gerente";
-export const REGRA_ORCAMENTO = "Quem pede orçamento ganha etiqueta";
-export const REGRA_ANIVERSARIO = "Aniversariante volta para o começo do funil";
+export const VIP_RULE = "Lead VIP ganha prioridade e cai com o gerente";
+export const BUDGET_RULE = "Quem pede orçamento ganha etiqueta";
+export const BIRTHDAY_RULE = "Aniversariante volta para o começo do funil";
 
 
 
 
 
-export function regrasDeDemonstracao(target: {
+export function demoRules(target: {
   pipelineId: string | null;
   stageId: string | null;
   managerId: string;
-}): RegraDeDemonstracao[] {
-  const rules: RegraDeDemonstracao[] = [
+}): DemoRule[] {
+  const rules: DemoRule[] = [
     {
 
 
-      name: REGRA_VIP,
+      name: VIP_RULE,
       trigger_event: "lead.created",
       conditions: [{ field: "lead.tags", op: "contains", value: "vip" }],
       actions: [
@@ -46,7 +46,7 @@ export function regrasDeDemonstracao(target: {
     {
 
 
-      name: REGRA_ORCAMENTO,
+      name: BUDGET_RULE,
       trigger_event: "message.received",
       conditions: [{ field: "event.body_preview", op: "contains", value: "orçamento" }],
       actions: [{ type: "add_tag", config: { tags: ["pediu-orçamento"] } }],
@@ -57,7 +57,7 @@ export function regrasDeDemonstracao(target: {
 
   if (target.pipelineId && target.stageId) {
     rules.push({
-      name: REGRA_ANIVERSARIO,
+      name: BIRTHDAY_RULE,
       trigger_event: "contact.birthday",
       conditions: [],
       actions: [
@@ -68,7 +68,7 @@ export function regrasDeDemonstracao(target: {
   return rules;
 }
 
-export interface ResultadoDeAcao {
+export interface ActionResult {
   type: string;
   status: "success" | "failed" | "skipped";
   detail?: Record<string, unknown>;
@@ -79,7 +79,7 @@ export interface ResultadoDeAcao {
 
 
 
-export interface MundoDaExecucao {
+export interface ExecutionWorld {
 
   lead?: { tags: string[] };
 
@@ -90,22 +90,22 @@ export interface MundoDaExecucao {
   escritaFalhou?: string;
 }
 
-export interface ExecucaoDeDemonstracao {
+export interface DemoExecution {
   regra: string;
   status: "success" | "partial" | "failed";
-  actions_result: ResultadoDeAcao[];
+  actions_result: ActionResult[];
   horasAtras: number;
-  mundo: MundoDaExecucao;
+  mundo: ExecutionWorld;
 }
 
 
 
 
 
-export function historicoDeDemonstracao(managerId: string): ExecucaoDeDemonstracao[] {
+export function demoHistory(managerId: string): DemoExecution[] {
   return [
     {
-      regra: REGRA_VIP,
+      regra: VIP_RULE,
       status: "success",
       actions_result: [
         { type: "add_tag", status: "success", detail: { added: ["prioridade"] } },
@@ -115,7 +115,7 @@ export function historicoDeDemonstracao(managerId: string): ExecucaoDeDemonstrac
       mundo: { lead: { tags: ["vip"] }, gerenteNaOrganizacao: true },
     },
     {
-      regra: REGRA_VIP,
+      regra: VIP_RULE,
       status: "partial",
       actions_result: [
         { type: "add_tag", status: "success", detail: { added: ["prioridade"] } },
@@ -125,7 +125,7 @@ export function historicoDeDemonstracao(managerId: string): ExecucaoDeDemonstrac
       mundo: { lead: { tags: ["vip"] }, gerenteNaOrganizacao: false },
     },
     {
-      regra: REGRA_ORCAMENTO,
+      regra: BUDGET_RULE,
       status: "failed",
       actions_result: [{ type: "add_tag", status: "failed", error: "TypeError: fetch failed" }],
       horasAtras: 24,

@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { caixasSemRevelador, REVELADOR_DE_CAIXA } from "./helpers/caixa-ssr";
-import { instalarInstrumento } from "./helpers/instrumento-da-pagina";
+import { boxesWithoutRevealer, BOX_REVEALER } from "./helpers/caixa-ssr";
+import { installInstrument } from "./helpers/instrumento-da-pagina";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SCREEN = "/app/settings/atendimento";
@@ -48,10 +48,10 @@ async function measureState(pageLocal: Page): Promise<StateOfSsr> {
       reveladores: Array.from(document.scripts, (s) => s.textContent ?? "").filter((t) => revelador.test(t)),
       alvo: document.querySelectorAll('[data-testid="opcao-modo-manual"]').length,
     };
-  }, REVELADOR_DE_CAIXA.source);
+  }, BOX_REVEALER.source);
   return {
     staged,
-    stagedSemRevelador: caixasSemRevelador(staged, reveladores),
+    stagedSemRevelador: boxesWithoutRevealer(staged, reveladores),
     alvo: target,
     scriptsReveladores: reveladores.length,
   };
@@ -72,7 +72,7 @@ test.describe("the SSR streaming box is not orphaned (issue #1374)", () => {
     });
     try {
       const pageLocal = await withoutJs.newPage();
-      const instrument = instalarInstrumento(pageLocal);
+      const instrument = installInstrument(pageLocal);
       try {
         await pageLocal.goto(SCREEN);
         const stateSsr = await measureState(pageLocal);
@@ -114,7 +114,7 @@ test.describe("the SSR streaming box is not orphaned (issue #1374)", () => {
 
   test("with JavaScript: the box is drained — no leftovers and the target testid matches ONE", async ({ page }, testInfo) => {
     const creds = readCreds();
-    const instrument = instalarInstrumento(page);
+    const instrument = installInstrument(page);
     try {
       await signIn(page, creds.users.manager!.email, creds.password);
       await page.goto(SCREEN);

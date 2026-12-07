@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
-export const EVIDENCIA = path.join(process.cwd(), "evidence/triagem-16set-l12");
+export const EVIDENCE = path.join(process.cwd(), "evidence/triagem-16set-l12");
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
 export interface Creds {
@@ -16,12 +16,12 @@ export interface Creds {
   users: Record<string, { id: string; email: string; role: string }>;
 }
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 export const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-export async function insere(
+export async function insertQaRecord(
   table: string,
   values: Record<string, unknown>,
 ): Promise<string> {
@@ -33,7 +33,7 @@ export async function insere(
     const transient =
       /schema cache|upstream server|connection|timeout|503|Retrying/i.test(error.message);
     if (!transient) throw new Error(`${table}: ${error.message}`);
-    registra(`[ambiente] insert em ${table}: tentativa ${i} caiu (${error.message})`);
+    recordQaEvidence(`[ambiente] insert em ${table}: tentativa ${i} caiu (${error.message})`);
     await new Promise((r) => setTimeout(r, 4000));
   }
   throw new Error(`${table}: 6 tentativas e a infra não respondeu — ${last}`);
@@ -58,11 +58,11 @@ export async function login(page: Page, email: string, password: string): Promis
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     try {
       await page.waitForURL(/\/app/, { timeout: 45_000 });
-      if (i > 1) registra(`[ambiente] login de ${email} só entrou na tentativa ${i}`);
+      if (i > 1) recordQaEvidence(`[ambiente] login de ${email} só entrou na tentativa ${i}`);
       return;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
-      registra(`[ambiente] login de ${email}: tentativa ${i} falhou (${page.url()})`);
+      recordQaEvidence(`[ambiente] login de ${email}: tentativa ${i} falhou (${page.url()})`);
       if (page.url().includes("/login/mfa")) {
         throw new Error(`${email} pede segundo fator — use outro papel nesta medição`);
       }
@@ -72,17 +72,17 @@ export async function login(page: Page, email: string, password: string): Promis
   throw new Error(`login de ${email} falhou em 4 tentativas: ${last}`);
 }
 
-export async function captura(page: Page, name: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${name}.png`), fullPage: true, animations: "disabled" });
+export async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true, animations: "disabled" });
 }
 
-export async function abreConversa(page: Page, conversationId: string): Promise<void> {
+export async function openConversation(page: Page, conversationId: string): Promise<void> {
   await page.goto(`/app/inbox/${conversationId}`);
   await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversationId}`), { timeout: 90_000 });
 }
 
-export async function abreQuadro(page: Page, pipelineId: string, titulo: string): Promise<void> {
+export async function openBoard(page: Page, pipelineId: string, titulo: string): Promise<void> {
   for (let i = 1; i <= 6; i++) {
     await page.goto(`/app/pipelines/${pipelineId}`);
     const card = page.getByRole("group", { name: `Negócio: ${titulo}` });
@@ -92,13 +92,13 @@ export async function abreQuadro(page: Page, pipelineId: string, titulo: string)
       errorLocal.waitFor({ state: "visible", timeout: 45_000 }).then(() => "erro" as const),
     ]).catch(() => "nada" as const);
     if (vencedor === "card") return;
-    registra(`[ambiente] tentativa ${i} de abrir o quadro ${pipelineId}: ${vencedor}`);
+    recordQaEvidence(`[ambiente] tentativa ${i} de abrir o quadro ${pipelineId}: ${vencedor}`);
     await page.waitForTimeout(3_000);
   }
   throw new Error(`o quadro ${pipelineId} não abriu em 6 tentativas`);
 }
 
-export async function medeTransbordo(
+export async function measureOverflow(
   page: Page,
   selector: string,
 ): Promise<{ scrollWidth: number; clientWidth: number; transborda: boolean }> {
@@ -109,7 +109,7 @@ export async function medeTransbordo(
   }));
 }
 
-export async function transbordoDaPagina(page: Page) {
+export async function pageOverflow(page: Page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -117,13 +117,13 @@ export async function transbordoDaPagina(page: Page) {
   }));
 }
 
-export async function temaEscuro(page: Page): Promise<void> {
+export async function darkTheme(page: Page): Promise<void> {
   await page.emulateMedia({ colorScheme: "dark" });
 }
 
-export function registra(row: string): void {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  fs.appendFileSync(path.join(EVIDENCIA, "medicoes.txt"), `${row}\n`);
+export function recordQaEvidence(row: string): void {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  fs.appendFileSync(path.join(EVIDENCE, "medicoes.txt"), `${row}\n`);
 }
 
 export { expect };

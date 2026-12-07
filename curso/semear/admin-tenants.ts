@@ -1,4 +1,4 @@
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 
 export const ORG = {
   odonto: "a7000000-0000-4000-8000-000000000001",
@@ -22,11 +22,11 @@ const PATIENTS: Array<[org: string, nome: string, pergunta: string]> = [
   [ORG.pilates, "Helena Duarte Lins", "Tem vaga na turma de quinta às 7h?"],
 ];
 
-export async function semear(c: Contexto) {
-  const primary = exigir(await c.db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
+export async function seed(c: Context) {
+  const primary = requireValue(await c.db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
   const after = (min: number) => new Date(Math.min(new Date(primary.created_at).getTime() + min * 60_000, Date.now() - (10 - min) * 1000)).toISOString();
-  semErro(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
-  semErro(
+  assertNoError(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
+  assertNoError(
     await c.db.from("organizations").insert([
       {
         id: ORG.odonto, slug: "odonto-sorriso-leve", display_name: "Odonto Sorriso Leve",
@@ -46,7 +46,7 @@ export async function semear(c: Contexto) {
       {
         id: ORG.pilates, slug: "studio-movimento-pilates", display_name: "Studio Movimento Pilates",
         legal_name: "Studio Movimento Pilates e Fisioterapia Ltda", cnpj: "45.678.901/0001-32",
-        status: "suspended", suspended_kind: "administrativa", suspended_at: ha(20),
+        status: "suspended", suspended_kind: "administrativa", suspended_at: timeAgo(20),
         suspended_reason: "Contrato encerrado a pedido da clínica; aguardando a exportação dos dados.",
         suspended_by: c.pessoa.helena,
         onboarded_at: after(2.5), created_at: after(2), settings: { plan: "standard" },
@@ -54,14 +54,14 @@ export async function semear(c: Contexto) {
       {
         id: ORG.psico, slug: "espaco-equilibrio-psicologia", display_name: "Espaço Equilíbrio Psicologia",
         legal_name: "Espaço Equilíbrio Psicologia Clínica Ltda", cnpj: "56.789.012/0001-43",
-        status: "redacted", redacted_at: ha(10),
+        status: "redacted", redacted_at: timeAgo(10),
         onboarded_at: after(1.5), created_at: after(1), settings: { plan: "standard" },
       },
     ]),
     "empresas de exemplo",
   );
 
-  const numbers = exigir(
+  const numbers = requireValue(
     await c.db.from("channel_sessions").insert([
       { organization_id: ORG.odonto, provider: "waha", waha_session_name: "sorrisoleve-recepcao", webhook_secret_encrypted: "\\x00", status: "WORKING", phone_number: "+551130451200", display_name: "Recepção Sorriso Leve" },
       { organization_id: ORG.fisio, provider: "waha", waha_session_name: "fisiovida-central", webhook_secret_encrypted: "\\x00", status: "STOPPED", phone_number: "+551130453400", display_name: "Central FisioVida" },
@@ -75,16 +75,16 @@ export async function semear(c: Contexto) {
     id: `a7200000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
     organization_id: org, name: name, phone_number: `+5511977700${String(i + 1).padStart(3, "0")}`,
   }));
-  semErro(await c.db.from("contacts").insert(contacts), "pacientes de exemplo");
-  semErro(
+  assertNoError(await c.db.from("contacts").insert(contacts), "pacientes de exemplo");
+  assertNoError(
     await c.db.from("conversations").insert(PATIENTS.map(([org, , question], i) => ({
       organization_id: org, contact_id: contacts[i]!.id, channel_session_id: numberOf(org), status: "open",
-      last_inbound_at: ha(30 + i * 45), last_message_at: ha(30 + i * 45), last_message_preview: question,
+      last_inbound_at: timeAgo(30 + i * 45), last_message_at: timeAgo(30 + i * 45), last_message_preview: question,
     }))),
     "conversas de exemplo",
   );
 
-  const agents = exigir(
+  const agents = requireValue(
     await c.db.from("ai_agents").insert([
       { organization_id: ORG.odonto, name: "Lia — Atendimento Sorriso Leve", system_prompt: "Você é a Lia, recepcionista virtual da Odonto Sorriso Leve.", is_default: true, is_active: true },
       { organization_id: ORG.fisio, name: "Fisio — Recepção virtual", system_prompt: "Você é a recepcionista virtual da FisioVida.", is_default: true, is_active: false },
@@ -92,7 +92,7 @@ export async function semear(c: Contexto) {
     "agentes de exemplo",
   ) as Array<{ id: string; organization_id: string }>;
   const read = agents.find((a) => a.organization_id === ORG.odonto)!.id;
-  const version = exigir(
+  const version = requireValue(
     await c.db.from("ai_agent_versions").insert({
       organization_id: ORG.odonto, agent_id: read, version_number: 3, system_prompt: "Você é a Lia, recepcionista virtual da Odonto Sorriso Leve.",
       provider: "anthropic", model: "claude-sonnet-4-6", credential_id: null, channel_session_id: numberOf(ORG.odonto),
@@ -100,16 +100,16 @@ export async function semear(c: Contexto) {
     }).select("id").single(),
     "versão publicada da Lia",
   ) as { id: string };
-  semErro(await c.db.from("ai_agents").update({ published_version_id: version.id }).eq("id", read), "publicar a Lia");
+  assertNoError(await c.db.from("ai_agents").update({ published_version_id: version.id }).eq("id", read), "publicar a Lia");
 
-  semErro(
+  assertNoError(
     await c.db.from("ai_budgets").upsert(
       { organization_id: ORG.fisio, monthly_limit_cents: 10_000, current_month_consumed_cents: 0, enforcement_mode: "avisar" },
       { onConflict: "organization_id" },
     ),
     "teto de IA da FisioVida",
   );
-  semErro(
+  assertNoError(
     await c.db.from("llm_calls").insert({
       organization_id: ORG.fisio, purpose: "agent_turn", provider: "anthropic", model: "claude-sonnet-4-6",
       input_tokens: 1_850_000, output_tokens: 240_000, cost_cents: 9_200,

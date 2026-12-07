@@ -7,7 +7,7 @@ import { createFakeRegistry } from "../../../lib/agent-engine/edge/llm/providers
 import { createLogger } from "../../../lib/agent-engine/obs/logger";
 import { completeJob, enqueueJob, type JobRow } from "../../../lib/agent-engine/queue/queue";
 
-export async function proximaAcaoNoTurno(
+export async function nextActionInTurn(
   pool: pg.Pool,
   ids: { org: string; contato: string; canal: string; conversa: string },
   nextAction: string | null,
@@ -90,7 +90,7 @@ if (argument >= 0) {
       .parse(JSON.parse(process.argv[argument + 1] ?? "null"));
     const pool = new pg.Pool({ connectionString: url, max: 2 });
     try {
-      await proximaAcaoNoTurno(pool, entrada.ids, entrada.nextAction);
+      await nextActionInTurn(pool, entrada.ids, entrada.nextAction);
     } finally {
       await pool.end();
     }

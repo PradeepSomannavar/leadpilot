@@ -3,10 +3,10 @@
 
 
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 async function main() {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const email = process.argv[2] ?? "demo@deskcomm.com.br";
   const password = process.argv[3] ?? "Demo!Live2026";
 

@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page, type APIRequestContext } from "./helpers/test";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 import { catalogDeliveredToOperator } from "@/lib/agent-engine/agent/entrega-de-capacidade";
 
@@ -29,7 +29,7 @@ const creds = loadCreds();
 const ts = Date.now();
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 const CAPABILITIES = [

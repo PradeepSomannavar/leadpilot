@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 import { usablePublicUrl } from "../../lib/escalacao/url-publica";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence", "casos-vivos", "aviso");
@@ -23,7 +23,7 @@ interface credentials {
 }
 
 const credentialsLocal1 = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });

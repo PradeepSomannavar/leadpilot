@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, expect, test, type BrowserContext, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type BrowserContext, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 const APP_URL = process.env.E2E_BASE_URL ?? "http://localhost:3011";
 const SECRET_CRON = process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo";
@@ -32,7 +32,7 @@ interface CredsAcervo {
   acervo?: { agente_a: string; agente_b: string };
 }
 
-let creds: CredsE2E = lerCreds();
+let creds: E2eCredentials = readCredentials();
 
 let context: BrowserContext;
 let page: Page;
@@ -72,11 +72,11 @@ test.describe("store of knowledge", () => {
     context = await browser.newContext();
 
 
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     page = await context.newPage();
 
 
-    creds = (await loginComoAdmin(page, creds)) as CredsE2E;
+    creds = (await loginAsAdmin(page, creds)) as E2eCredentials;
   });
 
   test.afterAll(async () => {

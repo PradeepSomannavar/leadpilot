@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 
 import { test, type Page } from "./helpers/test";
 
-import { admin, captura, creds, expect, login, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, expect, login, type Creds } from "./qa-l12-comum";
 
 const TAG = `rel-etq-${`${Date.now()}`.slice(-7)}`;
 
@@ -89,7 +89,7 @@ test.describe("Reports › By Tag, By Screen (#1891)", () => {
     expect(await link.getAttribute("href")).toBe(
       `/app/inbox?filter=all&tag=${encodeURIComponent(TAG)}`,
     );
-    await captura(page, "relatorio-por-etiqueta-01-linha");
+    await capture(page, "relatorio-por-etiqueta-01-linha");
 
     await link.click();
     await page.waitForURL(new RegExp(`/app/inbox\\?filter=all&tag=${TAG}`), { timeout: 30_000 });
@@ -102,7 +102,7 @@ test.describe("Reports › By Tag, By Screen (#1891)", () => {
     }
     await expect(page.locator("button[data-conversation-id]")).toHaveCount(3);
     await expect(itemOfList(page, control), "a sem etiqueta fica fora").toHaveCount(0);
-    await captura(page, "relatorio-por-etiqueta-02-inbox-todas");
+    await capture(page, "relatorio-por-etiqueta-02-inbox-todas");
 
     const listOfQueue = page.waitForResponse(
       (r) =>

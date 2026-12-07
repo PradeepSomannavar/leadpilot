@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { argumentos, bancoFalso, operacao, valorDoFiltro, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, filterValue, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 
-const h = vi.hoisted(() => ({ banco: undefined as unknown as BancoFalso, audit: vi.fn(), warn: vi.fn() }));
+const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, audit: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
@@ -20,26 +20,26 @@ let reservedMemberships: Array<{ user_id: string; revoked_at: string | null }>;
 let collisions: number;
 let auditFailure: boolean;
 const user = () => ({ id: U, email: "pessoa@example.test", user_metadata: { org_name: "Empresa fictícia", cobranca_plan_id: P, organization_id: "campo-editavel-ignorado" } });
-const insertions = () => h.banco.cadeias.filter(c => c.tabela === "organizations" && operacao(c) === "insert")
-  .map(c => argumentos(c, "insert")?.[0] as Record<string, unknown>);
+const insertions = () => h.banco.cadeias.filter(c => c.tabela === "organizations" && operation(c) === "insert")
+  .map(c => args(c, "insert")?.[0] as Record<string, unknown>);
 
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("INTERNAL_SECRET", "segredo-controlado-so-para-qa");
   receipt = createSubscriptionSignupIntent(U, P); membership = null; collision = false;
   reserved = null; reservedMemberships = []; collisions = Infinity; auditFailure = false;
-  h.banco = bancoFalso(c => {
+  h.banco = fakeDb(c => {
     if (c.tabela === "api_audit_log") {
       return auditFailure ? { data: null, error: { code: "57014", message: "timeout" } } : { data: [{ metadata: { contratacao: receipt } }] };
     }
-    if (c.tabela === "user_organizations" && operacao(c) === "select") {
-      if (valorDoFiltro(c, "eq", "organization_id")) return { data: reservedMemberships };
+    if (c.tabela === "user_organizations" && operation(c) === "select") {
+      if (filterValue(c, "eq", "organization_id")) return { data: reservedMemberships };
       return { data: membership ? { organization_id: membership } : null };
     }
-    if (c.tabela === "organizations" && operacao(c) === "select") {
-      return { data: reserved ? { id: valorDoFiltro(c, "eq", "id"), slug: "empresa-ficticia", ...reserved } : null };
+    if (c.tabela === "organizations" && operation(c) === "select") {
+      return { data: reserved ? { id: filterValue(c, "eq", "id"), slug: "empresa-ficticia", ...reserved } : null };
     }
-    if (c.tabela === "organizations" && operacao(c) === "insert") {
-      const input = argumentos(c, "insert")?.[0] as Record<string, string>;
+    if (c.tabela === "organizations" && operation(c) === "insert") {
+      const input = args(c, "insert")?.[0] as Record<string, string>;
       if (collision && collisions-- > 0) return { data: null, error: { code: "23505", message: "colisao sintetica de QA" } };
       return { data: { id: input.id ?? NATIVE, slug: input.slug } };
     }
@@ -51,8 +51,8 @@ describe("first company from the signed intent", () => {
   it("provisions only the server-reserved UUID, retaining native membership and audit", async () => {
     expect(await ensureTenantForUser(user())).toEqual({ provisioned: true, organizationId: receipt!.organization_id });
     expect(insertions()).toEqual([expect.objectContaining({ id: receipt!.organization_id, created_by: U, status: "active" })]);
-    const member = h.banco.cadeias.find(c => c.tabela === "user_organizations" && operacao(c) === "insert");
-    expect(argumentos(member!, "insert")?.[0]).toMatchObject({ user_id: U, organization_id: receipt!.organization_id, role: "admin" });
+    const member = h.banco.cadeias.find(c => c.tabela === "user_organizations" && operation(c) === "insert");
+    expect(args(member!, "insert")?.[0]).toMatchObject({ user_id: U, organization_id: receipt!.organization_id, role: "admin" });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "tenant.created_by_signup", organizationId: receipt!.organization_id }));
   });
   it("without a valid receipt, keeps native UUID generation without trusting metadata", async () => {
@@ -81,8 +81,8 @@ describe("first company from the signed intent", () => {
     expect(insertions()).toEqual([]);
     expect(h.banco.cadeias.some(c => c.tabela === "api_audit_log")).toBe(false);
   });
-  const members = () => h.banco.cadeias.filter(c => c.tabela === "user_organizations" && operacao(c) === "insert")
-    .map(c => argumentos(c, "insert")?.[0] as Record<string, unknown>);
+  const members = () => h.banco.cadeias.filter(c => c.tabela === "user_organizations" && operation(c) === "insert")
+    .map(c => args(c, "insert")?.[0] as Record<string, unknown>);
 
   it("⭐ intent company created earlier without membership (failed link): retry adopts it without a second company", async () => {
     collision = true; reserved = { created_by: U }; reservedMemberships = [];

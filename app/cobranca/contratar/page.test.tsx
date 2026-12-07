@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bancoFalso, filtros, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 
-const h = vi.hoisted(() => ({ banco: undefined as unknown as BancoFalso, role: "admin", support: null as unknown,
+const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, role: "admin", support: null as unknown,
   status: "suspended", kind: "cobranca", first: true, paid: false, cancelada: false, intent: true, platformAdmin: false, scope: "full", mfa: vi.fn(), continuation: vi.fn(),
   checkoutUrl: null as string | null, clienteId: null as string | null, falha: null as string | null, warn: vi.fn() }));
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.stubEnv("INTERNAL_SECRET", "segredo-controlado-so-para-qa");
   const recibo = createSubscriptionSignupIntent(USER, PLANO, Date.now() - 1000)!;
   ORG = recibo.organization_id;
-  h.banco = bancoFalso((q) => q.tabela === h.falha ? { data: null, error: { code: "57014", message: "timeout" } } : ({ data: q.tabela === "organizations"
+  h.banco = fakeDb((q) => q.tabela === h.falha ? { data: null, error: { code: "57014", message: "timeout" } } : ({ data: q.tabela === "organizations"
     ? { status: h.status, suspended_kind: h.kind, cnpj: null, created_by: USER, created_at: new Date().toISOString() }
     : q.tabela === "cobranca_assinaturas"
       ? { plano_id: PLANO, estado: h.cancelada ? "cancelada" : h.paid ? "ativa" : "trial", pagamento_inicial_pendente: h.first, periodo_pago_desde: h.paid ? new Date().toISOString() : null, provedor: null, provedor_cliente_id: h.clienteId, checkout_url: h.checkoutUrl }
@@ -45,7 +45,7 @@ describe("first payment experience", () => {
     expect(h.continuation).toHaveBeenCalledWith(expect.objectContaining({ temIntencao: true, automatico: true, provedor: "asaas" }));
     expect(h.mfa).toHaveBeenCalledTimes(1);
     expect(h.banco.cadeias.every(q => q.passos.every(s => !["insert", "update", "delete"].includes(s.metodo)))).toBe(true);
-    for (const q of h.banco.cadeias.filter(q => q.tabela === "cobranca_assinaturas")) expect(filtros(q)).toContainEqual(["eq", "organization_id", ORG]);
+    for (const q of h.banco.cadeias.filter(q => q.tabela === "cobranca_assinaturas")) expect(filters(q)).toContainEqual(["eq", "organization_id", ORG]);
   });
   it.each([{ retomar: "1" }, { voltou: "1" }])("returning from the gateway does not reopen payment in a loop (%j)", async (params) => {
     await montar(params);

@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import type { RuntimeConfirmation } from "../../lib/system/runtime-identity";
 import type { Database } from "../../lib/database.types";
 import { confirmedRuntime } from "../helpers/runtime-confirmation";
@@ -388,7 +388,7 @@ test("when the update fails, the screen names the right version, shows the log a
     const fork = page.getByRole("button", { name: "Force update", exact: true });
     const installed = page.getByRole("region", { name: "Installed version", exact: true });
     const command = "bash hostgator-setup-kit/update.sh --to v1.1.0 --force";
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
     const db = createClient(c.url, c.serviceRole, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -506,7 +506,7 @@ test("when the update fails, the screen names the right version, shows the log a
 
 test("old portrait informs the last conference without anticipating the manual command", async ({ page, request }, testInfo) => {
   test.setTimeout(90_000);
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
   const db = createClient(c.url, c.serviceRole, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -663,7 +663,7 @@ async function proveJwtWithoutAccessGlobal(page: Page): Promise<void> {
   ]) {
     if (!process.env[key]) throw new Error(`JWT de teste exige ${key} no ambiente.`);
   }
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
   expect(c.origem).toBe("ambiente");
   const searchWithDeadline: typeof fetch = (input, init) => {

@@ -4,9 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expireReactivations } from "@/lib/leads/reactivation";
 import { observeCrossings } from "@/lib/leads/risk-worker";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const e = carregarEnvLocal();
+const e = loadEnvLocal();
 const admin = createClient(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });

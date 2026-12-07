@@ -9,11 +9,11 @@ const MODULE = path.join(DIR_E_2_E, "helpers/agenda-semana-integra.ts");
 
 
 const CALLS = [
-  "irParaASemanaSeguinte",
-  "irParaASemanaDoCompromisso",
-  "escolherDiaDesenhado",
-  "escolherPrimeiroDiaCheio",
-  "escolherUltimoDiaCheio",
+  "goToNextWeek",
+  "goToAppointmentWeek",
+  "chooseRenderedDay",
+  "chooseFirstFullDay",
+  "chooseLastFullDay",
 ];
 
 const DISPENSADAS: Record<string, string> = {

@@ -3,8 +3,8 @@ import * as path from "node:path";
 
 import { test, type Locator, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
-import { admin, creds, expect, insere, type Creds } from "./qa-l12-comum";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
+import { admin, creds, expect, insertQaRecord, type Creds } from "./qa-l12-comum";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "equipe-no-celular-20261023");
 
@@ -55,16 +55,16 @@ test.describe("take care of the team via cell phone", () => {
   let contactId = "";
 
   test.beforeAll(async () => {
-    lerCreds();
+    readCredentials();
     c = creds();
-    invitationId = await insere("team_invites", {
+    invitationId = await insertQaRecord("team_invites", {
       organization_id: c.org_id,
       email: INVITATION,
       role: "agent",
       email_dispatched: false,
       expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     });
-    orderId = await insere("lgpd_requests", {
+    orderId = await insertQaRecord("lgpd_requests", {
       organization_id: c.org_id,
       request_type: "data_request",
       source: "manual",
@@ -73,7 +73,7 @@ test.describe("take care of the team via cell phone", () => {
       completed_at: new Date().toISOString(),
       due_at: "2001-01-02T12:00:00Z",
     });
-    contactId = await insere("contacts", {
+    contactId = await insertQaRecord("contacts", {
       organization_id: c.org_id,
       name: `Etiqueta Celular ${BRAND}`,
       tags: [LABEL],
@@ -97,7 +97,7 @@ test.describe("take care of the team via cell phone", () => {
 
   test("[P1] team, duty, LGPD and labels fit within 390px and actions are within reach", async ({ page }) => {
     mkdirSync(EVIDENCE, { recursive: true });
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
     const emailOfAgent = c.users.agent!.email;
 

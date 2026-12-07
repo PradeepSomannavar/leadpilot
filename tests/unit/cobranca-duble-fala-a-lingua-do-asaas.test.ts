@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as ConfigDaInstalacao from "@/lib/instalacao/config";
 import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
-import { subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "../e2e/fixtures/provedor-de-cobranca";
-import { gerarCpf, hojeEmSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
+import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
+import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
 
 const state = vi.hoisted(() => ({
   base: "",
@@ -37,10 +37,10 @@ const endDoDayInArePaulo = (day: string) => new Date(`${day}T23:59:59-03:00`).to
 const received: Array<{ corpo: string; token: string }> = [];
 let receptor: Server;
 let urlDoReceptor = "";
-let double: ProvedorDeCobrancaFalso;
+let double: FakeBillingProvider;
 
 beforeAll(async () => {
-  double = await subirProvedorDeCobranca({ porta: 0 });
+  double = await startBillingProvider({ porta: 0 });
   state.base = double.base;
   receptor = createServer((req, response) => {
     const parts: Buffer[] = [];
@@ -82,7 +82,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
     expect([...double.asaas.eventosDoWebhook()].sort()).toEqual([...EVENTS_OF_SPEC].sort());
 
 
-    const cpf = gerarCpf();
+    const cpf = generateCpf();
     const wrong = cpf.slice(0, 10) + String((Number(cpf.slice(10)) + 1) % 10);
     await expect(a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: wrong })).rejects.toBeInstanceOf(ProviderError);
     expect(double.asaas.clienteDaOrg(ORG)).toBeNull();
@@ -97,7 +97,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
 
     const start = await a.iniciarAssinatura({ clienteRef: customer, orgId: ORG, plano: ESSENTIAL, trialAte: null, urlDeVolta: RETURNS, chaveIdempotencia: "contrato-1" });
     const [first] = double.asaas.cobrancasDe(customer);
-    expect(first).toMatchObject({ status: "PENDING", dueDate: hojeEmSaoPaulo(), value: 49.9 });
+    expect(first).toMatchObject({ status: "PENDING", dueDate: todayInSaoPaulo(), value: 49.9 });
     expect(start.url).toBe(`${double.base}/i/${first?.id}`);
     expect(first?.callback).toEqual({ successUrl: RETURNS, autoRedirect: true });
     const callbackBefore = { ...first?.callback };
@@ -173,7 +173,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
   it("account without a registered domain refuses the callback: the charge goes out anyway, without automatic return and without double subscription", async () => {
     const a = await asaas();
     const org = "88888888-8888-4888-8888-888888888888";
-    const customer = await a.garantirCliente({ id: org, nome: "Loja Sem Dominio", email: "admin@semdominio.test", documento: gerarCpf() });
+    const customer = await a.garantirCliente({ id: org, nome: "Loja Sem Dominio", email: "admin@semdominio.test", documento: generateCpf() });
     double.asaas.contaSemDominio(true);
     try {
       const start = await a.iniciarAssinatura({ clienteRef: customer, orgId: org, plano: ESSENTIAL, trialAte: null, urlDeVolta: RETURNS, chaveIdempotencia: "sem-dominio-1" });

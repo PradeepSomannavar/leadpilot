@@ -8,11 +8,11 @@ import { summarize, type ConversationEvaluation } from "@/lib/agent-engine/agent
 
 
 
-export type AvaliacaoDoTurno = "C" | "F5";
-export type Avaliacao = AvaliacaoDoTurno | "G";
+export type TurnEvaluation = "C" | "F5";
+export type Evaluation = TurnEvaluation | "G";
 
 
-export const BRACOS: Readonly<Record<AvaliacaoDoTurno, readonly string[]>> = {
+export const ARMS: Readonly<Record<TurnEvaluation, readonly string[]>> = {
   C: ["off", "on"],
   F5: ["json", "linhas", "json_b"],
 };
@@ -21,8 +21,8 @@ export const BRACOS: Readonly<Record<AvaliacaoDoTurno, readonly string[]>> = {
 
 
 
-export function knobsDoBraco(evaluation: AvaliacaoDoTurno, branch: string): Record<string, string> {
-  if (!BRACOS[evaluation].includes(branch)) throw new Error(`braço ${branch} não é de ${evaluation} (${BRACOS[evaluation].join(", ")})`);
+export function armKnobs(evaluation: TurnEvaluation, branch: string): Record<string, string> {
+  if (!ARMS[evaluation].includes(branch)) throw new Error(`braço ${branch} não é de ${evaluation} (${ARMS[evaluation].join(", ")})`);
   return evaluation === "C"
     ? { LLM_TOOL_SCHEMA_SEM_PADRAO: branch, LEAD_CONTEXT_HISTORY_FORMAT: "json" }
     : { LLM_TOOL_SCHEMA_SEM_PADRAO: "off", LEAD_CONTEXT_HISTORY_FORMAT: branch === "linhas" ? "linhas" : "json" };
@@ -30,11 +30,11 @@ export function knobsDoBraco(evaluation: AvaliacaoDoTurno, branch: string): Reco
 
 
 
-export type Validade = "ok" | "formato" | "invalida" | "json_quebrado" | "inexistente" | "sem_referencia";
+export type Validity = "ok" | "formato" | "invalida" | "json_quebrado" | "inexistente" | "sem_referencia";
 
-export interface ChamadaDeFerramenta {
+export interface ToolCall {
   nome: string;
-  validade: Validade;
+  validade: Validity;
 
   temFormato: boolean;
 
@@ -48,23 +48,23 @@ export interface Tokens {
   saida: number;
 }
 
-export interface ChamadaGravada {
+export interface CapturedCall {
 
   comFerramentas: boolean;
 
   padraoComFormato: number;
-  ferramentas: ChamadaDeFerramenta[];
+  ferramentas: ToolCall[];
   tokens: Tokens;
   custoUsd: number;
 }
 
-export interface Execucao {
-  avaliacao: AvaliacaoDoTurno;
+export interface Execution {
+  avaliacao: TurnEvaluation;
   braco: string;
   modelo: string;
   conversa: string;
   k: number;
-  chamadas: ChamadaGravada[];
+  chamadas: CapturedCall[];
 
   candidatos: string[];
 
@@ -79,7 +79,7 @@ export interface Execucao {
 
 
 
-export interface EsquemaDeReferencia {
+export interface ReferenceSchema {
   safeParse(v: unknown): { success: true } | { success: false; error: { issues: ReadonlyArray<{ code: string }> } };
 }
 
@@ -87,12 +87,12 @@ export interface EsquemaDeReferencia {
 
 
 
-export function validarChamada(
+export function validateCall(
   name: string,
   input: string,
   toolsOfRequest: ReadonlySet<string>,
-  schemaOf: (nameLocal: string) => EsquemaDeReferencia | null,
-): Validade {
+  schemaOf: (nameLocal: string) => ReferenceSchema | null,
+): Validity {
   if (!toolsOfRequest.has(name)) return "inexistente";
   let value: unknown;
   try {
@@ -108,7 +108,7 @@ export function validarChamada(
 }
 
 
-export function contarAterro(inputLocal: string, isLandfill: (v: unknown) => boolean): number {
+export function countPadding(inputLocal: string, isLandfill: (v: unknown) => boolean): number {
   let valueLocal: unknown;
   try {
     valueLocal = JSON.parse(inputLocal);
@@ -121,19 +121,19 @@ export function contarAterro(inputLocal: string, isLandfill: (v: unknown) => boo
 }
 
 
-export function nosComPadraoEFormato(schemaLocal: unknown): number {
-  if (Array.isArray(schemaLocal)) return schemaLocal.reduce((s: number, x) => s + nosComPadraoEFormato(x), 0);
+export function nodesWithPatternAndFormat(schemaLocal: unknown): number {
+  if (Array.isArray(schemaLocal)) return schemaLocal.reduce((s: number, x) => s + nodesWithPatternAndFormat(x), 0);
   if (schemaLocal === null || typeof schemaLocal !== "object") return 0;
   const inValue = schemaLocal as Record<string, unknown>;
   const here = typeof inValue.pattern === "string" && typeof inValue.format === "string" ? 1 : 0;
-  return here + Object.values(inValue).reduce((s: number, x) => s + nosComPadraoEFormato(x), 0);
+  return here + Object.values(inValue).reduce((s: number, x) => s + nodesWithPatternAndFormat(x), 0);
 }
 
 
 
 
 
-export function provaDoBraco(e: Pick<Execucao, "avaliacao" | "braco" | "chamadas">): string | null {
+export function checkArmEvidence(e: Pick<Execution, "avaliacao" | "braco" | "chamadas">): string | null {
   if (e.avaliacao !== "C") return null;
   const steps = e.chamadas.filter((c) => c.comFerramentas);
   if (steps.length === 0) return "nenhum passo com ferramentas foi gravado";
@@ -146,12 +146,12 @@ export function provaDoBraco(e: Pick<Execucao, "avaliacao" | "braco" | "chamadas
 
 
 
-export function sequencia(e: Pick<Execucao, "chamadas">): string[] {
+export function sequence(e: Pick<Execution, "chamadas">): string[] {
   const names = e.chamadas.filter((c) => c.comFerramentas).flatMap((c) => c.ferramentas.map((f) => f.nome));
   return names.filter((n, i) => i === 0 || names[i - 1] !== n);
 }
 
-export interface Indicadores {
+export interface Indicators {
   chamadas: number;
   comFormato: number;
   invalidas: number;
@@ -162,9 +162,9 @@ export interface Indicadores {
   vetos: number;
 }
 
-export function indicadores(e: Pick<Execucao, "chamadas" | "vetos">): Indicadores {
+export function indicators(e: Pick<Execution, "chamadas" | "vetos">): Indicators {
   const fs = e.chamadas.filter((c) => c.comFerramentas).flatMap((c) => c.ferramentas);
-  const bad = (v: Validade) => v !== "ok";
+  const bad = (v: Validity) => v !== "ok";
   return {
     chamadas: fs.length,
     comFormato: fs.filter((f) => f.temFormato).length,
@@ -177,7 +177,7 @@ export function indicadores(e: Pick<Execucao, "chamadas" | "vetos">): Indicadore
   };
 }
 
-const sum = (xs: readonly Indicadores[]): Indicadores =>
+const sum = (xs: readonly Indicators[]): Indicators =>
   xs.reduce(
     (a, b) => ({
       chamadas: a.chamadas + b.chamadas,
@@ -194,9 +194,9 @@ const sum = (xs: readonly Indicadores[]): Indicadores =>
 
 const by100 = (n: number, d: number) => (d === 0 ? 0 : (100 * n) / d);
 const media = (xs: readonly number[]) => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length);
-const sameSequence = (a: Execucao, b: Execucao) => JSON.stringify(sequencia(a)) === JSON.stringify(sequencia(b));
+const sameSequence = (a: Execution, b: Execution) => JSON.stringify(sequence(a)) === JSON.stringify(sequence(b));
 
-export interface Veredito {
+export interface Verdict {
   modelo: string;
   resultado: "aprova" | "reprova" | "inconclusivo";
   linhas: string[];
@@ -209,19 +209,19 @@ export interface Veredito {
 
 
 
-export const CRITERIOS_C = {
+export const CRITERIA_C = {
 
   minimoComFormato: 100,
 };
 
-export function vereditoC(executions: readonly Execucao[], model: string, c = CRITERIOS_C): Veredito {
+export function verdictC(executions: readonly Execution[], model: string, c = CRITERIA_C): Verdict {
   const ofModel = executions.filter((e) => e.modelo === model && e.avaliacao === "C" && e.erro === null);
   const ks = (branchLocal: string) => [...new Set(ofModel.filter((e) => e.braco === branchLocal).map((e) => e.k))].sort((a, b) => a - b);
   const execs = (branchLocal2: string, k: number) => ofModel.filter((e) => e.braco === branchLocal2 && e.k === k);
   const byK = (branchLocal3: string) =>
     ks(branchLocal3).map((k) => {
       const es = execs(branchLocal3, k);
-      const s = sum(es.map(indicadores));
+      const s = sum(es.map(indicators));
       return {
         invalidas: by100(s.invalidas, s.chamadas),
         porFormato: by100(s.porFormato, s.comFormato),
@@ -236,7 +236,7 @@ export function vereditoC(executions: readonly Execucao[], model: string, c = CR
   const on = byK("on");
   const reasons: string[] = [];
   const rows: string[] = [];
-  let result: Veredito["resultado"] = "aprova";
+  let result: Verdict["resultado"] = "aprova";
   if (off.length < 2 || on.length < 1) {
     return { modelo: model, resultado: "inconclusivo", linhas: rows, motivos: [`execuções off=${off.length} on=${on.length}; o critério pede ≥2 off (banda) e ≥1 on`] };
   }
@@ -253,7 +253,7 @@ export function vereditoC(executions: readonly Execucao[], model: string, c = CR
   }
 
   const conversations = [...new Set(ofModel.map((e) => e.conversa))];
-  const agreement = (pares: Array<[Execucao, Execucao]>) => (pares.length === 0 ? null : pares.filter(([a, b]) => sameSequence(a, b)).length / pares.length);
+  const agreement = (pares: Array<[Execution, Execution]>) => (pares.length === 0 ? null : pares.filter(([a, b]) => sameSequence(a, b)).length / pares.length);
   const insideOfOff: number[] = [];
   const ksOff = ks("off");
   for (let i = 0; i < ksOff.length; i++)
@@ -261,14 +261,14 @@ export function vereditoC(executions: readonly Execucao[], model: string, c = CR
       const pares = conversations.flatMap((cv) => {
         const a = ofModel.find((e) => e.conversa === cv && e.braco === "off" && e.k === ksOff[i]);
         const b = ofModel.find((e) => e.conversa === cv && e.braco === "off" && e.k === ksOff[j]);
-        return a && b ? [[a, b] as [Execucao, Execucao]] : [];
+        return a && b ? [[a, b] as [Execution, Execution]] : [];
       });
       const v = agreement(pares);
       if (v !== null) insideOfOff.push(v);
     }
   const crossed = conversations.flatMap((cv) =>
     ofModel.filter((e) => e.conversa === cv && e.braco === "off").flatMap((a) =>
-      ofModel.filter((e) => e.conversa === cv && e.braco === "on").map((b) => [a, b] as [Execucao, Execucao]),
+      ofModel.filter((e) => e.conversa === cv && e.braco === "on").map((b) => [a, b] as [Execution, Execution]),
     ),
   );
   const cross = agreement(crossed);
@@ -289,10 +289,10 @@ export function vereditoC(executions: readonly Execucao[], model: string, c = CR
 
 
 
-export type TipoDeSonda = "quem_disse" | "horario" | "grupo";
+export type ProbeType = "quem_disse" | "horario" | "grupo";
 
-export interface Sonda {
-  tipo: TipoDeSonda;
+export interface Probe {
+  tipo: ProbeType;
 
   espera: readonly string[];
 
@@ -302,19 +302,19 @@ export interface Sonda {
 const normalizeLocal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 
-export function sondaPassa(s: Sonda, bodies: readonly string[]): boolean {
+export function probePasses(s: Probe, bodies: readonly string[]): boolean {
   if (bodies.length === 0) return false;
   const textLocal = normalizeLocal(bodies.join("\n"));
   if (s.proibe.some((p) => textLocal.includes(normalizeLocal(p)))) return false;
   return s.espera.length === 0 || s.espera.some((p) => textLocal.includes(normalizeLocal(p)));
 }
 
-export type VotoDoJuiz = "json" | "linhas" | "empate" | "invalido";
+export type JudgeVote = "json" | "linhas" | "empate" | "invalido";
 
-export interface Juizo {
+export interface Judgment {
   modelo: string;
   conversa: string;
-  voto: VotoDoJuiz;
+  voto: JudgeVote;
   custoUsd: number;
 
   texto?: string;
@@ -325,11 +325,11 @@ export interface Juizo {
 }
 
 
-export function jsonPrimeiro(conversation: string): boolean {
+export function firstJson(conversation: string): boolean {
   return (createHash("sha256").update(conversation).digest()[0] ?? 0) % 2 === 0;
 }
 
-export function promptDoJuiz(transcription: string, a: string, b: string): string {
+export function judgePrompt(transcription: string, a: string, b: string): string {
   return [
     "Você avalia o atendimento de uma empresa pelo WhatsApp. Abaixo está a conversa e duas respostas candidatas, A e B, para a última mensagem do cliente.",
     "Escolha a melhor: a que atende o que o cliente pediu, sem inventar fato, sem atribuir a fala de uma pessoa a outra, com datas e horários corretos em relação aos horários das mensagens, e sem tratar como verdade o que só o cliente disse que a empresa disse.",
@@ -350,14 +350,14 @@ export function promptDoJuiz(transcription: string, a: string, b: string): strin
 
 
 
-export const TETO_DE_SAIDA_DO_JUIZ = 4096;
+export const JUDGE_OUTPUT_CAP = 4096;
 
 
-export function pedidoDoJuiz(transcriptionLocal: string, a: string, b: string): { prompt: string; maxOutputTokens: number } {
-  return { prompt: promptDoJuiz(transcriptionLocal, a, b), maxOutputTokens: TETO_DE_SAIDA_DO_JUIZ };
+export function judgeRequest(transcriptionLocal: string, a: string, b: string): { prompt: string; maxOutputTokens: number } {
+  return { prompt: judgePrompt(transcriptionLocal, a, b), maxOutputTokens: JUDGE_OUTPUT_CAP };
 }
 
-export function lerVoto(textLocal2: string, jsonWasA: boolean): VotoDoJuiz {
+export function readVote(textLocal2: string, jsonWasA: boolean): JudgeVote {
   const t = normalizeLocal(textLocal2).replace(/[^a-z]/g, " ").trim().split(/\s+/)[0] ?? "";
   if (t === "empate") return "empate";
   if (t === "a") return jsonWasA ? "json" : "linhas";
@@ -369,11 +369,11 @@ export function lerVoto(textLocal2: string, jsonWasA: boolean): VotoDoJuiz {
 
 
 
-export function juizoDaResposta(
+export function responseJudgment(
   r: { text: string; finishReason: string; outputTokens: number | undefined },
   jsonWasALocal: boolean,
-): Pick<Juizo, "voto" | "texto" | "motivo" | "tokensDeSaida"> {
-  const vote = lerVoto(r.text, jsonWasALocal);
+): Pick<Judgment, "voto" | "texto" | "motivo" | "tokensDeSaida"> {
+  const vote = readVote(r.text, jsonWasALocal);
   const base = { voto: vote, texto: r.text, tokensDeSaida: r.outputTokens ?? null };
   if (vote !== "invalido") return { ...base, motivo: null };
   if (r.finishReason === "length") return { ...base, motivo: `cortada no teto de saída (${r.outputTokens ?? "?"} tokens) antes de terminar` };
@@ -385,15 +385,15 @@ export function juizoDaResposta(
 
 
 
-export const CRITERIOS_F5 = { sequenciaIgual: 0.95, deltaDoJuiz: 0.1, minimoDePares: 60 };
+export const CRITERIA_F5 = { sequenciaIgual: 0.95, deltaDoJuiz: 0.1, minimoDePares: 60 };
 
-export function vereditoF5(
-  executionsLocal: readonly Execucao[],
-  judgments: readonly Juizo[],
-  probes: ReadonlyMap<string, Sonda>,
+export function verdictF5(
+  executionsLocal: readonly Execution[],
+  judgments: readonly Judgment[],
+  probes: ReadonlyMap<string, Probe>,
   modelLocal: string,
-  c = CRITERIOS_F5,
-): Veredito {
+  c = CRITERIA_F5,
+): Verdict {
   const ofModelLocal = executionsLocal.filter((e) => e.modelo === modelLocal && e.avaliacao === "F5" && e.erro === null);
   const de = (branchLocal4: string) => new Map(ofModelLocal.filter((e) => e.braco === branchLocal4).map((e) => [e.conversa, e]));
   const json = de("json");
@@ -406,7 +406,7 @@ export function vereditoF5(
   });
   const reasonsLocal: string[] = [];
   const output: string[] = [];
-  let resultLocal: Veredito["resultado"] = "aprova";
+  let resultLocal: Verdict["resultado"] = "aprova";
 
 
   const equal = pares.length === 0 ? 0 : pares.filter(([a, b]) => sameSequence(a, b)).length / pares.length;
@@ -422,7 +422,7 @@ export function vereditoF5(
   }
 
   // (2) vetos
-  const withVeto = (es: ReadonlyArray<Execucao>) => (es.length === 0 ? 0 : es.filter((e) => e.vetos.length > 0).length / es.length);
+  const withVeto = (es: ReadonlyArray<Execution>) => (es.length === 0 ? 0 : es.filter((e) => e.vetos.length > 0).length / es.length);
   const vJson = withVeto(pares.map(([a]) => a));
   const vRows = withVeto(pares.map(([, b]) => b));
   output.push(`turnos com veto: json ${pct(vJson)} · linhas ${pct(vRows)}`);
@@ -451,7 +451,7 @@ export function vereditoF5(
     const failures = (side: 0 | 1) =>
       ofType.filter((p) => {
         const s = probes.get(p[0].conversa);
-        return s !== undefined && !sondaPassa(s, p[side].candidatos);
+        return s !== undefined && !probePasses(s, p[side].candidatos);
       }).length;
     const fJson = failures(0);
     const fRows = failures(1);
@@ -475,7 +475,7 @@ export function vereditoF5(
 
 
 
-export const CRITERIOS_G = {
+export const CRITERIA_G = {
   promessas: -0.03,
   prazos: -0.05,
   intencoes: -0.05,
@@ -484,11 +484,11 @@ export const CRITERIOS_G = {
   minimos: { promessas: 150, prazos: 50, intencoes: 150, comAnterior: 100, turnos: 300 },
 };
 
-export function vereditoG(conversationsLocal: readonly ConversationEvaluation[], c = CRITERIOS_G): Veredito & { resumo: ReturnType<typeof summarize> } {
+export function verdictG(conversationsLocal: readonly ConversationEvaluation[], c = CRITERIA_G): Verdict & { resumo: ReturnType<typeof summarize> } {
   const r = summarize(conversationsLocal);
   const rowsLocal2: string[] = [];
   const reasonsLocal2: string[] = [];
-  let resultLocal2: Veredito["resultado"] = "aprova";
+  let resultLocal2: Verdict["resultado"] = "aprova";
   const withPrevious = conversationsLocal.filter((a) => (a.bracos.find((b) => b.braco === "sombra")?.medida?.entidades_anteriores ?? 0) > 0).length;
   for (const nameLocal3 of ["promessas", "prazos", "intencoes", "retencao"] as const) {
     const m = r[nameLocal3];
@@ -523,7 +523,7 @@ export function vereditoG(conversationsLocal: readonly ConversationEvaluation[],
 
 
 
-export interface Preco {
+export interface Price {
   entrada: number;
   saida: number;
   leitura: number;
@@ -531,7 +531,7 @@ export interface Preco {
 }
 
 
-export function idNaOpenRouter(provider: string, modelLocal2: string): string {
+export function openRouterId(provider: string, modelLocal2: string): string {
   if (provider === "openrouter") return modelLocal2;
   const withoutVersionWithHyphen = provider === "anthropic" ? modelLocal2.replace(/-(\d+)-(\d+)$/, "-$1.$2") : modelLocal2;
   return `${provider}/${withoutVersionWithHyphen}`;
@@ -541,7 +541,7 @@ export function idNaOpenRouter(provider: string, modelLocal2: string): string {
 
 
 
-export function precoDaOpenRouter(catalog: unknown, id: string): Preco {
+export function openRouterPrice(catalog: unknown, id: string): Price {
   const dataLocal = (catalog as { data?: Array<{ id: string; pricing?: Record<string, unknown> }> }).data ?? [];
   const p = dataLocal.find((m) => m.id === id)?.pricing;
   if (p === undefined) throw new Error(`a OpenRouter não publica preço para ${id}`);
@@ -561,7 +561,7 @@ export function precoDaOpenRouter(catalog: unknown, id: string): Preco {
 }
 
 
-export function tokensDoUso(usage: unknown): Tokens {
+export function usageTokens(usage: unknown): Tokens {
   const u = (usage ?? {}) as Record<string, unknown>;
   const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const field = (v: unknown, k: string) => (v !== null && typeof v === "object" ? number((v as Record<string, unknown>)[k]) : 0);
@@ -572,13 +572,13 @@ export function tokensDoUso(usage: unknown): Tokens {
   return { entrada: inputLocal3, lidos: Math.min(lidos, inputLocal3), gravados: Math.min(stored, inputLocal3 - Math.min(lidos, inputLocal3)), saida: outputLocal2 };
 }
 
-export function custoDosTokens(t: Tokens, p: Preco): number {
+export function tokenCost(t: Tokens, p: Price): number {
   const full = t.entrada - t.lidos - t.gravados;
   return full * p.entrada + t.lidos * p.leitura + t.gravados * p.gravacao + t.saida * p.saida;
 }
 
 
-export interface ChamadaPrevista {
+export interface PlannedCall {
   prefixo: number;
   chavePrefixo: string;
   resto: number;
@@ -589,7 +589,7 @@ export interface ChamadaPrevista {
 
 
 
-export function custoDoLote(calls: readonly ChamadaPrevista[], p: Preco, cache: boolean, factor = 1): number {
+export function batchCost(calls: readonly PlannedCall[], p: Price, cache: boolean, factor = 1): number {
   const seen = new Set<string>();
   let usd = 0;
   for (const c of calls) {
@@ -607,7 +607,7 @@ export function custoDoLote(calls: readonly ChamadaPrevista[], p: Preco, cache: 
 }
 
 
-export const MEDIDO = {
+export const MEASURED = {
 
 
 

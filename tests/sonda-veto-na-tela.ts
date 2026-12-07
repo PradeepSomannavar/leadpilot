@@ -5,9 +5,9 @@ import pg from "pg";
 
 import { emitVetoActivity } from "@/lib/leads/veto-activity";
 import { BASE, CREDS, EVIDENCE, login, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const ORG = CREDS.org_id as string;
 

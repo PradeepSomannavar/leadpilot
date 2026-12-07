@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 import { readFileSync } from "node:fs";
 
 const SERVER = "lib/mcp/server.ts";
 
 function sourceDo(path: string): string {
-  const target = arquivosDeCodigo(["lib/mcp"]).find((a) => caminhoRelativo(a) === path);
+  const target = sourceFiles(["lib/mcp"]).find((a) => relativePath(a) === path);
   if (!target) throw new Error(`não achei ${path} — a varredura mudou de forma`);
   return readFileSync(target, "utf8");
 }

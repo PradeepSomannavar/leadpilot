@@ -6,10 +6,10 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-import { abrirOCartao, credsDoJev, limparOJev } from "./helpers/jev";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { openCard, jevCredentials, resetJev } from "./helpers/jev";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 const BASE_OF_JEV = process.env.JEV_API_BASE_URL ?? "";
 const KEY_OF_DOUBLE = "apikey_e2e_duble_do_jev_0123456789abcdef";
@@ -23,11 +23,11 @@ const BY_THAT_ONLY_OBSERVE =
 const AGREEMENT_EMPTY =
   "There are no messages measured by both yet. The comparison will appear here as soon as there are.";
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
 
 let double: ChildProcess | null = null;
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let orgId = "";
 const published: string[] = [];
 
@@ -154,7 +154,7 @@ test.describe("Jev — the response to the follow-up, on the screen", () => {
         { timeout: 15_000, message: "o dublê do Jev não subiu (porta ocupada?)" },
       )
       .toBe(FILE_OF_CALLS);
-    creds = lerCreds();
+    creds = readCredentials();
   });
 
   test.afterAll(async () => {
@@ -166,15 +166,15 @@ test.describe("Jev — the response to the follow-up, on the screen", () => {
         "desativar os follow-ups da spec",
       );
     }
-    if (orgId) await limparOJev(orgId);
+    if (orgId) await resetJev(orgId);
   });
 
   test("[P1] the follow-up task only runs with a Classify with two outputs — and then it just observes, without the decide button", async ({
     page,
   }) => {
-    creds = await loginComoAdmin(page, creds);
-    orgId = credsDoJev().orgId;
-    await limparOJev(orgId);
+    creds = await loginAsAdmin(page, creds);
+    orgId = jevCredentials().orgId;
+    await resetJev(orgId);
     await ok(
       admin.from("jev_observacoes").delete().eq("organization_id", orgId).eq("tarefa", "followup"),
       "limpar as observações da tarefa do follow-up",
@@ -195,7 +195,7 @@ test.describe("Jev — the response to the follow-up, on the screen", () => {
     });
 
     async function waitNotWheel(): Promise<void> {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await expect(card).toHaveAttribute("data-estado", /^(observando|sozinho)$/);
       const row = card.getByTestId("jev-tarefa-followup");
       await expect(row).toContainText("Read the follow-up reply");
@@ -224,7 +224,7 @@ test.describe("Jev — the response to the follow-up, on the screen", () => {
 
     await test.step("with a Classification of two outputs published: 'Just observe', why, and without deciding", async () => {
       await publishFollowup(page, `Jev follow-up duas saídas ${suffix}`, ["quer", "nao_quer"]);
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       const row = card.getByTestId("jev-tarefa-followup");
       await expect(row).toHaveAttribute("data-estado", "observando");
       await expect(row.getByText("Only observes", { exact: true })).toBeVisible();

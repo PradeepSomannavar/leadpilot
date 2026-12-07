@@ -4,7 +4,7 @@
 // default) has its own File/FormData, which NextRequest cannot read. Same
 // finding as in `app/api/v1/products/import/route.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 const deps = vi.hoisted(() => ({
   support: vi.fn(),
@@ -74,7 +74,7 @@ function formulario(options: {
 }
 
 function post(form: FormData, headers: Record<string, string> = {}) {
-  return pedidoComTamanho("http://localhost/api/v1/prospecting/importar", {
+  return requestWithSize("http://localhost/api/v1/prospecting/importar", {
     method: "POST",
     headers,
     body: form,

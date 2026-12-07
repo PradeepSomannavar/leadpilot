@@ -11,7 +11,7 @@ import { renderTemplate } from "@/lib/automation/template";
 import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
-import { ORG_ID, PIPE, USER_ID, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, USER_ID, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const FIELDS_PIPELINE_IN_CONTEXT = "campos-do-funil";
 
@@ -174,7 +174,7 @@ describe("quick answer: the SAME renderer, with hydrated settings", () => {
   function withTemplateAndList(body: string) {
     const db = makeDb({
       leads: [
-        negocio("l1", "e1", {
+        deal("l1", "e1", {
           title: "Viagem Paris",
           value_cents: 0,
           currency: "BRL",
@@ -184,7 +184,7 @@ describe("quick answer: the SAME renderer, with hydrated settings", () => {
         }),
       ],
       pipelines: [
-        funilRow({
+        pipelineRow({
           id: PIPE,
           name: "Viagens",
           settings: { fields: [DESTINATION] },

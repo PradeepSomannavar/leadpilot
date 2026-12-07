@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../../scripts/lib/env-de-teste";
 
 const REPAIR = "pnpm exec tsx scripts/seed-e2e-system-update.ts";
 
@@ -8,7 +8,7 @@ let customer: SupabaseClient | null = null;
 
 function service(): SupabaseClient {
   if (customer) return customer;
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   customer = createClient(c.url, c.serviceRole, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -30,7 +30,7 @@ async function idByEmail(email: string): Promise<string> {
   );
 }
 
-export async function afirmarAdminDeTenantPuro(email: string): Promise<void> {
+export async function assertTenantOnlyAdmin(email: string): Promise<void> {
   const userId = await idByEmail(email);
   const svc = service();
   const { count, error } = await svc
@@ -58,7 +58,7 @@ export async function afirmarAdminDeTenantPuro(email: string): Promise<void> {
   }
 }
 
-export async function afirmarDonoDoServidor(email: string): Promise<void> {
+export async function assertServerOwner(email: string): Promise<void> {
   const userId = await idByEmail(email);
   const svc = service();
   const { count, error } = await svc

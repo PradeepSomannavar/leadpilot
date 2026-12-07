@@ -3,15 +3,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { abrirManifestoDaRodada, type Manifesto } from "./manifesto";
-import type { Captura } from "./capturar";
+import { openRunManifest, type Manifest } from "./manifesto";
+import type { Capture } from "./capturar";
 
 const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
   vi.unstubAllEnvs();
 });
-const photo: Captura = {
+const photo: Capture = {
   foto: "capturas/cena.jpg",
   clicar: null,
   destaques: [],
@@ -24,7 +24,7 @@ function fixture() {
   const directory = mkdtempSync(path.join(tmpdir(), "curso-manifesto-es-"));
   directories.push(directory);
   const file = path.join(directory, "capturas.json");
-  const read = (): Manifesto => JSON.parse(readFileSync(file, "utf8"));
+  const read = (): Manifest => JSON.parse(readFileSync(file, "utf8"));
   return { pasta: directory, arquivo: file, ler: read };
 }
 
@@ -32,7 +32,7 @@ describe("shared photograph manifest", () => {
   it("opens without git or metadata and only publishes the completed photo's origin", async () => {
     vi.stubEnv("CURSO_COMMIT_FOTOS", "inválido");
     const f = fixture();
-    const register = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
+    const register = openRunManifest(f.arquivo, ["primeira", "segunda"]);
     expect(f.ler()).toEqual({
       largura: 1440,
       altura: 900,
@@ -58,7 +58,7 @@ describe("shared photograph manifest", () => {
 
   it("a persistence failure does not release a scene when the next one succeeds", async () => {
     const f = fixture();
-    const register = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
+    const register = openRunManifest(f.arquivo, ["primeira", "segunda"]);
     const temporary = path.join(f.pasta, `.capturas.json.${process.pid}.tmp`);
     mkdirSync(temporary);
     await expect(register("primeira", async () => photo)).rejects.toThrow();

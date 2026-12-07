@@ -8,11 +8,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { generateTotp } from "../tests/e2e/utils/totp";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-credentials", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-credentials", credentials);
 const SUPABASE_URL = credentials.url;
 const SERVICE_ROLE = credentials.serviceRole;
 const ANON_KEY = credentials.anonKey;

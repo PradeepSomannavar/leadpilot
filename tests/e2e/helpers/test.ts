@@ -1,21 +1,21 @@
 import { test as base, type Page } from "@playwright/test";
 
 import {
-  EVIDENCIA_DE_ERRO_VAZIA,
-  embrulharANavegacao,
-  METODOS_DE_NAVEGACAO_REVELADOS,
-  mensagemDaCaixaNaoRevelada,
-  type EvidenciaDoErroDeServidor,
+  EMPTY_ERROR_EVIDENCE,
+  wrapNavigation,
+  REVEALED_NAVIGATION_METHODS,
+  unrevealedBoxMessage,
+  type ServerErrorEvidence,
 } from "./revelacao-nas-cargas";
 
 export * from "@playwright/test";
-export { METODOS_DE_NAVEGACAO_REVELADOS };
+export { REVEALED_NAVIGATION_METHODS };
 
-export const CAIXA_PENDENTE = 'div[hidden][id^="S:"]';
+export const PENDING_BOX = 'div[hidden][id^="S:"]';
 
 const CEILING_OF_REVELATION_MS = 15_000;
 
-function evidenciaDoErroDeServidor(page: Page): Promise<EvidenciaDoErroDeServidor> {
+function evidenciaDoErroDeServidor(page: Page): Promise<ServerErrorEvidence> {
   return page.evaluate(() => {
     const digestsOfMarcador: string[] = [];
     const messagesOfMarcador: string[] = [];
@@ -32,22 +32,22 @@ function evidenciaDoErroDeServidor(page: Page): Promise<EvidenciaDoErroDeServido
   });
 }
 
-export async function esperarARevelacao(page: Page): Promise<void> {
+export async function waitForReveal(page: Page): Promise<void> {
   try {
-    await page.waitForFunction((selector) => document.querySelector(selector) === null, CAIXA_PENDENTE, {
+    await page.waitForFunction((selector) => document.querySelector(selector) === null, PENDING_BOX, {
       polling: 50,
       timeout: CEILING_OF_REVELATION_MS,
     });
   } catch (error) {
-    let evidence = EVIDENCIA_DE_ERRO_VAZIA;
+    let evidence = EMPTY_ERROR_EVIDENCE;
     try {
       evidence = await evidenciaDoErroDeServidor(page);
     } catch {
-      evidence = EVIDENCIA_DE_ERRO_VAZIA;
+      evidence = EMPTY_ERROR_EVIDENCE;
     }
     throw new Error(
-      mensagemDaCaixaNaoRevelada({
-        caixaPendente: CAIXA_PENDENTE,
+      unrevealedBoxMessage({
+        caixaPendente: PENDING_BOX,
         tetoMs: CEILING_OF_REVELATION_MS,
         url: page.url(),
         evidencia: evidence,
@@ -59,19 +59,19 @@ export async function esperarARevelacao(page: Page): Promise<void> {
 
 const withWait = new WeakSet<Page>();
 
-export function esperarARevelacaoNasCargas(page: Page): void {
+export function waitForRevealOnLoads(page: Page): void {
   if (withWait.has(page)) return;
   withWait.add(page);
-  embrulharANavegacao(page, () => esperarARevelacao(page));
+  wrapNavigation(page, () => waitForReveal(page));
 }
 
 export const test = base.extend({
   context: async ({ context, javaScriptEnabled }, provide) => {
-    if (javaScriptEnabled !== false) context.on("page", esperarARevelacaoNasCargas);
+    if (javaScriptEnabled !== false) context.on("page", waitForRevealOnLoads);
     await provide(context);
   },
   page: async ({ page, javaScriptEnabled }, provide) => {
-    if (javaScriptEnabled !== false) esperarARevelacaoNasCargas(page);
+    if (javaScriptEnabled !== false) waitForRevealOnLoads(page);
     await provide(page);
   },
 });

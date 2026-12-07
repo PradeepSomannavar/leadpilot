@@ -1,4 +1,4 @@
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const contact = (n: number) => `7a900000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const deal = (n: number) => `7a910000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -23,24 +23,24 @@ const VOCABULARY = [
   { tag: "fisioterapia", cor: "#ab4aba" },
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, funil: pipeline } = c;
 
-  semErro(await db.from("automation_rules").delete().eq("organization_id", org).eq("id", RULE), "limpar regra");
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", [1, 2].map(deal)), "limpar negócios");
-  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((x) => contact(x.n))), "limpar contatos");
+  assertNoError(await db.from("automation_rules").delete().eq("organization_id", org).eq("id", RULE), "limpar regra");
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", [1, 2].map(deal)), "limpar negócios");
+  assertNoError(await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((x) => contact(x.n))), "limpar contatos");
 
-  semErro(
+  assertNoError(
     await db.from("contacts").insert(
       CONTACTS.map((x, i) => ({
         id: contact(x.n), organization_id: org, name: x.nome, phone_number: `+55119876501${String(40 + i)}`, tags: x.tags,
-        created_at: ha((20 - i) * 24 * 60),
+        created_at: timeAgo((20 - i) * 24 * 60),
       })),
     ),
     "contatos",
   );
 
-  semErro(
+  assertNoError(
     await db.from("crm_leads").insert([
       { id: deal(1), contact_id: contact(1), title: "Sessões de fisioterapia — Gustavo Pereira", value_cents: 72000, tags: ["fisioterapia"] },
       { id: deal(2), contact_id: contact(6), title: "Acompanhamento nutricional — Simone Freitas", value_cents: 84000, tags: ["nutricao"] },
@@ -48,8 +48,8 @@ export async function semear(c: Contexto) {
     "negócios",
   );
 
-  const created = ha(10 * 24 * 60);
-  semErro(
+  const created = timeAgo(10 * 24 * 60);
+  assertNoError(
     await db.from("automation_rules").insert({
       id: RULE, organization_id: org, name: "Marcar quem precisa trazer exame", trigger_event: "lead.created",
       trigger_config: {}, conditions: [], is_active: false,
@@ -59,8 +59,8 @@ export async function semear(c: Contexto) {
     "regra que escreve a etiqueta",
   );
 
-  const row = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
-  semErro(
+  const row = requireValue(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
+  assertNoError(
     await db.from("organizations").update({ settings: { ...(row.settings ?? {}), tags: VOCABULARY } }).eq("id", org),
     "vocabulário com cor",
   );

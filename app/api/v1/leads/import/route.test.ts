@@ -20,7 +20,7 @@
 // case 1 turns red (no removal) while the controls stay green.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -100,7 +100,7 @@ function request(): Promise<NextRequest> {
   form.append("file", new File([SPREADSHEET], "leads.csv", { type: "text/csv" }));
   form.append("pipeline_id", PIPELINE);
   form.append("stage_id", STAGE);
-  return pedidoComTamanho("http://localhost/api/v1/leads/import", { method: "POST", body: form });
+  return requestWithSize("http://localhost/api/v1/leads/import", { method: "POST", body: form });
 }
 
 async function importFile(entrada: {

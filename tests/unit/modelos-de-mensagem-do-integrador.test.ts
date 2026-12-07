@@ -19,7 +19,7 @@ import {
   listMessageTemplates,
   fillMessageTemplate,
 } from "@/lib/operacao/modelos-de-mensagem";
-import { ORG_ID, OUTRA_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const COLLEAGUE = "55555555-5555-4555-8555-555555555555";
 const SOURCE = "66666666-6666-4666-8666-666666666666";
@@ -91,7 +91,7 @@ function withTemplates(extra: Array<Record<string, unknown>> = []) {
     },
     {
       id: "t-outra-empresa",
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
       owner_user_id: null,
       title: "De outra empresa",
       body: "nada",
@@ -143,7 +143,7 @@ describe("list message templates — the policy ruler, under service-role", () =
     const db = withTemplates([
       {
         id: "t-pessoal-de-outra-empresa",
-        organization_id: OUTRA_ORG,
+        organization_id: OTHER_ORG,
         owner_user_id: USER_ID,
         title: "Meu, noutra empresa",
         body: "nada",

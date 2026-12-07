@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { readReport } from "@/lib/ouvidoria/leitura";
 import { generateTrackingCode, registerReport } from "@/lib/ouvidoria/registro";
-import { OUTRA_ORG, ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
+import { OTHER_ORG, ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const CONTACT = "55555555-5555-4555-8555-555555555555";
 const ENABLED = { ouvidoria: { ativa: true } };
@@ -155,7 +155,7 @@ describe("registerManifestation — the line is born with the server protocol", 
   });
 
   it("contact from ANOTHER organization is not accepted as the author of the report", async () => {
-    const db = withContact(makeDb({ organizationSettings: ENABLED }), OUTRA_ORG);
+    const db = withContact(makeDb({ organizationSettings: ENABLED }), OTHER_ORG);
 
     const result = await registerReport(deps(db), {
       texto: "Relato com contato do vizinho.",
@@ -212,7 +212,7 @@ describe("registerManifestation — the line is born with the server protocol", 
 describe("readManifestacao — organization is the key, always", () => {
   const MANIFESTATION = {
     id: "66666666-6666-4666-8666-666666666666",
-    organization_id: OUTRA_ORG,
+    organization_id: OTHER_ORG,
     protocolo: "OUV-20261028-ABCD1234",
     canal: "whatsapp",
     texto: "Relato sigiloso da empresa vizinha.",
@@ -230,7 +230,7 @@ describe("readManifestacao — organization is the key, always", () => {
       erro: "nao_encontrada",
     });
 
-    await expect(readReport(deps(db, OUTRA_ORG), MANIFESTATION.id)).resolves.toMatchObject({
+    await expect(readReport(deps(db, OTHER_ORG), MANIFESTATION.id)).resolves.toMatchObject({
       ok: true,
     });
   });
@@ -248,7 +248,7 @@ describe("readManifestacao — organization is the key, always", () => {
   it("the read line returns the text and protocol, with the optional null contact", async () => {
     const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    const result = await readReport(deps(db, OUTRA_ORG), MANIFESTATION.id);
+    const result = await readReport(deps(db, OTHER_ORG), MANIFESTATION.id);
 
     expect(result).toEqual({
       ok: true,

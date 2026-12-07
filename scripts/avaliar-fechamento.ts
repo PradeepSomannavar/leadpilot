@@ -13,8 +13,8 @@ import {
   type Call,
 } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
 
-import { custoDosTokens, idNaOpenRouter, precoDaOpenRouter, tokensDoUso, type Preco } from "./lib/avaliacao-de-tokens";
-import { modeloDireto } from "./lib/fabricas-diretas";
+import { tokenCost, openRouterId, openRouterPrice, usageTokens, type Price } from "./lib/avaliacao-de-tokens";
+import { directModel } from "./lib/fabricas-diretas";
 
 const env = z
   .object({
@@ -29,14 +29,14 @@ const env = z
   .parse(process.env);
 
 let spentUsd = 0;
-const prices = new Map<string, Preco>();
+const prices = new Map<string, Price>();
 
 
 const call: Call = async (modelLocal, system, messagesLocal) => {
   try {
-    const r = await generateText({ model: modeloDireto(env.PROVEDOR, modelLocal), system, messages: messagesLocal, maxOutputTokens: EVALUATION_OUTPUT_CAP });
+    const r = await generateText({ model: directModel(env.PROVEDOR, modelLocal), system, messages: messagesLocal, maxOutputTokens: EVALUATION_OUTPUT_CAP });
     const price = prices.get(modelLocal);
-    if (price !== undefined) spentUsd += custoDosTokens(tokensDoUso(r.usage), price);
+    if (price !== undefined) spentUsd += tokenCost(usageTokens(r.usage), price);
     return { text: r.text };
   } catch (err) {
     console.error(`chamada a ${modelLocal} falhou: ${err instanceof Error ? err.message : String(err)}`);
@@ -48,10 +48,10 @@ async function main(): Promise<void> {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync(env.CORPUS, "utf8")));
 
   const catalog: unknown = JSON.parse(readFileSync(env.PRECOS, "utf8"));
-  for (const m of [env.MODELO_AGENTE, env.MODELO_ECONOMICO]) prices.set(m, precoDaOpenRouter(catalog, idNaOpenRouter(env.PROVEDOR, m)));
+  for (const m of [env.MODELO_AGENTE, env.MODELO_ECONOMICO]) prices.set(m, openRouterPrice(catalog, openRouterId(env.PROVEDOR, m)));
 
 
-  modeloDireto(env.PROVEDOR, env.MODELO_AGENTE);
+  directModel(env.PROVEDOR, env.MODELO_AGENTE);
   const conversations: ConversationEvaluation[] = [];
   let interrupted: string | null = null;
   for (const c of corpus) {

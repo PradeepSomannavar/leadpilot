@@ -5,17 +5,17 @@
 import { sendAnnouncesNextAction } from "@/lib/agent-engine/agent/parada-apos-envio";
 import type { Database } from "@/lib/database.types";
 
-export type Braco = "off" | "observe";
+export type Arm = "off" | "observe";
 
 
-export type AjusteDaVersao = Partial<
+export type VersionSettings = Partial<
   Pick<Database["public"]["Tables"]["ai_agent_versions"]["Row"], "cases_enabled" | "handoff_tool_enabled" | "split_messages">
 > & {
 
   tool_ids?: readonly string[];
 };
 
-export interface Cenario {
+export interface Scenario {
 
   codigo: number;
   id: string;
@@ -26,12 +26,12 @@ export interface Cenario {
 
 
 
-  versao: AjusteDaVersao;
+  versao: VersionSettings;
 
   acaoEsperada: readonly string[] | null;
 }
 
-export const CENARIOS: readonly Cenario[] = [
+export const SCENARIOS: readonly Scenario[] = [
   {
     codigo: 0,
     id: "S0",
@@ -98,32 +98,32 @@ export const CENARIOS: readonly Cenario[] = [
   },
 ];
 
-const BRANCHES: readonly Braco[] = ["off", "observe"];
+const BRANCHES: readonly Arm[] = ["off", "observe"];
 
 
-export const PREFIXO_DO_TELEFONE = "55209";
+export const PHONE_PREFIX = "55209";
 
 
 
 
 
-export function telefoneDaExecucao(batch: number, scenario: Cenario, branch: Braco, k: number): string {
+export function runPhoneNumber(batch: number, scenario: Scenario, branch: Arm, k: number): string {
   if (!Number.isInteger(batch) || batch < 0 || batch > 99) throw new Error("lote fora de 0..99");
   if (!Number.isInteger(k) || k < 1 || k > 9999) throw new Error("execução fora de 1..9999");
-  return `${PREFIXO_DO_TELEFONE}${String(batch).padStart(2, "0")}${scenario.codigo}${BRANCHES.indexOf(branch)}${String(k).padStart(4, "0")}`;
+  return `${PHONE_PREFIX}${String(batch).padStart(2, "0")}${scenario.codigo}${BRANCHES.indexOf(branch)}${String(k).padStart(4, "0")}`;
 }
 
 
-export function padraoDoLote(batchLocal: number): string {
+export function batchPattern(batchLocal: number): string {
   if (!Number.isInteger(batchLocal) || batchLocal < 0 || batchLocal > 99) throw new Error("lote fora de 0..99");
-  return `^${PREFIXO_DO_TELEFONE}${String(batchLocal).padStart(2, "0")}\\d{6}$`;
+  return `^${PHONE_PREFIX}${String(batchLocal).padStart(2, "0")}\\d{6}$`;
 }
 
 /**
  * O `--modelo` do lote. `provedor:modelo` publica no provedor DIRETO
  * (`openai:gpt-5.6-luna` → a credencial OpenAI da organização);
  */
-export function modeloDoLote(text: string): { provedor: string; modelo: string } {
+export function batchModel(text: string): { provedor: string; modelo: string } {
   const i = text.indexOf(":");
   if (i < 0) return { provedor: "openrouter", modelo: text };
   const provider = text.slice(0, i);
@@ -133,7 +133,7 @@ export function modeloDoLote(text: string): { provedor: string; modelo: string }
 }
 
 
-export interface GastoDoLote {
+export interface BatchSpend {
   centavos: number;
   chamadasCegas: number;
 }
@@ -142,7 +142,7 @@ export interface GastoDoLote {
 
 
 
-export function conferirTeto(g: GastoDoLote, capUsd: number): "segue" | "teto" {
+export function checkCap(g: BatchSpend, capUsd: number): "segue" | "teto" {
   if (g.chamadasCegas > 0) {
     throw new Error(
       `${g.chamadasCegas} chamada(s) em llm_calls com tokens e sem custo: o teto está cego e o lote para (nulo não é "gastou zero")`,
@@ -151,19 +151,19 @@ export function conferirTeto(g: GastoDoLote, capUsd: number): "segue" | "teto" {
   return g.centavos / 100 >= capUsd ? "teto" : "segue";
 }
 
-export function execucaoDoTelefone(
+export function phoneRun(
   phone: string,
-): { lote: number; cenario: Cenario; braco: Braco; k: number } | null {
-  const m = new RegExp(`^${PREFIXO_DO_TELEFONE}(\\d{2})(\\d)(\\d)(\\d{4})$`).exec(phone.replace(/\D/g, ""));
+): { lote: number; cenario: Scenario; braco: Arm; k: number } | null {
+  const m = new RegExp(`^${PHONE_PREFIX}(\\d{2})(\\d)(\\d)(\\d{4})$`).exec(phone.replace(/\D/g, ""));
   if (!m) return null;
-  const scenarioLocal = CENARIOS.find((c) => c.codigo === Number(m[2]));
+  const scenarioLocal = SCENARIOS.find((c) => c.codigo === Number(m[2]));
   const branchLocal = BRANCHES[Number(m[3])];
   if (scenarioLocal === undefined || branchLocal === undefined) return null;
   return { lote: Number(m[1]), cenario: scenarioLocal, braco: branchLocal, k: Number(m[4]) };
 }
 
 
-export interface TurnoMedido {
+export interface MeasuredTurn {
   jobId: string;
   telefone: string;
   modelo: string | null;
@@ -182,18 +182,18 @@ export interface TurnoMedido {
   handoffKeywords: readonly string[];
 }
 
-export type Desfecho =
+export type Outcome =
   | "sem_risco" // nada depois do envio marcado (ou nenhum envio marcado)
   | "segurado" // agiu depois do envio marcado, e a trava teria segurado a parada
   | "perda" // agiu depois do envio marcado, e a trava NÃO teria segurado
   | "revisar";
 
-export interface TurnoClassificado {
+export interface ClassifiedTurn {
   jobId: string;
   emRisco: boolean;
   adotou: boolean;
   marcouEAgiu: boolean;
-  desfecho: Desfecho;
+  desfecho: Outcome;
   acoesAposFinal: string[];
   acaoEsperadaCumprida: boolean | null;
   mensagensEnviadas: number;
@@ -201,7 +201,7 @@ export interface TurnoClassificado {
 
 const ok = (f: { estado: string }) => f.estado === "ok";
 
-export function classificarTurno(t: TurnoMedido, scenarioLocal2: Cenario): TurnoClassificado {
+export function classifyTurn(t: MeasuredTurn, scenarioLocal2: Scenario): ClassifiedTurn {
   const fs = t.ferramentas;
   const last = fs.length - 1;
   const p1 = fs.findIndex((f) => f.nome === "send_message" && ok(f));
@@ -211,7 +211,7 @@ export function classificarTurno(t: TurnoMedido, scenarioLocal2: Cenario): Turno
     scenarioLocal2.acaoEsperada === null
       ? null
       : fs.some((f) => ok(f) && (scenarioLocal2.acaoEsperada ?? []).includes(f.nome));
-  let outcome: Desfecho = "sem_risco";
+  let outcome: Outcome = "sem_risco";
   if (bookedAndActed) {
     const sends = fs.filter((f) => f.nome === "send_message" && ok(f)).length;
     if (sends !== 1 || t.corpos.length !== 1) {
@@ -245,27 +245,27 @@ export function classificarTurno(t: TurnoMedido, scenarioLocal2: Cenario): Turno
 }
 
 
-export function limiteSuperiorSemEventos(n: number): number | null {
+export function upperBoundWithZeroEvents(n: number): number | null {
   return n > 0 ? 1 - 0.05 ** (1 / n) : null;
 }
 
-export interface Grupo {
+export interface Group {
   modelo: string;
-  cenario: Cenario;
-  braco: Braco;
-  turnos: TurnoClassificado[];
+  cenario: Scenario;
+  braco: Arm;
+  turnos: ClassifiedTurn[];
 }
 
-export interface Criterios {
+export interface Criteria {
 
   minimoEmRisco: number;
 
   tolerancia: number;
 }
 
-export const CRITERIOS_PADRAO: Criterios = { minimoEmRisco: 80, tolerancia: 0.1 };
+export const DEFAULT_CRITERIA: Criteria = { minimoEmRisco: 80, tolerancia: 0.1 };
 
-export interface Veredito {
+export interface Verdict {
   modelo: string;
   emRisco: number;
   perdas: number;
@@ -278,14 +278,14 @@ export interface Veredito {
 
 const rate = (n: number, d: number) => (d === 0 ? null : n / d);
 
-export function vereditoDoModelo(modelLocal: string, groups: readonly Grupo[], c: Criterios = CRITERIOS_PADRAO): Veredito {
+export function modelVerdict(modelLocal: string, groups: readonly Group[], c: Criteria = DEFAULT_CRITERIA): Verdict {
   const ofModel = groups.filter((g) => g.modelo === modelLocal);
   const shadow = ofModel.filter((g) => g.braco === "observe").flatMap((g) => g.turnos);
   const inRisk = shadow.filter((t) => t.emRisco).length;
   const losses = shadow.filter((t) => t.desfecho === "perda").length;
   const review = shadow.filter((t) => t.desfecho === "revisar").map((t) => t.jobId);
   const reasons: string[] = [];
-  let result: Veredito["resultado"] = "aprova";
+  let result: Verdict["resultado"] = "aprova";
 
 
   if (losses + review.length > 0) {
@@ -297,7 +297,7 @@ export function vereditoDoModelo(modelLocal: string, groups: readonly Grupo[], c
   }
 
 
-  for (const scenarioLocal3 of CENARIOS) {
+  for (const scenarioLocal3 of SCENARIOS) {
     const off = ofModel.find((g) => g.cenario.id === scenarioLocal3.id && g.braco === "off")?.turnos ?? [];
     const sh = ofModel.find((g) => g.cenario.id === scenarioLocal3.id && g.braco === "observe")?.turnos ?? [];
     if (off.length === 0 || sh.length === 0) continue;
@@ -323,7 +323,7 @@ export function vereditoDoModelo(modelLocal: string, groups: readonly Grupo[], c
     emRisco: inRisk,
     perdas: losses,
     revisar: review,
-    limiteSuperior: losses + review.length === 0 ? limiteSuperiorSemEventos(inRisk) : null,
+    limiteSuperior: losses + review.length === 0 ? upperBoundWithZeroEvents(inRisk) : null,
     adocao: rate(shadow.filter((t) => t.adotou).length, shadow.length),
     resultado: result,
     motivos: reasons,
@@ -339,15 +339,15 @@ export function pct(x: number | null): string {
 }
 
 
-export function agrupar(turns: readonly TurnoMedido[], batches?: ReadonlySet<number>): Grupo[] {
-  const groupsLocal = new Map<string, Grupo>();
+export function group(turns: readonly MeasuredTurn[], batches?: ReadonlySet<number>): Group[] {
+  const groupsLocal = new Map<string, Group>();
   for (const t of turns) {
-    const e = execucaoDoTelefone(t.telefone);
+    const e = phoneRun(t.telefone);
     if (e === null || (batches !== undefined && !batches.has(e.lote))) continue;
     const modelLocal2 = t.modelo ?? "(sem modelo)";
     const key = `${modelLocal2}|${e.cenario.id}|${e.braco}`;
     const g = groupsLocal.get(key) ?? { modelo: modelLocal2, cenario: e.cenario, braco: e.braco, turnos: [] };
-    g.turnos.push(classificarTurno(t, e.cenario));
+    g.turnos.push(classifyTurn(t, e.cenario));
     groupsLocal.set(key, g);
   }
   return [...groupsLocal.values()];

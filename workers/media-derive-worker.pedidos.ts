@@ -15,11 +15,11 @@ import { logger } from "@/lib/logger";
 import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { aConversaAgora, perguntarOsPedidosDoCliente } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-export interface PedidoFalado {
+export interface SpokenRequest {
   organizationId: string;
   messageId: string;
   conversationId: string;
@@ -30,7 +30,7 @@ export interface PedidoFalado {
 }
 
 
-export function pedidosQueARegraViuNaTranscricao(transcription: string): RequestId[] {
+export function ruleMatchedTranscriptRequests(transcription: string): RequestId[] {
   const ids: RequestId[] = [];
   if (isOptOutRequest(transcription) || isLikelyOptOut(transcription)) ids.push("opt_out");
   if (detectHumanHandoffRequest(transcription)) ids.push("humano");
@@ -38,7 +38,7 @@ export function pedidosQueARegraViuNaTranscricao(transcription: string): Request
 }
 
 
-export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Promise<void> {
+export async function evaluateSpokenRequests(admin: Admin, p: SpokenRequest): Promise<void> {
   try {
     const { data: conversation } = await admin
       .from("conversations")
@@ -72,7 +72,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
       active_ai_agent_id: string | null;
     };
 
-    const observados: ObservedRequests | null = await perguntarOsPedidosDoCliente(admin, {
+    const observados: ObservedRequests | null = await extractCustomerRequests(admin, {
       organizationId: p.organizationId,
       messageId: p.messageId,
       conversationId: p.conversationId,
@@ -94,8 +94,8 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
     });
     if (observados === null) return;
 
-    const readConversation = (): ReturnType<typeof aConversaAgora> =>
-      aConversaAgora(admin, p.organizationId, p.conversationId, p.recebidaEm);
+    const readConversation = (): ReturnType<typeof loadCurrentConversation> =>
+      loadCurrentConversation(admin, p.organizationId, p.conversationId, p.recebidaEm);
 
 
 
@@ -107,7 +107,7 @@ export async function avaliarPedidosFalados(admin: Admin, p: PedidoFalado): Prom
           conversationId: p.conversationId,
           idioma: observados.entrada.idioma,
         },
-        pedidosQueARegraViuNaTranscricao(p.transcricao),
+        ruleMatchedTranscriptRequests(p.transcricao),
         readConversation,
       );
     }

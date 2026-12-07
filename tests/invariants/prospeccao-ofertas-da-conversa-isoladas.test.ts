@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { McpContext } from "@/lib/mcp/types";
 import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospeccao-site";
 import { prospectingConversationContext } from "@/lib/prospecting/context";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 import {
-  COMPLEMENTO_SEM_SITE, COMPLEMENTO_TRES, criarFixtureDeOfertas, limparFixtureDeOfertas, mudarOfertas,
-  type FixtureDeOfertas,
+  NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, createOfferFixture, clearOfferFixture, changeOffers,
+  type OfferFixture,
 } from "../support/prospeccao-ofertas-fixture";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Esta prova exige o Postgres efêmero de test:db.");
@@ -17,10 +17,10 @@ const pool = new pg.Pool({
   user: "postgres", password: "postgres", database: "postgres", max: 2,
   statement_timeout: 5000,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 const orgs = [randomUUID(), randomUUID()];
-let a: FixtureDeOfertas;
-let b: FixtureDeOfertas;
+let a: OfferFixture;
+let b: OfferFixture;
 
 function context(org: string, contact: string, agent: string): McpContext {
   return {
@@ -37,8 +37,8 @@ beforeAll(async () => {
       [org, `ofertas-qa-${org}`],
     );
   }
-  a = await criarFixtureDeOfertas(pool, orgs[0]!);
-  b = await criarFixtureDeOfertas(pool, orgs[1]!, ["automacao_n8n"]);
+  a = await createOfferFixture(pool, orgs[0]!);
+  b = await createOfferFixture(pool, orgs[1]!, ["automacao_n8n"]);
   await pool.query(
     "update prospecting_campaigns set config=jsonb_set(config,'{instruction}',to_jsonb($3::text)) where organization_id=$1 and id=$2",
     [b.org, b.campaign, "MARCADOR EXCLUSIVO B: confirmar informações sem copiar para outra empresa."],
@@ -47,8 +47,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    if (a) await limparFixtureDeOfertas(pool, a);
-    if (b) await limparFixtureDeOfertas(pool, b);
+    if (a) await clearOfferFixture(pool, a);
+    if (b) await clearOfferFixture(pool, b);
 
     for (const org of orgs) await pool.query("delete from organizations where id=$1", [org]);
   } finally {
@@ -63,7 +63,7 @@ describe("real campaign offers in context and in the tool, with A/B organization
     expect(direct).toMatchObject({
       disponivel: true,
       ofertas_da_campanha: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
-      estrategia_de_abordagem: { complementar: COMPLEMENTO_TRES },
+      estrategia_de_abordagem: { complementar: THREE_OFFER_DETAILS },
     });
     expect(directB).toMatchObject({
       disponivel: true,
@@ -92,7 +92,7 @@ describe("real campaign offers in context and in the tool, with A/B organization
 
   it("site-only has no complement and the selection without site does not get the site prefix", async () => {
     try {
-      await mudarOfertas(pool, a, ["site"]);
+      await changeOffers(pool, a, ["site"]);
       expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
         .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       await pool.query(
@@ -103,14 +103,14 @@ describe("real campaign offers in context and in the tool, with A/B organization
         .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       expect(await prospectingConversationContext(pool, a.org, a.conversation))
         .not.toContain("What this campaign sells");
-      await mudarOfertas(pool, a, ["automacao_crm", "automacao_n8n"]);
+      await changeOffers(pool, a, ["automacao_crm", "automacao_n8n"]);
       expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
         .toMatchObject({
           ofertas_da_campanha: ["Support automation (CRM)", "Automations and integrations (N8N)"],
-          estrategia_de_abordagem: { complementar: COMPLEMENTO_SEM_SITE },
+          estrategia_de_abordagem: { complementar: NO_WEBSITE_DETAILS },
         });
     } finally {
-      await mudarOfertas(pool, a, ["site", "automacao_crm", "automacao_n8n"]);
+      await changeOffers(pool, a, ["site", "automacao_crm", "automacao_n8n"]);
     }
   });
 });

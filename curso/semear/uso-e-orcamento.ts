@@ -1,4 +1,4 @@
-import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";
+import { type Context, conversationId, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const range = (block: string) =>
   [`f1c0${block}-0000-4000-8000-000000000000`, `f1c0${block}-0000-4000-8000-999999999999`] as const;
@@ -16,30 +16,30 @@ type Template = keyof typeof PRICE;
 const cents = (m: Template, entry: number, output: number, cache: number) =>
   Number((((entry - cache) * PRICE[m].entrada + output * PRICE[m].saida + cache * PRICE[m].cache) / 10_000).toFixed(4));
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
   const [c0, c1] = range(CALLS);
-  semErro(await db.from("llm_calls").delete().eq("organization_id", org).gte("id", c0).lte("id", c1), "limpar chamadas do curso");
+  assertNoError(await db.from("llm_calls").delete().eq("organization_id", org).gte("id", c0).lte("id", c1), "limpar chamadas do curso");
   const [j0, j1] = range(JOBS);
-  semErro(await db.from("job_queue").delete().eq("organization_id", org).gte("id", j0).lte("id", j1), "limpar turnos do curso");
+  assertNoError(await db.from("job_queue").delete().eq("organization_id", org).gte("id", j0).lte("id", j1), "limpar turnos do curso");
   const [e0, e1] = range(EVENTS);
-  semErro(await db.from("event_log").delete().eq("organization_id", org).gte("id", e0).lte("id", e1), "limpar passagens do curso");
-  semErro(await db.from("ai_budgets").delete().eq("organization_id", org), "limpar orçamento da clínica");
+  assertNoError(await db.from("event_log").delete().eq("organization_id", org).gte("id", e0).lte("id", e1), "limpar passagens do curso");
+  assertNoError(await db.from("ai_budgets").delete().eq("organization_id", org), "limpar orçamento da clínica");
 }
 
-export async function semear(c: Contexto) {
-  await limpar(c);
+export async function seed(c: Context) {
+  await clear(c);
 
   const jobs: Record<string, unknown>[] = [];
   const calls: Record<string, unknown>[] = [];
   let shift = 0;
   for (let d = 29; d >= 0; d--) {
-    const day = new Date(Date.parse(ha(d * DAY))).getUTCDay();
+    const day = new Date(Date.parse(timeAgo(d * DAY))).getUTCDay();
     const weekend = day === 0 || day === 6;
     const shiftsInDay = (weekend ? 9 : 22) + ((d * 7) % 5);
     for (let k = 0; k < shiftsInDay; k++) {
       shift++;
-      const at = ha(d * DAY + 20 + k * 31);
+      const at = timeAgo(d * DAY + 20 + k * 31);
       const job = idAt(JOBS, shift);
       jobs.push({ id: job, organization_id: c.org, kind: "watchdog", status: "done", attempts: 1, run_after: at, created_at: at });
 
@@ -78,24 +78,24 @@ export async function semear(c: Contexto) {
   }
 
   for (let i = 0; i < jobs.length; i += 500) {
-    semErro(await c.db.from("job_queue").insert(jobs.slice(i, i + 500)), "turnos da Bia");
+    assertNoError(await c.db.from("job_queue").insert(jobs.slice(i, i + 500)), "turnos da Bia");
   }
   for (let i = 0; i < calls.length; i += 500) {
-    semErro(await c.db.from("llm_calls").insert(calls.slice(i, i + 500)), "chamadas de IA da Bia");
+    assertNoError(await c.db.from("llm_calls").insert(calls.slice(i, i + 500)), "chamadas de IA da Bia");
   }
 
-  semErro(
+  assertNoError(
     await c.db.from("event_log").insert(
       [
-        { n: 1, conversa: 6, em: ha(190) },
-        { n: 2, conversa: 3, em: ha(75) },
+        { n: 1, conversa: 6, em: timeAgo(190) },
+        { n: 2, conversa: 3, em: timeAgo(75) },
       ].map((e) => ({
         id: idAt(EVENTS, e.n),
         organization_id: c.org,
         event_type: "ai.handoff_triggered",
         entity_kind: "conversation",
-        entity_id: conversaId(e.conversa),
-        payload: { conversation_id: conversaId(e.conversa) },
+        entity_id: conversationId(e.conversa),
+        payload: { conversation_id: conversationId(e.conversa) },
         status: "done",
         created_at: e.em,
         updated_at: e.em,
@@ -104,7 +104,7 @@ export async function semear(c: Contexto) {
     "passagens para uma pessoa",
   );
 
-  semErro(
+  assertNoError(
     await c.db.from("ai_budgets").upsert(
       {
         organization_id: c.org,

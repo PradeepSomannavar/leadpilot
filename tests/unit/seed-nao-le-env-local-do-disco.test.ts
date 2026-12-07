@@ -41,7 +41,7 @@ describe("E2E seeds do not read .env.local from disk", () => {
   it.each(SEEDS)("%s announces which bank he will write to", (seed) => {
     const source = readFileSync(seed, "utf8");
     expect(
-      source.includes("anunciarDestino("),
+      source.includes("announceTarget("),
       `${seed} não chama anunciarDestino() — sem isso, ninguém vê que ele foi para a nuvem.`,
     ).toBe(true);
   });

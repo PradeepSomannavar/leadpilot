@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
@@ -175,7 +175,7 @@ test.describe("the installation email server, on the screen", () => {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  esperarARevelacaoNasCargas(page);
+  waitForRevealOnLoads(page);
   try {
     await signInHowOwner(page);
     await page.goto("/admin/email");

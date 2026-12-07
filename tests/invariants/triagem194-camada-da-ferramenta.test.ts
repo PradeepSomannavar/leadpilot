@@ -4,7 +4,7 @@ import pg from "pg";
 import { crmGetLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set");
@@ -14,7 +14,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "e194b000-0000-4000-8000-00000000000a";
 const ORG_B = "e194b000-0000-4000-8000-00000000000b";

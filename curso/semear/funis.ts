@@ -1,10 +1,10 @@
-import { type Contexto, contatoId, exigir, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, contactId, requireValue, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const dealId = (n: number) => `f1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const newContactId = (n: number) => `f2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-export const FUNIS_DAS_LICOES = ["Pilates em grupo", "Pilates"];
+export const LESSON_PIPELINES = ["Pilates em grupo", "Pilates"];
 
 const TIME = 3_600_000;
 const hoursAgo = (h: number) => new Date(Date.now() - h * TIME).toISOString();
@@ -34,36 +34,36 @@ type Deal = {
   motivoDaPerda?: string;
 };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, agenteId: agentId, funil: pipeline } = c;
 
   const ids = Array.from({ length: 12 }, (_, i) => dealId(i + 1));
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", ids), "limpar negócios");
-  semErro(
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", ids), "limpar negócios");
+  assertNoError(
     await db.from("contacts").delete().eq("organization_id", org).in("id", NEW_CONTACTS.map((x) => newContactId(x.n))),
     "limpar contatos",
   );
-  const leftovers = exigir(
-    await db.from("crm_pipelines").select("id").eq("organization_id", org).in("name", FUNIS_DAS_LICOES),
+  const leftovers = requireValue(
+    await db.from("crm_pipelines").select("id").eq("organization_id", org).in("name", LESSON_PIPELINES),
     "funis das lições",
   ) as Array<{ id: string }>;
   for (const f of leftovers) {
-    semErro(await db.from("crm_leads").delete().eq("organization_id", org).eq("pipeline_id", f.id), "negócios do funil da lição");
-    semErro(await db.from("crm_stages").delete().eq("organization_id", org).eq("pipeline_id", f.id), "etapas do funil da lição");
-    semErro(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil da lição");
+    assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).eq("pipeline_id", f.id), "negócios do funil da lição");
+    assertNoError(await db.from("crm_stages").delete().eq("organization_id", org).eq("pipeline_id", f.id), "etapas do funil da lição");
+    assertNoError(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil da lição");
   }
 
-  semErro(await db.from("crm_pipelines").update({ slug: "pacientes" }).eq("organization_id", org).eq("id", pipeline.id), "endereço do funil");
-  const all = exigir(
+  assertNoError(await db.from("crm_pipelines").update({ slug: "pacientes" }).eq("organization_id", org).eq("id", pipeline.id), "endereço do funil");
+  const all = requireValue(
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", pipeline.id).order("position"),
     "etapas por posição",
   ) as Array<{ id: string; is_lost: boolean }>;
   for (const [i, name] of ["Reavaliação", "High", "Pós-tratamento"].entries()) {
     const e = all[4 + i];
-    if (e && !e.is_lost) semErro(await db.from("crm_stages").update({ name: name }).eq("id", e.id), `etapa ${name}`);
+    if (e && !e.is_lost) assertNoError(await db.from("crm_stages").update({ name: name }).eq("id", e.id), `etapa ${name}`);
   }
 
-  const stages = exigir(
+  const stages = requireValue(
     await db.from("crm_stages").select("id, name").eq("pipeline_id", pipeline.id).eq("is_archived", false),
     "etapas",
   ) as Array<{ id: string; name: string }>;
@@ -72,28 +72,28 @@ export async function semear(c: Contexto) {
     if (!e) throw new Error(`etapa "${name}" não existe no funil Pacientes`);
     return e.id;
   };
-  const lost = exigir(
+  const lost = requireValue(
     await db.from("crm_stages").select("id").eq("pipeline_id", pipeline.id).eq("is_lost", true).eq("is_archived", false).order("position").limit(1).single(),
     "etapa de perda",
   ) as { id: string };
 
-  semErro(
+  assertNoError(
     await db.from("contacts").insert(NEW_CONTACTS.map(({ n, ...x }) => ({ id: newContactId(n), organization_id: org, ...x }))),
     "new contacts",
   );
 
   const DEALS: Deal[] = [
     {
-      n: 1, titulo: "Avaliação de fisioterapia — Roberto Almeida", etapa: "First contact", contato: contatoId(2),
+      n: 1, titulo: "Avaliação de fisioterapia — Roberto Almeida", etapa: "First contact", contato: contactId(2),
       reais: 180, dono: "ana", horasNaEtapa: 3, tags: ["fisioterapia"],
       descricao: "Dor no joelho direito depois da corrida. Prefere horário cedo.",
     },
     {
-      n: 2, titulo: "Pacote de pilates — Camila Rocha", etapa: "First contact", contato: contatoId(7),
+      n: 2, titulo: "Pacote de pilates — Camila Rocha", etapa: "First contact", contato: contactId(7),
       reais: 960, dono: "bia", horasNaEtapa: 5, tags: ["pilates"],
     },
     {
-      n: 3, titulo: "Consulta nutricional — Pedro Henrique Lima", etapa: "First contact", contato: contatoId(4),
+      n: 3, titulo: "Consulta nutricional — Pedro Henrique Lima", etapa: "First contact", contato: contactId(4),
       reais: 280, dono: null, horasNaEtapa: 2,
     },
     {
@@ -102,15 +102,15 @@ export async function semear(c: Contexto) {
       descricao: "Ficou de confirmar a data da avaliação e não voltou mais.",
     },
     {
-      n: 5, titulo: "Clareamento dental — Juliana Castro", etapa: "Consulta agendada", contato: contatoId(3),
+      n: 5, titulo: "Clareamento dental — Juliana Castro", etapa: "Consulta agendada", contato: contactId(3),
       reais: 1200, dono: "carlos", horasNaEtapa: 8, tags: ["odontologia"], fechamento: day(10),
     },
     {
-      n: 6, titulo: "Pacote de 10 sessões de fisioterapia — Lucas Martins", etapa: "Em tratamento", contato: contatoId(6),
+      n: 6, titulo: "Pacote de 10 sessões de fisioterapia — Lucas Martins", etapa: "Em tratamento", contato: contactId(6),
       reais: 1500, dono: "ana", horasNaEtapa: 3 * 24, tags: ["fisioterapia"],
     },
     {
-      n: 7, titulo: "Acompanhamento nutricional — Tereza Gomes", etapa: "Em tratamento", contato: contatoId(12),
+      n: 7, titulo: "Acompanhamento nutricional — Tereza Gomes", etapa: "Em tratamento", contato: contactId(12),
       reais: 840, dono: "helena", horasNaEtapa: 6 * 24,
     },
     {
@@ -129,7 +129,7 @@ export async function semear(c: Contexto) {
     const won = x.etapa === "Em tratamento";
     const humanOwner = x.dono && x.dono !== "bia" ? person[x.dono] : null;
     const entered = hoursAgo(x.horasNaEtapa);
-    semErro(await db.from("crm_leads").insert({
+    assertNoError(await db.from("crm_leads").insert({
       id: dealId(x.n), organization_id: org, pipeline_id: pipeline.id, stage_id: stageId,
       title: x.titulo, description: x.descricao ?? null, contact_id: x.contato,
       value_cents: x.reais * 100, currency: "BRL",

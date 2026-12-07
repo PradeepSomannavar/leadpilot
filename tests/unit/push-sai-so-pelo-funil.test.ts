@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const PIPELINE = "lib/notifications/web_push.ts";
-const files = arquivosDeCodigo(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
-  caminho: caminhoRelativo(a),
+const files = sourceFiles(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
+  caminho: relativePath(a),
   texto: readFileSync(a, "utf8"),
 }));
 

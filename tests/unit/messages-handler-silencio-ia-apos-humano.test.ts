@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendMessageHandler } from '@/app/api/v1/messages/_handler';
 import type { HandlerCtx } from '@/lib/api/handlers/types';
 import type { SendMessageInput } from '@/lib/schemas';
-import { criarDubleDoHandler } from '@/tests/helpers/duble-do-handler';
+import { createHandlerDouble } from '@/tests/helpers/duble-do-handler';
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-whatsapp";
@@ -59,7 +59,7 @@ const RPC_PATTERN = {
 };
 
 function doubleDo(botSilencedUntil: string | null, snapshot?: () => Record<string, unknown>) {
-  const { supabase, capturas } = criarDubleDoHandler({
+  const { supabase, capturas } = createHandlerDouble({
     conversation: conversationRow(botSilencedUntil),
     rpcData: snapshot ?? RPC_PATTERN,
   });

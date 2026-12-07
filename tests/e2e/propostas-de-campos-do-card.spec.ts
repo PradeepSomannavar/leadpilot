@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
 import { expireFieldProposals } from "../../lib/leads/proposta-de-campos-por-documento";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
 interface Creds {
@@ -34,9 +34,9 @@ const fields = [
 test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(async () => {
-  const environment = credenciaisSupabaseDeTeste();
-  if (!destinoEhLocal(environment.url)) throw new Error("A prova exige Supabase local de teste.");
-  if (!environment.dbUrl || !destinoEhLocal(environment.dbUrl)) throw new Error("A corrida exige Postgres local de teste.");
+  const environment = testSupabaseCredentials();
+  if (!isLocalTarget(environment.url)) throw new Error("A prova exige Supabase local de teste.");
+  if (!environment.dbUrl || !isLocalTarget(environment.dbUrl)) throw new Error("A corrida exige Postgres local de teste.");
   if (!existsSync(file)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
@@ -246,7 +246,7 @@ test("expiration expires between read and write commit", async ({ page }) => {
     await lock.query("begin");
     await lock.query(`update public.lead_field_proposals set
       proposed_at=now()-interval '8 days', expires_at=now()-interval '1 day' where id=$1`, [c.medidaId]);
-    const transport = pgComoSupabase({ query: lock.query.bind(lock) } as pg.Pool);
+    const transport = pgAsSupabase({ query: lock.query.bind(lock) } as pg.Pool);
     expect((await expireFieldProposals(transport, creds.org_id, new Date())).vencidas).toBe(1);
     responseLocal = page.request.post(`/api/v1/leads/${c.leadId}/field-proposals/${c.medidaId}`, {
       data: { decision: "accept" },

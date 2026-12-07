@@ -1,9 +1,9 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 import { runFollowupTick, type FollowupJobRequest, type TickDeps, type AdminClient } from "@/lib/followup/engine";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import {
@@ -345,7 +345,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 
@@ -522,7 +522,7 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, without cancel_o
 
     const jobs: FollowupJobRequest[] = [];
     const eDb = engineDb();
-    const tickDeps: TickDeps = { db: eDb, clock: relogioAncoradoNoBanco(), enqueueJob: async (j) => void jobs.push(j) };
+    const tickDeps: TickDeps = { db: eDb, clock: dbAnchoredClock(), enqueueJob: async (j) => void jobs.push(j) };
     const enrollmentId = await seedEnrollment({
       org,
       pointerId,
@@ -773,7 +773,7 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff ALWAYS has resume 
       enrollmentId,
     ]);
     expect(resumed.steps_taken).toBe(0);
-    await runFollowupTick({ db: engineDb(), clock: relogioAncoradoNoBanco(), enqueueJob: async () => {} }, { limit: 50 });
+    await runFollowupTick({ db: engineDb(), clock: dbAnchoredClock(), enqueueJob: async () => {} }, { limit: 50 });
     const afterTick = await getEnrollment(enrollmentId);
     expect(Number(afterTick.steps_taken)).toBe(1);
   });
@@ -833,7 +833,7 @@ describe("completeTurnForEnrollment (turn-bridge) — respects paused_handoff", 
       nextEvalAt: new Date(Date.now() - 1_000).toISOString(),
     });
     expect((await getEnrollment(enrollmentId)).conversation_id).toBe(conversationId);
-    const tick1 = await runFollowupTick({ db: pgDb, clock: relogioAncoradoNoBanco(), enqueueJob: async (j) => void jobs.push(j) }, { limit: 5 });
+    const tick1 = await runFollowupTick({ db: pgDb, clock: dbAnchoredClock(), enqueueJob: async (j) => void jobs.push(j) }, { limit: 5 });
     expect(tick1.scheduled).toBe(1);
     const afterTick1 = await getEnrollment(enrollmentId);
     expect(afterTick1.status).toBe("waiting_reply");

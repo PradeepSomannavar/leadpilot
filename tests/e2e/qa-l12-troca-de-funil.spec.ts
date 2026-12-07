@@ -2,12 +2,12 @@ import { test } from "./helpers/test";
 
 import {
   admin,
-  captura,
+  capture,
   creds,
   expect,
-  insere,
+  insertQaRecord,
   login,
-  registra,
+  recordQaEvidence,
   type Creds,
 } from "./qa-l12-comum";
 
@@ -30,26 +30,26 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       { key: "orcamento", label: "Budget", type: "text" },
       { key: "bairro", label: "Neighborhood", type: "text" },
     ];
-    origemId = await insere("crm_pipelines", {
+    origemId = await insertQaRecord("crm_pipelines", {
       organization_id: c.org_id,
       name: `Troca Origem ${S}`,
       slug: `troca-origem-${S}`,
       settings: { fields: fields, lost_reasons: [] },
     });
-    destinationId = await insere("crm_pipelines", {
+    destinationId = await insertQaRecord("crm_pipelines", {
       organization_id: c.org_id,
       name: `Troca Destino ${S}`,
       slug: `troca-destino-${S}`,
       settings: { fields: fields, lost_reasons: [] },
     });
-    stageOrigem = await insere("crm_stages", {
+    stageOrigem = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       name: "Open",
       slug: `aberto-o-${S}`,
       position: 1000,
     });
-    await insere("crm_stages", {
+    await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       name: "Lost",
@@ -57,14 +57,14 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       position: 2000,
       is_lost: true,
     });
-    stageDestination = await insere("crm_stages", {
+    stageDestination = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: destinationId,
       name: "Income",
       slug: `entrada-d-${S}`,
       position: 1000,
     });
-    await insere("crm_stages", {
+    await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: destinationId,
       name: "Lost",
@@ -72,7 +72,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       position: 2000,
       is_lost: true,
     });
-    leadId = await insere("crm_leads", {
+    leadId = await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       stage_id: stageOrigem,
@@ -103,22 +103,22 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
     await expect(page.getByRole("group", { name: `Negócio: Negócio ${S}` })).toBeVisible({
       timeout: 60_000,
     });
-    await captura(page, "936-01-origem-antes");
+    await capture(page, "936-01-origem-antes");
 
     const response = await page.request.post(`/api/v1/leads/${leadId}/clone`, {
       data: { pipeline_id: destinationId },
     });
     const body = await response.text();
-    registra(`#936 · POST /leads/${leadId}/clone = ${response.status()} · ${body.slice(0, 500)}`);
+    recordQaEvidence(`#936 · POST /leads/${leadId}/clone = ${response.status()} · ${body.slice(0, 500)}`);
     expect(response.status(), "a troca de funil devolve 201").toBe(201);
     const clone = JSON.parse(body).data.lead as { id: string; custom_fields: Record<string, string> };
 
     await page.goto(`/app/pipelines/${destinationId}`);
     const cardNew = page.getByRole("group", { name: `Negócio: Negócio ${S}` });
     await expect(cardNew).toBeVisible({ timeout: 60_000 });
-    await captura(page, "936-02-destino-com-o-card");
+    await capture(page, "936-02-destino-com-o-card");
 
-    registra(`#936 · custom_fields do clone = ${JSON.stringify(clone.custom_fields)}`);
+    recordQaEvidence(`#936 · custom_fields do clone = ${JSON.stringify(clone.custom_fields)}`);
     expect(clone.custom_fields).toEqual({ orcamento: "R$ 42.000", bairro: "Savassi" });
 
     await cardNew.click();
@@ -129,7 +129,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
     });
     await expect(dossier).toContainText(`Troca Origem ${S}`);
     const textClone = await dossier.innerText();
-    registra(`#936 · dossiê do CLONE = ${JSON.stringify(textClone.slice(0, 900))}`);
+    recordQaEvidence(`#936 · dossiê do CLONE = ${JSON.stringify(textClone.slice(0, 900))}`);
 
     const fields = await dossier.locator("input").evaluateAll((els) =>
       els.map((e) => ({
@@ -137,11 +137,11 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
         valor: (e as HTMLInputElement).value,
       })),
     );
-    registra(`#936 · campos do dossiê do CLONE = ${JSON.stringify(fields)}`);
+    recordQaEvidence(`#936 · campos do dossiê do CLONE = ${JSON.stringify(fields)}`);
     const values = fields.map((c) => c.valor);
     expect(values, "o orçamento copiado tem de aparecer na tela do destino").toContain("R$ 42.000");
     expect(values, "e o bairro também").toContain("Savassi");
-    await captura(page, "936-03-linha-do-tempo-do-clone");
+    await capture(page, "936-03-linha-do-tempo-do-clone");
     await page.keyboard.press("Escape");
 
     await page.goto(`/app/pipelines/${origemId}?status=all`);
@@ -151,7 +151,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       .select("type, reason")
       .eq("lead_id", leadId)
       .order("created_at", { ascending: false });
-    registra(`#936 · atividades da ORIGEM = ${JSON.stringify(activities)}`);
+    recordQaEvidence(`#936 · atividades da ORIGEM = ${JSON.stringify(activities)}`);
     expect(JSON.stringify(activities)).toContain(`Troca Destino ${S}`);
 
     const { data: origem } = await admin
@@ -159,7 +159,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       .select("status, lost_reason, source_metadata")
       .eq("id", leadId)
       .single();
-    registra(`#936 · lead de ORIGEM depois = ${JSON.stringify(origem)}`);
+    recordQaEvidence(`#936 · lead de ORIGEM depois = ${JSON.stringify(origem)}`);
     expect((origem as { status: string }).status).toBe("lost");
     expect(JSON.stringify(origem)).toContain(destinationId);
 
@@ -169,16 +169,16 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       const dossierOrigem = page.getByRole("dialog");
       await expect(dossierOrigem).toContainText(`Troca Destino ${S}`, { timeout: 30_000 });
       const textOrigem = await dossierOrigem.innerText();
-      registra(`#936 · dossiê da ORIGEM = ${JSON.stringify(textOrigem.slice(0, 900))}`);
+      recordQaEvidence(`#936 · dossiê da ORIGEM = ${JSON.stringify(textOrigem.slice(0, 900))}`);
     }
-    await captura(page, "936-04-linha-do-tempo-da-origem");
+    await capture(page, "936-04-linha-do-tempo-da-origem");
   });
 
   test("dragging a card to the step of ANOTHER funnel is declined, and the refusal points the way", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    const other = await insere("crm_leads", {
+    const other = await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       stage_id: stageOrigem,
@@ -199,7 +199,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       },
     });
     const body = await r.text();
-    registra(`#936 fronteira · POST /move para etapa de OUTRO funil = ${r.status()} · ${body}`);
+    recordQaEvidence(`#936 fronteira · POST /move para etapa de OUTRO funil = ${r.status()} · ${body}`);
     expect(r.status()).toBe(422);
     expect(body).toMatch(/pipeline_immutable_use_clone|stage_pipeline_mismatch/);
     await admin.from("crm_leads").delete().eq("id", other);
@@ -209,7 +209,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
     page,
   }) => {
     const titulo = `Pelo botão ${S}`;
-    const byScreen = await insere("crm_leads", {
+    const byScreen = await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       stage_id: stageOrigem,
@@ -231,7 +231,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
     await window.getByRole("combobox", { name: "Destination pipeline" }).click();
     await expect(page.getByRole("option", { name: `Troca Origem ${S}` })).toHaveCount(0);
     await page.getByRole("option", { name: `Troca Destino ${S}` }).click();
-    await captura(page, "1578-01-destino-escolhido");
+    await capture(page, "1578-01-destino-escolhido");
     await window.getByRole("button", { name: "Confirm" }).click();
     await expect(window).toBeHidden({ timeout: 30_000 });
 
@@ -253,7 +253,7 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
       .select("id, stage_id")
       .eq("pipeline_id", destinationId)
       .eq("title", titulo);
-    registra(`#1578 · clone pelo botão = ${JSON.stringify(clones)}`);
+    recordQaEvidence(`#1578 · clone pelo botão = ${JSON.stringify(clones)}`);
     expect(clones, "exatamente UM negócio novo no destino").toHaveLength(1);
     expect((clones as { stage_id: string }[])[0]!.stage_id).toBe(stageDestination);
 
@@ -261,6 +261,6 @@ test.describe("Lot 12 — #936 changing the funnel", () => {
     await expect(page.getByRole("group", { name: `Negócio: ${titulo}` })).toBeVisible({
       timeout: 60_000,
     });
-    await captura(page, "1578-02-card-no-destino");
+    await capture(page, "1578-02-card-no-destino");
   });
 });

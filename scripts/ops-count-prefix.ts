@@ -15,7 +15,7 @@ import { loadSkills, renderSkillIndex } from "@/lib/agent-engine/agent/skills";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
-import { formatarMedida, medirPrefixo } from "./ops-count-prefix.leitura";
+import { formatMeasurement, measurePrefix } from "./ops-count-prefix.leitura";
 
 const Args = z.object({
   org: z.string().uuid(),
@@ -136,12 +136,12 @@ async function main(): Promise<void> {
 
 
     const knobOfSchema = process.env.LLM_TOOL_SCHEMA_SEM_PADRAO?.trim();
-    const measurement = await medirPrefixo({
+    const measurement = await measurePrefix({
       blocos: blocks,
       ferramentas: tools,
       esquemaSemPadrao: knobOfSchema ? knobOfSchema === "on" : undefined,
     });
-    writeLocal(formatarMedida(measurement));
+    writeLocal(formatMeasurement(measurement));
     writeLocal("");
 
 

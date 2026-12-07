@@ -16,7 +16,7 @@ import {
   type AiPoint,
 } from "@/lib/ai/pontos/registro";
 
-import { arquivosDeCodigo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { sourceFiles, REPO_ROOT } from "./helpers/varrer-codigo";
 
 /** Literal values emitted by object properties, including both branches of a conditional.
  * Type declarations, comments and string contents cannot manufacture a call site. */
@@ -47,10 +47,10 @@ function purposesDoText(text: string, file = "source.ts"): string[] {
 }
 function purposesEmitidosInCode(): Map<string, string[]> {
   const found = new Map<string, string[]>();
-  for (const file of arquivosDeCodigo(["lib", "workers", "app"])) {
+  for (const file of sourceFiles(["lib", "workers", "app"])) {
     for (const purpose of purposesDoText(readFileSync(file, "utf8"), file)) {
       const list = found.get(purpose) ?? [];
-      list.push(path.relative(RAIZ_DO_REPO, file));
+      list.push(path.relative(REPO_ROOT, file));
       found.set(purpose, list);
     }
   }
@@ -117,7 +117,7 @@ describe("AI points record × code", () => {
   it("the scan sees the code (positive control)", () => {
     expect(emitidos.size).toBeGreaterThan(10);
     expect(emitidos.get("agent_turn")).toBeDefined();
-    expect(arquivosDeCodigo(["lib"]).length).toBeGreaterThan(200);
+    expect(sourceFiles(["lib"]).length).toBeGreaterThan(200);
   });
 
   it("every purpose issued in the code is in the registry", () => {
@@ -153,7 +153,7 @@ describe("AI points record × code", () => {
         fantasmas.push(`${point.id} (nem purpose no código, nem entrada em FORA_DO_SEAM)`);
         continue;
       }
-      const source = readFileSync(path.join(RAIZ_DO_REPO, outDoSeam.arquivo), "utf8");
+      const source = readFileSync(path.join(REPO_ROOT, outDoSeam.arquivo), "utf8");
       if (!source.includes(outDoSeam.marcador)) {
         fantasmas.push(
           `${point.id} (${outDoSeam.arquivo} não contém mais "${outDoSeam.marcador}")`,

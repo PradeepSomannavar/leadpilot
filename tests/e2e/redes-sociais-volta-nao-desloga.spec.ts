@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { test, expect } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 function uploadSiteOfOut(destination: string): Promise<http.Server> {
   return new Promise((resolves) => {
@@ -23,7 +23,7 @@ test("returning from social network authorization does not send it to /login and
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
 
   await page.goto("/app/connections?aba=sociais");
   await expect(page, "não cheguei logado em Conexões — o cenário não está montado").toHaveURL(

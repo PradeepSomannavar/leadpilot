@@ -1,11 +1,11 @@
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
-import { iniciarFilhoDoPacote } from "../e2e/helpers/filho-do-pacote-lgpd";
+import { startPackageChild } from "../e2e/helpers/filho-do-pacote-lgpd";
 
 describe("manual package runner: own child only, joined before cleanup", () => {
   it("the deadline closes even a stopped child and only returns after closing their streams", async () => {
-    const child = iniciarFilhoDoPacote(
+    const child = startPackageChild(
       ["-e", 'process.stdout.write("PARADO\\n"); process.kill(process.pid, "SIGSTOP");'],
       1500,
     );
@@ -26,7 +26,7 @@ describe("manual package runner: own child only, joined before cleanup", () => {
   });
 
   it("cleaning also closes and joins an active child before its deadline", async () => {
-    const child = iniciarFilhoDoPacote(
+    const child = startPackageChild(
       ["-e", 'process.stdout.write("ATIVO\\n"); setInterval(() => {}, 1000);'],
       30_000,
     );

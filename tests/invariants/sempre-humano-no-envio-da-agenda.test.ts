@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
 
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
 const pool = new pg.Pool({
@@ -31,7 +31,7 @@ async function deliveryOfIaInCourse(brand: boolean) {
     "insert into contacts(id,organization_id,name,display_name,ai_authorized_at) values($1,$2,'Cliente','Cliente',now())",
     [contact, org],
   );
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createFollowUpOrigin(pool, org, contact);
   await pool.query(
     "update conversations set assignee_kind='ai',bot_silenced_until=null,assigned_to_user_id=null where id=$1",
     [boundary.conversation_id],

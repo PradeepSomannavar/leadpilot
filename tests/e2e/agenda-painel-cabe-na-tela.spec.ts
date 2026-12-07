@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { escolherPrimeiroDiaCheio } from "./helpers/agenda-semana-integra";
+import { chooseFirstFullDay } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -46,7 +46,7 @@ async function abrirpanelwithdayChosen(page: Page, nameDotype: string): Promise<
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: new RegExp(`^${nameDotype}`) }).click();
 
-  await escolherPrimeiroDiaCheio(page);
+  await chooseFirstFullDay(page);
 
   const column = page.getByTestId("coluna-de-horarios");
   await expect(column).toHaveAttribute("data-aberta", "true", { timeout: 15_000 });

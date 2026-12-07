@@ -6,25 +6,25 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import {
-  historicoDeDemonstracao,
-  regrasDeDemonstracao,
+  demoHistory,
+  demoRules,
 } from "./lib/automacoes-de-demonstracao";
-import { anunciarDestino, credenciaisSupabaseDeTeste, destinoEhLocal } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
 import {
-  inscricoesDeDemonstracao,
-  PONTEIRO_DE_DEMONSTRACAO,
-  type InscricaoDeDemonstracao,
+  demoEnrollments,
+  DEMO_POINTER,
+  type DemoEnrollment,
 } from "./lib/followups-de-demonstracao";
-import { GRAFO_DE_DEMONSTRACAO } from "./lib/grafo-de-demonstracao";
-import { textoDoResumo, type EstadoDaDemonstracao } from "./lib/resumo-do-seed-de-demonstracao";
+import { DEMO_GRAPH } from "./lib/grafo-de-demonstracao";
+import { summaryText, type DemoState } from "./lib/resumo-do-seed-de-demonstracao";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-automacoes-e-followups", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-automacoes-e-followups", credentials);
 
 
 
-if (!destinoEhLocal(credentials.url) && !process.argv.includes("--permitir-remoto")) {
+if (!isLocalTarget(credentials.url) && !process.argv.includes("--permitir-remoto")) {
   console.error(
     `[seed-automacoes-e-followups] recusado: ${credentials.url} não é local, e este seed cria ` +
       "regras de automação e follow-up ATIVOS. Para gravar mesmo assim, rode de novo com " +
@@ -65,7 +65,7 @@ async function seedAutomations(
   const ids = new Map<string, string>();
   let created = 0;
 
-  for (const rule of regrasDeDemonstracao({ pipelineId, stageId, managerId })) {
+  for (const rule of demoRules({ pipelineId, stageId, managerId })) {
     const { data: existing } = await admin
       .from("automation_rules")
       .select("id")
@@ -103,7 +103,7 @@ async function seedHistory(
     .eq("organization_id", orgId);
   if ((count ?? 0) > 0) return 0;
 
-  const rows = historicoDeDemonstracao(managerId).map((execution) => {
+  const rows = demoHistory(managerId).map((execution) => {
     const ruleId = ruleIds.get(execution.regra);
     if (!ruleId) throw new Error(`histórico aponta para a regra "${execution.regra}", que não foi semeada`);
     return {
@@ -122,7 +122,7 @@ async function seedHistory(
 
 // FOLLOW-UPS
 
-const NAME_OF_FLOW = PONTEIRO_DE_DEMONSTRACAO.name;
+const NAME_OF_FLOW = DEMO_POINTER.name;
 
 async function seedFlow(orgId: string): Promise<{ pointerId: string; versionId: string }> {
   const { data: pointer } = await admin
@@ -139,7 +139,7 @@ async function seedFlow(orgId: string): Promise<{ pointerId: string; versionId: 
 
   const { data: version, error: errorVersion } = await admin
     .from("followup_flow_versions")
-    .insert({ organization_id: orgId, graph: GRAFO_DE_DEMONSTRACAO })
+    .insert({ organization_id: orgId, graph: DEMO_GRAPH })
     .select("id")
     .single();
   if (errorVersion) throw new Error(`versão do fluxo: ${errorVersion.message}`);
@@ -160,7 +160,7 @@ async function seedFlow(orgId: string): Promise<{ pointerId: string; versionId: 
     .from("followup_flow_pointers")
     .insert({
       organization_id: orgId,
-      ...PONTEIRO_DE_DEMONSTRACAO,
+      ...DEMO_POINTER,
       status: "active",
       active_version_id: versionId,
     })
@@ -171,7 +171,7 @@ async function seedFlow(orgId: string): Promise<{ pointerId: string; versionId: 
 }
 
 
-async function ensureContacts(orgId: string, enrollments: InscricaoDeDemonstracao[]): Promise<string[]> {
+async function ensureContacts(orgId: string, enrollments: DemoEnrollment[]): Promise<string[]> {
   const ids: string[] = [];
   for (const { contato: c } of enrollments) {
     const { data: existingLocal } = await admin
@@ -200,7 +200,7 @@ async function seedEnrollments(
   orgId: string,
   pointerId: string,
   versionId: string,
-  enrollmentsLocal: InscricaoDeDemonstracao[],
+  enrollmentsLocal: DemoEnrollment[],
   contacts: string[],
 ): Promise<number> {
   const { count } = await admin
@@ -257,7 +257,7 @@ async function readState(
   ruleIds: string[],
   pointerId: string,
   createdNow: { regras: number; execucoes: number; inscricoes: number },
-): Promise<EstadoDaDemonstracao> {
+): Promise<DemoState> {
   const [rules, enabled, executions, enrollmentsLocal2, pointerLocal] = await Promise.all([
     countLocal(
       admin.from("automation_rules").select("id", { count: "exact", head: true }).eq("organization_id", orgId).in("id", ruleIds),
@@ -316,7 +316,7 @@ async function main(): Promise<void> {
   const runs = await seedHistory(orgId, ruleIds, managerId);
 
   const { pointerId, versionId } = await seedFlow(orgId);
-  const demonstration = inscricoesDeDemonstracao(Date.now(), randomUUID());
+  const demonstration = demoEnrollments(Date.now(), randomUUID());
   const contactsLocal = await ensureContacts(orgId, demonstration);
   const enrollmentsLocal3 = await seedEnrollments(orgId, pointerId, versionId, demonstration, contactsLocal);
 
@@ -325,7 +325,7 @@ async function main(): Promise<void> {
     execucoes: runs,
     inscricoes: enrollmentsLocal3,
   });
-  console.info(textoDoResumo(state));
+  console.info(summaryText(state));
 }
 
 main().catch((err) => {

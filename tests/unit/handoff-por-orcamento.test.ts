@@ -329,7 +329,7 @@ describe("the call site — AST separates the non-job preview from the escorted 
 describe("the queue treats a business veto as a veto, not as an incident", () => {
   const sourceWorker = readFileSync(WORKER, "utf8").replace(/\s+/gu, " ");
   const sourceLayout = readFileSync(LAYOUT, "utf8").replace(/\s+/gu, " ");
-  const DELEGATION = "await disporJobAposFalha(pool, job, workerId, err, terminal, log);";
+const DELEGATION = "await handleJobAfterFailure(pool, job, workerId, err, terminal, log);";
   const ROUTING =
     'else if (terminal) { const reason = error instanceof Error ? error.message : String(error); ' +
     'await cancelJob(pool, job.id, workerId, (reason.split("\\n", 1)[0] ?? "").slice(0, 300), claimOfJob(job)?.acquired_at); } ' +
@@ -337,7 +337,7 @@ describe("the queue treats a business veto as a veto, not as an incident", () =>
 
   it("terminal error goes to cancelJob; the rest remains in failJob", () => {
     expect(sourceWorker.length, "guarda de vacuidade: arquivo do worker vazio").toBeGreaterThan(1000);
-    expect(sourceWorker).toContain('import { disporJobAposFalha } from "./dispor-job-apos-falha";');
+    expect(sourceWorker).toContain('import { handleJobAfterFailure } from "./dispor-job-apos-falha";');
     expect(sourceWorker).toContain(DELEGATION);
     expect(
       sourceLayout,

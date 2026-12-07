@@ -9,8 +9,8 @@ import { CatalogPresentationLeaseLostError, resolveAndSnapshotCatalogPresentatio
 import { resumePersistedCatalogPresentation } from "@/lib/catalogo/retomada-de-apresentacao";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { OPERATION_COLUMNS_WITHOUT_PAUSE } from "@/lib/ai/agents/operation";
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
-import { ehVistoAzul } from "../support/waha-visto-azul";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
+import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 
 const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT??54329}/postgres`,max:4});
@@ -67,7 +67,7 @@ async function replayInNewProcess(f:Fixture,mode="normal"){
   const posts:Array<{path:string;text:unknown}>=[];
   let receiverError:unknown;
   const server=createServer(async(req,res)=>{
-    if(ehVistoAzul(req.url)){res.end("{}");return;}
+    if(isBlueReadReceipt(req.url)){res.end("{}");return;}
     if(req.method==="GET"){res.end(JSON.stringify({numberExists:true,chatId:"5531999998888@c.us"}));return;}
     try{
       const chunks:Buffer[]=[];for await(const part of req)chunks.push(Buffer.from(part));

@@ -3,16 +3,16 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
-import { afirmarAdminDeTenantPuro, afirmarDonoDoServidor } from "./utils/precondicao";
+import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
+import { assertTenantOnlyAdmin, assertServerOwner } from "./utils/precondicao";
 
-let creds = lerCreds();
+let creds = readCredentials();
 const EVIDENCE = path.join(process.cwd(), ".superpowers", "evidence");
 
 mkdirSync(EVIDENCE, { recursive: true });
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 async function login(page: Page, email: string): Promise<void> {
@@ -24,7 +24,7 @@ async function login(page: Page, email: string): Promise<void> {
 }
 
 async function loginAdmin(page: Page): Promise<void> {
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 }
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
@@ -219,9 +219,9 @@ test.describe("grouped navigation", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    const credentialsOfOwner = lerCreds();
-    await afirmarDonoDoServidor(credentialsOfOwner.users.dono!.email);
-    await loginComoDono(page, credentialsOfOwner);
+    const credentialsOfOwner = readCredentials();
+    await assertServerOwner(credentialsOfOwner.users.dono!.email);
+    await loginAsOwner(page, credentialsOfOwner);
     await page.goto("/admin/modulos");
     const mod = page.getByTestId("modulo-financeiro");
     await expect(mod).toBeVisible();

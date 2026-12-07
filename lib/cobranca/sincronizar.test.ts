@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 import type { BillingAdapter, Status } from "@/lib/cobranca/provedores/contrato";
 
@@ -50,19 +50,19 @@ interface World {
   suspensaoAceita: boolean;
 }
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 const read = vi.fn<BillingAdapter["lerSituacao"]>();
 const cancelInEnd = vi.fn<BillingAdapter["cancelarNoFim"]>();
 const sendNotice = vi.fn();
 
-function reply(c: Cadeia): Resposta {
+function reply(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: m.org };
   if (c.tabela === "agent_inbox_items") return { data: null };
   if (c.tabela === "cobranca_planos") return { data: m.plano };
-  const op = operacao(c);
+  const op = operation(c);
   if (op === "select") return { data: m.linha };
-  const fields = argumentos(c, "update")?.[0] as Record<string, unknown>;
-  const isCompareAndSet = filtros(c).some((f) => f[0] === "or" || (f[0] === "eq" && f[1] === "updated_at"));
+  const fields = args(c, "update")?.[0] as Record<string, unknown>;
+  const isCompareAndSet = filters(c).some((f) => f[0] === "or" || (f[0] === "eq" && f[1] === "updated_at"));
   if (isCompareAndSet && m.casPerdidos > 0) {
     m.casPerdidos -= 1;
     m.aoPerder?.();
@@ -72,7 +72,7 @@ function reply(c: Cadeia): Resposta {
   return { data: { organization_id: ORG } };
 }
 
-function rpc(name: string): Resposta {
+function rpc(name: string): Answer {
   if (name === "fn_cobranca_registrar_aviso") return { data: m.avisoGanho };
   if (name === "fn_cobranca_suspender_se_devendo") return { data: { changed: m.suspensaoAceita } };
   return { data: { changed: true } };
@@ -85,7 +85,7 @@ const deps = (): BillingDependencies => ({
   enviarAviso: sendNotice,
 });
 const run = () => synchronize(database.cliente as never, ORG, deps());
-const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
+const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
 const rpcs = (nameLocal: string) => database.rpcs.filter((r) => r.nome === nameLocal);
 const actions = () => h.audit.mock.calls.map((c) => (c[0] as { action: string }).action);
 
@@ -100,7 +100,7 @@ beforeEach(() => {
     avisoGanho: true,
     suspensaoAceita: true,
   };
-  database = bancoFalso(reply, rpc);
+  database = fakeDb(reply, rpc);
   read.mockResolvedValue(statusLocal());
 });
 
@@ -116,7 +116,7 @@ describe("Synchronize", () => {
     m.linha = { ...ROW, provedor: null, provedor_cliente_id: null, provedor_assinatura_id: null, estado: "trial", trial_ate: has(24), assinaturas_vivas: 0, relida_em: null };
     expect(await run()).toEqual({ tipo: "sem_provedor", acao: "avisar" });
     expect(read).not.toHaveBeenCalled();
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ estado: "em_atraso", vencida_desde: has(24) });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ estado: "em_atraso", vencida_desde: has(24) });
     const notice = rpcs("fn_cobranca_registrar_aviso")[0]?.args;
     expect(notice).toMatchObject({ p_org: ORG, p_aviso: "suspende_em_breve", p_severidade: "critical" });
     expect(notice?.p_corpo).toContain("free trial");
@@ -142,16 +142,16 @@ describe("Synchronize", () => {
     read.mockResolvedValue(statusLocal({ emAtraso: true, statusBruto: "past_due", linkDePagamento: "https://invoice.stripe.com/i/x" }));
     expect(await run()).toEqual({ tipo: "aplicada", estado: "em_atraso", mudou: true, acao: "avisar" });
     const cas = writes()[0]!;
-    expect(argumentos(cas, "update")?.[0]).toMatchObject({
+    expect(args(cas, "update")?.[0]).toMatchObject({
       estado: "em_atraso", vencida_desde: NOW.toISOString(), relida_em: NOW.toISOString(),
       link_de_pagamento: "https://invoice.stripe.com/i/x", ultimo_erro: null,
     });
-    expect(filtros(cas)).toEqual([
+    expect(filters(cas)).toEqual([
       ["eq", "organization_id", ORG],
       ["eq", "updated_at", ROW.updated_at],
       ["or", `relida_em.is.null,relida_em.lt."${NOW.toISOString()}"`],
     ]);
-    expect(Object.keys(argumentos(cas, "update")?.[0] as object)).not.toContain("plano_agendado_id");
+    expect(Object.keys(args(cas, "update")?.[0] as object)).not.toContain("plano_agendado_id");
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.estado_mudou", organizationId: ORG, metadata: { de: "ativa", para: "em_atraso", status_bruto: "past_due" },
     }));
@@ -190,8 +190,8 @@ describe("Synchronize", () => {
     };
     expect(await run()).toMatchObject({ tipo: "aplicada" });
     const second = writes()[1]!;
-    expect(filtros(second)).toContainEqual(["eq", "updated_at", has(0.5)]);
-    expect(Object.keys(argumentos(second, "update")?.[0] as object)).not.toContain("plano_agendado_id");
+    expect(filters(second)).toContainEqual(["eq", "updated_at", has(0.5)]);
+    expect(Object.keys(args(second, "update")?.[0] as object)).not.toContain("plano_agendado_id");
     expect(m.linha?.plano_agendado_id).toBe("plano-b");
   });
 
@@ -209,23 +209,23 @@ describe("Synchronize", () => {
   it("⭐ Provider outage saves only the error and preserves state", async () => {
     read.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect(await run()).toEqual({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
-    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["ultimo_erro", "ultimo_erro_em"]);
+    expect(Object.keys(args(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["ultimo_erro", "ultimo_erro_em"]);
     expect(database.rpcs).toEqual([]);
   });
 
   it("⭐ A customer absent from the new key's account becomes leitura_invalida with state intact", async () => {
     read.mockRejectedValue(new ProviderError(404, "resource_missing", false));
     expect(await run()).toEqual({ tipo: "falhou", erro: "leitura_invalida", transitorio: false });
-    expect(argumentos(writes()[0]!, "update")?.[0]).toEqual({ ultimo_erro: "leitura_invalida", ultimo_erro_em: NOW.toISOString() });
+    expect(args(writes()[0]!, "update")?.[0]).toEqual({ ultimo_erro: "leitura_invalida", ultimo_erro_em: NOW.toISOString() });
   });
 
   it("Payment restores active state, closes center dunning notices and reactivates billing suspension", async () => {
     m.linha = { ...ROW, estado: "em_atraso", vencida_desde: has(240), ultimo_aviso: "suspensa", ultimo_aviso_em: has(24) };
     m.org = { ...m.org, status: "suspended", suspended_kind: "cobranca" };
     expect(await run()).toMatchObject({ tipo: "aplicada", estado: "ativa", acao: "reativar" });
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ ultimo_aviso: null, ultimo_aviso_em: null, vencida_desde: null });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ ultimo_aviso: null, ultimo_aviso_em: null, vencida_desde: null });
     const closed = database.cadeias.find((c) => c.tabela === "agent_inbox_items");
-    expect(filtros(closed!)).toEqual([["eq", "organization_id", ORG], ["eq", "kind", "cobranca"], ["is", "ref_kind", null], ["eq", "status", "open"]]);
+    expect(filters(closed!)).toEqual([["eq", "organization_id", ORG], ["eq", "kind", "cobranca"], ["is", "ref_kind", null], ["eq", "status", "open"]]);
     expect(rpcs("fn_reativar_organizacao")[0]?.args).toEqual({ p_org: ORG, p_kind_exigido: "cobranca", p_ator: null });
     expect(actions()).toEqual(["cobranca.estado_mudou", "cobranca.org_reativada"]);
     expect(h.invalidateOrganization).toHaveBeenCalledWith(ORG);
@@ -256,7 +256,7 @@ describe("Synchronize", () => {
     m.org = { ...m.org, status: "redacted", suspended_kind: null };
     expect(await run()).toMatchObject({ acao: "cancelar_no_provedor" });
     expect(cancelInEnd).toHaveBeenCalledWith("sub_1");
-    expect(argumentos(writes().at(-1)!, "update")?.[0]).toMatchObject({ cancela_no_fim: true });
+    expect(args(writes().at(-1)!, "update")?.[0]).toMatchObject({ cancela_no_fim: true });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.assinatura_cancelada", metadata: { motivo: "org_redigida" } }));
   });
 
@@ -279,7 +279,7 @@ describe("Synchronize", () => {
     m.linha = { ...ROW, checkout_url: null, checkout_expira_em: new Date(NOW.getTime() + 2 * 60_000).toISOString() };
     read.mockResolvedValue(statusLocal({ assinaturasVivas: 1 }));
     await run();
-    const fieldsLocal = argumentos(writes()[0]!, "update")?.[0] as Record<string, unknown>;
+    const fieldsLocal = args(writes()[0]!, "update")?.[0] as Record<string, unknown>;
     expect(Object.keys(fieldsLocal)).not.toContain("checkout_expira_em");
     expect(Object.keys(fieldsLocal)).not.toContain("checkout_url");
   });
@@ -288,14 +288,14 @@ describe("Synchronize", () => {
     m.linha = { ...ROW, checkout_url: "https://checkout.example.com/x", checkout_expira_em: new Date(NOW.getTime() + 60 * 60_000).toISOString() };
     read.mockResolvedValue(statusLocal({ assinaturasVivas: 1 }));
     await run();
-    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
+    expect(args(writes()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
   });
 
   it("⭐ A terminated subscription's scheduled plan is removed while the current plan remains", async () => {
     m.linha = { ...ROW, plano_agendado_id: "plano-b" };
     read.mockResolvedValue(statusLocal({ cancelada: true, existe: false, assinaturasVivas: 0, statusBruto: "canceled" }));
     await run();
-    const fieldsLocal2 = argumentos(writes()[0]!, "update")?.[0] as Record<string, unknown>;
+    const fieldsLocal2 = args(writes()[0]!, "update")?.[0] as Record<string, unknown>;
     expect(fieldsLocal2).toMatchObject({ estado: "cancelada", plano_agendado_id: null });
     expect(Object.keys(fieldsLocal2)).not.toContain("plano_id");
     expect(actions()).not.toContain("cobranca.plano_trocado");
@@ -326,7 +326,7 @@ describe("Synchronization — prorated upgrade", () => {
     await runUpgrade();
     expect(readPayment).toHaveBeenCalledWith("cs_1");
     expect(switchPlan).not.toHaveBeenCalled();
-    for (const c of writes()) expect(argumentos(c, "update")?.[0]).not.toHaveProperty("plano_id", "plano-b");
+    for (const c of writes()) expect(args(c, "update")?.[0]).not.toHaveProperty("plano_id", "plano-b");
     expect(m.linha).toMatchObject({ plano_id: "plano-a", troca_status: "aguardando_pagamento", plano_troca_pendente_id: "plano-b" });
     expect(actions()).not.toContain("cobranca.plano_trocado");
   });
@@ -404,7 +404,7 @@ describe("Synchronization — paid entry with no trial days", () => {
     const r = await run();
     expect(r).not.toMatchObject({ acao: "reativar" });
     expect(rpcs("fn_reativar_organizacao")).toEqual([]);
-    for (const c of writes()) expect(argumentos(c, "update")?.[0]).not.toHaveProperty("pagamento_inicial_pendente");
+    for (const c of writes()) expect(args(c, "update")?.[0]).not.toHaveProperty("pagamento_inicial_pendente");
     expect(m.linha).toMatchObject({ pagamento_inicial_pendente: true });
   });
 

@@ -16,16 +16,16 @@ import { changedFields } from "@/lib/leads/campos-alterados";
 import { deadlineDay } from "@/lib/lgpd/sla";
 import { databaseInstant } from "@/lib/tempo/agora";
 
-export const CHEGADA = "2026-11-04T09:10:00.123Z";
-export const CHEGADA_MS = Date.parse(CHEGADA);
+export const ARRIVAL = "2026-11-04T09:10:00.123Z";
+export const ARRIVAL_MS = Date.parse(ARRIVAL);
 
 
-export const CHEGADA_TEXTO = new Date(CHEGADA_MS).toISOString();
+export const ARRIVAL_TEXT = new Date(ARRIVAL_MS).toISOString();
 
 
-export const OUTRO_INSTANTE = "2026-11-04T12:00:00.000Z";
+export const OTHER_INSTANT = "2026-11-04T12:00:00.000Z";
 
-export const IDS_DO_CASO = {
+export const CASE_IDS = {
   organizacao: "ee390000-0000-4000-8000-000000000101",
   contato: "ee390000-0000-4000-8000-000000000102",
   sessao: "ee390000-0000-4000-8000-000000000103",
@@ -33,25 +33,25 @@ export const IDS_DO_CASO = {
 } as const;
 
 
-export type EntradaDaRegua =
+export type ScheduleInput =
 
   | "valor"
 
   | "consulta";
 
-export interface ReguaDeData {
+export interface DateSchedule {
 
   nome: string;
 
   onde: string;
-  entrada: EntradaDaRegua;
+  entrada: ScheduleInput;
   exercitar: (valueRaw: unknown) => boolean | Promise<boolean>;
 }
 
 const sameInstante = (text: string | null): boolean =>
-  text !== null && Date.parse(text) === CHEGADA_MS;
+  text !== null && Date.parse(text) === ARRIVAL_MS;
 
-export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
+export function dateSchedules(pool: pg.Pool): DateSchedule[] {
   return [
     {
       nome: "midiaDerivavelPendente",
@@ -59,8 +59,8 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       entrada: "consulta",
       exercitar: async () => {
         const pending = await pendingDerivableMedia(pool, {
-          organizationId: IDS_DO_CASO.organizacao,
-          conversationId: IDS_DO_CASO.conversa,
+          organizationId: CASE_IDS.organizacao,
+          conversationId: CASE_IDS.conversa,
         });
         return pending !== null && sameInstante(pending.quando);
       },
@@ -80,7 +80,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       exercitar: (valueRaw) => {
         const speeches = snapshotUtterances(
           { last_messages: [{ direction: "inbound", body: "oi", sent_at: valueRaw }] },
-          OUTRO_INSTANTE,
+          OTHER_INSTANT,
         );
         return speeches.length === 1 && sameInstante(speeches[0]!.quando);
       },
@@ -93,7 +93,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       entrada: "valor",
       exercitar: (valueRaw) => {
         const r = normalizeTimestamp(valueRaw as Date | string | number | null | undefined);
-        return r instanceof Date && r.getTime() === CHEGADA_MS;
+        return r instanceof Date && r.getTime() === ARRIVAL_MS;
       },
     },
     {
@@ -112,7 +112,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
 
       entrada: "valor",
       exercitar: (valueRaw) =>
-        isPresent(valueRaw as string | Date | null | undefined, new Date(CHEGADA_MS + 60_000)),
+        isPresent(valueRaw as string | Date | null | undefined, new Date(ARRIVAL_MS + 60_000)),
     },
     {
       nome: "acaoDaAgenda",
@@ -125,7 +125,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
             ends_at: "2026-11-04T10:10:00.123Z",
             status: "scheduled",
           },
-          new Date(CHEGADA_MS - 3_600_000),
+          new Date(ARRIVAL_MS - 3_600_000),
         ) === "aguardando",
     },
     {
@@ -147,7 +147,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       onde: "lib/leads/campos-alterados.ts:56",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        changedFields({ due_date: valueRaw }, { due_date: new Date(CHEGADA_MS) }).length === 0,
+        changedFields({ due_date: valueRaw }, { due_date: new Date(ARRIVAL_MS) }).length === 0,
     },
     {
       nome: "needsRefresh",
@@ -156,14 +156,14 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       exercitar: (valueRaw) =>
         needsRefresh(
           valueRaw as string | Date | null | undefined,
-          new Date(CHEGADA_MS - 3_600_000),
+          new Date(ARRIVAL_MS - 3_600_000),
           5 * 60_000,
         ) === false,
     },
   ];
 }
 
-export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
+export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
   {
     arquivo: "lib/agent-engine/agent/inbound-turn.ts",
     motivo:
@@ -204,7 +204,7 @@ export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
 
 const DIRETORIOS = ["lib", "app", "workers", "scripts", "hooks", "components"];
 
-export interface SitioComDate {
+export interface DateUsageSite {
   arquivo: string;
 
   linhas: number[];
@@ -227,7 +227,7 @@ function filesOfCode(dir: string, root: string): string[] {
   return output;
 }
 
-export function linhasQueRamoamPorDate(source: string): number[] {
+export function linesBranchingOnDate(source: string): number[] {
   const sf = ts.createSourceFile("regua.ts", source, ts.ScriptTarget.ES2022, true);
   const rows: number[] = [];
   const visitar = (inValue: ts.Node): void => {
@@ -246,8 +246,8 @@ export function linhasQueRamoamPorDate(source: string): number[] {
 }
 
 
-export function sitiosQueRamoamPorDate(root: string = process.cwd()): SitioComDate[] {
-  const achados: SitioComDate[] = [];
+export function sitesBranchingOnDate(root: string = process.cwd()): DateUsageSite[] {
+  const achados: DateUsageSite[] = [];
   for (const dir of DIRETORIOS) {
     let paths: string[];
     try {
@@ -258,7 +258,7 @@ export function sitiosQueRamoamPorDate(root: string = process.cwd()): SitioComDa
       continue;
     }
     for (const path of paths) {
-      const rows = linhasQueRamoamPorDate(readFileSync(join(root, path), "utf8"));
+      const rows = linesBranchingOnDate(readFileSync(join(root, path), "utf8"));
       if (rows.length === 0) continue;
       achados.push({ arquivo: path.split(sep).join("/"), linhas: rows });
     }

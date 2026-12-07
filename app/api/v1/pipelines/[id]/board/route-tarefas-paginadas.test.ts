@@ -13,10 +13,10 @@ import { createClient } from "@/lib/supabase/server";
 import {
   ORG_ID,
   PIPE,
-  etapa,
-  funilRow,
+  stage,
+  pipelineRow,
   makeDb,
-  negocio,
+  deal,
   type DbOpts,
 } from "@/tests/helpers/stages-db-double";
 
@@ -26,15 +26,15 @@ const TASKS_PER_DEAL = 12; // 1,200 rows — above PostgREST's 1,000
 /** The pipeline with empty `settings`: no `file` field, no slice turned on. */
 function fakeDb(opts: DbOpts = {}) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: "e1", name: "New", position: 1000 })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [stage({ id: "e1", name: "New", position: 1000 })],
     ...opts,
   });
 }
 
 function seedDeals(total: number) {
   return Array.from({ length: total }, (_, i) =>
-    negocio(`n${String(i).padStart(4, "0")}`, "e1", {
+    deal(`n${String(i).padStart(4, "0")}`, "e1", {
       status: "open",
       position_in_stage: i * 10,
       contact_id: null,

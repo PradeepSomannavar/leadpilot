@@ -19,7 +19,7 @@ const SOURCES = [
   "app/api/v1/ai/cases/[id]/reply/route.ts",
 ] as const;
 
-export function passagensSemAviso(source: string, nameDoFile: string): number[] {
+export function handoffsWithoutNotice(source: string, nameDoFile: string): number[] {
   const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
   const rowOf = (post: number) => file.getLineAndCharacterOfPosition(post).line + 1;
 
@@ -89,7 +89,7 @@ function read(rel: string): string {
 describe("every transition to human notifies the lead beforehand", () => {
   for (const rel of SOURCES) {
     it(`${rel}: no passage without warning`, () => {
-      expect(passagensSemAviso(read(rel), rel)).toEqual([]);
+      expect(handoffsWithoutNotice(read(rel), rel)).toEqual([]);
     });
   }
 
@@ -124,7 +124,7 @@ describe("every transition to human notifies the lead beforehand", () => {
         await performHumanHandoff(pool, ids, { reason: 'x', conversationSummary: '', log: null });
       }
     `;
-    expect(passagensSemAviso(sabotado, "sabotado.ts")).toEqual([3]);
+    expect(handoffsWithoutNotice(sabotado, "sabotado.ts")).toEqual([3]);
   });
 
 
@@ -149,7 +149,7 @@ describe("every transition to human notifies the lead beforehand", () => {
         await notifyLeadOfEscalation(pool, ids, { motivo: 'pediu_humano' });
       }
     `;
-    expect(passagensSemAviso(invertido, "invertido.ts")).toEqual([3]);
+    expect(handoffsWithoutNotice(invertido, "invertido.ts")).toEqual([3]);
   });
 
 
@@ -159,7 +159,7 @@ describe("every transition to human notifies the lead beforehand", () => {
       const doc = "performHumanHandoff(pool, ids, opts) e triggerHandoff({...})";
       export const x = doc;
     `;
-    expect(passagensSemAviso(prose, "prosa.ts")).toEqual([]);
+    expect(handoffsWithoutNotice(prose, "prosa.ts")).toEqual([]);
   });
 
   it("SOURCES covers every file that performs a pass", () => {

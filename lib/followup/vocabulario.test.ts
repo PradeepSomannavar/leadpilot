@@ -4,7 +4,7 @@ import { join } from "node:path";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { enumsDoFollowup } from "@/tests/support/enums-do-grafo";
+import { followUpEnums } from "@/tests/support/enums-do-grafo";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { triggerConfigSchema } from "./api-schemas";
@@ -225,7 +225,7 @@ describe("NEW vocabulary cannot enter unnoticed", () => {
   ];
 
 
-  const discovered = enumsDoFollowup();
+  const discovered = followUpEnums();
 
   it("scan discovers known existing enums", () => {
 

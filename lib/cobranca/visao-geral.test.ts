@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, valorDoFiltro, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filterValue, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ provedor: "stripe" as string | null, lidas: [] as string[] }));
 vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
@@ -73,9 +73,9 @@ describe("Stale reading", () => {
 });
 
 describe("Read overview", () => {
-  const reader = (rows: Array<Record<string, unknown>>) => (c: Cadeia): Resposta => {
+  const reader = (rows: Array<Record<string, unknown>>) => (c: Chain): Answer => {
     if (c.tabela === "webhook_events_log") {
-      if (valorDoFiltro(c, "eq", "valid_signature") === false) return { count: 5 };
+      if (filterValue(c, "eq", "valid_signature") === false) return { count: 5 };
       return c.passos.some((p) => p.metodo === "in") ? { count: 3 } : { data: { received_at: "2026-10-09T12:00:00Z" } };
     }
     if (c.tabela === "cobranca_planos") return { data: { id: "plano-do-cadastro" } };
@@ -88,14 +88,14 @@ describe("Read overview", () => {
       { estado: "em_atraso", ultimo_erro: "credencial_invalida", assinaturas_vivas: 1 },
       { estado: "cancelada", ultimo_erro: "pagamento_de_assinatura_cancelada", assinaturas_vivas: 0 },
     ]);
-    const rpc = (): Resposta => ({
+    const rpc = (): Answer => ({
       data: [
         { organization_id: "a", relida_em: "2026-10-10T08:00:00Z", precisa_reler: false },
         { organization_id: "b", relida_em: null, precisa_reler: true },
         { organization_id: "c", relida_em: "2026-10-10T11:00:00Z", precisa_reler: false },
       ],
     });
-    const v = await readOverview(bancoFalso(reply, rpc).cliente as never);
+    const v = await readOverview(fakeDb(reply, rpc).cliente as never);
     expect(v).toMatchObject({
       provedor: "stripe", modo: "teste", chaveLast4: "4242", ultimoAvisoEm: "2026-10-09T12:00:00Z",
       ultimaLeituraEm: "2026-10-10T11:00:00Z", compraConcluida: true, emailPronto: false, planoDoCadastro: true,
@@ -104,26 +104,26 @@ describe("Read overview", () => {
   });
 
   it("⭐ Completed checkout during free trial counts as purchase because the first charge waits until trial end", async () => {
-    const v = await readOverview(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1 }]), () => ({ data: [] })).cliente as never);
+    const v = await readOverview(fakeDb(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1 }]), () => ({ data: [] })).cliente as never);
     expect(v.compraConcluida).toBe(true);
-    const without = await readOverview(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 0 }]), () => ({ data: [] })).cliente as never);
+    const without = await readOverview(fakeDb(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 0 }]), () => ({ data: [] })).cliente as never);
     expect(without.compraConcluida).toBe(false);
   });
 
   it("⭐ With Asaas connected, key last-four comes from Asaas so the key step can complete", async () => {
     h.provedor = "asaas";
-    const v = await readOverview(bancoFalso(reader([]), () => ({ data: [] })).cliente as never);
+    const v = await readOverview(fakeDb(reader([]), () => ({ data: [] })).cliente as never);
     expect(h.lidas).toEqual(["ASAAS_API_KEY"]);
     expect(v.chaveLast4).toBe("4242");
   });
 
   it("⭐ Asaas trial with a subscription but NOTHING paid is not a completed purchase", async () => {
     const clicked = await readOverview(
-      bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
+      fakeDb(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
     );
     expect(clicked.compraConcluida).toBe(false);
     const paid = await readOverview(
-      bancoFalso(reader([{ estado: "ativa", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
+      fakeDb(reader([{ estado: "ativa", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
     );
     expect(paid.compraConcluida).toBe(true);
   });

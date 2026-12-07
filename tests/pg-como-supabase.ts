@@ -6,7 +6,7 @@ interface ErrorPg {
   code?: string;
 }
 
-export interface RespostaFalsa<T> {
+export interface FakeResponse<T> {
   data: T | null;
   error: ErrorPg | null;
   count?: number | null;
@@ -109,7 +109,7 @@ function ouTemporal(expression: string): { coluna: string; operador: string; val
   return { coluna: m[1]!, operador: m[2] === "lt" ? "<" : "<=", valor: m[3]! };
 }
 
-class QueryPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
+class QueryPg<T> implements PromiseLike<FakeResponse<T[]>> {
 
   private filtros: Array<[string, string, unknown]> = [];
   private ordem: { coluna: string; asc: boolean } | null = null;
@@ -230,7 +230,7 @@ class QueryPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
   }
 
 
-  async maybeSingle(): Promise<RespostaFalsa<T>> {
+  async maybeSingle(): Promise<FakeResponse<T>> {
     const { rows, error } = await this.linhas();
     if (error) return { data: null, error };
     if (rows.length > 1) {
@@ -243,7 +243,7 @@ class QueryPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
   }
 
 
-  async single(): Promise<RespostaFalsa<T>> {
+  async single(): Promise<FakeResponse<T>> {
     const { rows, error } = await this.linhas();
     if (error) return { data: null, error };
     if (rows.length !== 1) {
@@ -255,11 +255,11 @@ class QueryPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
     return { data: rows[0]!, error: null };
   }
 
-  then<R_1 = RespostaFalsa<T[]>, R_2 = never>(
-    toResolve?: ((v: RespostaFalsa<T[]>) => R_1 | PromiseLike<R_1>) | null,
+  then<R_1 = FakeResponse<T[]>, R_2 = never>(
+    toResolve?: ((v: FakeResponse<T[]>) => R_1 | PromiseLike<R_1>) | null,
     toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
   ): PromiseLike<R_1 | R_2> {
-    const run = async (): Promise<RespostaFalsa<T[]>> => {
+    const run = async (): Promise<FakeResponse<T[]>> => {
       try {
         let count: number | undefined;
         if (this.opcoes?.count === "exact") {
@@ -297,7 +297,7 @@ async function valuesOfWrite(pool: pg.Pool, table: string, row: Record<string, u
   });
 }
 
-class InsertionPg<T> implements PromiseLike<RespostaFalsa<null>> {
+class InsertionPg<T> implements PromiseLike<FakeResponse<null>> {
   private colunasDeVolta: string | null = null;
 
   constructor(
@@ -321,7 +321,7 @@ class InsertionPg<T> implements PromiseLike<RespostaFalsa<null>> {
     return { texto: text, valores: values };
   }
 
-  async single(): Promise<RespostaFalsa<T>> {
+  async single(): Promise<FakeResponse<T>> {
     try {
       const { texto: text, valores: values } = await this.montar();
       const r = await this.pool.query(text, values);
@@ -331,24 +331,24 @@ class InsertionPg<T> implements PromiseLike<RespostaFalsa<null>> {
     }
   }
 
-  async maybeSingle(): Promise<RespostaFalsa<T>> {
+  async maybeSingle(): Promise<FakeResponse<T>> {
     return this.single();
   }
 
-  then<R_1 = RespostaFalsa<null>, R_2 = never>(
-    toResolve?: ((v: RespostaFalsa<null>) => R_1 | PromiseLike<R_1>) | null,
+  then<R_1 = FakeResponse<null>, R_2 = never>(
+    toResolve?: ((v: FakeResponse<null>) => R_1 | PromiseLike<R_1>) | null,
     toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
   ): PromiseLike<R_1 | R_2> {
     return this.montar()
       .then(({ texto: text, valores: values }) => this.pool.query(text, values))
-      .then(() => ({ data: null, error: null }) as RespostaFalsa<null>)
-      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as RespostaFalsa<null>)
+      .then(() => ({ data: null, error: null }) as FakeResponse<null>)
+      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as FakeResponse<null>)
       .then(toResolve, toReject);
   }
 }
 
 
-class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
+class UpdatePg<T> implements PromiseLike<FakeResponse<unknown>> {
 
   private filtros: Array<[string, string, unknown]> = [];
   private colunasDeVolta: string | null = null;
@@ -416,7 +416,7 @@ class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
     return { texto: text, valores: values };
   }
 
-  async maybeSingle(): Promise<RespostaFalsa<T>> {
+  async maybeSingle(): Promise<FakeResponse<T>> {
     try {
       const { texto: text, valores: values } = await this.montar();
       const r = await this.pool.query(text, values);
@@ -429,7 +429,7 @@ class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
     }
   }
 
-  async single(): Promise<RespostaFalsa<T>> {
+  async single(): Promise<FakeResponse<T>> {
     const r = await this.maybeSingle();
     if (r.error) return r;
     if (r.data === null) {
@@ -438,8 +438,8 @@ class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
     return r;
   }
 
-  then<R_1 = RespostaFalsa<unknown>, R_2 = never>(
-    toResolve?: ((v: RespostaFalsa<unknown>) => R_1 | PromiseLike<R_1>) | null,
+  then<R_1 = FakeResponse<unknown>, R_2 = never>(
+    toResolve?: ((v: FakeResponse<unknown>) => R_1 | PromiseLike<R_1>) | null,
     toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
   ): PromiseLike<R_1 | R_2> {
     const pediuReturn = this.colunasDeVolta !== null;
@@ -447,9 +447,9 @@ class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
       .then(({ texto: text, valores: values }) => this.pool.query(text, values))
       .then(
         (r) =>
-          ({ data: pediuReturn ? r.rows : null, error: null }) as RespostaFalsa<unknown>,
+          ({ data: pediuReturn ? r.rows : null, error: null }) as FakeResponse<unknown>,
       )
-      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as RespostaFalsa<unknown>)
+      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as FakeResponse<unknown>)
       .then(toResolve, toReject);
   }
 }
@@ -458,7 +458,7 @@ async function callRpc(
   pool: pg.Pool,
   name: string,
   args: Record<string, unknown>,
-): Promise<RespostaFalsa<unknown>> {
+): Promise<FakeResponse<unknown>> {
   const keys = Object.keys(args);
   const values = keys.map((k) => {
     const v = args[k];
@@ -473,7 +473,7 @@ async function callRpc(
   }
 }
 
-export function pgComoSupabase(pool: pg.Pool): SupabaseClient {
+export function pgAsSupabase(pool: pg.Pool): SupabaseClient {
   return {
     from(table: string) {
       return {

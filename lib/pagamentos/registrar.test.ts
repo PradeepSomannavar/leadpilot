@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  argumentos,
-  bancoFalso,
-  operacao,
-  valorDoFiltro,
-  type BancoFalso,
-  type Cadeia,
-  type Resposta,
+  args,
+  fakeDb,
+  operation,
+  filterValue,
+  type FakeDb,
+  type Chain,
+  type Answer,
 } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ erro: vi.fn(), aviso: vi.fn() }));
@@ -39,13 +39,13 @@ const receipt = (over: Partial<Receipt> = {}): Receipt => ({
 interface World {
   conversa: { id: string; contact_id: string | null } | null;
   leads: Array<{ id: string }>;
-  insert: Resposta;
+  insert: Answer;
 }
 
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 
-function respond(c: Cadeia): Resposta {
+function respond(c: Chain): Answer {
   if (c.tabela === "conversations") return { data: m.conversa };
   if (c.tabela === "crm_leads") return { data: m.leads };
   if (c.tabela === "pagamento_recebimentos") return m.insert;
@@ -61,12 +61,12 @@ const request = (over: Record<string, unknown> = {}) => ({
 });
 
 const inserted = () =>
-  argumentos(database.cadeias.find((c) => c.tabela === "pagamento_recebimentos")!, "insert")?.[0] as Record<string, unknown>;
+  args(database.cadeias.find((c) => c.tabela === "pagamento_recebimentos")!, "insert")?.[0] as Record<string, unknown>;
 
 beforeEach(() => {
   vi.clearAllMocks();
   m = { conversa: { id: CONV, contact_id: CONTACT }, leads: [{ id: LEAD }], insert: { data: receipt() } };
-  database = bancoFalso(respond);
+  database = fakeDb(respond);
 });
 
 describe("registrar the recebimento in the conversation", () => {
@@ -92,7 +92,7 @@ describe("registrar the recebimento in the conversation", () => {
     const r = await registerReceipt(database.cliente as never, request());
     expect(r).toMatchObject({ ok: false, status: 404 });
     const reading = database.cadeias.find((c) => c.tabela === "conversations")!;
-    expect(valorDoFiltro(reading, "eq", "organization_id")).toBe(ORG);
+    expect(filterValue(reading, "eq", "organization_id")).toBe(ORG);
     expect(database.cadeias.filter((c) => c.tabela === "pagamento_recebimentos")).toEqual([]);
   });
 
@@ -120,6 +120,6 @@ describe("registrar the recebimento in the conversation", () => {
     const r = await registerReceipt(database.cliente as never, request());
     expect(r).toMatchObject({ ok: false, status: 500 });
     expect(h.erro).toHaveBeenCalled();
-    expect(operacao(database.cadeias.find((c) => c.tabela === "pagamento_recebimentos")!)).toBe("insert");
+    expect(operation(database.cadeias.find((c) => c.tabela === "pagamento_recebimentos")!)).toBe("insert");
   });
 });

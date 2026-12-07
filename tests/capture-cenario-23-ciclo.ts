@@ -4,10 +4,10 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { BASE, CARD_ATTR, CREDS, carimbar, criarPlacar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CARD_ATTR, CREDS, stamp, createScorecard, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -34,7 +34,7 @@ async function pastDoRisk(): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/capture-cenario-23-ciclo.ts",
     "components/kanban/ReactivationSlot.tsx",
     "app/api/v1/leads/[id]/reactivation/route.ts",
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     "lib/leads/risk-worker.ts",
   ]);
 
-  const { record, fechar: close } = criarPlacar("CENÁRIO 23 · o ciclo", [
+  const { record, fechar: close } = createScorecard("CENÁRIO 23 · o ciclo", [
     "E1.esfria",
     "E2.propoe-com-prazo",
     "E3.humano-aceita",

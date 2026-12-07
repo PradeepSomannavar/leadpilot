@@ -4,9 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  corridaInternaDeFork,
-  donoConfiavelDoRunner,
-  donoDo,
+  internalForkRun,
+  trustedRunnerOwner,
+  ownerOf,
 } from "./_identidade-deste-repo";
 
 const ROOT = process.cwd();
@@ -20,10 +20,10 @@ function imgNs(): string {
 
 describe("the images namespace is anchored outside the PR diff", () => {
   it("in GitHub Actions, IMG_NS belongs to the owner of the repository that runs the workflow", (ctx) => {
-    const ownerDoRunner = donoConfiavelDoRunner();
+    const ownerDoRunner = trustedRunnerOwner();
     if (ownerDoRunner === null) return;
 
-    if (corridaInternaDeFork()) {
+    if (internalForkRun()) {
       ctx.skip(
         `corrida interna do fork de ${ownerDoRunner}: a âncora externa não mede ` +
           "este cenário, e cobrar aqui reprovaria um fork que está certo",
@@ -32,7 +32,7 @@ describe("the images namespace is anchored outside the PR diff", () => {
     }
 
     expect(
-      donoDo(imgNs()).toLowerCase(),
+      ownerOf(imgNs()).toLowerCase(),
       [
         `IMG_NS=${imgNs()} não pertence ao dono confiável deste workflow (${ownerDoRunner}).`,
         "Num PR para o DeskcommCRM upstream, não troque o namespace das imagens do projeto.",

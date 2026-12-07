@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { esperarCacheCurtoVencer, esperarEscritaDeFora } from "./helpers/cache-curto";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/cache-curto";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -160,7 +160,7 @@ test("invalid document notifies in the field; fix allows create and empty remain
 
 test("document follows Portugal: Brazilian CPF does not pass as NIF", async ({ page }) => {
   test.setTimeout(150_000);
-  const connection = credenciaisSupabaseDeTeste();
+  const connection = testSupabaseCredentials();
   const db = createClient(connection.url, connection.serviceRole, { auth: { persistSession: false } });
   const previous = await db.from("organizations").select("country").eq("id", creds.org_id).single();
   expect(previous.error).toBeNull();
@@ -171,7 +171,7 @@ test("document follows Portugal: Brazilian CPF does not pass as NIF", async ({ p
     await login(page);
     const dialog = page.getByRole("dialog", { name: "New contact", exact: true });
     const document = dialog.getByLabel(/NIF/);
-    await esperarEscritaDeFora(async () => {
+    await waitForExternalWrite(async () => {
       await page.goto("/app/contacts");
       await page.getByRole("button", { name: "New contact", exact: true }).click();
       await expect(document).toBeVisible({ timeout: 3_000 });
@@ -193,6 +193,6 @@ test("document follows Portugal: Brazilian CPF does not pass as NIF", async ({ p
   } finally {
     if (contactId) expect((await page.request.delete(`/api/v1/contacts/${contactId}`)).ok()).toBe(true);
     expect((await db.from("organizations").update({ country: previous.data!.country }).eq("id", creds.org_id)).error).toBeNull();
-    await esperarCacheCurtoVencer();
+    await waitForShortCacheExpiry();
   }
 });

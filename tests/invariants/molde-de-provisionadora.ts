@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 
-export interface Provisionadora {
+export interface Provisioner {
 
   readonly assinatura: string;
   readonly nome: string;
@@ -18,7 +18,7 @@ export interface Provisionadora {
   readonly serviceRoleExecuta: boolean;
 }
 
-export interface Violacao {
+export interface Violation {
   readonly fn: string;
   readonly regra: string;
   readonly detalhe: string;
@@ -27,7 +27,7 @@ export interface Violacao {
 const SEPARATOR = "";
 
 
-export function provisionadorasDoCatalogo(): Provisionadora[] {
+export function catalogProvisioners(): Provisioner[] {
   const out = sql(`
     select p.oid::regprocedure::text
            || '${SEPARATOR}' || p.proname
@@ -67,13 +67,13 @@ export function provisionadorasDoCatalogo(): Provisionadora[] {
 }
 
 
-export function corpoDaProvisionadora(name: string): string {
+export function provisionerBody(name: string): string {
   return sql(`select p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname = 'public' and p.proname = '${name}';`);
 }
 
 
-export function relacoesDePublic(): string[] {
+export function publicRelations(): string[] {
   return sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                where n.nspname = 'public' and c.relkind in ('r','p','v','m','f') order by 1;`)
     .split("\n")
@@ -81,7 +81,7 @@ export function relacoesDePublic(): string[] {
     .filter((l) => l !== "");
 }
 
-export function alvosDeEscritaNoCorpo(body: string): string[] {
+export function bodyWriteTargets(body: string): string[] {
   const ID = `"?([a-zA-Z_][a-zA-Z0-9_$]*)"?`;
   const PUB = `(?:"?public"?\\s*\\.\\s*)?`;
   const defaults: RegExp[] = [
@@ -111,11 +111,11 @@ export function alvosDeEscritaNoCorpo(body: string): string[] {
   return [...found].sort();
 }
 
-export function violacoesDaForma(
-  p: Provisionadora,
+export function shapeViolations(
+  p: Provisioner,
   tablesOfModule: readonly string[] = [],
-): Violacao[] {
-  const v: Violacao[] = [];
+): Violation[] {
+  const v: Violation[] = [];
 
   if (p.qtdParametros !== 0) {
     v.push({
@@ -187,8 +187,8 @@ export function violacoesDaForma(
   }
 
   const ofModule = new Set(tablesOfModule.map((t) => t.toLowerCase()));
-  const core = new Set(relacoesDePublic().map((t) => t.toLowerCase()));
-  const ofOut = alvosDeEscritaNoCorpo(corpoDaProvisionadora(p.nome)).filter(
+  const core = new Set(publicRelations().map((t) => t.toLowerCase()));
+  const ofOut = bodyWriteTargets(provisionerBody(p.nome)).filter(
     (t) => core.has(t) && !ofModule.has(t),
   );
   if (ofOut.length > 0) {
@@ -205,7 +205,7 @@ export function violacoesDaForma(
   return v;
 }
 
-export interface MoldeOpcoes {
+export interface TemplateOptions {
 
   readonly modulo: string;
 
@@ -276,13 +276,13 @@ function impressionOfCore(deleteValue: readonly string[]): string {
   `);
 }
 
-export function moldeDeProvisionadora(options: MoldeOpcoes): void {
+export function provisionerTemplate(options: TemplateOptions): void {
   const name = `fn_${options.modulo}_provisionar`;
   const own = new Set((options.protecaoPropria ?? []).map((t) => t.toLowerCase()));
 
   describe(`module provisioner ${options.modulo}`, () => {
     it("exists, it is SECURITY DEFINER and the catalog sees it", () => {
-      const foundLocal = provisionadorasDoCatalogo().find((p) => p.nome === name);
+      const foundLocal = catalogProvisioners().find((p) => p.nome === name);
       expect(
         foundLocal,
         `public.${name}() não existe. A ADR-0002 (D2) põe o schema do módulo no corpo dela; ` +
@@ -296,9 +296,9 @@ export function moldeDeProvisionadora(options: MoldeOpcoes): void {
     });
 
     it("respects the three form rules of D4", () => {
-      const p = provisionadorasDoCatalogo().find((x) => x.nome === name);
+      const p = catalogProvisioners().find((x) => x.nome === name);
       if (p === undefined) throw new Error(`${name} não existe — ver o caso acima`);
-      expect(violacoesDaForma(p, options.tabelas)).toEqual([]);
+      expect(shapeViolations(p, options.tabelas)).toEqual([]);
     });
 
     it("provisioning creates exactly the declared tables, and the core is untouched", () => {

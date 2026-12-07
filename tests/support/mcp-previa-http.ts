@@ -4,11 +4,11 @@ import { outboundFetch } from "@/lib/mcp/servidor-externo/chamada";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
-export interface FerramentaMcpSintetica {
+export interface SyntheticMcpTool {
   name: string;
   leitura?: boolean;
 }
-export interface ChamadaMcpObservada {
+export interface ObservedMcpCall {
   metodo: string;
   ferramenta?: string;
   argumentos?: unknown;
@@ -16,9 +16,9 @@ export interface ChamadaMcpObservada {
   contato?: string;
 }
 
-export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
+export async function startPreviewMcp(tools: SyntheticMcpTool[]) {
   const key = "credencial-sintetica-do-fornecedor-mcp";
-  const calls: ChamadaMcpObservada[] = [];
+  const calls: ObservedMcpCall[] = [];
   let refuse = false;
   const server = createServer(async (req, res) => {
     if (req.method !== "POST") { res.writeHead(req.method === "DELETE" ? 200 : 405).end(); return; }
@@ -29,7 +29,7 @@ export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
         id?: number | string; method?: string;
         params?: { protocolVersion?: string; name?: string; arguments?: unknown };
       };
-      const observada: ChamadaMcpObservada = {
+      const observada: ObservedMcpCall = {
         metodo: message.method ?? "",
         autenticada: req.headers.authorization === `Bearer ${key}`,
         ...(typeof req.headers["x-deskcomm-contato-id"] === "string"

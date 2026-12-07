@@ -1,24 +1,24 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type Linha = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 type Filter = [string, unknown];
 
-export function bancoFalso(
+export function fakeDb(
   options: {
-    sessao?: Linha | null;
-    idem?: Map<string, Linha>;
-    contatos?: Linha[];
-    telefonesExtras?: Linha[];
+    sessao?: Row | null;
+    idem?: Map<string, Row>;
+    contatos?: Row[];
+    telefonesExtras?: Row[];
     erroEmContatos?: { message: string };
     apagados?: string[];
     respostaDaMarca?: { data: unknown; error: { message: string } | null };
   } = {},
 ) {
-  const same = options.idem ?? new Map<string, Linha>();
+  const same = options.idem ?? new Map<string, Row>();
   const count = { escritasEmCanais: 0 };
 
-  const home = (l: Linha, filters: Filter[]) => filters.every(([c, v]) => l[c] === v);
-  const keyOf = (l: Linha) => `${String(l.endpoint)}|${String(l.key)}`;
+  const home = (l: Row, filters: Filter[]) => filters.every(([c, v]) => l[c] === v);
+  const keyOf = (l: Row) => `${String(l.endpoint)}|${String(l.key)}`;
 
   const selectionSame = () => {
     const filters: Filter[] = [];
@@ -46,7 +46,7 @@ export function bancoFalso(
     return b;
   };
 
-  const insertionSame = (row: Linha) => {
+  const insertionSame = (row: Row) => {
     const write = async () => {
       if (same.has(keyOf(row))) {
         return { data: null, error: { code: "23505", message: "duplicate key value" } };
@@ -62,7 +62,7 @@ export function bancoFalso(
     return b;
   };
 
-  const updateSame = (patch: Linha) => {
+  const updateSame = (patch: Row) => {
     const filters: Filter[] = [];
     const apply = () => {
       const alvos = [...same.values()].filter((l) => home(l, filters));
@@ -106,13 +106,13 @@ export function bancoFalso(
     };
   };
 
-  const projetar = (row: Linha, columns: string): Linha => {
+  const projetar = (row: Row, columns: string): Row => {
     const embed = /(\w+):\w+\(([^)]*)\)/.exec(columns);
     const names = (list: string) => list.split(",").map((c) => c.trim()).filter(Boolean);
-    const saida: Linha = {};
+    const saida: Row = {};
     for (const column of names(columns.replace(embed?.[0] ?? "", ""))) saida[column] = row[column];
     if (embed) {
-      const ficha = row[embed[1] as string] as Linha | null | undefined;
+      const ficha = row[embed[1] as string] as Row | null | undefined;
       saida[embed[1] as string] = ficha
         ? Object.fromEntries(names(embed[2] as string).map((c) => [c, ficha[c]]))
         : null;
@@ -120,7 +120,7 @@ export function bancoFalso(
     return saida;
   };
 
-  const readingOfContacts = (rows: Linha[], error: { message: string } | null) => (columns: string) => {
+  const readingOfContacts = (rows: Row[], error: { message: string } | null) => (columns: string) => {
     let spellings: unknown[] = [];
     const b: Record<string, unknown> = {
       eq: () => b,
@@ -156,8 +156,8 @@ export function bancoFalso(
           : table === "idempotency_keys"
             ? {
                 select: () => selectionSame(),
-                insert: (row: Linha) => insertionSame(row),
-                update: (patch: Linha) => updateSame(patch),
+                insert: (row: Row) => insertionSame(row),
+                update: (patch: Row) => updateSame(patch),
               }
             : {
                 select: () => selectionSession(),

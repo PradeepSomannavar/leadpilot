@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   user: { id: "11111111-1111-4111-8111-111111111111", is_platform_admin: false },
@@ -88,7 +88,7 @@ async function post(theme?: string, scope = "organizacao") {
     ),
   );
   return POST(
-    await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+    await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
   );
 }
 describe("upload by theme", () => {

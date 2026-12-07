@@ -3,7 +3,7 @@ import pg from "pg";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 type Sent = { to: string; subject: string; html: string; text: string; tags?: unknown };
 type Audit = { action: string; metadata?: Record<string, unknown> };
@@ -45,7 +45,7 @@ const pool = new pg.Pool({
   database: "postgres",
   max: 4,
 });
-const database = pgComoSupabase(pool);
+const database = pgAsSupabase(pool);
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { POST as postArt12 } from "@/app/api/v1/lgpd/requests/[id]/art12/route";

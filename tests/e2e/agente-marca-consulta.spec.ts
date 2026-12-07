@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-import { irParaASemanaDoCompromisso } from "./helpers/agenda-semana-integra";
+import { goToAppointmentWeek } from "./helpers/agenda-semana-integra";
 
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -180,7 +180,7 @@ test.describe("the agent makes an appointment", () => {
 
     await page.goto(`${APPURL}/app/agenda`);
 
-    await irParaASemanaDoCompromisso(page, free.horarios[0]!.inicio);
+    await goToAppointmentWeek(page, free.horarios[0]!.inicio);
 
     await expect(page.getByText(credentialsLocal2.agenda.contato_nome).first()).toBeVisible({ timeout: 15_000 });
 

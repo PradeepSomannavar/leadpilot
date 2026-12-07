@@ -3,12 +3,12 @@ import { createServer, type Server } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
 import { googlePushCandidates } from "../../lib/agenda/google/candidates";
-import { irParaASemanaSeguinte, irParaASemanaDoCompromisso } from "./helpers/agenda-semana-integra";
+import { goToNextWeek, goToAppointmentWeek } from "./helpers/agenda-semana-integra";
 import type { GoogleEvent } from "../../lib/agenda/google/evento";
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -230,7 +230,7 @@ test("sources and destination between two accounts, read-only and occupancy imme
   const f = await fixture();
   await login(page, f.email);
   await page.goto("/app/agenda");
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   const day = days[2]!;
   const start = new Date(`${day}T10:00:00-03:00`).toISOString();
   const end = new Date(`${day}T11:00:00-03:00`).toISOString();
@@ -248,7 +248,7 @@ test("sources and destination between two accounts, read-only and occupancy imme
   });
   expect(externalId, "o evento externo da fixture não ganhou id").toBeTruthy();
   await page.goto("/app/agenda");
-  await irParaASemanaDoCompromisso(page, start);
+  await goToAppointmentWeek(page, start);
   const card = page.locator('[data-origem="google_sync"]');
   await card.scrollIntoViewIfNeeded();
   await expect(card).toBeVisible();
@@ -320,7 +320,7 @@ test("sources and destination between two accounts, read-only and occupancy imme
   await evidence(page, info, "selecao-mobile", "section[aria-label='Suas agendas Google']");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/app/agenda");
-  await irParaASemanaDoCompromisso(page, start);
+  await goToAppointmentWeek(page, start);
   await expect(card).toHaveCount(0);
   await block.scrollIntoViewIfNeeded();
   await expect(block).toBeVisible();

@@ -1,14 +1,14 @@
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
 const ROUTER = "d1130000-0000-4000-8000-000000000001";
 
 const CREATED_IN_LESSONS = ["Triagem do WhatsApp"];
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
-  semErro(await db.from("ai_routers").delete().eq("organization_id", org).eq("id", ROUTER), "limpar roteador");
-  semErro(
+  assertNoError(await db.from("ai_routers").delete().eq("organization_id", org).eq("id", ROUTER), "limpar roteador");
+  assertNoError(
     await db
       .from("ai_routers")
       .delete()
@@ -18,11 +18,11 @@ export async function limpar(c: Contexto) {
   );
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, sessao: session, agenteId: agentId } = c;
-  await limpar(c);
+  await clear(c);
 
-  semErro(
+  assertNoError(
     await db.from("ai_routers").insert({
       id: ROUTER,
       organization_id: org,

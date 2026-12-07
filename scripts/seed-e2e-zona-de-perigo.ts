@@ -7,10 +7,10 @@ import * as path from "node:path";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-zona-de-perigo", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-zona-de-perigo", credentials);
 
 const admin: SupabaseClient = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },

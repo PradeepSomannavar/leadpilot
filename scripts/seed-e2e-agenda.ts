@@ -4,10 +4,10 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-agenda", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-agenda", credentials);
 for (const [k, v] of Object.entries({
   NEXT_PUBLIC_SUPABASE_URL: credentials.url,
   SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,

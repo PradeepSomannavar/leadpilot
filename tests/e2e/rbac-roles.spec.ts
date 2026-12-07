@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 interface E2ECreds {
@@ -31,7 +31,7 @@ function loadCreds(): E2ECreds {
 const creds = loadCreds();
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 async function login(page: Page, email: string): Promise<void> {

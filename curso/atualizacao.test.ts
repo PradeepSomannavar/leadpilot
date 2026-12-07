@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { planejarAtualizacao } from "./atualizacao";
+import { planUpdate } from "./atualizacao";
 
 const temporary: string[] = [];
 const root = process.cwd();
@@ -41,7 +41,7 @@ function fixture() {
     write("curso/publicacao.json", JSON.stringify({ versao: 1, commit_fonte: sourceCommit, site_commit: "c".repeat(40), idiomas: languages, publicado_em: "2026-10-27T12:00:00Z" }));
     return save();
   };
-  const plan = (options: Partial<Parameters<typeof planejarAtualizacao>[0]> = {}) => planejarAtualizacao({ repositorio: directory, ...options });
+  const plan = (options: Partial<Parameters<typeof planUpdate>[0]> = {}) => planUpdate({ repositorio: directory, ...options });
   const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(root, "node_modules/tsx/dist/cli.mjs"), path.join(root, "curso/planejar-atualizacao.ts"), ...args], {
     cwd: directory, encoding: "utf8", timeout: 20_000, env: environment,
   });

@@ -3,11 +3,11 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w1");
 
-let credentials: CredsE2E = lerCreds();
+let credentials: E2eCredentials = readCredentials();
 
 test.use({ locale: "pt-BR" });
 
@@ -15,7 +15,7 @@ test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  credentials = await loginComoAdmin(page, credentials);
+  credentials = await loginAsAdmin(page, credentials);
 });
 
 test.describe("Create an agent from the screen", () => {

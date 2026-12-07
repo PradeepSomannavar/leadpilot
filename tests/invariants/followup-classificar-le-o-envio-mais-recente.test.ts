@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -13,8 +13,8 @@ import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -129,7 +129,7 @@ async function enfileirarProduction(job: FollowupJobRequest): Promise<void> {
 
 const tickDeps: TickDeps = {
   db: createPgAdminClient(pool),
-  clock: relogioAncoradoNoBanco(),
+  clock: dbAnchoredClock(),
   enqueueJob: enfileirarProduction,
 };
 
@@ -305,7 +305,7 @@ async function untilSecondSort(responseSecond?: string): Promise<Scenario> {
 }
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
   await pool.query(`delete from job_queue where kind = 'followup_turn'`);
   promptsToTemplate = [];
   classOfDouble = "não quer";

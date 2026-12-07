@@ -9,8 +9,8 @@ import {
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
 import {
-  criarDubleDoHandler,
-  type CapturasDoDubleDoHandler,
+  createHandlerDouble,
+  type HandlerDoubleCaptures,
 } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -96,7 +96,7 @@ function wahaAnswering() {
 }
 
 
-function patchOfConversation(capturas: CapturasDoDubleDoHandler): Record<string, unknown> {
+function patchOfConversation(capturas: HandlerDoubleCaptures): Record<string, unknown> {
   return capturas.patches.conversations?.at(-1) ?? {};
 }
 
@@ -115,13 +115,13 @@ afterEach(() => {
 describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#3421)", () => {
   it("⭐ writes the SAME stamp as the screen response, and the line continues 'system'", async () => {
 
-    const screen = criarDubleDoHandler({ conversation: conversation(null) });
+    const screen = createHandlerDouble({ conversation: conversation(null) });
     await sendMessageHandler(screen.supabase, ctxScreen, input);
     const stampOfScreen = patchOfConversation(screen.capturas).bot_silenced_until;
     expect(stampOfScreen, "controle: a resposta da tela pausa a IA").toBe(WAIT_OF_SCREEN);
 
 
-    const inNameOf = criarDubleDoHandler({ conversation: conversation(null) });
+    const inNameOf = createHandlerDouble({ conversation: conversation(null) });
     await sendMessageHandler(inNameOf.supabase, ctxInNameOf, inputInNameOf);
     const stamp = patchOfConversation(inNameOf.capturas).bot_silenced_until;
 
@@ -148,14 +148,14 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
   });
 
   it("CONTROL (C): send SEM on_behalf — automation and pure token — DOES NOT pause AI", async () => {
-    const rule = criarDubleDoHandler({ conversation: conversation(null) });
+    const rule = createHandlerDouble({ conversation: conversation(null) });
     await sendMessageHandler(rule.supabase, ctxAutomation, input);
     expect(
       patchOfConversation(rule.capturas),
       "a regra pausou a IA sem ninguém ter decidido — regressão da #3421",
     ).not.toHaveProperty("bot_silenced_until");
 
-    const integration = criarDubleDoHandler({ conversation: conversation(null) });
+    const integration = createHandlerDouble({ conversation: conversation(null) });
     await sendMessageHandler(integration.supabase, ctxTokenPure, input);
     expect(
       patchOfConversation(integration.capturas),
@@ -164,7 +164,7 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
   });
 
   it("CONTROL (D+E): 5 minute window on the screen, and the engine mirror returns to automatic mode at the end", async () => {
-    const screen = criarDubleDoHandler({ conversation: conversation(null) });
+    const screen = createHandlerDouble({ conversation: conversation(null) });
     await sendMessageHandler(screen.supabase, ctxScreen, input);
     const stamp = String(patchOfConversation(screen.capturas).bot_silenced_until);
 
@@ -199,7 +199,7 @@ describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#34
 
   it("CONTROL (D): already longer silence is not shortened (same ruler as on screen)", async () => {
     const duarentaMinutes = new Date(NOW.getTime() + 40 * 60 * 1000).toISOString();
-    const inNameOf = criarDubleDoHandler({ conversation: conversation(duarentaMinutes) });
+    const inNameOf = createHandlerDouble({ conversation: conversation(duarentaMinutes) });
     await sendMessageHandler(inNameOf.supabase, ctxInNameOf, inputInNameOf);
     expect(
       patchOfConversation(inNameOf.capturas),

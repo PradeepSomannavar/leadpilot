@@ -17,7 +17,7 @@ import {
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { POST as reconciliarAgente } from "@/app/api/v1/ai/agents/[id]/reconcile/route";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({
@@ -132,8 +132,8 @@ describe("only the KEY surfaces require union", () => {
     "lib/legal/operador.ts",
   ].sort();
 
-  const use = arquivosDeCodigo(["app", "lib", "components", "hooks", "workers"])
-    .map(caminhoRelativo)
+  const use = sourceFiles(["app", "lib", "components", "hooks", "workers"])
+    .map(relativePath)
     .filter((path) => SYMBOLS_OF_UNION.test(readFileSync(path, "utf8")))
     .sort();
 

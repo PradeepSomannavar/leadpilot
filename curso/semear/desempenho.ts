@@ -1,5 +1,5 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const conversationId = (n: number) => `de100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const contactId = (n: number) => `de200000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -101,35 +101,35 @@ const DEALS: Deal[] = [
   { n: 18, titulo: "Retorno de fisioterapia — Thiago Carvalho", contato: 8, reais: 150, dono: "ana", etapa: "Follow-up", dias: 1 },
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, sessao: session, funil: pipeline } = c;
 
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", DEALS.map((x) => dealId(x.n))), "limpar negócios");
-  semErro(await db.from("conversations").delete().eq("organization_id", org).in("id", CONVERSATIONS.map((x) => conversationId(x.n))), "limpar conversas");
-  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((_, i) => contactId(i + 1))), "limpar contatos");
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", DEALS.map((x) => dealId(x.n))), "limpar negócios");
+  assertNoError(await db.from("conversations").delete().eq("organization_id", org).in("id", CONVERSATIONS.map((x) => conversationId(x.n))), "limpar conversas");
+  assertNoError(await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((_, i) => contactId(i + 1))), "limpar contatos");
 
-  const orgRow = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
+  const orgRow = requireValue(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
   const settings = { ...(orgRow.settings ?? {}) };
   const friction = { ...((settings.atrito as Record<string, unknown> | undefined) ?? {}) };
   if ("abandono_horas" in friction) {
     delete friction.abandono_horas;
     settings.atrito = friction;
-    semErro(await db.from("organizations").update({ settings }).eq("id", org), "régua do abandono");
+    assertNoError(await db.from("organizations").update({ settings }).eq("id", org), "régua do abandono");
   }
 
-  semErro(await db.from("contacts").insert(CONTACTS.map((name, i) => ({
+  assertNoError(await db.from("contacts").insert(CONTACTS.map((name, i) => ({
     id: contactId(i + 1), organization_id: org, name, phone_number: `+55119876501${String(40 + i)}`,
   }))), "contatos");
 
   for (const cv of CONVERSATIONS) {
     const conversation = conversationId(cv.n), contact = contactId(cv.n);
-    semErro(await db.from("conversations").insert({
+    assertNoError(await db.from("conversations").insert({
       id: conversation, organization_id: org, contact_id: contact, channel_session_id: session, status: "open",
     }), `conversa ${cv.n}`);
     for (const msg of cv.mensagens) {
       const at = dayAt(msg.dias, msg.h, msg.m);
       const received = msg.quem === "cliente";
-      semErro(await db.from("messages").insert({
+      assertNoError(await db.from("messages").insert({
         organization_id: org, conversation_id: conversation, channel_session_id: session, contact_id: contact,
         type: "text", body: msg.texto, direction: received ? "inbound" : "outbound",
         status: received ? "received" : "read",
@@ -137,33 +137,33 @@ export async function semear(c: Contexto) {
         sent_by_user_id: received ? null : person[msg.quem as Person],
         sent_at: at, created_at: at,
       }), `mensagem da conversa ${cv.n}`);
-      semErro(await db.rpc("fn_mark_conversation_message", {
+      assertNoError(await db.rpc("fn_mark_conversation_message", {
         p_conv: conversation, p_direction: received ? "inbound" : "outbound", p_preview: msg.texto, p_at: at,
       }), `carimbo da conversa ${cv.n}`);
     }
-    semErro(await db.rpc("fn_conversation_assign", {
+    assertNoError(await db.rpc("fn_conversation_assign", {
       p_organization_id: org, p_conversation_id: conversation, p_to_user_id: person[cv.dono], p_reason: "claim",
     }), `atribuir conversa ${cv.n}`);
     if (!cv.encerrar) continue;
-    const current = exigir(await db.from("conversations").select("current_demanda_id").eq("id", conversation).single(), `demanda ${cv.n}`) as { current_demanda_id: string | null };
+    const current = requireValue(await db.from("conversations").select("current_demanda_id").eq("id", conversation).single(), `demanda ${cv.n}`) as { current_demanda_id: string | null };
     if (!current.current_demanda_id) throw new Error(`conversa ${cv.n} sem demanda aberta`);
-    const d = exigir(await db.from("demandas").select("revision").eq("id", current.current_demanda_id).single(), `revisão ${cv.n}`) as { revision: number };
-    semErro(await db.rpc("fn_demanda_encerrar", {
+    const d = requireValue(await db.from("demandas").select("revision").eq("id", current.current_demanda_id).single(), `revisão ${cv.n}`) as { revision: number };
+    assertNoError(await db.rpc("fn_demanda_encerrar", {
       p_org: org, p_demanda: current.current_demanda_id, p_expected: d.revision, p_desfecho: cv.encerrar, p_actor: person[cv.dono],
     }), `encerrar demanda ${cv.n}`);
-    semErro(await db.from("conversations").update({ status: "closed", unread_count_for_assignee: 0 }).eq("id", conversation), `fechar conversa ${cv.n}`);
+    assertNoError(await db.from("conversations").update({ status: "closed", unread_count_for_assignee: 0 }).eq("id", conversation), `fechar conversa ${cv.n}`);
   }
 
-  const byPosition = exigir(
+  const byPosition = requireValue(
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", pipeline.id).order("position"),
     "etapas por posição",
   ) as Array<{ id: string; is_lost: boolean }>;
   for (const [i, nameLocal] of ["Reavaliação", "High", "Pós-tratamento"].entries()) {
     const e = byPosition[4 + i];
-    if (e && !e.is_lost) semErro(await db.from("crm_stages").update({ name: nameLocal }).eq("id", e.id), `etapa ${nameLocal}`);
+    if (e && !e.is_lost) assertNoError(await db.from("crm_stages").update({ name: nameLocal }).eq("id", e.id), `etapa ${nameLocal}`);
   }
 
-  const stages = exigir(
+  const stages = requireValue(
     await db.from("crm_stages").select("id, name, is_won, is_lost").eq("pipeline_id", pipeline.id).eq("is_archived", false).order("position"),
     "etapas",
   ) as Array<{ id: string; name: string; is_won: boolean; is_lost: boolean }>;
@@ -175,7 +175,7 @@ export async function semear(c: Contexto) {
   for (const [i, x] of DEALS.entries()) {
     const closed = x.etapa === "ganho" || x.etapa === "perdido";
     const when = dayAt(-x.dias, 11 + (i % 6), 15);
-    semErro(await db.from("crm_leads").insert({
+    assertNoError(await db.from("crm_leads").insert({
       id: dealId(x.n), organization_id: org, pipeline_id: pipeline.id, stage_id: stage(x.etapa),
       title: x.titulo, contact_id: contactId(x.contato), value_cents: x.reais * 100, currency: "BRL",
       status: x.etapa === "ganho" ? "won" : x.etapa === "perdido" ? "lost" : "open",

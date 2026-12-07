@@ -9,8 +9,8 @@ import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import fixture from "../fixtures/resend-da-organizacao.json";
 import { test, expect, type Page } from "./helpers/test";
 import {
-  encerrarFilhosDaProvaDeEmail,
-  executarFilhoDaProvaDeEmail,
+  stopEmailProofChildren,
+  runEmailProofChild,
 } from "./helpers/filho-da-prova-de-email";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
@@ -91,7 +91,7 @@ async function receipts(): Promise<Received[]> {
 }
 
 test.afterEach(async () => {
-  await encerrarFilhosDaProvaDeEmail();
+  await stopEmailProofChildren();
 });
 
 test("admin connects and reloads without secret, checks DNS, sends via two accounts and disconnects", async ({
@@ -170,7 +170,7 @@ test("admin connects and reloads without secret, checks DNS, sends via two accou
     stages.push(name);
   };
   const run = async (id: string, subject: string) => {
-    const receipt = await executarFilhoDaProvaDeEmail(
+    const receipt = await runEmailProofChild(
       ["--import", "tsx", "scripts/provas/enviar-email-da-organizacao.ts"],
       { organization_id: id, recipient: `prova-${suffix}@destino.email-e2e.invalid`, subject },
     );
@@ -405,7 +405,7 @@ test("admin connects and reloads without secret, checks DNS, sends via two accou
       response_bodies_checked: bodies.length,
     };
   } finally {
-    await encerrarFilhosDaProvaDeEmail();
+    await stopEmailProofChildren();
     await page.close();
     const cleanupFailed: string[] = [];
     for (const id of ids) {

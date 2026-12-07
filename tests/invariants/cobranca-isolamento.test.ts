@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql } from "./gov-helpers";
 import {
-  assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, criarUsuarios, erroDe, uuid, valor, vincular,
+  subscribe, asAnon, asServer, asUser, createOrganization, createPlan, createUsers, errorFrom, uuid, value, link,
 } from "./cobranca-helpers";
 
 const P = "c0b00002-0000-4000-8000";
@@ -14,19 +14,19 @@ const ADMIN_B = uuid(P, 13);
 const PLAN = uuid(P, 101);
 
 beforeAll(() => {
-  criarUsuarios([
+  createUsers([
     [ADMIN, "admin-a-0510@invariant.test"],
     [AGENT, "agente-a-0510@invariant.test"],
     [ADMIN_B, "admin-b-0510@invariant.test"],
   ]);
-  criarOrg(ORG, "cob-iso-a");
-  criarOrg(ORG_B, "cob-iso-b");
-  vincular(ADMIN, ORG, "admin");
-  vincular(AGENT, ORG, "agent");
-  vincular(ADMIN_B, ORG_B, "admin");
-  criarPlano({ id: PLAN, nome: "Isolamento" });
-  assinar(ORG, PLAN);
-  assinar(ORG_B, PLAN);
+  createOrganization(ORG, "cob-iso-a");
+  createOrganization(ORG_B, "cob-iso-b");
+  link(ADMIN, ORG, "admin");
+  link(AGENT, ORG, "agent");
+  link(ADMIN_B, ORG_B, "admin");
+  createPlan({ id: PLAN, nome: "Isolamento" });
+  subscribe(ORG, PLAN);
+  subscribe(ORG_B, PLAN);
 });
 
 describe("inv. 1 — the signature of one org does not leak to the other", () => {
@@ -61,27 +61,27 @@ describe("inv. 1 — the signature of one org does not leak to the other", () =>
       `delete from public.cobranca_assinaturas where organization_id = '${ORG}'`,
     ];
     for (const command of commands) {
-      const e = erroDe(comoUsuario(ADMIN, command));
+      const e = errorFrom(asUser(ADMIN, command));
       expect(e, command).toContain("42501");
       expect(e, command).toContain("permission denied for table cobranca_assinaturas");
     }
-    expect(valor(`select estado from public.cobranca_assinaturas where organization_id = '${ORG}';`)).toBe("trial");
+    expect(value(`select estado from public.cobranca_assinaturas where organization_id = '${ORG}';`)).toBe("trial");
   });
 
   it("⭐ the session does not see the installation plans, nor does the admin", () => {
-    const e = erroDe(comoUsuario(ADMIN, `select count(*) from public.cobranca_planos`));
+    const e = errorFrom(asUser(ADMIN, `select count(*) from public.cobranca_planos`));
     expect(e).toContain("42501");
     expect(e).toContain("permission denied for table cobranca_planos");
   });
 
   it("anon doesn't read either one", () => {
     for (const table of ["cobranca_assinaturas", "cobranca_planos"]) {
-      const e = erroDe(comoAnon(`select count(*) from public.${table}`));
+      const e = errorFrom(asAnon(`select count(*) from public.${table}`));
       expect(e, table).toContain(`permission denied for table ${table}`);
     }
   });
 
   it("control: the server reads both organizations", () => {
-    expect(valor(comoServidor(`select count(*) from public.cobranca_assinaturas where organization_id in ('${ORG}', '${ORG_B}')`))).toBe("2");
+    expect(value(asServer(`select count(*) from public.cobranca_assinaturas where organization_id in ('${ORG}', '${ORG_B}')`))).toBe("2");
   });
 });

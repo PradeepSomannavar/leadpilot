@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, operacao, type BancoFalso, type Cadeia } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/banco-falso-da-cobranca";
 import {
   EXPECTED_EXAMPLE,
   leadAdsDelivery,
@@ -101,9 +101,9 @@ function newState(): State {
 
 let state: State = newState();
 
-function responder(chain: Cadeia) {
+function responder(chain: Chain) {
   if (chain.tabela === "webhook_sources") {
-    if (operacao(chain) === "update") return {};
+    if (operation(chain) === "update") return {};
     const pages = chain.passos.find((p) => p.metodo === "in" && p.args[0] === "meta_page_id")?.args[1];
     if (Array.isArray(pages)) {
       return { data: state.donas.filter((f) => f.meta_page_id && pages.includes(f.meta_page_id)) };
@@ -132,8 +132,8 @@ function responder(chain: Cadeia) {
   return {};
 }
 
-function fakeDb(): BancoFalso {
-  const fake = bancoFalso(responder);
+function fakeDb(): FakeDb {
+  const fake = createFakeDb(responder);
   h.banco = fake.cliente;
   return fake;
 }
@@ -274,7 +274,7 @@ describe("POST — assinatura", () => {
 
     // The IDENTITY lives in the record (`contacts`), and not on the card: it is the contact's
     // INSERT that carries name, phone and email.
-    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operacao(c) === "insert");
+    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operation(c) === "insert");
     expect(contactInsert).toBeDefined();
     const contactRow = contactInsert!.passos.find((p) => p.metodo === "insert")!.args[0] as Record<string, unknown>;
     expect(contactRow).toMatchObject({
@@ -285,7 +285,7 @@ describe("POST — assinatura", () => {
     });
     expect(String(contactRow.phone_number)).toMatch(/^\+55/);
     // The source was read ONCE, by the path token.
-    const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operacao(c) === "select");
+    const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operation(c) === "select");
     expect(reads.length).toBe(2); // the path read + the notice's page read
   });
 
@@ -299,7 +299,7 @@ describe("POST — assinatura", () => {
     expect(envelope.error.message).toBe("assinatura_ausente");
     expect(h.criarLead).not.toHaveBeenCalled();
     // The path's source is read first (it is the 404); no write happens.
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("signature with ANOTHER secret → 401 assinatura_invalida", async () => {
@@ -346,7 +346,7 @@ describe("POST — assinatura", () => {
 
     expect(response.status).toBe(404);
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 });
 
@@ -364,7 +364,7 @@ describe("POST — the answers that did not come in the notification", () => {
     ]);
     expect(h.busca).not.toHaveBeenCalled();
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("fetching ON and the platform answers: the lead comes in with the answers from the fetch", async () => {
@@ -389,7 +389,7 @@ describe("POST — the answers that did not come in the notification", () => {
 
     // What the fetch returned is what the record receives: without that, the lead would come in
     // blank, which is the defect slice 1-bis came to fix.
-    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operacao(c) === "insert");
+    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operation(c) === "insert");
     const contactRow = contactInsert!.passos.find((p) => p.metodo === "insert")!.args[0] as Record<string, unknown>;
     expect(contactRow).toMatchObject({
       organization_id: ORG,
@@ -418,7 +418,7 @@ describe("POST — the answers that did not come in the notification", () => {
     ]);
     // The design point: NO blank card. A lead without a name does not come in.
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("fetching ON with no page token pasted: ignored, and the platform is not called", async () => {
@@ -591,7 +591,7 @@ describe("POST — the same notice twice", () => {
     // The second delivery is NOT an error for the platform (200) and says what happened.
     expect(json.data.leads[0]!.desfecho).toBe("duplicado");
     expect(json.data.leads[0]!.lead_id).toBe("card-existente");
-    expect(fake.cadeias.filter((c) => c.tabela === "crm_leads" && operacao(c) === "insert")).toEqual([]);
+    expect(fake.cadeias.filter((c) => c.tabela === "crm_leads" && operation(c) === "insert")).toEqual([]);
   });
 });
 

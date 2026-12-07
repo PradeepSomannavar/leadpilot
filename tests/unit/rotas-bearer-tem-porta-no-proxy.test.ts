@@ -9,7 +9,7 @@ import { isPublicPath } from "@/lib/auth/public-paths";
 const ROOT = process.cwd();
 const BASE = path.join(ROOT, "app/api/v1");
 
-export const SO_SESSAO_POR_DESENHO: Record<string, string> = {
+export const SESSION_ONLY_BY_DESIGN: Record<string, string> = {
   "app/api/v1/prospecting/importar/route.ts":
     "recusa token de propósito (403), como reanalisar_site; ver o comentário da rota",
   "app/api/v1/tabelas-de-valores/route.ts":
@@ -24,7 +24,7 @@ function templateOfFolder(folder: string): PortPattern | undefined {
   return PORT_PATTERNS.find((m) => patternPath(m) === folder);
 }
 
-export function caminhoDaRota(rel: string): string {
+export function routePath(rel: string): string {
   const folder = "/" + rel.replace(/\\/g, "/").replace(/^app\//, "").replace(/\/route\.ts$/, "");
   const template = templateOfFolder(folder);
   const amostras = template && typeof template !== "string" ? template.amostras : {};
@@ -53,26 +53,26 @@ describe("routes with resolveAuthDual have port on proxy", () => {
   });
 
   it("pathOfRoute assembles the path that the proxy sees", () => {
-    expect(caminhoDaRota("app/api/v1/conversations/[id]/drafts/consume/route.ts")).toBe(
+    expect(routePath("app/api/v1/conversations/[id]/drafts/consume/route.ts")).toBe(
       `/api/v1/conversations/${UUID_OF_SAMPLE}/drafts/consume`,
     );
-    expect(caminhoDaRota("app/api/v1/agenda/servicos/atualizar/route.ts")).toBe(
+    expect(routePath("app/api/v1/agenda/servicos/atualizar/route.ts")).toBe(
       "/api/v1/agenda/servicos/atualizar",
     );
   });
 
-  it.each(routesBearer.filter((rel) => !(rel in SO_SESSAO_POR_DESENHO)))("%s has port on proxy", (rel) => {
+  it.each(routesBearer.filter((rel) => !(rel in SESSION_ONLY_BY_DESIGN)))("%s has port on proxy", (rel) => {
     expect(
-      isPublicPath(caminhoDaRota(rel)),
+      isPublicPath(routePath(rel)),
       `${rel}: chama resolveAuthDual mas o proxy recusa o token antes do handler — acrescente a porta (lib/auth/portas-de-token/) ou justifique em SO_SESSAO_POR_DESENHO`,
     ).toBe(true);
   });
 
-  it.each(Object.entries(SO_SESSAO_POR_DESENHO))("%s follows only one session per drawing (%s)", (rel) => {
+  it.each(Object.entries(SESSION_ONLY_BY_DESIGN))("%s follows only one session per drawing (%s)", (rel) => {
     expect(readFileSync(path.join(ROOT, rel), "utf8"), `${rel} não chama mais resolveAuthDual: tire da lista`).toContain(
       "resolveAuthDual(",
     );
-    expect(isPublicPath(caminhoDaRota(rel)), `${rel} tem porta: a justificativa mente`).toBe(false);
+    expect(isPublicPath(routePath(rel)), `${rel} tem porta: a justificativa mente`).toBe(false);
   });
 });
 

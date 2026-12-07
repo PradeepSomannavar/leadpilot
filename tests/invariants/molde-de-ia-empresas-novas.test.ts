@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TEMPLATE_PROVIDERS } from "@/lib/ai/molde-de-ia";
 import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
-import { comoServidor, criarUsuarios, numero, tornarPlatformAdmin, uuid, valor } from "./cobranca-helpers";
+import { asServer, createUsers, number, makePlatformAdmin, uuid, value } from "./cobranca-helpers";
 import { sql } from "./gov-helpers";
 
 const P = "a0de9096-0000-4000-8000";
@@ -20,7 +20,7 @@ function be(extraSettings?: Record<string, unknown>): string {
   const id = uuid(P, ++sequence);
   const settings = extraSettings ? `'${JSON.stringify(extraSettings)}'::jsonb` : "'{}'::jsonb";
   sql(
-    comoServidor(`insert into public.organizations (id, slug, legal_name, display_name, status, settings)
+    asServer(`insert into public.organizations (id, slug, legal_name, display_name, status, settings)
        values ('${id}', 'molde-nova-${sequence}', 'Nova ${sequence}', 'Nova ${sequence}', 'active', ${settings})`),
   );
   return id;
@@ -40,24 +40,24 @@ function functions(org: string): string[] {
 }
 
 function llm(org: string): string {
-  return valor(`select coalesce(settings->'llm'->>'provider', '∅') || '|' || coalesce(settings->'llm'->>'default_model', '∅')
+  return value(`select coalesce(settings->'llm'->>'provider', '∅') || '|' || coalesce(settings->'llm'->>'default_model', '∅')
                   from public.organizations where id = '${org}';`);
 }
 
 function padraoOfProduct(): string {
-  return valor(`select 'anthropic|' || coalesce((select model_id from public.ai_models
+  return value(`select 'anthropic|' || coalesce((select model_id from public.ai_models
                    where provider = 'anthropic' and is_default_for_provider and deprecated_at is null limit 1),
                    'claude-sonnet-4-6');`);
 }
 
 function auditoriasOfMold(org: string): number {
-  return numero(`select count(*) from public.api_audit_log
+  return number(`select count(*) from public.api_audit_log
                   where organization_id = '${org}' and action = 'ai.molde_de_ia_aplicado';`);
 }
 
 
 function snapshot(except?: string): string {
-  return valor(`select coalesce(md5(string_agg(organization_id || purpose || provider || model_id
+  return value(`select coalesce(md5(string_agg(organization_id || purpose || provider || model_id
                     || coalesce(credential_id::text, '') || coalesce(base_url, '') || is_enabled || updated_at,
                     ',' order by organization_id, purpose)), 'vazio')
                   from public.ai_purpose_bindings
@@ -73,8 +73,8 @@ const EXPECTED = [
 ];
 
 beforeAll(() => {
-  criarUsuarios([[OWNER, "dono-molde-9096@invariant.test"]]);
-  tornarPlatformAdmin(OWNER, "full", OWNER);
+  createUsers([[OWNER, "dono-molde-9096@invariant.test"]]);
+  makePlatformAdmin(OWNER, "full", OWNER);
 });
 
 beforeEach(() => {
@@ -116,7 +116,7 @@ beforeEach(() => {
 
 describe("AI template of new companies (9096)", () => {
   it("control: the assembled template exists — without it, 'nothing copied' would be empty truth", () => {
-    expect(numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${MOLD}';`)).toBe(9);
+    expect(number(`select count(*) from public.ai_purpose_bindings where organization_id = '${MOLD}';`)).toBe(9);
     expect(llm(MOLD)).toBe("openai|gpt-5.6-luna");
   });
 
@@ -145,7 +145,7 @@ describe("AI template of new companies (9096)", () => {
     const newValue = be();
     expect(llm(newValue)).toBe("openai|gpt-5.6-luna");
 
-    expect(valor(`select (settings->'llm' ? 'enabled_models')::text from public.organizations where id = '${newValue}';`)).toBe(
+    expect(value(`select (settings->'llm' ? 'enabled_models')::text from public.organizations where id = '${newValue}';`)).toBe(
       "false",
     );
   });
@@ -154,7 +154,7 @@ describe("AI template of new companies (9096)", () => {
     chooseMold(MOLD);
     const newValue = be();
     expect(
-      numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${newValue}'
+      number(`select count(*) from public.ai_purpose_bindings where organization_id = '${newValue}'
                 and purpose in ('checkpoint','visao_de_imagem','followup_classify','jailbreak_detect','embedding_indexar');`),
     ).toBe(0);
   });
@@ -178,17 +178,17 @@ describe("AI template of new companies (9096)", () => {
     const newValue = be({ llm: { provider: "anthropic", default_model: "claude-escolhido" } });
     expect(llm(newValue)).toBe("anthropic|claude-escolhido");
     expect(functions(newValue)).toEqual(EXPECTED);
-    expect(valor(`select (metadata->>'padrao_copiado') from public.api_audit_log
+    expect(value(`select (metadata->>'padrao_copiado') from public.api_audit_log
                    where organization_id = '${newValue}' and action = 'ai.molde_de_ia_aplicado';`)).toBe("false");
   });
 
   it("⭐ never copies credentials, Jev, agent or knowledge base", () => {
     chooseMold(MOLD);
     const newValue = be();
-    expect(numero(`select count(*) from public.ai_provider_credentials where organization_id = '${newValue}';`)).toBe(0);
-    expect(valor(`select (settings ? 'jev')::text from public.organizations where id = '${newValue}';`)).toBe("false");
-    expect(numero(`select count(*) from public.ai_agents where organization_id = '${newValue}';`)).toBe(0);
-    expect(numero(`select count(*) from public.ai_knowledge_sources where organization_id = '${newValue}';`)).toBe(0);
+    expect(number(`select count(*) from public.ai_provider_credentials where organization_id = '${newValue}';`)).toBe(0);
+    expect(value(`select (settings ? 'jev')::text from public.organizations where id = '${newValue}';`)).toBe("false");
+    expect(number(`select count(*) from public.ai_agents where organization_id = '${newValue}';`)).toBe(0);
+    expect(number(`select count(*) from public.ai_knowledge_sources where organization_id = '${newValue}';`)).toBe(0);
   });
 
   it("⭐ the effect is in the NEW COMPANY audit, with the mold and counts", () => {
@@ -196,7 +196,7 @@ describe("AI template of new companies (9096)", () => {
     const newValue = be();
     expect(auditoriasOfMold(newValue)).toBe(1);
     const goal = JSON.parse(
-      valor(`select metadata::text from public.api_audit_log
+      value(`select metadata::text from public.api_audit_log
               where organization_id = '${newValue}' and action = 'ai.molde_de_ia_aplicado';`),
     ) as Record<string, unknown>;
     expect(goal).toEqual({
@@ -235,7 +235,7 @@ describe("AI template of new companies (9096)", () => {
            values ('${efemero}', 'compaction', 'openai', 'gpt-5.6-luna');`);
     chooseMold(efemero);
     sql(`delete from public.organizations where id = '${efemero}';`);
-    expect(valor(`select coalesce(molde_de_ia_org_id::text, 'nulo') from public.platform_settings where id = 1;`)).toBe(
+    expect(value(`select coalesce(molde_de_ia_org_id::text, 'nulo') from public.platform_settings where id = 1;`)).toBe(
       "nulo",
     );
     const newValue = be();
@@ -250,8 +250,8 @@ describe("AI template of new companies (9096)", () => {
       slug: "nova-pela-rpc-9096",
       owner_email: "dono-molde-9096@invariant.test",
     });
-    const id = valor(
-      comoServidor(
+    const id = value(
+      asServer(
         `select public.fn_create_tenant_with_owner('${OWNER}', '${uuid(P, 900)}', '${body}'::jsonb, 'abcd')->>'id'`,
       ),
     );
@@ -264,7 +264,7 @@ describe("AI template of new companies (9096)", () => {
     "%s is neither anon executable nor authenticated (doctrine, item 9)",
     (fn) => {
       expect(
-        valor(`select has_function_privilege('anon', 'public.${fn}()', 'EXECUTE')::text
+        value(`select has_function_privilege('anon', 'public.${fn}()', 'EXECUTE')::text
                   || '|' || has_function_privilege('authenticated', 'public.${fn}()', 'EXECUTE')::text;`),
       ).toBe("false|false");
     },
@@ -272,7 +272,7 @@ describe("AI template of new companies (9096)", () => {
 
   it("the template column is FK for organizations with on delete set null (the deleted template case guarantee)", () => {
     expect(
-      valor(`select confdeltype::text from pg_constraint
+      value(`select confdeltype::text from pg_constraint
               where conrelid = 'public.platform_settings'::regclass and contype = 'f'
                 and conkey = array[(select attnum from pg_attribute
                                      where attrelid = 'public.platform_settings'::regclass

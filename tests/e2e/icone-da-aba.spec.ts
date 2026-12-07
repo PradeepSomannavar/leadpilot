@@ -1,11 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, expect, test, type Browser } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type Browser } from "./helpers/test";
 
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
-import { montarPng } from "../helpers/png-sintetico";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
+import { buildPng } from "../helpers/png-sintetico";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "icone-da-aba");
 
@@ -22,7 +22,7 @@ function pngSolido(side: number, [r, g, b]: [number, number, number]): Buffer {
     rgba[i + 2] = b;
     rgba[i + 3] = 0xff;
   }
-  return Buffer.from(montarPng(side, side, rgba));
+  return Buffer.from(buildPng(side, side, rgba));
 }
 
 const PNG_OF_ICON = pngSolido(64, [0x0f, 0x76, 0x6e]);
@@ -32,7 +32,7 @@ const URL_OF_FILE =
 
 async function iconOfLoginDeslogado(browser: Browser, name: string): Promise<string> {
   const context = await browser.newContext();
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   try {
     const pageLocal = await context.newPage();
     await pageLocal.goto("/login");
@@ -49,7 +49,7 @@ async function iconOfLoginDeslogado(browser: Browser, name: string): Promise<str
 
 test.describe("the tab icon clicked on /admin/marca reaches the tab", () => {
   test.beforeAll(async () => {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
   });
 
   test("going up changes the /login icon, removing returns the drawn one", async ({
@@ -63,7 +63,7 @@ test.describe("the tab icon clicked on /admin/marca reaches the tab", () => {
       "/icon",
     );
 
-    await loginComoDono(page, lerCreds());
+    await loginAsOwner(page, readCredentials());
     await page.goto("/admin/marca");
 
     let recorded = false;

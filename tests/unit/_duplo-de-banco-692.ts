@@ -1,7 +1,7 @@
 
 type Filters = Record<string, unknown>;
 
-export interface LinhaSatisfacao {
+export interface SatisfactionRow {
   id: string;
   organization_id: string;
   conversation_id: string;
@@ -15,7 +15,7 @@ export interface LinhaSatisfacao {
 }
 
 
-export interface MensagemDaConversa {
+export interface ConversationMessage {
   id: string;
   organization_id: string;
   conversation_id: string;
@@ -24,33 +24,33 @@ export interface MensagemDaConversa {
   metadata?: Record<string, unknown> | null;
 }
 
-export interface EstadoDoBanco {
+export interface DbState {
   settings: Record<string, unknown>;
 
   contato: { is_blocked: boolean; is_personal: boolean } | null;
-  mensagens: MensagemDaConversa[];
-  pedidos: LinhaSatisfacao[];
+  mensagens: ConversationMessage[];
+  pedidos: SatisfactionRow[];
   atualizacoes: Array<{ tabela: string; filtros: Filters; valores: Filters }>;
   rpcs: Array<{ nome: string; args: Filters }>;
   erroDeInsert: { tabela: string; code: string } | null;
 }
 
-export interface DuploDeBanco {
+export interface DbDouble {
   client: never;
-  estado: EstadoDoBanco;
+  estado: DbState;
 }
 
 function home(row: Record<string, unknown>, filters: Filters): boolean {
   return Object.entries(filters).every(([key, value]) => row[key] === value);
 }
 
-export function bancoFake(initial: {
+export function fakeDbDouble(initial: {
   settings?: Record<string, unknown>;
   contato?: { is_blocked: boolean; is_personal: boolean } | null;
-  mensagens?: MensagemDaConversa[];
-  pedidos?: LinhaSatisfacao[];
-} = {}): DuploDeBanco {
-  const state: EstadoDoBanco = {
+  mensagens?: ConversationMessage[];
+  pedidos?: SatisfactionRow[];
+} = {}): DbDouble {
+  const state: DbState = {
     settings: initial.settings ?? {},
     contato: initial.contato === undefined ? { is_blocked: false, is_personal: false } : initial.contato,
     mensagens: [...(initial.mensagens ?? [])],
@@ -110,7 +110,7 @@ export function bancoFake(initial: {
 
           return { data: null, error: { code: "23505", message: "duplicate key value" } };
         }
-        const row: LinhaSatisfacao = {
+        const row: SatisfactionRow = {
           id: newId("pedido"),
           organization_id: values.organization_id as string,
           conversation_id: conversation,

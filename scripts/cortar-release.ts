@@ -17,7 +17,7 @@ const REPO = "melgarafael/DeskcommCRM";
 const compareUrl = (de: string, forValue: string) => `https://github.com/${REPO}/compare/${de}...${forValue}`;
 
 
-export function arquivosDeFragmento(dir: string): string[] {
+export function fragmentFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
@@ -28,7 +28,7 @@ export function arquivosDeFragmento(dir: string): string[] {
 function readFragments(dir: string): Fragment[] {
   const issues: string[] = [];
   const read: Fragment[] = [];
-  for (const file of arquivosDeFragmento(dir)) {
+  for (const file of fragmentFiles(dir)) {
     try {
       read.push(parseFragment(file, fs.readFileSync(path.join(dir, file), "utf8")));
     } catch (error) {

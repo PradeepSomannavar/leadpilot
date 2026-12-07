@@ -5,7 +5,7 @@ import type * as EfeitoDeAgenda from "@/lib/agenda/efeito";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
   aiAgentName: vi.fn(async (supabaseLocal: unknown, org: unknown, agentId: string | null | undefined) =>
@@ -80,7 +80,7 @@ const CONFIG_DISABLED = {
 };
 
 function double(settings: unknown) {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: {
       id: CONV,
       organization_id: ORG,

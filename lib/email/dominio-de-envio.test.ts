@@ -9,15 +9,15 @@ import {
   type DnsResponses,
 } from "./dominio-de-envio";
 import {
-  DOMINIO,
+  DOMAIN,
   SPF,
   DKIM,
-  dominioOficial,
-  respostasBoas,
+  officialDomain,
+  goodResponses,
 } from "@/tests/fixtures/email-dominio-oficial";
 const NOW = "2026-10-26T12:00:00.000Z";
 function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly string[]) {
-  const responses = respostasBoas();
+  const responses = goodResponses();
   const changed = values
     ? {
         ...responses,
@@ -26,7 +26,7 @@ function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly strin
         ),
       }
     : responses;
-  const r = diagnoseSendingDomain(dominioOficial(), changed, NOW)?.registros.find(
+  const r = diagnoseSendingDomain(officialDomain(), changed, NOW)?.registros.find(
     (r) => r.tipo === typeLocal,
   );
   if (!r) throw new Error("linha ausente");
@@ -110,7 +110,7 @@ describe("Read DMARC policy", () => {
 
 describe("Account records are the reference", () => {
   it("Preserves official full/relative names, type, priority and state", () => {
-    const recordsLocal = officialSendingRecords(dominioOficial());
+    const recordsLocal = officialSendingRecords(officialDomain());
     expect(recordsLocal.map((r) => [r.tipo, r.nome, r.tipoDns])).toEqual([
       ["spf", "send.lojadaana.com", "TXT"],
       ["dkim", "resend._domainkey.lojadaana.com", "TXT"],
@@ -122,7 +122,7 @@ describe("Account records are the reference", () => {
     });
     expect(
       officialSendingRecords(
-        dominioOficial({
+        officialDomain({
           records: [
             {
               record: "SPF",
@@ -155,7 +155,7 @@ describe("Account records are the reference", () => {
     });
   });
   it("SPF with -all and include may match when actually requested by the account", () => {
-    const r = respostasBoas();
+    const r = goodResponses();
     const valueLocal = "v=spf1 include:amazonses.com -all";
     const queries = r.consultas.map((c) =>
       c.registro.tipo === "spf"
@@ -163,7 +163,7 @@ describe("Account records are the reference", () => {
         : c,
     );
     expect(
-      diagnoseSendingDomain(dominioOficial(), { ...r, consultas: queries }, NOW)?.registros[0]
+      diagnoseSendingDomain(officialDomain(), { ...r, consultas: queries }, NOW)?.registros[0]
         ?.estado,
     ).toBe("ok");
   });
@@ -194,14 +194,14 @@ describe("Account records are the reference", () => {
   });
   it("An invalid official domain produces no diagnosis", () => {
     expect(
-      diagnoseSendingDomain(dominioOficial({ name: "localhost" }), respostasBoas(), NOW),
+      diagnoseSendingDomain(officialDomain({ name: "localhost" }), goodResponses(), NOW),
     ).toBeNull();
   });
 });
 
 describe("DMARC and official state remain separate", () => {
   function diagnosis(dmarcTxt: DnsResponses["dmarcTxt"]) {
-    return diagnoseSendingDomain(dominioOficial(), respostasBoas({ dmarcTxt }), NOW)!;
+    return diagnoseSendingDomain(officialDomain(), goodResponses({ dmarcTxt }), NOW)!;
   }
   it("Preserves pct, report and alignment notices without predicting delivery", () => {
     const pct = diagnosis([["v=DMARC1; p=reject; pct=25; rua=mailto:d@lojadaana.com"]]);
@@ -235,9 +235,9 @@ describe("DMARC and official state remain separate", () => {
     expect(diagnosis(recordsLocal2).bloqueios).toHaveLength(1);
   });
   it("Verified state and enabled sending come from Resend even when DNS disagrees", () => {
-    const r = respostasBoas();
+    const r = goodResponses();
     const d = diagnoseSendingDomain(
-      dominioOficial(),
+      officialDomain(),
       { ...r, consultas: r.consultas.map((c) => ({ ...c, valores: [] })) },
       NOW,
     )!;
@@ -246,12 +246,12 @@ describe("DMARC and official state remain separate", () => {
     expect(d.bloqueios).toHaveLength(3);
     expect(d).not.toHaveProperty("prontoParaEnviar");
     expect(d.conferidoEm).toBe(NOW);
-    expect(d.dominio).toBe(DOMINIO);
+    expect(d.dominio).toBe(DOMAIN);
   });
   it("Inconclusive lookup and empty DNS do not become success", () => {
-    const r = respostasBoas();
+    const r = goodResponses();
     const d = diagnoseSendingDomain(
-      dominioOficial({
+      officialDomain({
         status: "pending",
         capabilities: { sending: "disabled", receiving: "enabled" },
       }),

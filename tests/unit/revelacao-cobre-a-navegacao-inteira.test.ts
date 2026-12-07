@@ -5,12 +5,12 @@ import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import {
-  EVIDENCIA_DE_ERRO_VAZIA,
-  embrulharANavegacao,
-  METODOS_DE_NAVEGACAO_REVELADOS,
-  digestDoErroDeServidor,
-  mensagemDaCaixaNaoRevelada,
-  type EvidenciaDoErroDeServidor,
+  EMPTY_ERROR_EVIDENCE,
+  wrapNavigation,
+  REVEALED_NAVIGATION_METHODS,
+  serverErrorDigest,
+  unrevealedBoxMessage,
+  type ServerErrorEvidence,
 } from "../e2e/helpers/revelacao-nas-cargas";
 
 
@@ -48,7 +48,7 @@ class PageFalse {
 
 function pageEmbrulhada(): PageFalse {
   const page = new PageFalse();
-  embrulharANavegacao(page as unknown as Page, async () => {
+  wrapNavigation(page as unknown as Page, async () => {
     page.esperas += 1;
     page.registro.push("espera");
   });
@@ -57,7 +57,7 @@ function pageEmbrulhada(): PageFalse {
 
 describe("waiting for revelation covers all navigation (issue #884)", () => {
   it("the list names goto, reload, goBack and goForward — no outside methods", () => {
-    expect([...METODOS_DE_NAVEGACAO_REVELADOS].sort()).toEqual([
+    expect([...REVEALED_NAVIGATION_METHODS].sort()).toEqual([
       "goBack",
       "goForward",
       "goto",
@@ -131,7 +131,7 @@ describe("the suite test uses the proven wrapper (issue #884)", () => {
   const source = readFileSync(join(__dirname, "../e2e/helpers/test.ts"), "utf8");
 
   it("test.ts calls embrulharANavigacao with the page", () => {
-    expect(source).toMatch(/embrulharANavegacao\(\s*page\s*,/);
+    expect(source).toMatch(/wrapNavigation\(\s*page\s*,/);
   });
 
   it("test.ts does not wrap hand navigation method", () => {
@@ -153,13 +153,13 @@ describe("the box that didn't reveal because the boundary ended in a server erro
 
   const SCRIPT_WITHOUT_DIGEST = '$RX=function(b,c,d,e,f){…};;$RX("B:0")';
 
-  const evidence = (parcial: Partial<EvidenciaDoErroDeServidor> = {}): EvidenciaDoErroDeServidor => ({
-    ...EVIDENCIA_DE_ERRO_VAZIA,
+  const evidence = (parcial: Partial<ServerErrorEvidence> = {}): ServerErrorEvidence => ({
+    ...EMPTY_ERROR_EVIDENCE,
     ...parcial,
   });
 
-  const message = (e: EvidenciaDoErroDeServidor): string =>
-    mensagemDaCaixaNaoRevelada({ caixaPendente: BOX, tetoMs: CEILING, url: URL, evidencia: e });
+  const message = (e: ServerErrorEvidence): string =>
+    unrevealedBoxMessage({ caixaPendente: BOX, tetoMs: CEILING, url: URL, evidencia: e });
 
   it("the data-dgst of the marker makes the message say SERVER ERROR and quote the digest", () => {
     const text = message(evidence({ digestsDoMarcador: ["DIGEST-SINTETICO-2351"] }));
@@ -193,12 +193,12 @@ describe("the box that didn't reveal because the boundary ended in a server erro
   });
 
   it("$RX without digest does not become a server error — React did not return any digest", () => {
-    expect(digestDoErroDeServidor(evidence({ scripts: [SCRIPT_WITHOUT_DIGEST] }))).toBeNull();
+    expect(serverErrorDigest(evidence({ scripts: [SCRIPT_WITHOUT_DIGEST] }))).toBeNull();
   });
 
   it("the digest leaves the marker before the script — that's what the browser has already resolved", () => {
     expect(
-      digestDoErroDeServidor(
+      serverErrorDigest(
         evidence({ digestsDoMarcador: ["DO-MARCADOR"], scripts: [SCRIPT_WITH_DIGEST] }),
       ),
     ).toBe("DO-MARCADOR");
@@ -206,7 +206,7 @@ describe("the box that didn't reveal because the boundary ended in a server erro
 
   it("test.ts assembles the message by pure function, with the evidence read from the page", () => {
     const source = readFileSync(join(__dirname, "../e2e/helpers/test.ts"), "utf8");
-    expect(source).toMatch(/mensagemDaCaixaNaoRevelada\(\{/);
+    expect(source).toMatch(/unrevealedBoxMessage\(\{/);
     expect(source).toMatch(/evidenciaDoErroDeServidor\(page\)/);
     expect(
       source.includes("caixa órfã de verdade"),

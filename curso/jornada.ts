@@ -10,15 +10,15 @@ const Journey = z.object({
   montagem: z.array(z.object({ modulo: id, licao: id, porque: text }).strict()).min(1),
   cenas: z.array(Scene).min(1),
 }).strict();
-export const Nicho = z.object({ id, titulo: text, resumo: text, jornadas: z.array(Journey).min(1) }).strict();
-export type Nicho = z.infer<typeof Nicho>;
+export const Niche = z.object({ id, titulo: text, resumo: text, jornadas: z.array(Journey).min(1) }).strict();
+export type Niche = z.infer<typeof Niche>;
 
 type ReferencedModule = { id: string; licoes: Array<{ id: string }> };
-export function validarJornadas(niches: unknown[], modules: ReferencedModule[], captures: Record<string, unknown>): void {
+export function validateJourneys(niches: unknown[], modules: ReferencedModule[], captures: Record<string, unknown>): void {
   const unique = (ids: string[], context: string) => {
     if (new Set(ids).size !== ids.length) throw new Error(`${context}: ids repetidos`);
   };
-  const data = niches.map((n) => Nicho.parse(n));
+  const data = niches.map((n) => Niche.parse(n));
   unique(data.map((n) => n.id), "nichos");
   for (const n of data) {
     unique(n.jornadas.map((j) => j.id), n.id);

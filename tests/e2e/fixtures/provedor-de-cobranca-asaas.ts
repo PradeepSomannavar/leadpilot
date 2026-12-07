@@ -10,13 +10,13 @@ const EVENTS_KNOWN = new Set([
   "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED", "SUBSCRIPTION_INACTIVATED", "SUBSCRIPTION_DELETED",
 ]);
 
-export type CicloAsaas = "MONTHLY" | "YEARLY";
+export type AsaasCycle = "MONTHLY" | "YEARLY";
 
-export interface AssinaturaAsaas {
+export interface AsaasSubscription {
   id: string;
   customer: string;
   value: number;
-  cycle: CicloAsaas;
+  cycle: AsaasCycle;
   nextDueDate: string;
   description: string;
   externalReference: string | null;
@@ -25,7 +25,7 @@ export interface AssinaturaAsaas {
   dateCreated: string;
   ordem: number;
 }
-export interface CobrancaAsaas {
+export interface AsaasCharge {
   id: string;
   customer: string;
   subscription: string;
@@ -43,7 +43,7 @@ export interface CobrancaAsaas {
 interface CustomerAsaas { id: string; name: string; email: string; cpfCnpj: string; externalReference: string | null }
 interface WebhookAsaas { id: string; name: string; url: string; email: string; authToken: string; events: string[] }
 
-export interface ChamadaAsaas {
+export interface AsaasCall {
   metodo: string;
   caminho: string;
   query: Record<string, string>;
@@ -52,17 +52,17 @@ export interface ChamadaAsaas {
   userAgent: string | null;
   contentType: string | null;
 }
-export interface AvisoAsaasEntregue { eventoId: string; evento: string; status: number }
+export interface DeliveredAsaasNotice { eventoId: string; evento: string; status: number }
 
-export interface DubleAsaas {
-  readonly chamadas: readonly ChamadaAsaas[];
-  readonly avisos: readonly AvisoAsaasEntregue[];
+export interface AsaasDouble {
+  readonly chamadas: readonly AsaasCall[];
+  readonly avisos: readonly DeliveredAsaasNotice[];
   urlDoWebhook(): string | null;
   tokenDoWebhook(): string | null;
   eventosDoWebhook(): readonly string[];
   clienteDaOrg(orgId: string): string | null;
-  cobrancasDe(customer: string): readonly CobrancaAsaas[];
-  assinaturasDe(customer: string): readonly AssinaturaAsaas[];
+  cobrancasDe(customer: string): readonly AsaasCharge[];
+  assinaturasDe(customer: string): readonly AsaasSubscription[];
   recusarCriacaoDeWebhook(refuse: boolean): void;
   contaSemDominio(without: boolean): void;
   pagar(billing: string, shape: "pix" | "cartao"): Promise<void>;
@@ -71,18 +71,18 @@ export interface DubleAsaas {
   enviarAvisoMentiroso(customer: string): Promise<number>;
 }
 
-export interface DialetoAsaas {
+export interface AsaasDialect {
   api(req: IncomingMessage, res: ServerResponse, url: URL, bruto: string): Promise<void>;
   pagina(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void>;
-  readonly controle: DubleAsaas;
+  readonly controle: AsaasDouble;
 }
 
 const dayCivil = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
-export const hojeEmSaoPaulo = (now: Date = new Date()): string => dayCivil.format(now);
+export const todayInSaoPaulo = (now: Date = new Date()): string => dayCivil.format(now);
 const sumDays = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-export function somarCiclo(date: string, cycle: CicloAsaas): string {
+export function addBillingCycle(date: string, cycle: AsaasCycle): string {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   const target = new Date(Date.UTC(year, month - 1 + (cycle === "YEARLY" ? 12 : 1), 1));
   const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
@@ -98,7 +98,7 @@ function digitChecker(digits: number[], pesos: number[]): number {
   const rest = digits.reduce((sum, d, i) => sum + d * (pesos[i] ?? 0), 0) % 11;
   return rest < 2 ? 0 : 11 - rest;
 }
-export function documentoValido(doc: string): boolean {
+export function validDocument(doc: string): boolean {
   if (!/^(\d{11}|\d{14})$/.test(doc) || /^(\d)\1+$/.test(doc)) return false;
   const d = [...doc].map(Number);
   const [p1, p2] = doc.length === 11 ? [PESOS_CPF_1, PESOS_CPF_2] : [PESOS_CNPJ_1, PESOS_CNPJ_2];
@@ -110,8 +110,8 @@ function complete(base: number[], p1: number[], p2: number[]): string {
   return [...base, one, digitChecker([...base, one], p2)].join("");
 }
 const aleatorios = (n: number) => Array.from({ length: n }, () => randomInt(10));
-export const gerarCpf = (): string => complete(aleatorios(9), PESOS_CPF_1, PESOS_CPF_2);
-export const gerarCnpj = (): string => complete([...aleatorios(8), 0, 0, 0, 1], PESOS_CNPJ_1, PESOS_CNPJ_2);
+export const generateCpf = (): string => complete(aleatorios(9), PESOS_CPF_1, PESOS_CPF_2);
+export const generateCnpj = (): string => complete([...aleatorios(8), 0, 0, 0, 1], PESOS_CNPJ_1, PESOS_CNPJ_2);
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const inReais = (v: number) => Number.isFinite(v) && v >= 5 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
@@ -130,20 +130,20 @@ function pageHtml(res: ServerResponse, status: number, titulo: string, body: str
   res.end(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title></head><body><h1>${titulo}</h1>${body}</body></html>`);
 }
 
-export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
+export function createAsaasDialect(baseCurrent: () => string): AsaasDialect {
   let order = 0;
   let refuseWebhook = false;
   let withoutDominio = false;
-  const calls: ChamadaAsaas[] = [];
-  const notices: AvisoAsaasEntregue[] = [];
+  const calls: AsaasCall[] = [];
+  const notices: DeliveredAsaasNotice[] = [];
   const customers = new Map<string, CustomerAsaas>();
-  const signatures = new Map<string, AssinaturaAsaas>();
-  const charges = new Map<string, CobrancaAsaas>();
+  const signatures = new Map<string, AsaasSubscription>();
+  const charges = new Map<string, AsaasCharge>();
   const webhooks: WebhookAsaas[] = [];
 
   const next = () => (order += 1);
   const newId = (prefix: string) => `${prefix}_${randomBytes(6).toString("hex")}`;
-  const urlOfInvoice = (c: CobrancaAsaas) => `${baseCurrent()}/i/${c.id}`;
+  const urlOfInvoice = (c: AsaasCharge) => `${baseCurrent()}/i/${c.id}`;
   const list = (dateLocal: unknown[], q: Record<string, string>) => {
     const offset = Number(q.offset ?? "0");
     const limit = Number(q.limit ?? "10");
@@ -152,12 +152,12 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
   const objCustomer = (c: CustomerAsaas) => ({
     object: "customer", id: c.id, name: c.name, email: c.email, cpfCnpj: c.cpfCnpj, externalReference: c.externalReference, deleted: false,
   });
-  const objSignature = (a: AssinaturaAsaas) => ({
+  const objSignature = (a: AsaasSubscription) => ({
     object: "subscription", id: a.id, dateCreated: a.dateCreated, customer: a.customer, billingType: "UNDEFINED", cycle: a.cycle,
     value: a.value, nextDueDate: a.nextDueDate, endDate: null, description: a.description, status: a.status, deleted: a.deleted,
     externalReference: a.externalReference,
   });
-  const objBilling = (c: CobrancaAsaas) => ({
+  const objBilling = (c: AsaasCharge) => ({
     object: "payment", id: c.id, dateCreated: c.dateCreated, customer: c.customer, subscription: c.subscription, value: c.value,
     callback: c.callback,
     netValue: c.value, billingType: c.billingType, status: c.status, dueDate: c.dueDate, originalDueDate: c.dueDate,
@@ -167,7 +167,7 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
     object: "webhook", id: w.id, name: w.name, url: w.url, email: w.email, enabled: true, interrupted: false, apiVersion: 3,
     hasAuthToken: true, sendType: "SEQUENTIALLY", events: w.events,
   });
-  const byExpiration = (x: CobrancaAsaas, y: CobrancaAsaas) => x.dueDate.localeCompare(y.dueDate) || x.ordem - y.ordem;
+  const byExpiration = (x: AsaasCharge, y: AsaasCharge) => x.dueDate.localeCompare(y.dueDate) || x.ordem - y.ordem;
   const chargesOf = (customer: string) => [...charges.values()].filter((c) => c.customer === customer && !c.deleted).sort(byExpiration);
   const ofSignature = (id: string) => [...charges.values()].filter((c) => c.subscription === id && !c.deleted).sort(byExpiration);
   const signaturesOf = (customer: string) => [...signatures.values()].filter((a) => a.customer === customer).sort((x, y) => y.ordem - x.ordem);
@@ -187,15 +187,15 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
     }
   }
 
-  async function generateDue(a: AssinaturaAsaas, onlyFirst = false): Promise<void> {
-    const limitLocal = onlyFirst ? a.nextDueDate : sumDays(hojeEmSaoPaulo(), ADVANCE_DAYS);
+  async function generateDue(a: AsaasSubscription, onlyFirst = false): Promise<void> {
+    const limitLocal = onlyFirst ? a.nextDueDate : sumDays(todayInSaoPaulo(), ADVANCE_DAYS);
     while (!a.deleted && a.status === "ACTIVE" && a.nextDueDate <= limitLocal) {
-      const c: CobrancaAsaas = {
+      const c: AsaasCharge = {
         id: newId("pay"), customer: a.customer, subscription: a.id, value: a.value, status: "PENDING", dueDate: a.nextDueDate,
-        billingType: "UNDEFINED", paymentDate: null, confirmedDate: null, deleted: false, dateCreated: hojeEmSaoPaulo(), ordem: next(),
+        billingType: "UNDEFINED", paymentDate: null, confirmedDate: null, deleted: false, dateCreated: todayInSaoPaulo(), ordem: next(),
       };
       charges.set(c.id, c);
-      a.nextDueDate = somarCiclo(a.nextDueDate, a.cycle);
+      a.nextDueDate = addBillingCycle(a.nextDueDate, a.cycle);
       await send("PAYMENT_CREATED", objBilling(c));
     }
   }
@@ -204,7 +204,7 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
     const c = charges.get(id);
     if (!c || c.deleted) throw new Error(`cobrança ${id} não existe no dublê`);
     if (c.status !== "PENDING" && c.status !== "OVERDUE") return;
-    const today = hojeEmSaoPaulo();
+    const today = todayInSaoPaulo();
     c.status = shape === "pix" ? "RECEIVED" : "CONFIRMED";
     c.billingType = shape === "pix" ? "PIX" : "CREDIT_CARD";
     c.confirmedDate = today;
@@ -253,7 +253,7 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
       const name = text(c.name).trim();
       const doc = text(c.cpfCnpj);
       if (name === "") return error(res, 400, "invalid_name", "O nome do cliente é obrigatório.");
-      if (!documentoValido(doc)) return error(res, 400, "invalid_cpfCnpj", "O CPF/CNPJ informado é inválido.");
+      if (!validDocument(doc)) return error(res, 400, "invalid_cpfCnpj", "O CPF/CNPJ informado é inválido.");
       const x: CustomerAsaas = { id: newId("cus"), name: name, email: text(c.email), cpfCnpj: doc, externalReference: text(c.externalReference) || null };
       customers.set(x.id, x);
       return json(res, 200, objCustomer(x));
@@ -295,19 +295,19 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
     if (metodo === "POST" && p === "/v3/subscriptions") {
       const customer = text(c.customer);
       const value = typeof c.value === "number" ? c.value : Number.NaN;
-      const cycle: CicloAsaas | null = c.cycle === "MONTHLY" ? "MONTHLY" : c.cycle === "YEARLY" ? "YEARLY" : null;
+      const cycle: AsaasCycle | null = c.cycle === "MONTHLY" ? "MONTHLY" : c.cycle === "YEARLY" ? "YEARLY" : null;
       const expiration = text(c.nextDueDate);
       if (!customers.has(customer)) return error(res, 400, "invalid_customer", "Cliente inexistente.");
       if (withoutDominio && c.callback !== undefined) return error(res, 400, "invalid_callback", "Configuração de domínio ausente na conta.");
       if (c.billingType !== "UNDEFINED") return error(res, 400, "invalid_billingType", "a spec manda billingType UNDEFINED (o pagador escolhe Pix, boleto ou cartão)");
       if (!inReais(value)) return error(res, 400, "invalid_value", "valor em reais, a partir de 5,00, com até 2 casas");
       if (cycle === null) return error(res, 400, "invalid_cycle", "ciclo inválido");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration) || expiration < hojeEmSaoPaulo()) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration) || expiration < todayInSaoPaulo()) {
         return error(res, 400, "invalid_nextDueDate", "nextDueDate não pode estar no passado (data civil de São Paulo).");
       }
-      const a: AssinaturaAsaas = {
+      const a: AsaasSubscription = {
         id: newId("sub"), customer: customer, value: value, cycle: cycle, nextDueDate: expiration, description: text(c.description),
-        externalReference: text(c.externalReference) || null, status: "ACTIVE", deleted: false, dateCreated: hojeEmSaoPaulo(), ordem: next(),
+        externalReference: text(c.externalReference) || null, status: "ACTIVE", deleted: false, dateCreated: todayInSaoPaulo(), ordem: next(),
       };
       signatures.set(a.id, a);
       await generateDue(a, true);
@@ -393,13 +393,13 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
     if (!w) throw new Error("sem webhook registrado");
     const id = `evt_${randomBytes(16).toString("hex")}&${next()}`;
     const body = JSON.stringify({ id, event: "PAYMENT_RECEIVED", dateCreated: "2026-01-01 00:00:00",
-      payment: { object: "payment", id: "pay_inventado", customer: customer, status: "RECEIVED", value: 9999, paymentDate: hojeEmSaoPaulo() } });
+      payment: { object: "payment", id: "pay_inventado", customer: customer, status: "RECEIVED", value: 9999, paymentDate: todayInSaoPaulo() } });
     const r = await fetch(w.url, { method: "POST", body: body, headers: { "content-type": "application/json", "asaas-access-token": token } });
     notices.push({ eventoId: id, evento: "PAYMENT_RECEIVED", status: r.status });
     return r.status;
   }
 
-  const control: DubleAsaas = {
+  const control: AsaasDouble = {
     chamadas: calls,
     avisos: notices,
     urlDoWebhook: () => webhooks.at(-1)?.url ?? null,
@@ -419,7 +419,7 @@ export function criarDialetoAsaas(baseCurrent: () => string): DialetoAsaas {
       const c = chargesOf(customer).find((x) => x.status === "PENDING");
       if (!c) throw new Error(`cliente ${customer} sem cobrança pendente no dublê`);
       c.status = "OVERDUE";
-      c.dueDate = sumDays(hojeEmSaoPaulo(), -1);
+      c.dueDate = sumDays(todayInSaoPaulo(), -1);
       await send("PAYMENT_OVERDUE", objBilling(c));
       return urlOfInvoice(c);
     },

@@ -3,9 +3,9 @@
 
 
 
-import { carregarEnvLocal } from "./lib/env-de-teste";
+import { loadEnvLocal } from "./lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const APP = process.env.APP_URL ?? "http://localhost:3021";
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
 const SERVICE = env.SUPABASE_SERVICE_ROLE_KEY!;

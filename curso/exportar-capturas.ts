@@ -1,4 +1,4 @@
-import { exportarCapturas } from "./exportacao";
+import { exportCaptures } from "./exportacao";
 
 const HELP = `Exporta o conjunto completo de capturas reais ES para um clone local do site.
 
@@ -27,7 +27,7 @@ try {
     }
     if (values["--idioma"] !== "es") throw new Error("informe --idioma es; o curso PT canônico não é alterado");
     if (!values["--saida"] || !values["--site"]) throw new Error("informe --saida e --site; use --help");
-    const result = exportarCapturas({ idioma: "es", saida: values["--saida"], site: values["--site"] });
+    const result = exportCaptures({ idioma: "es", saida: values["--saida"], site: values["--site"] });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   }
 } catch (error) {

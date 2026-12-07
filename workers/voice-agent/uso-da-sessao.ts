@@ -5,9 +5,9 @@
 import type { AiCall } from "@/lib/ai/usage/registrar-chamada";
 
 
-export const PURPOSE_DA_VOZ = "voz_ao_vivo";
+export const VOICE_PURPOSE = "voz_ao_vivo";
 
-export interface UsoDaSessao {
+export interface SessionUsage {
 
   respostas: number;
   entrada: number;
@@ -19,7 +19,7 @@ export interface UsoDaSessao {
   saidaTexto: number;
 }
 
-export function usoVazio(): UsoDaSessao {
+export function emptyUsage(): SessionUsage {
   return {
     respostas: 0,
     entrada: 0,
@@ -41,7 +41,7 @@ function n(v: unknown): number {
 
 
 
-export function somarUsoDaResposta(accumulated: UsoDaSessao, usage: unknown): UsoDaSessao {
+export function addResponseUsage(accumulated: SessionUsage, usage: unknown): SessionUsage {
   if (usage === null || typeof usage !== "object") return accumulated;
   const u = usage as {
     input_tokens?: unknown;
@@ -65,12 +65,12 @@ export function somarUsoDaResposta(accumulated: UsoDaSessao, usage: unknown): Us
 
 
 
-export function linhaDaLigacao(entry: {
+export function callRow(entry: {
   organizationId: string;
   agentId: string | null;
   contactId: string | null;
   modelo: string;
-  uso: UsoDaSessao;
+  uso: SessionUsage;
   duracaoMs: number;
   erro: { message: string; status?: number } | null;
 }): AiCall {
@@ -78,7 +78,7 @@ export function linhaDaLigacao(entry: {
     organization_id: entry.organizationId,
     agent_id: entry.agentId,
     contact_id: entry.contactId,
-    purpose: PURPOSE_DA_VOZ,
+    purpose: VOICE_PURPOSE,
     provider: "openai",
     model: entry.modelo,
     input_tokens: entry.uso.entrada,

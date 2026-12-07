@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -16,7 +16,7 @@ interface CredsWithId {
   users: Record<string, { id: string; email: string } | undefined>;
 }
 
-const creds = lerCreds() as unknown as CredsWithId;
+const creds = readCredentials() as unknown as CredsWithId;
 const target = creds.users.viewer;
 
 async function reporState(revokedAt: string | null): Promise<void> {
@@ -38,7 +38,7 @@ test.afterAll(async () => {
 
 test("revoke paints the line BEFORE the server responds", async ({ page }) => {
   if (!target) throw new Error(".e2e-creds.json sem o usuário `viewer`");
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
   await page.goto("/app/team?aba=membros");
 
   const row = page.locator("tr").filter({ hasText: target.email });
@@ -80,7 +80,7 @@ test("revoke paints the line BEFORE the server responds", async ({ page }) => {
 test("the server's refusal UNDOES the painting to return access", async ({ page }) => {
   if (!target) throw new Error(".e2e-creds.json sem o usuário `viewer`");
   await reporState(new Date().toISOString());
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
   await page.goto("/app/team?aba=membros");
 
   const row = page.locator("tr").filter({ hasText: target.email });

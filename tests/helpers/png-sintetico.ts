@@ -43,7 +43,7 @@ function chunk(type: string, date: Uint8Array): Uint8Array {
   return saida;
 }
 
-export function montarPng(
+export function buildPng(
   width: number,
   height: number,
   rgba: Uint8Array,
@@ -75,7 +75,7 @@ export function montarPng(
   ]);
 }
 
-export interface PngLido {
+export interface DecodedPng {
   readonly largura: number;
   readonly altura: number;
   readonly rgba: Uint8Array;
@@ -90,7 +90,7 @@ function paeth(a: number, b: number, c: number): number {
   return pb <= pc ? b : c;
 }
 
-export function lerPng(bytes: Uint8Array): PngLido {
+export function readPng(bytes: Uint8Array): DecodedPng {
   if (bytes.length < SIGNATURE.length || !SIGNATURE.every((b, i) => bytes[i] === b)) {
     throw new Error("não é PNG: assinatura ausente");
   }
@@ -182,7 +182,7 @@ function mulberry32(semente: number): () => number {
   };
 }
 
-export function ruidoQuantizado(
+export function quantizedNoise(
   width: number,
   height: number,
   semente: number,
@@ -193,7 +193,7 @@ export function ruidoQuantizado(
   return rgba;
 }
 
-export function ruidoPuro(
+export function pureNoise(
   width: number,
   height: number,
   semente: number,
@@ -204,7 +204,7 @@ export function ruidoPuro(
   return rgba;
 }
 
-export function caixaUtil(png: PngLido): Box | null {
+export function usableBox(png: DecodedPng): Box | null {
   let minX = png.largura;
   let minY = png.altura;
   let maxX = -1;
@@ -223,7 +223,7 @@ export function caixaUtil(png: PngLido): Box | null {
   return { x: minX, y: minY, largura: maxX - minX + 1, altura: maxY - minY + 1 };
 }
 
-function recortarEReduce(png: PngLido, target: { caixa: Box | null; escala: number }): Uint8Array {
+function recortarEReduce(png: DecodedPng, target: { caixa: Box | null; escala: number }): Uint8Array {
   const origem = target.caixa ?? { x: 0, y: 0, largura: png.largura, altura: png.altura };
   const width = Math.max(1, Math.round(origem.largura * target.escala));
   const height = Math.max(1, Math.round(origem.altura * target.escala));
@@ -240,15 +240,15 @@ function recortarEReduce(png: PngLido, target: { caixa: Box | null; escala: numb
   return saida;
 }
 
-export const motorDePngSintetico: AdjustmentEngine = {
+export const syntheticPngEngine: AdjustmentEngine = {
   async inspecionar(file: File) {
-    const png = lerPng(new Uint8Array(await file.arrayBuffer()));
-    return { largura: png.largura, altura: png.altura, caixa: caixaUtil(png) };
+    const png = readPng(new Uint8Array(await file.arrayBuffer()));
+    return { largura: png.largura, altura: png.altura, caixa: usableBox(png) };
   },
   async reencodar(file: File, target) {
-    const png = lerPng(new Uint8Array(await file.arrayBuffer()));
+    const png = readPng(new Uint8Array(await file.arrayBuffer()));
     const crop = recortarEReduce(png, target);
-    return montarPng(
+    return buildPng(
       Math.max(1, Math.round((target.caixa?.largura ?? png.largura) * target.escala)),
       Math.max(1, Math.round((target.caixa?.altura ?? png.altura) * target.escala)),
       crop,

@@ -13,7 +13,7 @@ export interface E2eCreds {
   admin_totp?: { secret: string };
 }
 
-export function lerCreds(): E2eCreds {
+export function readCredentials(): E2eCreds {
   return JSON.parse(
     fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8"),
   ) as E2eCreds;
@@ -24,7 +24,7 @@ const ALREADY_LOGGED = /\/(app|onboarding)\//;
 let lastCode: string | null = null;
 
 export async function loginAdmin(page: Page): Promise<void> {
-  const creds = lerCreds();
+  const creds = readCredentials();
   const secret = creds.admin_totp?.secret;
   if (!secret) {
     throw new Error(".e2e-creds.json sem admin_totp — rode scripts/seed-e2e-credentials.ts");

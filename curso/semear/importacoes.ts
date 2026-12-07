@@ -1,1 +1,1 @@
-export { semear } from "./empresas";
+export { seed } from "./empresas";

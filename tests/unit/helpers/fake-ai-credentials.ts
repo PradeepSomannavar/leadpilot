@@ -1,16 +1,16 @@
-export type Linha = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 type Filter = { col: string; op: "eq" | "lt"; v: unknown };
 
 export class FakeSupabase {
-  linha: Linha | null = null;
+  linha: Row | null = null;
 
   operacoes: Array<{ tipo: string; tabela: string; dados?: Record<string, unknown>; filtros: Filter[] }> = [];
 
   from(table: string) {
     return new Query(this, table, undefined);
   }
-  fromComLinha(table: string, row: Linha) {
+  fromComLinha(table: string, row: Row) {
     this.linha = row;
     return new Query(this, table, undefined);
   }
@@ -64,7 +64,7 @@ class Query {
     return this;
   }
 
-  private casa(row: Linha): boolean {
+  private casa(row: Row): boolean {
     return this.filtros.every((f) => {
       const value = row[f.col];
       if (f.op === "eq") {

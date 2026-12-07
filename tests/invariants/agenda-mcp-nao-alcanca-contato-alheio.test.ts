@@ -4,7 +4,7 @@ import pg from "pg";
 import { bookAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -19,7 +19,7 @@ const pool = new pg.Pool({
   password: "postgres",
   database: "postgres",
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "ca1e0da0-0000-4000-8000-00000000000a";
 const ORG_B = "ca1e0da0-0000-4000-8000-00000000000b";

@@ -5,7 +5,7 @@ const TYPE_OF_STAGE: Record<string, string> = {
   etapas: "Pipeline stages",
 };
 
-export function SeletorPorEntries() {
+export function EntriesSelector() {
   return (
     <select>
       {Object.entries(TYPE_OF_STAGE).map(([value, label]) => (
@@ -17,10 +17,10 @@ export function SeletorPorEntries() {
   );
 }
 
-export function ListaPorValues() {
+export function ValuesList() {
   return <ul>{Object.values(TYPE_OF_STAGE).map((label) => <li key={label}>{t(label)}</li>)}</ul>;
 }
 
-export function ListaDeRuntime({ itens: items }: { itens: string[] }) {
+export function RuntimeList({ itens: items }: { itens: string[] }) {
   return <ul>{items.map((item) => <li key={item}>{t(item)}</li>)}</ul>;
 }

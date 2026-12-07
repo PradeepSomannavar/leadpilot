@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const TABLE = "platform_smtp_settings";
 
@@ -10,7 +10,7 @@ function errorUnder(role: string, command: string): string | null {
     sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 
@@ -136,7 +136,7 @@ describe("the SMTP password is recorded encrypted, and returned by decryption", 
         sql(`insert into public.${TABLE} (id) values (2);`);
         return null;
       } catch (err) {
-        return motivoDoErro(err);
+        return errorReason(err);
       }
     })();
     expect(error, "aceitou uma segunda linha: o CHECK do singleton não está no baseline").not.toBeNull();

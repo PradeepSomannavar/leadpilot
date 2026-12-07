@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -87,7 +87,7 @@ describe("the discovered phone belongs to ANOTHER contact", () => {
     await upsert("lid", null, lid, `${lid}@lid`, "Perdida Lima");
     await createByPhone("Lima da Planilha", "+5531900010004");
 
-    const admin = pgComoSupabase(pool);
+    const admin = pgAsSupabase(pool);
     const { data: date, error } = await admin.rpc("fn_upsert_wa_contact" as never, {
       p_org: ORG,
       p_kind: "lid",

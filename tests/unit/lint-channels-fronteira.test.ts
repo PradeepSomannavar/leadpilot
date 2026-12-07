@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PADROES, nomeiaProvider } from "../../scripts/lint-channels.pattern";
+import { PATTERNS, namesProvider } from "../../scripts/lint-channels.pattern";
 
 describe("provider name pattern border", () => {
   it.each([
@@ -21,7 +21,7 @@ describe("provider name pattern border", () => {
     ["meta_cloud", "outro provider do vocabulário"],
     ["graph.facebook.com", "host de provider"],
   ])("reconhece %s (%s)", (text) => {
-    expect(nomeiaProvider(text)).toBe(true);
+    expect(namesProvider(text)).toBe(true);
   });
 
   it.each([
@@ -32,14 +32,14 @@ describe("provider name pattern border", () => {
     ["metacloud", "sem o separador, não é o termo do vocabulário"],
     ["graphxfacebookxcom", "o ponto do host é literal, não coringa"],
   ])("DOES NOT recognize %s (%s)", (text) => {
-    expect(nomeiaProvider(text)).toBe(false);
+    expect(namesProvider(text)).toBe(false);
   });
 
   it("the two borders are independent (vacuity guard)", () => {
-    expect(PADROES.SEPARADO.test("WahaClient")).toBe(false);
-    expect(PADROES.PASCAL.test("waha_session_name")).toBe(false);
+    expect(PATTERNS.SEPARADO.test("WahaClient")).toBe(false);
+    expect(PATTERNS.PASCAL.test("waha_session_name")).toBe(false);
 
-    expect(PADROES.SEPARADO.source).not.toContain("\\b");
-    expect(PADROES.PASCAL.source).not.toContain("\\b");
+    expect(PATTERNS.SEPARADO.source).not.toContain("\\b");
+    expect(PATTERNS.PASCAL.source).not.toContain("\\b");
   });
 });

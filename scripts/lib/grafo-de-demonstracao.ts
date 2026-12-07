@@ -1,33 +1,33 @@
 
 
 
-export const NO_INICIO = "trigger-1";
-export const NO_ESPERA = "wait-1";
-export const NO_MENSAGEM = "action-1";
-export const NO_RESPOSTA = "reply-1";
-export const NO_FIM = "end-1";
-export const NO_QUIS_SEGUIR = "end-2";
+export const START_NODE = "trigger-1";
+export const WAIT_NODE = "wait-1";
+export const MESSAGE_NODE = "action-1";
+export const REPLY_NODE = "reply-1";
+export const END_NODE = "end-1";
+export const DECLINED_NODE = "end-2";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 
-export const ESPERA_MS = DAY_MS;
+export const WAIT_MS = DAY_MS;
 
-export const PRAZO_DA_RESPOSTA_MS = 2 * DAY_MS;
+export const REPLY_DEADLINE_MS = 2 * DAY_MS;
 
 
-export const GRAFO_DE_DEMONSTRACAO = {
+export const DEMO_GRAPH = {
   nodes: [
-    { id: NO_INICIO, type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+    { id: START_NODE, type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
     {
-      id: NO_ESPERA,
+      id: WAIT_NODE,
       type: "wait",
       label: "Espera 1 dia",
       position: { x: 240, y: 0 },
-      config: { mode: "fixed", duration_ms: ESPERA_MS },
+      config: { mode: "fixed", duration_ms: WAIT_MS },
     },
     {
-      id: NO_MENSAGEM,
+      id: MESSAGE_NODE,
       type: "action",
       label: "Retoma o contato",
       position: { x: 480, y: 0 },
@@ -37,24 +37,24 @@ export const GRAFO_DE_DEMONSTRACAO = {
       },
     },
     {
-      id: NO_RESPOSTA,
+      id: REPLY_NODE,
       type: "match_reply",
       label: "Espera a resposta",
       position: { x: 720, y: 0 },
       config: {
         branches: [{ id: "quer-seguir", label: "Quer seguir", op: "contains", pattern: "sim" }],
-        grace_timeout_ms: PRAZO_DA_RESPOSTA_MS,
+        grace_timeout_ms: REPLY_DEADLINE_MS,
       },
     },
     {
-      id: NO_FIM,
+      id: END_NODE,
       type: "end",
       label: "Encerra",
       position: { x: 960, y: 120 },
       config: { outcome: "exhausted" },
     },
     {
-      id: NO_QUIS_SEGUIR,
+      id: DECLINED_NODE,
       type: "end",
       label: "Encerra: quis seguir",
       position: { x: 960, y: -120 },
@@ -62,24 +62,24 @@ export const GRAFO_DE_DEMONSTRACAO = {
     },
   ],
   edges: [
-    { id: "e1", source: NO_INICIO, target: NO_ESPERA, priority: 0, condition: { type: "always" } },
-    { id: "e2", source: NO_ESPERA, target: NO_MENSAGEM, priority: 0, condition: { type: "always" } },
-    { id: "e3", source: NO_MENSAGEM, target: NO_RESPOSTA, priority: 0, condition: { type: "always" } },
+    { id: "e1", source: START_NODE, target: WAIT_NODE, priority: 0, condition: { type: "always" } },
+    { id: "e2", source: WAIT_NODE, target: MESSAGE_NODE, priority: 0, condition: { type: "always" } },
+    { id: "e3", source: MESSAGE_NODE, target: REPLY_NODE, priority: 0, condition: { type: "always" } },
     {
       id: "e4",
-      source: NO_RESPOSTA,
-      target: NO_QUIS_SEGUIR,
+      source: REPLY_NODE,
+      target: DECLINED_NODE,
       priority: 0,
       condition: { type: "branch", branch_id: "quer-seguir" },
     },
     {
       id: "e5",
-      source: NO_RESPOSTA,
-      target: NO_FIM,
+      source: REPLY_NODE,
+      target: END_NODE,
       priority: 0,
       condition: { type: "branch", branch_id: "no_reply" },
     },
 
-    { id: "e6", source: NO_RESPOSTA, target: NO_FIM, priority: 0, condition: { type: "always" } },
+    { id: "e6", source: REPLY_NODE, target: END_NODE, priority: 0, condition: { type: "always" } },
   ],
 };

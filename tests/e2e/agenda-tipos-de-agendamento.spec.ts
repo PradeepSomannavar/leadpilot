@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -290,7 +290,7 @@ test("I turn on the appointment notification on the screen, and it stays on", as
 
 test("I choose the reminder channel, reload and return to automatic", async ({ page }) => {
   const credentialsLocal1 = readcredentials();
-  const local = credenciaisSupabaseDeTeste();
+  const local = testSupabaseCredentials();
   const db = createClient(local.url, local.serviceRole, { auth: { persistSession: false } });
   const id = randomUUID();
   const created = await db.from("channel_sessions").insert({

@@ -4,7 +4,7 @@ import type { LanguageModelUsage } from "ai";
 
 
 
-export function passoSeguinteLeuOCache(
+export function didNextStepReadCache(
   previous: Pick<LanguageModelUsage, "inputTokenDetails">,
   next: Pick<LanguageModelUsage, "inputTokenDetails">,
 ): { deixado: number; lido: number; ok: boolean } {

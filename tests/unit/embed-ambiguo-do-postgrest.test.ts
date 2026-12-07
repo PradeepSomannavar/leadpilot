@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo } from "./helpers/varrer-codigo";
+import { sourceFiles } from "./helpers/varrer-codigo";
 
 const ROOT = join(__dirname, "..", "..");
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
@@ -37,7 +37,7 @@ describe("PostgREST embed for table with multiple FKs", () => {
 
   it("⭐ no file embeds extension_artifacts without saying which FK", () => {
     const culpados: string[] = [];
-    for (const file of arquivosDeCodigo(["lib", "app", "components", "workers", "hooks"])) {
+    for (const file of sourceFiles(["lib", "app", "components", "workers", "hooks"])) {
       const text = readFileSync(file, "utf8");
       if (!text.includes("extension_artifacts")) continue;
       for (const [i, row] of text.split("\n").entries()) {

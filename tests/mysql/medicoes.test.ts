@@ -15,31 +15,31 @@ import { listMysqlTables } from "@/lib/external-db/dialetos/mysql/introspeccao";
 import type { ModoTls } from "@/lib/external-db/types";
 
 import {
-  apagarBanco,
-  apagarUsuario,
-  conectarComoRoot,
-  conexaoDe,
-  criarUsuario,
-  erroCurto,
-  novoBanco,
-  registrar,
+  dropDatabase,
+  dropUser,
+  connectAsRoot,
+  connectionFor,
+  createUser,
+  shortError,
+  createDatabase,
+  record,
   type Root,
-  type UsuarioDeTeste,
+  type TestUser,
 } from "./ajudante";
 
 let root: Root;
 let database: string;
-const users: UsuarioDeTeste[] = [];
+const users: TestUser[] = [];
 
 beforeAll(async () => {
-  root = await conectarComoRoot();
-  database = await novoBanco(root, "medicao");
+  root = await connectAsRoot();
+  database = await createDatabase(root, "medicao");
 });
 
 afterAll(async () => {
   await closeAllMysqlPools();
-  for (const u of users) await apagarUsuario(root, u);
-  await apagarBanco(root, database);
+  for (const u of users) await dropUser(root, u);
+  await dropDatabase(root, database);
   await root.end().catch(() => undefined);
 });
 
@@ -47,7 +47,7 @@ describe("C1a — START TRANSACTION READ ONLY in a MyISAM table", () => {
   it("records whether the server refused or recorded", async () => {
     await root.query(`create table \`${database}\`.t_myisam (id int) engine=MyISAM`);
     await root.query(`create table \`${database}\`.t_innodb (id int) engine=InnoDB`);
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const result: string[] = [];
     for (const table of ["t_innodb", "t_myisam"]) {
       let outcome: string;
@@ -55,12 +55,12 @@ describe("C1a — START TRANSACTION READ ONLY in a MyISAM table", () => {
         await queryMysql(pool, `insert into \`${database}\`.\`${table}\` values (1)`);
         outcome = "INSERT passou sem erro";
       } catch (err) {
-        outcome = `INSERT recusado (${erroCurto(err)})`;
+        outcome = `INSERT recusado (${shortError(err)})`;
       }
       const [rows] = (await root.query(`select count(*) as n from \`${database}\`.\`${table}\``)) as unknown as [Array<{ n: number }>];
       result.push(`${table}: ${outcome}; linhas gravadas = ${rows[0]!.n}`);
     }
-    registrar("C1a", result.join(" | "));
+    record("C1a", result.join(" | "));
     expect(result).toHaveLength(2);
   });
 });
@@ -73,7 +73,7 @@ describe("C1b — LOAD DATA LOCAL INFILE with and without the -LOCAL_FILES flag"
     const file = join(dir, "segredo.txt");
     writeFileSync(file, "conteudo-da-maquina-do-cliente\n");
     const sql = `load data local infile '${file}' into table \`${database}\`.t_c1b`;
-    const base = configMysql(conexaoDe(database));
+    const base = configMysql(connectionFor(database));
 
     const report: string[] = [];
     for (const [label, options] of [
@@ -86,14 +86,14 @@ describe("C1b — LOAD DATA LOCAL INFILE with and without the -LOCAL_FILES flag"
         await c.query(sql);
         outcome = "o servidor aceitou o LOAD DATA LOCAL";
       } catch (err) {
-        outcome = `recusado (${erroCurto(err)})`;
+        outcome = `recusado (${shortError(err)})`;
       }
       const [rows] = (await c.query(`select count(*) as n from t_c1b`)) as unknown as [Array<{ n: number }>];
       await c.query("delete from t_c1b").catch(() => undefined);
       await c.end();
       report.push(`${label}: ${outcome}; linhas carregadas = ${rows[0]!.n}`);
     }
-    registrar("C1b", report.join(" | "));
+    record("C1b", report.join(" | "));
     expect(report).toHaveLength(2);
   });
 });
@@ -103,7 +103,7 @@ describe("C1c — what mysql2 does in each TLS mode", () => {
     const modes: ModoTls[] = ["disable", "prefer", "require", "verify-ca", "verify-full"];
     const rows: string[] = [];
     for (const modo of modes) {
-      const cfg = configMysql(conexaoDe(database, { sslMode: modo }));
+      const cfg = configMysql(connectionFor(database, { sslMode: modo }));
       let outcome: string;
       try {
         const c = await mysql.createConnection({ ...cfg, database: database });
@@ -111,11 +111,11 @@ describe("C1c — what mysql2 does in each TLS mode", () => {
         outcome = `conectou; Ssl_cipher=${rs[0]?.Value ? rs[0].Value : "(vazio: sem TLS)"}`;
         await c.end();
       } catch (err) {
-        outcome = `falhou (${erroCurto(err)})`;
+        outcome = `falhou (${shortError(err)})`;
       }
       rows.push(`${modo} (opção ssl ${"ssl" in cfg ? "presente" : "OMITIDA"}) → ${outcome}`);
     }
-    registrar("C1c", rows.join(" | "));
+    record("C1c", rows.join(" | "));
     expect(rows).toHaveLength(modes.length);
   });
 });
@@ -124,27 +124,27 @@ describe("C1d — waiting for metadata lock (ALTER TABLE hanging in the client d
   it("records how long the SELECT waits and with what error, with max_execution_time=10 s and lock_wait_timeout=5 s", async () => {
     await root.query(`create table \`${database}\`.t_mdl (id int) engine=InnoDB`);
     await root.query(`insert into \`${database}\`.t_mdl values (1)`);
-    const a = await conectarComoRoot();
-    const b = await conectarComoRoot();
+    const a = await connectAsRoot();
+    const b = await connectAsRoot();
     await a.query("start transaction");
     await a.query(`select * from \`${database}\`.t_mdl`);
     const alter = b.query(`alter table \`${database}\`.t_mdl add column x int`).catch((e) => e);
     await new Promise((r) => setTimeout(r, 800));
 
-    const pool = getMysqlPool(conexaoDe(database));
+    const pool = getMysqlPool(connectionFor(database));
     const start = Date.now();
     let outcome = "o SELECT terminou sem erro";
     try {
       await queryMysql(pool, `select * from \`${database}\`.t_mdl`);
     } catch (err) {
-      outcome = `o SELECT falhou (${erroCurto(err)})`;
+      outcome = `o SELECT falhou (${shortError(err)})`;
     }
     const duration = Date.now() - start;
     await a.query("commit");
     await alter;
     await a.end();
     await b.end();
-    registrar("C1d", `${outcome} depois de ${duration} ms esperando atrás do ALTER`);
+    record("C1d", `${outcome} depois de ${duration} ms esperando atrás do ALTER`);
     expect(duration).toBeLessThan(25_000);
   }, 60_000);
 });
@@ -152,21 +152,21 @@ describe("C1d — waiting for metadata lock (ALTER TABLE hanging in the client d
 describe("C1f — cost of the catalog in a 'WordPress-like' database (many tables and columns)", () => {
   it("records the time of listingTables with 300 tables × 30 columns", async () => {
     const nameColumns = Array.from({ length: 30 }, (_, i) => `c${i} varchar(40)`).join(", ");
-    const nameOfDatabase = await novoBanco(root, "wp");
+    const nameOfDatabase = await createDatabase(root, "wp");
     try {
       for (let i = 0; i < 300; i++) {
         await root.query(`create table \`${nameOfDatabase}\`.wp_t${i} (id bigint not null primary key, ${nameColumns})`);
       }
-      const pool = getMysqlPool(conexaoDe(nameOfDatabase));
+      const pool = getMysqlPool(connectionFor(nameOfDatabase));
       const start = Date.now();
       const tables = await listMysqlTables(pool, nameOfDatabase);
       const duration = Date.now() - start;
       const columns = tables.reduce((s, t) => s + t.colunas.length, 0);
-      registrar("C1f", `listarTabelas: ${tables.length} tabelas, ${columns} colunas, ${duration} ms`);
+      record("C1f", `listarTabelas: ${tables.length} tabelas, ${columns} colunas, ${duration} ms`);
       expect(tables).toHaveLength(300);
       expect(duration).toBeLessThan(60_000);
     } finally {
-      await apagarBanco(root, nameOfDatabase);
+      await dropDatabase(root, nameOfDatabase);
     }
   }, 180_000);
 });
@@ -176,11 +176,11 @@ describe("C1g — Does the catalog respect user privileges?", () => {
     await root.query(`create table \`${database}\`.privada (id int, segredo varchar(20))`);
     await root.query(`create table \`${database}\`.publica (id int, nome varchar(20))`);
     await root.query(`create view \`${database}\`.v_publica as select id, nome from \`${database}\`.publica`);
-    const u = await criarUsuario(root, `select on \`${database}\`.v_publica`);
+    const u = await createUser(root, `select on \`${database}\`.v_publica`);
     users.push(u);
-    const pool = getMysqlPool(conexaoDe(database, { usuario: u }));
+    const pool = getMysqlPool(connectionFor(database, { usuario: u }));
     const tables = await listMysqlTables(pool, database);
-    registrar("C1g", `o usuário só-SELECT da view v_publica enxerga no catálogo: [${tables.map((t) => t.nome).join(", ")}]`);
+    record("C1g", `o usuário só-SELECT da view v_publica enxerga no catálogo: [${tables.map((t) => t.nome).join(", ")}]`);
     expect(Array.isArray(tables)).toBe(true);
   });
 });

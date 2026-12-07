@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 
 const LOGO_ORG = "10c00158-0000-4000-8000-000000000001";
@@ -47,7 +47,7 @@ function errorToSetLogo(org: string, actor: string, path: string | null): string
     setLogo(org, actor, path);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 
@@ -63,7 +63,7 @@ function errorUnder(role: string, command: string): string | null {
     sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 
@@ -175,7 +175,7 @@ describe("`platform_branding.logo_path` — the form lives in the bank", () => {
       try {
         sql(`update public.platform_branding set logo_path = '${torto}' where id = 1;`);
       } catch (err) {
-        error = motivoDoErro(err);
+        error = errorReason(err);
       }
       expect(error, `o banco ACEITOU "${torto}"`).not.toBeNull();
       expect(error).toContain("platform_branding_logo_path");

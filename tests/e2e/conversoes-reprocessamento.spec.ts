@@ -3,18 +3,18 @@ import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { expect, test } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 60_000 });
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient<Database>(url, serviceRole, { auth: { persistSession: false } });
 
 test("conversions: installation without credentials explains the absence and allows you to reprocess an issue", async ({
   page,
 }, testInfo) => {
-  const creds = await loginComoAdmin(page, lerCreds());
+  const creds = await loginAsAdmin(page, readCredentials());
   const { data: users, error: usersError } = await admin.auth.admin.listUsers();
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
@@ -108,7 +108,7 @@ test("conversions: installation without credentials explains the absence and all
 test("Goal stage rules: without direct connection, appear when the sale goes through the conversation channel", async ({
   page,
 }) => {
-  const creds = await loginComoAdmin(page, lerCreds());
+  const creds = await loginAsAdmin(page, readCredentials());
   const { data: users, error: usersError } = await admin.auth.admin.listUsers();
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
@@ -201,7 +201,7 @@ test("Goal stage rules: without direct connection, appear when the sale goes thr
 test("Google capture: configure from the screen, reload and take wbraid to the WhatsApp link", async ({
   page,
 }, testInfo) => {
-  const creds = await loginComoAdmin(page, lerCreds());
+  const creds = await loginAsAdmin(page, readCredentials());
   const { data: users, error: usersError } = await admin.auth.admin.listUsers();
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
@@ -314,7 +314,7 @@ test("Google capture: configure from the screen, reload and take wbraid to the W
 test("named links: registration via screen, public capture and deactivation", async ({
   page,
 }, testInfo) => {
-  const creds = await loginComoAdmin(page, lerCreds());
+  const creds = await loginAsAdmin(page, readCredentials());
   const { data: users, error: ue } = await admin.auth.admin.listUsers();
   if (ue) throw ue;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);

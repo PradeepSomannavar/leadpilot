@@ -1,12 +1,12 @@
-export interface Passo {
+export interface Step {
   metodo: string;
   args: unknown[];
 }
-export interface Cadeia {
+export interface Chain {
   tabela: string;
-  passos: Passo[];
+  passos: Step[];
 }
-export interface Resposta {
+export interface Answer {
   data?: unknown;
   error?: { code?: string; message: string } | null;
   count?: number | null;
@@ -16,18 +16,18 @@ const ENCADEIAM = ["select", "insert", "update", "delete", "upsert", "eq", "neq"
 const WRITES = new Set(["insert", "update", "delete", "upsert"]);
 const FILTERS = new Set(["eq", "neq", "is", "in", "or", "not"]);
 
-export function bancoFalso(
-  responder: (chain: Cadeia) => Resposta = () => ({}),
-  responderRpc: (name: string, args: Record<string, unknown>, chain: Cadeia) => Resposta = () => ({}),
+export function fakeDb(
+  responder: (chain: Chain) => Answer = () => ({}),
+  responderRpc: (name: string, args: Record<string, unknown>, chain: Chain) => Answer = () => ({}),
 ) {
-  const cadeias: Cadeia[] = [];
+  const cadeias: Chain[] = [];
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
-  const resolves = (chain: Cadeia) =>
+  const resolves = (chain: Chain) =>
     Promise.resolve({ data: null, error: null, count: null, ...responder(chain) });
 
   const customer = {
     from(table: string) {
-      const chain: Cadeia = { tabela: table, passos: [] };
+      const chain: Chain = { tabela: table, passos: [] };
       cadeias.push(chain);
       const builder: Record<string, unknown> = {};
       for (const metodo of ENCADEIAM) {
@@ -48,7 +48,7 @@ export function bancoFalso(
     },
     rpc(name: string, args: Record<string, unknown>) {
       rpcs.push({ nome: name, args });
-      const chain: Cadeia = { tabela: name, passos: [] };
+      const chain: Chain = { tabela: name, passos: [] };
       const builder: Record<string, unknown> = {};
       for (const metodo of ENCADEIAM) {
         builder[metodo] = (...values: unknown[]) => {
@@ -63,17 +63,17 @@ export function bancoFalso(
   };
   return { cliente: customer, cadeias, rpcs };
 }
-export type BancoFalso = ReturnType<typeof bancoFalso>;
+export type FakeDb = ReturnType<typeof fakeDb>;
 
-export function operacao(chain: Cadeia): string {
+export function operation(chain: Chain): string {
   return chain.passos.find((p) => WRITES.has(p.metodo))?.metodo ?? "select";
 }
-export function argumentos(chain: Cadeia, metodo: string): unknown[] | undefined {
+export function args(chain: Chain, metodo: string): unknown[] | undefined {
   return chain.passos.find((p) => p.metodo === metodo)?.args;
 }
-export function valorDoFiltro(chain: Cadeia, metodo: string, column: string): unknown {
+export function filterValue(chain: Chain, metodo: string, column: string): unknown {
   return chain.passos.find((p) => p.metodo === metodo && p.args[0] === column)?.args[1];
 }
-export function filtros(chain: Cadeia): unknown[][] {
+export function filters(chain: Chain): unknown[][] {
   return chain.passos.filter((p) => FILTERS.has(p.metodo)).map((p) => [p.metodo, ...p.args]);
 }

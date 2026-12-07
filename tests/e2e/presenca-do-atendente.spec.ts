@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -12,7 +12,7 @@ test.describe("Attendant presence sign", () => {
       await route.continue();
     });
 
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
 
     await expect
       .poll(() => batidas.length, {

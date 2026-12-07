@@ -12,16 +12,16 @@ import { listAppointments } from "@/lib/agenda/consulta";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
-import { ORG_ID, PIPE, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, stage, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
-const STAGE = etapa({ id: "novo", name: "New", position: 1000 });
+const STAGE = stage({ id: "novo", name: "New", position: 1000 });
 
 async function tituloCreatedTo(contact: {
   name: string | null;
   display_name: string | null;
   phone_number: string | null;
 }): Promise<unknown> {
-  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [STAGE], leads: [] });
+  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [pipelineRow({ id: PIPE, name: "Pipeline" })], stages: [STAGE], leads: [] });
   const ctx: ActionCtx = {
     admin: db.client as unknown as ActionCtx["admin"],
     organizationId: ORG_ID,

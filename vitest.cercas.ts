@@ -24,7 +24,7 @@ function isModuleOfFence(especificador: string): boolean {
 
 
 
-export function ehCerca(
+export function isGuard(
   source: string,
   moduleRepoIsFence: (especificador: string) => boolean = () => false,
 ): boolean {
@@ -67,7 +67,7 @@ function classifier(root: string): (file: string) => boolean {
     const source = readFileSync(file, "utf-8");
     const result =
       !USES_DOM.test(source) &&
-      ehCerca(source, (especificador) => {
+      isGuard(source, (especificador) => {
 
 
         if (especificador.endsWith(".json")) return resolveJson(root, file, especificador);
@@ -97,13 +97,13 @@ function matters(source: string, modules: string[]): boolean {
 
 
 
-export function selecionarCercas(root: string): string[] {
+export function selectGuards(root: string): string[] {
   const sort = classifier(root);
   return [...filesOfTest(root, root)]
     .filter((f) => !SUITES_OF_OTHER_RUNNER.some((p) => f.startsWith(p)))
     .filter((f) => {
       const source = readFileSync(join(root, f), "utf-8");
-      if (ehCerca(source)) return true;
+      if (isGuard(source)) return true;
       return matters(source, ["fs", "node:fs"]) && sort(join(root, f));
     })
     .sort();
