@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
@@ -64,7 +64,7 @@ interface AuditDetailClientProps {
 // Component
 
 export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, isError } = useAdminAuditEntry(entryId);
   const detail = data?.data;

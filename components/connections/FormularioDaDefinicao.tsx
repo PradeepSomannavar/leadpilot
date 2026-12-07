@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { PreviaDaDefinicao } from "./PreviaDaDefinicao";
+import { DefinitionPreview } from "./PreviaDaDefinicao";
 import {
   countVariables,
   DEFINITION_LANGUAGES,
@@ -26,17 +26,17 @@ import {
   type TemplateIssue,
 } from "@/lib/channels/limites-do-modelo";
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useActiveOrgLocale } from "@/hooks/auth/AuthProvider";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 
-export interface ModeloEmEdicao {
+export interface TemplateBeingEdited {
   name: string;
   language: string;
   category: string | null;
   components: unknown[];
 }
 
-export interface CorpoDoModelo {
+export interface TemplateBody {
   acao: "criar" | "editar";
   name: string;
   language: string;
@@ -44,24 +44,24 @@ export interface CorpoDoModelo {
   components: unknown[];
 }
 
-export function FormularioDaDefinicao({
+export function DefinitionForm({
   editando: editing = null,
   salvando: saving = false,
   rotaDeMidia: routeOfMedia = "/api/v1/channels/partner/templates/media",
   onEnviar: onSend,
 }: {
-  editando?: ModeloEmEdicao | null;
+  editando?: TemplateBeingEdited | null;
   salvando?: boolean;
   rotaDeMidia?: string;
-  onEnviar: (bodyLocal: CorpoDoModelo) => void;
+  onEnviar: (bodyLocal: TemplateBody) => void;
 }) {
   const t = useT();
-  const phoneExample = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
 
   const initial = editing ? toForm(readContent(editing.components)) : null;
 
   const [nameLocal, setName] = useState(editing?.name ?? "");
-  const localeOfOrg = useLocaleDaOrgAtiva();
+  const localeOfOrg = useActiveOrgLocale();
   const [languageLocal, setLanguage] = useState(editing?.language ?? initialDefinitionLanguage(localeOfOrg));
   const [categoria, setCategory] = useState(editing?.category ?? "UTILITY");
   const [bodyLocal2, setBody] = useState(initial?.corpo ?? "");
@@ -441,7 +441,7 @@ export function FormularioDaDefinicao({
       </div>
 
       <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <PreviaDaDefinicao
+        <DefinitionPreview
           cabecalho={cabecalho}
           midiaUrl={mediaUrl}
           corpo={bodyLocal2}

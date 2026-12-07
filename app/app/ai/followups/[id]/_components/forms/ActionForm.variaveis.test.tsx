@@ -10,7 +10,7 @@ const WITHOUT_VARIABLES = "22222222-2222-4222-8222-222222222222";
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   // Without a group (#3245): the toolbar and slash menu are the pre-group versions.
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false, isError: false }),
 }));
   // One DEAL field and one CONTACT field (#2791): sending reads only
@@ -41,7 +41,7 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
-  useModelosAprovadosDoFluxo: () => ({
+  useApprovedFlowTemplates: () => ({
     isLoading: false,
     isError: false,
     data: [

@@ -1,8 +1,8 @@
 /** Configurações › Sua empresa › Recursos opcionais. */
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
@@ -25,7 +25,7 @@ const PAPEL_QUE_DECIDE: Record<Exclude<OptionalFeature["quemDecide"], "dono_do_s
   manager: "manager",
 };
 
-export default async function RecursosOpcionaisPage() {
+export default async function OptionalFeaturesPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -53,7 +53,7 @@ export default async function RecursosOpcionaisPage() {
       ? translate("Turned off by whoever administers the server", idioma)
       : translate(STATE_LABEL[estado], idioma);
     return (
-      <LinhaDoRecurso
+      <FeatureRow
         key={r.id}
         recurso={r}
         estado={estado}
@@ -66,14 +66,14 @@ export default async function RecursosOpcionaisPage() {
 
   return (
     <div className="flex h-full flex-col gap-8 overflow-y-auto p-6">
-      <CabecalhoDaSubTela className="space-y-1" titulo={translate("Optional features", idioma)} idioma={idioma}>
+      <SubpageHeader className="space-y-1" titulo={translate("Optional features", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {translate(
             "Everything that turns on and off, in one place. Each feature is still turned on from its own screen: the Adjust button takes you there.",
             idioma,
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       <section className="space-y-3" aria-labelledby="recursos-modulos">
         <div className="space-y-1">
@@ -92,7 +92,7 @@ export default async function RecursosOpcionaisPage() {
             const estado = featureState(r, fontes);
             const porta = r.modulo ? companyModuleEntryPoint(r.modulo) : null;
             return (
-              <LinhaDoRecurso
+              <FeatureRow
                 key={r.id}
                 recurso={r}
                 estado={estado}

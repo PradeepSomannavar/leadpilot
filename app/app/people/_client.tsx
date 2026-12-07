@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
 
 interface EmpresaEscolhida {
   id: string;
@@ -134,7 +134,7 @@ export function PeopleListClient() {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [empresa, setEmpresa] = useState<EmpresaEscolhida | null>(null);
-  const [vinculo, setVinculo] = useState<Vinculo>(VINCULO_VAZIO);
+  const [vinculo, setVinculo] = useState<Relationship>(EMPTY_RELATIONSHIP);
   const [erroAoCriar, setErroAoCriar] = useState<string | null>(null);
 
   useEffect(() => {
@@ -179,7 +179,7 @@ export function PeopleListClient() {
       setFullName("");
       setEmail("");
       setEmpresa(null);
-      setVinculo(VINCULO_VAZIO);
+      setVinculo(EMPTY_RELATIONSHIP);
       void load();
     } else {
       const json = await res.json().catch(() => null);
@@ -261,7 +261,7 @@ export function PeopleListClient() {
           setCreateOpen(aberto);
           if (!aberto) {
             setEmpresa(null);
-            setVinculo(VINCULO_VAZIO);
+            setVinculo(EMPTY_RELATIONSHIP);
             setErroAoCriar(null);
           }
         }}
@@ -283,7 +283,7 @@ export function PeopleListClient() {
               <Label>{t("Company (optional)")}</Label>
               <CampoEmpresa valor={empresa} onChange={setEmpresa} />
             </div>
-            {empresa ? <CamposDoVinculo valor={vinculo} onChange={setVinculo} /> : null}
+            {empresa ? <RelationshipFields valor={vinculo} onChange={setVinculo} /> : null}
             {erroAoCriar ? (
               <p className="text-sm text-destructive" role="alert">
                 {erroAoCriar}
@@ -296,7 +296,7 @@ export function PeopleListClient() {
               onClick={() => {
                 setCreateOpen(false);
                 setEmpresa(null);
-                setVinculo(VINCULO_VAZIO);
+                setVinculo(EMPTY_RELATIONSHIP);
                 setErroAoCriar(null);
               }}
             >

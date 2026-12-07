@@ -50,7 +50,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "SeloDeAutoria",
+      "label": "AuthorshipBadge",
       "sublabel": "'alterado pelo assistente' em destaque; 'você/time' discreto"
     },
     {

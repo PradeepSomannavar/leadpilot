@@ -10,7 +10,7 @@ import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 export const generateMetadata = () => publicPageTitle((t) => t("Confirm access"));
 
 /** Landing page for email links (recovery, invitation, sign-up confirmation). */
-export default async function ContinuarPage({
+export default async function ContinueLoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ token_hash?: string; type?: string }>;

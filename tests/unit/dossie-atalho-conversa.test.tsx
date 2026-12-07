@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
+import { DossierConversation } from "@/components/kanban/ConversaNoDossie";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => (
@@ -24,35 +24,35 @@ describe("the door to conversation", () => {
   it("points to the RIGHT conversation, not the generic inbox", () => {
 
 
-    render(<ConversaNoDossie conversa={conversation} />);
+    render(<DossierConversation conversa={conversation} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", "/app/inbox?id=conv-1");
   });
 
   it("shows the last message — otherwise clicking is a gamble", () => {
-    render(<ConversaNoDossie conversa={conversation} />);
+    render(<DossierConversation conversa={conversation} />);
     expect(screen.getByText("Gracias 🤝")).toBeInTheDocument();
   });
 
   it("shows the NUMBER of unreads, not a dot", () => {
 
-    render(<ConversaNoDossie conversa={conversation} />);
+    render(<DossierConversation conversa={conversation} />);
     expect(screen.getByLabelText("3 unread")).toHaveTextContent("3");
   });
 
   it("without unread, don't create a zero", () => {
-    render(<ConversaNoDossie conversa={{ ...conversation, unread: 0 }} />);
+    render(<DossierConversation conversa={{ ...conversation, unread: 0 }} />);
     expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
 
   it("conversation without preview still opens — the text is extra, the destination is the point", () => {
-    render(<ConversaNoDossie conversa={{ ...conversation, preview: null }} />);
+    render(<DossierConversation conversa={{ ...conversation, preview: null }} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", "/app/inbox?id=conv-1");
   });
 
   it("business WITHOUT conversation does not yield anything", () => {
 
 
-    const { container } = render(<ConversaNoDossie conversa={null} />);
+    const { container } = render(<DossierConversation conversa={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -61,7 +61,7 @@ describe("the link that disappears without noise", () => {
   it("the dossier ASSEMBLES the block — the component alone does not open any doors", () => {
     const source = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
     expect(source, "o dossiê não monta o bloco da conversa").toMatch(
-      /<ConversaNoDossie\s+conversa=\{lead\.conversa\}/,
+      /<DossierConversation\s+conversa=\{lead\.conversa\}/,
     );
   });
 
@@ -69,6 +69,6 @@ describe("the link that disappears without noise", () => {
 
 
     const source = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
-    expect(source.indexOf("<ConversaNoDossie")).toBeLessThan(source.indexOf("<LeadTimeline"));
+    expect(source.indexOf("<DossierConversation")).toBeLessThan(source.indexOf("<LeadTimeline"));
   });
 });

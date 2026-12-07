@@ -8,14 +8,14 @@ const { definir: setValue, toastFalso: toastFalse } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
-  definirLimiteDoPesoDaMemoria: setValue,
+  setMemoryWeightLimit: setValue,
 }));
 vi.mock("sonner", () => ({ toast: toastFalse }));
 
 import {
-  LimiteDoAviso,
-  PesoDaMemoria,
-  pesoDaMemoriaEmTokens,
+  NoticeLimit,
+  MemoryWeight,
+  memoryWeightInTokens,
 } from "@/app/app/ai/memory/_client";
 import { RECOMMENDED_MEMORY_WEIGHT_LIMIT } from "@/lib/schemas/settings";
 import type { OrgMemoryEntryRow } from "@/hooks/ai/useOrgMemory";
@@ -45,46 +45,46 @@ describe("WeightOfMemoriaEmTokens — the runtime account", () => {
     const expected = countPayloadTokens(
       renderOrgMemory({ content: "Regra da casa.", entries: [current] }),
     );
-    expect(pesoDaMemoriaEmTokens("Regra da casa.", [current], TODAY)).toBe(expected);
+    expect(memoryWeightInTokens("Regra da casa.", [current], TODAY)).toBe(expected);
   });
 
   it("active learning and OVERCOMING do not add up; archived does not add up; with future term sum", () => {
-    const only = pesoDaMemoriaEmTokens("Regra.", [], TODAY);
+    const only = memoryWeightInTokens("Regra.", [], TODAY);
     const expired = entry({ id: "v", body: "y".repeat(3_500), valid_until: "2026-10-30" });
     const archived = entry({ id: "r", body: "z".repeat(3_500), status: "archived" });
-    expect(pesoDaMemoriaEmTokens("Regra.", [expired, archived], TODAY)).toBe(only);
+    expect(memoryWeightInTokens("Regra.", [expired, archived], TODAY)).toBe(only);
     const worthToday = entry({ id: "h", body: "w".repeat(3_500), valid_until: TODAY });
-    expect(pesoDaMemoriaEmTokens("Regra.", [worthToday], TODAY)).toBeGreaterThan(only + 900);
+    expect(memoryWeightInTokens("Regra.", [worthToday], TODAY)).toBeGreaterThan(only + 900);
   });
 
   it("without text and without learning the weight is zero (the block doesn't even enter the prompt)", () => {
-    expect(pesoDaMemoriaEmTokens("   ", [], TODAY)).toBe(0);
+    expect(memoryWeightInTokens("   ", [], TODAY)).toBe(0);
   });
 });
 
 describe("MemoryWeight — the screen", () => {
   it("shows characters and tokens", () => {
-    render(<PesoDaMemoria content="Regra da casa." entries={[]} hoje={TODAY} limite={LIMIT} />);
+    render(<MemoryWeight content="Regra da casa." entries={[]} hoje={TODAY} limite={LIMIT} />);
     const weight = screen.getByTestId("memoria-peso").textContent ?? "";
     expect(weight).toContain("14 characters");
-    expect(weight).toContain(`≈${pesoDaMemoriaEmTokens("Regra da casa.", [], TODAY)} tokens`);
+    expect(weight).toContain(`≈${memoryWeightInTokens("Regra da casa.", [], TODAY)} tokens`);
   });
 
   it("7,000 characters light up the warning; 700 no", () => {
-    const { unmount } = render(<PesoDaMemoria content={"a".repeat(7_000)} entries={[]} hoje={TODAY} limite={LIMIT} />);
-    expect(pesoDaMemoriaEmTokens("a".repeat(7_000), [], TODAY)).toBeGreaterThan(LIMIT);
+    const { unmount } = render(<MemoryWeight content={"a".repeat(7_000)} entries={[]} hoje={TODAY} limite={LIMIT} />);
+    expect(memoryWeightInTokens("a".repeat(7_000), [], TODAY)).toBeGreaterThan(LIMIT);
     expect(screen.getByTestId("memoria-peso-aviso").textContent).toContain(
       "This text goes in full into every reply from every agent, read several times per message.",
     );
     unmount();
-    render(<PesoDaMemoria content={"a".repeat(700)} entries={[]} hoje={TODAY} limite={LIMIT} />);
+    render(<MemoryWeight content={"a".repeat(700)} entries={[]} hoje={TODAY} limite={LIMIT} />);
     expect(screen.queryByTestId("memoria-peso-aviso")).toBeNull();
   });
 
   it("Expired learning does not light up the warning that the current one would light up", () => {
     const large = "b".repeat(6_000);
     const { unmount } = render(
-      <PesoDaMemoria
+      <MemoryWeight
         content="Regra."
         entries={[entry({ body: large, valid_until: "2026-10-01" })]}
         hoje={TODAY}
@@ -93,7 +93,7 @@ describe("MemoryWeight — the screen", () => {
     );
     expect(screen.queryByTestId("memoria-peso-aviso")).toBeNull();
     unmount();
-    render(<PesoDaMemoria content="Regra." entries={[entry({ body: large })]} hoje={TODAY} limite={LIMIT} />);
+    render(<MemoryWeight content="Regra." entries={[entry({ body: large })]} hoje={TODAY} limite={LIMIT} />);
     expect(screen.getByTestId("memoria-peso-aviso")).not.toBeNull();
   });
 });
@@ -103,30 +103,30 @@ describe("MemoryWeight — the limit is that of the organization", () => {
   const text = "c".repeat(3_500);
 
   it("a limit configured BELOW the weight lights up the warning that the recommended one would not light up", () => {
-    const weight = pesoDaMemoriaEmTokens(text, [], TODAY);
+    const weight = memoryWeightInTokens(text, [], TODAY);
     expect(weight).toBeLessThan(LIMIT);
     expect(weight).toBeGreaterThan(800);
-    const { unmount } = render(<PesoDaMemoria content={text} entries={[]} hoje={TODAY} limite={LIMIT} />);
+    const { unmount } = render(<MemoryWeight content={text} entries={[]} hoje={TODAY} limite={LIMIT} />);
     expect(screen.queryByTestId("memoria-peso-aviso")).toBeNull();
     unmount();
-    render(<PesoDaMemoria content={text} entries={[]} hoje={TODAY} limite={800} />);
+    render(<MemoryWeight content={text} entries={[]} hoje={TODAY} limite={800} />);
     expect(screen.getByTestId("memoria-peso-aviso")).not.toBeNull();
   });
 
   it("a limit configured OVER weight erases the warning that the recommended one would light", () => {
     const large = "d".repeat(7_000);
-    expect(pesoDaMemoriaEmTokens(large, [], TODAY)).toBeGreaterThan(LIMIT);
-    const { unmount } = render(<PesoDaMemoria content={large} entries={[]} hoje={TODAY} limite={LIMIT} />);
+    expect(memoryWeightInTokens(large, [], TODAY)).toBeGreaterThan(LIMIT);
+    const { unmount } = render(<MemoryWeight content={large} entries={[]} hoje={TODAY} limite={LIMIT} />);
     expect(screen.getByTestId("memoria-peso-aviso")).not.toBeNull();
     unmount();
-    render(<PesoDaMemoria content={large} entries={[]} hoje={TODAY} limite={5_000} />);
+    render(<MemoryWeight content={large} entries={[]} hoje={TODAY} limite={5_000} />);
     expect(screen.queryByTestId("memoria-peso-aviso")).toBeNull();
   });
 });
 
 describe("LimiteDoAviso — the current limit and the recommendation", () => {
   it("whoever does not publish the memory sees the limit and the recommendation, without a field", () => {
-    render(<LimiteDoAviso limite={3_000} podeEditar={false} onSalvo={() => {}} />);
+    render(<NoticeLimit limite={3_000} podeEditar={false} onSalvo={() => {}} />);
     expect(screen.getByTestId("memoria-limite").textContent).toBe(
       "Show the weight warning above 3,000 tokens",
     );
@@ -141,7 +141,7 @@ describe("LimiteDoAviso — the current limit and the recommendation", () => {
   it("whoever publishes chooses the number; the screen records the action and passes the value forward", async () => {
     setValue.mockResolvedValue({ ok: true, valor: 3_000, mudou: true });
     const onSaved = vi.fn();
-    render(<LimiteDoAviso limite={LIMIT} podeEditar onSalvo={onSaved} />);
+    render(<NoticeLimit limite={LIMIT} podeEditar onSalvo={onSaved} />);
     const field = screen.getByRole("spinbutton") as HTMLInputElement;
     expect(field.value).toBe(String(LIMIT));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -155,7 +155,7 @@ describe("LimiteDoAviso — the current limit and the recommendation", () => {
   it("server refusal says the reason and does not change the current limit", async () => {
     setValue.mockResolvedValue({ ok: false, erro: "sem_permissao" });
     const onSaved = vi.fn();
-    render(<LimiteDoAviso limite={LIMIT} podeEditar onSalvo={onSaved} />);
+    render(<NoticeLimit limite={LIMIT} podeEditar onSalvo={onSaved} />);
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "2000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>

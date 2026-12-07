@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MfaForm } from "./MfaForm";
-import { TETO_DA_ESPERA_MS, ehRedirecionamentoDoServidor } from "./teto-da-espera";
+import { WAIT_CAP_MS, isServerRedirect } from "./teto-da-espera";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/app/actions/auth/verifyMfa", () => ({ verifyMfa: vi.fn() }));
@@ -34,7 +34,7 @@ describe("MfaForm — waiting has a timeout", () => {
     typeCode();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
+      await vi.advanceTimersByTimeAsync(WAIT_CAP_MS + 500);
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -61,12 +61,12 @@ describe("MfaForm — waiting has a timeout", () => {
 describe("Server redirect guard", () => {
   it("Recognizes the redirect signal and ignores ordinary errors", () => {
     expect(
-      ehRedirecionamentoDoServidor(
+      isServerRedirect(
         Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/app;307;" }),
       ),
     ).toBe(true);
-    expect(ehRedirecionamentoDoServidor(new Error("tempo_esgotado"))).toBe(false);
-    expect(ehRedirecionamentoDoServidor(null)).toBe(false);
-    expect(ehRedirecionamentoDoServidor({ digest: 123 })).toBe(false);
+    expect(isServerRedirect(new Error("tempo_esgotado"))).toBe(false);
+    expect(isServerRedirect(null)).toBe(false);
+    expect(isServerRedirect({ digest: 123 })).toBe(false);
   });
 });

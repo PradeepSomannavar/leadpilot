@@ -10,7 +10,7 @@ import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoLeadSubmittedCausal =
+export type CausalLeadSubmittedResult =
   | { ok: true }
   | {
       ok: false;
@@ -23,9 +23,9 @@ export type ResultadoLeadSubmittedCausal =
         | "erro_ao_gravar";
     };
 
-export async function definirLeadSubmittedCausal(
+export async function setCausalLeadSubmitted(
   enable: boolean,
-): Promise<ResultadoLeadSubmittedCausal> {
+): Promise<CausalLeadSubmittedResult> {
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 

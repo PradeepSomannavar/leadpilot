@@ -10,7 +10,7 @@ import { screenState, type ScreenState } from "@/lib/instalacao/config";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { PainelDeConfiguracao } from "./_form";
+import { SettingsDashboard } from "./_form";
 
 export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
@@ -56,7 +56,7 @@ const GROUP_ORDER: readonly {
   },
 ];
 
-export interface LinhaDaTela {
+export interface DisplayRow {
   readonly definicao: InstallationKey;
   readonly estado: ScreenState;
 }
@@ -71,7 +71,7 @@ export default async function Page() {
   // header of `lib/instalacao/config.ts`:
   const forThisScreen = INSTALLATION_CATALOG.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
-  const rows: LinhaDaTela[] = await Promise.all(
+  const rows: DisplayRow[] = await Promise.all(
     forThisScreen.map(async (definition) => ({
       definicao: definition,
       estado: await screenState(definition.chave, definition.natureza === "segredo"),
@@ -97,7 +97,7 @@ export default async function Page() {
         </p>
       </div>
 
-      <PainelDeConfiguracao grupos={groups} idioma={idioma} />
+      <SettingsDashboard grupos={groups} idioma={idioma} />
     </div>
   );
 }

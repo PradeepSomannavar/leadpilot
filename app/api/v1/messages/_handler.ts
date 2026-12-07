@@ -144,7 +144,7 @@ async function removeOwnSendEcho(
 }
 
 /** Which row this is, in the vocabulary of `messages.sent_via`. */
-export function origemDaMensagem(actor: Actor): "user" | "ai" | "automation" | "system" {
+export function messageSource(actor: Actor): "user" | "ai" | "automation" | "system" {
   if (actor.type === "user") return "user";
   // A SERVER TOKEN is an integration, not AI (#866): the sender is a system from
   // outside, and calling it "AI" inflated the agent count on the dashboard and put the …
@@ -605,7 +605,7 @@ export async function sendMessageHandler(
   let outboundMetadata: Record<string, unknown> = { ...(input.metadata ?? {}) };
 
   // Organization opt-in (`organizations.settings.assinatura_mensagens`).
-  const origemDoEmissor = origemDaMensagem(ctx.actor);
+  const origemDoEmissor = messageSource(ctx.actor);
   // The agent id is NOT the actor's `id` on every path (#3373).
   const agentId =
     ctx.actor.type === "ai_agent"
@@ -833,7 +833,7 @@ export async function sendMessageHandler(
     ...(ctx.aiVoiceDerivedText
       ? { media_derived_text: ctx.aiVoiceDerivedText, media_derived_status: "ready" }
       : {}),
-    sent_via: origemDaMensagem(ctx.actor),
+    sent_via: messageSource(ctx.actor),
     sent_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
     // The PERSON, not the token (#1613). It only gets here through the ctx validated in the route
     // — see the refusal above —, and stays in the column for lookup and audit.
@@ -1258,7 +1258,7 @@ export async function sendMessageHandler(
       if (
         adapter.codes.throttled &&
         msg.startsWith(adapter.codes.throttled) &&
-        throttledRetryApplies(message.sent_via ?? origemDaMensagem(ctx.actor))
+        throttledRetryApplies(message.sent_via ?? messageSource(ctx.actor))
       ) {
         const { data: queued } = await supabase
           .from("messages")
@@ -1315,7 +1315,7 @@ export async function sendMessageHandler(
             conversation_id: c.id,
             contact_id: c.contact_id,
             contact: c.contacts?.phone_number ?? null,
-            sent_via: message.sent_via ?? origemDaMensagem(ctx.actor),
+            sent_via: message.sent_via ?? messageSource(ctx.actor),
             erro: {
               codigo: message.error_code ?? code,
               titulo: message.error_message ?? msg,

@@ -5,7 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { salvarRegrasDeConversaoMeta } from "@/app/actions/settings/salvarRegrasDeConversaoMeta";
+import { saveMetaConversionRules } from "@/app/actions/settings/salvarRegrasDeConversaoMeta";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,7 @@ import {
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import type { EtapaAberta } from "./_regrasGoogle";
+import type { OpenStage } from "./_regrasGoogle";
 
 interface Rascunho {
   enabled: boolean;
@@ -39,13 +39,13 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function RegrasDeConversaoMeta({
+export function MetaConversionRules({
   etapas,
   regras,
   idioma,
   conexaoDireta,
 }: {
-  etapas: EtapaAberta[];
+  etapas: OpenStage[];
   regras: MetaConversionRule[];
   idioma: Idioma;
   /**
@@ -96,7 +96,7 @@ export function RegrasDeConversaoMeta({
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await salvarRegrasDeConversaoMeta(
+      const resultado = await saveMetaConversionRules(
         etapas.map((e) => {
           const r = rascunhos[e.id]!;
           return { stage_id: e.id, enabled: r.enabled, meta_event: r.metaEvent };

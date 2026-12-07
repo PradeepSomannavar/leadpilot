@@ -7,7 +7,7 @@ import { readReadCredential } from "@/lib/plataformas-de-anuncio/credenciais-de-
 import { ok } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { respostaDeFalha, respostaSemConexao } from "../_falha";
+import { failureResponse, noConnectionResponse } from "../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +22,10 @@ export async function GET(): Promise<Response> {
   // (0214). The session client would return an empty result without an error.
   const admin = createAdminClient();
   const credencial = await readReadCredential(admin, org.orgId, "meta_ads");
-  if (!credencial.ok) return respostaSemConexao(credencial.motivo, { requestId });
+  if (!credencial.ok) return noConnectionResponse(credencial.motivo, { requestId });
 
   const accounts = await listAccounts(credencial.credencial.accessToken);
-  if (!accounts.ok) return respostaDeFalha(accounts.falha, accounts.detalhe, { requestId });
+  if (!accounts.ok) return failureResponse(accounts.falha, accounts.detalhe, { requestId });
 
   return ok(
     {

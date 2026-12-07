@@ -21,7 +21,7 @@ import {
 import { DELETED_SECRET, encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoRegistroDeServidorMcp =
+export type McpServerRegistrationResult =
   | { ok: true; chaveUltimos4: string | null }
   | {
       ok: false;
@@ -50,11 +50,11 @@ const entradaSchema = z.object({
   escritasLiberadasConexao: z.string().max(4000).optional(),
 });
 
-export type RegistroDeServidorMcpInput = z.infer<typeof entradaSchema>;
+export type McpServerRegistrationInput = z.infer<typeof entradaSchema>;
 
-export async function definirServidorMcpExterno(
-  input: RegistroDeServidorMcpInput,
-): Promise<ResultadoRegistroDeServidorMcp> {
+export async function setExternalMcpServer(
+  input: McpServerRegistrationInput,
+): Promise<McpServerRegistrationResult> {
   // 1) SESSION AND PERMISSION BEFORE SHAPE (item 1) — see the header.
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { FaixaDoTesteGratis } from "@/components/cobranca/FaixaDoTesteGratis";
+import { FreeTrialBanner } from "@/components/cobranca/FaixaDoTesteGratis";
 import { useT } from "@/hooks/i18n/useT";
 import type { BillingBand as Faixa } from "@/lib/cobranca/faixa";
 import { dateFormatter } from "@/lib/cobranca/fuso";
@@ -11,11 +11,11 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 const PANEL = "/app/settings/billing";
 
-export function FaixaDaCobranca({ faixa: banner, fuso: timezone = null }: { faixa: Exclude<Faixa, null>; fuso?: string | null }) {
+export function BillingBand({ faixa: banner, fuso: timezone = null }: { faixa: Exclude<Faixa, null>; fuso?: string | null }) {
   const t = useT();
   const language = useIdioma();
   const dayLocal = (v: string | null) => (v ? dateFormatter(language, timezone, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
-  if (banner.tipo === "teste") return <FaixaDoTesteGratis dias={banner.dias} />;
+  if (banner.tipo === "teste") return <FreeTrialBanner dias={banner.dias} />;
 
   const urgent = banner.tipo === "atraso" || banner.tipo === "teste_acabou" || banner.tipo === "avise_o_admin";
   const style = urgent || banner.tipo === "cancelada" ? "border-error-fg/30 bg-error-bg text-error-fg" : "border-info-fg/30 bg-info-bg text-info-fg";

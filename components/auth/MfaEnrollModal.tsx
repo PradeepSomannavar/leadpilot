@@ -8,7 +8,7 @@ import { TOTPInput } from "@/components/auth/TOTPInput";
 import { RecoveryCodesPanel } from "@/components/auth/RecoveryCodesPanel";
 import { enrollMfa } from "@/app/actions/auth/enrollMfa";
 import { confirmMfaEnroll } from "@/app/actions/auth/confirmMfaEnroll";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 
 type Step = "intro" | "scan" | "codes";
 
@@ -27,7 +27,7 @@ export function MfaEnrollModal({ motivo: reason = "obrigatorio" }: { motivo?: "o
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
 
   // Auto-start enrollment when entering scan step.
   useEffect(() => {
@@ -102,7 +102,7 @@ export function MfaEnrollModal({ motivo: reason = "obrigatorio" }: { motivo?: "o
                 {error}
               </div>
             )}
-            {withoutResponse && <AvisoSemResposta />}
+            {withoutResponse && <NoReplyNotice />}
             <Button
               type="button"
               className="w-full"
@@ -170,7 +170,7 @@ export function MfaEnrollModal({ motivo: reason = "obrigatorio" }: { motivo?: "o
                       {error}
                     </div>
                   )}
-                  {withoutResponse && <AvisoSemResposta />}
+                  {withoutResponse && <NoReplyNotice />}
                   <Button
                     type="button"
                     className="w-full"

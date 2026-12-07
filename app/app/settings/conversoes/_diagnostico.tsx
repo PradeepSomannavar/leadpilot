@@ -14,7 +14,7 @@ const ESTILO: Record<Health, string> = {
 
 const ROTULO: Record<Health, string> = { ok: "OK", atencao: "Warning", problema: "Issue" };
 
-export function DiagnosticoGoogle({
+export function GoogleDiagnostics({
   itens,
   idioma,
 }: {

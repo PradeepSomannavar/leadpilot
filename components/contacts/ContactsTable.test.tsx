@@ -15,7 +15,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ country: "BR", cliente_pela_agenda: false }),
 }));
 vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
-  useConversaNovaComEscolhaDeCanal: () => ({
+  useNewConversationWithChannelChoice: () => ({
     iniciarConversa: vi.fn(),
     abrindo: false,
     seletor: null,
@@ -23,7 +23,7 @@ vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
 }));
 vi.mock("@/hooks/contacts/useDeleteContact", () => ({
   useDeleteContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  mensagemDeBloqueioPorVinculo: vi.fn(() => "mensagem de bloqueio"),
+  relationshipBlockMessage: vi.fn(() => "mensagem de bloqueio"),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {

@@ -26,7 +26,7 @@ vi.mock("@/hooks/ai/useAgentInbox", () => ({
     return { data: { items: [], open_count: scenario.abertos } };
   },
 }));
-vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));
+vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useCentralSounds: () => undefined }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),

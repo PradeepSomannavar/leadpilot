@@ -172,7 +172,7 @@ describe("agenda-google-refresh — the round that needs to ESCALE to reconnect"
       ),
     );
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadRoute();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
 
@@ -191,7 +191,7 @@ describe("agenda-google-refresh — the round that needs to ESCALE to reconnect"
     rows = [connection()];
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadRoute();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 0, falhas: 1 });
@@ -204,7 +204,7 @@ describe("agenda-google-refresh — the round that needs to ESCALE to reconnect"
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "invalid_grant" }, 400));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadRoute();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary).toMatchObject({ reautenticar: 1, falhas: 0 });
@@ -215,7 +215,7 @@ describe("agenda-google-refresh — the round that needs to ESCALE to reconnect"
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "algo_desconhecido" }, 400));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadRoute();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary).toMatchObject({ renovadas: 0, reautenticar: 0, falhas: 1 });
@@ -247,7 +247,7 @@ describe("agenda-google-refresh — the right status for every Google response (
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answer);
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadRoute();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary).toMatchObject({ examinadas: 1, renovadas: 0 });

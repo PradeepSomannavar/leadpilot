@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData, useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale, useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useMemo, useState } from "react";
@@ -40,11 +40,11 @@ import {
   type DossierNode,
 } from "@/lib/followup/eventos-legiveis";
 import { OUTCOMES, statusCancelavel } from "@/lib/followup/vocabulario";
-import { useFollowupEnrollment, useIntervirNoFollowup } from "@/hooks/followup/useFollowupEnrollment";
+import { useFollowupEnrollment, useInterveneInFollowup } from "@/hooks/followup/useFollowupEnrollment";
 import { useCancelFollowupEnrollment } from "@/hooks/followup/useFollowupQueue";
 import { useT } from "@/hooks/i18n/useT";
 
-import { PlanoDeTempoBloco } from "./PlanoDeTempo";
+import { TimePlanBlock } from "./PlanoDeTempo";
 
 interface Props {
   id: string;
@@ -98,8 +98,8 @@ function Timeline({
   const t = useT();
   // At the component TOP, never inside `map`: a hook in a loop violates React's
   // Rules of Hooks, and the codemod that inserted them does not know this boundary.
-  const tagDoIdioma = useTagDeIdioma();
-  const localeDaData = useLocaleDeData();
+  const tagDoIdioma = useLanguageTag();
+  const localeDaData = useDateLocale();
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
 
   if (events.length === 0) {
@@ -149,11 +149,11 @@ function Timeline({
   );
 }
 
-export function DossieDoFollowup({ id, canWrite }: Props) {
-  const localeDaData = useLocaleDeData();
+export function FollowupDossier({ id, canWrite }: Props) {
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, isError } = useFollowupEnrollment(id);
-  const intervir = useIntervirNoFollowup();
+  const intervir = useInterveneInFollowup();
   const cancel = useCancelFollowupEnrollment();
   const [adiando, setAdiando] = useState(false);
   const [when, setWhen] = useState("");
@@ -359,7 +359,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
         </section>
       )}
 
-      <PlanoDeTempoBloco
+      <TimePlanBlock
         plano={data.plano_de_tempo}
         nos={data.nos}
         decididoRelativo={relative(data.plano_de_tempo?.decidido_em ?? null, localeDaData)}

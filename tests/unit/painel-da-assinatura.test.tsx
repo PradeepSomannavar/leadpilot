@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
+import { SubscriptionPanel } from "@/components/cobranca/PainelDaAssinatura";
 import type { DashboardData } from "@/lib/cobranca/painel";
 
 afterEach(cleanup);
@@ -24,12 +24,12 @@ const IN_TEST: DashboardData = {
 
 describe("PainelDaAssinatura", () => {
   it("exempt: says you don’t pay and have no limits", () => {
-    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: null, plano: null }} idioma="en" />);
+    render(<SubscriptionPanel dados={{ ...IN_TEST, assinatura: null, plano: null }} idioma="en" />);
     expect(screen.getByText("Your company has no billing plan: it doesn't pay and has no limits.")).toBeTruthy();
   });
 
   it("under test: the plan, test end date, and usage against limits", () => {
-    const { container } = render(<PainelDaAssinatura dados={IN_TEST} idioma="en" />);
+    const { container } = render(<SubscriptionPanel dados={IN_TEST} idioma="en" />);
     expect(screen.getByRole("heading").textContent).toContain("Básico");
     expect(screen.getByText(/^Free trial until/)).toBeTruthy();
     expect(container.querySelector('[data-uso="assentos"]')?.textContent).toBe("1 of 1");
@@ -38,13 +38,13 @@ describe("PainelDaAssinatura", () => {
   });
 
   it("first outstanding payment is separate from renewal delay", () => {
-    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "em_atraso", pagamento_inicial_pendente: true } }} idioma="en" />);
+    render(<SubscriptionPanel dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "em_atraso", pagamento_inicial_pendente: true } }} idioma="en" />);
     expect(screen.getByText("Awaiting the first payment. Access will be granted after confirmation.")).toBeTruthy();
     expect(screen.queryByText(/^Overdue since/)).toBeNull();
   });
 
   it("up to date: the status label, no test date", () => {
-    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "ativa", trial_ate: null } }} idioma="en" />);
+    render(<SubscriptionPanel dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "ativa", trial_ate: null } }} idioma="en" />);
     expect(screen.getByText("Up to date")).toBeTruthy();
     expect(screen.queryByText(/Free trial until/)).toBeNull();
   });
@@ -52,11 +52,11 @@ describe("PainelDaAssinatura", () => {
 
   it("the change of day is that of the company: 11pm in São Paulo (02am UTC) continues on the same day", () => {
     const data = { ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, trial_ate: "2026-10-11T02:00:00Z" } };
-    const { unmount } = render(<PainelDaAssinatura dados={data} idioma="en" />);
+    const { unmount } = render(<SubscriptionPanel dados={data} idioma="en" />);
     expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
     unmount();
 
-    render(<PainelDaAssinatura dados={{ ...data, fuso: "Marte/Olimpo" }} idioma="en" />);
+    render(<SubscriptionPanel dados={{ ...data, fuso: "Marte/Olimpo" }} idioma="en" />);
     expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
   });
 });

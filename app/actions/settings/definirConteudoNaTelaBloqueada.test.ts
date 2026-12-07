@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: mocks.supportWriteError }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { definirConteudoNaTelaBloqueada } from "./definirConteudoNaTelaBloqueada";
+import { setLockScreenContent } from "./definirConteudoNaTelaBloqueada";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -72,43 +72,43 @@ beforeEach(() => {
 
 describe("definirConteudoNaTelaBloqueada", () => {
   it("rejects a value outside the enum without touching the database", async () => {
-    expect(await definirConteudoNaTelaBloqueada("tudo" as never)).toEqual({ ok: false, erro: "invalido" });
+    expect(await setLockScreenContent("tudo" as never)).toEqual({ ok: false, erro: "invalido" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it.each(["viewer", "agent", "manager"])("rejects %s", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role });
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "sem_permissao" });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: false, erro: "sem_permissao" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it("rejects read-only support", async () => {
     mocks.supportWriteError.mockReturnValue("read-only");
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "somente_leitura" });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: false, erro: "somente_leitura" });
   });
 
   it("handles a missing session and a missing company", async () => {
     mocks.loadAuthUser.mockResolvedValueOnce(null);
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "sessao" });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: false, erro: "sessao" });
     mocks.resolveActiveOrg.mockResolvedValueOnce(null);
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "sem_empresa" });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: false, erro: "sem_empresa" });
   });
 
   it("rejects a session with pending two-step verification", async () => {
     mocks.isMfaOutstanding.mockResolvedValue(true);
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "mfa" });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: false, erro: "mfa" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it("does not write or audit the current value (the default 'nome')", async () => {
-    expect(await definirConteudoNaTelaBloqueada("nome")).toEqual({ ok: true, valor: "nome", mudou: false });
+    expect(await setLockScreenContent("nome")).toEqual({ ok: true, valor: "nome", mudou: false });
     expect(fake.gravado.updates).toEqual([]);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
   it("saves a new value to the session organization, preserves the other settings, audits, and revalidates", async () => {
-    expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: true, valor: "oculto", mudou: true });
+    expect(await setLockScreenContent("oculto")).toEqual({ ok: true, valor: "oculto", mudou: true });
     expect(fake.gravado.leituras).toEqual([ORG]);
     expect(fake.gravado.updates).toEqual([
       {

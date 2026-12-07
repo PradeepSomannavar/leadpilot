@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ModelosDeProposta } from "./_client";
+import { ProposalTemplates } from "./_client";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 
@@ -34,14 +34,14 @@ describe("ModelosDeProposta", () => {
   });
 
   it("the list shows Da plataforma and Personalizar", async () => {
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     await waitFor(() => expect(screen.getByText("Site institucional")).toBeInTheDocument());
     expect(screen.getByText(/Platform's/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Customize" })).toBeInTheDocument();
   });
 
   it("Personalizar calls POST with acao personalizar and base_slug", async () => {
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     fireEvent.click(await screen.findByRole("button", { name: "Customize" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/settings/proposal-templates", {
@@ -54,7 +54,7 @@ describe("ModelosDeProposta", () => {
   it("Voltar ao modelo da plataforma with false confirmation does not call DELETE", async () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     try {
-      render(<ModelosDeProposta />);
+      render(<ProposalTemplates />);
       fireEvent.click(await screen.findByRole("button", { name: "Go back to the platform template" }));
       await waitFor(() => expect(screen.getByText("E-commerce nosso")).toBeInTheDocument());
       expect(excluir).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe("ModelosDeProposta", () => {
   });
 
   it("a platform template has a Não usar button that calls POST ocultar", async () => {
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     const botoes = await screen.findAllByRole("button", { name: "Don't use" });
     fireEvent.click(botoes[0]!);
     await waitFor(() =>
@@ -79,7 +79,7 @@ describe("ModelosDeProposta", () => {
     get.mockResolvedValue({
       data: [{ slug: "ecommerce", nome: "E-commerce", origem: "plataforma", secoes: 3, version: 1, oculto: true }],
     });
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     await waitFor(() =>
       expect(screen.getByText("Off — doesn't appear for the AI or in the selector")).toBeInTheDocument(),
     );
@@ -96,7 +96,7 @@ describe("ModelosDeProposta", () => {
     get.mockResolvedValue({
       data: [{ slug: "empresa_locacao", nome: "Locação", origem: "empresa", secoes: 1, version: 1 }],
     });
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     await waitFor(() => expect(screen.getByText("Locação")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Don't use" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
@@ -108,7 +108,7 @@ describe("ModelosDeProposta", () => {
       vi.fn().mockResolvedValue({ ok: true, json: () => Promise.reject(new Error("Unexpected token")) }),
     );
     try {
-      render(<ModelosDeProposta />);
+      render(<ProposalTemplates />);
       await screen.findByText("Site institucional");
       const campo = screen.getByLabelText("Proposal file");
       fireEvent.change(campo, {
@@ -128,7 +128,7 @@ describe("ModelosDeProposta", () => {
 
   it("with ?salvo= in the URL, shows the saved-template banner and Fechar hides it", async () => {
     consulta.params = "salvo=Portal";
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
     const faixa = await screen.findByRole("status");
     expect(faixa).toHaveTextContent("Template «Portal» saved.");
 
@@ -138,7 +138,7 @@ describe("ModelosDeProposta", () => {
 
   it("with proposals disabled (404 not_found), shows a dedicated state with the path instead of staying at Carregando…", async () => {
     get.mockRejectedValue(new ApiError(404, "not_found", undefined, "req-1889", "Not found."));
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
 
     expect(await screen.findByText(/Proposals are turned off for this organization\./i)).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).toBeNull();
@@ -147,7 +147,7 @@ describe("ModelosDeProposta", () => {
 
   it("an error other than not_found still shows the error through showApiError, not the disabled state", async () => {
     get.mockRejectedValue(new ApiError(500, "internal_error", undefined, "req-1889", "Unexpected error."));
-    render(<ModelosDeProposta />);
+    render(<ProposalTemplates />);
 
     await waitFor(() => expect(showApiError).toHaveBeenCalled());
     expect(screen.queryByText(/propostas estão desligadas/i)).toBeNull();

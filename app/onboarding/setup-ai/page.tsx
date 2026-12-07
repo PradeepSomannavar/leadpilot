@@ -4,7 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
 import { SetupAiForm } from "./_form";
-import { InteligenciaDele } from "./_inteligencia";
+import { AiKeySetup } from "./_inteligencia";
 import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
@@ -43,7 +43,7 @@ export default async function SetupAiPage() {
         pessoa preencher abaixo produz um funcionário que responde. E é aqui que
         a chave passa a importar — um clique antes de ele ser criado com ela.
       */}
-      <InteligenciaDele
+      <AiKeySetup
         inicial={{
           origem: retrato.inteligencia.origemDaChave,
           provedor: retrato.inteligencia.provedor,

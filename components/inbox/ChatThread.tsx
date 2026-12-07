@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,14 +13,14 @@ import { MessageBubble } from "./MessageBubble";
 import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
 import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { NoteCard } from "./NoteCard";
-import { PassagemCard } from "./PassagemCard";
+import { ConversationHandoffCard } from "./PassagemCard";
 import { useThreadAutoScroll } from "@/hooks/inbox/useThreadAutoScroll";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 import { useConversationNotes } from "@/hooks/inbox/useConversationNotes";
-import { usePassagensDaConversa } from "@/hooks/inbox/usePassagensDaConversa";
+import { useConversationHandoffs } from "@/hooks/inbox/usePassagensDaConversa";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useDeleteNote } from "@/hooks/inbox/useDeleteNote";
-import { useAlterarMensagem } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
 import { useDebugToggle } from "@/hooks/ai/useDebugToggle";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -79,16 +79,16 @@ export function ChatThread({
   searchTerm = "",
   soNaCaixa: onlyInBox = false,
 }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const q = useMessagesRealtime(conversationId);
   const notes = useConversationNotes(conversationId);
-  const handoffsLocal = usePassagensDaConversa(conversationId);
+  const handoffsLocal = useConversationHandoffs(conversationId);
   const claim = useClaimConversation();
   const activeOrg = useActiveOrg();
   const currentUser = useUser();
   const deleteNote = useDeleteNote(conversationId ?? "");
-  const { editar: edit, apagar: deleteLocal, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react } = useAlterarMensagem(conversationId);
+  const { editar: edit, apagar: deleteLocal, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react } = useEditMessage(conversationId);
   const canManage = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   const canSend = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
   const channelChangesSent = carriesMessages(provider)
@@ -295,7 +295,7 @@ export function ChatThread({
             </div>
             {g.items.map((item) =>
               item.kind === "passagem" ? (
-                <PassagemCard
+                <ConversationHandoffCard
                   key={`passagem-${item.data.id}`}
                   cartao={item.data}
                   contatoId={contactId ?? null}

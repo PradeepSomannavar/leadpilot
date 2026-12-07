@@ -29,7 +29,7 @@ const ROTULO: Record<SoundType, { titulo: string; quando: string }> = {
   },
 };
 
-export function SonsDosAvisos() {
+export function NoticeSounds() {
   const t = useT();
   const qc = useQueryClient();
   const { user, activeOrg } = useAuth();

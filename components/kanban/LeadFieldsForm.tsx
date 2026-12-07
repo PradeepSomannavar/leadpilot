@@ -18,8 +18,8 @@ import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
-import { EcoDoValor } from "./EcoDoValor";
-import type { CampoConfirmadoDoDocumento } from "./RevisaoDoDocumento";
+import { ValueEcho } from "./EcoDoValor";
+import type { ConfirmedDocumentField } from "./RevisaoDoDocumento";
 
 interface FormShape {
   title: string;
@@ -30,8 +30,8 @@ interface FormShape {
   expected_close_date: string;
 }
 
-export interface ControleDosCamposDoNegocio {
-  confirmarCampo: (confirmed: CampoConfirmadoDoDocumento) => void;
+export interface DealFieldsControl {
+  confirmarCampo: (confirmed: ConfirmedDocumentField) => void;
 }
 
 interface Props {
@@ -40,7 +40,7 @@ interface Props {
   fieldDefs?: CustomFieldDef[];
   onSaved?: () => void;
   onCancel?: () => void;
-  controle?: Ref<ControleDosCamposDoNegocio>;
+  controle?: Ref<DealFieldsControl>;
   descricaoAlta?: boolean;
 }
 
@@ -183,7 +183,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
               placeholder="0,00"
               {...form.register("valueReais")}
             />
-            <EcoDoValor control={form.control} moeda={currencyOfValue} />
+            <ValueEcho control={form.control} moeda={currencyOfValue} />
             {form.formState.errors.valueReais && (
               <p className="text-xs text-error-fg">
                 {t(form.formState.errors.valueReais.message ?? "")}
@@ -211,7 +211,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
               placeholder="0,00"
               {...form.register("valorRecorrenteReais")}
             />
-            <EcoDoValor
+            <ValueEcho
               control={form.control}
               moeda={currencyOfValue}
               campo="valorRecorrenteReais"

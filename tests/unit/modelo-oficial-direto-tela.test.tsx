@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/hooks/auth/AuthProvider", async (original) => ({
   ...(await original<typeof Auth>()),
-  useLocaleDaOrgAtiva: () => h.localeDaOrg,
+  useActiveOrgLocale: () => h.localeDaOrg,
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));

@@ -5,7 +5,7 @@ import { countVariables, type DefinitionButton } from "@/lib/channels/template-c
 import { ArrowBendUpLeft, ArrowSquareOut, Checks, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-export function PreviaDaDefinicao({
+export function DefinitionPreview({
   cabecalho: header,
   midiaUrl: mediaUrl,
   corpo,

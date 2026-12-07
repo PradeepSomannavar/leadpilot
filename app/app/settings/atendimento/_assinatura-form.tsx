@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface AssinaturaConfig {
+export interface SignatureConfig {
   humanos: boolean;
   ia: boolean;
   nome_ia: string;
@@ -21,7 +21,7 @@ export interface AssinaturaConfig {
   por_agente: boolean;
 }
 
-export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
+export function SignatureForm({ initial }: { initial: SignatureConfig }) {
   const t = useT();
   const [form, setForm] = useState(initial);
   const [salvo, setSalvo] = useState(initial);

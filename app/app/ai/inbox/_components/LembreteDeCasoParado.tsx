@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
-  atualizarLembreteDeCasoParado,
-  type LembreteDeCasoParado as Lembrete,
+  updateStalledCaseReminder,
+  type StalledCaseReminder as Lembrete,
 } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,7 @@ function withSavedValue(options: number[], saved: number): number[] {
  * The organization's stalled-case reminder (migration 0766), on the Central inbox
  * where the reminder appears. Only administrators see the
  */
-export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembrete }) {
+export function StalledCaseReminder({ inicial: initialValue }: { inicial: Lembrete }) {
   const t = useT();
   const [inputValue, setInputValue] = useState<Lembrete>(initialValue);
   const [isPending, startTransition] = useTransition();
@@ -39,7 +39,7 @@ export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembr
 
   function save() {
     startTransition(async () => {
-      const result = await atualizarLembreteDeCasoParado(inputValue);
+      const result = await updateStalledCaseReminder(inputValue);
       if (result.ok) {
         toast.success(t("Stalled case reminder saved."));
         return;

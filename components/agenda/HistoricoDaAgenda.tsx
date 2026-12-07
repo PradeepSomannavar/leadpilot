@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 
@@ -12,11 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { AvatarDaPessoa } from "./AvatarDaPessoa";
-import { corDaTrilha } from "./paleta";
+import { PersonAvatar } from "./AvatarDaPessoa";
+import { trackColor } from "./paleta";
 import { STATUS_LABEL } from "@/lib/agenda/tipos";
 
-import type { Agendamento, Pessoa, AppointmentState } from "./tipos";
+import type { Appointment, Person, AppointmentState } from "./tipos";
 import { wallDate } from "@/lib/agenda/fuso";
 
 /** As quatro divisões do histórico. */
@@ -27,7 +27,7 @@ const ABAS = [
   { id: "cancelados", rotulo: "Canceled" },
 ] as const;
 
-export type AbaDoHistorico = (typeof ABAS)[number]["id"];
+export type HistoryTab = (typeof ABAS)[number]["id"];
 
 /** A VARIANTE do selo por situação. O RÓTULO não mora aqui. */
 const VARIANTE_DA_SITUACAO: Record<
@@ -41,8 +41,8 @@ const VARIANTE_DA_SITUACAO: Record<
   no_show: "error",
 };
 
-function separar(agendamentos: Agendamento[], agora: Date): Record<AbaDoHistorico, Agendamento[]> {
-  const vazio: Record<AbaDoHistorico, Agendamento[]> = {
+function separar(agendamentos: Appointment[], agora: Date): Record<HistoryTab, Appointment[]> {
+  const vazio: Record<HistoryTab, Appointment[]> = {
     proximos: [],
     aguardando: [],
     passados: [],
@@ -65,7 +65,7 @@ function separar(agendamentos: Agendamento[], agora: Date): Record<AbaDoHistoric
 }
 
 /** Histórico — LISTA, não grade. */
-export function HistoricoDaAgenda({
+export function CalendarHistory({
   agendamentos,
   pessoas,
   agora,
@@ -77,8 +77,8 @@ export function HistoricoDaAgenda({
   onConfirmar,
   className,
 }: {
-  agendamentos: Agendamento[];
-  pessoas: Pessoa[];
+  agendamentos: Appointment[];
+  pessoas: Person[];
   agora: Date;
   /**
    * O fuso RESOLVIDO da organização. Sem ele a lista imprime o relógio do
@@ -97,9 +97,9 @@ export function HistoricoDaAgenda({
   onConfirmar?: (id: string) => void;
   className?: string;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
-  const [aba, setAba] = React.useState<AbaDoHistorico>("proximos");
+  const [aba, setAba] = React.useState<HistoryTab>("proximos");
   const grupos = React.useMemo(() => separar(agendamentos, agora), [agendamentos, agora]);
   const daAba = grupos[aba];
 
@@ -173,7 +173,7 @@ export function HistoricoDaAgenda({
                   <span
                     aria-hidden
                     className="h-8 w-[3px] shrink-0 rounded-full"
-                    style={{ backgroundColor: corDaTrilha(pessoa?.trilha ?? 1) }}
+                    style={{ backgroundColor: trackColor(pessoa?.trilha ?? 1) }}
                   />
                   <div className="w-28 shrink-0">
                     <div className="text-sm font-medium tabular-nums first-letter:uppercase">
@@ -201,7 +201,7 @@ export function HistoricoDaAgenda({
                       {pessoa ? ` · ${t("with")} ${pessoa.nome}` : ""}
                     </div>
                   </div>
-                  {pessoa && <AvatarDaPessoa pessoa={pessoa} tamanho="sm" />}
+                  {pessoa && <PersonAvatar pessoa={pessoa} tamanho="sm" />}
                   <Badge variant={variante} className="shrink-0">
                     {t(STATUS_LABEL[a.situacao])}
                   </Badge>

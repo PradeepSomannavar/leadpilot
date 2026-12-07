@@ -10,7 +10,7 @@ import {
   type NavMetadata,
 } from "@/lib/navigation/catalogo";
 import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
-import { MODULOS_NA_TELA } from "@/app/admin/(protected)/sistema/_form";
+import { DISPLAY_MODULES } from "@/app/admin/(protected)/sistema/_form";
 import { combineInterfaces, interfaceDestinations, getAllowedNavigationItems } from "@/lib/navigation/interface";
 import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/instalacao/modulos";
 import { entradaDoCatalogo } from "@/lib/i18n/catalogos";
@@ -98,15 +98,15 @@ describe("where the module appears: the screen can tell you what turning on will
   });
 
   it("⭐ EVERY module answers the question: either it has a port in the CRM, or it declares where it appears", () => {
-    const withoutAnswer = MODULOS_NA_TELA.filter(
+    const withoutAnswer = DISPLAY_MODULES.filter(
       (m) => modulePlacement(m.modulo).length === 0 && !m.foraDoMenu,
     ).map((m) => m.modulo);
     expect(withoutAnswer).toEqual([]);
 
 
 
-    expect(MODULOS_NA_TELA.length).toBeGreaterThan(0);
-    expect(MODULOS_NA_TELA.filter((m) => m.foraDoMenu).map((m) => m.modulo)).toEqual([
+    expect(DISPLAY_MODULES.length).toBeGreaterThan(0);
+    expect(DISPLAY_MODULES.filter((m) => m.foraDoMenu).map((m) => m.modulo)).toEqual([
       "cobranca",
       "login_codex",
       "setores",
@@ -243,14 +243,14 @@ describe("no menu paths are handwritten", () => {
   });
 
   it("⭐ no text from `foraDoMenu` contains `›` — path there would be handwritten", () => {
-    const withPathInHand = MODULOS_NA_TELA.filter((m) => m.foraDoMenu?.includes("›")).map(
+    const withPathInHand = DISPLAY_MODULES.filter((m) => m.foraDoMenu?.includes("›")).map(
       (m) => m.modulo,
     );
     expect(withPathInHand).toEqual([]);
   });
 
   it("control: there is `foraDoMenu` text to measure (otherwise the case above is vacuum)", () => {
-    expect(MODULOS_NA_TELA.filter((m) => m.foraDoMenu).length).toBeGreaterThan(0);
+    expect(DISPLAY_MODULES.filter((m) => m.foraDoMenu).length).toBeGreaterThan(0);
   });
 
   it("⭐ every group with TEM hub module port — this is what validates reducing the filter to `sidebar`", () => {
@@ -265,15 +265,15 @@ describe("the gaps in the path guards and the menu rule", () => {
   it("⭐ no modules screen text has handwritten menu path", () => {
 
 
-    const withPath = MODULOS_NA_TELA.filter(
+    const withPath = DISPLAY_MODULES.filter(
       (m) => m.descricao.includes("›") || m.foraDoMenu?.includes("›"),
     ).map((m) => m.modulo);
     expect(withPath).toEqual([]);
   });
 
   it("control: the scan sees both fields (otherwise the case above is vacuum)", () => {
-    expect(MODULOS_NA_TELA.every((m) => typeof m.descricao === "string")).toBe(true);
-    expect(MODULOS_NA_TELA.filter((m) => m.foraDoMenu).length).toBeGreaterThan(0);
+    expect(DISPLAY_MODULES.every((m) => typeof m.descricao === "string")).toBe(true);
+    expect(DISPLAY_MODULES.filter((m) => m.foraDoMenu).length).toBeGreaterThan(0);
   });
 
   it("⭐ group WITHOUT hub: the door goes up to the menu when the company wrote the list by hand", () => {

@@ -5,10 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/hooks/i18n/useT";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { chaveDoQuadro, useBoard } from "@/hooks/kanban/useBoard";
-import { useMoveCard, type MoveArgs, type RecusaDeCampos, type RetomadaPendente } from "@/hooks/kanban/useMoveCard";
+import { boardKey, useBoard } from "@/hooks/kanban/useBoard";
+import { useMoveCard, type MoveArgs, type FieldRejection, type PendingResume } from "@/hooks/kanban/useMoveCard";
 import { useRenameStage } from "@/hooks/kanban/useRenameStage";
-import { CamposObrigatoriosDialog } from "./CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "./CamposObrigatoriosDialog";
 import { LoseLeadDialog } from "./LoseLeadDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
@@ -22,7 +22,7 @@ import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import { StageColumn } from "./StageColumn";
 import { LeadDossier } from "./LeadDossier";
-import { RetomarComoNovoNegocioDialog } from "./RetomarComoNovoNegocioDialog";
+import { ResumeAsNewDealDialog } from "./RetomarComoNovoNegocioDialog";
 import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import { fieldsByScope, pipelineFields } from "@/lib/leads/campos-do-funil";
 
@@ -92,8 +92,8 @@ export function KanbanBoard({
   const queryResult = useBoard(useExternal ? null : pipelineId);
   const qc = useQueryClient();
   const renameStage = useRenameStage(pipelineId);
-  const [rejectionOfFields, setRejectionOfFields] = useState<RecusaDeCampos | null>(null);
-  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [rejectionOfFields, setRejectionOfFields] = useState<FieldRejection | null>(null);
+  const [resumption, setResumption] = useState<PendingResume | null>(null);
   const [lossPending, setLossPending] = useState<MoveArgs | null>(null);
   const moveCard = useMoveCard(pipelineId, {
     onCamposFaltando: setRejectionOfFields,
@@ -195,7 +195,7 @@ export function KanbanBoard({
 
   const onMoveByList = useCallback(
     (lead: Lead, stageId: string) => {
-      const pipelineLocal = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? data?.leads ?? [];
+      const pipelineLocal = qc.getQueryData<BoardData>(boardKey(pipelineId))?.leads ?? data?.leads ?? [];
       const stageLocal2 = pipelineLocal.filter((l) => l.stage_id === stageId);
       moveTo({
         leadId: lead.id,
@@ -232,7 +232,7 @@ export function KanbanBoard({
       const before = destination.index > 0 ? destList[destination.index - 1] : null;
       const stageWhole =
         qc
-          .getQueryData<BoardData>(chaveDoQuadro(pipelineId))
+          .getQueryData<BoardData>(boardKey(pipelineId))
           ?.leads.filter((l) => l.stage_id === destStageId) ?? null;
       const after = nextInEntireStage(
         before ?? null,
@@ -338,7 +338,7 @@ export function KanbanBoard({
         />
       )}
 
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open={rejectionOfFields !== null}
         onOpenChange={(openLocal) => {
           if (!openLocal) setRejectionOfFields(null);
@@ -371,7 +371,7 @@ export function KanbanBoard({
         }}
       />
       {resumption && (
-        <RetomarComoNovoNegocioDialog
+        <ResumeAsNewDealDialog
           open
           onOpenChange={(v: boolean) => !v && setResumption(null)}
           leadId={resumption.leadId}

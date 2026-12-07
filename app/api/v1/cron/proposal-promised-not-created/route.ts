@@ -23,7 +23,7 @@ interface PromiseTask {
 }
 interface MinimalProposal { id: string; organization_id: string; lead_id: string; created_at: string }
 
-export function encontrarPromessasSemProposta(
+export function findPromisesWithoutProposal(
   input: {
     tarefas: readonly PromiseTask[];
     propostas: readonly MinimalProposal[];
@@ -45,9 +45,9 @@ export function encontrarPromessasSemProposta(
   });
 }
 
-export interface PromessaSemPropostaResult { sinalizadas: number }
+export interface PromiseWithoutProposalResult { sinalizadas: number }
 
-async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<PromessaSemPropostaResult> {
+async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<PromiseWithoutProposalResult> {
   const { data: tasks, error: tasksError } = await admin
     .from("crm_tasks")
     .select("id, organization_id, lead_id, source_kind, due_date, status, created_at")
@@ -67,7 +67,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     (orgs ?? []).filter((o) => enabledCapabilities(o.settings, modules).includes("propostas")).map((o) => o.id),
   );
 
-  const found = encontrarPromessasSemProposta(
+  const found = findPromisesWithoutProposal(
     { tarefas: tasks ?? [], propostas: proposals ?? [], orgsLigadas: enabledOrgs },
     new Date(),
   );
@@ -101,7 +101,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: PromessaSemPropostaResult;
+  let result: PromiseWithoutProposalResult;
   try {
     result = await run(createAdminClient(), requestId);
   } catch (err) {

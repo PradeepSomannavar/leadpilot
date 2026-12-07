@@ -119,7 +119,7 @@ function readOutcome(params: URLSearchParams | ReturnType<typeof useSearchParams
   return { chave: code, desfecho: OUTCOMES[code] ?? (ok ? OUTCOMES.agenda_conectada! : UNKNOWN_OUTCOME) };
 }
 
-export function AvisoDaConexaoGoogle() {
+export function GoogleConnectionNotice() {
   const t = useT();
   const params = useSearchParams();
   const router = useRouter();
@@ -192,4 +192,4 @@ export function AvisoDaConexaoGoogle() {
 }
 
 /** Export the codes this screen recognizes so the test can enforce coverage. */
-export const CODIGOS_CONHECIDOS = Object.keys(OUTCOMES);
+export const KNOWN_CODES = Object.keys(OUTCOMES);

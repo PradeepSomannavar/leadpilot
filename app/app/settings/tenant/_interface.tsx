@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { atualizarInterfaceDaEmpresa } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateCompanyInterface } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
@@ -26,7 +26,7 @@ interface Props {
  * Editor do menu lateral da EMPRESA (issue #1341), em Configurações → Empresa.
  * Reusa o mesmo editor da escolha por vínculo de propósito:
  */
-export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: Props) {
+export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Props) {
   const t = useT();
   const [value, setValue] = useState<InterfaceSettings>(() => readInterface(initial).settings);
   const [isPending, startTransition] = useTransition();
@@ -50,7 +50,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await atualizarInterfaceDaEmpresa(value);
+      const resultado = await updateCompanyInterface(value);
       if (resultado.ok) {
         toast.success(t("Company sidebar menu saved."));
         return;

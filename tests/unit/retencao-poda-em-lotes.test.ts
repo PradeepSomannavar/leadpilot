@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   GET,
-  MAX_LOTES,
-  type PodaDb,
-  TAMANHO_DO_LOTE,
-  houveEfeito,
-  podarHistorico,
+  MAX_BATCHES,
+  type PruneDb,
+  BATCH_SIZE,
+  hadEffect,
+  pruneHistory,
 } from "@/app/api/v1/cron/data-retention/route";
 
 import {
@@ -97,7 +97,7 @@ function databaseThatReturns(sequences: {
 
   erroMidia?: boolean;
 }): {
-  db: PodaDb;
+  db: PruneDb;
   chamadas: { nome: string; dias: number; limite: number }[];
 
   cortes: string[];
@@ -114,7 +114,7 @@ function databaseThatReturns(sequences: {
     rascunhos: [...(sequences.rascunhos ?? [0])],
     midia: [...(sequences.midia ?? [{ vencidas: 0, orfas: 0 }])],
   };
-  const db: PodaDb = {
+  const db: PruneDb = {
     async rpc(name, args) {
       const number = (callsByName.get(name) ?? 0) + 1;
       callsByName.set(name, number);
@@ -202,11 +202,11 @@ describe("interpretRetention — the knob never drops the product", () => {
 describe("pruneHistoric — the batch loop", () => {
   it("stops in the first incomplete batch (does not cost an extra trip)", async () => {
     const { db, chamadas: calls } = databaseThatReturns({
-      fila: [TAMANHO_DO_LOTE, 7],
+      fila: [BATCH_SIZE, 7],
       auditoria: [0],
     });
-    const r = await podarHistorico(db, {});
-    expect(r.jobs_apagados).toBe(TAMANHO_DO_LOTE + 7);
+    const r = await pruneHistory(db, {});
+    expect(r.jobs_apagados).toBe(BATCH_SIZE + 7);
     expect(r.lotes_fila).toBe(2);
     expect(r.fila_tem_resto).toBe(false);
     expect(r.lotes_auditoria).toBe(1);
@@ -217,34 +217,34 @@ describe("pruneHistoric — the batch loop", () => {
 
 
     const { db, chamadas: calls } = databaseThatReturns({
-      fila: Array.from({ length: MAX_LOTES + 5 }, () => TAMANHO_DO_LOTE),
+      fila: Array.from({ length: MAX_BATCHES + 5 }, () => BATCH_SIZE),
       auditoria: [0],
     });
-    const r = await podarHistorico(db, {});
-    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(MAX_LOTES);
-    expect(r.jobs_apagados).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
+    const r = await pruneHistory(db, {});
+    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(MAX_BATCHES);
+    expect(r.jobs_apagados).toBe(MAX_BATCHES * BATCH_SIZE);
     expect(r.fila_tem_resto).toBe(true);
   });
 
   it("asks bank for default days when .env is untouched", async () => {
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
     expect(calls[0]).toEqual({
       nome: "fn_podar_fila_de_jobs",
       dias: DEFAULT_QUEUE_RETENTION_DAYS,
-      limite: TAMANHO_DO_LOTE,
+      limite: BATCH_SIZE,
     });
     expect(calls[1]).toEqual({
       nome: "fn_expurgar_auditoria_vencida",
       dias: DEFAULT_AUDIT_RETENTION_DAYS,
-      limite: TAMANHO_DO_LOTE,
+      limite: BATCH_SIZE,
     });
     expect(r.avisos).toEqual([]);
   });
 
   it("raises the knob below it to the floor and returns the warning", async () => {
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const r = await podarHistorico(db, {
+    const r = await pruneHistory(db, {
       JOB_QUEUE_RETENTION_DAYS: "1",
       AUDIT_LOG_RETENTION_DAYS: "0",
     });
@@ -259,7 +259,7 @@ describe("pruneHistoric — the batch loop", () => {
 
 
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const r = await podarHistorico(db, { PROSPECCAO_RETENTION_DAYS: "5" });
+    const r = await pruneHistory(db, { PROSPECCAO_RETENTION_DAYS: "5" });
 
     const ofProspecting = calls.find((c) => c.nome === "fn_expurgar_prospeccao_vencida");
     expect(ofProspecting?.dias).toBe(MIN_PROSPECTING_RETENTION_DAYS);
@@ -270,13 +270,13 @@ describe("pruneHistoric — the batch loop", () => {
 
   it("drains Jev's observations with default 90 and raises the knob from 7 to floor 30 (0421)", async () => {
     const withoutKnob = databaseThatReturns({ fila: [0], auditoria: [0] });
-    await podarHistorico(withoutKnob.db, {});
+    await pruneHistory(withoutKnob.db, {});
     expect(withoutKnob.chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
       DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
     );
 
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const r = await podarHistorico(db, { JEV_OBSERVACOES_RETENTION_DAYS: "7" });
+    const r = await pruneHistory(db, { JEV_OBSERVACOES_RETENTION_DAYS: "7" });
     expect(calls.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
       MIN_JEV_OBSERVATION_RETENTION_DAYS,
     );
@@ -290,7 +290,7 @@ describe("pruneHistoric — the batch loop", () => {
       auditoria: [0],
       erroEm: ["fn_expurgar_auditoria_vencida"],
     });
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(r.jobs_apagados, "a poda que rodou ANTES da falha perdeu a contagem").toBe(5);
     expect(r.auditoria_apagada).toBe(0);
@@ -300,7 +300,7 @@ describe("pruneHistoric — the batch loop", () => {
   });
 
   it("error in ALL drains: rpc + media + drafts are named, without launching", async () => {
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc(name) {
         return { data: null, error: { message: `permission denied for function ${name}` } };
       },
@@ -311,7 +311,7 @@ describe("pruneHistoric — the batch loop", () => {
         return { data: null, error: { message: "permission denied for function fn_enfileirar_midia_vencida" } };
       },
     };
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
 
 
@@ -324,13 +324,13 @@ describe("pruneHistoric — the batch loop", () => {
   it("⭐ drain interrupted in the middle: batches that have ALREADY passed are in the report (#2645)", async () => {
     const { db } = databaseThatReturns({
       fila: [3],
-      auditoria: [TAMANHO_DO_LOTE, TAMANHO_DO_LOTE, TAMANHO_DO_LOTE],
+      auditoria: [BATCH_SIZE, BATCH_SIZE, BATCH_SIZE],
       falhaDepoisDe: { nome: "fn_expurgar_auditoria_vencida", lotes: 2 },
     });
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(r.auditoria_apagada, "o parcial dos lotes que passaram sumiu do relatório").toBe(
-      TAMANHO_DO_LOTE * 2,
+      BATCH_SIZE * 2,
     );
     expect(r.lotes_auditoria).toBe(2);
     expect(r.falhas).toEqual([expect.stringContaining("fn_expurgar_auditoria_vencida")]);
@@ -345,7 +345,7 @@ describe("pruneHistoric — the batch loop", () => {
       auditoria: [0],
       erroEm: ["fn_expurgar_auditoria_vencida"],
     });
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     const row = r.falhas.find((f) => f.includes("fn_expurgar_auditoria_vencida"))!;
     expect(row.startsWith("fn_expurgar_auditoria_vencida: ")).toBe(true);
@@ -353,7 +353,7 @@ describe("pruneHistoric — the batch loop", () => {
   });
 
   it("long error message is cut off at 300, like the old way (#2645)", async () => {
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc() {
         return { data: null, error: { message: "x".repeat(2000) } };
       },
@@ -364,7 +364,7 @@ describe("pruneHistoric — the batch loop", () => {
         return { data: { vencidas: 0, orfas: 0 }, error: null };
       },
     };
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
 
     expect(r.falhas).toHaveLength(16);
@@ -376,7 +376,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
   it("without knob, cuts 30 days behind the EXPIRATION date and reports the deadline", async () => {
     const { db, cortes } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const before = Date.now();
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(cortes).toHaveLength(1);
     const cut = Date.parse(cortes[0] as string);
@@ -394,7 +394,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
 
   it("knob below floor is RAISED to 7, with warning; garbage falls into pattern", async () => {
     const bottom = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const elevado = await podarHistorico(bottom.db, { DRAFT_RETENTION_DAYS: "1" });
+    const elevado = await pruneHistory(bottom.db, { DRAFT_RETENTION_DAYS: "1" });
     const cutElevado = Date.parse(bottom.cortes[0] as string);
     expect(Math.abs(cutElevado - (Date.now() - MIN_DRAFT_RETENTION_DAYS * 86_400_000))).toBeLessThan(
       10_000,
@@ -405,7 +405,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
 
 
     const lixo = databaseThatReturns({ fila: [0], auditoria: [0] });
-    const r = await podarHistorico(lixo.db, { DRAFT_RETENTION_DAYS: "trezentos" });
+    const r = await pruneHistory(lixo.db, { DRAFT_RETENTION_DAYS: "trezentos" });
     expect(r.retencao_rascunho_dias).toBe(DEFAULT_DRAFT_RETENTION_DAYS);
     expect(r.avisos).toEqual([expect.stringContaining("DRAFT_RETENTION_DAYS")]);
   });
@@ -414,27 +414,27 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
     const full = databaseThatReturns({
       fila: [0],
       auditoria: [0],
-      rascunhos: Array.from({ length: MAX_LOTES + 3 }, () => TAMANHO_DO_LOTE),
+      rascunhos: Array.from({ length: MAX_BATCHES + 3 }, () => BATCH_SIZE),
     });
-    const r = await podarHistorico(full.db, {});
-    expect(full.cortes).toHaveLength(MAX_LOTES);
-    expect(r.rascunhos_apagados).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
+    const r = await pruneHistory(full.db, {});
+    expect(full.cortes).toHaveLength(MAX_BATCHES);
+    expect(r.rascunhos_apagados).toBe(MAX_BATCHES * BATCH_SIZE);
     expect(r.rascunhos_tem_resto).toBe(true);
 
     const parcial = databaseThatReturns({
       fila: [0],
       auditoria: [0],
-      rascunhos: [TAMANHO_DO_LOTE, 12],
+      rascunhos: [BATCH_SIZE, 12],
     });
-    const r2 = await podarHistorico(parcial.db, {});
+    const r2 = await pruneHistory(parcial.db, {});
     expect(parcial.cortes).toHaveLength(2);
-    expect(r2.rascunhos_apagados).toBe(TAMANHO_DO_LOTE + 12);
+    expect(r2.rascunhos_apagados).toBe(BATCH_SIZE + 12);
     expect(r2.rascunhos_tem_resto).toBe(false);
     expect(r2.lotes_rascunhos).toBe(2);
   });
 
   it("error in the tenth pruning is NOMINATED and the sisters follow (#2508)", async () => {
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc() {
         return { data: 0, error: null };
       },
@@ -445,7 +445,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
         return { data: { vencidas: 0, orfas: 0 }, error: null };
       },
     };
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(r.falhas).toEqual([expect.stringContaining("conversation_drafts")]);
     expect(r.rascunhos_apagados).toBe(0);
@@ -455,7 +455,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
   });
 
   it("media pruning error (#1534) is NAMED and sisters follow (#2508)", async () => {
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc() {
         return { data: 0, error: null };
       },
@@ -466,7 +466,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
         return { data: null, error: { message: "permission denied for function fn_enfileirar_midia_vencida" } };
       },
     };
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(r.falhas).toEqual([expect.stringContaining("fn_enfileirar_midia_vencida")]);
     expect(r.midia_enfileirada).toBe(0);
@@ -562,55 +562,55 @@ describe("there wasEffect — both directions", () => {
   };
 
   it("round that did not delete anything DOES NOT occupy an audit line", () => {
-    expect(houveEfeito(base)).toBe(false);
+    expect(hadEffect(base)).toBe(false);
   });
 
   it("deleted nonce → audita, for the same reason as the other three", () => {
-    expect(houveEfeito({ ...base, nonces_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, nonces_apagados: 1 })).toBe(true);
   });
 
   it("...and deleted unsuccessful prospecting candidate → ALSO audit (0408)", () => {
-    expect(houveEfeito({ ...base, prospeccao_apagada: 1 })).toBe(true);
+    expect(hadEffect({ ...base, prospeccao_apagada: 1 })).toBe(true);
   });
 
   it("...and deleted Jev's expired observation → ALSO audit (0421)", () => {
-    expect(houveEfeito({ ...base, observacoes_do_jev_apagadas: 1 })).toBe(true);
+    expect(hadEffect({ ...base, observacoes_do_jev_apagadas: 1 })).toBe(true);
   });
 
   it("...and deleted expired draft → ALSO audit (issue #1686)", () => {
-    expect(houveEfeito({ ...base, rascunhos_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, rascunhos_apagados: 1 })).toBe(true);
   });
 
   it("...and erased trace of the expired shift → ALSO audit (0778, #3201)", () => {
-    expect(houveEfeito({ ...base, tracos_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, tracos_apagados: 1 })).toBe(true);
   });
 
   it("...and deleted the unsuccessful golden set candidate → ALSO audit (0428)", () => {
-    expect(houveEfeito({ ...base, candidatos_do_golden_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, candidatos_do_golden_apagados: 1 })).toBe(true);
   });
 
   it("deleted job → audit; deleted audit → audit", () => {
 
 
-    expect(houveEfeito({ ...base, jobs_apagados: 1 })).toBe(true);
-    expect(houveEfeito({ ...base, auditoria_apagada: 1 })).toBe(true);
+    expect(hadEffect({ ...base, jobs_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, auditoria_apagada: 1 })).toBe(true);
   });
 
   it("...and deleted the conversation about the case → ALSO audit (migration 0281)", () => {
-    expect(houveEfeito({ ...base, conversa_do_caso_apagada: 1 })).toBe(true);
+    expect(hadEffect({ ...base, conversa_do_caso_apagada: 1 })).toBe(true);
   });
 
   it("...and deleted expired ticket → ALSO audit (migration 0291)", () => {
-    expect(houveEfeito({ ...base, passagens_apagadas: 1 })).toBe(true);
+    expect(hadEffect({ ...base, passagens_apagadas: 1 })).toBe(true);
   });
 
   it("...and deleted overdue notice delivery → ALSO audit (migration 0292)", () => {
-    expect(houveEfeito({ ...base, avisos_de_caso_apagados: 1 })).toBe(true);
-    expect(houveEfeito({ ...base, avisos_de_agendamento_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, avisos_de_caso_apagados: 1 })).toBe(true);
+    expect(hadEffect({ ...base, avisos_de_agendamento_apagados: 1 })).toBe(true);
   });
 
   it("...and deleted the calendar mirror → ALSO audit (migration 0187)", () => {
-    expect(houveEfeito({ ...base, espelho_apagado: 1 })).toBe(true);
+    expect(hadEffect({ ...base, espelho_apagado: 1 })).toBe(true);
   });
 });
 

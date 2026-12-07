@@ -25,7 +25,7 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
 }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
 vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({
-  usePassagensDaConversa: () => state.passagens,
+  useConversationHandoffs: () => state.passagens,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -37,10 +37,10 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u-1" }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/MessageBubble", () => ({ MessageBubble: () => <div /> }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }));
+vi.mock("@/components/inbox/PassagemCard", () => ({ ConversationHandoffCard: () => null }));
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 

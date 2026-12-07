@@ -222,14 +222,14 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomaticoAtivo: () => ({ data: false }) }));
+vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomationEnabled: () => ({ data: false }) }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: ({ conversation }: { conversation: { id: string } }) => (
     <div data-testid="linha">{conversation.id}</div>
   ),
 }));
 vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
-  useMarcarComoExemplo: () => ({ alternar: () => undefined, salvando: false }),
+  useMarkAsExample: () => ({ alternar: () => undefined, salvando: false }),
 }));
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");

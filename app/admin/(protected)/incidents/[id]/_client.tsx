@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import Link from "next/link";
 import { formatDistanceToNow, format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +47,7 @@ interface IncidentDetailClientProps {
 }
 
 export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, error } = useAdminIncident(id);
 

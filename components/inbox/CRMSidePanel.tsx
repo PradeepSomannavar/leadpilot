@@ -1,25 +1,25 @@
 "use client";
 
-import { BotaoMarcarSemInteresse } from "@/components/contacts/BotaoMarcarSemInteresse";
-import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
-import { RoteirosDoContato } from "@/components/contacts/RoteirosDoContato";
-import { AcervoSearch } from "./AcervoSearch";
+import { MarkNotInterestedButton } from "@/components/contacts/BotaoMarcarSemInteresse";
+import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
+import { ContactScripts } from "@/components/contacts/RoteirosDoContato";
+import { KnowledgeCollectionSearch } from "./AcervoSearch";
 import { LeadEnrichment } from "./LeadEnrichment";
-import { AnuncioDoContato, type AnuncioDeOrigem, type AnuncioMaisRecente } from "./AnuncioDoContato";
-import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
+import { ContactAd, type SourceAd, type MostRecentAd } from "./AnuncioDoContato";
+import { ContactRecentPurchases } from "@/components/contacts/UltimasCompras";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
 import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
 import type { OfferRejectionStatus } from "@/lib/lgpd/sem-interesse";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { roleAtLeast } from "@/lib/auth/types";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +37,10 @@ import { readCurrencyField, currencyFieldValue } from "@/lib/leads/campo-de-moed
 import { DEFAULT_CURRENCY, formatDealValue, currencySymbol } from "@/lib/money";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { ContactTagsEditor } from "./ContactTagsEditor";
-import { TarefasDaDemanda } from "./TarefasDaDemanda";
-import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
-import { FollowupDoContato } from "./FollowupDoContato";
-import { DialogoDosModulos } from "./DialogoDosModulos";
+import { RequestTasks } from "./TarefasDaDemanda";
+import { NewConversationTask } from "./NovaTarefaDaConversa";
+import { ContactFollowup } from "./FollowupDoContato";
+import { ModulesDialog } from "./DialogoDosModulos";
 import {
   defaultModules,
   type SidebarModuleId,
@@ -58,7 +58,7 @@ import { cn } from "@/lib/utils";
 import { NEW_MESSAGE_NEXT_STEP } from "@/lib/atendimento/proximo-passo-padrao";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { AtalhosDoNegocio } from "@/components/kanban/AtalhosDoCard";
+import { DealShortcuts } from "@/components/kanban/AtalhosDoCard";
 import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
 
 interface Props {
@@ -302,7 +302,7 @@ function TagsOfDeal({ tags }: { tags: string[] | null | undefined }) {
     <div data-testid="inbox-lead-tags" className="flex flex-wrap items-center gap-1 pt-0.5">
       <span className="text-[10px] text-muted-foreground">{t("Deal tags")}:</span>
       {tags.map((tag) => (
-        <ChipDeEtiqueta key={tag} tag={tag} className="h-4 px-1.5 text-[10px]" />
+        <TagChip key={tag} tag={tag} className="h-4 px-1.5 text-[10px]" />
       ))}
     </div>
   );
@@ -708,7 +708,7 @@ export function CRMSidePanel({
   const canSeePortfolio = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
   const canOpenArchive = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "manager");
   const canMarkWithoutInterest = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const contact = conversation?.contacts ?? null;
   const contactId = contact?.id ?? null;
@@ -728,7 +728,7 @@ export function CRMSidePanel({
   const [requests, setRequests] = useState<RequestRow[] | null>(null);
   const [facts, setFacts] = useState<Array<{ id: string; headline: string; body: string }>>([]);
   const [history, setHistory] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
-  const [ads, setAds] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
+  const [ads, setAds] = useState<{ origem: SourceAd | null; recente: MostRecentAd | null }>({ origem: null, recente: null });
   const [rejectionOfOffers, setRejectionOfOffers] = useState<OfferRejectionStatus | undefined>(undefined);
   const [summaryContactId, setSummaryContactId] = useState<string | null>(null);
   const [errorLocal3, setErrorLocal] = useState(false);
@@ -781,8 +781,8 @@ export function CRMSidePanel({
             demandas: RequestRow[];
             fatos?: Array<{ id: string; headline: string; body: string }>;
             historico?: Array<{ id: string; desfecho: string; fechada_em: string }>;
-            anuncio_de_origem?: AnuncioDeOrigem | null;
-            anuncio_mais_recente?: AnuncioMaisRecente | null;
+            anuncio_de_origem?: SourceAd | null;
+            anuncio_mais_recente?: MostRecentAd | null;
             recusa_de_ofertas?: OfferRejectionStatus;
           };
         }>(`/api/v1/contacts/${contactId}/crm-summary`);
@@ -887,7 +887,7 @@ export function CRMSidePanel({
           {contact?.phone_number && (
             <div className="text-xs text-muted-foreground">{phoneForDisplay(contact.phone_number)}</div>
           )}
-          <AtalhosDoNegocio
+          <DealShortcuts
             atalhos={dealActive?.atalhos}
             lead={dealActive}
             contactId={contactId}
@@ -918,7 +918,7 @@ export function CRMSidePanel({
             )}
             {contactId && !readonly && canMarkWithoutInterest && !contact?.is_anonymized &&
               summaryContactId === contactId && !errorLocal3 && rejectionOfOffers === null && (
-                <BotaoMarcarSemInteresse contactId={contactId} compacto onMarcado={reload} />
+                <MarkNotInterestedButton contactId={contactId} compacto onMarcado={reload} />
               )}
             {contactId && (
               <Button asChild size="sm" variant="ghost" className="h-11 px-2 text-xs lg:h-7">
@@ -938,7 +938,7 @@ export function CRMSidePanel({
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {tags.map((tag) => (
-              <ChipDeEtiqueta key={tag} tag={tag} className="h-4 px-1.5 text-[10px]" />
+              <TagChip key={tag} tag={tag} className="h-4 px-1.5 text-[10px]" />
             ))}
           </div>
         )}
@@ -962,13 +962,13 @@ export function CRMSidePanel({
 
     carteira: contactId && canSeePortfolio ? (
       <section data-testid="inbox-bloco-carteira">
-        <CartaoDaCarteira contactId={contactId} />
+        <PortfolioCard contactId={contactId} />
       </section>
     ) : null,
 
     anuncio:
       contactId && summaryContactId === contactId && !errorLocal3 ? (
-        <AnuncioDoContato contactId={contactId} origem={ads.origem} recente={ads.recente} />
+        <ContactAd contactId={contactId} origem={ads.origem} recente={ads.recente} />
       ) : null,
 
     "perfil-enriquecido": (
@@ -1052,7 +1052,7 @@ export function CRMSidePanel({
     ),
 
     tarefas: (
-      <TarefasDaDemanda
+      <RequestTasks
         demandaId={requests?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
         contactId={contactId}
         leadId={dealActiveId}
@@ -1062,7 +1062,7 @@ export function CRMSidePanel({
 
     followup: contactId && !contact?.is_anonymized ? (
       <>
-        <FollowupDoContato
+        <ContactFollowup
           contactId={contactId}
           conversationId={conversation?.id ?? null}
           somenteLeitura={Boolean(user.support)}
@@ -1088,7 +1088,7 @@ export function CRMSidePanel({
     ),
 
     roteiros: contactId && !contact?.is_anonymized ? (
-      <RoteirosDoContato contactId={contactId} variante="painel" />
+      <ContactScripts contactId={contactId} variante="painel" />
     ) : null,
 
     leads: (
@@ -1121,7 +1121,7 @@ export function CRMSidePanel({
 
     compras: contactId && !contact?.is_anonymized ? (
       <>
-        <UltimasComprasDoContato contactId={contactId} />
+        <ContactRecentPurchases contactId={contactId} />
         <Separator />
       </>
     ) : null,
@@ -1208,7 +1208,7 @@ export function CRMSidePanel({
         <p className="mt-1 mb-2 text-xs text-muted-foreground">
           {t("Ask the way the AI would ask — the answer comes with the source of each excerpt.")}
         </p>
-        <AcervoSearch podeAbrirFonte={canOpenArchive} />
+        <KnowledgeCollectionSearch podeAbrirFonte={canOpenArchive} />
       </section>
     ),
   };
@@ -1219,7 +1219,7 @@ export function CRMSidePanel({
         className="sticky top-0 z-10 -mx-4 -mt-4 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-1"
         data-testid="inbox-cabecalho-do-painel"
       >
-        <DialogoDosModulos modulos={modules} onSalvos={setModules} />
+        <ModulesDialog modulos={modules} onSalvos={setModules} />
         {onToggleCollapsed ? (
           <ButtonOfCollapseOfPanel recolhido={false} onAlternar={onToggleCollapsed} />
         ) : (
@@ -1243,7 +1243,7 @@ export function CRMSidePanel({
       )}
 
       {contactId && taskDialogOpen && (
-        <NovaTarefaDaConversa
+        <NewConversationTask
           contactId={contactId}
           leadId={dealActiveId ?? null}
           demandaId={requests?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}

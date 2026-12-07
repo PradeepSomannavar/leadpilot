@@ -36,7 +36,7 @@ vi.mock("@/components/inbox/ConversationListItem", () => ({
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "subscribed", ultimaEntrega: { current: null } }),
 }));
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({ useRefetchDeSeguranca: () => ({}) }));
+vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({ useSafetyRefetch: () => ({}) }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({
   prepareRealtimeAuthentication: vi.fn().mockResolvedValue(undefined),
@@ -71,7 +71,7 @@ vi.mock("@/components/inbox/InboxKeyboardShortcuts", () => ({
   InboxKeyboardShortcuts: () => null,
 }));
 vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: () => null }));
-vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: () => null }));
+vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ ClosedWindowNotice: () => null }));
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 

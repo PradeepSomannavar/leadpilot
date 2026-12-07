@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { definirMetaMensal: setGoalMensal } = await import("@/app/actions/settings/definirMetaMensal");
+const { setMonthlyGoal: setGoalMensal } = await import("@/app/actions/settings/definirMetaMensal");
 
 beforeEach(() => {
   role = "manager";

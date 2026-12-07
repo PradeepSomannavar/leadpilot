@@ -29,11 +29,11 @@ import {
   type ConditionOperator,
 } from "@/lib/followup/vocabulario";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { etapasPorFunil, nomeDaEtapa } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName } from "@/hooks/followup/useEtapasDeGatilho";
 import { useT } from "@/hooks/i18n/useT";
 
-import { useEtapasDoFluxo } from "../EtapasDoFluxo";
-import { regraEmBranco } from "../nodes/nodeVisuals";
+import { useFlowStages } from "../EtapasDoFluxo";
+import { blankRule } from "../nodes/nodeVisuals";
 import type { ConfigOf } from "./shared";
 
 /**
@@ -80,8 +80,8 @@ export function ConditionForm({
   ramosLigados?: string[];
 }) {
   const t = useT();
-  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed, nomes: names } = useEtapasDoFluxo();
-  const pipelines = etapasPorFunil(stages);
+  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed, nomes: names } = useFlowStages();
+  const pipelines = stagesByPipeline(stages);
   const [combinator, setCombinator] = useState(config.combinator);
   const [branching, setBranching] = useState<Branching>(config.branching ?? "combined");
   const [checks, setChecks] = useState(config.checks);
@@ -394,7 +394,7 @@ export function ConditionForm({
         size="sm"
         disabled={checks.length >= 10}
         onClick={() => {
-          const newItem: Check = regraEmBranco();
+          const newItem: Check = blankRule();
           const next = perRule
             ? withStableIds([...checks, newItem])
             : [...checks, newItem];
@@ -421,7 +421,7 @@ function StageValue({
   onEscolher: onChoose,
 }: {
   valor: string;
-  funis: ReturnType<typeof etapasPorFunil>;
+  funis: ReturnType<typeof stagesByPipeline>;
   carregando: boolean;
   falhou: boolean;
   onEscolher: (stageId: string) => void;
@@ -445,7 +445,7 @@ function StageValue({
               <SelectLabel>{pipeline.nome}</SelectLabel>
               {pipeline.etapas.map((stage) => (
                 <SelectItem key={stage.stageId} value={stage.stageId}>
-                  {nomeDaEtapa(stage)}
+                  {stageName(stage)}
                 </SelectItem>
               ))}
             </SelectGroup>

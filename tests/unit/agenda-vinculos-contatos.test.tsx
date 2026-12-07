@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/v1/agenda/vinculos/route";
-import { VinculoDaMarcacao } from "@/components/agenda/VinculoDaMarcacao";
+import { BookingLink } from "@/components/agenda/VinculoDaMarcacao";
 
 const deps = vi.hoisted(() => ({ role: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
@@ -142,7 +142,7 @@ describe("Address Book contacts by displayed name", () => {
     const onChange = vi.fn();
     render(
       <QueryClientProvider client={qc}>
-        <VinculoDaMarcacao contactId="" conversationId="" onChange={onChange} />
+        <BookingLink contactId="" conversationId="" onChange={onChange} />
       </QueryClientProvider>,
     );
     const wait = { timeout: 5000 };

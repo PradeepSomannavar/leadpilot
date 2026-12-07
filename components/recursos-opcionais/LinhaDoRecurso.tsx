@@ -19,7 +19,7 @@ const VARIANT: Record<FeatureState, "success" | "neutral" | "info" | "warning"> 
   nao_lido: "warning",
 };
 
-export function LinhaDoRecurso({
+export function FeatureRow({
   recurso: feature,
   estado: state,
   rotuloDoEstado: labelOfState,

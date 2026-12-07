@@ -12,7 +12,7 @@ export interface UploadedMedia {
   kind: "image" | "video" | "audio" | "document";
 }
 
-export type DestinoDoUpload = "mensagem" | "nota";
+export type UploadDestination = "mensagem" | "nota";
 
 export function useUploadMedia() {
   return useMutation({
@@ -20,7 +20,7 @@ export function useUploadMedia() {
       conversationId: string;
       file: File | Blob;
       filename?: string;
-      destino?: DestinoDoUpload;
+      destino?: UploadDestination;
       notaDeVoz?: boolean;
     }) => {
       const form = new FormData();

@@ -12,7 +12,7 @@ import {
 } from "@/lib/channels/janela";
 import { cn } from "@/lib/utils";
 
-export function JanelaSelo({
+export function WindowBadge({
   provider,
   lastInboundAt,
 }: {

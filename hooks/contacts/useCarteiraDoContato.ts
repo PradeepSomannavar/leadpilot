@@ -5,23 +5,23 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { PortfolioView } from "@/lib/carteira/tela";
 
-export interface CarteiraDoContatoNaTela extends PortfolioView {
+export interface DisplayContactPortfolio extends PortfolioView {
   contact_id: string;
 }
 
-export function useCarteiraDoContato(contactId: string, enabled = true) {
+export function useContactPortfolio(contactId: string, enabled = true) {
   return useQuery({
     queryKey: ["carteira-do-contato", contactId],
     enabled: enabled && !!contactId,
     staleTime: 30_000,
     queryFn: async () =>
-      (await apiClient.get<{ data: CarteiraDoContatoNaTela }>(
+      (await apiClient.get<{ data: DisplayContactPortfolio }>(
         `/api/v1/contacts/${contactId}/carteira`,
       )).data,
   });
 }
 
-export function useDefinirCarteira(contactId: string) {
+export function useSetPortfolio(contactId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ownerUserId: string | null) =>

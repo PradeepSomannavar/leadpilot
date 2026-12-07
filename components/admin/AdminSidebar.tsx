@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
+import { ProductMark } from "@/components/branding/MarcaDoProduto";
 import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";
@@ -40,7 +40,7 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
       <div className="flex h-14 items-center gap-3 border-b px-4">
         {/* O nome já está escrito ao lado — o símbolo é reforço, não legenda. */}
         {isProductBranding(marca) && (
-          <SimboloDoProduto nome={marca.name} decorativo className="h-8 w-8" />
+          <ProductMark nome={marca.name} decorativo className="h-8 w-8" />
         )}
         <div className="flex flex-col">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">

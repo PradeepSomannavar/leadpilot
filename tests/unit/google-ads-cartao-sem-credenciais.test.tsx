@@ -4,7 +4,7 @@ import path from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FormularioDeConversoesGoogle } from "@/app/app/settings/conversoes/_formGoogle";
+import { GoogleConversionsForm } from "@/app/app/settings/conversoes/_formGoogle";
 import type { GoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -33,7 +33,7 @@ function linksOfConnect(container: HTMLElement): Element[] {
 describe("Google Ads card", () => {
   it("without credentials: no link to connect, and says what is missing by name", () => {
     const { container } = render(
-      <FormularioDeConversoesGoogle
+      <GoogleConversionsForm
         estado={WITHOUT_CONNECTION}
         idioma="en"
         configurado={false}
@@ -49,7 +49,7 @@ describe("Google Ads card", () => {
 
   it("without credentials and ALREADY connected before: neither the form nor the reconnect appear", () => {
     const { container } = render(
-      <FormularioDeConversoesGoogle
+      <GoogleConversionsForm
         estado={{ ...WITHOUT_CONNECTION, temRefreshToken: true, customerId: "1234567890" }}
         idioma="en"
         configurado={false}
@@ -62,7 +62,7 @@ describe("Google Ads card", () => {
 
   it("with the credentials: the connect button appears", () => {
     const { container } = render(
-      <FormularioDeConversoesGoogle estado={WITHOUT_CONNECTION} idioma="en" configurado falta={[]} />,
+      <GoogleConversionsForm estado={WITHOUT_CONNECTION} idioma="en" configurado falta={[]} />,
     );
     expect(linksOfConnect(container)).toHaveLength(1);
     expect(screen.queryByTestId("google-ads-nao-configurado")).toBeNull();

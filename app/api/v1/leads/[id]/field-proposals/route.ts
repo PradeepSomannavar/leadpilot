@@ -16,7 +16,7 @@ interface RouteCtx {
 }
 
 /** A pending proposal, with what REVIEW needs to decide. */
-export interface PropostaDeCampoDoNegocio {
+export interface DealFieldProposal {
   id: string;
   campo: string;
   /** The label the owner gave it in the pipeline; if unavailable, use the key. */
@@ -98,7 +98,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const stored = ((lead as { custom_fields?: unknown }).custom_fields ??
     {}) as Record<string, unknown>;
 
-  const proposals: PropostaDeCampoDoNegocio[] = (rows ?? []).map((l) => {
+  const proposals: DealFieldProposal[] = (rows ?? []).map((l) => {
     const row = l as unknown as {
       id: string;
       campo: string;

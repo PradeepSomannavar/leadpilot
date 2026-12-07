@@ -19,8 +19,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("sonner", () => ({ toast: toastFalse }));
 
 import {
-  AvisoDaConexaoGoogle,
-  CODIGOS_CONHECIDOS,
+  GoogleConnectionNotice,
+  KNOWN_CODES,
 } from "@/app/app/agenda/_components/AvisoDaConexaoGoogle";
 
 
@@ -32,7 +32,7 @@ afterEach(cleanup);
 
 function openCalendarWith(query: string) {
   urlOfScreen.query = query;
-  return render(<AvisoDaConexaoGoogle />);
+  return render(<GoogleConnectionNotice />);
 }
 
 type Range = { texto: string; acao: string; ofereceReconectar: boolean };
@@ -90,12 +90,12 @@ describe("Google connection warning — every outcome speaks", () => {
 
 
     expect(
-      CODIGOS_CONHECIDOS.length,
+      KNOWN_CODES.length,
       "a lista de códigos veio vazia — a varredura perdeu o export e todo " +
         "caso abaixo passaria sem exercitar nada",
     ).toBeGreaterThan(5);
 
-    for (const code of CODIGOS_CONHECIDOS) {
+    for (const code of KNOWN_CODES) {
       vi.clearAllMocks();
       const { unmount } = openCalendarWith(`erro=${code}`);
       const hasRange = screen.queryByTestId("aviso-conexao-google") !== null;
@@ -116,7 +116,7 @@ describe("Google connection warning — every outcome speaks", () => {
   });
 
   it("every track that STAYS on the screen tells you the next step", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+    const faixas = KNOWN_CODES.map((code) => [code, rangeOf(`erro=${code}`)] as const)
       .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
 
     expect(
@@ -147,7 +147,7 @@ describe("Google connection warning — the phrase is for those who don't progra
   ];
 
   it("no track dumps machine identifier on screen", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+    const faixas = KNOWN_CODES.map((code) => [code, rangeOf(`erro=${code}`)] as const)
       .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
     expect(faixas.length, "varredura vazia: nada foi inspecionado").toBeGreaterThan(0);
 
@@ -162,7 +162,7 @@ describe("Google connection warning — the phrase is for those who don't progra
   });
 
   it("no track blame whoever is using it", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+    const faixas = KNOWN_CODES.map((code) => [code, rangeOf(`erro=${code}`)] as const)
       .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
     expect(faixas.length, "varredura vazia: nada foi inspecionado").toBeGreaterThan(0);
 
@@ -296,7 +296,7 @@ describe("Google connection warning - URL does not repeat warning", () => {
     expect(screen.getByTestId("aviso-conexao-google")).toBeTruthy();
 
     urlOfScreen.query = "";
-    rerender(<AvisoDaConexaoGoogle />);
+    rerender(<GoogleConnectionNotice />);
 
     expect(
       screen.queryByTestId("aviso-conexao-google"),
@@ -347,7 +347,7 @@ describe("Google connection notice — the contract with whoever WRITES the code
 
   it("all code written by routes has a sentence on this screen", () => {
     const withoutPhrase = codesWrittenByRoutes().filter(
-      (code) => !CODIGOS_CONHECIDOS.includes(code) && !DEBT_FROZEN.has(code),
+      (code) => !KNOWN_CODES.includes(code) && !DEBT_FROZEN.has(code),
     );
     expect(
       withoutPhrase,

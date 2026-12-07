@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowRight, ChatCircle } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
-import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
+import { OpenLeadConversation, hasTargetToOpen } from "./AbrirConversaDoLead";
 
-export function ConversaNoDossie({
+export function DossierConversation({
   conversa: conversation,
   contactId,
   phone,
@@ -18,8 +18,8 @@ export function ConversaNoDossie({
   const t = useT();
   if (conversation === undefined) return null;
   if (conversation === null) {
-    return temAlvoParaAbrir(contactId, phone) ? (
-      <AbrirConversaDoLead contactId={contactId} phone={phone} variante="dossie" />
+    return hasTargetToOpen(contactId, phone) ? (
+      <OpenLeadConversation contactId={contactId} phone={phone} variante="dossie" />
     ) : null;
   }
 

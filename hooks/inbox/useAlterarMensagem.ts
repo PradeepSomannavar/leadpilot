@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 
-export function useAlterarMensagem(conversationId: string | null) {
+export function useEditMessage(conversationId: string | null) {
   const qc = useQueryClient();
   const t = useT();
   const edit = useMutation({

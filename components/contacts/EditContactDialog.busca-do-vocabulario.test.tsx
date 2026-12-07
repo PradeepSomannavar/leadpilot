@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -55,7 +55,7 @@ function wrap(ui: ReactNode) {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <ProvedorDeCoresDasEtiquetas>{ui}</ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>{ui}</TagColorsProvider>
     </QueryClientProvider>,
   );
 }

@@ -6,7 +6,7 @@ import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
-import { Faturamento } from "./_client";
+import { Invoicing } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export default async function Page() {
           {t("How much came in, in what form, and how much each person has to receive.")}
         </p>
       </div>
-      <Faturamento podeLancar={ROLE_RANK[org.role] >= ROLE_RANK.agent} moedaDaOrg={orgCurrency} />
+      <Invoicing podeLancar={ROLE_RANK[org.role] >= ROLE_RANK.agent} moedaDaOrg={orgCurrency} />
     </div>
   );
 }

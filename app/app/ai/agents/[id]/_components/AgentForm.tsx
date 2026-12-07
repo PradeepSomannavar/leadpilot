@@ -27,10 +27,10 @@ import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
-import { CHAVE_DA_INSTALACAO, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
+import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
 import { channelStateLabel } from "@/lib/channels/estado";
 import { decideTestModeNotice } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
-import { AvisoDoModoDeTeste } from "./AvisoDoModoDeTeste";
+import { TestModeNotice } from "./AvisoDoModoDeTeste";
 import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
 import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";
 import {
@@ -38,28 +38,28 @@ import {
   AGENT_NAME_IN_USE,
   DRAFT_SAVED_NAME_UNCHANGED,
 } from "@/lib/ai/agents/nome-repetido";
-import { ToolPicker, useCatalogoDeFerramentas } from "./ToolPicker";
+import { ToolPicker, useToolCatalog } from "./ToolPicker";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
 import { HandoffKeywordsInput } from "./HandoffKeywordsInput";
-import { LimiarDeSentimento } from "./LimiarDeSentimento";
-import { VozDoAgente } from "./VozDoAgente";
+import { SentimentThreshold } from "./LimiarDeSentimento";
+import { AgentVoice } from "./VozDoAgente";
 import { FollowupFlowPicker } from "./FollowupFlowPicker";
 import {
   FollowupWindowEditor,
   type FollowupWindowValue,
 } from "./FollowupWindowEditor";
-import { PainelDoOperador } from "./PainelDoOperador";
-import { PainelDeSeguranca } from "./PainelDeSeguranca";
-import { BasesDoAgente, type MaterialDoAcervo } from "./BasesDoAgente";
-import { SkillsDoAgente } from "./SkillsDoAgente";
+import { OperatorPanel } from "./PainelDoOperador";
+import { SecurityPanel } from "./PainelDeSeguranca";
+import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesDoAgente";
+import { AgentSkills } from "./SkillsDoAgente";
 import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
-import { FunisDoAgente, type CoberturaPorFunil } from "./FunisDoAgente";
+import { AgentPipelines, type CoverageByPipeline } from "./FunisDoAgente";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
-import { ComandosDoCelular } from "./ComandosDoCelular";
-import { FraseDoAviso } from "./FraseDoAviso";
-import { ServidorExternoNoAtendimento } from "./ServidorExternoNoAtendimento";
-import { ServidoresMcpDoAgente } from "./ServidoresMcpDoAgente";
+import { MobileCommands } from "./ComandosDoCelular";
+import { NoticeText } from "./FraseDoAviso";
+import { ExternalServerInCustomerService } from "./ServidorExternoNoAtendimento";
+import { AgentMcpServers } from "./ServidoresMcpDoAgente";
 import {
   saveAgentDraftAction,
   publishAgentAction,
@@ -76,10 +76,10 @@ import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow, Provider } from "@/hooks/ai/useCredentials";
 import { credentialStatus } from "@/hooks/ai/useCredentials";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { callbacksEnabled } from "@/lib/followup/callback-policy";
 import {
-  EscolhaQuandoHaCompromisso,
+  ExistingAppointmentChoice,
   readSendChoice,
 } from "@/components/agenda/EscolhaQuandoHaCompromisso";
 import type { SendChoice } from "@/lib/agenda/escolha-no-envio";
@@ -148,11 +148,11 @@ interface CreateProps extends BaseProps {
 
 type Props = (EditProps | CreateProps) & {
   /** The organization's pipelines, for scope selection (spec 17 step 3). */
-  funis?: FunilDaResposta[];
+  funis?: PipelineResponseItem[];
   /** How much of each pipeline the assistant can navigate (spec 17 step 4). */
-  cobertura?: CoberturaPorFunil;
+  cobertura?: CoverageByPipeline;
   /** The organization's knowledge base, for the assistant to choose what it consults (0181). */
-  materiais?: MaterialDoAcervo[];
+  materiais?: CollectionMaterial[];
   /** The organization's skills (organization and platform), for per-agent selection (9107). */
   skills?: AvailableSkill[];
 };
@@ -236,7 +236,7 @@ const WITHOUT_SUBSCRIPTION: readonly string[] = CONVERSATION_PROVIDERS.map((p) =
 );
 
 /** The initial provider for an agent that does not have a version yet. */
-export function provedorInicial(
+export function initialProvider(
   defaultProvider?: string,
   offered: readonly string[] = WITHOUT_SUBSCRIPTION,
 ): Provider {
@@ -259,11 +259,11 @@ export function buildState(args: {
     name: agent?.name ?? "",
     description: agent?.description ?? "",
     priority: agent?.priority ?? 0,
-    provider: (version?.provider as Provider) ?? provedorInicial(defaultProvider, offeredProviders),
+    provider: (version?.provider as Provider) ?? initialProvider(defaultProvider, offeredProviders),
     model: version?.model ?? "",
     // Stored `null` = the version uses the installation key. Without this mapping,
     // reopening the agent would show a blank field and ask for a new selection.
-    credential_id: version ? (version.credential_id ?? CHAVE_DA_INSTALACAO) : "",
+    credential_id: version ? (version.credential_id ?? INSTALLATION_KEY) : "",
     channel_session_id: version?.channel_session_id ?? "",
     // The DEFAULT becomes the agent's actual prompt if no one edits it — so it is
     // genuinely translated (not just the interface):
@@ -332,7 +332,7 @@ function toVersionPayload(s: FormState) {
     provider: s.provider,
     model: s.model,
     // The token belongs to the SCREEN; the version contract uses `null` = installation key.
-    credential_id: s.credential_id === CHAVE_DA_INSTALACAO ? null : s.credential_id,
+    credential_id: s.credential_id === INSTALLATION_KEY ? null : s.credential_id,
     // "" in the screen means "I have not chosen a number yet"; in the version contract this is
     // `null`.
     channel_session_id: s.channel_session_id === "" ? null : s.channel_session_id,
@@ -414,7 +414,7 @@ export function AgentForm(props: Props) {
     }
   }, []);
   const finishArrival = React.useCallback(() => setChegada(null), []);
-  const catalogLoading = useCatalogoDeFerramentas().isFetching;
+  const catalogLoading = useToolCatalog().isFetching;
   /**
    * Which role is open. LOCAL state, not a route: switching roles is not
    * navigation — there is one draft, and a URL per role would make the user think …
@@ -514,7 +514,7 @@ export function AgentForm(props: Props) {
     // Choosing "this installation's key" for a provider the installation DOES NOT
     // have would publish an agent that fails on every message.
     if (
-      form.credential_id === CHAVE_DA_INSTALACAO &&
+      form.credential_id === INSTALLATION_KEY &&
       !(props.provedoresDaInstalacao ?? []).includes(form.provider)
     )
       errors.credential_id = `${t("This installation doesn't have a key for")} ${form.provider}. ${t("Choose another AI company or add a key.")}`;
@@ -545,7 +545,7 @@ export function AgentForm(props: Props) {
       alteracoesNaoSalvas: dirty,
       provedor: form.provider,
       chave: {
-        daInstalacao: form.credential_id === CHAVE_DA_INSTALACAO,
+        daInstalacao: form.credential_id === INSTALLATION_KEY,
         instalacaoTemChaveDoProvedor: (props.provedoresDaInstalacao ?? []).includes(
           form.provider,
         ),
@@ -829,10 +829,10 @@ export function AgentForm(props: Props) {
         ))}
       </div>
 
-      {role === "seguranca" ? <PainelDeSeguranca /> : null}
+      {role === "seguranca" ? <SecurityPanel /> : null}
 
       {role === "operacao" ? (
-        <PainelDoOperador
+        <OperatorPanel
           enabled={form.operator_enabled}
           onEnabledChange={(v) => patch({ operator_enabled: v })}
           model={form.operator_model}
@@ -878,7 +878,7 @@ export function AgentForm(props: Props) {
               )}
             </p>
           ) : null}
-          <FunisDoAgente
+          <AgentPipelines
             funis={pipelines}
             cobertura={props.cobertura}
             value={form.pipeline_ids}
@@ -1087,7 +1087,7 @@ export function AgentForm(props: Props) {
                   ) : null}
                 </SelectContent>
               </Select>
-              <AvisoDoModoDeTeste aviso={channelNotice} podeConfigurar={!readOnly} />
+              <TestModeNotice aviso={channelNotice} podeConfigurar={!readOnly} />
               {/*
                 NOT an error: this is normal before the device is paired.
                 Previously this line was red and came from `validation`, which also
@@ -1402,7 +1402,7 @@ export function AgentForm(props: Props) {
           {/* THIS agent's voice (#4228): saved in `ai_agents.config.voz_voice_id`,
               so only available when editing — like the sentiment threshold below. */}
           {isEdit && (
-            <VozDoAgente
+            <AgentVoice
               agentId={props.agent.id}
               inicial={(props.agent.config ?? {}).voz_voice_id}
               disabled={disabled}
@@ -1431,7 +1431,7 @@ export function AgentForm(props: Props) {
               (#4358) belongs to the agent's `config`: saved by immediate PATCH, like the
               sentiment threshold — so the card only receives the id when
               editing. */}
-          <BasesDoAgente
+          <AgentKnowledgeBases
             materiais={materiais}
             value={form.knowledge_source_ids}
             onChange={(ids) => patch({ knowledge_source_ids: ids })}
@@ -1443,7 +1443,7 @@ export function AgentForm(props: Props) {
           />
 
           {/* The skills this assistant uses (9107) */}
-          <SkillsDoAgente
+          <AgentSkills
             skills={skills}
             value={form.skill_names}
             onChange={(names) => patch({ skill_names: names })}
@@ -1537,7 +1537,7 @@ export function AgentForm(props: Props) {
               configuration path. Only when editing, like the mobile-command
               card: an unsaved agent has no id for PATCH. */}
           {isEdit && (
-            <FraseDoAviso
+            <NoticeText
               agentId={props.agent.id}
               inicial={(props.agent.config ?? {}).aviso_de_handoff}
               disabled={disabled}
@@ -1550,7 +1550,7 @@ export function AgentForm(props: Props) {
               #2209. Saved in `ai_agents.config.sentiment_threshold`, so
               only when editing, like the mobile-command card. */}
           {isEdit && (
-            <LimiarDeSentimento
+            <SentimentThreshold
               agentId={props.agent.id}
               inicial={(props.agent.config ?? {}).sentiment_threshold}
               disabled={disabled}
@@ -1659,7 +1659,7 @@ export function AgentForm(props: Props) {
               would not clear the previous choice — switching from "enviar" to
               "adiar" would leave the user stuck on "enviar".
             */}
-            <EscolhaQuandoHaCompromisso
+            <ExistingAppointmentChoice
               escolha={readSendChoice(form.followup)}
               onChange={(when_appointment_exists: SendChoice) =>
                 patch({ followup: { ...form.followup, quando_ha_compromisso: when_appointment_exists } })
@@ -1683,7 +1683,7 @@ export function AgentForm(props: Props) {
           {/* Mobile commands (`#on`/`#off`, C-076). Saved in
               `ai_agents.config.aceita_comandos_celular`. */}
           {isEdit && (
-            <ComandosDoCelular
+            <MobileCommands
               agentId={props.agent.id}
               inicial={(props.agent.config ?? {}).aceita_comandos_celular}
               disabled={disabled}
@@ -1697,7 +1697,7 @@ export function AgentForm(props: Props) {
               so the card receives the form's value and setter, like
               `ToolPicker` above. */}
           {isEdit && !readOnly && (
-            <ServidorExternoNoAtendimento
+            <ExternalServerInCustomerService
               agentId={props.agent.id}
               inicial={(props.agent.config ?? {}).mcp_externo_no_atendimento}
               toolIds={form.tool_ids}
@@ -1712,7 +1712,7 @@ export function AgentForm(props: Props) {
               into the version's `tool_ids`, saved with the rest of the form.
               Optional module disabled by default (doc 252). */}
           {isEdit && !readOnly && props.mcpPorAgente === true && (
-            <ServidoresMcpDoAgente
+            <AgentMcpServers
               agentId={props.agent.id}
               toolIds={form.tool_ids}
               onChangeToolIds={(ids) => patch({ tool_ids: ids })}

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { GoogleLogo } from "@/lib/ui/icons";
 
 /** Google Calendar connection card, including the case where no calendar is connected. */
-export function CartaoDaConexaoGoogle({
+export function GoogleConnectionCard({
   configurado: configured,
   falta: missingSettings,
   contaConectada: connectedAccount,

@@ -4,7 +4,7 @@ import { WelcomeForm } from "./_form";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
-import { JaEstaPronto } from "../_components/JaEstaPronto";
+import { ReadyToGo } from "../_components/JaEstaPronto";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export default async function WelcomePage() {
         </p>
       </header>
 
-      <JaEstaPronto retrato={retrato} idioma={idioma} />
+      <ReadyToGo retrato={retrato} idioma={idioma} />
 
       {/*
         O instalador NUNCA pergunta o nome do negócio: toda organização nasce

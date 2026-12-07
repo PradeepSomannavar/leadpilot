@@ -5,12 +5,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { ListaDeCadencias } from "./_components/ListaDeCadencias";
+import { CadenceList } from "./_components/ListaDeCadencias";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sequences" };
 
-export default async function CadenciasPage() {
+export default async function CadencesPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -18,5 +18,5 @@ export default async function CadenciasPage() {
 
   if (!(await cadencesOn(createAdminClient(), activeOrg.orgId))) notFound();
 
-  return <ListaDeCadencias />;
+  return <CadenceList />;
 }

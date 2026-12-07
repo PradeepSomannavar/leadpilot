@@ -2,8 +2,8 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useEffect } from "react";
-import { DetalheDoCompromisso } from "./DetalheDoCompromisso";
-export function EntradaDaAgenda({
+import { AppointmentDetail } from "./DetalheDoCompromisso";
+export function CalendarEntry({
   onContext,
 }: {
   onContext: (contact: string, conversation: string) => void;
@@ -18,7 +18,7 @@ export function EntradaDaAgenda({
     onContext(contact ?? "", conversation ?? "");
   }, [contact, conversation, onContext]);
   return (
-    <DetalheDoCompromisso
+    <AppointmentDetail
       key={params.get("compromisso")}
       podeEditar={podeEditar}
       id={params.get("compromisso")}

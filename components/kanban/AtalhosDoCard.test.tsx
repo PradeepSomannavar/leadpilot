@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AtalhosDoNegocio } from "./AtalhosDoCard";
+import { DealShortcuts } from "./AtalhosDoCard";
 
 const contact = vi.hoisted(() => ({
   atual: null as Record<string, unknown> | null,
@@ -38,7 +38,7 @@ const DEAL = { id: "lead-1", custom_fields: { erp_id: "ERP-4471" } };
 describe("AtalhosDoNegocio — card button strip", () => {
   it("Renders buttons with constructed href and a whitespace-free `tel:`", () => {
     withContact({});
-    render(<AtalhosDoNegocio atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
+    render(<DealShortcuts atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
 
     const enable = screen.getByRole("link", { name: /Turn on/ });
     expect(enable).toHaveAttribute("href", "tel:+5511999999999");
@@ -60,7 +60,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
       custom_fields: {},
     };
     render(
-      <AtalhosDoNegocio
+      <DealShortcuts
         atalhos={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" }]}
         lead={DEAL}
         contactId="contato-1"
@@ -72,7 +72,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
   it("Externally stored `javascript:` does NOT become a screen link", () => {
     withContact({});
     const { container } = render(
-      <AtalhosDoNegocio
+      <DealShortcuts
         atalhos={[{ rotulo: "Armadilha", icone: "link", url: "javascript:alert(1)" }]}
         lead={DEAL}
         contactId="contato-1"
@@ -91,7 +91,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
       email: null,
       custom_fields: {},
     };
-    render(<AtalhosDoNegocio atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
+    render(<DealShortcuts atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
 
     expect(screen.queryByRole("link", { name: /Turn on/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Tirar pedido/ })).toBeInTheDocument();
@@ -107,7 +107,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
       custom_fields: {},
     };
     const { container } = render(
-      <AtalhosDoNegocio atalhos={SHORTCUTS} lead={null} contactId="contato-1" />,
+      <DealShortcuts atalhos={SHORTCUTS} lead={null} contactId="contato-1" />,
     );
     expect(container.querySelector("a")).toBeNull();
     expect(container.innerHTML).toBe("");
@@ -116,7 +116,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
   it("A pipeline without shortcuts neither fetches a contact nor renders anything", () => {
     contact.atual = null;
     const { container } = render(
-      <AtalhosDoNegocio atalhos={[]} lead={DEAL} contactId="contato-1" />,
+      <DealShortcuts atalhos={[]} lead={DEAL} contactId="contato-1" />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -127,7 +127,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
       { rotulo: "Segunda via", icone: "boleto" as const, url: "https://fin.exemplo.com/?doc={{documento}}" },
     ];
     const { rerender } = render(
-      <AtalhosDoNegocio atalhos={boleto} lead={DEAL} contactId="contato-1" />,
+      <DealShortcuts atalhos={boleto} lead={DEAL} contactId="contato-1" />,
     );
     expect(screen.getByRole("link", { name: /Segunda via/ })).toHaveAttribute(
       "href",
@@ -135,7 +135,7 @@ describe("AtalhosDoNegocio — card button strip", () => {
     );
 
     withContact({});
-    rerender(<AtalhosDoNegocio atalhos={boleto} lead={DEAL} contactId="contato-1" />);
+    rerender(<DealShortcuts atalhos={boleto} lead={DEAL} contactId="contato-1" />);
     expect(screen.queryByRole("link", { name: /Segunda via/ })).toBeNull();
   });
 });

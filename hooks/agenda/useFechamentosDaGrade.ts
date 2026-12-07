@@ -17,7 +17,7 @@ interface ListedException {
   termina?: string;
 }
 
-export function useFechamentosDaGrade(slice: { de: string; ate: string }, timezone: string) {
+export function useCalendarGridClosures(slice: { de: string; ate: string }, timezone: string) {
   const from = localDayISO(new Date(new Date(slice.de).getTime() - DAY_MS), timezone);
   const until = localDayISO(new Date(new Date(slice.ate).getTime() + DAY_MS), timezone);
   return useQuery({

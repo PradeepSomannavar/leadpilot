@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { definirExigenciaDeMfa } from "@/app/actions/auth/politicaDeMfa";
+import { setMfaRequirement } from "@/app/actions/auth/politicaDeMfa";
 
 beforeEach(() => {
   state.role = "admin";
@@ -41,35 +41,35 @@ beforeEach(() => {
 describe("definirExigenciaDeMfa (#2163)", () => {
   it("anyone who is not an admin is rejected and nothing is recorded", async () => {
     state.role = "manager";
-    const r = await definirExigenciaDeMfa({ minRole: "agent", graceDays: 0 });
+    const r = await setMfaRequirement({ minRole: "agent", graceDays: 0 });
     expect(r.ok).toBe(false);
     expect(state.updates).toHaveLength(0);
   });
 
   it("admin with factor NOT proven in this session is also rejected at the minimum level and grace period", async () => {
     state.emDivida = true;
-    const r = await definirExigenciaDeMfa({ minRole: "agent", graceDays: 7 });
+    const r = await setMfaRequirement({ minRole: "agent", graceDays: 7 });
     expect(r.ok).toBe(false);
     expect(state.updates).toHaveLength(0);
     expect(state.audits).toHaveLength(0);
   });
 
   it("paper outside the list and grace period outside 0..30 are refused", async () => {
-    expect((await definirExigenciaDeMfa({ minRole: "owner" as never, graceDays: 0 })).ok).toBe(false);
-    expect((await definirExigenciaDeMfa({ minRole: "agent", graceDays: 31 })).ok).toBe(false);
-    expect((await definirExigenciaDeMfa({ minRole: "agent", graceDays: 1.5 })).ok).toBe(false);
+    expect((await setMfaRequirement({ minRole: "owner" as never, graceDays: 0 })).ok).toBe(false);
+    expect((await setMfaRequirement({ minRole: "agent", graceDays: 31 })).ok).toBe(false);
+    expect((await setMfaRequirement({ minRole: "agent", graceDays: 1.5 })).ok).toBe(false);
     expect(state.updates).toHaveLength(0);
   });
 
   it("input that is neither boolean nor valid object is REFUSED, does not turn 'off'", async () => {
     state.settings = { security: { mfa_required: true, mfa_required_min_role: "agent", mfa_grace_days: 0 } };
-    const r = await definirExigenciaDeMfa("admin" as never);
+    const r = await setMfaRequirement("admin" as never);
     expect(r.ok).toBe(false);
     expect(state.updates).toHaveLength(0);
   });
 
   it("writes the three keys + legacy boolean, and audits previous and new", async () => {
-    const r = await definirExigenciaDeMfa({ minRole: "agent", graceDays: 7 });
+    const r = await setMfaRequirement({ minRole: "agent", graceDays: 7 });
     expect(r.ok).toBe(true);
     const sec = (state.updates[0] as { settings: { security: Record<string, unknown> } }).settings.security;
     expect(sec.mfa_required).toBe(true);
@@ -87,7 +87,7 @@ describe("definirExigenciaDeMfa (#2163)", () => {
 
   it("same value (legacy true = admin) does not rewrite or audit", async () => {
     state.settings = { security: { mfa_required: true } };
-    const r = await definirExigenciaDeMfa({ minRole: "admin", graceDays: 0 });
+    const r = await setMfaRequirement({ minRole: "admin", graceDays: 0 });
     expect(r.ok).toBe(true);
     expect(state.updates).toHaveLength(0);
     expect(state.audits).toHaveLength(0);

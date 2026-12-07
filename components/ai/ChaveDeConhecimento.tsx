@@ -50,7 +50,7 @@ interface Props {
   onChaveCadastrada: () => void;
 }
 
-export function ChaveDeConhecimento({ estado: state, onChaveCadastrada: onKeyRegistered }: Props) {
+export function KnowledgeKey({ estado: state, onChaveCadastrada: onKeyRegistered }: Props) {
   const t = useT();
   const [opening, setOpening] = useState(false);
   const withoutKey = state.familia_sem_chave;

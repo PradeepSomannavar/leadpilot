@@ -20,19 +20,19 @@ import {
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
  * settings actions.
  */
-export type ErroDaPreferenciaDeLembrete =
+export type ReminderPreferenceError =
   | "sessao"
   | "somente_leitura"
   | "validacao"
   | "falha";
 
-export type RespostaDaPreferenciaDeLembrete =
+export type ReminderPreferenceResponse =
   | { ok: true; preferencia: ReminderPreference }
-  | { ok: false; erro: ErroDaPreferenciaDeLembrete };
+  | { ok: false; erro: ReminderPreferenceError };
 
 export async function updateTaskReminderPrefs(
   input: ReminderPreference,
-): Promise<RespostaDaPreferenciaDeLembrete> {
+): Promise<ReminderPreferenceResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the
   // server, and the WhatsApp number is text that will be used to send a message.
   const parsed = reminderPreferenceSchema.safeParse(input);
@@ -79,7 +79,7 @@ export async function updateTaskReminderPrefs(
 }
 
 /** What the screen shows on open — the saved preference, already normalized. */
-export async function carregarTaskReminderPrefs(): Promise<{
+export async function loadTaskReminderPrefs(): Promise<{
   ok: boolean;
   preferencia: ReturnType<typeof readReminderPreference>;
 }> {

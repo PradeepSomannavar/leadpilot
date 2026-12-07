@@ -59,7 +59,7 @@ const SELECT_COLS = `
 `;
 
 /** The ids of contacts marked personal in the organization (spec 21, stage 7). */
-export async function idsDeContatosPessoais(
+export async function personalContactIds(
   supabase: SB,
   organizationId: string,
 ): Promise<string[]> {
@@ -145,7 +145,7 @@ export async function listConversationsHandler(
 
   // A personal contact vanishes from the list (spec 21, stage 7 — criterion 1): a conversation
   // whose contact is personal does not appear in any view.
-  const personalIds = await idsDeContatosPessoais(supabase, ctx.organization_id);
+  const personalIds = await personalContactIds(supabase, ctx.organization_id);
   if (personalIds.length > 0) {
     query = query.not("contact_id", "in", `(${personalIds.join(",")})`);
   }

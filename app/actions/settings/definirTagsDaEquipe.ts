@@ -19,7 +19,7 @@ const entradaSchema = z.object({
   tags: z.array(z.string().max(MAX_TAG_SIZE)).max(MAX_TAGS),
 });
 
-export type ResultadoTagsDaEquipe =
+export type TeamTagsResult =
   | { ok: true; tags: string[] }
   | {
       ok: false;
@@ -32,9 +32,9 @@ export type ResultadoTagsDaEquipe =
         | "erro_ao_gravar";
     };
 
-export async function definirTagsDaEquipe(
+export async function setTeamTags(
   input: z.infer<typeof entradaSchema>,
-): Promise<ResultadoTagsDaEquipe> {
+): Promise<TeamTagsResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

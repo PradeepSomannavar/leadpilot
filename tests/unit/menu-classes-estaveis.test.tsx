@@ -28,9 +28,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ ContadorDeCasos: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ ContadorDaFila: () => null }));
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ ContadorDeTarefas: () => null }));
+vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
+vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 

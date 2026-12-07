@@ -519,7 +519,7 @@
       "lane": "humano",
       "col": 4,
       "type": "frontend",
-      "label": "useSinalDePresenca (AppShell)",
+      "label": "usePresenceSignal (AppShell)",
       "sublabel": "a aba aberta bate a cada 60 s — sem clique"
     },
     {
@@ -543,7 +543,7 @@
       "lane": "humano",
       "col": 1,
       "type": "frontend",
-      "label": "CartaoDoJev (/app/ai/providers)",
+      "label": "JevCard (/app/ai/providers)",
       "sublabel": "sem chave → teste da chave → aceite de envio aos EUA → observando → decidindo; mostra concordância, custo e a última falha"
     },
     {
@@ -1212,7 +1212,7 @@
       "id": "e91",
       "from": "passagemRota",
       "to": "passagemCartao",
-      "label": "o hook usePassagensDaConversa; sem realtime proprio — a tabela nao esta na publicacao, e canal fora dela assina e nao recebe"
+      "label": "o hook useConversationHandoffs; sem realtime proprio — a tabela nao esta na publicacao, e canal fora dela assina e nao recebe"
     },
     {
       "id": "e92",

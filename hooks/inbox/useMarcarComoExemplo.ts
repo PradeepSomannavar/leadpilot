@@ -11,7 +11,7 @@ interface BookArgs {
   enabled: boolean;
 }
 
-export function useMarcarComoExemplo() {
+export function useMarkAsExample() {
   const qc = useQueryClient();
   const t = useT();
 

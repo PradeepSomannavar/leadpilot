@@ -25,21 +25,21 @@ import {
 } from "@/lib/inbox/modulos-da-lateral";
 import { ArrowsClockwise, DragHandle, Gear } from "@/lib/ui/icons";
 
-import { salvarModulosDaLateral, type ErroDosModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
+import { saveSidebarModules, type SidebarModulesError } from "@/app/actions/inbox/modulosDaLateral";
 
 interface Props {
   modulos: SidebarModule[];
   onSalvos: (modules: SidebarModule[]) => void;
 }
 
-const MESSAGE_OF_ERROR: Record<ErroDosModulosDaLateral, string> = {
+const MESSAGE_OF_ERROR: Record<SidebarModulesError, string> = {
   sessao: "Your session expired. Sign in again to save the sidebar.",
   somente_leitura: "This access is read-only: the sidebar can't be saved.",
   validacao: "The submitted choice isn't valid. Reload the page and try again.",
   falha: "We couldn't save the sidebar. Try again.",
 };
 
-export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItems }: Props) {
+export function ModulesDialog({ modulos: modulesLocal, onSalvos: onSavedItems }: Props) {
   const t = useT();
   const [openLocal, setOpen] = useState(false);
   const [draft, setDraft] = useState<SidebarModule[]>(modulesLocal);
@@ -67,7 +67,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
   const save = useCallback(async () => {
     setSaving(true);
     try {
-      const response = await salvarModulosDaLateral(draft);
+      const response = await saveSidebarModules(draft);
       if (!response.ok) {
         toast.error(t(MESSAGE_OF_ERROR[response.erro]));
         return;

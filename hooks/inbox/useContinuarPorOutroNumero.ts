@@ -14,7 +14,7 @@ interface Args {
   channel_session_id: string;
 }
 
-export function useContinuarPorOutroNumero() {
+export function useContinueFromAnotherNumber() {
   const qc = useQueryClient();
   const t = useT();
   const { user } = useAuth();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTenantAgent } from "@/hooks/useTenantAgent";
@@ -16,7 +16,7 @@ interface TenantAgentClientProps {
 // Component
 
 export function TenantAgentClient({ id }: TenantAgentClientProps) {
-  const localeTag = useTagDeIdioma();
+  const localeTag = useLanguageTag();
   const t = useT();
   const { data, isLoading, isError, isFetching, dataUpdatedAt } = useTenantAgent(id);
 

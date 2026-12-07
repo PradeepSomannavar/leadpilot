@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ConfigurableLayer } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
-export interface CamadaDeSeguranca {
+export interface SecurityLayer {
   layer: ConfigurableLayer;
   escolha: boolean | null;
   padraoDoAmbiente: boolean;
@@ -12,7 +12,7 @@ export interface CamadaDeSeguranca {
 }
 
 interface Response {
-  data: { camadas: CamadaDeSeguranca[]; podeEditar: boolean };
+  data: { camadas: SecurityLayer[]; podeEditar: boolean };
 }
 
 const KEY = ["ai", "guardrail-layers"] as const;

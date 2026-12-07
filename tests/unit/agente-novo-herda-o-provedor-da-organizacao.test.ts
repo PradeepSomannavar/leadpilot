@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildState, provedorInicial } from "@/app/app/ai/agents/[id]/_components/AgentForm";
+import { buildState, initialProvider } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 const t = (text: string) => text;
@@ -12,13 +12,13 @@ describe("initial provider of a versionless agent", () => {
   });
 
   it("without a past provider, anthropic continues to be born", () => {
-    expect(provedorInicial(undefined)).toBe("anthropic");
+    expect(initialProvider(undefined)).toBe("anthropic");
     expect(buildState({ version: null, t }).provider).toBe("anthropic");
   });
 
   it("provider that the selector does not offer falls into anthropic, not blank", () => {
-    expect(provedorInicial("provedor-que-nao-existe")).toBe("anthropic");
-    expect(provedorInicial("")).toBe("anthropic");
+    expect(initialProvider("provedor-que-nao-existe")).toBe("anthropic");
+    expect(initialProvider("")).toBe("anthropic");
   });
 
   it("the existing version continues to command the provider", () => {

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 type Lista = { addresses: string[] };
 
-export function EnderecoDaMarcacao({
+export function BookingLocation({
   value,
   onChange,
 }: {

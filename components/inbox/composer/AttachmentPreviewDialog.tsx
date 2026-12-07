@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { FileText, X } from "@/lib/ui/icons";
 import { formatBytes } from "@/components/inbox/media/media-utils";
-import { anexoLevaLegenda } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption } from "@/components/inbox/media/legenda-do-anexo";
 
 interface Props {
   files: File[];
@@ -56,7 +56,7 @@ export function AttachmentPreviewDialog({
   const others = items.slice(1);
   const isImage = cover.file.type.startsWith("image/");
   const isVideo = cover.file.type.startsWith("video/");
-  const carriesCaption = noteInternal || files.some(anexoLevaLegenda);
+  const carriesCaption = noteInternal || files.some(attachmentSupportsCaption);
   const send = () => onSend(carriesCaption ? caption.trim() : "");
 
   const remove = (indexLocal: number) =>

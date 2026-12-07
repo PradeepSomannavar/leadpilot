@@ -5,7 +5,7 @@ import { useTasks } from "@/hooks/tasks/useTasks";
 import { isTaskOpen } from "@/lib/tarefas/tipos";
 import { cn } from "@/lib/utils";
 
-export function ContadorDeTarefas({ compacto: compact }: { compacto: boolean }) {
+export function TaskCounter({ compacto: compact }: { compacto: boolean }) {
   const t = useT();
   const { tarefas: tasks } = useTasks({ aberto: true, assigned_to: "me" }, { refetchInterval: 60_000 });
   const inOpen = tasks.filter((task) => isTaskOpen(task.status)).length;

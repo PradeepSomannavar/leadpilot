@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
 import { readPlan } from "@/lib/cobranca/dono";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { querySchema, listarTenants } from "./_lista";
+import { querySchema, listTenants } from "./_lista";
 
 // GET /api/v1/admin/tenants
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { q, status, cursor, limit } = parsed.data;
   const admin = createAdminClient();
-  const { page, has_more, nextCursor, error } = await listarTenants(admin, {
+  const { page, has_more, nextCursor, error } = await listTenants(admin, {
     q,
     status,
     cursor,

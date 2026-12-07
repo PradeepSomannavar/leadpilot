@@ -12,7 +12,7 @@ import {
 } from "@/lib/instalacao/comportamento-servidor";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
-export type UpdateComportamentoResult = { ok: true } | { ok: false; error: string };
+export type UpdateBehaviorResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Changes HOW this installation behaves: AI budget, channel webhook
@@ -25,9 +25,9 @@ const entradaSchema = z.object({
   promessa_semantica: z.boolean(),
 });
 
-export async function updateComportamento(
+export async function updateBehavior(
   input: z.infer<typeof entradaSchema>,
-): Promise<UpdateComportamentoResult> {
+): Promise<UpdateBehaviorResult> {
   const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;

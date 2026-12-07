@@ -5,15 +5,15 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { LeadDossier } from "@/components/kanban/LeadDossier";
-import { CamposObrigatoriosDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
-import { RetomarComoNovoNegocioDialog } from "@/components/kanban/RetomarComoNovoNegocioDialog";
+import { ResumeAsNewDealDialog } from "@/components/kanban/RetomarComoNovoNegocioDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import {
   useMoveCard,
   type MoveArgs,
-  type RecusaDeCampos,
-  type RetomadaPendente,
+  type FieldRejection,
+  type PendingResume,
 } from "@/hooks/kanban/useMoveCard";
 import { apiClient } from "@/lib/api/client";
 import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
@@ -37,7 +37,7 @@ async function readDeal(leadId: string): Promise<Lead | null> {
   }
 }
 
-export function PaginaDoNegocio({
+export function DealPage({
   lead,
   pipeline: dealPipeline,
   etapas: stages,
@@ -67,8 +67,8 @@ export function PaginaDoNegocio({
   );
   const shortcuts = useMemo(() => pipelineShortcuts(dealPipeline.settings ?? null), [dealPipeline.settings]);
 
-  const [rejection, setRejection] = useState<RecusaDeCampos | null>(null);
-  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [rejection, setRejection] = useState<FieldRejection | null>(null);
+  const [resumption, setResumption] = useState<PendingResume | null>(null);
   const [loss, setLoss] = useState<MoveArgs | null>(null);
 
   /**
@@ -129,7 +129,7 @@ export function PaginaDoNegocio({
         atalhos={shortcuts}
       />
 
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open={rejection !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRejection(null);
@@ -179,7 +179,7 @@ export function PaginaDoNegocio({
       />
 
       {resumption && (
-        <RetomarComoNovoNegocioDialog
+        <ResumeAsNewDealDialog
           open
           onOpenChange={(v: boolean) => !v && setResumption(null)}
           leadId={resumption.leadId}

@@ -13,13 +13,13 @@ const deps = vi.hoisted(() => ({
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: deps.membros }));
 vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
-  useCarteiraDoContato: deps.carteira,
-  useDefinirCarteira: deps.definir,
+  useContactPortfolio: deps.carteira,
+  useSetPortfolio: deps.definir,
 }));
 
 import { InternalTaskForm } from "@/app/app/ai/followups/[id]/_components/forms/InternalTaskForm";
 import { ActionConfigForm } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
+import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
 import { memberLabel, memberSuffix } from "@/lib/users/rotulo-do-atendente";
 
 
@@ -90,7 +90,7 @@ describe("the member label ruler (#3023)", () => {
 
 describe("the issue screens show the helper label", () => {
   it("contact portfolio: owner selector lists member without uuid", () => {
-    render(<CartaoDaCarteira contactId="c1" />);
+    render(<PortfolioCard contactId="c1" />);
     const selector = screen.getByTestId("carteira-seletor");
     const options = within(selector as HTMLElement)
       .getAllByRole("option")

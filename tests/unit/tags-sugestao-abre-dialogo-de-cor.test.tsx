@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 
 const state = vi.hoisted(() => ({ papel: "manager" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -29,7 +29,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 const setColor = vi.fn();
 vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
-  useDefinirCorDaEtiqueta: () => ({ definirCor: setColor }),
+  useSetTagColor: () => ({ definirCor: setColor }),
 }));
 
 const ORG = "org-1";
@@ -39,9 +39,9 @@ function build(tags: string[] = ["vip"]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>
         <ContactTagsEditor entityId="c-1" orgId={ORG} tags={tags} />
-      </ProvedorDeCoresDasEtiquetas>
+      </TagColorsProvider>
     </QueryClientProvider>,
   );
 }
@@ -205,9 +205,9 @@ describe("etiquette suggestion in the CONVERSA editor", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <ProvedorDeCoresDasEtiquetas>
+        <TagColorsProvider>
           <ConversationTagsEditor conversationId="conv-1" orgId={ORG} tags={["vip"]} />
-        </ProvedorDeCoresDasEtiquetas>
+        </TagColorsProvider>
       </QueryClientProvider>,
     );
 

@@ -28,7 +28,7 @@ import { translate } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 /** Item limit for ONE sync run, documented in the PR and enforced by the schema. */
-export const MAXIMO_DE_ITENS = 5_000;
+export const MAX_ITEMS = 5_000;
 
 /**
  * Product field → feed item key. Listed explicitly rather than derived from
@@ -53,7 +53,7 @@ const bodySchema = z
     formato: z.enum(FEED_FORMATS).default("json"),
     url: z.string().trim().url().max(2000).optional(),
     conteudo: z.string().min(1).max(8 * 1024 * 1024).optional(),
-    itens: z.array(z.record(z.string(), z.unknown())).min(1).max(MAXIMO_DE_ITENS).optional(),
+    itens: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_ITEMS).optional(),
     mapeamento: mappingSchema.optional(),
     /** `false` keeps the source out of cron (a one-off sync by URL). */
     salvar_fonte: z.boolean().optional(),

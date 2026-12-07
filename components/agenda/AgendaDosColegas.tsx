@@ -3,8 +3,8 @@
 import { useId, useState, useTransition } from "react";
 
 import {
-  definirAgendaDosColegas,
-  type ErroAgendaDosColegas,
+  setTeammateCalendars,
+  type TeammateCalendarsError,
 } from "@/app/actions/settings/definirAgendaDosColegas";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
@@ -12,7 +12,7 @@ import { useT } from "@/hooks/i18n/useT";
 /** AGENDA DOS COLEGAS — o interruptor da opção da migration 0343 (issue #978). */
 
 /** A frase de cada recusa. As gerais são as que "Clientes pela agenda" já usa. */
-const TEXTO_DO_ERRO: Record<ErroAgendaDosColegas, string> = {
+const TEXTO_DO_ERRO: Record<TeammateCalendarsError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
   sem_empresa: "No active company.",
@@ -22,7 +22,7 @@ const TEXTO_DO_ERRO: Record<ErroAgendaDosColegas, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-export function AgendaDosColegas({
+export function TeammateCalendars({
   ligadoInicial,
   podeMudar,
 }: {
@@ -36,13 +36,13 @@ export function AgendaDosColegas({
   const t = useT();
   const idDoRotulo = useId();
   const [ligado, setLigado] = useState(ligadoInicial);
-  const [erro, setErro] = useState<ErroAgendaDosColegas | null>(null);
+  const [erro, setErro] = useState<TeammateCalendarsError | null>(null);
   const [salvando, iniciar] = useTransition();
 
   function aplicar(novo: boolean) {
     setErro(null);
     iniciar(async () => {
-      const r = await definirAgendaDosColegas(novo);
+      const r = await setTeammateCalendars(novo);
       if (!r.ok) {
         setErro(r.erro);
         return;

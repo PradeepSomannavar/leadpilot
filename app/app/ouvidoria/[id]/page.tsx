@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { lerManifestacaoDaOuvidoria } from "@/app/actions/ouvidoria/ler-manifestacao";
+import { readOmbudsmanReport } from "@/app/actions/ouvidoria/ler-manifestacao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +14,7 @@ import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
 import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
 import { nextStatuses } from "@/lib/ouvidoria/transicao";
 
-import { MudarStatus } from "./_status";
+import { ChangeStatus } from "./_status";
 
 /** O DETALHE DA MANIFESTAÇÃO (#3611, fatia 3) — onde o relato aparece. */
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ function dataLegivel(iso: string, idioma: Idioma): string {
   return format(data, "dd/MM/yyyy HH:mm", { locale: localeDeData(idioma) });
 }
 
-export default async function ManifestacaoDaOuvidoriaPage({
+export default async function OmbudsmanReportPage({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -59,7 +59,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
 
   const t = (texto: string) => translate(texto, acesso.user.idioma);
   const { id } = await params;
-  const resultado = await lerManifestacaoDaOuvidoria(id);
+  const resultado = await readOmbudsmanReport(id);
 
   if (!resultado.ok) {
     return (
@@ -125,7 +125,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
         </div>
       </Card>
 
-      <MudarStatus id={m.id} de={m.status} opcoes={opcoes} />
+      <ChangeStatus id={m.id} de={m.status} opcoes={opcoes} />
     </main>
   );
 }

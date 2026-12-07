@@ -19,19 +19,19 @@ import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webh
 import { useSectors } from "@/hooks/team/useSectors";
 import type { TaskPlan } from "@/lib/tarefas/plano";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
-import { valorDaCondicaoNaTela } from "@/app/app/webhooks/_components/CondicaoDoContato";
+import { displayedConditionValue } from "@/app/app/webhooks/_components/CondicaoDoContato";
 import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
 import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
 
-import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao } from "./visual";
+import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual } from "./visual";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
  * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de …
  */
-export type DadosNaTela = BoxData & ScreenExtras;
-export type NoDaAutomacao = Node<DadosNaTela, BoxKind>;
+export type DisplayData = BoxData & ScreenExtras;
+export type AutomationNode = Node<DisplayData, BoxKind>;
 
 const cfg = (c: Record<string, unknown>, k: string) => (typeof c[k] === "string" ? (c[k] as string) : "");
 
@@ -49,7 +49,7 @@ function DescricaoDoMover({ config }: { config: Record<string, unknown> }) {
 
 // Exportada para o teste do modo novo (#3804): a frase da caixa é o que o
 // operador lê no editor, e é barato provar que ela não volta a "Escolha o atendente".
-export function DescricaoDoAtendente({ config }: { config: Record<string, unknown> }) {
+export function AttendantDescription({ config }: { config: Record<string, unknown> }) {
   const t = useT();
   const { data: membros } = useAssignableMembers(true);
   const nomeDe = (userId: unknown) => {
@@ -142,7 +142,7 @@ function DescricaoDoSetor({ config }: { config: Record<string, unknown> }) {
 }
 
 /** A configuração automática também fica legível na caixa da ação salva. */
-export function DescricaoDasEtiquetas({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
+export function TagDescription({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
   const t = useT();
   const tags = Array.isArray(config.tags) ? (config.tags as unknown[]).map(String) : [];
   const campos = tipo === "add_tag" && Array.isArray(config.google_ads_fields)
@@ -159,7 +159,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
     case "create_or_move_lead":
       return <DescricaoDoMover config={config} />;
     case "assign_owner":
-      return <DescricaoDoAtendente config={config} />;
+      return <AttendantDescription config={config} />;
     case "send_ai_message":
       return <DescricaoDaMensagemPelaIa config={config} />;
     case "start_message_flow":
@@ -180,7 +180,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
       return <>{t("Team WhatsApp")}</>;
     case "add_tag":
     case "remove_tag":
-      return <DescricaoDasEtiquetas tipo={tipo} config={config} />;
+      return <TagDescription tipo={tipo} config={config} />;
     case "call_webhook":
       return <>{cfg(config, "url").trim() || t("Enter the address")}</>;
     case "create_task": {
@@ -242,7 +242,7 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<BoxData, { ki
     campo?.kind === "stage"
       ? (quadro?.data?.stages.find((s) => s.id === primeira.value)?.name ?? primeira.value)
       : campo?.kind === "sim_nao"
-        ? valorDaCondicaoNaTela(primeira.value, t)
+        ? displayedConditionValue(primeira.value, t)
         : primeira.op === "campo_alterado"
           ? t(changedFieldLabel(primeira.value))
           : primeira.value;
@@ -259,12 +259,12 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<BoxData, { ki
  * O cartão de uma caixa do designer: o MESMO desenho do cartão do construtor de
  * follow-up (`NodeCard`), com a etapa da fila em cima do título.
  */
-export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao>) {
+export function AutomationBox({ id, data, selected }: NodeProps<AutomationNode>) {
   const t = useT();
   const problemas = data.problemas ?? [];
   const temProblema = problemas.length > 0;
   const visual =
-    data.kind === "gatilho" ? VISUAL_DO_GATILHO : data.kind === "condicoes" ? VISUAL_DAS_CONDICOES : visualDaAcao(data.acao.type);
+    data.kind === "gatilho" ? TRIGGER_VISUAL : data.kind === "condicoes" ? CONDITIONS_VISUAL : actionVisual(data.acao.type);
   const Icone = visual.icon;
   const titulo =
     data.kind === "gatilho"

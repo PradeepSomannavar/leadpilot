@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: deps.p
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: deps.suporte }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: deps.rpc }) }));
 
-import { definirLeadSubmittedCausal } from "./definirLeadSubmittedCausal";
+import { setCausalLeadSubmitted } from "./definirLeadSubmittedCausal";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
@@ -41,21 +41,21 @@ beforeEach(() => {
 
 describe("controle causal por organização", () => {
   it("valida input e exige autenticação, papel administrativo e MFA", async () => {
-    expect(await definirLeadSubmittedCausal("true" as never)).toEqual({
+    expect(await setCausalLeadSubmitted("true" as never)).toEqual({
       ok: false,
       error: "validation_failed",
     });
     deps.user.mockResolvedValueOnce(null);
-    expect(await definirLeadSubmittedCausal(true)).toEqual({ ok: false, error: "unauthenticated" });
+    expect(await setCausalLeadSubmitted(true)).toEqual({ ok: false, error: "unauthenticated" });
     deps.pode.mockReturnValueOnce(false);
-    expect(await definirLeadSubmittedCausal(true)).toEqual({ ok: false, error: "forbidden_role" });
+    expect(await setCausalLeadSubmitted(true)).toEqual({ ok: false, error: "forbidden_role" });
     deps.mfa.mockResolvedValueOnce(true);
-    expect(await definirLeadSubmittedCausal(true)).toEqual({ ok: false, error: "mfa_required" });
+    expect(await setCausalLeadSubmitted(true)).toEqual({ ok: false, error: "mfa_required" });
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 
   it("ativa e desativa somente a organização autenticada, com auditoria", async () => {
-    expect(await definirLeadSubmittedCausal(true)).toEqual({ ok: true });
+    expect(await setCausalLeadSubmitted(true)).toEqual({ ok: true });
     expect(deps.rpc).toHaveBeenCalledWith("fn_definir_meta_lead_birth", {
       p_org: ORG_A,
       p_enabled: true,
@@ -69,7 +69,7 @@ describe("controle causal por organização", () => {
     );
 
     deps.org.mockResolvedValueOnce({ orgId: ORG_B, role: "admin" });
-    expect(await definirLeadSubmittedCausal(false)).toEqual({ ok: true });
+    expect(await setCausalLeadSubmitted(false)).toEqual({ ok: true });
     expect(deps.rpc).toHaveBeenLastCalledWith("fn_definir_meta_lead_birth", {
       p_org: ORG_B,
       p_enabled: false,
@@ -79,7 +79,7 @@ describe("controle causal por organização", () => {
 
   it("falha do banco não declara ativação nem audita", async () => {
     deps.rpc.mockResolvedValueOnce({ data: null, error: { message: "indisponível" } });
-    expect(await definirLeadSubmittedCausal(true)).toEqual({ ok: false, error: "erro_ao_gravar" });
+    expect(await setCausalLeadSubmitted(true)).toEqual({ ok: false, error: "erro_ao_gravar" });
     expect(deps.audit).not.toHaveBeenCalled();
   });
 });

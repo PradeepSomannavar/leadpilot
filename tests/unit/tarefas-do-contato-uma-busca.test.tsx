@@ -4,13 +4,13 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: "u-eu" }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ isSuccess: true, data: [] }),
 }));
 
-import { TarefasDaDemanda } from "@/components/inbox/TarefasDaDemanda";
+import { RequestTasks } from "@/components/inbox/TarefasDaDemanda";
 
 const fetchSpy = vi.fn(async (urlLocal: string) =>
   new Response(JSON.stringify({ data: { tasks: [] } }), {
@@ -35,13 +35,13 @@ beforeEach(() => {
 describe("contact tasks in the dashboard (#4630)", () => {
   it("⭐ just one search, by contact, and it is not repeated with each render", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { rerender } = render(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />, {
+    const { rerender } = render(<RequestTasks demandaId={null} contactId="c-1" podeEditar />, {
       wrapper: withCustomer(client),
     });
     await waitFor(() => expect(screen.getByText(/No tasks for this contact\./)).toBeTruthy());
 
     for (let i = 0; i < 3; i++) {
-      rerender(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />);
+      rerender(<RequestTasks demandaId={null} contactId="c-1" podeEditar />);
     }
     await new Promise((r) => setTimeout(r, 20));
 
@@ -50,14 +50,14 @@ describe("contact tasks in the dashboard (#4630)", () => {
 
   it("with current demand, the search is for demand — and it continues to be one", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<TarefasDaDemanda demandaId="d-1" contactId="c-1" podeEditar />, { wrapper: withCustomer(client) });
+    render(<RequestTasks demandaId="d-1" contactId="c-1" podeEditar />, { wrapper: withCustomer(client) });
     await waitFor(() => expect(searchesOfTasks()).toHaveLength(1));
     expect(searchesOfTasks()[0]).toBe("/api/v1/tasks?demanda_id=d-1&aberto=true");
   });
 
   it("⭐ conversation without contact and without demand does not seek anything", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { container } = render(<TarefasDaDemanda demandaId={null} contactId={null} podeEditar />, {
+    const { container } = render(<RequestTasks demandaId={null} contactId={null} podeEditar />, {
       wrapper: withCustomer(client),
     });
     await new Promise((r) => setTimeout(r, 20));

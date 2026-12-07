@@ -1,11 +1,11 @@
-import { LinksRastreaveis } from "./_linksRastreaveis";
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { TrackableLinks } from "./_linksRastreaveis";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { listLinks, linkMetrics } from "@/lib/plataformas-de-anuncio/rastreio/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.
  */
-import { ScriptDoSite } from "./_scriptDoSite";
+import { SiteScript } from "./_scriptDoSite";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -32,32 +32,32 @@ import { readGoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/e
 import { readCaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { ReprocessarConversao } from "./_reprocessar";
-import { LinkDoNegocio } from "./_linkDoNegocio";
-import { HistoricoDeEnvios } from "./_historico";
-import { HistoricoDeCliques } from "./_historicoCliques";
+import { ReprocessConversion } from "./_reprocessar";
+import { DealLink } from "./_linkDoNegocio";
+import { DeliveryHistory } from "./_historico";
+import { ClickHistory } from "./_historicoCliques";
 import { readClickHistory } from "@/lib/conversoes/historico-de-cliques";
-import { DiagnosticoGoogle } from "./_diagnostico";
+import { GoogleDiagnostics } from "./_diagnostico";
 import {
   readGoogleDiagnostics,
   readFilters,
   readHistory,
   eventLabel,
 } from "@/lib/conversoes/historico";
-import { FormularioDeCapturaDeUtm } from "./_formCapturaDeUtm";
-import { FormularioDeConversoes } from "./_form";
-import { FormularioDeConversoesGoogle } from "./_formGoogle";
-import { IdentidadeDaConversao } from "./_identidadeDaMeta";
-import { VendaPeloCanal } from "./_vendaPeloCanal";
-import { OrigemPorHorario } from "./_origemPorHorario";
+import { UtmCaptureForm } from "./_formCapturaDeUtm";
+import { ConversionsForm } from "./_form";
+import { GoogleConversionsForm } from "./_formGoogle";
+import { ConversionIdentity } from "./_identidadeDaMeta";
+import { SaleByChannel } from "./_vendaPeloCanal";
+import { SourceByTime } from "./_origemPorHorario";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversoes/ativacao-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
 import { metaIdentity } from "@/lib/plataformas-de-anuncio/meta/identidade";
-import { RegrasDeConversaoGoogle, type EtapaAberta } from "./_regrasGoogle";
+import { GoogleConversionRules, type OpenStage } from "./_regrasGoogle";
 import { listGoogleRules } from "@/lib/conversoes/regras-google";
-import { RegrasDeConversaoMeta } from "./_regrasMeta";
+import { MetaConversionRules } from "./_regrasMeta";
 import { listMetaRules } from "@/lib/conversoes/regras-meta";
 
 export const metadata = { title: "Conversions" };
@@ -79,7 +79,7 @@ const ERRO_DO_GOOGLE_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save the connection right now. Try again in a moment.",
 };
 
-export default async function ConversoesPage({
+export default async function ConversionsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -162,7 +162,7 @@ export default async function ConversoesPage({
   // Etapas abertas agrupadas por funil, na ordem do funil; a primeira de cada
   // funil é onde o lead nasce (a sugestão "Novo lead" do recomendado).
   const vistosOsFunis = new Set<string>();
-  const etapasAbertas: EtapaAberta[] = (
+  const etapasAbertas: OpenStage[] = (
     (etapas.data ?? []) as Array<{
       id: string;
       name: string;
@@ -229,13 +229,13 @@ export default async function ConversoesPage({
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={t("Conversions")} idioma={idioma}>
+      <SubpageHeader titulo={t("Conversions")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
             "When a deal that came from an ad is marked as won, the sale value is sent back to the platform that brought the client. That feedback is what teaches the ad to look for more people like the ones who bought.",
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       <nav className="flex gap-1 border-b" aria-label={t("Conversion sections")}>
         {(
@@ -265,12 +265,12 @@ export default async function ConversoesPage({
         links ? (
           <div className="flex flex-col gap-4">
             {/* A dedução só vale para link rastreável: é o clique dele que fica sem dono. */}
-            <OrigemPorHorario
+            <SourceByTime
               key={`${activeOrg.orgId}:${isTimeBasedSourceEnabled(linhaDaOrganizacao?.settings)}`}
               ligada={isTimeBasedSourceEnabled(linhaDaOrganizacao?.settings)}
               idioma={idioma}
             />
-            <LinksRastreaveis links={links} metricas={metricas} idioma={idioma} />
+            <TrackableLinks links={links} metricas={metricas} idioma={idioma} />
           </div>
         ) : (
           <p role="alert">
@@ -280,7 +280,7 @@ export default async function ConversoesPage({
       ) : aba === "historico" ? (
         historico ? (
           <div className="flex flex-col gap-8">
-            <HistoricoDeEnvios
+            <DeliveryHistory
               linhas={historico.linhas}
               total={historico.total}
               filtros={filtrosDoHistorico}
@@ -288,7 +288,7 @@ export default async function ConversoesPage({
               idioma={idioma}
             />
             {historicoCliques ? (
-              <HistoricoDeCliques linhas={historicoCliques} idioma={idioma} />
+              <ClickHistory linhas={historicoCliques} idioma={idioma} />
             ) : (
               <p role="alert" className="rounded-md border p-4 text-sm">
                 {t(
@@ -304,7 +304,7 @@ export default async function ConversoesPage({
         )
       ) : aba === "diagnostico" ? (
         diagnostico ? (
-          <DiagnosticoGoogle itens={diagnostico} idioma={idioma} />
+          <GoogleDiagnostics itens={diagnostico} idioma={idioma} />
         ) : (
           <p className="rounded-md border p-4 text-sm">
             {t("We couldn't read the diagnostics right now. Refresh the page in a moment.")}
@@ -342,7 +342,7 @@ export default async function ConversoesPage({
             </div>
           )}
 
-          <FormularioDeConversoes estado={estado} idioma={idioma} />
+          <ConversionsForm estado={estado} idioma={idioma} />
           {organizacao.error || !linhaDaOrganizacao ? (
             <p role="alert" className="rounded-md border border-destructive/40 p-4 text-sm">
               {t(
@@ -356,27 +356,27 @@ export default async function ConversoesPage({
               idioma={idioma}
             />
           )}
-          <VendaPeloCanal
+          <SaleByChannel
             ligada={vendaPeloCanal}
             idioma={idioma}
             temCanalQueEnvia={temCanalQueEnvia}
           />
           {estado.conectada && (
-            <IdentidadeDaConversao
+            <ConversionIdentity
               pageId={identidadeMeta.pageId}
               whatsappBusinessAccountId={identidadeMeta.whatsappBusinessAccountId}
               idioma={idioma}
             />
           )}
           {(estado.conectada || vendaPeloCanal) && !etapas.error && regrasMeta && (
-            <RegrasDeConversaoMeta
+            <MetaConversionRules
               etapas={etapasAbertas}
               regras={regrasMeta}
               idioma={idioma}
               conexaoDireta={estado.conectada}
             />
           )}
-          <FormularioDeConversoesGoogle
+          <GoogleConversionsForm
             estado={estadoGoogle}
             idioma={idioma}
             configurado={isGoogleAdsConfigured(estadoGoogle.api)}
@@ -385,7 +385,7 @@ export default async function ConversoesPage({
             podeCriarAcao={isGoogleAdsConfigured("google_ads")}
           />
           {isGoogleAdsConfigured(estadoGoogle.api) && !etapas.error && regrasGoogle && (
-            <RegrasDeConversaoGoogle
+            <GoogleConversionRules
               etapas={etapasAbertas}
               regras={regrasGoogle}
               idioma={idioma}
@@ -398,7 +398,7 @@ export default async function ConversoesPage({
           )}
 
           {slug && (
-            <FormularioDeCapturaDeUtm
+            <UtmCaptureForm
               plataforma="google"
               estado={capturaGoogle}
               idioma={idioma}
@@ -450,9 +450,9 @@ export default async function ConversoesPage({
                     {pendencias.map((p) => (
                       <tr key={`${p.leadId}:${p.evento}`} className="border-t align-top">
                         <td className="p-3">
-                          <LinkDoNegocio className="underline underline-offset-2" leadId={p.leadId}>
+                          <DealLink className="underline underline-offset-2" leadId={p.leadId}>
                             {p.tituloDoLead ?? t("(untitled)")}
-                          </LinkDoNegocio>
+                          </DealLink>
                         </td>
                         <td className="p-3">
                           {p.evento.startsWith("MetaEtapa:")
@@ -486,7 +486,7 @@ export default async function ConversoesPage({
                           {new Date(p.tentadoEm).toLocaleString(idioma)}
                         </td>
                         <td className="p-3">
-                          <ReprocessarConversao
+                          <ReprocessConversion
                             leadId={p.leadId}
                             idioma={idioma}
                             evento={p.evento}
@@ -511,7 +511,7 @@ export default async function ConversoesPage({
         formato nem os limites.
       */}
           {slug ? (
-            <ScriptDoSite
+            <SiteScript
               slug={slug}
               google={capturaGoogle}
               meta={estadoDaCaptura}
@@ -566,7 +566,7 @@ export default async function ConversoesPage({
           servidor, e por isso só este dispensa script.
         */}
             {slug ? (
-              <FormularioDeCapturaDeUtm
+              <UtmCaptureForm
                 estado={estadoDaCaptura}
                 idioma={idioma}
                 slug={slug}

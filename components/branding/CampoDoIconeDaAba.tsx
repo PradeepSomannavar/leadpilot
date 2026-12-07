@@ -22,7 +22,7 @@ const ERROR_IN_PORTUGUESE: Record<string, string> = {
   rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
-export function CampoDoIconeDaAba({ iconeDaCamada: iconOfLayer }: Props) {
+export function FaviconField({ iconeDaCamada: iconOfLayer }: Props) {
   const t = useT();
   const router = useRouter();
   const entry = useRef<HTMLInputElement>(null);

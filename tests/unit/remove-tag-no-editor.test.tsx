@@ -21,7 +21,7 @@ import {
   type ActionItem,
 } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { ACTION_LABELS } from "@/app/app/webhooks/_components/labels";
-import { ACOES_DA_PALETA, VISUAL_DA_ACAO } from "@/app/app/webhooks/automacoes/[id]/_components/visual";
+import { PALETTE_ACTIONS, ACTION_VISUAL } from "@/app/app/webhooks/automacoes/[id]/_components/visual";
 import { actionSchema } from "@/lib/schemas/webhooks";
 
 function build(initial: ActionItem) {

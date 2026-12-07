@@ -1,7 +1,7 @@
-export function anexoLevaLegenda(file: File): boolean {
+export function attachmentSupportsCaption(file: File): boolean {
   return !file.type.startsWith("audio/");
 }
 
-export function indiceDaLegenda(files: File[]): number {
-  return files.findIndex(anexoLevaLegenda);
+export function captionIndex(files: File[]): number {
+  return files.findIndex(attachmentSupportsCaption);
 }

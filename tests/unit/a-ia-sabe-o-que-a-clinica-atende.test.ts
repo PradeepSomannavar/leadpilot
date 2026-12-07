@@ -6,9 +6,9 @@ import type { AvailabilityQueryResult, AppointmentTypesResult, ServiceType } fro
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
-  marcarAgendamentoHandler: vi.fn(),
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
+  bookAppointmentHandler: vi.fn(),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
 }));
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
@@ -226,7 +226,7 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   it("commitment that has not yet begun is REFUSED, and refusal teaches the right path", async () => {
 
 
-    vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(
+    vi.mocked(handlers.updateAppointmentHandler).mockRejectedValue(
       new ApiError(422, "agenda_ainda_nao_aconteceu", undefined, "req-1", "não começou"),
     );
 
@@ -242,14 +242,14 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   });
 
   it("passes the requested outcome to the handler, without inventing a transition", async () => {
-    vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "completed" });
+    vi.mocked(handlers.updateAppointmentHandler).mockResolvedValue({ id: "a1", status: "completed" });
 
     await crmSetAppointmentOutcome.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333", outcome: "completed" },
       { ...ctx, actor: { type: "user", id: "bbbbbbbb-1111-4111-8111-111111111111", role: "manager" } },
     );
 
-    expect(vi.mocked(handlers.alterarAgendamentoHandler).mock.calls[0]?.[2]).toMatchObject({
+    expect(vi.mocked(handlers.updateAppointmentHandler).mock.calls[0]?.[2]).toMatchObject({
       id: "33333333-3333-4333-8333-333333333333",
       status: "completed",
     });
@@ -257,13 +257,13 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   it.each(["completed","no_show"] as const)("model proposes %s to the human and does not write presence",async outcome=>{
     const r=await crmSetAppointmentOutcome.handler({appointment_id:"33333333-3333-4333-8333-333333333333",outcome},ctx);
     expect(r).toMatchObject({registrado:false,requer_confirmacao_humana:true,href:"/app/agenda?compromisso=33333333-3333-4333-8333-333333333333"});
-    expect(handlers.alterarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.updateAppointmentHandler).not.toHaveBeenCalled();
   });
 });
 
 describe("crm_confirm_appointment", () => {
   it("confirms what was waiting for the person", async () => {
-    vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "confirmed" });
+    vi.mocked(handlers.updateAppointmentHandler).mockResolvedValue({ id: "a1", status: "confirmed" });
 
     const r = (await crmConfirmAppointment.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333" },
@@ -271,7 +271,7 @@ describe("crm_confirm_appointment", () => {
     )) as { confirmado: boolean };
 
     expect(r.confirmado).toBe(true);
-    expect(vi.mocked(handlers.alterarAgendamentoHandler).mock.calls[0]?.[2]).toMatchObject({
+    expect(vi.mocked(handlers.updateAppointmentHandler).mock.calls[0]?.[2]).toMatchObject({
       status: "confirmed",
     });
   });

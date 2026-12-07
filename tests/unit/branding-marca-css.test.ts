@@ -307,7 +307,7 @@ describe("guardas de mecanismo", () => {
   it("the organization block is issued WITHIN the subtree, not at the root", () => {
     const layout = fs.readFileSync(path.join(ROOT, "app/app/layout.tsx"), "utf8");
     const marcador = layout.indexOf('<div data-marca-org=""');
-    const style = layout.indexOf("<EstiloDaMarcaDaOrganizacao");
+    const style = layout.indexOf("<OrganizationBrandingStyle");
 
 
     expect(marcador).toBeGreaterThan(-1);

@@ -21,7 +21,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
-const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler } = await import(
+const { bookAppointmentHandler: markAppointmentHandler, updateAppointmentHandler: changeAppointmentHandler } = await import(
   "@/app/api/v1/agenda/agendamentos/_handler"
 );
 

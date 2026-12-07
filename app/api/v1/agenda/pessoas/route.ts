@@ -13,7 +13,7 @@ import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-export interface PessoaDaAgenda {
+export interface CalendarPerson {
   user_id: string;
   role: string;
   full_name: string | null;
@@ -49,7 +49,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     memberships.map((m) => m.user_id),
     (sourceText) => translate(sourceText, authz.user.idioma),
   );
-  const calendarPeople: PessoaDaAgenda[] = memberships.map((m) => ({
+  const calendarPeople: CalendarPerson[] = memberships.map((m) => ({
     ...m,
     full_name: identidades.get(m.user_id)!.full_name,
     display_label: identidades.get(m.user_id)!.display_label,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { credentialStatus, JANELA_DE_VALIDACAO_MS, type CredentialRow } from "./useCredentials";
+import { credentialStatus, VALIDATION_WINDOW_MS, type CredentialRow } from "./useCredentials";
 
 const base: CredentialRow = {
   id: "c1", organization_id: "o1", provider: "anthropic", label: "x",
@@ -15,7 +15,7 @@ describe("credentialStatus", () => {
   });
 
   it("after the window expires without a result it is 'unvalidated'", () => {
-    expect(credentialStatus(base, createdAt + JANELA_DE_VALIDACAO_MS + 1)).toBe("unvalidated");
+    expect(credentialStatus(base, createdAt + VALIDATION_WINDOW_MS + 1)).toBe("unvalidated");
   });
 
   it("a stored error takes precedence over the window", () => {

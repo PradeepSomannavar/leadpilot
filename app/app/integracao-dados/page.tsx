@@ -1,8 +1,8 @@
 /** Integração de dados → lista de bancos externos conectados. */
 import { redirect } from "next/navigation";
 
-import { ListaDeConexoes } from "./_components/ListaDeConexoes";
-import type { ConexaoExternaRow } from "@/hooks/external-db/useConexoesExternas";
+import { ConnectionsList } from "./_components/ListaDeConexoes";
+import type { ExternalConnectionRow } from "@/hooks/external-db/useConexoesExternas";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const COLUNAS_SEGURAS =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, sources_count, db_type, last_test_aviso";
 
-export default async function IntegracaoDeDadosPage() {
+export default async function DataIntegrationPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -27,7 +27,7 @@ export default async function IntegracaoDeDadosPage() {
     .eq("organization_id", activeOrg.orgId)
     .order("label", { ascending: true });
 
-  const conexoes = (data ?? []) as unknown as ConexaoExternaRow[];
+  const conexoes = (data ?? []) as unknown as ExternalConnectionRow[];
   const canWrite =
     (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
 
@@ -42,7 +42,7 @@ export default async function IntegracaoDeDadosPage() {
           )}
         </p>
       </header>
-      <ListaDeConexoes initialData={conexoes} canWrite={canWrite} />
+      <ConnectionsList initialData={conexoes} canWrite={canWrite} />
     </div>
   );
 }

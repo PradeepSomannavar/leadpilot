@@ -9,7 +9,7 @@ import type { ApiSuccess } from "@/lib/api/wrappers";
 import type { Contact } from "@/lib/types/contacts";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
-import { VinculoDaMarcacao } from "@/components/agenda/VinculoDaMarcacao";
+import { BookingLink } from "@/components/agenda/VinculoDaMarcacao";
 import { ContactsListClient } from "@/app/app/contacts/_client";
 
 const pushMock = vi.hoisted(() => vi.fn());
@@ -243,7 +243,7 @@ describe("NewContactDialog · save and start conversation (#3483)", () => {
     const fetchMock = route();
     const changed = vi.fn();
     const user = userEvent.setup();
-    wrap(<VinculoDaMarcacao contactId="" conversationId="" onChange={changed} />);
+    wrap(<BookingLink contactId="" conversationId="" onChange={changed} />);
     await user.type(screen.getByRole("combobox", { name: /Who will be attended to/ }), "Joana");
     await user.click(await screen.findByRole("button", { name: /Create/ }));
     const registrationLocal2 = screen.getByRole("dialog", { name: "New contact" });
@@ -261,7 +261,7 @@ describe("NewContactDialog · save and start conversation (#3483)", () => {
     const fetchMock = route({ erroContato: true });
     const changedLocal = vi.fn();
     const user = userEvent.setup();
-    wrap(<VinculoDaMarcacao contactId="" conversationId="" onChange={changedLocal} />);
+    wrap(<BookingLink contactId="" conversationId="" onChange={changedLocal} />);
     const search = screen.getByRole("combobox", { name: /Who will be attended to/ });
     await user.type(search, "Joana");
     await user.click(await screen.findByRole("button", { name: /Create/ }));

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ContactScript } from "@/lib/followup/roteiros-do-contato";
 
-export function useRoteirosDoContato(contactId: string, enabled: boolean) {
+export function useContactScripts(contactId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["contact", contactId, "roteiros"],
     enabled: Boolean(contactId) && enabled,

@@ -5,12 +5,12 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CriarUsuarioForm } from "./_components/CriarUsuarioForm";
+import { CreateUserForm } from "./_components/CriarUsuarioForm";
 
 export const dynamic = "force-dynamic";
 
 /** `/app/team/novo` — criar a pessoa SEM convite (#3876). */
-export default async function TeamNovoUsuarioPage() {
+export default async function TeamNewUserPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg || ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
@@ -32,7 +32,7 @@ export default async function TeamNovoUsuarioPage() {
           )}
         </p>
       </header>
-      <CriarUsuarioForm />
+      <CreateUserForm />
     </div>
   );
 }

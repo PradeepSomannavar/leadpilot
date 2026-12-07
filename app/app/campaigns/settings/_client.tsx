@@ -10,20 +10,20 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useApagarTexto,
-  useConfiguracaoDeCampanhas,
-  useExclusoes,
-  useExcluirNumero,
-  useSalvarConfiguracao,
-  useSalvarTexto,
-  useTextosSalvos,
-  useTirarDaExclusao,
+  useDeleteText,
+  useCampaignConfig,
+  useExclusions,
+  useExcludeNumber,
+  useSaveConfiguration,
+  useSaveText,
+  useSavedTexts,
+  useRemoveFromExclusions,
 } from "@/hooks/campanhas/useConfiguracao";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
 
-export function ConfiguracaoDeCampanhas() {
+export function CampaignConfig() {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
@@ -52,8 +52,8 @@ export function ConfiguracaoDeCampanhas() {
 
 function Defaults() {
   const t = useT();
-  const q = useConfiguracaoDeCampanhas();
-  const save = useSalvarConfiguracao();
+  const q = useCampaignConfig();
+  const save = useSaveConfiguration();
   const [assignment, setAssignment] = useState("");
   const [interval, campaignSetInterval] = useState("");
   const [dailyCap, setDailyCap] = useState("");
@@ -144,9 +144,9 @@ function Defaults() {
 
 function SavedTexts() {
   const t = useT();
-  const q = useTextosSalvos();
-  const save = useSalvarTexto();
-  const remove = useApagarTexto();
+  const q = useSavedTexts();
+  const save = useSaveText();
+  const remove = useDeleteText();
   const [campaignName, setName] = useState("");
   const [body, setBody] = useState("");
 
@@ -199,10 +199,10 @@ function SavedTexts() {
 
 function SuppressionList() {
   const t = useT();
-  const examplePhone = useTelefoneExemplo();
-  const q = useExclusoes();
-  const deleteItem = useExcluirNumero();
-  const removeItem = useTirarDaExclusao();
+  const examplePhone = useExamplePhone();
+  const q = useExclusions();
+  const deleteItem = useExcludeNumber();
+  const removeItem = useRemoveFromExclusions();
   const [phone, setPhone] = useState("");
   const [reason, setReason] = useState("");
 

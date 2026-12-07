@@ -22,7 +22,7 @@ import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
-import { EcoDoValor } from "./EcoDoValor";
+import { ValueEcho } from "./EcoDoValor";
 
 interface FormShape {
   title: string;
@@ -169,7 +169,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 placeholder="0,00"
                 {...form.register("valueReais")}
               />
-              <EcoDoValor control={form.control} moeda={currencyOfValue} />
+              <ValueEcho control={form.control} moeda={currencyOfValue} />
               {form.formState.errors.valueReais && (
                 <p className="text-xs text-error-fg">
                   {form.formState.errors.valueReais.message}
@@ -197,7 +197,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 placeholder="0,00"
                 {...form.register("valorRecorrenteReais")}
               />
-              <EcoDoValor
+              <ValueEcho
                 control={form.control}
                 moeda={currencyOfValue}
                 campo="valorRecorrenteReais"

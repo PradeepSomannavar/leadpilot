@@ -68,11 +68,11 @@ vi.mock("@/lib/channels/templates-fonte", () => ({
   templateRoute: () => "/api/v1/channels/templates",
 }));
 
-import { JanelaFechadaAviso } from "./JanelaFechadaAviso";
+import { ClosedWindowNotice } from "./JanelaFechadaAviso";
 
 function mount() {
   return render(
-    <JanelaFechadaAviso
+    <ClosedWindowNotice
       conversationId="c1"
       provider="canal-com-definicoes"
       motivo="Janela fechada."

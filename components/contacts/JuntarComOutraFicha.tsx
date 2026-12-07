@@ -18,10 +18,10 @@ import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
 import type { Contact } from "@/lib/types/contacts";
-import { ComparacaoDeFichas } from "@/components/contacts/ComparacaoDeFichas";
+import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
 import {
-  ConfirmarJuncao,
-  avisarResultadoDaJuncao,
+  ConfirmMerge,
+  notifyMergeResult,
 } from "@/components/contacts/ConfirmarJuncao";
 
 type RecordCurrent = Pick<Contact, "id" | "name" | "display_name" | "phone_number">;
@@ -78,7 +78,7 @@ function ResultsOfSearch({
   );
 }
 
-export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpenChange }: Props) {
+export function MergeWithAnotherRecord({ contatoAtual: contactCurrent, open, onOpenChange }: Props) {
   const t = useT();
   const router = useRouter();
   const merge = useMergeContacts();
@@ -125,7 +125,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
         primary_contact_id: primary,
         secondary_contact_ids: [secondary],
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       close(false);
       if (secondary === contactCurrent.id) {
         router.push(`/app/contacts/${primary}`);
@@ -169,7 +169,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
           </div>
         ) : (
           <div className="space-y-3">
-            <ComparacaoDeFichas
+            <RecordComparison
               ids={[contactCurrent.id, chosen.id]}
               principalId={primary}
               onEscolherPrincipal={setPrimary}
@@ -182,7 +182,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
                 {merge.isPending ? t("Merging…") : t("Merge")}
               </Button>
             </div>
-            <ConfirmarJuncao
+            <ConfirmMerge
               aberto={confirming}
               onAbertoChange={setConfirming}
               nomeDeQuemFica={nameOfWhoStays}

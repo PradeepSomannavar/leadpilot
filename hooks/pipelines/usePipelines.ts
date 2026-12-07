@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api/client";
 const ROUTE = "/api/v1/pipelines";
 const fromPipeline = (id: string) => `${ROUTE}/${encodeURIComponent(id)}`;
 
-export interface PatchDeFunil {
+export interface PipelinePatch {
   name?: string;
   description?: string | null;
   is_default?: boolean;
@@ -17,7 +17,7 @@ export interface PatchDeFunil {
   depois_de?: string | null;
 }
 
-export interface FunilDaResposta {
+export interface PipelineResponseItem {
   id: string;
   name: string;
   slug: string;
@@ -27,14 +27,14 @@ export interface FunilDaResposta {
   is_client_pipeline: boolean;
 }
 
-type Response = { data: { pipelines: FunilDaResposta[]; arquivados: FunilDaResposta[] } };
+type Response = { data: { pipelines: PipelineResponseItem[]; arquivados: PipelineResponseItem[] } };
 
 function useReread() {
   const router = useRouter();
   return () => router.refresh();
 }
 
-export function useCriarFunil() {
+export function useCreatePipeline() {
   const reread = useReread();
   return useMutation({
     mutationFn: (name: string) => apiClient.post<Response>(ROUTE, { name }),
@@ -42,16 +42,16 @@ export function useCriarFunil() {
   });
 }
 
-export function useEditarFunil() {
+export function useEditPipeline() {
   const reread = useReread();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: PatchDeFunil }) =>
+    mutationFn: ({ id, patch }: { id: string; patch: PipelinePatch }) =>
       apiClient.patch<Response>(fromPipeline(id), patch),
     onSettled: reread,
   });
 }
 
-export function useArquivarFunil() {
+export function useArchivePipeline() {
   const reread = useReread();
   return useMutation({
     mutationFn: ({ id, definitivo: final }: { id: string; definitivo?: boolean }) =>

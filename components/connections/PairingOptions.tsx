@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 
 /** Both entry points share the form; the parent keeps polling for WORKING. */
 export function PairingOptions({
@@ -19,7 +19,7 @@ export function PairingOptions({
   telefoneExemplo?: string;
 }) {
   const t = useT();
-  const exampleOfCountry = useTelefoneExemplo();
+  const exampleOfCountry = useExamplePhone();
   const id = useId();
   const [mode, setMode] = useState<"qr" | "code">("qr");
   const [phone, setPhone] = useState("");

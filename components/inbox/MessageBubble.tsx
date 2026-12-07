@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft, ArrowBendUpRight, CalendarX, CaretDown, Check, Checks, Clock, DownloadSimple, FileText, PencilSimple, Robot, Trash, WarningOctagon } from "@/lib/ui/icons";
@@ -36,9 +36,9 @@ import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/apagada";
-import { TextoRetidoDaMensagem } from "@/components/inbox/TextoRetidoDaMensagem";
-import { AnuncioCard } from "@/components/inbox/AnuncioCard";
-import { TextoComLinks } from "@/components/inbox/TextoComLinks";
+import { RetainedMessageText } from "@/components/inbox/TextoRetidoDaMensagem";
+import { AdCard } from "@/components/inbox/AnuncioCard";
+import { TextWithLinks } from "@/components/inbox/TextoComLinks";
 import {
   extractCitations,
   isAiGeneratedMessage,
@@ -47,7 +47,7 @@ import {
 const PickerOfReaction = lazy(() => import("@emoji-mart/react"));
 const REACTIONS_INITIALS = ["👍", "❤️", "😂", "😮", "🙏"];
 
-export function colunasDoSeletorDeReacao(widthOfWindow: number): number {
+export function reactionPickerColumns(widthOfWindow: number): number {
   return Math.max(6, Math.min(9, Math.floor((widthOfWindow - 58 - 28) / 36)));
 }
 const REACTIONS_STORAGE = ["desk", "comm:reacoes-frequentes:v1"].join("");
@@ -203,7 +203,7 @@ export function MessageBubble({
     if (!editing) return;
     editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
   }, [editing]);
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const isOutbound = message.direction === "outbound";
   const time = format(new Date(message.sent_at), "HH:mm", { locale: localeOfData });
@@ -455,7 +455,7 @@ export function MessageBubble({
                 ?
                   onGoToQuoted
                   ? quoted.body.trim()
-                  : <TextoComLinks texto={quoted.body.trim()} />
+                  : <TextWithLinks texto={quoted.body.trim()} />
                 : t("(no text)")}
             </span>
           </CitationOfBubble>
@@ -502,11 +502,11 @@ export function MessageBubble({
             {textDeletedVisible && message.body && (
               <div className="border-t border-current/20 pt-1">
                 <p className="text-[10px] opacity-70">{t("Visible only here in the CRM")}</p>
-                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
+                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={message.body} /></p>
               </div>
             )}
             {!textDeletedVisible && message.texto_retido === true && (
-              <TextoRetidoDaMensagem mensagemId={message.id} />
+              <RetainedMessageText mensagemId={message.id} />
             )}
           </div>
         ) : hiddenInCrm ? (
@@ -515,7 +515,7 @@ export function MessageBubble({
           </p>
         ) : (
           <>
-            {ad && <AnuncioCard anuncio={ad} compacto className="mb-1.5" />}
+            {ad && <AdCard anuncio={ad} compacto className="mb-1.5" />}
 
             {hasMedia && (
               <div className={cn(message.body && "mb-1")}>
@@ -551,7 +551,7 @@ export function MessageBubble({
             )}
 
             {message.body && !isContact && !location && (
-              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={bodyLocal} /></p>
+              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={bodyLocal} /></p>
             )}
 
             {buttonsOfTemplate.length > 0 && (
@@ -675,7 +675,7 @@ export function MessageBubble({
                 data={async () => (await import("@emoji-mart/data")).default}
                 locale="pt"
                 previewPosition="none"
-                perLine={colunasDoSeletorDeReacao(window.innerWidth)}
+                perLine={reactionPickerColumns(window.innerWidth)}
                 onEmojiSelect={(e: { native: string }) => {
                   setSelectorOfReactionOpen(false);
                   void sendReaction(e.native).catch(() => undefined);

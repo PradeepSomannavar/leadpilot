@@ -18,11 +18,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useContactList } from "@/hooks/contacts/useContactList";
-import { useBulkContacts, type AcaoEmLoteDeContatos } from "@/hooks/contacts/useBulkContacts";
-import { useSelecaoEmLote } from "@/hooks/contacts/useSelecaoEmLote";
+import { useBulkContacts, type BulkContactAction } from "@/hooks/contacts/useBulkContacts";
+import { useBulkSelection } from "@/hooks/contacts/useSelecaoEmLote";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
-import { BarraDeContatosEmLote } from "@/components/contacts/BarraDeContatosEmLote";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
+import { BulkContactsBar } from "@/components/contacts/BarraDeContatosEmLote";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { ImportContactsDialog } from "@/components/contacts/ImportContactsDialog";
 import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContactsDialog";
@@ -97,11 +97,11 @@ export function ContactsListClient() {
   // BULK (#2484, slice F3): contact multiselection and action bar.
   const canBulkAct = usePermission("contact.update");
   const canChangeOwner = usePermission("contact.carteira");
-  const selection = useSelecaoEmLote();
+  const selection = useBulkSelection();
   const bulk = useBulkContacts();
 
   const runBulk = useCallback(
-    (args: AcaoEmLoteDeContatos) => {
+    (args: BulkContactAction) => {
       const ids = Array.from(selection.selecionados);
       if (ids.length === 0) return;
       bulk.mutate(
@@ -264,7 +264,7 @@ export function ContactsListClient() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={tagOptions.length === 0}>
-              {tags[0] ? <PontoDaEtiqueta tag={tags[0]} className="mr-2" /> : null}
+              {tags[0] ? <TagDot tag={tags[0]} className="mr-2" /> : null}
               {/* Summary, not the full list: the trigger matches the adjacent
                   source filter's width. One tag shows its name; two show the
                   first and a count of the rest. */}
@@ -322,7 +322,7 @@ export function ContactsListClient() {
                 }}
                 onSelect={(e) => e.preventDefault()}
               >
-                <PontoDaEtiqueta tag={tagOption} className="mr-2" />
+                <TagDot tag={tagOption} className="mr-2" />
                 {tagOption}
               </DropdownMenuCheckboxItem>
             ))}
@@ -393,7 +393,7 @@ export function ContactsListClient() {
       </div>
 
       {canBulkAct && (
-        <BarraDeContatosEmLote
+        <BulkContactsBar
           quantidade={selection.quantidade}
           pendente={bulk.isPending}
           onAdicionarEtiqueta={(tag) => runBulk({ action: "tag", op: "add", tag })}

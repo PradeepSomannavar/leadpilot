@@ -43,7 +43,7 @@
     { "id": "filanegocio", "lane": "agente", "col": 3, "type": "service", "label": "Fila de escritas por negócio", "sublabel": "ordem no turno · prazo com resultado incerto · pendência em processo até desfecho" },
     { "id": "promocaocliente", "lane": "negocio", "col": 2, "type": "trigger", "label": "trg_agendamento_marca_cliente", "sublabel": "agendamento inserido/alterado/apagado (regra ligada) → first_service_at + etiqueta com dono" },
     { "id": "interruptorcliente", "lane": "humano", "col": 1, "type": "frontend", "label": "Clientes pela agenda", "sublabel": "Tipos de agendamento › fn_definir_cliente_pela_agenda (admin)" },
-    { "id": "interruptorvenda", "lane": "humano", "col": 1, "type": "frontend", "label": "Clientes pela venda", "sublabel": "Configurações › Atendimento › definirClientePelaVenda (admin)" },
+    { "id": "interruptorvenda", "lane": "humano", "col": 1, "type": "frontend", "label": "Clientes pela venda", "sublabel": "Configurações › Atendimento › setCustomerFromSale (admin)" },
 
     { "id": "eventlog", "lane": "fila", "col": 2, "type": "database", "label": "event_log", "sublabel": "marca d'água: só evento novo" },
     { "id": "workerscore", "lane": "fila", "col": 2, "type": "service", "label": "worker do score", "sublabel": "fórmula determinística, nunca modelo" },

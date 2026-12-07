@@ -4,7 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { Honorarios } from "./_client";
+import { Fees } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export default async function Page() {
           {t("Each case's billing model and installment schedule.")}
         </p>
       </div>
-      <Honorarios podeGerenciar={ROLE_RANK[org.role] >= ROLE_RANK.manager} />
+      <Fees podeGerenciar={ROLE_RANK[org.role] >= ROLE_RANK.manager} />
     </div>
   );
 }

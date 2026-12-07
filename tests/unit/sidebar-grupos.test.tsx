@@ -23,17 +23,17 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
 vi.mock("@/components/shell/ContadorDeCasos", () => ({
-  ContadorDeCasos: ({ compacto }: { compacto: boolean }) => (
+  CaseCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-casos" data-compacto={String(compacto)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDaFila", () => ({
-  ContadorDaFila: ({ compacto }: { compacto: boolean }) => (
+  QueueCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-fila" data-compacto={String(compacto)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDeTarefas", () => ({
-  ContadorDeTarefas: ({ compacto }: { compacto: boolean }) => (
+  TaskCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-tarefas" data-compacto={String(compacto)} />
   ),
 }));

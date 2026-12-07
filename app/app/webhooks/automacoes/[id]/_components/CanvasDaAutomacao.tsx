@@ -68,22 +68,22 @@ import {
 import { defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { ACTION_LABELS, type ActionType } from "@/app/app/webhooks/_components/labels";
 
-import { CaixaDaAutomacao, type NoDaAutomacao } from "./CaixaDaAutomacao";
-import { DND_DA_AUTOMACAO, PaletaDaAutomacao, type ItemDaPaleta } from "./PaletaDaAutomacao";
+import { AutomationBox, type AutomationNode } from "./CaixaDaAutomacao";
+import { AUTOMATION_DND, AutomationPalette, type PaletteItem } from "./PaletaDaAutomacao";
 import {
-  PainelDaAcao,
-  PainelDaLigacao,
-  PainelDasCondicoes,
-  PainelDoGatilho,
-  ResumoDaAutomacao,
+  ActionPanel,
+  CallPanel,
+  ConditionsPanel,
+  TriggerPanel,
+  AutomationSummary,
 } from "./PainelDaCaixa";
 
 // Fora do componente: o React Flow remonta os nós se `nodeTypes` muda a cada render.
-const nodeTypes: NodeTypes = { gatilho: CaixaDaAutomacao, condicoes: CaixaDaAutomacao, acao: CaixaDaAutomacao };
+const nodeTypes: NodeTypes = { gatilho: AutomationBox, condicoes: AutomationBox, acao: AutomationBox };
 
 const VOLTAR = "/app/webhooks?aba=automacoes";
 
-function paraNos(desenho: Diagram): NoDaAutomacao[] {
+function paraNos(desenho: Diagram): AutomationNode[] {
   return desenho.caixas.map((c) => ({ id: c.id, type: c.type, position: c.position, data: c.data }));
 }
 function paraLigacoes(desenho: Diagram): Edge[] {
@@ -114,7 +114,7 @@ interface Props {
   regra: AutomationRuleRow | null;
 }
 
-export function CanvasDaAutomacao({ regra }: Props) {
+export function AutomationCanvas({ regra }: Props) {
   const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
@@ -126,7 +126,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [nos, setNos, onNodesChange] = useNodesState<NoDaAutomacao>(paraNos(inicial));
+  const [nos, setNos, onNodesChange] = useNodesState<AutomationNode>(paraNos(inicial));
   const [ligacoes, setLigacoes, onEdgesChange] = useEdgesState<Edge>(paraLigacoes(inicial));
   const [nome, setNome] = useState(regra?.name ?? "");
   const [salvo, setSalvo] = useState(() => retrato(regra?.name ?? "", inicial));
@@ -218,7 +218,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
   );
 
   const adicionar = useCallback(
-    (tipo: ItemDaPaleta, posicao?: { x: number; y: number }) => {
+    (tipo: PaletteItem, posicao?: { x: number; y: number }) => {
       if (tipo === "condicoes" && desenho.caixas.some((c) => c.data.kind === "condicoes")) {
         setNoSelecionado(ID_DAS_CONDICOES);
         setLigacaoSelecionada(null);
@@ -328,7 +328,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
     [regra, atualizar, t],
   );
 
-  const onNodeClick = useCallback<NodeMouseHandler<NoDaAutomacao>>((_, no) => {
+  const onNodeClick = useCallback<NodeMouseHandler<AutomationNode>>((_, no) => {
     setNoSelecionado(no.id);
     setLigacaoSelecionada(null);
   }, []);
@@ -344,7 +344,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
   const onDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
-      const tipo = e.dataTransfer.getData(DND_DA_AUTOMACAO) as ItemDaPaleta | "";
+      const tipo = e.dataTransfer.getData(AUTOMATION_DND) as PaletteItem | "";
       if (!tipo) return;
       const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       adicionar(tipo, { x: Math.round(p.x - 112), y: Math.round(p.y - 24) });
@@ -365,7 +365,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
 
   const painel = selecionado ? (
     selecionado.data.kind === "gatilho" ? (
-      <PainelDoGatilho
+      <TriggerPanel
         dados={selecionado.data}
         etapa={etapas.get(selecionado.id)}
         onEvento={(novo) => {
@@ -385,14 +385,14 @@ export function CanvasDaAutomacao({ regra }: Props) {
         onTela={(tela) => selecionado.data.kind === "gatilho" && mudarDados(selecionado.id, { kind: "gatilho", evento: selecionado.data.evento, tela })}
       />
     ) : selecionado.data.kind === "condicoes" ? (
-      <PainelDasCondicoes
+      <ConditionsPanel
         dados={selecionado.data}
         evento={evento}
         etapa={etapas.get(selecionado.id)}
         onLinhas={(linhas) => mudarDados(selecionado.id, { kind: "condicoes", linhas })}
       />
     ) : (
-      <PainelDaAcao
+      <ActionPanel
         acao={selecionado.data.acao}
         problemas={selecionado.data.problemas}
         etapa={etapas.get(selecionado.id)}
@@ -401,7 +401,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
       />
     )
   ) : ligacao ? (
-    <PainelDaLigacao
+    <CallPanel
       origem={tituloDaCaixa(nos.find((n) => n.id === ligacao.source) ?? { data: { kind: "condicoes", linhas: [] } })}
       destino={tituloDaCaixa(nos.find((n) => n.id === ligacao.target) ?? { data: { kind: "condicoes", linhas: [] } })}
       onExcluir={() => setConfirmarExclusao(true)}
@@ -488,7 +488,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
       ) : null}
 
       <div className="flex flex-1 overflow-hidden">
-        <PaletaDaAutomacao
+        <AutomationPalette
           evento={evento}
           temCondicoes={desenho.caixas.some((c) => c.data.kind === "condicoes")}
           onAdd={(tipo) => adicionar(tipo)}
@@ -496,7 +496,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
         <Sheet open={paletaAberta} onOpenChange={setPaletaAberta}>
           <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 lg:hidden">
             <SheetTitle className="sr-only">{t("Add box")}</SheetTitle>
-            <PaletaDaAutomacao
+            <AutomationPalette
               variant="mobile"
               evento={evento}
               temCondicoes={desenho.caixas.some((c) => c.data.kind === "condicoes")}
@@ -568,7 +568,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
           ) : null}
           <div className="flex-1 overflow-y-auto p-4 pt-0 lg:pt-4">
             {painel ?? (
-              <ResumoDaAutomacao
+              <AutomationSummary
                 percurso={percurso}
                 evento={evento}
                 problemasGerais={problemasGerais}

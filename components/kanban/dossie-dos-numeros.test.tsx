@@ -10,7 +10,7 @@ import { LeadDossier } from "./LeadDossier";
 
 vi.mock("@/lib/api/client");
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "agent" }),
@@ -26,11 +26,11 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
     seguranca: { divergencias: 0 },
   }),
 }));
-vi.mock("./ContatoDoNegocio", () => ({ ContatoDoNegocio: () => <div data-peca="contato" /> }));
+vi.mock("./ContatoDoNegocio", () => ({ DealContact: () => <div data-peca="contato" /> }));
 vi.mock("./LeadFieldsForm", () => ({ LeadFieldsForm: () => <div data-peca="campos" /> }));
-vi.mock("./TarefasDoNegocio", () => ({ TarefasDoNegocio: () => <div data-peca="tarefas" /> }));
-vi.mock("./PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
-vi.mock("./ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("./TarefasDoNegocio", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
+vi.mock("./PropostasDoNegocio", () => ({ DealProposals: () => null }));
+vi.mock("./ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({ LeadTimeline: () => null }));

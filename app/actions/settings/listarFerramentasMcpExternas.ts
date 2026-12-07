@@ -13,7 +13,7 @@ import { endpointHost } from "@/lib/mcp/servidor-externo/registro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** An announced tool with the `tool_id`s the administrator can select. */
-export interface OpcaoRemotaParaOEditor {
+export interface RemoteEditorOption {
   /** Tool name on the remote server. */
   nome: string;
   descricao: string | null;
@@ -23,8 +23,8 @@ export interface OpcaoRemotaParaOEditor {
   declaradaLeitura: boolean;
 }
 
-export type ResultadoDaListagem =
-  | { ok: true; host: string; ferramentas: OpcaoRemotaParaOEditor[] }
+export type ListResult =
+  | { ok: true; host: string; ferramentas: RemoteEditorOption[] }
   | {
       ok: false;
       error:
@@ -36,7 +36,7 @@ export type ResultadoDaListagem =
         | "sem_servidor";
     };
 
-export async function listarFerramentasMcpExternas(): Promise<ResultadoDaListagem> {
+export async function listExternalMcpTools(): Promise<ListResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
 

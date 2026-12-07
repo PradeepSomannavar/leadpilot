@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ApprovedFlowTemplate } from "@/lib/followup/modelos-aprovados";
 
-export function useModelosAprovadosDoFluxo() {
+export function useApprovedFlowTemplates() {
   return useQuery({
     queryKey: ["followup-modelos-aprovados"],
     queryFn: async () =>

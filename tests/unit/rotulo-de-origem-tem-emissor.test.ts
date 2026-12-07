@@ -90,7 +90,7 @@ const AUTHORSHIP_SEND_TS = path.join(ROOT, "app", "api", "v1", "messages", "_han
 
 function valuesMapOfAuthorship(): Map<string, string[]> {
   const src = readFileSync(AUTHORSHIP_SEND_TS, "utf8");
-  const block = /export function origemDaMensagem[\s\S]*?\n\}/.exec(src);
+  const block = /export function messageSource[\s\S]*?\n\}/.exec(src);
   const map = new Map<string, string[]>();
   if (block === null) return map;
   for (const m of block[0].matchAll(/return\s+"([a-z_]+)"/g)) {

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirMetaMensal } from "@/app/actions/settings/definirMetaMensal";
+import { setMonthlyGoal } from "@/app/actions/settings/definirMetaMensal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "I couldn't save the goal right now. Try again in a moment.",
 };
 
-export function FormularioDaMeta({
+export function MetaForm({
   mes,
   alvoAtual,
 }: {
@@ -44,7 +44,7 @@ export function FormularioDaMeta({
       return;
     }
     startTransition(async () => {
-      const resultado = await definirMetaMensal({ periodo, alvo: numero });
+      const resultado = await setMonthlyGoal({ periodo, alvo: numero });
       if (resultado.ok) {
         toast.success(t("Goal saved."));
         router.refresh();

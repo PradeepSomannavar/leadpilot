@@ -1,15 +1,15 @@
 import Link from "next/link";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { Card } from "@/components/ui/card";
 import { isVapidReady } from "@/lib/notifications/vapid";
 import { NotificationPrefsClient } from "./_client";
-import { PushProntoNesteEndereco } from "./_push-neste-endereco";
+import { PushReadyAtThisAddress } from "./_push-neste-endereco";
 import { TaskReminderPrefs } from "./_tarefas";
-import { SonsDosAvisos } from "./_sons";
-import { ConteudoNaTelaBloqueada } from "./_tela-bloqueada";
+import { NoticeSounds } from "./_sons";
+import { LockScreenContent } from "./_tela-bloqueada";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={t("Notifications")} idioma={idioma}>
+      <SubpageHeader titulo={t("Notifications")} idioma={idioma}>
         <p className="text-sm text-muted-foreground">{t("Channels and categories.")}</p>
         <Link
           href="/app/settings/aplicativo"
@@ -33,11 +33,11 @@ export default async function NotificationsPage() {
         >
           {t("Receive on your phone: install the app")}
         </Link>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       {pushPronto ? (
         // O par é a metade do servidor; a do navegador (https) só o cliente vê.
-        <PushProntoNesteEndereco />
+        <PushReadyAtThisAddress />
       ) : (
         <Card
           data-testid="push-status-faltando-chaves"
@@ -73,7 +73,7 @@ export default async function NotificationsPage() {
         </Card>
       )}
 
-      <ConteudoNaTelaBloqueada />
+      <LockScreenContent />
 
       <NotificationPrefsClient />
 
@@ -84,7 +84,7 @@ export default async function NotificationsPage() {
           cumpriria. */}
       <TaskReminderPrefs />
 
-      <SonsDosAvisos />
+      <NoticeSounds />
     </div>
   );
 }

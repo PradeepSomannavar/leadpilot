@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function CabecalhoDaSubTela({
+export function SubpageHeader({
   titulo: title,
   idioma,
   className,

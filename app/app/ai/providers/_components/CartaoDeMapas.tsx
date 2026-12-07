@@ -30,7 +30,7 @@ async function readBody(res: Response): Promise<{ data?: unknown; error?: { mess
   }
 }
 
-export function CartaoDeMapas() {
+export function MapsCard() {
   const t = useT();
   const [state, setState] = useState<MapState | null>(null);
   const [loadError, setLoadError] = useState(false);

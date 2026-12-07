@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 
-import { chaveDoFunil } from "./useAgentMapping";
+import { pipelineKey } from "./useAgentMapping";
 
 
 const route = (pipelineId: string) =>
@@ -14,7 +14,7 @@ const route = (pipelineId: string) =>
 const fromStage = (pipelineId: string, stageId: string) =>
   `${route(pipelineId)}/${encodeURIComponent(stageId)}`;
 
-export interface PatchDeEtapa {
+export interface StagePatch {
   name?: string;
   is_won?: boolean;
   is_lost?: boolean;
@@ -27,12 +27,12 @@ export interface PatchDeEtapa {
 function useReread(pipelineId: string) {
   const qc = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: chaveDoFunil(pipelineId) });
-    void qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
+    void qc.invalidateQueries({ queryKey: pipelineKey(pipelineId) });
+    void qc.invalidateQueries({ queryKey: boardKey(pipelineId) });
   };
 }
 
-export function useCriarEtapa(pipelineId: string) {
+export function useCreateStage(pipelineId: string) {
   const reread = useReread(pipelineId);
   return useMutation({
     mutationFn: (name: string) => apiClient.post<unknown>(route(pipelineId), { name }),
@@ -40,16 +40,16 @@ export function useCriarEtapa(pipelineId: string) {
   });
 }
 
-export function useEditarEtapa(pipelineId: string) {
+export function useEditStage(pipelineId: string) {
   const reread = useReread(pipelineId);
   return useMutation({
-    mutationFn: ({ stageId, patch }: { stageId: string; patch: PatchDeEtapa }) =>
+    mutationFn: ({ stageId, patch }: { stageId: string; patch: StagePatch }) =>
       apiClient.patch<unknown>(fromStage(pipelineId, stageId), patch),
     onSettled: reread,
   });
 }
 
-export function useArquivarEtapa(pipelineId: string) {
+export function useArchiveStage(pipelineId: string) {
   const reread = useReread(pipelineId);
   return useMutation({
     mutationFn: ({ stageId, destinoId: destinationId }: { stageId: string; destinoId: string | null }) =>

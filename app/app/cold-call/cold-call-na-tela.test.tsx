@@ -5,16 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 
-import { ColdCall, SeletorDoResultado } from "./_client";
+import { ColdCall, ResultPicker } from "./_client";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ orgId: "org-1", name: "Clínica", role: "admin" }),
   useUser: () => ({ id: "u", email: "u@x.com" }),
 }));
 vi.mock("@/hooks/team/useTeamMembers", () => ({ useTeamMembers: () => ({ data: { data: [] } }) }));
-vi.mock("./_guia", () => ({ GuiaDoColdCall: () => null, guiaJaVisto: () => true }));
+vi.mock("./_guia", () => ({ ColdCallGuide: () => null, hasSeenGuide: () => true }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 // The call session reads the voice channel; here it is unpaired, so calls use the dialer.
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({ useVoiceSessionStatus: () => ({ data: undefined, refetch: vi.fn() }) }));
@@ -23,7 +23,7 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
 }));
 // The real ImportarLeads uploads a file; here it is only the button that reports "importei".
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({
-  ImportarLeads: ({ onImportado: onImported }: { onImportado?: () => void }) => (
+  ImportLeads: ({ onImportado: onImported }: { onImportado?: () => void }) => (
     <button type="button" onClick={() => onImported?.()}>
       importar-falso
     </button>
@@ -99,7 +99,7 @@ describe("the outcome for a person who does not receive calls", () => {
   for (const reason of ["bloqueado", "pessoal", "anonimizado"] as const) {
     it(`${reason}: the selector stays disabled with the reason shown`, () => {
       const onChange = vi.fn();
-      render(<SeletorDoResultado valor={null} aoMudar={onChange} naoLigar={reason} />);
+      render(<ResultPicker valor={null} aoMudar={onChange} naoLigar={reason} />);
       const selector = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
       expect(selector.disabled).toBe(true);
       expect(screen.getByTestId("motivo-sem-resultado").textContent).toContain("Do not call");
@@ -109,7 +109,7 @@ describe("the outcome for a person who does not receive calls", () => {
 
   it("control: a regular contact selects the outcome normally", () => {
     const onChange = vi.fn();
-    render(<SeletorDoResultado valor={null} aoMudar={onChange} naoLigar={null} />);
+    render(<ResultPicker valor={null} aoMudar={onChange} naoLigar={null} />);
     const selector = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
     expect(selector.disabled).toBe(false);
     expect(screen.queryByTestId("motivo-sem-resultado")).toBeNull();

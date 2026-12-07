@@ -22,7 +22,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 type AccessError =
   "validation_failed" | "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "mfa_required";
 
-export type ResultadoDaAcaoGoogle<T> =
+export type GoogleActionResult<T> =
   { ok: true; dados: T } | { ok: false; error: AccessError | GoogleApiFailure; detalhe?: string };
 
 async function authorize(forWrite: boolean) {
@@ -39,8 +39,8 @@ async function authorize(forWrite: boolean) {
   return { ok: true as const, authUser, orgId: activeOrg.orgId };
 }
 
-export async function listarAcoesDeConversaoGoogle(): Promise<
-  ResultadoDaAcaoGoogle<ConversionAction[]>
+export async function listGoogleConversionActions(): Promise<
+  GoogleActionResult<ConversionAction[]>
 > {
   const access = await authorize(false);
   if (!access.ok) return access;
@@ -57,9 +57,9 @@ const requestSchema = z.object({
   incluir_em_conversoes: z.boolean(),
 });
 
-export async function criarAcaoDeConversaoGoogle(
+export async function createGoogleConversionAction(
   input: z.input<typeof requestSchema>,
-): Promise<ResultadoDaAcaoGoogle<{ id: string; nome: string }>> {
+): Promise<GoogleActionResult<{ id: string; nome: string }>> {
   const request = requestSchema.safeParse(input);
   if (!request.success) return { ok: false, error: "validation_failed" };
   const access = await authorize(true);

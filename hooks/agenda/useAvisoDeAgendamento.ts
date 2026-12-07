@@ -7,9 +7,9 @@ import { ApiError } from "@/lib/api/types";
 import type { MotivoDoTeste } from "@/lib/escalacao/aviso-de-teste";
 import type { NumberGroup } from "@/lib/grupos/servico";
 
-export const CHAVE_DO_AVISO_DE_AGENDAMENTO = ["agenda-aviso-de-agendamento"] as const;
+export const APPOINTMENT_NOTICE_KEY = ["agenda-aviso-de-agendamento"] as const;
 
-export interface ResultadoDoTesteDeAgendamento {
+export interface AppointmentTestResult {
   enviado: boolean;
   destinoMascarado?: string;
   codigo?: MotivoDoTeste;
@@ -17,9 +17,9 @@ export interface ResultadoDoTesteDeAgendamento {
   grupo: { enviado: boolean; codigo?: MotivoDoTeste; liberaEm?: string } | null;
 }
 
-export function useAvisoDeAgendamento() {
+export function useAppointmentNotice() {
   return useQuery({
-    queryKey: CHAVE_DO_AVISO_DE_AGENDAMENTO,
+    queryKey: APPOINTMENT_NOTICE_KEY,
     retry: (attempts, error) => {
       const status = error instanceof ApiError ? error.status : null;
       if (status !== null && status >= 400 && status < 500) return false;
@@ -33,7 +33,7 @@ export function useAvisoDeAgendamento() {
   });
 }
 
-export interface EntradaDoSalvarAvisoDeAgendamento {
+export interface SaveAppointmentNoticeInput {
   usa_numero_do_aviso_de_caso: boolean;
   channel_session_id?: string | null;
   telefone?: string | null;
@@ -43,7 +43,7 @@ export interface EntradaDoSalvarAvisoDeAgendamento {
   confirma_contato?: boolean;
 }
 
-export function useGruposDaConexao(channelSessionId: string | null) {
+export function useConnectionGroups(channelSessionId: string | null) {
   return useQuery({
     queryKey: ["agenda-aviso-grupos", channelSessionId],
     enabled: Boolean(channelSessionId),
@@ -55,32 +55,32 @@ export function useGruposDaConexao(channelSessionId: string | null) {
   });
 }
 
-export function useSalvarAvisoDeAgendamento() {
+export function useSaveAppointmentNotice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (entry: EntradaDoSalvarAvisoDeAgendamento) =>
+    mutationFn: (entry: SaveAppointmentNoticeInput) =>
       apiClient
         .put<{ data: AppointmentNoticeScreenState }>("/api/v1/agenda/aviso", entry)
         .then((r) => r.data),
     onSuccess: (state) => {
-      qc.setQueryData(CHAVE_DO_AVISO_DE_AGENDAMENTO, state);
+      qc.setQueryData(APPOINTMENT_NOTICE_KEY, state);
     },
   });
 }
 
-export function useTestarAvisoDeAgendamento() {
+export function useTestAppointmentNotice() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
       apiClient
-        .post<{ data: ResultadoDoTesteDeAgendamento }>(
+        .post<{ data: AppointmentTestResult }>(
           "/api/v1/agenda/aviso/teste",
           {},
           { timeoutMs: 45_000 },
         )
         .then((r) => r.data),
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: CHAVE_DO_AVISO_DE_AGENDAMENTO });
+      qc.invalidateQueries({ queryKey: APPOINTMENT_NOTICE_KEY });
     },
   });
 }

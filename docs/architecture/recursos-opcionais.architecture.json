@@ -143,7 +143,7 @@
       "id": "menucrm",
       "lane": "telas",
       "label": "Menu do CRM",
-      "sublabel": "app/app/layout.tsx → Sidebar · NavHub · CommandPalette · BarraInferior",
+      "sublabel": "app/app/layout.tsx → Sidebar · NavHub · CommandPalette · BottomBar",
       "type": "tela",
       "dot": "green"
     },

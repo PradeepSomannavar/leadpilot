@@ -13,14 +13,14 @@ import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoOrigemPorHorario =
+export type SourceByTimeResult =
   | { ok: true }
   | {
       ok: false;
       error: "validation_failed" | "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "mfa_required" | "erro_ao_gravar";
     };
 
-export async function definirOrigemPorHorario(enable: boolean): Promise<ResultadoOrigemPorHorario> {
+export async function setSourceByTime(enable: boolean): Promise<SourceByTimeResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

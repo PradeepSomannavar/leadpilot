@@ -41,7 +41,7 @@ import {
   X,
 } from "@/lib/ui/icons";
 
-import { continuamAtivas, usavamAntesDaRemocao } from "./frases-de-versao";
+import { remainActive, usedBeforeRemoval } from "./frases-de-versao";
 
 const CATEGORY_VALUES = ["all", "productivity", "sales", "service"] as const;
 export type CategoryFilter = (typeof CATEGORY_VALUES)[number];
@@ -433,7 +433,7 @@ export function CatalogExtensionCard({
                       )}
                     </p>
                     {installed.activeOrganizations !== null ? (
-                      <p>{continuamAtivas(t, installed.activeOrganizations)}</p>
+                      <p>{remainActive(t, installed.activeOrganizations)}</p>
                     ) : null}
                     <p>
                       {t(
@@ -449,7 +449,7 @@ export function CatalogExtensionCard({
                         new Date(identity.removedAt).toLocaleDateString(locale),
                       )}
                     </p>
-                    <p>{usavamAntesDaRemocao(t, identity.awaitingReactivation)}</p>
+                    <p>{usedBeforeRemoval(t, identity.awaitingReactivation)}</p>
                     <p>{t("The version is downloaded again from the catalog.")}</p>
                   </>
                 ) : null}

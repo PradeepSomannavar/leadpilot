@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { toast } from "sonner";
 
-import ReceitasProntas from "./ReceitasProntas";
+import ReadyMadeRecipes from "./ReceitasProntas";
 import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
 
 const deps = vi.hoisted(() => ({
@@ -14,9 +14,9 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/external-db/useReceitasDaConexao", () => ({
-  useReceitasDaConexao: deps.useReceitasDaConexao,
-  salvarReceitas: deps.salvarReceitas,
-  previewReceita: deps.previewReceita,
+  useConnectionRecipes: deps.useReceitasDaConexao,
+  saveRecipes: deps.salvarReceitas,
+  previewRecipe: deps.previewReceita,
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/lib/random-id", () => ({ randomId: () => "id-gerado" }));
@@ -70,7 +70,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
     linhas_devolvidas: 1,
   });
 
-  const ui = <ReceitasProntas connectionId="conn-1" motor="mysql" canWrite={canWrite} />;
+  const ui = <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={canWrite} />;
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 

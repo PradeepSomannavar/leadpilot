@@ -32,7 +32,7 @@ const sendingIdentity = (input: SendArgs) => JSON.stringify(input);
 
 const KEY_REUSE_MS = 2 * 60 * 1000;
 
-export const PRAZO_DO_ENVIO_DE_MIDIA_MS = MEDIA_TIMEOUT_CAP_MS + 30_000;
+export const MEDIA_SEND_TIMEOUT_MS = MEDIA_TIMEOUT_CAP_MS + 30_000;
 
 export function useSendMessage() {
   const qc = useQueryClient();
@@ -50,7 +50,7 @@ export function useSendMessage() {
         const withMedia = Boolean(input.media_storage_path || input.media_url);
         return await apiClient.post<{ data: Message }>("/api/v1/messages", input, {
           idempotencyKey,
-          ...(withMedia ? { timeoutMs: PRAZO_DO_ENVIO_DE_MIDIA_MS } : {}),
+          ...(withMedia ? { timeoutMs: MEDIA_SEND_TIMEOUT_MS } : {}),
         });
       } catch (err) {
         keys.current.set(identity, { chave: idempotencyKey, falhouEm: Date.now() });

@@ -31,7 +31,7 @@ const SCHEDULE_LIMIT = 200;
  */
 const CHANNEL_LIMIT = 1000;
 
-export type ResumoDaRodada = {
+export type RoundSummary = {
   avaliadas: number;
   pausadas: number;
   retomadas: number;
@@ -234,12 +234,12 @@ async function resumeSchedule(
   * One full tick. `agora` is INJECTED: the cron passes `new Date()`, the test
   * passes fixed instants — the window-end boundary is proven without sleeping. …
  */
-export async function aplicarAgendas(
+export async function applySchedules(
   db: SupabaseClient,
   now: Date,
   requestId: string = randomUUID(),
-): Promise<ResumoDaRodada> {
-  const summary: ResumoDaRodada = {
+): Promise<RoundSummary> {
+  const summary: RoundSummary = {
     avaliadas: 0,
     pausadas: 0,
     retomadas: 0,
@@ -323,13 +323,13 @@ export async function aplicarAgendas(
 }
 
 /** The tick WITH the Central notice (criterion 6 of #2388). */
-export async function aplicarAgendasEavisar(
+export async function applySchedulesAndNotify(
   db: SupabaseClient,
   now: Date,
   requestId: string = randomUUID(),
-): Promise<ResumoDaRodada> {
+): Promise<RoundSummary> {
   try {
-    const summary = await aplicarAgendas(db, now, requestId);
+    const summary = await applySchedules(db, now, requestId);
     await synchronizeSchedulerNotice(
       db,
       summary.falhas > 0
@@ -366,7 +366,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const db = createAdminClient();
 
   try {
-    const summary = await aplicarAgendasEavisar(db, new Date(), requestId);
+    const summary = await applySchedulesAndNotify(db, new Date(), requestId);
     if (summary.falhas > 0) {
             // A cron failure is a visible error, not silence: log it with the number.
       logger.error("[channel-pause-scheduler] batida com falhas de escrita", {

@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { HistoricoDaAgenda, type AbaDoHistorico } from "@/components/agenda/HistoricoDaAgenda";
-import { AGENDAMENTOS, ANCORA, PESSOAS } from "@/components/agenda/dados-de-mentira";
+import { CalendarHistory, type HistoryTab } from "@/components/agenda/HistoricoDaAgenda";
+import { APPOINTMENTS, ANCHOR, PEOPLE } from "@/components/agenda/dados-de-mentira";
 
-import type { Agendamento, AppointmentState } from "@/components/agenda/tipos";
+import type { Appointment, AppointmentState } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
@@ -19,7 +19,7 @@ function ag(
   id: string,
   startsInMinutes: number,
   options: { duracao?: number; situacao?: AppointmentState } = {},
-): Agendamento {
+): Appointment {
   const duration = options.duracao ?? 30;
   return {
     id,
@@ -34,22 +34,22 @@ function ag(
   };
 }
 
-function build(appointments: Agendamento[], now: Date = NOW) {
+function build(appointments: Appointment[], now: Date = NOW) {
   return render(
-    <HistoricoDaAgenda
+    <CalendarHistory
       agendamentos={appointments}
-      pessoas={PESSOAS}
+      pessoas={PEOPLE}
       agora={now}
       fuso="America/Sao_Paulo"
     />,
   );
 }
 
-function counter(tab: AbaDoHistorico): number {
+function counter(tab: HistoryTab): number {
   return Number(screen.getByTestId(`contador-${tab}`).textContent);
 }
 
-function idsInTab(tab: AbaDoHistorico): string[] {
+function idsInTab(tab: HistoryTab): string[] {
   fireEvent.click(screen.getByTestId(`aba-${tab}`));
   return Array.from(document.querySelectorAll("[data-testid^='linha-']")).map((el) =>
     (el.getAttribute("data-testid") ?? "").slice("linha-".length),
@@ -58,14 +58,14 @@ function idsInTab(tab: AbaDoHistorico): string[] {
 
 describe("agenda history — breakdown across four tabs", () => {
   it("void control: the entire display case falls into the flaps, and nothing gets lost along the way", () => {
-    build(AGENDAMENTOS, ANCORA);
+    build(APPOINTMENTS, ANCHOR);
 
     const sum = counter("proximos") + counter("aguardando") + counter("passados") + counter("cancelados");
     expect(
       sum,
       "toda linha tem que cair em exatamente uma aba: o que some daqui some da tela, " +
         "e o que aparece duas vezes vira compromisso fantasma",
-    ).toBe(AGENDAMENTOS.length);
+    ).toBe(APPOINTMENTS.length);
 
     expect(counter("proximos"), "a vitrine tem futuro e ele precisa chegar em Próximos").toBeGreaterThan(0);
     expect(counter("passados"), "a vitrine tem passado e ele precisa chegar em Passados").toBeGreaterThan(0);
@@ -204,9 +204,9 @@ describe("agenda history — breakdown across four tabs", () => {
     ).toEqual(["as-15h"]);
 
     rerender(
-      <HistoricoDaAgenda
+      <CalendarHistory
         agendamentos={rows}
-        pessoas={PESSOAS}
+        pessoas={PEOPLE}
         agora={new Date(NOW.getTime() + 60 * 60_000)}
         fuso="America/Sao_Paulo"
       />,

@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { FlowsList } from "../followups/_components/FlowsList";
-import { ComoUsar } from "./_components/ComoUsar";
+import { HowToUse } from "./_components/ComoUsar";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
  * CUSTOMER SERVICE flows page (`atendimento` surface). Unlike Follow-ups
  * (re-engagement triggered by a timer), these flows guide questions …
  */
-export default async function AtendimentoFlowsPage() {
+export default async function CustomerServiceFlowsPage() {
   const user = await requireAuth();
   const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
@@ -45,7 +45,7 @@ export default async function AtendimentoFlowsPage() {
           </p>
         </div>
       </header>
-      <ComoUsar t={t} />
+      <HowToUse t={t} />
       <FlowsList initialData={flows} canWrite={canWrite} surface="atendimento" />
     </div>
   );

@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 const ENDPOINT_DO_CATALOGO = "https://openrouter.ai/api/v1/models";
 const TIMEOUT_MS = 20_000;
 
-export interface ResultadoDaSincronizacao {
+export interface SyncResult {
   fonte: string;
   recebidos: number;
   gravados: number;
@@ -36,10 +36,10 @@ export interface ResultadoDaSincronizacao {
   * Split from the handler so the test can exercise the RULE without setting up request/auth — the
   * same pattern as `recover-stuck-messages`.
  */
-export async function sincronizarCatalogo(
+export async function syncCatalog(
   admin: ReturnType<typeof createAdminClient>,
   fetchModels: () => Promise<OpenRouterModel[]>,
-): Promise<ResultadoDaSincronizacao> {
+): Promise<SyncResult> {
   const daOrigem = translateCatalog(await fetchModels());
 
   const { data: existing, error: readError } = await admin
@@ -103,7 +103,7 @@ async function handler(req: NextRequest): Promise<Response> {
   try {
     const admin = createAdminClient();
     const [openrouter, nativos] = await Promise.allSettled([
-      sincronizarCatalogo(admin, fetchFromOpenRouter),
+      syncCatalog(admin, fetchFromOpenRouter),
       syncNativeModels(admin),
     ]);
     if (nativos.status === "fulfilled") {

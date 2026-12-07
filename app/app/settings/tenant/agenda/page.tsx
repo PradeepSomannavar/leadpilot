@@ -1,4 +1,4 @@
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { calendarTitle } from "@/lib/agenda/apresentacao";
 import { redirect } from "next/navigation";
 
@@ -14,12 +14,12 @@ import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
 import { reminderSendTemplates } from "@/lib/agenda/lembrete-por-modelo";
 import { APPOINTMENT_TYPE_COLUMNS } from "@/lib/agenda/consulta";
 
-import { TiposDeAgendamentoClient, type TipoRow } from "./_client";
+import { AppointmentTypesClient, type AppointmentTypeRow } from "./_client";
 
 export const dynamic = "force-dynamic";
 
 /** TIPOS DE AGENDAMENTO — a configuração que o produto prometia e não tinha. */
-export default async function TiposDeAgendamentoPage() {
+export default async function AppointmentTypesPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
   // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
@@ -74,16 +74,16 @@ export default async function TiposDeAgendamentoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={calendarTitle(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
+      <SubpageHeader titulo={calendarTitle(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
         <p className="mt-1 text-sm text-text-muted">
           {t(
             "What can be booked, how long it takes, and who attends. This is what the booking screen and the AI agent offer the client.",
           )}
         </p>
-      </CabecalhoDaSubTela>
-      <TiposDeAgendamentoClient
+      </SubpageHeader>
+      <AppointmentTypesClient
         tituloDaAgenda={calendarTitle(org?.settings)}
-        tiposIniciais={(tipos ?? []) as TipoRow[]}
+        tiposIniciais={(tipos ?? []) as AppointmentTypeRow[]}
         erroCanais={erroCanais ? erroCanais.message : null}
         canais={canais.map((c) => ({
           id: c.id,

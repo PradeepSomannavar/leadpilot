@@ -16,7 +16,7 @@ import { NodePalette } from "@/app/app/ai/followups/[id]/_components/NodePalette
 import { ActionConfigForm, defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { SeletorDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
+import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
 import { RESOLVERS } from "@/lib/variaveis/catalogo";
 
 afterEach(cleanup);
@@ -120,7 +120,7 @@ describe("the actions of an automation", () => {
   it("no insertable item from the selector has `*`, in any source: the token would come out literal", async () => {
     const user = userEvent.setup();
     for (const source of RESOLVERS) {
-      render(inIdioma("en", <SeletorDeVariavel fonte={source} onInserir={() => {}} />));
+      render(inIdioma("en", <VariablePicker fonte={source} onInserir={() => {}} />));
       await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
       const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });
       const items = within(list).queryAllByRole("button");
@@ -137,7 +137,7 @@ describe("the actions of an automation", () => {
 describe("the variable selector search", () => {
   it("typing without an accent finds the item accented, and typing with an accent finds the item without an accent", async () => {
     const user = userEvent.setup();
-    render(inIdioma("en", <SeletorDeVariavel fonte="campanha" onInserir={() => {}} />));
+    render(inIdioma("en", <VariablePicker fonte="campanha" onInserir={() => {}} />));
     await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
     const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });
     const field = within(list).getByRole("textbox");

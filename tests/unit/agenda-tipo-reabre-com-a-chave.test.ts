@@ -44,7 +44,7 @@ vi.mock("@/lib/agenda/rotulos-dos-responsaveis", () => ({
   calendarOwnerLabels: async () => new Map(),
 }));
 vi.mock("@/app/app/settings/tenant/agenda/_client", () => ({
-  TiposDeAgendamentoClient: function TypesOfAppointmentClient() {
+  AppointmentTypesClient: function TypesOfAppointmentClient() {
     return null;
   },
 }));

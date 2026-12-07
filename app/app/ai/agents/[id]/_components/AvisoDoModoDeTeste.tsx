@@ -10,9 +10,9 @@ import { Info } from "@/lib/ui/icons";
 import type { TestModeNotice as Aviso } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
 /** Where test numbers are registered — the same channel card in Connections. */
-export const DESTINO_DO_ACESSO_DA_IA = "/app/connections";
+export const AI_ACCESS_DESTINATION = "/app/connections";
 
-export function AvisoDoModoDeTeste({
+export function TestModeNotice({
   aviso: notice,
   podeConfigurar: canConfigure,
   notaDoSandbox = false,
@@ -55,7 +55,7 @@ export function AvisoDoModoDeTeste({
         {canConfigure ? (
           <p>
             <Link
-              href={DESTINO_DO_ACESSO_DA_IA}
+              href={AI_ACCESS_DESTINATION}
               className="font-medium text-foreground underline underline-offset-4"
             >
               {t("Configure AI access")}

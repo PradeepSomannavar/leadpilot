@@ -17,8 +17,8 @@ vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
-  useLocaleDeData: () => undefined,
-  useTagDeIdioma: () => "pt-BR",
+  useDateLocale: () => undefined,
+  useLanguageTag: () => "pt-BR",
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

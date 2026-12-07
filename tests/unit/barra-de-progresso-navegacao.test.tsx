@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { BarraDeProgressoNavegacao } from "@/components/shell/BarraDeProgressoNavegacao";
+import { NavigationProgressBar } from "@/components/shell/BarraDeProgressoNavegacao";
 
 let mockPathname = "/app/inbox";
 vi.mock("next/navigation", () => ({
@@ -17,14 +17,14 @@ describe("BarraDeProgressoNavegacao", () => {
   });
 
   it("remains hidden during initial assembly", () => {
-    const { container } = render(<BarraDeProgressoNavegacao />);
+    const { container } = render(<NavigationProgressBar />);
     expect(container.firstChild).toBeNull();
   });
 
   it("activates immediately when clicking a link to another internal route", () => {
     const { container } = render(
       <div>
-        <BarraDeProgressoNavegacao />
+        <NavigationProgressBar />
         <a href="/app/contacts">Contatos</a>
       </div>,
     );
@@ -39,7 +39,7 @@ describe("BarraDeProgressoNavegacao", () => {
   it("does not activate when clicking on link to the same current route", () => {
     const { container } = render(
       <div>
-        <BarraDeProgressoNavegacao />
+        <NavigationProgressBar />
         <a href="/app/inbox">Inbox Atual</a>
       </div>,
     );
@@ -54,7 +54,7 @@ describe("BarraDeProgressoNavegacao", () => {
   it("you still know where you are AFTER browsing", () => {
     const tree = () => (
       <div>
-        <BarraDeProgressoNavegacao />
+        <NavigationProgressBar />
         <a href="/app/contacts">Contatos</a>
       </div>
     );

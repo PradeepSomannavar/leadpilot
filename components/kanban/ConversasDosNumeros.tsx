@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useConversasDosNumeros } from "@/hooks/leads/useConversasDosNumeros";
+import { useNumberConversations } from "@/hooks/leads/useConversasDosNumeros";
 import type {
-  ConversaDoNumero,
-  LigacaoDoNumero,
-  NumeroDoNegocio,
+  NumberConversation,
+  NumberCall,
+  DealNumber,
 } from "@/app/api/v1/leads/[id]/conversas-e-ligacoes/route";
 import { ChatCircle, Phone } from "@/lib/ui/icons";
 
-export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
+export function NumberConversations({ leadId }: { leadId: string | null }) {
   const t = useT();
-  const tag = useTagDeIdioma();
-  const { data, isLoading, isError } = useConversasDosNumeros(leadId);
+  const tag = useLanguageTag();
+  const { data, isLoading, isError } = useNumberConversations(leadId);
 
   if (!leadId) return null;
   if (isError) {
@@ -93,8 +93,8 @@ function ConversationOfRow({
   pessoa: person,
   quando: data,
 }: {
-  conversa: ConversaDoNumero;
-  pessoa: NumeroDoNegocio | undefined;
+  conversa: NumberConversation;
+  pessoa: DealNumber | undefined;
   quando: string | null;
 }) {
   const t = useT();
@@ -121,7 +121,7 @@ function ConversationOfRow({
   );
 }
 
-function nameOfPerson(callLocal: LigacaoDoNumero, byIdLocal: Map<string, NumeroDoNegocio>): string {
+function nameOfPerson(callLocal: NumberCall, byIdLocal: Map<string, DealNumber>): string {
   return byIdLocal.get(callLocal.contact_id)?.nome ?? "—";
 }
 

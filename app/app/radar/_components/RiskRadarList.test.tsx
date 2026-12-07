@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { RiskRadarList, destinoDaDemandaSemPasso } from "./RiskRadarList";
+import { RiskRadarList, requestWithoutNextStepDestination } from "./RiskRadarList";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 
 vi.mock("@/hooks/leads/useAtRiskLeads", () => ({ useAtRiskLeads: vi.fn() }));
@@ -119,10 +119,10 @@ describe("RiskRadarList — request without a clickable next step (#2035 · Part
   });
 
   it("the pure resolver chooses inbox with a conversation, otherwise the contact record", () => {
-    expect(destinoDaDemandaSemPasso({ contact_id: "c1", conversation_id: "conv-9" })).toBe(
+    expect(requestWithoutNextStepDestination({ contact_id: "c1", conversation_id: "conv-9" })).toBe(
       "/app/inbox?id=conv-9",
     );
-    expect(destinoDaDemandaSemPasso({ contact_id: "c1", conversation_id: null })).toBe(
+    expect(requestWithoutNextStepDestination({ contact_id: "c1", conversation_id: null })).toBe(
       "/app/contacts/c1",
     );
   });

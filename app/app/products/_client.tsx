@@ -13,7 +13,7 @@ import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { formatCents } from "@/lib/money";
 import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
-import { EdicaoDoProduto } from "./_edicao";
+import { ProductEditor } from "./_edicao";
 
 interface Textos {
   titulo: string;
@@ -215,7 +215,7 @@ function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<stri
   );
 }
 
-export function ProdutosClient({
+export function ProductsClient({
   inicial,
   total,
   pagina,
@@ -664,7 +664,7 @@ export function ProdutosClient({
             {podeEditar && editando === p.id ? (
               // `key` porque o painel fica na MESMA posição do DOM ao trocar de
               // produto:
-              <EdicaoDoProduto
+              <ProductEditor
                 key={p.id}
                 produto={p}
                 capacidadeLigada={capacidadeLigada}

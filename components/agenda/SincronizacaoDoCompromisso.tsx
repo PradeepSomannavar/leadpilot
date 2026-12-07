@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import type { GoogleConflict } from "@/lib/agenda/google/sync-model";
 export interface SyncDetail {
   configured?: boolean;
@@ -18,7 +18,7 @@ export interface SyncDetail {
   conflict: GoogleConflict | null;
   can_resolve: boolean;
 }
-export function SincronizacaoDoCompromisso({
+export function AppointmentSync({
   id,
   sync,
   onSaved,
@@ -28,7 +28,7 @@ export function SincronizacaoDoCompromisso({
   onSaved: () => void;
 }) {
   const t = useT();
-  const locale = useTagDeIdioma();
+  const locale = useLanguageTag();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   async function decide(choice: "local" | "google" | "preserve_remote" | "retry") {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +92,7 @@ const NOTICE_OF_MEASUREMENT =
   "Part of what the AI spent this month isn't included in this total: the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen. In the meantime, track the spend directly on your AI provider's dashboard.";
 
 export function BudgetCard({ initialData, isAdmin }: Props) {
-  const tagOfLanguageLocal = useTagDeIdioma();
+  const tagOfLanguageLocal = useLanguageTag();
   const t = useT();
   const q = useAiBudget({ initialData });
   const status = q.data;

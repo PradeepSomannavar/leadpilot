@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CalendarioDoFunil } from "@/components/kanban/CalendarioDoFunil";
+import { PipelineCalendar } from "@/components/kanban/CalendarioDoFunil";
 import { dealDays, dealsByDay } from "@/lib/kanban/calendario-do-funil";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
@@ -111,7 +111,7 @@ function dayOfToday(): string {
 
 function build(leads: Lead[]) {
   return render(
-    <CalendarioDoFunil pipelineId={PIPELINE.id} pipeline={PIPELINE} stages={STAGES} leads={leads} />,
+    <PipelineCalendar pipelineId={PIPELINE.id} pipeline={PIPELINE} stages={STAGES} leads={leads} />,
   );
 }
 

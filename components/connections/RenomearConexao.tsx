@@ -18,7 +18,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { PencilSimple } from "@/lib/ui/icons";
 
-export function RenomearConexao({
+export function RenameConnection({
   channelId,
   currentName,
   onSaved,

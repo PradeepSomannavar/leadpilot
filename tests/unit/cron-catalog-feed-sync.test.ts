@@ -196,7 +196,7 @@ describe("catalog-feed-sync — module `catalogo_por_feed` off", () => {
     state.moduloLigado = false;
     state.fontes = [sourceRegistered];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: "[]" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const result = await syncSources(customerFalse as never);
 
@@ -223,7 +223,7 @@ describe("catalog-feed-sync — module `catalogo_por_feed` off", () => {
   it("positive control: ON, the same source is read and the feed is fetched", async () => {
     state.fontes = [sourceRegistered];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const result = await syncSources(customerFalse as never);
 
@@ -246,7 +246,7 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
   it("the failure remains at the source, with the account and the reason — and does not issue a warning before the limit", async () => {
     state.fontes = [source(0)];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -258,7 +258,7 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
   it("the 3rd failure in a row opens a warning in the Central, from the source organization", async () => {
     state.fontes = [source(2)];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources, LIMITE_DE_FALHAS: LIMIT_OF_FAILURES } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources, FAILURE_LIMIT: LIMIT_OF_FAILURES } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
     expect(LIMIT_OF_FAILURES).toBe(3);
 
     await syncSources(customerFalse as never);
@@ -271,7 +271,7 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
   it("the 4th failure does not trigger another warning (one per sequence, not one per beat)", async () => {
     state.fontes = [source(3)];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -281,7 +281,7 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
   it("The first successful reading resets the count and resolves the warning", async () => {
     state.fontes = [{ ...source(4), url: "https://boa.example/feed.json" }];
     vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -315,7 +315,7 @@ describe("catalog-feed-sync — proportional ceiling is round FAIL", () => {
         { id: "SKU-1", nome: "Item 1", preco: "1.000,00" },
       ]),
     });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const [result] = (await syncSources(customerFalse as never))!;
 

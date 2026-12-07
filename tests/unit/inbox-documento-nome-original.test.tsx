@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { DocumentCard } from "@/components/inbox/media/DocumentCard";
 import {
-  extensaoDoDocumento,
+  documentExtension,
   mediaDownloadSrc,
   mediaFileLabel,
-  nomeOriginalDoDocumento,
+  originalDocumentName,
 } from "@/components/inbox/media/media-utils";
 
 describe("mediaFileLabel with original name", () => {
@@ -45,52 +45,52 @@ describe("extensaoDoDocumento", () => {
     ["application/pdf", "PDF"],
     ["APPLICATION/VND.OPENXMLFORMATS-OFFICEDOCUMENT.SPREADSHEETML.SHEET; charset=utf-8", "XLSX"],
   ])("before Storage, %s is recognized as %s", (mime, extension) => {
-    expect(extensaoDoDocumento(mime, null)).toBe(extension);
-    expect(extensaoDoDocumento(mime, "org/conv/m.bin")).toBe(extension);
+    expect(documentExtension(mime, null)).toBe(extension);
+    expect(documentExtension(mime, "org/conv/m.bin")).toBe(extension);
   });
 
   it("Unknown MIME does not become invented extension", () => {
-    expect(extensaoDoDocumento("application/x-formato-desconhecido", null)).toBeNull();
+    expect(documentExtension("application/x-formato-desconhecido", null)).toBeNull();
     expect(mediaFileLabel("application/x-formato-desconhecido", null)).toBe("File");
   });
 
   it("persisted path remains the source before MIME", () => {
-    expect(extensaoDoDocumento("application/octet-stream", "org/conv/m.xlsx")).toBe("XLSX");
-    expect(extensaoDoDocumento("application/pdf", "org/conv/m.xls")).toBe("XLS");
+    expect(documentExtension("application/octet-stream", "org/conv/m.xlsx")).toBe("XLSX");
+    expect(documentExtension("application/pdf", "org/conv/m.xls")).toBe("XLS");
   });
 
   it("tells the extension of the three of the report, the path and the mime", () => {
-    expect(extensaoDoDocumento("application/vnd.ms-excel", "org/conv/m.xls")).toBe("XLS");
+    expect(documentExtension("application/vnd.ms-excel", "org/conv/m.xls")).toBe("XLS");
     expect(
-      extensaoDoDocumento(
+      documentExtension(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "org/conv/m.xlsx",
       ),
     ).toBe("XLSX");
-    expect(extensaoDoDocumento("application/pdf", "org/conv/m.pdf")).toBe("PDF");
+    expect(documentExtension("application/pdf", "org/conv/m.pdf")).toBe("PDF");
   });
 
   it("without recognizable extension, does not invent a", () => {
-    expect(extensaoDoDocumento(null, null)).toBeNull();
-    expect(extensaoDoDocumento("application/octet-stream", "org/conv/m.bin")).toBeNull();
+    expect(documentExtension(null, null)).toBeNull();
+    expect(documentExtension("application/octet-stream", "org/conv/m.bin")).toBeNull();
   });
 });
 
 describe("nomeOriginalDoDocumento", () => {
   it("reads metadata.media_filename when it is the real name", () => {
-    expect(nomeOriginalDoDocumento({ media_filename: "Relatorio.xlsx" })).toBe(
+    expect(originalDocumentName({ media_filename: "Relatorio.xlsx" })).toBe(
       "Relatorio.xlsx",
     );
-    expect(nomeOriginalDoDocumento({ media_filename: "  a.xls  " })).toBe("a.xls");
+    expect(originalDocumentName({ media_filename: "  a.xls  " })).toBe("a.xls");
   });
 
   it("discard missing, empty and wrong type", () => {
-    expect(nomeOriginalDoDocumento(null)).toBeNull();
-    expect(nomeOriginalDoDocumento(undefined)).toBeNull();
-    expect(nomeOriginalDoDocumento({})).toBeNull();
-    expect(nomeOriginalDoDocumento({ media_filename: "" })).toBeNull();
-    expect(nomeOriginalDoDocumento({ media_filename: "   " })).toBeNull();
-    expect(nomeOriginalDoDocumento({ media_filename: 42 })).toBeNull();
+    expect(originalDocumentName(null)).toBeNull();
+    expect(originalDocumentName(undefined)).toBeNull();
+    expect(originalDocumentName({})).toBeNull();
+    expect(originalDocumentName({ media_filename: "" })).toBeNull();
+    expect(originalDocumentName({ media_filename: "   " })).toBeNull();
+    expect(originalDocumentName({ media_filename: 42 })).toBeNull();
   });
 });
 

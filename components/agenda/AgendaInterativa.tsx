@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 
@@ -8,23 +8,23 @@ import { differenceInMinutes, format } from "date-fns";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { useHorariosLivres } from "@/hooks/agenda/useHorariosLivres";
-import { useHorariosLivresPorPessoa } from "@/hooks/agenda/useHorariosLivresPorPessoa";
-import { useRemarcarAgendamento } from "@/hooks/agenda/useRemarcarAgendamento";
+import { useAvailableSlots } from "@/hooks/agenda/useHorariosLivres";
+import { useAvailableSlotsByPerson } from "@/hooks/agenda/useHorariosLivresPorPessoa";
+import { useRescheduleAppointment } from "@/hooks/agenda/useRemarcarAgendamento";
 import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
 import type { ScheduleLockReason } from "@/lib/agenda/grade-interativa";
 import { cn } from "@/lib/utils";
 
-import { GradeDaAgenda, JANELA_DA_GRADE } from "./GradeDaAgenda";
-import { QuadroPorProfissional } from "./QuadroPorProfissional";
-import type { Agendamento, Pessoa, VisaoDaAgenda } from "./tipos";
+import { CalendarGrid, GRID_WINDOW } from "./GradeDaAgenda";
+import { BoardByProfessional } from "./QuadroPorProfissional";
+import type { Appointment, Person, CalendarView } from "./tipos";
 import { wallDate, localDayISO } from "@/lib/agenda/fuso";
 
 /**
  * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao
  * caminho de remarcar que já existia.
  */
-export function AgendaInterativa({
+export function InteractiveCalendar({
   visao,
   ancora,
   agora,
@@ -42,7 +42,7 @@ export function AgendaInterativa({
   onMarcarComProfissional,
   className,
 }: {
-  visao: VisaoDaAgenda;
+  visao: CalendarView;
   ancora: Date;
   /** INJETADO, como na grade: relógio lido aqui dentro daria dois relógios ao teste. */
   agora: Date;
@@ -51,8 +51,8 @@ export function AgendaInterativa({
    * Sem ele a grade desenha no relógio do navegador (issue #1362).
    */
   fuso: string;
-  pessoas: Pessoa[];
-  agendamentos: Agendamento[];
+  pessoas: Person[];
+  agendamentos: Appointment[];
   /** As faixas de "Dias fora da rotina", repassadas à grade como vieram. */
   fechamentos?: ScheduleClosure[];
   /** A MESMA janela que a grade desenha — vem de quem já a calcula, sem recontá-la. */
@@ -83,7 +83,7 @@ export function AgendaInterativa({
   onMarcarComProfissional?: (instante: string, pessoaId: string) => void;
   className?: string;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const ehQuadro = visao === "quadro";
   // As linhas do quadro obedecem ao MESMO filtro de pessoas que a grade: com a
@@ -92,12 +92,12 @@ export function AgendaInterativa({
     () => (donoId ? pessoas.filter((p) => p.id === donoId) : pessoas),
     [pessoas, donoId],
   );
-  const livresDoQuadro = useHorariosLivresPorPessoa(
+  const livresDoQuadro = useAvailableSlotsByPerson(
     ehQuadro && tipo ? tipo.id : null,
     ehQuadro ? linhasDoQuadro.map((p) => p.id) : [],
     recorte,
   );
-  const { data: horarios, isError: horariosFalharam } = useHorariosLivres(
+  const { data: horarios, isError: horariosFalharam } = useAvailableSlots(
     // No quadro cada linha pergunta por si (acima); a consulta única da grade
     // seria um pedido a mais, de uma pessoa só, que ninguém desenharia.
     tipo && !ehQuadro
@@ -148,7 +148,7 @@ export function AgendaInterativa({
         : null;
 
   // ─── REMARCAR: proposta → confirmação → otimismo → volta atrás ─────────
-  const remarcar = useRemarcarAgendamento();
+  const remarcar = useRescheduleAppointment();
   const [pendente, setPendente] = React.useState<{ id: string; instante: string } | null>(null);
   const [recusa, setRecusa] = React.useState<string | null>(null);
   /** O card na posição NOVA antes de o servidor confirmar. */
@@ -325,7 +325,7 @@ export function AgendaInterativa({
       )}
 
       {ehQuadro ? (
-        <QuadroPorProfissional
+        <BoardByProfessional
           dia={ancora}
           fuso={fuso}
           pessoas={linhasDoQuadro}
@@ -340,13 +340,13 @@ export function AgendaInterativa({
               })),
             ]),
           )}
-          primeiraHora={JANELA_DA_GRADE.primeira}
-          ultimaHora={JANELA_DA_GRADE.ultima}
+          primeiraHora={GRID_WINDOW.primeira}
+          ultimaHora={GRID_WINDOW.ultima}
           onMarcarEm={tipo ? onMarcarComProfissional : undefined}
           onAbrirAgendamento={onAbrirAgendamento}
         />
       ) : (
-      <GradeDaAgenda
+      <CalendarGrid
         visao={visao}
         ancora={ancora}
         agora={agora}

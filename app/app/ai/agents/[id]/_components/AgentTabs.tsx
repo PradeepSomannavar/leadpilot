@@ -4,13 +4,13 @@ import * as React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
 import { AgentForm, type ChannelSessionLite } from "./AgentForm";
-import type { CoberturaPorFunil } from "./FunisDoAgente";
-import type { MaterialDoAcervo } from "./BasesDoAgente";
+import type { CoverageByPipeline } from "./FunisDoAgente";
+import type { CollectionMaterial } from "./BasesDoAgente";
 import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { TestPanel } from "./TestPanel";
 import { RunsTable } from "./RunsTable";
-import { UsoDasCapacidades } from "./UsoDasCapacidades";
+import { CapabilityUsage } from "./UsoDasCapacidades";
 import { VersionHistory } from "./VersionHistory";
 import { ProposalsPanel } from "./ProposalsPanel";
 import type { AgentRow } from "@/hooks/ai/useAgent";
@@ -19,10 +19,10 @@ import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 interface Props {
 /** Organization pipelines, for setting the agent's scope (spec 17 step 3). */
-  funis?: FunilDaResposta[];
-  cobertura?: CoberturaPorFunil;
+  funis?: PipelineResponseItem[];
+  cobertura?: CoverageByPipeline;
 /** The organization's knowledge base, for the "what it consults" section (0181). */
-  materiais?: MaterialDoAcervo[];
+  materiais?: CollectionMaterial[];
 /** The organization's skills, for the "which skills it uses" section (9107). */
   skills?: AvailableSkill[];
   agent: AgentRow;
@@ -104,7 +104,7 @@ export function AgentTabs(props: Props) {
       </TabsContent>
 
       <TabsContent value="capacidades" className="m-0">
-        <UsoDasCapacidades agentId={props.agent.id} active={tab === "capacidades"} />
+        <CapabilityUsage agentId={props.agent.id} active={tab === "capacidades"} />
       </TabsContent>
 
       <TabsContent value="runs" className="m-0">

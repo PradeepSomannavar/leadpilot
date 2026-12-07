@@ -12,7 +12,7 @@ const SYMBOL_LIGHT_DARK = "fill-[#506d48] dark:fill-[#82a077]";
 const NAME_LIGHT_DARK = "fill-[#1c1a16] dark:fill-[#f5f4ef]";
 const SUFFIX_LIGHT_DARK = "fill-[#5d594f] dark:fill-[#8e8b7f]";
 
-export const CLASSES_DE_COR = {
+export const COLOR_CLASSES = {
   simbolo: SYMBOL_LIGHT_DARK,
   nome: NAME_LIGHT_DARK,
   sufixo: SUFFIX_LIGHT_DARK,
@@ -24,7 +24,7 @@ function accessibility(name: string, decorative: boolean) {
     : ({ role: "img", "aria-label": name } as const);
 }
 
-export function SimboloDoProduto({ nome: nameLocal, className, decorativo: decorativeLocal = false }: Props) {
+export function ProductMark({ nome: nameLocal, className, decorativo: decorativeLocal = false }: Props) {
   return (
     <svg
       viewBox={SYMBOL.viewBox}
@@ -39,7 +39,7 @@ export function SimboloDoProduto({ nome: nameLocal, className, decorativo: decor
   );
 }
 
-export function LogotipoDoProduto({ nome: nameLocal2, className, decorativo: decorativeLocal2 = false }: Props) {
+export function ProductLogo({ nome: nameLocal2, className, decorativo: decorativeLocal2 = false }: Props) {
   return (
     <svg
       viewBox={LOGOTYPE.viewBox}

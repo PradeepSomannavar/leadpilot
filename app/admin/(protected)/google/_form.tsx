@@ -27,7 +27,7 @@ interface Props {
   readonly enderecoDeRetorno: string;
 }
 
-export function FormularioDoGoogle({
+export function GoogleForm({
   clientIdSalvo: savedClientId,
   temSegredoSalvo: hasSavedSecret,
   atualizadoEm: updatedAt,

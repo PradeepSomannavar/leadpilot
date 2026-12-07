@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import type { Feature } from "@/lib/inbox/recursos";
 import type { ReplyGroup } from "@/lib/templates/grupos";
 
@@ -24,7 +24,7 @@ const RESOURCES = [
 function bar(groups: ReplyGroup[] | null = GROUPS) {
   const choose = vi.fn();
   const utils = render(
-    <BarraDeRecursos
+    <ToolsBar
       recursos={RESOURCES}
       grupos={groups}
       onEscolher={choose}

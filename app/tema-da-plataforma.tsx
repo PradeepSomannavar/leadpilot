@@ -4,7 +4,7 @@ import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
 import { platformThemeCss } from "@/lib/extensions/tema-da-plataforma";
 
 /** O `<style>` do TEMA DA PLATAFORMA no layout raiz (#3790). */
-export async function EstiloDoTemaDaPlataforma() {
+export async function PlatformThemeStyle() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
   // Nunca lança: a leitura degrada para `null` com aviso no log. Ver o
   // cabeçalho de `lib/extensions/tema-da-plataforma.ts`.

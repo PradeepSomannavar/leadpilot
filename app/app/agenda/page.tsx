@@ -21,9 +21,9 @@ import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
-import type { Agendamento as AgendamentoDaTela } from "@/components/agenda/tipos";
+import type { Appointment as AgendamentoDaTela } from "@/components/agenda/tipos";
 
-import { AgendaClient } from "./_client";
+import { CalendarClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ function embeddedContactName(c: NameableContact | NameableContact[] | null): str
   return contactName(Array.isArray(c) ? (c[0] ?? null) : c) ?? undefined;
 }
 
-export default async function AgendaPage() {
+export default async function CalendarPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -154,7 +154,7 @@ export default async function AgendaPage() {
       : undefined;
 
   return (
-    <AgendaClient
+    <CalendarClient
       tituloDaAgenda={calendarTitle(presentation?.settings)}
       // The organization's resolved time zone governs the entire grid.
       fusoDaAgenda={calendarTimeZone}

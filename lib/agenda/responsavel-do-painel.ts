@@ -1,11 +1,11 @@
-import type { Pessoa } from "@/components/agenda/tipos";
+import type { Person } from "@/components/agenda/tipos";
 
 export function resolveDashboardOwner(entry: {
-  pessoas: Pessoa[];
+  pessoas: Person[];
   donoId: string | null;
   usuarioId: string;
   isoladaId?: string | null;
-}): Pessoa {
+}): Person {
   const { pessoas: people, donoId: ownerId, usuarioId: userId, isoladaId: isolatedId } = entry;
 
   const person =
@@ -18,7 +18,7 @@ export function resolveDashboardOwner(entry: {
 }
 
 export function isOwnerCurrentUser(entry: {
-  pessoas: Pessoa[];
+  pessoas: Person[];
   donoId: string | null;
   usuarioId: string;
 }): boolean {

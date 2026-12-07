@@ -15,17 +15,17 @@ export const dynamic = "force-dynamic";
 /** BULK ACTION in the Connections Center (issue #2387). */
 
 /** Same cap as the leads batch (`AT-06`): a typical installation has dozens. */
-export const MAX_LOTE = 50;
+export const MAX_BATCH_SIZE = 50;
 
 const batchSchema = z
   .object({
     disabled: z.boolean(),
-    ids: z.array(z.uuid()).min(1).max(MAX_LOTE),
+    ids: z.array(z.uuid()).min(1).max(MAX_BATCH_SIZE),
   })
   .strict();
 
 /** What the bulk action did — the counts shown in the screen toast. */
-export type ResultadoDoLoteDePausa = {
+export type BulkPauseResult = {
   /** Requested state (`true` = pause, `false` = resume). */
   disabled: boolean;
   /** IDs received, after deduplication. */
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      `Provide disabled and a list of 1 to ${MAX_LOTE} channel ids.`,
+      `Provide disabled and a list of 1 to ${MAX_BATCH_SIZE} channel ids.`,
       422,
       { requestId },
     );
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       jaEstavam: alreadyInTarget.length,
       arquivados: archived,
       falharam: ids.filter((id) => failed.has(id)),
-    } satisfies ResultadoDoLoteDePausa,
+    } satisfies BulkPauseResult,
     { requestId },
   );
 }

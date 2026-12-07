@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 
@@ -185,9 +185,9 @@ function NewEnrollment() {
   );
 }
 
-export function ListaDeEspera({ podeConfigurar: canConfigure, podeOperar: canOperate }: { podeConfigurar: boolean; podeOperar: boolean }) {
+export function Waitlist({ podeConfigurar: canConfigure, podeOperar: canOperate }: { podeConfigurar: boolean; podeOperar: boolean }) {
   const t = useT();
-  const localeTag = useTagDeIdioma();
+  const localeTag = useLanguageTag();
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({

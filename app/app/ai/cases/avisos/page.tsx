@@ -8,13 +8,13 @@ import { translate } from "@/lib/i18n/dicionario";
 import { isTransferNoticeEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { AvisoDeTransferencia } from "./_components/AvisoDeTransferencia";
-import { AvisoNoWhatsApp } from "./_components/AvisoNoWhatsApp";
+import { TransferNotice } from "./_components/AvisoDeTransferencia";
+import { WhatsAppNotice } from "./_components/AvisoNoWhatsApp";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "WhatsApp alert" };
 
-export default async function AvisoDeCasoPage() {
+export default async function CaseNoticePage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -42,8 +42,8 @@ export default async function AvisoDeCasoPage() {
           )}
         </p>
       </header>
-      <AvisoNoWhatsApp />
-      <AvisoDeTransferencia ligada={handoffs} />
+      <WhatsAppNotice />
+      <TransferNotice ligada={handoffs} />
     </div>
   );
 }

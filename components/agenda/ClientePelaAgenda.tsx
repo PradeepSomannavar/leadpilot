@@ -3,9 +3,9 @@
 import { useId, useState, useTransition } from "react";
 
 import {
-  definirClientePelaAgenda,
-  type ErroClientePelaAgenda,
-  type ResultadoClientePelaAgenda,
+  setCustomerFromAppointment,
+  type CustomerFromAppointmentError,
+  type CustomerFromAppointmentResult,
 } from "@/app/actions/settings/definirClientePelaAgenda";
 import {
   AlertDialog,
@@ -23,7 +23,7 @@ import { useT } from "@/hooks/i18n/useT";
 /** CLIENTES PELA AGENDA — o interruptor da regra da migration 0262. */
 
 /** A frase de cada recusa. Textos que o produto já usa em outras telas. */
-const TEXTO_DO_ERRO: Record<ErroClientePelaAgenda, string> = {
+const TEXTO_DO_ERRO: Record<CustomerFromAppointmentError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
   sem_empresa: "No active company.",
@@ -35,7 +35,7 @@ const TEXTO_DO_ERRO: Record<ErroClientePelaAgenda, string> = {
 
 /** A frase do resultado, escolhida pelos QUATRO números que o banco devolve. */
 function frasesDoResultado(
-  r: ResultadoClientePelaAgenda,
+  r: CustomerFromAppointmentResult,
   t: (texto: string) => string,
 ): { ganho: string; perda: string | null } {
   const ganho =
@@ -74,7 +74,7 @@ function frasesDoResultado(
   return { ganho, perda };
 }
 
-export function ClientePelaAgenda({
+export function CustomerFromAppointment({
   ligadoInicial,
   podeLigar,
 }: {
@@ -86,15 +86,15 @@ export function ClientePelaAgenda({
   const idDoRotulo = useId();
   const [ligado, setLigado] = useState(ligadoInicial);
   const [confirmando, setConfirmando] = useState(false);
-  const [resultado, setResultado] = useState<ResultadoClientePelaAgenda | null>(null);
-  const [erro, setErro] = useState<ErroClientePelaAgenda | null>(null);
+  const [resultado, setResultado] = useState<CustomerFromAppointmentResult | null>(null);
+  const [erro, setErro] = useState<CustomerFromAppointmentError | null>(null);
   const [salvando, iniciar] = useTransition();
 
   function aplicar(novo: boolean) {
     setErro(null);
     setResultado(null);
     iniciar(async () => {
-      const r = await definirClientePelaAgenda(novo);
+      const r = await setCustomerFromAppointment(novo);
       if (!r.ok) {
         setErro(r.erro);
         return;

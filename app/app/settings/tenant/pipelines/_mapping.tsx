@@ -14,8 +14,8 @@ import {
 import {
   useAgentMapping,
   useSaveAgentMapping,
-  type EtapaDoFunil,
-  type MapaDoAgente,
+  type PipelineStage,
+  type AgentMap,
 } from "@/hooks/pipelines/useAgentMapping";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
@@ -32,7 +32,7 @@ import { useT } from "@/hooks/i18n/useT";
 const SEM_ETAPA = "__sem_etapa__";
 
 /** A âncora desta seção. A tela de etapas linka para cá quando o vínculo com o assistente trava a edição. */
-export const ancoraDoMapeamento = (pipelineId: string) => `mapeamento-${pipelineId}`;
+export const mappingAnchor = (pipelineId: string) => `mapeamento-${pipelineId}`;
 
 /**
  * Quando cada passo acontece, em linguagem de quem atende — não é uma segunda
@@ -49,17 +49,17 @@ const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
 } as const;
 
 /** As etapas que este passo pode receber — a regra da API escrita como ausência. */
-function serveParaOPasso(passo: LeadStage, etapa: EtapaDoFunil): boolean {
+function serveParaOPasso(passo: LeadStage, etapa: PipelineStage): boolean {
   if (passo === "won") return etapa.is_won;
   if (passo === "lost") return etapa.is_lost;
   return !etapa.is_won && !etapa.is_lost;
 }
 
-export function opcoesDoPasso(
+export function stepOptions(
   passo: LeadStage,
-  etapas: EtapaDoFunil[],
-  mapa: MapaDoAgente,
-): EtapaDoFunil[] {
+  etapas: PipelineStage[],
+  mapa: AgentMap,
+): PipelineStage[] {
   const ocupadasPorOutros = new Set(
     LEAD_STAGES.filter((p) => p !== passo)
       .map((p) => mapa[p])
@@ -72,9 +72,9 @@ export function opcoesDoPasso(
  * Por que a lista está vazia — lista vazia muda é o pior desfecho possível:
  * o usuário conclui que a tela está quebrada.
  */
-export function motivoDaListaVazia(
+export function emptyListReason(
   passo: LeadStage,
-  etapas: EtapaDoFunil[],
+  etapas: PipelineStage[],
   t: (texto: string) => string = (texto) => texto,
 ): string {
   if (etapas.some((e) => serveParaOPasso(passo, e))) {
@@ -103,12 +103,12 @@ export function motivoDaListaVazia(
  * A lacuna se conserta na seção de ETAPAS, e não aqui — é quando vale mostrar o
  * link para lá.
  */
-export function conserteNasEtapas(passo: LeadStage, etapas: EtapaDoFunil[]): boolean {
+export function needsStageConfiguration(passo: LeadStage, etapas: PipelineStage[]): boolean {
   return !etapas.some((e) => serveParaOPasso(passo, e));
 }
 
 /** ⚠️ NEM TODA MENSAGEM DO SERVIDOR É TEXTO DE TELA. */
-export function mensagemDeErro(
+export function errorMessage(
   e: unknown,
   t: (texto: string) => string = (texto) => texto,
 ): string {
@@ -122,7 +122,7 @@ export function mensagemDeErro(
   return t("Couldn't save right now. Try again in a moment.");
 }
 
-function iguais(a: MapaDoAgente, b: MapaDoAgente): boolean {
+function iguais(a: AgentMap, b: AgentMap): boolean {
   return LEAD_STAGES.every((p) => a[p] === b[p]);
 }
 
@@ -137,7 +137,7 @@ export function AgentMappingSection({
   const t = useT();
   const consulta = useAgentMapping(pipelineId);
   const salvar = useSaveAgentMapping(pipelineId);
-  const [rascunho, setRascunho] = useState<MapaDoAgente | null>(null);
+  const [rascunho, setRascunho] = useState<AgentMap | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const ultimaLeitura = useRef(0);
 
@@ -185,14 +185,14 @@ export function AgentMappingSection({
       // Sucesso em toast, igual ao resto da tela (e do app). O ERRO fica inline
       // e persistente de propósito:
       onSuccess: () => toast.success(t("Choices saved.")),
-      onError: (e) => setErro(mensagemDeErro(e, t)),
+      onError: (e) => setErro(errorMessage(e, t)),
     });
   }
 
   return (
     <div
       className="scroll-mt-20 space-y-4"
-      id={ancoraDoMapeamento(pipelineId)}
+      id={mappingAnchor(pipelineId)}
       data-testid={`mapeamento-${pipelineId}`}
     >
       <div className="space-y-1">
@@ -210,7 +210,7 @@ export function AgentMappingSection({
 
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
         {LEAD_STAGES.map((passo) => {
-          const opcoes = opcoesDoPasso(passo, etapas, rascunho);
+          const opcoes = stepOptions(passo, etapas, rascunho);
           // A etapa já escolhida some das opções DOS OUTROS passos, nunca das
           // suas — por isso lista vazia implica escolha nenhuma, e o Select …
           const escolhida = rascunho[passo];
@@ -232,13 +232,13 @@ export function AgentMappingSection({
               <div className="min-w-0 flex-1">
                 {opcoes.length === 0 ? (
                   <p className="text-xs leading-relaxed text-text-muted" data-testid={`vazio-${passo}`}>
-                    {motivoDaListaVazia(passo, etapas, t)}
+                    {emptyListReason(passo, etapas, t)}
                     {/* O ciclo se fecha aqui: o mapeamento APONTA a lacuna, a
                         seção de etapas RESOLVE. Sem o link, o texto acima é um
                         diagnóstico que manda o usuário procurar sozinho a tela
                         que conserta — e a Task anterior mostrou que ele não
                         procura, desiste. */}
-                    {conserteNasEtapas(passo, etapas) && (
+                    {needsStageConfiguration(passo, etapas) && (
                       <>
                         {" "}
                         <a

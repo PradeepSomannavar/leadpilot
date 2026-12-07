@@ -43,7 +43,7 @@ describe("back to the Settings subscreens", () => {
       if (file in REDIRECIONAMENTOS) return false;
       const source = fs.readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
 
-      return !/import\s*\{[^}]*CabecalhoDaSubTela[^}]*\}/.test(source) || !/<CabecalhoDaSubTela[\s>]/.test(source);
+      return !/import\s*\{[^}]*SubpageHeader[^}]*\}/.test(source) || !/<SubpageHeader[\s>]/.test(source);
     });
     expect(
       withoutHeader,
@@ -54,7 +54,7 @@ describe("back to the Settings subscreens", () => {
 
   it("the index didn't get the header — it doesn't point to you", () => {
     const source = fs.readFileSync(path.join(RAIZ_DO_REPO, INDEX), "utf8");
-    expect(source).not.toMatch(/<CabecalhoDaSubTela[\s>]/);
+    expect(source).not.toMatch(/<SubpageHeader[\s>]/);
   });
 
   it("redirects remain redirects", () => {
@@ -63,7 +63,7 @@ describe("back to the Settings subscreens", () => {
       const source = fs.readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
       expect(source, `${file} deixou de redirecionar (${reason})`).toMatch(/\bredirect\(/);
 
-      expect(source, `${file} virou tela: então ela precisa do cabeçalho`).not.toMatch(/<CabecalhoDaSubTela/);
+      expect(source, `${file} virou tela: então ela precisa do cabeçalho`).not.toMatch(/<SubpageHeader/);
     }
   });
 

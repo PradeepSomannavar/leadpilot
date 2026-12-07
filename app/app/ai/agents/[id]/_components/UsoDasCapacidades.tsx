@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 /** The panel that answers "are the capabilities I enabled working?". */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -73,8 +73,8 @@ function formatDate(iso: string | null, idioma: string): string {
   });
 }
 
-export function UsoDasCapacidades({ agentId, active }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+export function CapabilityUsage({ agentId, active }: Props) {
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const query = useQuery({
     queryKey: ["ai", "agents", agentId, "tool-usage"],

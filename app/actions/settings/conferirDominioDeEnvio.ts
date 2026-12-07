@@ -16,7 +16,7 @@ type ProviderFailure = Exclude<
   Awaited<ReturnType<typeof officialResendAccountDomain>>,
   { ok: true }
 >["motivo"];
-export type ResultadoDaConferenciaDoDominio =
+export type DomainCheckResult =
   | { ok: true; diagnostico: SendingDomainDiagnosis }
   | {
       ok: false;
@@ -32,7 +32,7 @@ export type ResultadoDaConferenciaDoDominio =
     };
 
 /** Accepts neither a domain nor a tenant from the browser: checks the connected account's current From address. */
-export async function conferirDominioDeEnvio(): Promise<ResultadoDaConferenciaDoDominio> {
+export async function checkSendingDomain(): Promise<DomainCheckResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };

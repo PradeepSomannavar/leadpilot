@@ -3,9 +3,9 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useLeadsPaginados } from "@/hooks/kanban/useLeadsPaginados";
+import { usePaginatedLeads } from "@/hooks/kanban/useLeadsPaginados";
 import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import {
@@ -31,9 +31,9 @@ interface Props {
 
 const WITHOUT_FILTER: LeadFilters = {};
 
-export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filtros: filters = WITHOUT_FILTER }: Props) {
+export function PipelineList({ pipelineId, pipeline: pipelineLocal, stages, filtros: filters = WITHOUT_FILTER }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(
     () => new Map((members ?? []).map((m) => [m.user_id, m.full_name])),
@@ -51,7 +51,7 @@ export function ListaDoFunil({ pipelineId, pipeline: pipelineLocal, stages, filt
     setPage(1);
   }
   const [dossierId, setDossierId] = useState<string | null>(null);
-  const { data, isLoading, error } = useLeadsPaginados(pipelineId, page, ofList);
+  const { data, isLoading, error } = usePaginatedLeads(pipelineId, page, ofList);
 
   const nameOfFilter = (f: OffListFilter): string =>
     ({

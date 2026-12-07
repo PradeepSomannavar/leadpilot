@@ -20,13 +20,13 @@ vi.mock("@/hooks/followup/useFollowupFlows", () => ({
   useExportFollowupFlow: h.mutacao,
 }));
 vi.mock("@/hooks/followup/useFollowupFlow", () => ({ useDeleteFollowupFlow: h.mutacao, useRenameFollowupFlow: h.mutacao }));
-vi.mock("@/hooks/followup/useInstalarModelo", () => ({ useInstalarModelo: h.mutacao }));
-vi.mock("@/hooks/followup/useEtapasDeGatilho", () => ({ useEtapasDeGatilho: () => ({ etapas: [], carregando: false }) }));
+vi.mock("@/hooks/followup/useInstalarModelo", () => ({ useInstallTemplate: h.mutacao }));
+vi.mock("@/hooks/followup/useEtapasDeGatilho", () => ({ useTriggerStages: () => ({ etapas: [], carregando: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
 import { DeleteFollowupFlowButton } from "@/app/app/ai/followups/_components/DeleteFollowupFlowButton";
 import { FlowsList } from "@/app/app/ai/followups/_components/FlowsList";
-import { ModelosDialog } from "@/app/app/ai/followups/_components/ModelosDialog";
+import { TemplatesDialog } from "@/app/app/ai/followups/_components/ModelosDialog";
 import { NewFlowDialog } from "@/app/app/ai/followups/_components/NewFlowDialog";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -82,7 +82,7 @@ describe("the list card", () => {
 describe("ready-made models", () => {
 
   it("in Portuguese, as before: « accompanies for 12 days »", () => {
-    render(inIdioma("en", <ModelosDialog open onOpenChange={() => {}} nomesExistentes={[]} />));
+    render(inIdioma("en", <TemplatesDialog open onOpenChange={() => {}} nomesExistentes={[]} />));
     expect(textOfScreen(document.body)).toMatch(/acompanha por \d+ dias/);
   });
 });

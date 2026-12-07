@@ -11,7 +11,7 @@ type Vinculos = {
   conversations: Array<{ id: string; created_at: string; status: string }>;
 };
 
-export function VinculoDaMarcacao({
+export function BookingLink({
   contactId,
   conversationId,
   onChange,

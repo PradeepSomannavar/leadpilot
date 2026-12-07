@@ -7,9 +7,9 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api/types";
 
 vi.mock("@/hooks/external-db/useReceitasDaConexao", () => ({
-  useReceitasDaConexao: vi.fn(),
-  salvarReceitas: vi.fn(),
-  previewReceita: vi.fn(),
+  useConnectionRecipes: vi.fn(),
+  saveRecipes: vi.fn(),
+  previewRecipe: vi.fn(),
 }));
 vi.mock("sonner", () => ({
   toast: {
@@ -20,12 +20,12 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import ReceitasProntas from "./ReceitasProntas";
-import { salvarReceitas, useReceitasDaConexao } from "@/hooks/external-db/useReceitasDaConexao";
+import ReadyMadeRecipes from "./ReceitasProntas";
+import { saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useReceitasDaConexao";
 import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
 
-const mockUseReceitas = useReceitasDaConexao as ReturnType<typeof vi.fn>;
-const mockSalvar = salvarReceitas as ReturnType<typeof vi.fn>;
+const mockUseReceitas = useConnectionRecipes as ReturnType<typeof vi.fn>;
+const mockSalvar = saveRecipes as ReturnType<typeof vi.fn>;
 
 const INSTANCIA_WORDPRESS: InstanciaDeReceita = {
   id: "inst-wp-1",
@@ -50,7 +50,7 @@ function renderReceitasProntas(query: {
   refetch: () => void;
 }) {
   mockUseReceitas.mockReturnValue(query);
-  return render(<ReceitasProntas connectionId="conn-1" motor="mysql" canWrite={true} />);
+  return render(<ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={true} />);
 }
 
 // O toast é lido pelo índice da chamada: sem limpar entre os testes, o
@@ -98,7 +98,7 @@ describe("ReceitasProntas — save returns 422", () => {
 
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ReceitasProntas connectionId="conn-1" motor="mysql" canWrite={true} />
+        <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={true} />
       </QueryClientProvider>,
     );
 
@@ -134,7 +134,7 @@ describe("ReceitasProntas — save returns 422", () => {
 
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ReceitasProntas connectionId="conn-1" motor="mysql" canWrite={true} />
+        <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={true} />
       </QueryClientProvider>,
     );
 

@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { requireMfaProof, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { Stepper } from "./_components/Stepper";
-import { OutrasOrganizacoes } from "./_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "./_components/OutrasOrganizacoes";
 import { SkipToEnd } from "./_components/SkipToEnd";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
+import { ProductMark } from "@/components/branding/MarcaDoProduto";
 import { isProductBranding } from "@/lib/branding";
 import { installationBranding } from "@/lib/branding/instalacao";
 import { DRAWN_ICON, tabIcon } from "@/lib/branding/icone";
@@ -56,7 +56,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
             <div className="flex items-center gap-3">
               {/* O nome está escrito logo abaixo — o símbolo é reforço, não legenda. */}
               {simboloDoProduto ? (
-                <SimboloDoProduto nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
+                <ProductMark nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
               ) : (
                 // <img> em vez de next/image de propósito, mesmo motivo de
                 // `components/shell/Sidebar.tsx`:
@@ -81,7 +81,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
                 do topo levava a um wizard sem porta de volta — o layout de `/app`
                 sai da árvore e leva o `TenantSwitcher` junto.
               */}
-              <OutrasOrganizacoes
+              <OtherOrganizations
                 outras={user.organizations
                   .filter((o) => o.organization_id !== activeOrg.orgId)
                   .map((o) => ({ id: o.organization_id, nome: o.organization_name }))}

@@ -40,7 +40,7 @@ interface Props {
   contactId?: string | null;
 }
 
-export function AtalhosDoNegocio({ atalhos: shortcuts, lead, contactId }: Props) {
+export function DealShortcuts({ atalhos: shortcuts, lead, contactId }: Props) {
   const hasAny = Array.isArray(shortcuts) && shortcuts.length > 0;
   if (!hasAny) return null;
   return <WithContact atalhos={shortcuts} lead={lead} contactId={contactId} />;

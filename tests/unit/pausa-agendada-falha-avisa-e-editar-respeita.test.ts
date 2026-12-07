@@ -21,7 +21,7 @@ import {
   synchronizeSchedulerNotice,
   SCHEDULER_NOTICE_TITLE,
 } from "@/lib/channels/aviso-do-agendador";
-import { aplicarAgendas, aplicarAgendasEavisar } from "@/app/api/v1/cron/channel-pause-scheduler/route";
+import { applySchedules, applySchedulesAndNotify } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 import { PATCH } from "@/app/api/v1/channel-schedules/[id]/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -205,7 +205,7 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
   it("cron that cannot apply the window opens the warning WITHOUT the reason in the body and continues to fail loudly", async () => {
     const db = dbFalse({ erroAgenda: "reading the calendar: conexão recusada", todasAsOrgs: [ORG] });
 
-    await expect(aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
+    await expect(applySchedulesAndNotify(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
       "reading the calendar: conexão recusada",
     );
 
@@ -234,7 +234,7 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
       rpcRecusa: true,
     });
 
-    const summary = await aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"));
+    const summary = await applySchedulesAndNotify(db as never, new Date("2026-10-10T03:00:00Z"));
 
     expect(summary.falhas).toBe(1);
     const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
@@ -334,13 +334,13 @@ describe("edit the window: the clock respects the NEW time (criterion 2 of #2388
 
 
     const dbOld = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
-    const summaryOld = await aplicarAgendas(dbOld as never, old);
+    const summaryOld = await applySchedules(dbOld as never, old);
     expect(summaryOld.pausadas).toBe(0);
     expect(dbOld.rpc).not.toHaveBeenCalled();
 
 
     const dbNew = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
-    const summaryNew = await aplicarAgendas(dbNew as never, newValue);
+    const summaryNew = await applySchedules(dbNew as never, newValue);
     expect(summaryNew.pausadas).toBe(1);
     expect(dbNew.rpc).toHaveBeenCalledWith(
       "fn_definir_pausa_de_canal",

@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { mudarStatusDaManifestacao } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
@@ -46,7 +46,7 @@ function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
   }
 }
 
-export function MudarStatus({
+export function ChangeStatus({
   id,
   de,
   opcoes,
@@ -72,7 +72,7 @@ export function MudarStatus({
     setErro(null);
     setSalvo(false);
 
-    const resultado = await mudarStatusDaManifestacao({
+    const resultado = await changeReportStatus({
       id,
       status: escolhido,
       motivo: precisaDeMotivo ? motivo : undefined,

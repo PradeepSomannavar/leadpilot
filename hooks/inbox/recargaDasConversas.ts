@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 const WINDOW_MS = 150;
 const scheduled = new WeakMap<QueryClient, ReturnType<typeof setTimeout>>();
 
-export function agendarRecargaDasConversas(qc: QueryClient): void {
+export function scheduleConversationReload(qc: QueryClient): void {
   if (scheduled.has(qc)) return;
   scheduled.set(qc, setTimeout(() => unload(qc), WINDOW_MS));
 }

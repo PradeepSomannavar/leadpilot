@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { updateMoldeDeIa } from "@/app/actions/settings/updateMoldeDeIa";
+import { updateAiTemplate } from "@/app/actions/settings/updateMoldeDeIa";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,7 +23,7 @@ const NONE_VALUE = "nenhuma";
 const N = "{n}";
 
 /** The AI configuration NEW COMPANIES start with (migration 9096). */
-export function FormularioDoMoldeDeIa({
+export function AiTemplateForm({
   inicial: initialTemplate,
   empresas: companies,
   resumoInicial: initialSummary,
@@ -45,7 +45,7 @@ export function FormularioDoMoldeDeIa({
     setError(null);
     setTemplate(next);
     startTransition(async () => {
-      const r = await updateMoldeDeIa({ molde_de_ia_org_id: next });
+      const r = await updateAiTemplate({ molde_de_ia_org_id: next });
       if (!r.ok) {
         setTemplate(previous.molde);
         setSummary(previous.resumo);

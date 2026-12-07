@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { definirPerfisDoTextoRetido } from "@/app/actions/settings/definirPerfisDoTextoRetido";
+import { setRetainedTextProfiles } from "@/app/actions/settings/definirPerfisDoTextoRetido";
 import { ELIGIBLE_ROLES } from "@/lib/messaging/texto-retido";
 import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
@@ -14,7 +14,7 @@ import { ROLE_LABEL, type Role } from "@/lib/auth/types";
  * Configurações › Organização › Permissões — quem pode ver o texto que o
  * contato apagou (#4500).
  */
-export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
+export function RetainedTextProfilesForm({ inicial }: { inicial: Role[] }) {
   const t = useT();
   const [perfis, setPerfis] = useState<Role[]>(inicial);
   const [isPending, startTransition] = useTransition();
@@ -25,7 +25,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await definirPerfisDoTextoRetido(perfis);
+      const resultado = await setRetainedTextProfiles(perfis);
       if (resultado.ok) {
         toast.success(t("Permissions saved."));
         return;

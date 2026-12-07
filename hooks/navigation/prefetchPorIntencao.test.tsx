@@ -5,7 +5,7 @@ const { prefetch } = vi.hoisted(() => ({ prefetch: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch }) }));
 
-import { usePrefetchPorIntencao } from "./prefetchPorIntencao";
+import { usePrefetchOnIntent } from "./prefetchPorIntencao";
 
 beforeEach(() => {
   prefetch.mockClear();
@@ -13,17 +13,17 @@ beforeEach(() => {
 
 describe("intent-based prefetch hook", () => {
   it("requests nothing on mount — the menu does not prefetch automatically", () => {
-    renderHook(() => usePrefetchPorIntencao());
+    renderHook(() => usePrefetchOnIntent());
     expect(prefetch).not.toHaveBeenCalled();
   });
 
   it("disables automatic Link prefetch alongside the other controls", () => {
-    const { result } = renderHook(() => usePrefetchPorIntencao());
+    const { result } = renderHook(() => usePrefetchOnIntent());
     expect(result.current("/app/inbox").prefetch).toBe(false);
   });
 
   it("requests on pointer and focus — both signals precede clicking", () => {
-    const { result } = renderHook(() => usePrefetchPorIntencao());
+    const { result } = renderHook(() => usePrefetchOnIntent());
     const inbox = result.current("/app/inbox");
     inbox.onPointerEnter();
     expect(prefetch).toHaveBeenCalledWith("/app/inbox");
@@ -34,7 +34,7 @@ describe("intent-based prefetch hook", () => {
   });
 
   it("does not repeat destination requests: pointer entry and exit do not create a burst", () => {
-    const { result } = renderHook(() => usePrefetchPorIntencao());
+    const { result } = renderHook(() => usePrefetchOnIntent());
     const inbox = result.current("/app/inbox");
     inbox.onPointerEnter();
     inbox.onPointerEnter();

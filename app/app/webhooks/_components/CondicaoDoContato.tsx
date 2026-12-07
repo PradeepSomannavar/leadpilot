@@ -25,7 +25,7 @@ import {
  * O valor do contato como a pessoa LÊ (cartão do desenho e lista de grupo
  * preservado): `Sim`, `Sim · 7 dias`, `Não · 7 dias · Manutenção`.
  */
-export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => string): string {
+export function displayedConditionValue(valor: string, t: (chave: string) => string): string {
   const regra = readTimeValue(valor);
   if (!regra) return valor;
   const partes = [t(regra.resposta === "sim" ? "Yes" : "No")];
@@ -34,7 +34,7 @@ export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => strin
   return partes.join(" · ");
 }
 
-export function ValorDaCondicaoDoContato({
+export function ContactConditionValue({
   campo,
   valor,
   onChange,

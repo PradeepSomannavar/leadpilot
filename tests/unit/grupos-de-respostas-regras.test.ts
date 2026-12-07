@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filtrarRespostas } from "@/components/inbox/composer/TemplateMenu";
+import { filterReplies } from "@/components/inbox/composer/TemplateMenu";
 import { replyGroup, replySections } from "@/lib/templates/grupos";
 
 const GROUPS = [
@@ -81,28 +81,28 @@ describe("#3245 — secoesDeRespostas", () => {
 
 describe("#3245 — the attendant's search CROSS the groups", () => {
   it("whoever types 'deadline' finds the answer from the Approach group — without remembering the group", () => {
-    expect(filtrarRespostas(RESPONSES, "prazo", GROUPS).map((r) => r.id)).toEqual(["r1"]);
+    expect(filterReplies(RESPONSES, "prazo", GROUPS).map((r) => r.id)).toEqual(["r1"]);
   });
 
   it("find answers in DIFFERENT groups in the same query", () => {
 
 
-    const achados = filtrarRespostas(RESPONSES, "e", GROUPS).map((r) => r.id);
+    const achados = filterReplies(RESPONSES, "e", GROUPS).map((r) => r.id);
     expect(achados).toContain("r1");
     expect(achados).toContain("r4");
   });
 
   it("find it by the NAME of the group: who remembers the stage and not the title", () => {
-    expect(filtrarRespostas(RESPONSES, "objeção", GROUPS).map((r) => r.id)).toEqual(["r4"]);
+    expect(filterReplies(RESPONSES, "objeção", GROUPS).map((r) => r.id)).toEqual(["r4"]);
   });
 
   it("answer WITHOUT group is still findable by title and shortcut", () => {
-    expect(filtrarRespostas(RESPONSES, "sempre", GROUPS).map((r) => r.id)).toEqual(["r3"]);
-    expect(filtrarRespostas(RESPONSES, "preco", GROUPS).map((r) => r.id)).toEqual(["r4"]);
+    expect(filterReplies(RESPONSES, "sempre", GROUPS).map((r) => r.id)).toEqual(["r3"]);
+    expect(filterReplies(RESPONSES, "preco", GROUPS).map((r) => r.id)).toEqual(["r4"]);
   });
 
   it("empty query returns the entire list, in order — the menu opens as before", () => {
-    expect(filtrarRespostas(RESPONSES, "", GROUPS).map((r) => r.id)).toEqual([
+    expect(filterReplies(RESPONSES, "", GROUPS).map((r) => r.id)).toEqual([
       "r1",
       "r2",
       "r3",
@@ -112,8 +112,8 @@ describe("#3245 — the attendant's search CROSS the groups", () => {
   });
 
   it("Without a registered group, the search is as usual (title/shortcut) and does not break", () => {
-    expect(filtrarRespostas(RESPONSES, "prazo", []).map((r) => r.id)).toEqual(["r1"]);
-    expect(filtrarRespostas([], "prazo", GROUPS)).toEqual([]);
+    expect(filterReplies(RESPONSES, "prazo", []).map((r) => r.id)).toEqual(["r1"]);
+    expect(filterReplies([], "prazo", GROUPS)).toEqual([]);
   });
 });
 
@@ -130,10 +130,10 @@ describe("#4070 — quick answer search ignores accent", () => {
     { id: "g-prazo", name: "Fechamento", ordem: 2000 },
   ];
 
-  const ids = (query: string) => filtrarRespostas(WITH_ACCENT, query, GROUPS_ACCENT).map((r) => r.id);
+  const ids = (query: string) => filterReplies(WITH_ACCENT, query, GROUPS_ACCENT).map((r) => r.id);
 
   it("⭐ '/orcamento' finds the answer 'Budget' — and the displayed title maintains the accent", () => {
-    const achados = filtrarRespostas(WITH_ACCENT, "orcamento", GROUPS_ACCENT);
+    const achados = filterReplies(WITH_ACCENT, "orcamento", GROUPS_ACCENT);
 
     expect(achados.map((r) => r.id)).toContain("a1");
     expect(achados.find((r) => r.id === "a1")!.title).toBe("Orçamento");
@@ -142,7 +142,7 @@ describe("#4070 — quick answer search ignores accent", () => {
   it("⭐ 'Budget' (with accent typed) finds the registered answer WITHOUT an accent", () => {
     expect(ids("Orçamento")).toEqual(["a1", "a2"]);
 
-    expect(filtrarRespostas(WITH_ACCENT, "Orçamento", GROUPS_ACCENT)[1]!.title).toBe("Orcamento simples");
+    expect(filterReplies(WITH_ACCENT, "Orçamento", GROUPS_ACCENT)[1]!.title).toBe("Orcamento simples");
   });
 
   it("case and accent added: '/orcamento', '/Orçamento' and '/ORCAMENTO' fall in the same place", () => {
@@ -158,19 +158,19 @@ describe("#4070 — quick answer search ignores accent", () => {
     const onlyShortcut = [
       { id: "s1", title: "Mensagem comercial", body: "…", shortcut: "orcamento", grupo_id: null, owner_user_id: null },
     ] as const;
-    expect(filtrarRespostas(onlyShortcut, "orçamento", []).map((r) => r.id)).toEqual(["s1"]);
-    expect(filtrarRespostas(onlyShortcut, "ORCAMENTO", []).map((r) => r.id)).toEqual(["s1"]);
+    expect(filterReplies(onlyShortcut, "orçamento", []).map((r) => r.id)).toEqual(["s1"]);
+    expect(filterReplies(onlyShortcut, "ORCAMENTO", []).map((r) => r.id)).toEqual(["s1"]);
 
 
-    expect(filtrarRespostas(onlyShortcut, "orcamento", []).map((r) => r.id)).toEqual(["s1"]);
+    expect(filterReplies(onlyShortcut, "orcamento", []).map((r) => r.id)).toEqual(["s1"]);
   });
 
   it("the GROUP NAME also matches without an accent — 'objecao' finds the group 'Objeção'", () => {
     const onlyGroup = [
       { id: "g1-item", title: "Texto qualquer", body: "…", shortcut: null, grupo_id: "g-obj", owner_user_id: null },
     ] as const;
-    expect(filtrarRespostas(onlyGroup, "objecao", GROUPS_ACCENT).map((r) => r.id)).toEqual(["g1-item"]);
-    expect(filtrarRespostas(onlyGroup, "OBJEÇÃO", GROUPS_ACCENT).map((r) => r.id)).toEqual(["g1-item"]);
+    expect(filterReplies(onlyGroup, "objecao", GROUPS_ACCENT).map((r) => r.id)).toEqual(["g1-item"]);
+    expect(filterReplies(onlyGroup, "OBJEÇÃO", GROUPS_ACCENT).map((r) => r.id)).toEqual(["g1-item"]);
   });
 
   it("EMPTY query returns the entire list, in order — the menu opens as before", () => {

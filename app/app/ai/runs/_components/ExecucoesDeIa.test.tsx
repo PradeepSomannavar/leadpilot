@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ExecucoesDeIa } from "./ExecucoesDeIa";
+import { AiRuns } from "./ExecucoesDeIa";
 
 const replaceStateMock = vi.fn();
 let fetching = "";
@@ -57,7 +57,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("ExecucoesDeIa — the Jev filter", () => {
   it("passes ?provider= from the URL to the route and names Jev in the row", async () => {
     fetching = "provider=typesafe";
-    render(<ExecucoesDeIa />);
+    render(<AiRuns />);
     await screen.findByTestId("execucao-r1");
     expect(requested).toEqual(["/api/v1/ai/runs?provider=typesafe"]);
     expect(screen.getByTestId("execucao-r1")).toHaveTextContent("Jev (TypeSafe AI) · typesafe/jev-1.13.0");
@@ -69,21 +69,21 @@ describe("ExecucoesDeIa — the Jev filter", () => {
 
   it("the failure filter adds to the Jev filter rather than replacing it", async () => {
     fetching = "provider=typesafe";
-    render(<ExecucoesDeIa />);
+    render(<AiRuns />);
     fireEvent.click(await screen.findByTestId("filtro-erros"));
     await waitFor(() => expect(requested).toContain("/api/v1/ai/runs?status=erro&provider=typesafe"));
   });
 
   it("'Jev only' adds the filter to the URL and removes it on the next click", async () => {
     fetching = "";
-    const { unmount } = render(<ExecucoesDeIa />);
+    const { unmount } = render(<AiRuns />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
     expect(replaceStateMock).toHaveBeenCalledWith("/app/ai/runs?provider=typesafe");
     expect(requested).toEqual(["/api/v1/ai/runs"]);
     unmount();
 
     fetching = "provider=typesafe";
-    render(<ExecucoesDeIa />);
+    render(<AiRuns />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
     expect(replaceStateMock).toHaveBeenLastCalledWith("/app/ai/runs");
   });
@@ -104,7 +104,7 @@ describe("ExecucoesDeIa — the Jev filter", () => {
         ),
       ),
     );
-    render(<ExecucoesDeIa />);
+    render(<AiRuns />);
     await screen.findByTestId("execucao-r1");
     expect(screen.queryByTestId("filtro-jev")).toBeNull();
   });

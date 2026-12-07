@@ -72,13 +72,13 @@ describe("the links that disappear without noise", () => {
   it("the tab exists within the partner channel", () => {
 
     const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(source).toMatch(/\n\s*<TemplatesParceiroClient \/>/);
+    expect(source).toMatch(/\n\s*<PartnerTemplatesClient \/>/);
     expect(source).toMatch(/Partner templates/);
   });
 
   it("the Graph tab MANAGE model — manage={false} is gone (#1734)", () => {
     const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(source).toContain('<TemplatesParceiroClient rota={templateRoute("graph")} />');
+    expect(source).toContain('<PartnerTemplatesClient rota={templateRoute("graph")} />');
     expect(source, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
       "gerenciar={false}",
     );
@@ -343,7 +343,7 @@ describe("Upload the image and see the preview", () => {
 
 
     const source = screenTemplate();
-    expect(source).toMatch(/\n\s*<PreviaDaDefinicao/);
+    expect(source).toMatch(/\n\s*<DefinitionPreview/);
     expect(source).toMatch(/lg:grid-cols-\[1fr_20rem\]/);
   });
 

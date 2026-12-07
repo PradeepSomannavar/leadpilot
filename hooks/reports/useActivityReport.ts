@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ActivityReport } from "@/lib/reports/atividades";
 
-export interface RelatorioComJanela extends ActivityReport {
+export interface ReportWithWindow extends ActivityReport {
   window: { from: string; to: string };
 }
 
-export function fusoDoNavegador(): string {
+export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
@@ -17,11 +17,11 @@ export function fusoDoNavegador(): string {
 }
 
 export function useActivityReport(days: number) {
-  const tz = fusoDoNavegador();
+  const tz = browserTimeZone();
   return useQuery({
     queryKey: ["reports", "activities", days, tz],
     queryFn: async () =>
-      apiClient.get<{ data: RelatorioComJanela }>(
+      apiClient.get<{ data: ReportWithWindow }>(
         `/api/v1/reports/activities?days=${days}&tz=${encodeURIComponent(tz)}`,
       ),
     staleTime: 30_000,

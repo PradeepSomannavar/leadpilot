@@ -15,18 +15,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const activationSchema = z.strictObject({ ativa: z.boolean() });
 
-export type OuvidoriaInput = z.infer<typeof activationSchema>;
+export type OmbudsmanSettingsInput = z.infer<typeof activationSchema>;
 
-export type ResultadoDaOuvidoria =
+export type OmbudsmanResult =
   | { ok: true }
   | {
       ok: false;
       error: "validation_failed" | "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "mfa_required" | "modulo_nao_instalado" | "erro_ao_gravar";
     };
 
-export async function definirOuvidoriaDaEmpresa(
-  entrada: OuvidoriaInput,
-): Promise<ResultadoDaOuvidoria> {
+export async function setCompanyOmbudsman(
+  entrada: OmbudsmanSettingsInput,
+): Promise<OmbudsmanResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = activationSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, error: "validation_failed" };

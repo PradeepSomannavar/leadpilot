@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { RelatorioComJanela } from "@/hooks/reports/useActivityReport";
+import type { ReportWithWindow } from "@/hooks/reports/useActivityReport";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/lib/api/client", () => ({
@@ -28,7 +28,7 @@ vi.mock("next/link", () => ({
 import { ActivityReportClient } from "@/app/app/activities/_components/ActivityReportClient";
 import { apiClient } from "@/lib/api/client";
 
-const REPORT: RelatorioComJanela = {
+const REPORT: ReportWithWindow = {
   window: { from: "2026-10-20T00:00:00.000Z", to: "2026-10-23T00:00:00.000Z" },
   total: 17,
   resumo: { pessoas: 10, agentes: 5, automatico: 2 },
@@ -105,7 +105,7 @@ describe("the Activity timeline on mobile", () => {
             contatoNome: null,
           },
         ],
-      } satisfies RelatorioComJanela,
+      } satisfies ReportWithWindow,
     });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

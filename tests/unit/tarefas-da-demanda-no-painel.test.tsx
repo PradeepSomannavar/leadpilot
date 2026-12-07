@@ -6,7 +6,7 @@ import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import type { Role } from "@/lib/auth/types";
 
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({
-  TarefasDaDemanda: ({ demandaId: requestId, podeEditar: canEdit }: { demandaId: string | null; podeEditar: boolean }) =>
+  RequestTasks: ({ demandaId: requestId, podeEditar: canEdit }: { demandaId: string | null; podeEditar: boolean }) =>
     requestId ? (
       <div data-testid="duble-tarefas" data-demanda={requestId} data-pode-editar={String(canEdit)} />
     ) : null,
@@ -49,7 +49,7 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
+vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationTagVocabulary: () => ({ data: [] }),

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
-import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
+import { TaskForm } from "@/app/app/tasks/_components/FormularioDeTarefa";
+import { TaskList } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
@@ -17,7 +17,7 @@ interface Props {
   aberto: boolean;
 }
 
-export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, aberto: open }: Props) {
+export function DealTasks({ leadId, contactId, podeEditar: canEdit, aberto: open }: Props) {
   const t = useT();
   const user = useUser();
   const [formOpen, setFormOpen] = useState(false);
@@ -91,7 +91,7 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
         </p>
       ) : (
         <div className="-mx-3">
-          <ListaDeTarefas
+          <TaskList
             tarefas={tasks}
             podeEditar={canEdit}
             aoAlternarConcluida={toggleCompleted}
@@ -102,7 +102,7 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
         </div>
       )}
 
-      <FormularioDeTarefa
+      <TaskForm
         key={openings}
         aberto={formOpen}
         aoMudarAbertura={setFormOpen}

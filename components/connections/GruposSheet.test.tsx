@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GruposSheet } from "./GruposSheet";
+import { GroupsSheet } from "./GruposSheet";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -20,7 +20,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     expect(await screen.findByText("Cliente A")).toBeInTheDocument();
     expect(screen.getByText("Família")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Cliente A/ })).toBeChecked();
@@ -31,7 +31,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("switch", { name: /Família/ }));
     expect(await screen.findByText(/From now on, this number's WhatsApp will send messages from every group to the system\./i)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -46,7 +46,7 @@ describe("Group sheet", () => {
         ]),
       )
       .mockReturnValueOnce(response({ code: "filtro_nao_confirmado", message: "x" }, 502));
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     const key = await screen.findByRole("switch", { name: /^A$/ });
     fireEvent.click(key);
     await waitFor(() => expect(screen.getByText(/WhatsApp didn't confirm the change/i)).toBeInTheDocument());
@@ -59,7 +59,7 @@ describe("Group sheet", () => {
         { chatId: "3@g.us", subject: "Grupo Antigo", enabled: true, enabledAt: "x", presente: false },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     expect(await screen.findByText("Grupo Antigo")).toBeInTheDocument();
     expect(screen.getByText(/The number left this group\./i)).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Grupo Antigo/ })).toBeChecked();
@@ -69,7 +69,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "1@g.us", subject: "Cliente A", enabled: true, enabledAt: "x", presente: true }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     const item = await screen.findByText("Cliente A");
     const container = item.closest("ul")?.parentElement;
     expect(container).not.toBeNull();
@@ -83,7 +83,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Grupo São Paulo");
     const field = screen.getByPlaceholderText("Search group");
     fireEvent.change(field, { target: { value: "grupo sao" } });
@@ -97,7 +97,7 @@ describe("Group sheet", () => {
         { chatId: "1@g.us", subject: "Cliente A", enabled: false, enabledAt: null, presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
     fireEvent.change(screen.getByPlaceholderText("Search group"), {
       target: { value: "não existe" },
@@ -113,7 +113,7 @@ describe("Group sheet", () => {
         { chatId: "3@g.us", subject: "C", enabled: true, enabledAt: "x", presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     expect(await screen.findByText("2 of 3 enabled")).toBeInTheDocument();
   });
 
@@ -121,7 +121,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     expect(screen.queryByRole("button", { name: "Turn off all" })).not.toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe("Group sheet", () => {
       return response([]);
     });
 
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
     fireEvent.click(screen.getByRole("button", { name: "Turn off all" }));
@@ -176,7 +176,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     expect(screen.queryByRole("button", { name: "Turn on all" })).not.toBeInTheDocument();
   });
@@ -188,7 +188,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
     expect(screen.getByRole("button", { name: "Turn on all" })).toBeInTheDocument();
 
@@ -216,7 +216,7 @@ describe("Group sheet", () => {
       ]);
     });
 
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
     fireEvent.change(screen.getByPlaceholderText("Search group"), {
       target: { value: "cliente" },
@@ -244,7 +244,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
@@ -264,7 +264,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
@@ -297,7 +297,7 @@ describe("Group sheet", () => {
       return response([]);
     });
 
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
@@ -332,7 +332,7 @@ describe("Group sheet", () => {
         ]),
       );
 
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
@@ -358,7 +358,7 @@ describe("Group sheet", () => {
         ]),
       );
 
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn off all" }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn off all anyway" }));
@@ -375,7 +375,7 @@ describe("Group sheet", () => {
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true, iaResponde: false },
       ]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
     const rowEnabled = screen.getByText("A").closest("li")!;
@@ -396,7 +396,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     const keyLocal = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
@@ -426,7 +426,7 @@ describe("Group sheet", () => {
     fetchMock.mockReturnValueOnce(
       response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
     );
-    render(<GruposSheet channelId="s1" onClose={() => {}} />);
+    render(<GroupsSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     const keyLocal2 = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,

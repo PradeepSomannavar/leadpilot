@@ -23,7 +23,7 @@ import { apiClient } from "@/lib/api/client";
 import { channelDisabled } from "@/lib/channels/desativado";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
-import { RenomearConexao } from "./RenomearConexao";
+import { RenameConnection } from "./RenomearConexao";
 
 type Account = {
   id: string;
@@ -56,7 +56,7 @@ type State = {
   accounts: Account[];
   orphaned_channels: Orphaned[];
 };
-export function RedesSociaisClient() {
+export function SocialNetworksClient() {
   const t = useT();
   const params = useSearchParams();
   const query = useQuery({
@@ -332,7 +332,7 @@ export function RedesSociaisClient() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {account.channel && (
-                    <RenomearConexao
+                    <RenameConnection
                       channelId={account.channel.id}
                       currentName={account.channel.display_name}
                       onSaved={load}

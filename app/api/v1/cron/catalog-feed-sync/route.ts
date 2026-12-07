@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 const MAXIMUM_SOURCES = 200;
 
 /** On the 3rd run in a row without being able to read the feed (6 h), it opens a notice in Central. */
-export const LIMITE_DE_FALHAS = 3;
+export const FAILURE_LIMIT = 3;
 
 
 /**
@@ -50,7 +50,7 @@ interface FeedSource {
   mapeamento: Record<string, string>;
 }
 
-export interface ResultadoDaFonte {
+export interface SourceResult {
   organization_id: string;
   criados: number;
   atualizados: number;
@@ -64,9 +64,9 @@ export interface ResultadoDaFonte {
   * Split from the handler so the test can exercise the RULE without setting up auth — the same
   * pattern as `sync-model-catalog`/`recover-stuck-messages`.
  */
-export async function sincronizarFontes(
+export async function syncSources(
   admin: ReturnType<typeof createAdminClient>,
-): Promise<ResultadoDaFonte[] | null> {
+): Promise<SourceResult[] | null> {
   // The MODULE GATE, before reading any source. `null` = off.
   if (!(await isModuleEnabled(admin, "catalogo_por_feed"))) return null;
 
@@ -77,7 +77,7 @@ export async function sincronizarFontes(
     .limit(MAXIMUM_SOURCES);
   if (error) throw new Error(`fonte_do_catalogo_leitura_falhou: ${error.message}`);
 
-  const resultados: ResultadoDaFonte[] = [];
+  const resultados: SourceResult[] = [];
   const sourceList = (sources ?? []) as unknown as FeedSource[];
 
   // A suspended organization (suspended, redacted or archived) doesn't spend or go out to
@@ -97,7 +97,7 @@ export async function sincronizarFontes(
       });
       continue;
     }
-    const summary: ResultadoDaFonte = {
+    const summary: SourceResult = {
       organization_id: source.organization_id,
       criados: 0,
       atualizados: 0,
@@ -180,7 +180,7 @@ export async function sincronizarFontes(
         .from("catalog_feed_sources")
         .update({ ultima_leitura_em: new Date().toISOString(), ultimo_resumo: summary, falhas_seguidas: 0, ultimo_erro: null })
         .eq("organization_id", source.organization_id);
-      if ((source.falhas_seguidas ?? 0) >= LIMITE_DE_FALHAS) await resolveAlert(admin, source);
+      if ((source.falhas_seguidas ?? 0) >= FAILURE_LIMIT) await resolveAlert(admin, source);
       resultados.push(summary);
     } catch (caught) {
       // A faulty source doesn't undo the others: it records and moves on.
@@ -207,7 +207,7 @@ export async function sincronizarFontes(
         });
       }
       // At the exact crossing of the limit: one notice per sequence of failures, not one per tick.
-      if (failures === LIMITE_DE_FALHAS) await openAlert(admin, source, falhou.falhou);
+      if (failures === FAILURE_LIMIT) await openAlert(admin, source, falhou.falhou);
       resultados.push(falhou);
     }
   }
@@ -229,7 +229,7 @@ async function openAlert(
     ref_id: source.id,
     title: "The feed catalog isn't syncing",
     body:
-      `The last ${LIMITE_DE_FALHAS} attempts to read the reseller's feed failed, so prices and products may be out of date. Last reason: ${motivo}. Check the address in Products; nothing was deactivated because of the failure, and the warning goes away on its own on the first successful read.`,
+      `The last ${FAILURE_LIMIT} attempts to read the reseller's feed failed, so prices and products may be out of date. Last reason: ${motivo}. Check the address in Products; nothing was deactivated because of the failure, and the warning goes away on its own on the first successful read.`,
   });
   if (error) {
     logger.error("[catalog-feed-sync] aviso de falha repetida não abriu", {
@@ -269,7 +269,7 @@ async function handler(req: NextRequest): Promise<Response> {
 
   try {
     const admin = createAdminClient();
-    const sources = await sincronizarFontes(admin);
+    const sources = await syncSources(admin);
     if (sources === null) return ok({ pulado: "modulo_desligado" }, { requestId });
     const total = sources.reduce(
       (accumulator, source) => ({

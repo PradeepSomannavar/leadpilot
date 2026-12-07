@@ -23,8 +23,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import {
   type LabelMode,
@@ -35,9 +35,9 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
-import { useDepoisDeMontar } from "@/hooks/ui/useDepoisDeMontar";
+import { useAfterMount } from "@/hooks/ui/useDepoisDeMontar";
 import { roleAtLeast, type Role, type VisibilityMode } from "@/lib/auth/types";
-import { SeletorDeAtendente } from "@/components/inbox/SeletorDeAtendente";
+import { AttendantPicker } from "@/components/inbox/SeletorDeAtendente";
 import type { Sector } from "@/hooks/team/useSectors";
 
 export type InboxTab = "unassigned" | "mine" | "all" | "closed" | "archived" | "ai";
@@ -73,7 +73,7 @@ export interface InboxFiltersValue {
   sector_id?: string;
 }
 
-export function OpcaoDaFila({
+export function QueueOption({
   fila: queue,
   esperando: waiting,
 }: {
@@ -98,7 +98,7 @@ export function OpcaoDaFila({
   );
 }
 
-export function comAba(value: InboxFiltersValue, tab: InboxTab): InboxFiltersValue {
+export function withTab(value: InboxFiltersValue, tab: InboxTab): InboxFiltersValue {
   return { ...value, tab, ...(tab === "mine" ? { assigned_to: undefined } : {}) };
 }
 
@@ -189,7 +189,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     () => selectedMarkers(typeof value.tag === "string" ? [value.tag] : (value.tag ?? [])),
     [value.tag],
   );
-  const afterOfMount = useDepoisDeMontar();
+  const afterOfMount = useAfterMount();
   const { data: counts } = useConversationCounts(activeOrg?.orgId ?? null, {
     assigned_to: value.assigned_to,
     unread: value.onlyUnread,
@@ -214,7 +214,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     : INBOX_TABS.map((t) => t.value);
   const moveTab = (direction: -1 | 1) => {
     const next = tabs[tabs.indexOf(value.tab) + direction];
-    if (next) onChange(comAba(value, next));
+    if (next) onChange(withTab(value, next));
   };
   const countFor: Partial<Record<InboxTab, number>> = {
     unassigned: counts?.fila ?? counts?.unassigned,
@@ -418,7 +418,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
                   >
                     {tags.length > 0 ? (
                       <span className="inline-flex items-center gap-1">
-                        <ChipDeEtiqueta tag={tags[0]!} className="h-5 px-1.5 text-[11px]" />
+                        <TagChip tag={tags[0]!} className="h-5 px-1.5 text-[11px]" />
                         {tags.length > 1 && (
                           <span className="tabular-nums text-[11px]">+{tags.length - 1}</span>
                         )}
@@ -479,7 +479,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
                       onSelect={(e) => e.preventDefault()}
                     >
                       <span className="inline-flex items-center gap-2">
-                        <PontoDaEtiqueta tag={tag} />
+                        <TagDot tag={tag} />
                         {tag}
                       </span>
                     </DropdownMenuCheckboxItem>
@@ -494,7 +494,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
             )}
 
             {showSelectorOfAttendant && (
-              <SeletorDeAtendente
+              <AttendantPicker
                 value={value.assigned_to}
                 onChange={(attendant) => onChange({ ...value, assigned_to: attendant })}
               />
@@ -527,7 +527,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
                 )}
                 {queues.map((queueLocal) => (
                   <SelectItem key={queueLocal.id} value={queueLocal.id}>
-                    <OpcaoDaFila fila={queueLocal} esperando={counts?.por_fila?.[queueLocal.id]} />
+                    <QueueOption fila={queueLocal} esperando={counts?.por_fila?.[queueLocal.id]} />
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -563,7 +563,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
           filtro com o mesmo rótulo, e "Automático" continua "Automático". */}
       <Tabs
         value={value.tab}
-        onValueChange={(v) => onChange(comAba(value, v as InboxTab))}
+        onValueChange={(v) => onChange(withTab(value, v as InboxTab))}
         className="px-3"
       >
         <div className="flex items-center gap-1">

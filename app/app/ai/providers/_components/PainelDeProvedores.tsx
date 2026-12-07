@@ -23,9 +23,9 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { normalizeVoiceId, voiceIdIssue } from "@/lib/ai/voz/voice-id";
 
-import { OndeOTextoEProcessado } from "../../_components/OndeOTextoEProcessado";
-import { CartaoDeMapas } from "./CartaoDeMapas";
-import { CartaoDoJev, jevNoPonto, useDadosDoJev, type DadosDoJev } from "./CartaoDoJev";
+import { WhereTextIsProcessed } from "../../_components/OndeOTextoEProcessado";
+import { MapsCard } from "./CartaoDeMapas";
+import { JevCard, isJevReady, useJevData, type JevData } from "./CartaoDoJev";
 
 interface PointConfig {
   id: string;
@@ -94,12 +94,12 @@ interface ProvidersData {
   podeEditar: boolean;
 }
 
-export function PainelDeProvedores() {
+export function ProvidersPanel() {
   const t = useT();
   const [data, setData] = useState<ProvidersData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState<Record<string, boolean>>({});
-  const jev = useDadosDoJev();
+  const jev = useJevData();
 
   const load = useCallback(async () => {
   // This try/catch is necessary: any exception (network failure, non-JSON
@@ -197,7 +197,7 @@ export function PainelDeProvedores() {
       <DefaultCard dados={data} aoSalvar={load} />
       <VoiceCard podeEditar={data.podeEditar} />
 
-      <CartaoDoJev dados={jev.dados} erro={jev.erro} recarregar={jev.recarregar} />
+      <JevCard dados={jev.dados} erro={jev.erro} recarregar={jev.recarregar} />
 
       <div className="space-y-8">
         {byRole.map(({ papel: role, info, pontos: points }) => (
@@ -238,7 +238,7 @@ export function PainelDeProvedores() {
         ))}
       </div>
 
-      <CartaoDeMapas />
+      <MapsCard />
     </div>
   );
 }
@@ -382,7 +382,7 @@ function DefaultCard({ dados: data, aoSalvar: onSave }: { dados: ProvidersData; 
         )}
       </div>
 
-      {selectedProvider && <OndeOTextoEProcessado provedor={selectedProvider} className="mt-3" />}
+      {selectedProvider && <WhereTextIsProcessed provedor={selectedProvider} className="mt-3" />}
 
       {especialistas.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground" data-testid="padrao-especialistas">
@@ -660,11 +660,11 @@ function PointCard({
 }: {
   ponto: PointConfig;
   dados: ProvidersData;
-  jev: DadosDoJev | null;
+  jev: JevData | null;
   aoSalvar: () => Promise<void>;
 }) {
   const t = useT();
-  const jevHere = jevNoPonto(jev, point.id);
+  const jevHere = isJevReady(jev, point.id);
   // Fixed point with a closed menu: the selector only shows an available option.
   const initialOption = point.fixo?.opcoes?.length
     ? (point.fixo.opcoes.find(
@@ -809,7 +809,7 @@ function PointCard({
       )}
 
       {pointProvider && (
-        <OndeOTextoEProcessado
+        <WhereTextIsProcessed
           provedor={pointProvider}
   // The screen value takes precedence over the saved one: when filled in and
   // accepted by the provider, the destination belongs to the operator ...

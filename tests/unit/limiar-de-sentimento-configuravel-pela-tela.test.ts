@@ -174,7 +174,7 @@ describe("the agent screen is the port a person uses", () => {
       path.join(ROOT, "app", "app", "ai", "agents", "[id]", "_components", "AgentForm.tsx"),
       "utf8",
     );
-    expect(form).toContain("LimiarDeSentimento");
+    expect(form).toContain("SentimentThreshold");
   });
 
 });

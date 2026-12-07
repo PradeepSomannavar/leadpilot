@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -120,7 +120,7 @@ describe("org The brand; org B with the same phone nothing changes", () => {
   });
 
   it("A's personal ids do not carry B's", async () => {
-    const ids = await idsDeContatosPessoais(database(), ORG);
+    const ids = await personalContactIds(database(), ORG);
     expect(ids).toEqual(["a-pessoal"]);
   });
 });

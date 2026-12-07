@@ -9,31 +9,31 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { mensagemDeErro } from "@/components/crm-b2b/BuscarEEscolher";
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
+import { errorMessage } from "@/components/crm-b2b/BuscarEEscolher";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface VinculoEmEdicao {
+export interface RelationshipBeingEdited {
   id: string;
   nome: string;
   job_title: string | null;
   is_decision_maker: boolean;
 }
 
-export function EditarVinculo({
+export function EditRelationship({
   vinculo: link,
   onFechar: onClose,
   onSalvo: onSaved,
 }: {
-  vinculo: VinculoEmEdicao | null;
+  vinculo: RelationshipBeingEdited | null;
   onFechar: () => void;
   onSalvo: () => void;
 }) {
   const t = useT();
-  const [value, setValue] = useState<Vinculo>(() =>
+  const [value, setValue] = useState<Relationship>(() =>
     link
       ? { job_title: link.job_title ?? "", is_decision_maker: link.is_decision_maker }
-      : VINCULO_VAZIO,
+      : EMPTY_RELATIONSHIP,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function EditarVinculo({
         is_decision_maker: value.is_decision_maker,
       }),
     });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     setSaving(false);
     if (failure) {
       setError(failure);
@@ -70,7 +70,7 @@ export function EditarVinculo({
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 py-1">
-          <CamposDoVinculo valor={value} onChange={setValue} />
+          <RelationshipFields valor={value} onChange={setValue} />
           {error ? (
             <p className="text-sm text-destructive" role="alert">
               {error}

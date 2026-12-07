@@ -1,15 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
-import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
+import { InteractiveCalendar } from "@/components/agenda/AgendaInterativa";
+import type { Appointment, Person } from "@/components/agenda/tipos";
 import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { ptBR } from "date-fns/locale";
 
 const SLOT = "2026-09-16T13:00:00.000Z";
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: () => ({
+  useAvailableSlots: () => ({
     data: {
       slots: [{ inicio: SLOT, fim: "2026-09-16T13:30:00.000Z" }],
       fuso_da_regra: "America/Sao_Paulo",
@@ -21,7 +21,7 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
-  useHorariosLivresPorPessoa: () => ({}),
+  useAvailableSlotsByPerson: () => ({}),
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({
@@ -31,11 +31,11 @@ vi.mock("@/hooks/i18n/useT", () => ({
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
 
 
-  useLocaleDeData: () => ptBR,
+  useDateLocale: () => ptBR,
 }));
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
-  useRemarcarAgendamento: () => ({ remarcar: vi.fn() }),
+  useRescheduleAppointment: () => ({ remarcar: vi.fn() }),
 }));
 
 afterEach(cleanup);
@@ -45,10 +45,10 @@ const TIMEZONE_OF_ORG = "America/Sao_Paulo";
 const PAREDE_EXPECTED = "10:00";
 
 function build(timezone: string) {
-  const people: Pessoa[] = [];
-  const appointments: Agendamento[] = [];
+  const people: Person[] = [];
+  const appointments: Appointment[] = [];
   return render(
-    <AgendaInterativa
+    <InteractiveCalendar
       visao="dia"
       ancora={new Date(2026, 8, 16, 12)}
       agora={new Date("2026-09-16T10:00:00Z")}

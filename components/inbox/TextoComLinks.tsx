@@ -2,7 +2,7 @@ import { Fragment } from "react";
 
 import { partsWithLinks } from "@/lib/inbox/links-no-texto";
 
-export function TextoComLinks({ texto: text }: { texto: string }) {
+export function TextWithLinks({ texto: text }: { texto: string }) {
   return (
     <>
       {partsWithLinks(text).map((part, i) =>

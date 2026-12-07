@@ -4,12 +4,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { definirOuvidoriaDaEmpresa } from "@/app/actions/settings/definir-ouvidoria";
+import { setCompanyOmbudsman } from "@/app/actions/settings/definir-ouvidoria";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-export function EntradaDaOuvidoria({ ligada }: { ligada: boolean }) {
+export function OmbudsmanInput({ ligada }: { ligada: boolean }) {
   const t = useT();
   const router = useRouter();
   const [ativa, setAtiva] = useState(ligada);
@@ -19,7 +19,7 @@ export function EntradaDaOuvidoria({ ligada }: { ligada: boolean }) {
   async function trocar(proxima: boolean) {
     setSalvando(true);
     setErro(false);
-    const resultado = await definirOuvidoriaDaEmpresa({ ativa: proxima });
+    const resultado = await setCompanyOmbudsman({ ativa: proxima });
     setSalvando(false);
     if (!resultado.ok) {
       setErro(true);

@@ -31,7 +31,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function FormularioDeConversoes({
+export function ConversionsForm({
   estado,
   idioma,
 }: {

@@ -9,7 +9,7 @@ interface Props {
   aoClicarNoLink?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-export function ListaDeLinks({ links, aoClicarNoLink: onClickInLink }: Props) {
+export function LinksList({ links, aoClicarNoLink: onClickInLink }: Props) {
   const t = useT();
   const safeItems = links.filter(({ href }) => /^https?:\/\//i.test(href));
 

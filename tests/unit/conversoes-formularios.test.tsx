@@ -1,9 +1,9 @@
-import { ScriptDoSite } from "@/app/app/settings/conversoes/_scriptDoSite";
+import { SiteScript } from "@/app/app/settings/conversoes/_scriptDoSite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { FormularioDeCapturaDeUtm } from "@/app/app/settings/conversoes/_formCapturaDeUtm";
-import { FormularioDeConversoesGoogle } from "@/app/app/settings/conversoes/_formGoogle";
-import { RegrasDeConversaoGoogle } from "@/app/app/settings/conversoes/_regrasGoogle";
+import { UtmCaptureForm } from "@/app/app/settings/conversoes/_formCapturaDeUtm";
+import { GoogleConversionsForm } from "@/app/app/settings/conversoes/_formGoogle";
+import { GoogleConversionRules } from "@/app/app/settings/conversoes/_regrasGoogle";
 const mock = vi.hoisted(() => ({
   salvarCaptura: vi.fn(),
   salvarGoogle: vi.fn(),
@@ -11,13 +11,13 @@ const mock = vi.hoisted(() => ({
   criarAcao: vi.fn(),
 }));
 vi.mock("@/app/actions/settings/salvarRegrasDeConversaoGoogle", () => ({
-  salvarRegrasDeConversaoGoogle: mock.salvarRegras,
+  saveGoogleConversionRules: mock.salvarRegras,
 }));
 vi.mock("@/app/actions/settings/acoesDeConversaoGoogle", () => ({
-  criarAcaoDeConversaoGoogle: mock.criarAcao,
+  createGoogleConversionAction: mock.criarAcao,
 }));
 vi.mock("@/app/actions/settings/updateCapturaDeUtm", () => ({
-  updateCapturaDeUtm: mock.salvarCaptura,
+  updateUtmCapture: mock.salvarCaptura,
 }));
 vi.mock("@/app/actions/settings/updateGoogleAdsConnection", () => ({
   updateGoogleAdsConnection: mock.salvarGoogle,
@@ -35,7 +35,7 @@ beforeEach(() => {
 describe("conversion forms", () => {
   it("Google capture saves destination and reference on the right platform", async () => {
     render(
-      <FormularioDeCapturaDeUtm
+      <UtmCaptureForm
         plataforma="google"
         estado={null}
         idioma="en"
@@ -60,7 +60,7 @@ describe("conversion forms", () => {
   });
   it("connection saves worthless sale, category and encrypted phone", async () => {
     render(
-      <FormularioDeConversoesGoogle
+      <GoogleConversionsForm
         estado={{
           temRefreshToken: true,
           habilitada: true,
@@ -98,7 +98,7 @@ describe("conversion forms", () => {
   });
   it("step rules turn on recommended, create the action in Google and save the entire list", async () => {
     render(
-      <RegrasDeConversaoGoogle
+      <GoogleConversionRules
         etapas={[
           {
             id: "11111111-1111-4111-8111-111111111111",
@@ -163,11 +163,11 @@ describe("conversion forms", () => {
 
 it("only generates the script with active capture saved, without credentials", () => {
   const { rerender } = render(
-    <ScriptDoSite slug="loja" google={null} meta={null} idioma="en" />,
+    <SiteScript slug="loja" google={null} meta={null} idioma="en" />,
   );
   expect(screen.queryByRole("button", { name: "Copy site script" })).toBeNull();
   rerender(
-    <ScriptDoSite
+    <SiteScript
       slug="loja"
       google={{
         whatsappE164: "+5511999999999",

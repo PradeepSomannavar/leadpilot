@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 
 import {
-  conectarLoginCodex,
-  desconectarLoginCodexAgora,
+  connectCodexLogin,
+  disconnectCodexLoginNow,
 } from "@/app/actions/settings/conectarLoginCodex";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
  * The SIWC panel: sign-in link, paste field, notice, and account status
  * for the current organization.
  */
-export function PainelDeLoginCodex({
+export function CodexLoginPanel({
   url,
   codeVerifier,
   conectado: connected,
@@ -78,7 +78,7 @@ export function PainelDeLoginCodex({
     setError(null);
     const limpo = codigo.trim();
     startTransition(async () => {
-      const r = await conectarLoginCodex({ codigo: limpo, codeVerifier });
+      const r = await connectCodexLogin({ codigo: limpo, codeVerifier });
       if (r.ok) {
         setJustConnected(true);
         setCodigo("");
@@ -98,7 +98,7 @@ export function PainelDeLoginCodex({
   function disconnect() {
     setError(null);
     startTransition(async () => {
-      const r = await desconectarLoginCodexAgora();
+      const r = await disconnectCodexLoginNow();
       if (r.ok) {
         setJustConnected(false);
         return;

@@ -14,11 +14,11 @@ interface Props {
   variante?: "card" | "dossie";
 }
 
-export function temAlvoParaAbrir(contactId?: string | null, phone?: string | null): boolean {
+export function hasTargetToOpen(contactId?: string | null, phone?: string | null): boolean {
   return Boolean(contactId) || Boolean(phone?.trim());
 }
 
-export function AbrirConversaDoLead({ contactId, phone, variante: variant = "card" }: Props) {
+export function OpenLeadConversation({ contactId, phone, variante: variant = "card" }: Props) {
   const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
@@ -27,7 +27,7 @@ export function AbrirConversaDoLead({ contactId, phone, variante: variant = "car
   const phoneLocal = phone?.trim() ?? "";
   // Rede de segurança: quem monta (ConversaSlot, ConversaNoDossie) já checou
   // com `temAlvoParaAbrir`;
-  const hasTarget = temAlvoParaAbrir(contactId, phone);
+  const hasTarget = hasTargetToOpen(contactId, phone);
   const canOpen = phoneLocal.length > 0;
   const withoutPhone = t(
     "No phone on the contact: add a phone to open the conversation.",

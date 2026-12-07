@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { salvarLinkRastreavel } from "@/app/actions/settings/linksRastreaveis";
+import { saveTrackableLink } from "@/app/actions/settings/linksRastreaveis";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copyToClipboard } from "@/lib/clipboard";
 import { randomId } from "@/lib/random-id";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
@@ -32,7 +32,7 @@ const initial: LinkInput = {
 const escapeAttr = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-export function LinksRastreaveis({
+export function TrackableLinks({
   links,
   metricas,
   idioma,
@@ -42,7 +42,7 @@ export function LinksRastreaveis({
   idioma: Idioma;
 }) {
   const t = (v: string) => translate(v, idioma);
-  const telefoneExemplo = useTelefoneExemplo();
+  const telefoneExemplo = useExamplePhone();
   const router = useRouter();
   const [form, setForm] = useState<LinkInput>(initial);
   const [pending, start] = useTransition();
@@ -186,7 +186,7 @@ export function LinksRastreaveis({
           e.preventDefault();
           start(async () => {
             try {
-              const result = await salvarLinkRastreavel(form);
+              const result = await saveTrackableLink(form);
               if (!result.ok) {
                 toast.error(t(result.error));
                 return;

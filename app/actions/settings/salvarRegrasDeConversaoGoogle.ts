@@ -13,7 +13,7 @@ import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stageEvent, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 
-export type SalvarRegrasResult =
+export type SaveRulesResult =
   | { ok: true }
   | {
       ok: false;
@@ -49,11 +49,11 @@ const entradaSchema = z
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoInput = z.input<typeof ruleSchema>;
+export type ConversionRuleInput = z.input<typeof ruleSchema>;
 
-export async function salvarRegrasDeConversaoGoogle(
-  input: RegraDeConversaoInput[],
-): Promise<SalvarRegrasResult> {
+export async function saveGoogleConversionRules(
+  input: ConversionRuleInput[],
+): Promise<SaveRulesResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

@@ -7,7 +7,7 @@ import { backHref } from "@/lib/leads/pagina-do-negocio";
 import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { PaginaDoNegocio } from "./_pagina";
+import { DealPage } from "./_pagina";
 
 export const dynamic = "force-dynamic";
 
@@ -126,7 +126,7 @@ export default async function LeadPage({
   };
 
   return (
-    <PaginaDoNegocio
+    <DealPage
       lead={deal}
       pipeline={pipeline as unknown as Pipeline}
       etapas={(stages ?? []) as unknown as Stage[]}

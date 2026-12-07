@@ -9,7 +9,7 @@ import { readableMonth } from "@/lib/metas/periodo";
 import { DEFAULT_CURRENCY, formatDealValue } from "@/lib/money";
 import Link from "next/link";
 
-export interface MetaDaEmpresa {
+export interface CompanyGoal {
   id: string;
   escopo: "empresa" | "funil";
   pipeline_id: string | null;
@@ -21,13 +21,13 @@ export interface MetaDaEmpresa {
   atingida: boolean;
 }
 
-export type EstadoDaMeta = "carregando" | "erro" | "vazio" | "ok";
+export type GoalState = "carregando" | "erro" | "vazio" | "ok";
 
 interface Props {
-  estado: EstadoDaMeta;
+  estado: GoalState;
   /** O 1º dia do mês da meta, como `YYYY-MM-01`; nulo quando não há meta. */
   periodo: string | null;
-  metas: readonly MetaDaEmpresa[];
+  metas: readonly CompanyGoal[];
   /** manager+: mostra a porta do cadastro em Configurações. */
   podeConfigurar: boolean;
   /**
@@ -37,7 +37,7 @@ interface Props {
   valores?: PeriodValues | null;
 }
 
-export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
+export function MonthlyGoalPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
   const t = useT();
   const mes = readableMonth(periodo);
 

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { CanalBotClient } from "./CanalBotClient";
+import { BotChannelClient } from "./CanalBotClient";
 
 const h = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: h.get, post: h.post, delete: h.remove } }));
@@ -29,7 +29,7 @@ beforeEach(() => {
 function mount() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CanalBotClient />
+      <BotChannelClient />
     </QueryClientProvider>,
   );
 }

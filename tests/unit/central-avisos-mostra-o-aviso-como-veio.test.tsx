@@ -13,11 +13,11 @@ vi.mock("@/hooks/ai/useAgentInbox", () => ({
   useAgentInbox: vi.fn(),
   useUpdateInboxItem: vi.fn(),
   useResolveAllInboxItems: vi.fn(),
-  useDispararAcoesParadas: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useTriggerStalledActions: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 
 
 const TITULO = "Fulano de Tal pediu para falar com uma pessoa";

@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { PipelinesClient, type EtapaDoFunil, type PipelineRow } from "./_client";
-import { BlueprintDeFunis } from "./_blueprint-de-funis";
+import { PipelinesClient, type PipelineStage, type PipelineRow } from "./_client";
+import { PipelineBlueprint } from "./_blueprint-de-funis";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +40,8 @@ export default async function PipelinesSettingsPage() {
     .select("id, pipeline_id, name, is_archived, is_won, is_lost")
     .eq("organization_id", activeOrg.orgId)
     .order("position", { ascending: true });
-  const etapasPorFunil: Record<string, EtapaDoFunil[]> = {};
-  for (const e of (etapas ?? []) as Array<EtapaDoFunil & { pipeline_id: string }>) {
+  const etapasPorFunil: Record<string, PipelineStage[]> = {};
+  for (const e of (etapas ?? []) as Array<PipelineStage & { pipeline_id: string }>) {
     (etapasPorFunil[e.pipeline_id] ??= []).push(e);
   }
   const idioma = user.idioma;
@@ -50,7 +50,7 @@ export default async function PipelinesSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={translate("Pipeline stages", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Pipeline stages", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate("Where the agent takes the card at each step of the conversation", idioma)}
           {podeEditarConfig
@@ -58,11 +58,11 @@ export default async function PipelinesSettingsPage() {
             : ""}
           .
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       {/* Exportar/importar (#1995): manager+, a mesma régua desta página. Fica
           fora de `PipelinesClient` porque a organização sem funil é justamente
           quem mais precisa de importar. */}
-      <BlueprintDeFunis />
+      <PipelineBlueprint />
       <PipelinesClient
         pipelines={pipelines}
         etapas={etapasPorFunil}

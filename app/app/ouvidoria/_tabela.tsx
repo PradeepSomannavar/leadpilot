@@ -56,7 +56,7 @@ function enderecoDaLista(status: OmbudsmanStatus | null, pagina: number): string
   return s ? `/app/ouvidoria?${s}` : "/app/ouvidoria";
 }
 
-export function TabelaDeManifestacoes({
+export function OmbudsmanReportsTable({
   manifestacoes,
   pagina,
   total,

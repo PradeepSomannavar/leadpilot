@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { RECONCILIAR_CHAMADA_MS, useVoiceCallSession } from "@/hooks/voice/useVoiceCallSession";
+import { RECONCILE_CALL_MS, useVoiceCallSession } from "@/hooks/voice/useVoiceCallSession";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
@@ -329,7 +329,7 @@ describe("the panel notices the end even without the real time warning", () => {
     spy.get.mockClear();
     spy.get.mockResolvedValue({ data: [rowLocal({ status: "ended" })] });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS);
+      await vi.advanceTimersByTimeAsync(RECONCILE_CALL_MS);
     });
     await assentar();
     expect(result.current.call, "painel fantasma: o banco disse ended e a tela não soube").toBeNull();
@@ -383,7 +383,7 @@ describe("the panel notices the end even without the real time warning", () => {
     await deliver(connected());
     spy.get.mockResolvedValue({ data: [rowLocal({ status: "ringing" })] });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS);
+      await vi.advanceTimersByTimeAsync(RECONCILE_CALL_MS);
     });
     await assentar();
     expect(result.current.call?.status).toBe("connected");
@@ -393,7 +393,7 @@ describe("the panel notices the end even without the real time warning", () => {
     await build();
     const before = spy.get.mock.calls.length;
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS * 6);
+      await vi.advanceTimersByTimeAsync(RECONCILE_CALL_MS * 6);
     });
     expect(spy.get.mock.calls.length).toBe(before);
   });

@@ -1,9 +1,9 @@
 "use client";
 
 import { knownTechnicalError, knownErrorKind } from "@/lib/automation/resultado-para-recibo";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -382,7 +382,7 @@ function horarioDeRetorno(action: AutomationRuleRunActionResult, idioma: string)
 }
 
 function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; run: AutomationRuleRunRow }) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const resend = useResendAutomationRun();
 
@@ -482,7 +482,7 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
 }
 
 export function ActivityTab() {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, refetch, isRefetching } = useAutomationRuns();
   const runs = data?.data ?? [];

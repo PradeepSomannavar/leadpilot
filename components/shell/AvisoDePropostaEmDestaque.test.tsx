@@ -26,7 +26,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { AvisoDePropostaEmDestaque } from "./AvisoDePropostaEmDestaque";
+import { FeaturedProposalNotice } from "./AvisoDePropostaEmDestaque";
 
 const OLD: AgentInboxItem = {
   id: "antigo-1",
@@ -79,25 +79,25 @@ describe("Highlighted proposal notice", () => {
 
   it("Initial load with a proposal notice does NOT show the card", () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
 
     box.data = openItems([OLD]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
   });
 
   it("A list arriving AFTER mount is the initial load: an old notice does not become a card", async () => {
     box.data = undefined;
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
 
     box.data = openItems([OLD]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
 
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(await screen.findByTestId("aviso-proposta-destaque")).toHaveTextContent(
       "Proposta da Ana — Condomínio Alvorada",
     );
@@ -105,11 +105,11 @@ describe("Highlighted proposal notice", () => {
 
   it("A subsequent load with a NEW notice shows the card with title and destination", async () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
 
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
 
     const notice = await screen.findByTestId("aviso-proposta-destaque");
     expect(notice).toHaveTextContent("Proposta da Ana — Condomínio Alvorada");
@@ -122,25 +122,25 @@ describe("Highlighted proposal notice", () => {
 
   it("A NEW notice of another kind does not show the card", () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
 
     box.data = openItems([OLD, OF_OTHER_KIND]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
   });
 
   it("Dismissing hides the card and it does not return on the next load", async () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     await screen.findByTestId("aviso-proposta-destaque");
 
     fireEvent.click(await screen.findByTestId("aviso-proposta-dispensar"));
     expect(card()).toBeNull();
 
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
   });
 
@@ -148,13 +148,13 @@ describe("Highlighted proposal notice", () => {
     box.data = openItems([OLD]);
     const { rerender } = render(
       <header data-testid="barra-do-topo" className="sticky top-0 backdrop-blur">
-        <AvisoDePropostaEmDestaque />
+        <FeaturedProposalNotice />
       </header>,
     );
     box.data = openItems([OLD, NEW]);
     rerender(
       <header data-testid="barra-do-topo" className="sticky top-0 backdrop-blur">
-        <AvisoDePropostaEmDestaque />
+        <FeaturedProposalNotice />
       </header>,
     );
 
@@ -165,24 +165,24 @@ describe("Highlighted proposal notice", () => {
 
   it("Opening a proposal also dismisses it so the handled notice does not return on the next poll", async () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     await screen.findByTestId("aviso-proposta-destaque");
 
     fireEvent.click(screen.getByRole("link", { name: "Open proposal" }));
     expect(card()).toBeNull();
 
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
     expect(card()).toBeNull();
   });
 
   it("On mobile, the card stays ABOVE the tab bar using the footer reservation", async () => {
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
 
     const c = ((await screen.findByTestId("aviso-proposta-destaque")).getAttribute("class") ?? "").split(/\s+/);
     expect(c).toContain("max-md:bottom-[calc(var(--rodape-ocupado,0px)+1rem)]");
@@ -224,9 +224,9 @@ describe("Highlighted proposal notice", () => {
     );
 
     box.data = openItems([OLD]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     box.data = openItems([OLD, NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
 
     expect(await screen.findByTestId("aviso-proposta-destaque")).toHaveTextContent(
       "Proposta da Ana — Condomínio Alvorada",

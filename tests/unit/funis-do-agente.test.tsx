@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { FunisDoAgente } from "@/app/app/ai/agents/[id]/_components/FunisDoAgente";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import { AgentPipelines } from "@/app/app/ai/agents/[id]/_components/FunisDoAgente";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
-function pipeline(id: string, name: string, is_default = false): FunilDaResposta {
+function pipeline(id: string, name: string, is_default = false): PipelineResponseItem {
   return { id, name, slug: name.toLowerCase(), description: null, position: 1, is_default, is_client_pipeline: false };
 }
 
@@ -17,7 +17,7 @@ const ALL = [ORDERS, ANDREA, SUPPORT];
 
 describe("the marking", () => {
   it("lists the organization's funnels and marks only the chosen ones", () => {
-    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
     expect(screen.getByLabelText("Comercial - Andrea")).toBeChecked();
     expect(screen.getByLabelText("Orders")).not.toBeChecked();
     expect(screen.getByLabelText("Suporte - IA")).not.toBeChecked();
@@ -27,7 +27,7 @@ describe("the marking", () => {
 
 
     const onChange = vi.fn();
-    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={onChange} />);
+    render(<AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={onChange} />);
     await userEvent.click(screen.getByLabelText("Suporte - IA"));
     expect(onChange).toHaveBeenCalledWith(expect.arrayContaining([ANDREA.id, SUPPORT.id]));
     expect((onChange.mock.calls[0]?.[0] as string[]).length).toBe(2);
@@ -35,13 +35,13 @@ describe("the marking", () => {
 
   it("uncheck REMOVE only that one", async () => {
     const onChange = vi.fn();
-    render(<FunisDoAgente funis={ALL} value={[ANDREA.id, SUPPORT.id]} onChange={onChange} />);
+    render(<AgentPipelines funis={ALL} value={[ANDREA.id, SUPPORT.id]} onChange={onChange} />);
     await userEvent.click(screen.getByLabelText("Comercial - Andrea"));
     expect(onChange).toHaveBeenCalledWith([SUPPORT.id]);
   });
 
   it("in reading mode, nothing is clickable", () => {
-    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} disabled />);
+    render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} disabled />);
     expect(screen.getByLabelText("Orders")).toBeDisabled();
   });
 });
@@ -50,38 +50,38 @@ describe("WHAT THE SCREEN EXPLAINS", () => {
   it("any funnels marked are explained, not left blank", () => {
 
 
-    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} />);
     const notice = screen.getByTestId("agente-sem-funil");
     expect(notice.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
     expect(notice.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
   });
 
   it("NOTIFIES when the intake funnel has been left out — the silent case", () => {
-    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
     const notice = screen.getByTestId("agente-entrada-de-fora");
     expect(notice.textContent).toContain("Orders");
     expect(notice.textContent).toMatch(/The assistant will respond and deals will pile up there without it being able to organize them\./i);
   });
 
   it("DOES NOT notify you when the input funnel is marked", () => {
-    render(<FunisDoAgente funis={ALL} value={[ORDERS.id]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[ORDERS.id]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-entrada-de-fora")).toBeNull();
   });
 
   it("DOES NOT notify you when nothing has been marked — one warning at a time", () => {
 
 
-    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-entrada-de-fora")).toBeNull();
   });
 
   it("tells WHICH funnel receives new conversations", () => {
-    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} />);
     expect(screen.getByText(/\(this is where new conversations go\)/i)).toBeInTheDocument();
   });
 
   it("organization without any funnel receives instruction, not an empty list", () => {
-    render(<FunisDoAgente funis={[]} value={[]} onChange={() => {}} />);
+    render(<AgentPipelines funis={[]} value={[]} onChange={() => {}} />);
     expect(screen.getByText(/Create one in Deal boards to enable the assistant\./i)).toBeInTheDocument();
   });
 });
@@ -91,7 +91,7 @@ describe("linguagem", () => {
 
 
     const { container } = render(
-      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />,
+      <AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} />,
     );
     const text = container.textContent ?? "";
     for (const forbidden of ["escopo", "pipeline_ids", "uuid", "array", "permission"]) {
@@ -102,7 +102,7 @@ describe("linguagem", () => {
   });
 
   it("the main text says what HAPPENS, not the field name", () => {
-    const { container } = render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    const { container } = render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} />);
     const text = container.textContent ?? "";
     expect(text).toMatch(/It can talk to any customer, but only move, edit, or close deals on the boards you select\./i);
   });
@@ -116,7 +116,7 @@ describe("the translation gap (step 4)", () => {
 
 
     render(
-      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
+      <AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
     );
     expect(screen.getByTestId(`funil-mudo-${ANDREA.id}`)).toBeInTheDocument();
     const block = screen.getByTestId("agente-funis-mudos");
@@ -130,7 +130,7 @@ describe("the translation gap (step 4)", () => {
     const group = NAV_GROUPS.find((g) => g.id === stages?.group);
     expect(stages && group?.hub).toBeTruthy();
     render(
-      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
+      <AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
     );
     const path = screen.getByTestId("agente-funis-mudos-caminho");
     expect(path.textContent).toBe(`${group!.label} › ${group!.hub!.label} › ${stages!.label}`);
@@ -139,14 +139,14 @@ describe("the translation gap (step 4)", () => {
   });
 
   it("funnel NOT marked with the same gap is quiet", () => {
-    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} cobertura={MUDO} />);
+    render(<AgentPipelines funis={ALL} value={[]} onChange={() => {}} cobertura={MUDO} />);
     expect(screen.queryByTestId(`funil-mudo-${ANDREA.id}`)).toBeNull();
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
 
   it("funnel marked AND translated does not generate any warning", () => {
     render(
-      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={TRANSLATED} />,
+      <AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={TRANSLATED} />,
     );
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
@@ -154,7 +154,7 @@ describe("the translation gap (step 4)", () => {
   it("without coverage data, the CALA screen on translation", () => {
 
 
-    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
+    render(<AgentPipelines funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
 });

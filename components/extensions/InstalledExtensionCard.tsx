@@ -38,7 +38,7 @@ import type { ThemePalette } from "@/lib/extensions/tema";
 import type { InstalledExtensionView } from "@/lib/extensions/view";
 import { BookOpen, CircleNotch, Lightbulb, ListChecks } from "@/lib/ui/icons";
 
-import { deixamDeVer, organizacoesAtivas } from "./frases-de-versao";
+import { loseVisibility, activeOrganizations } from "./frases-de-versao";
 
 const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   ListChecks,
@@ -441,7 +441,7 @@ function PlatformBlock({
       <div>
         <h3 className="text-sm font-semibold">{t("In all organizations")}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`extension-active-count-${extension.id}`}>
-          {organizacoesAtivas(t, active)}
+          {activeOrganizations(t, active)}
         </p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -503,7 +503,7 @@ function PlatformBlock({
                     .replace("{atual}", extension.version)
                     .replace("{anterior}", previous?.version ?? "")}
                 </p>
-                <p>{organizacoesAtivas(t, active)}</p>
+                <p>{activeOrganizations(t, active)}</p>
                 {previous && !previous.in_catalog ? (
                   <p>
                     {t("Version {versao} is no longer in the admitted catalog.").replace(
@@ -544,7 +544,7 @@ function PlatformBlock({
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
-                <p>{deixamDeVer(t, active)}</p>
+                <p>{loseVisibility(t, active)}</p>
                 <p>
                   {t(
                     "There's no undo: to reinstall, the catalog needs to be online and list the version, and each organization activates it again.",

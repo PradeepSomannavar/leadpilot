@@ -1058,7 +1058,7 @@ async function countRestrictLinks(
  * Check what deletion WILL find without deleting anything. The "Delete contact?"
  * dialog runs this precheck before the click (issue #1925).
  */
-export async function vinculosDoContatoHandler(
+export async function contactRelationshipsHandler(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string,

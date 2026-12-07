@@ -22,9 +22,9 @@ import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 import {
-  alterarAgendamentoHandler,
-  cancelarAgendamentoHandler,
-  marcarAgendamentoHandler,
+  updateAppointmentHandler,
+  cancelAppointmentHandler,
+  bookAppointmentHandler,
 } from "./_handler";
 
 /** What THIS ROUTE returns — the list's contract plus the ORIGIN. */
@@ -255,21 +255,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, bookSchema, marcarAgendamentoHandler, 201, true);
+  return dispatch(req, bookSchema, bookAppointmentHandler, 201, true);
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, changeSchema, alterarAgendamentoHandler, 200);
+  return dispatch(req, changeSchema, updateAppointmentHandler, 200);
 }
 
 export async function DELETE(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, cancelSchema, cancelarAgendamentoHandler, 200);
+  return dispatch(req, cancelSchema, cancelAppointmentHandler, 200);
 }
 
 /** The three verbs' common path: identity, shape, handler, translation. */

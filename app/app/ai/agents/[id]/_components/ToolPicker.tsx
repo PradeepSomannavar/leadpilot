@@ -169,7 +169,7 @@ function LimitNotice({ texto: text }: { texto: string }) {
  * The capabilities catalog. Exported because the list it provides is the part of
  * the agent screen that grows the most after loading:
  */
-export function useCatalogoDeFerramentas() {
+export function useToolCatalog() {
   return useQuery({
     queryKey: ["mcp", "tools"],
     queryFn: async () => {
@@ -197,7 +197,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
     null,
   );
 
-  const query = useCatalogoDeFerramentas();
+  const query = useToolCatalog();
 
   const catalogo = React.useMemo<McpToolMeta[]>(
     () => (query.data?.tools ?? []).filter((c) => !(hide ?? []).includes(c.name)),

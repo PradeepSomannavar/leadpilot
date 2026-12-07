@@ -8,7 +8,7 @@ interface ResumeArgs {
   conversation_id: string;
 }
 
-export interface ContinuidadeDaRetomada {
+export interface ResumeContinuity {
   houve_atendimento_humano: boolean;
   resumo: string;
   decisoes: number;
@@ -16,7 +16,7 @@ export interface ContinuidadeDaRetomada {
 }
 
 interface ResumeResponse {
-  data: { reactivated: boolean; continuidade: ContinuidadeDaRetomada };
+  data: { reactivated: boolean; continuidade: ResumeContinuity };
 }
 
 export function useResumeAiAttendance() {

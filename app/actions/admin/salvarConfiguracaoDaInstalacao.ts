@@ -9,15 +9,15 @@ import { findKey } from "@/lib/instalacao/catalogo";
 import { screenState, saveFromScreen, revertToEnvironment, type ScreenState } from "@/lib/instalacao/config";
 
 /** `ok: true` carries the NEW STATE of the key, read back after the write. */
-export type ResultadoDaGravacao =
+export type SaveResult =
   | { ok: true; estado: ScreenState }
   | { ok: false; erro: string };
 
 /** Saves an installation key from the settings screen. */
-export async function salvarConfiguracaoDaInstalacao(
+export async function saveInstallationSettings(
   key: string,
   value: string,
-): Promise<ResultadoDaGravacao> {
+): Promise<SaveResult> {
   const writeAccess = await requireAdminWriteOrReject();
   if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;
@@ -75,7 +75,7 @@ export async function salvarConfiguracaoDaInstalacao(
  * Deletes the row and falls back to the installation file — "restore
  * default." With no row, the resolver reads `.env` again and can reseed the key.
  */
-export async function voltarConfiguracaoAoPadrao(key: string): Promise<ResultadoDaGravacao> {
+export async function resetSettingsToDefaults(key: string): Promise<SaveResult> {
   const writeAccess = await requireAdminWriteOrReject();
   if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;

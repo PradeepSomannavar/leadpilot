@@ -3,7 +3,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { DownloadSimple, FileText } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-import { extensaoDoDocumento, formatBytes, mediaDownloadSrc, mediaSrc } from "./media-utils";
+import { documentExtension, formatBytes, mediaDownloadSrc, mediaSrc } from "./media-utils";
 
 interface Props {
   messageId: string;
@@ -26,7 +26,7 @@ export function DocumentCard({
 }: Props) {
   const t = useT();
   const name = fileName?.trim() || null;
-  const extension = extensaoDoDocumento(mime, storagePath);
+  const extension = documentExtension(mime, storagePath);
   const label =
     name ?? (extension ? t("Document {ext}").replace("{ext}", extension) : t("Document"));
   const sizeLocal = formatBytes(sizeBytes);

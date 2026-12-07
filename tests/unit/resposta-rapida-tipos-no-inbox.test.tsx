@@ -38,7 +38,7 @@ vi.mock("@/hooks/templates/useUploadTemplateMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -54,11 +54,11 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateFormDialog";
 import type { Feature } from "@/lib/inbox/recursos";
 import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";
@@ -221,7 +221,7 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
     const choose = vi.fn();
     const hint = "Há um rascunho no campo. Envie ou limpe antes de escolher uma resposta rápida.";
     render(
-      <BarraDeRecursos
+      <ToolsBar
         recursos={RESOURCES as unknown as Feature[]}
         onEscolher={choose}
         disabled
@@ -245,7 +245,7 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
 
   it("the four cases: two from before byte by byte, the new one and the invalid one", () => {
     render(
-      <BarraDeRecursos
+      <ToolsBar
         recursos={RESOURCES as unknown as Feature[]}
         onEscolher={vi.fn()}
         storage={null}

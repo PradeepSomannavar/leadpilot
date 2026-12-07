@@ -42,13 +42,13 @@ vi.mock("@hello-pangea/dnd", () => ({
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: "u-eu" }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ isSuccess: true, data: [] }),
 }));
 
-import { TarefasClient } from "@/app/app/tasks/_components/TarefasClient";
+import { TasksClient } from "@/app/app/tasks/_components/TarefasClient";
 
 const LIMIT_BOARD = 200;
 
@@ -145,7 +145,7 @@ function renderScreen(canEdit = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <TarefasClient podeEditar={canEdit} />
+      <TasksClient podeEditar={canEdit} />
     </QueryClientProvider>,
   );
 }

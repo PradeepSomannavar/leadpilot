@@ -12,7 +12,7 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-export interface PropostaViva {
+export interface LiveProposal {
   id: string;
   campo: string;
   valor_proposto: string;
@@ -43,5 +43,5 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ items: (data ?? []) as PropostaViva[] }, { requestId });
+  return ok({ items: (data ?? []) as LiveProposal[] }, { requestId });
 }

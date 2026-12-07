@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Analytics" };
 
 /** Hub da Análise. */
-export default async function AnaliseHubPage() {
+export default async function AnalyticsHubPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   const idioma = user.idioma;

@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { readSendChoice, type SendChoice } from "@/lib/agenda/escolha-no-envio";
 
 /** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
-export const ESCOLHAS_DA_AGENDA: Array<{
+export const CALENDAR_CHOICES: Array<{
   valor: SendChoice;
   rotulo: string;
   ajuda: string;
@@ -32,7 +32,7 @@ export const ESCOLHAS_DA_AGENDA: Array<{
   },
 ];
 
-export function EscolhaQuandoHaCompromisso({
+export function ExistingAppointmentChoice({
   escolha,
   onChange,
   disabled,
@@ -58,7 +58,7 @@ export function EscolhaQuandoHaCompromisso({
         )}
       </p>
       <div role="radiogroup" aria-labelledby={`${grupo}-rotulo`} className="space-y-1">
-        {ESCOLHAS_DA_AGENDA.map((opcao) => (
+        {CALENDAR_CHOICES.map((opcao) => (
           <label
             key={opcao.valor}
             className="flex cursor-pointer items-start gap-2 rounded-md border p-3"

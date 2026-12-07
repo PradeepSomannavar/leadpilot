@@ -11,12 +11,12 @@ import { Label } from "@/components/ui/label";
 import {
   useConnectOfficialChannel,
   useOfficialChannel,
-  useRegistrarWebhookOficial,
+  useRegisterOfficialWebhook,
 } from "@/hooks/channels/useOfficialChannel";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
-import { ParaIntegrar } from "./ParaIntegrar";
+import { IntegrationTarget } from "./ParaIntegrar";
 
 function ToPaste({
   rotulo: label,
@@ -60,11 +60,11 @@ function ToPaste({
   );
 }
 
-export function CanalOficialClient() {
+export function OfficialChannelClient() {
   const t = useT();
   const { data, isPending } = useOfficialChannel();
   const connect = useConnectOfficialChannel();
-  const registerWebhook = useRegistrarWebhookOficial();
+  const registerWebhook = useRegisterOfficialWebhook();
   const [form, setForm] = useState({ phone_number_id: "", waba_id: "", token: "" });
 
   const state = data?.data;
@@ -198,7 +198,7 @@ export function CanalOficialClient() {
       ) : null}
 
       {state?.connected ? (
-        <ParaIntegrar
+        <IntegrationTarget
           campos={[
             { rotulo: t("API endpoint"), valor: state.endpoint ?? null },
             { rotulo: t("Phone number ID"), valor: state.phoneNumberId ?? null },

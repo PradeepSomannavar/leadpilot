@@ -17,7 +17,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ confirmNome: z.string().min(1).max(200) });
 
-export type ApagarDadosOperacionaisResult =
+export type DeleteOperationalDataResult =
   | { ok: true; counts: DeletionCounts }
   | {
       ok: false;
@@ -36,9 +36,9 @@ export type ApagarDadosOperacionaisResult =
  * Settings › Organization danger zone: permanently deletes messages,
  * conversations, leads, contacts, appointments, and orders for the ACTIVE organization.
  */
-export async function apagarDadosOperacionaisDaOrganizacao(input: {
+export async function deleteOrganizationOperationalDataAction(input: {
   confirmNome: string;
-}): Promise<ApagarDadosOperacionaisResult> {
+}): Promise<DeleteOperationalDataResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

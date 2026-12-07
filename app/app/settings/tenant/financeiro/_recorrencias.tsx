@@ -3,11 +3,11 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { DEFAULT_CURRENCY, formatCents, parseCurrencyToCents } from "@/lib/money";
 
-export type Recorrencia = {
+export type Recurrence = {
   id: string;
   name: string;
   account_id: string;
@@ -18,9 +18,9 @@ export type Recorrencia = {
   day_of_month: number;
 };
 
-export type ContaDoCatalogo = { id: string; name: string };
+export type CatalogAccount = { id: string; name: string };
 
-export function Recorrencias({
+export function Recurrences({
   recorrencias,
   contas,
   podeEditar,
@@ -29,8 +29,8 @@ export function Recorrencias({
   onEditar,
   onInativar,
 }: {
-  recorrencias: Recorrencia[];
-  contas: ContaDoCatalogo[];
+  recorrencias: Recurrence[];
+  contas: CatalogAccount[];
   podeEditar: boolean;
   carregando: boolean;
   onCriar: (corpo: Record<string, unknown>) => void;
@@ -57,7 +57,7 @@ export function Recorrencias({
 
   // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
   // é mil e trezentos.
-  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const cents = parseCurrencyToCents(valor, moeda);
   const diaNumero = Number(dia);
   const diaValido = Number.isInteger(diaNumero) && diaNumero >= 1 && diaNumero <= 31;

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateComportamento: vi.fn() }));
-vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateModuloDaInstalacao: vi.fn() }));
+vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateBehavior: vi.fn() }));
+vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateInstallationModule: vi.fn() }));
 
-import { FormularioDeComportamento, type AssinaturaNaTela } from "@/app/admin/(protected)/sistema/_form";
+import { BehaviorForm, type DisplaySubscription } from "@/app/admin/(protected)/sistema/_form";
 import {
   DELIVERY_WINDOW_DAYS,
   readDeliverySignature,
@@ -114,13 +114,13 @@ const DISABLED: InstallationBehavior = {
   divulgacao_de_pagamento: "inject",
   promessa_semantica: false,
 };
-const YES: AssinaturaNaTela = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
+const YES: DisplaySubscription = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
 
 describe("the screen, next to the switch", () => {
   afterEach(cleanup);
 
   it("yes + switch off: tells you when it was last and suggests turning it on", () => {
-    render(<FormularioDeComportamento inicial={DISABLED} assinatura={YES} />);
+    render(<BehaviorForm inicial={DISABLED} assinatura={YES} />);
     const block = screen.getByTestId("assinatura-das-entregas").textContent;
     expect(block).toContain("The latest WhatsApp deliveries arrived signed: yes (last one on 06/10/2026, 09:00).");
     expect(block).toContain("You can turn it on: WhatsApp already signs.");
@@ -128,14 +128,14 @@ describe("the screen, next to the switch", () => {
 
   it("yes + switch already connected: no suggest", () => {
     render(
-      <FormularioDeComportamento inicial={{ ...DISABLED, exigir_assinatura_no_webhook: true }} assinatura={YES} />,
+      <BehaviorForm inicial={{ ...DISABLED, exigir_assinatura_no_webhook: true }} assinatura={YES} />,
     );
     expect(screen.getByTestId("assinatura-das-entregas").textContent).not.toContain("Pode ligar");
   });
 
   it("no: says no, shows both dates and does not suggest", () => {
     render(
-      <FormularioDeComportamento
+      <BehaviorForm
         inicial={DISABLED}
         assinatura={{ assinadas: false, ultimaAssinada: "05/10/2026, 08:00", ultimaSemAssinatura: "06/10/2026, 10:00" }}
       />,
@@ -148,7 +148,7 @@ describe("the screen, next to the switch", () => {
   });
 
   it("reading failed: the screen says nothing", () => {
-    render(<FormularioDeComportamento inicial={DISABLED} assinatura={null} />);
+    render(<BehaviorForm inicial={DISABLED} assinatura={null} />);
     expect(screen.queryByTestId("assinatura-das-entregas")).toBeNull();
   });
 });

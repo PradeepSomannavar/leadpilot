@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { translate } from "@/lib/i18n/dicionario";
 import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
-export function mensagemDeBloqueioPorVinculo(
+export function relationshipBlockMessage(
   details: Record<string, unknown> | undefined,
   t: (text: string) => string,
 ): string | null {
@@ -24,7 +24,7 @@ export function mensagemDeBloqueioPorVinculo(
 
 function linkedBlockToast(err: ApiError): boolean {
   const t = (s: string) => translate(s, currentLanguage());
-  const message = mensagemDeBloqueioPorVinculo(err.details, t);
+  const message = relationshipBlockMessage(err.details, t);
   if (!message) return false;
   toast.error(message, {
     action: {

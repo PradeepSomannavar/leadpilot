@@ -30,7 +30,7 @@ import {
 } from "@/lib/cadencias/variaveis";
 import { Info, Trash, Warning, X } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { VISUAL_DO_PASSO } from "../../_components/visuais";
+import { STEP_VISUAL } from "../../_components/visuais";
 
 interface Props {
   passo: Step;
@@ -43,10 +43,10 @@ interface Props {
   onFechar: () => void;
 }
 
-export function PainelDoPasso(props: Props) {
+export function StepPanel(props: Props) {
   const t = useT();
   const { passo: step, numero: stepNumber, erros: errors, onFechar: onClose, onExcluir: onDelete, somenteLeitura: readOnly } = props;
-  const v = VISUAL_DO_PASSO[step.tipo];
+  const v = STEP_VISUAL[step.tipo];
   const Icon = v.icon;
 
   return (

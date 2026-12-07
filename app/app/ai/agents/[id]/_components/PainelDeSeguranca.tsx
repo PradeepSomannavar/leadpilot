@@ -12,7 +12,7 @@ import { useT } from "@/hooks/i18n/useT";
 import {
   useGuardrailLayers,
   useSetGuardrailLayer,
-  type CamadaDeSeguranca,
+  type SecurityLayer,
 } from "@/hooks/ai/useGuardrailLayers";
 
 import {
@@ -20,7 +20,7 @@ import {
   INPUT_CHECK,
   type OutputCheck,
 } from "@/lib/ai/guardrails/lista-de-conferencia";
-import { AjustesDeEstilo } from "./AjustesDeEstilo";
+import { StyleSettings } from "./AjustesDeEstilo";
 
 function CheckItem({
   c,
@@ -32,7 +32,7 @@ function CheckItem({
 }: {
   c: OutputCheck;
   ordem: number | null;
-  estado: CamadaDeSeguranca | undefined;
+  estado: SecurityLayer | undefined;
   podeEditar: boolean;
   salvando: boolean;
 /** Value only: WHICH layer to write is decided by the caller, not the item. */
@@ -103,7 +103,7 @@ function CheckItem({
   );
 }
 
-export function PainelDeSeguranca() {
+export function SecurityPanel() {
   const t = useT();
   const camadas = useGuardrailLayers();
   const save = useSetGuardrailLayer();
@@ -124,7 +124,7 @@ export function PainelDeSeguranca() {
   return (
     <div className="space-y-4" data-testid="painel-de-seguranca">
       {/* Normalization runs before the chain below; the visual order mirrors the runtime. */}
-      <AjustesDeEstilo />
+      <StyleSettings />
 
       <Card className="space-y-2 p-4">
         <h3 className="text-sm font-medium">{t("Before each message goes out")}</h3>

@@ -3,36 +3,36 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { chaveDosContatosRelacionados } from "@/hooks/leads/useContatosRelacionados";
+import { relatedContactsKey } from "@/hooks/leads/useContatosRelacionados";
 
-export function useAdicionarParticipante(leadId: string) {
+export function useAddParticipant(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (entry: { contact_id: string; papel?: string | null }) =>
       apiClient.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, entry),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
+      qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
     },
     onError: (err) => showApiError(err),
   });
 }
 
-export interface EntradaPeloTelefone {
+export interface PhoneEntry {
   telefone: string;
   nome?: string | null;
   papel?: string | null;
 }
 
-export interface ResultadoPeloTelefone {
+export interface PhoneLookupResult {
   contact_id: string;
   jaExistia: boolean;
 }
 
-export async function ligarPeloTelefone(
+export async function callByPhone(
   leadId: string,
-  entry: EntradaPeloTelefone,
+  entry: PhoneEntry,
   api: Pick<typeof apiClient, "post"> = apiClient,
-): Promise<ResultadoPeloTelefone> {
+): Promise<PhoneLookupResult> {
   let contactId: string;
   let alreadyExisted = false;
   try {
@@ -57,18 +57,18 @@ export async function ligarPeloTelefone(
   return { contact_id: contactId, jaExistia: alreadyExisted };
 }
 
-export function useAdicionarPeloTelefone(leadId: string) {
+export function useAddByPhone(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (entry: EntradaPeloTelefone) => ligarPeloTelefone(leadId, entry),
+    mutationFn: (entry: PhoneEntry) => callByPhone(leadId, entry),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
+      qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
     },
     onError: (err) => showApiError(err),
   });
 }
 
-export function useRemoverParticipante(leadId: string) {
+export function useRemoveParticipant(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (contactId: string) =>
@@ -76,7 +76,7 @@ export function useRemoverParticipante(leadId: string) {
         `/api/v1/leads/${leadId}/contatos-relacionados?contact_id=${encodeURIComponent(contactId)}`,
       ),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
+      qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
     },
     onError: (err) => showApiError(err),
   });

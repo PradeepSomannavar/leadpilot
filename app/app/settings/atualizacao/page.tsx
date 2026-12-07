@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireMfaProof, loadAuthUser, isMfaOutstandingStrict } from "@/lib/auth/server";
 import { UpdatePanel } from "./_components/UpdatePanel";
 
@@ -20,7 +20,7 @@ export default async function Page() {
   return (
     <>
       <div className="mx-auto w-full max-w-2xl px-6 pt-6">
-        <CabecalhoDaSubTela idioma={user.idioma} />
+        <SubpageHeader idioma={user.idioma} />
       </div>
       <UpdatePanel />
     </>

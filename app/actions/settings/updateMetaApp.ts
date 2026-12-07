@@ -180,7 +180,7 @@ export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppR
 }
 
 /** Generates a NEW verify token, replacing the saved one. */
-export async function rotacionarVerifyTokenDaMeta(): Promise<UpdateMetaAppResult> {
+export async function rotateMetaVerifyToken(): Promise<UpdateMetaAppResult> {
   const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;

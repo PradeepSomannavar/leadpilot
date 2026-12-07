@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useState } from "react";
@@ -8,8 +8,8 @@ import { format } from "date-fns";
 import { ShieldCheck, PencilSimple, LockOpen } from "@/lib/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { FichasDoModulo } from "@/components/modulos/FichasDoModulo";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { ModuleRecords } from "@/components/modulos/FichasDoModulo";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,11 +34,11 @@ import {
   useMarkAlwaysHumanContact,
   useUnmarkAlwaysHumanContact,
 } from "@/hooks/contacts/useAlwaysHumanContact";
-import { useDesfazerSemInteresse } from "@/hooks/contacts/useSemInteresse";
-import { BotaoMarcarSemInteresse } from "@/components/contacts/BotaoMarcarSemInteresse";
+import { useUndoNotInterested } from "@/hooks/contacts/useSemInteresse";
+import { MarkNotInterestedButton } from "@/components/contacts/BotaoMarcarSemInteresse";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { readNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
-import { useHierarquiaDoAnuncio } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
@@ -47,24 +47,24 @@ import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { JuntarComOutraFicha } from "@/components/contacts/JuntarComOutraFicha";
-import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
+import { MergeWithAnotherRecord } from "@/components/contacts/JuntarComOutraFicha";
+import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
 import { AnonymizeDialog } from "@/components/contacts/AnonymizeDialog";
-import { NiveisDaOrigem } from "@/components/contacts/NiveisDaOrigem";
-import { PropostasDeDado } from "@/components/contacts/PropostasDeDado";
-import { RoteirosDoContato } from "@/components/contacts/RoteirosDoContato";
-import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
-import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
+import { SourceLevels } from "@/components/contacts/NiveisDaOrigem";
+import { DataProposals } from "@/components/contacts/PropostasDeDado";
+import { ContactScripts } from "@/components/contacts/RoteirosDoContato";
+import { ContactRecentPurchases } from "@/components/contacts/UltimasCompras";
+import { DossierConversation } from "@/components/kanban/ConversaNoDossie";
 import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/origem-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { TelefonesDaFicha } from "@/components/contacts/TelefonesDaFicha";
+import { RecordPhones } from "@/components/contacts/TelefonesDaFicha";
 import { DialButton } from "@/components/voice/DialButton";
-import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
-import { AcessosMcpDoContato } from "@/components/contacts/AcessosMcpDoContato";
-import { PessoaDoContato } from "@/components/crm-b2b/PessoaDoContato";
+import { LinksList } from "@/components/contacts/ListaDeLinks";
+import { ContactMcpGrants } from "@/components/contacts/AcessosMcpDoContato";
+import { ContactPerson } from "@/components/crm-b2b/PessoaDoContato";
 import { linksToDisplay } from "@/lib/leads/links-de-contato";
-import { DiagnosticoDoContato } from "@/components/contacts/DiagnosticoDoContato";
+import { ContactDiagnostics } from "@/components/contacts/DiagnosticoDoContato";
 import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
 
 interface Props {
@@ -84,7 +84,7 @@ export function ContactDetailClient({
   acessosMcp: mcpAccessEnabled = false,
   b2b = false,
 }: Props) {
-  const dateLocale = useLocaleDeData();
+  const dateLocale = useDateLocale();
   const t = useT();
   const q = useContact(contactId);
   const { user, activeOrg } = useAuth();
@@ -115,7 +115,7 @@ export function ContactDetailClient({
   const unmarkAlwaysHuman = useUnmarkAlwaysHumanContact(contactId);
   // "Não tem interesse" (decision D3): undoing from the LGPD tab. Marking belongs to
   // `BotaoMarcarSemInteresse`, the same component as in the conversation panel.
-  const undoNotInterested = useDesfazerSemInteresse(contactId);
+  const undoNotInterested = useUndoNotInterested(contactId);
 
   /* Request the campaign name ONLY when an ad exists and its name is still missing. */
   const contactMetadata = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
@@ -123,7 +123,7 @@ export function ContactDetailClient({
     typeof contactMetadata.ad_id === "string" && contactMetadata.ad_id.trim() !== "";
   const hasName = typeof contactMetadata.campaign_name === "string";
   const isGoogleSource = (contactMetadata.ad_platform ?? q.data?.data.source) === "google_ads";
-  const hierarchy = useHierarquiaDoAnuncio(contactId, !isGoogleSource && hasAd && !hasName);
+  const hierarchy = useAdHierarchy(contactId, !isGoogleSource && hasAd && !hasName);
 
   if (q.isLoading) {
     return (
@@ -204,7 +204,7 @@ export function ContactDetailClient({
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
             {contact.tags.map((t) => (
-              <ChipDeEtiqueta key={t} tag={t} />
+              <TagChip key={t} tag={t} />
             ))}
             {contact.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
             {/* Badge read from the COLUMN, never the tag (criterion 5): editing
@@ -362,7 +362,7 @@ export function ContactDetailClient({
             )}
             {/* NOT INTERESTED (decision D3): whoever heard "não" records it. Confirm first,
                 because only an administrator can undo it (LGPD tab). Does not block the contact. */}
-            {!hasDeclinedOffers && canMarkNotInterested && <BotaoMarcarSemInteresse contactId={contactId} />}
+            {!hasDeclinedOffers && canMarkNotInterested && <MarkNotInterestedButton contactId={contactId} />}
             <DialButton contactId={contactId} hasPhone={!!contact.phone_number} />
             {canMerge && (
               <Button
@@ -382,14 +382,14 @@ export function ContactDetailClient({
         )}
       </header>
 
-      <ConversaNoDossie conversa={contact.conversa} />
+      <DossierConversation conversa={contact.conversa} />
 
       {/* BEFORE the tabs, not inside one: this is the only screen content
           that REQUESTS action. Buried in a tab, it would become a pending item only
           people already aware of it could find — and the queue would cease to be a queue.
           Disappears automatically when nothing is waiting. */}
       {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
-        <PropostasDeDado
+        <DataProposals
           contactId={contactId}
           podeDecidir={Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent)}
           aoDecidir={() => void q.refetch()}
@@ -434,7 +434,7 @@ export function ContactDetailClient({
                 ("Telefone", with the type beside it); with extras, "Telefones" lists the
                 primary and extra numbers. Users with `agent` or higher edit here.
               */}
-              <TelefonesDaFicha
+              <RecordPhones
                 contato={contact}
                 podeEditar={Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent)}
               />
@@ -442,7 +442,7 @@ export function ContactDetailClient({
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
                   <dd className="mt-1">
-                    <ListaDeLinks links={contactLinks} />
+                    <LinksList links={contactLinks} />
                   </dd>
                 </div>
               )}
@@ -492,7 +492,7 @@ export function ContactDetailClient({
                   </dd>
                 )}
               </div>
-              <NiveisDaOrigem origem={source} />
+              <SourceLevels origem={source} />
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Last activity")}</dt>
                 <dd className="mt-1">
@@ -533,7 +533,7 @@ export function ContactDetailClient({
                   {contact.tags.length === 0
                     ? "—"
                     : contact.tags.map((t) => (
-                        <ChipDeEtiqueta key={t} tag={t} />
+                        <TagChip key={t} tag={t} />
                       ))}
                 </dd>
               </div>
@@ -546,7 +546,7 @@ export function ContactDetailClient({
               before "who handles the customer". */}
           {b2b && !contact.is_anonymized && (
             <div className="mt-4">
-              <PessoaDoContato
+              <ContactPerson
                 contactId={contactId}
                 podeEditar={Boolean(
                   (user.is_platform_admin && !user.support) ||
@@ -569,18 +569,18 @@ export function ContactDetailClient({
               GET's minimum, since `viewer` would receive 403. */}
           {activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent && (
             <div className="mt-4">
-              <CartaoDaCarteira contactId={contactId} />
+              <PortfolioCard contactId={contactId} />
             </div>
           )}
           <div className="mt-4">
-            <RoteirosDoContato contactId={contactId} />
+            <ContactScripts contactId={contactId} />
           </div>
           {/* RECENT PURCHASES (issue #3179): the SAME section as in the Inbox panel,
               on the contact record — won deals across all pipelines with date,
               title, value, organization-selected fields and a shortcut. */}
           {!contact.is_anonymized && (
             <div className="mt-4">
-              <UltimasComprasDoContato contactId={contactId} />
+              <ContactRecentPurchases contactId={contactId} />
             </div>
           )}
           {/*
@@ -590,7 +590,7 @@ export function ContactDetailClient({
           */}
           {modulePanels.map((panel) => (
             <div className="mt-4" key={`${panel.modulo}:${panel.objeto}`}>
-              <FichasDoModulo
+              <ModuleRecords
                 modulo={panel.modulo}
                 objeto={panel.objeto}
                 contatoId={contactId}
@@ -607,7 +607,7 @@ export function ContactDetailClient({
             diagnostic and offer). Read and written only through the central schema,
             lib/contacts/diagnostico-do-contato.ts. */}
         <TabsContent value="diagnostico" className="mt-4">
-          <DiagnosticoDoContato
+          <ContactDiagnostics
             key={contact.updated_at}
             contato={contact}
             usuarioId={user.id}
@@ -618,7 +618,7 @@ export function ContactDetailClient({
         {isAdmin && (
           <TabsContent value="lgpd" className="mt-4 space-y-4">
             {/* The contact's OAuth access to external MCP servers (9095). */}
-            {mcpAccessEnabled && <AcessosMcpDoContato contactId={contactId} />}
+            {mcpAccessEnabled && <ContactMcpGrants contactId={contactId} />}
             {/* Undoing the "sem interesse" refusal (decision D3). Only refusals recorded by the product:
                 revocation received through capture cannot be undone here. */}
             {notInterested && (
@@ -708,7 +708,7 @@ export function ContactDetailClient({
       />
       <AnonymizeDialog contactId={contactId} open={anonOpen} onOpenChange={setAnonOpen} />
       {canMerge && (
-        <JuntarComOutraFicha
+        <MergeWithAnotherRecord
           contatoAtual={contact}
           open={mergeOpen}
           onOpenChange={setMergeOpen}

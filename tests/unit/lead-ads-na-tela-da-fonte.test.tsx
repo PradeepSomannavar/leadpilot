@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LeadAdsDaMeta } from "@/app/app/webhooks/_components/LeadAdsDaMeta";
+import { MetaLeadAds } from "@/app/app/webhooks/_components/LeadAdsDaMeta";
 import type { WebhookSourceRow } from "@/hooks/webhooks/useWebhookSources";
 
 const patch = vi.hoisted(() => vi.fn());
@@ -47,7 +47,7 @@ function renderPort(source: Partial<WebhookSourceRow> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <LeadAdsDaMeta source={{ ...SOURCE, ...source }} />
+      <MetaLeadAds source={{ ...SOURCE, ...source }} />
     </QueryClientProvider>,
   );
 }

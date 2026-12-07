@@ -15,7 +15,7 @@ const WHERE_REGISTER = `add it in ${crm.label} › ${crm.hub!.label} › ${stage
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
 import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
 import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
@@ -60,7 +60,7 @@ afterEach(() => {
 
 function withPipeline(settings: Record<string, unknown>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  qc.setQueryData(chaveDoQuadro(PIL), { pipeline: { settings } } as unknown as BoardData);
+  qc.setQueryData(boardKey(PIL), { pipeline: { settings } } as unknown as BoardData);
   return qc;
 }
 
@@ -211,7 +211,7 @@ describe("motivesDoFunil (the reading ruler)", () => {
       "hooks/kanban/useMotivosDePerdaDoFunil.ts",
       "tests/unit/kanban-motivos-de-perda-do-funil.test.tsx",
     ]) {
-      expect(readFileSync(join(root, file), "utf8"), file).toContain("chaveDoQuadro(");
+      expect(readFileSync(join(root, file), "utf8"), file).toContain("boardKey(");
     }
     const hook = readFileSync(join(root, "hooks/kanban/useMotivosDePerdaDoFunil.ts"), "utf8");
     expect(hook.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).not.toContain('"board"');

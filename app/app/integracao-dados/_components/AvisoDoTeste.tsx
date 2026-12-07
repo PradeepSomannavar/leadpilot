@@ -12,7 +12,7 @@ import {
  * O aviso do último teste, em amarelo e SEPARADO do erro: o teste passou, mas há
  * algo que a pessoa deveria saber (por exemplo, que o usuário do banco pode …
  */
-export function AvisoDoTeste({ aviso }: { aviso: string | null }) {
+export function TestNotice({ aviso }: { aviso: string | null }) {
   const t = useT();
   if (!aviso) return null;
   const tem = (frase: string): boolean => aviso.includes(frase);

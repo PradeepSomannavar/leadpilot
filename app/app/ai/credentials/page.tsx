@@ -33,7 +33,7 @@ import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { CredentialsList } from "./_components/CredentialsList";
-import { PainelDeLoginCodex } from "./_components/PainelDeLoginCodex";
+import { CodexLoginPanel } from "./_components/PainelDeLoginCodex";
 
 export const dynamic = "force-dynamic";
 
@@ -247,7 +247,7 @@ export default async function CredentialsPage() {
         </Card>
       )}
       {codexLoginModule && pkceSession && (
-        <PainelDeLoginCodex
+        <CodexLoginPanel
           url={pkceSession.url}
           codeVerifier={pkceSession.codeVerifier}
           conectado={loginRow !== null}

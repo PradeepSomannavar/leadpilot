@@ -11,7 +11,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * Enables or disables alerts for handoffs to human customer service (#3784).
  * Same guard as `definirNomeInformado`;
  */
-export async function definirAvisoDeTransferencia(enable: boolean): Promise<{ ok: boolean; error?: string }> {
+export async function setTransferNotice(enable: boolean): Promise<{ ok: boolean; error?: string }> {
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: 'Invalid input.' };
   const user = await loadAuthUser();

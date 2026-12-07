@@ -34,7 +34,7 @@ vi.mock("./_components/ConnectButton", () => ({
   DisconnectButton: () => <button>desconectar</button>,
 }));
 vi.mock("./_components/EstadoDoCatalogo", () => ({
-  EstadoDoCatalogo: () => <div data-testid="estado-catalogo" />,
+  CatalogState: () => <div data-testid="estado-catalogo" />,
 }));
 
 import NuvemshopIntegrationPage from "./page";

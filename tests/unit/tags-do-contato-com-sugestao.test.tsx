@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1" } }),
@@ -113,9 +113,9 @@ describe("ContactTagsEditor", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <ProvedorDeCoresDasEtiquetas>
+        <TagColorsProvider>
           <ContactTagsEditor entityId="c-1" orgId={ORG} tags={["cliente"]} />
-        </ProvedorDeCoresDasEtiquetas>
+        </TagColorsProvider>
       </QueryClientProvider>,
     );
 

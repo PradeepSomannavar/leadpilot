@@ -32,7 +32,7 @@ const updateGoalApp = vi.fn();
 const rotacionarVerifyTokenOfGoal = vi.fn();
 vi.mock("@/app/actions/settings/updateMetaApp", () => ({
   updateMetaApp: (...a: unknown[]) => updateGoalApp(...a),
-  rotacionarVerifyTokenDaMeta: (...a: unknown[]) => rotacionarVerifyTokenOfGoal(...a),
+  rotateMetaVerifyToken: (...a: unknown[]) => rotacionarVerifyTokenOfGoal(...a),
 }));
 
 const refresh = vi.fn();
@@ -50,7 +50,7 @@ const copy = vi.fn(async (value: string) => true);
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: (v: string) => copy(v) }));
 
 import Page from "@/app/admin/(protected)/meta/page";
-import { FormularioDaMeta } from "@/app/admin/(protected)/meta/_form";
+import { MetaForm } from "@/app/admin/(protected)/meta/_form";
 
 const ORIGINAL = { ...process.env };
 
@@ -73,11 +73,11 @@ afterEach(() => {
   process.env = { ...ORIGINAL };
 });
 
-type Props = Parameters<typeof FormularioDaMeta>[0];
+type Props = Parameters<typeof MetaForm>[0];
 
 async function propsOfPage(): Promise<Props> {
   const element = (await Page()) as { type: unknown; props: Props };
-  expect(element.type).toBe(FormularioDaMeta);
+  expect(element.type).toBe(MetaForm);
   return element.props;
 }
 
@@ -152,7 +152,7 @@ const EVERYTHING_CONFIGURED: Props = {
 
 describe("/admin/meta — the form", () => {
   it("without anything configured: asks for the key, explains that the token is born alone and does not offer rotation", async () => {
-    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
+    render(<MetaForm {...NADA_CONFIGURED} />);
 
     expect(screen.getByTestId("meta-token-estado").textContent).toMatch(/It doesn't exist yet\./);
     expect(screen.queryByTestId("meta-gerar-token")).toBeNull();
@@ -165,7 +165,7 @@ describe("/admin/meta — the form", () => {
   });
 
   it("configured: says it exists and when it was born, without showing any value", () => {
-    render(<FormularioDaMeta {...EVERYTHING_CONFIGURED} />);
+    render(<MetaForm {...EVERYTHING_CONFIGURED} />);
 
     expect(screen.getByLabelText("App secret key").getAttribute("placeholder")).toMatch(
       /••••••••  \(already registered\)/,
@@ -178,7 +178,7 @@ describe("/admin/meta — the form", () => {
   it("⭐ the first save shows the token the server generated, ready to copy — without reading anything back", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
     updateGoalApp.mockResolvedValue({ ok: true, verifyToken: TOKEN_GENERATED });
-    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
+    render(<MetaForm {...NADA_CONFIGURED} />);
 
     await userEvent.type(
       screen.getByLabelText("App secret key"),
@@ -206,7 +206,7 @@ describe("/admin/meta — the form", () => {
 
   it("generating new token asks for confirmation with the effect, and only then runs", async () => {
     rotacionarVerifyTokenOfGoal.mockResolvedValue({ ok: true, verifyToken: TOKEN_GENERATED });
-    render(<FormularioDaMeta {...EVERYTHING_CONFIGURED} />);
+    render(<MetaForm {...EVERYTHING_CONFIGURED} />);
 
     await userEvent.click(screen.getByTestId("meta-gerar-token"));
 
@@ -221,7 +221,7 @@ describe("/admin/meta — the form", () => {
 
   it("refusal of the action becomes a phrase for laymen, and no token appears", async () => {
     updateGoalApp.mockResolvedValue({ ok: false, error: "invalid_input" });
-    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
+    render(<MetaForm {...NADA_CONFIGURED} />);
 
     await userEvent.type(screen.getByLabelText("App secret key"), "0123456789abcdef-x");
     await userEvent.click(screen.getByTestId("meta-salvar"));

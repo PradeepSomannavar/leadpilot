@@ -5,16 +5,16 @@ import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
 import { readReport, type ReadReport } from "@/lib/ouvidoria/leitura";
 import { createClient } from "@/lib/supabase/server";
 
-export type ResultadoDaLeituraDaOuvidoria =
+export type ReadOmbudsmanReportResult =
   | { ok: true; manifestacao: ReadReport }
   | {
       ok: false;
       error: "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "not_found" | "erro_ao_ler";
     };
 
-export async function lerManifestacaoDaOuvidoria(
+export async function readOmbudsmanReport(
   id: string,
-): Promise<ResultadoDaLeituraDaOuvidoria> {
+): Promise<ReadOmbudsmanReportResult> {
   const access = await ombudsmanAccess();
   if (!access.ok) return access;
 

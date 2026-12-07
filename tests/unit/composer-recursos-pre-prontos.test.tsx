@@ -67,7 +67,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -82,11 +82,11 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import { barFeatures, type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import {
@@ -146,7 +146,7 @@ describe("the type ruler (ex-`ehRecursoDeAudio`, #3009)", () => {
 describe("BarraDeRecursos", () => {
   it("one button per title and click chooses the resource", () => {
     const onChoose = vi.fn();
-    render(<BarraDeRecursos recursos={[text, audio, image]} onEscolher={onChoose} />);
+    render(<ToolsBar recursos={[text, audio, image]} onEscolher={onChoose} />);
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
     expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: TEXT_ID }));
   });
@@ -297,7 +297,7 @@ describe("BarraDeRecursos — marking and collection on the screen (#3282)", () 
 
   it("collapsed shows a line with 'more (N)', and the open survives on reload for the SAME user", () => {
     const { unmount } = render(
-      <BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />,
+      <ToolsBar recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />,
     );
     const bar = screen.getByTestId("barra-de-recursos");
 
@@ -313,7 +313,7 @@ describe("BarraDeRecursos — marking and collection on the screen (#3282)", () 
 
 
     unmount();
-    render(<BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />);
+    render(<ToolsBar recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />);
     const recarregada = screen.getByTestId("barra-de-recursos");
     expect(within(recarregada).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
     expect(within(recarregada).queryByRole("button", { name: /mais \(/i })).toBeNull();

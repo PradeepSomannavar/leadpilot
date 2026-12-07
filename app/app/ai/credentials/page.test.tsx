@@ -34,7 +34,7 @@ vi.mock("@/lib/ai/credenciais/host-siwc", () => ({ readOrCreateSiwcHostId: async
 vi.mock("@/lib/agenda/google/estado", () => ({ issueState: () => "estado-assinado" }));
 vi.mock("./_components/CredentialsList", () => ({ CredentialsList: () => null }));
 vi.mock("./_components/PainelDeLoginCodex", () => ({
-  PainelDeLoginCodex: () => <div data-testid="painel-login-codex" />,
+  CodexLoginPanel: () => <div data-testid="painel-login-codex" />,
 }));
 
 import CredentialsPage from "./page";

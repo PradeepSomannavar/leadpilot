@@ -5,7 +5,7 @@ import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
-export function ContadorDaFila({ compacto: compact }: { compacto: boolean }) {
+export function QueueCounter({ compacto: compact }: { compacto: boolean }) {
   const t = useT();
   const { activeOrg } = useAuth();
   const { data } = useConversationCounts(activeOrg?.orgId ?? null);

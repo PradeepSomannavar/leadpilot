@@ -16,12 +16,12 @@ import { withRequestId } from "@/lib/api/wrappers";
 export const dynamic = "force-dynamic";
 
 /** How far ahead of expiry the run already renews. One run of slack. */
-export const JANELA_DE_RENOVACAO_MS = 15 * 60 * 1000;
+export const RENEWAL_WINDOW_MS = 15 * 60 * 1000;
 
 /** Cap per run: renewing a thousand calendars in one tick would blow the Google quota. */
-export const TETO_POR_RODADA = 50;
+export const CAP_PER_ROUND = 50;
 
-export interface ResumoDaRodada {
+export interface RoundSummary {
   examinadas: number;
   renovadas: number;
   reautenticar: number;
@@ -41,11 +41,11 @@ interface ConnectionRow {
   scopes: string[] | null;
 }
 
-export async function renovarAgendasDoGoogle(
+export async function renewGoogleCalendars(
   admin: ReturnType<typeof createAdminClient>,
   options: { agora: Date },
-): Promise<ResumoDaRodada> {
-  const summary: ResumoDaRodada = {
+): Promise<RoundSummary> {
+  const summary: RoundSummary = {
     examinadas: 0,
     renovadas: 0,
     reautenticar: 0,
@@ -61,7 +61,7 @@ export async function renovarAgendasDoGoogle(
     return summary;
   }
 
-  const limit = new Date(options.agora.getTime() + JANELA_DE_RENOVACAO_MS).toISOString();
+  const limit = new Date(options.agora.getTime() + RENEWAL_WINDOW_MS).toISOString();
   const { data, error } = await admin
     .from("calendar_connections")
     .select(
@@ -71,7 +71,7 @@ export async function renovarAgendasDoGoogle(
     .not("token_expires_at", "is", null)
     .lte("token_expires_at", limit)
     .order("token_expires_at", { ascending: true })
-    .limit(TETO_POR_RODADA);
+    .limit(CAP_PER_ROUND);
 
   if (error || !data) return summary;
   // The calendar of whoever LEFT the organization stops being read. The Google token
@@ -83,7 +83,7 @@ export async function renovarAgendasDoGoogle(
 
     // The scan already filtered by the database, but the "is it time" rule is a single one
     // — the same one the usage path applies. Two rules would diverge in silence.
-    if (!needsRefresh(row.token_expires_at, options.agora, JANELA_DE_RENOVACAO_MS)) continue;
+    if (!needsRefresh(row.token_expires_at, options.agora, RENEWAL_WINDOW_MS)) continue;
 
     if (!row.oauth_refresh_token_encrypted) {
       // A connection without a refresh key doesn't recover on its own. Since the
@@ -183,7 +183,7 @@ async function executar(req: NextRequest): Promise<Response> {
   if (!authorizeCron(req)) {
     return withRequestId(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
   }
-  const summary = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
+  const summary = await renewGoogleCalendars(createAdminClient(), { agora: new Date() });
   return withRequestId(NextResponse.json({ data: summary }), req);
 }
 

@@ -14,7 +14,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({ useRefetchDeSeguranca: () => ({}) }));
+vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({ useSafetyRefetch: () => ({}) }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => fakes.get(url) } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: () => undefined }));
 

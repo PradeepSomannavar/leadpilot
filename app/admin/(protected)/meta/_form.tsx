@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
-  rotacionarVerifyTokenDaMeta,
+  rotateMetaVerifyToken,
   updateMetaApp,
   type UpdateMetaAppResult,
 } from "@/app/actions/settings/updateMetaApp";
@@ -46,7 +46,7 @@ interface Props {
 /** Minimum accepted by the action schema. Below this, Zod rejects and the screen would blame the owner. */
 const MIN_KEY_LENGTH = 16;
 
-export function FormularioDaMeta({
+export function MetaForm({
   temSegredoSalvo: hasSavedSecret,
   temTokenSalvo: hasSavedToken,
   tokenGeradoEm: tokenGeneratedAt,
@@ -106,7 +106,7 @@ export function FormularioDaMeta({
   function generateToken() {
     setConfirmingRotation(false);
     startTransition(async () => {
-      afterWrite(await rotacionarVerifyTokenDaMeta(), t("Verification token generated."));
+      afterWrite(await rotateMetaVerifyToken(), t("Verification token generated."));
     });
   }
 

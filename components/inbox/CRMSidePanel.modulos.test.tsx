@@ -42,7 +42,7 @@ const h = vi.hoisted(() => ({
   gravado: null as null | SidebarModule[],
 }));
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-eu", role: "manager", support: null, is_platform_admin: false },
@@ -73,9 +73,9 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => <div data-testid="roteiros" /> }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => <div data-testid="roteiros" /> }));
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({
-  CartaoDaCarteira: () => <div data-testid="carteira-do-contato" />,
+  PortfolioCard: () => <div data-testid="carteira-do-contato" />,
 }));
 
 vi.mock("@hello-pangea/dnd", () => ({
@@ -90,7 +90,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 }));
 
 vi.mock("@/app/actions/inbox/modulosDaLateral", () => ({
-  salvarModulosDaLateral: (...args: unknown[]) => h.salvar(...args),
+  saveSidebarModules: (...args: unknown[]) => h.salvar(...args),
 }));
 
 import { CRMSidePanel } from "./CRMSidePanel";

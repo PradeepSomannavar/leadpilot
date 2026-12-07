@@ -5,7 +5,7 @@ import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
 import { listReports, type ListPage } from "@/lib/ouvidoria/tela";
 import { createClient } from "@/lib/supabase/server";
 
-export type ResultadoDaListaDaOuvidoria =
+export type ListOmbudsmanReportsResult =
   | { ok: true; pagina: ListPage }
   | {
       ok: false;
@@ -17,9 +17,9 @@ export type ResultadoDaListaDaOuvidoria =
         | "erro_ao_ler";
     };
 
-export async function listarManifestacoesDaOuvidoria(
+export async function listOmbudsmanReports(
   request: { status?: string | null; pagina?: string | null } = {},
-): Promise<ResultadoDaListaDaOuvidoria> {
+): Promise<ListOmbudsmanReportsResult> {
   const access = await ombudsmanAccess();
   if (!access.ok) return access;
 

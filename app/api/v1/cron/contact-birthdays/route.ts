@@ -19,7 +19,7 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 export const dynamic = "force-dynamic";
 
 /** The organization's wall clock for sending birthday wishes. */
-export const HORA_DE_PARABENIZAR = 9;
+export const BIRTHDAY_GREETING_HOUR = 9;
 
 /** Timezone for anyone who hasn't set one — the product-wide default. */
 const DEFAULT_TIMEZONE = "America/Sao_Paulo";
@@ -31,14 +31,14 @@ const CAP_PER_ORGANIZATION = 200;
 const BATCH_SIZE = 100;
 
 /** Which birthday days this organization congratulates RIGHT NOW. */
-export function diasDeAniversarioAgora(now: Date, timezone: string): number[] {
-  return diasDeAniversarioEm(now, timezone, 0);
+export function currentBirthdayDates(now: Date, timezone: string): number[] {
+  return birthdayDatesAt(now, timezone, 0);
 }
 
 /** The same days, for a rule with N days' notice (#3726). */
-export function diasDeAniversarioEm(now: Date, timezone: string, daysAhead: number): number[] {
+export function birthdayDatesAt(now: Date, timezone: string, daysAhead: number): number[] {
   const { ano: year, mes: month, dia: day, hora: hour } = partsInTimeZone(now, timezone);
-  if (hour !== HORA_DE_PARABENIZAR) return [];
+  if (hour !== BIRTHDAY_GREETING_HOUR) return [];
 
   const twoDigits = (n: number) => String(n).padStart(2, "0");
   return targetBirthdays(`${year}-${twoDigits(month)}-${twoDigits(day)}`, daysAhead);
@@ -104,7 +104,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
         // Outside the configured hour, the entire organization is skipped — this is what makes the
         // hourly scan run once per day in each timezone.
-    if (parede.hora !== HORA_DE_PARABENIZAR) continue;
+    if (parede.hora !== BIRTHDAY_GREETING_HOUR) continue;
 
     const twoDigits = (n: number) => String(n).padStart(2, "0");
     const dataLocal = `${parede.ano}-${twoDigits(parede.mes)}-${twoDigits(parede.dia)}`;

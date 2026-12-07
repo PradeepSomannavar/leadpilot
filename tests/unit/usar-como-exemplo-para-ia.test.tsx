@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { conversaDeExemplo } from "@/components/inbox/__fixtures__/conversa";
+import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
@@ -28,26 +28,26 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: false }),
+  useAutomationEnabled: () => ({ data: false }),
 }));
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 const { ConversationListItem } = await import("@/components/inbox/ConversationListItem");
 
-const ROUTE = `/api/v1/conversations/${conversaDeExemplo.conversation.id}/usable-for-rag`;
+const ROUTE = `/api/v1/conversations/${exampleConversation.conversation.id}/usable-for-rag`;
 
 const LABEL_MARK = "Use as an example for the AI";
 const LABEL_UNCHECK = "Stop using as an example";
 
 function withExemplo(usable: boolean): ConversationWithContact {
-  return { ...conversaDeExemplo.conversation, usable_for_rag: usable };
+  return { ...exampleConversation.conversation, usable_for_rag: usable };
 }
 
 
 function buildRow(conversation: ConversationWithContact) {
   return render(
     <ConversationListItem
-      {...conversaDeExemplo.props}
+      {...exampleConversation.props}
       conversation={conversation}
       onAlternarExemplo={() => undefined}
     />,
@@ -145,11 +145,11 @@ describe("the line without the action remains the line before (#3006)", () => {
   it("without `onAlternarExemplo` there is no control or seal", () => {
     render(
       <ConversationListItem
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
         conversation={withExemplo(true)}
       />,
     );
-    expect(screen.queryByTestId(`exemplo-ia-${conversaDeExemplo.conversation.id}`)).toBeNull();
+    expect(screen.queryByTestId(`exemplo-ia-${exampleConversation.conversation.id}`)).toBeNull();
     expect(screen.queryByRole("button", { name: LABEL_UNCHECK })).toBeNull();
   });
 });
@@ -157,7 +157,7 @@ describe("the line without the action remains the line before (#3006)", () => {
 describe("those who only read it see the seal and do not control it (#3006)", () => {
   it("without `podeMarcarExemplo` the list does not mount the button, and the seal continues", () => {
     buildList(withExemplo(true), false);
-    expect(screen.queryByTestId(`exemplo-ia-${conversaDeExemplo.conversation.id}`)).toBeNull();
+    expect(screen.queryByTestId(`exemplo-ia-${exampleConversation.conversation.id}`)).toBeNull();
     expect(screen.getByTestId("selo-exemplo-ia")).toHaveTextContent("AI example");
   });
 });

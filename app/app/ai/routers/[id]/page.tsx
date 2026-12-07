@@ -7,7 +7,7 @@ import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import type { RouterDetailState } from "@/hooks/ai/useRouters";
 import { RouterEditorClient } from "./_client";
-import { rotuloDoNumero, type NumeroSemRoteador } from "../estado-dos-numeros";
+import { numberLabel, type NumberWithoutRouter } from "../estado-dos-numeros";
 
 export const dynamic = "force-dynamic";
 
@@ -67,9 +67,9 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
   const numbersWithRouter = new Set(
     ((routersDaOrg ?? []) as Array<{ channel_session_id: string }>).map((r) => r.channel_session_id),
   );
-  const availableNumbers: NumeroSemRoteador[] = channelSessions
+  const availableNumbers: NumberWithoutRouter[] = channelSessions
     .filter((c) => !numbersWithRouter.has(c.id))
-    .map((c) => ({ id: c.id, rotulo: rotuloDoNumero(c) }));
+    .map((c) => ({ id: c.id, rotulo: numberLabel(c) }));
 
   // Only models this organization can actually use; see the rationale in
   // lib/ai/classifier-models.

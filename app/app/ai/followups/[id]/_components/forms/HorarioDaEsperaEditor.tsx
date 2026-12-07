@@ -12,7 +12,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 const HORARIO_PADRAO: WaitSchedule = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
 
 /** The time when the wait may end (`wait.ate_o_horario`). */
-export function HorarioDaEsperaEditor({
+export function WaitTimeEditor({
   value,
   onChange,
 }: {

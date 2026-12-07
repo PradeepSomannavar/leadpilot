@@ -47,7 +47,7 @@ function CopyableField({ rotulo: label, valor: value, botao: button }: { rotulo:
  * Connection (spec §7a): the owner chooses a provider (a sentence explains what
  * each is for), pastes the key, the server tests it, records the payment notice, and …
  */
-export function ConexaoDaCobranca({
+export function BillingConnection({
   provedor: provider,
   modo,
   last4,

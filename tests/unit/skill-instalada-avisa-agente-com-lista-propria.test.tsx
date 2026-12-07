@@ -12,7 +12,7 @@ const scene = vi.hoisted(() => ({
 vi.mock("sonner", () => ({ toast: { success: scene.toast, error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ usePermission: () => true }));
 
 
@@ -28,13 +28,13 @@ vi.mock("@/hooks/ai/useSkills", () => {
     useUninstallSkill: mutation,
     useImportSkill: mutation,
     useSkill: () => ({ data: undefined, isLoading: false }),
-    useSalvarSkill: () => ({ mutate: vi.fn(), isPending: false }),
+    useSaveSkill: () => ({ mutate: vi.fn(), isPending: false }),
     useSkillVersions: () => ({ data: [], isLoading: false }),
-    useRestaurarSkill: () => ({ mutate: vi.fn(), isPending: false }),
+    useRestoreSkill: () => ({ mutate: vi.fn(), isPending: false }),
   };
 });
 
-import { SkillsClient, agentesSemASkill } from "@/app/app/ai/skills/_client";
+import { SkillsClient, agentsWithoutSkill } from "@/app/app/ai/skills/_client";
 
 const TEXT_OLD = "installed — it already applies to this organization's agents.";
 
@@ -87,7 +87,7 @@ describe("warning when installing skill", () => {
 describe("agentesSemASkill", () => {
   it("only returns those who have their own list WITHOUT the skill", () => {
     expect(
-      agentesSemASkill("agendamento", [
+      agentsWithoutSkill("agendamento", [
         { id: "1", name: "Lia", skill_names: ["visita"] },
         { id: "2", name: "Nina", skill_names: ["agendamento"] },
         { id: "3", name: "Bia", skill_names: [] },

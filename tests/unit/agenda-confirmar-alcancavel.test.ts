@@ -13,7 +13,7 @@ function classesAfter(ancora: number): string {
 }
 
 
-const postPanel = SOURCE.indexOf("<PainelDeMarcacao");
+    const postPanel = SOURCE.indexOf("<BookingPanel");
 const classesOfSheet = classesAfter(SOURCE.lastIndexOf("<SheetContent", postPanel));
 const classesOfInvolucro = (() => {
   const i = SOURCE.lastIndexOf("<div", postPanel);

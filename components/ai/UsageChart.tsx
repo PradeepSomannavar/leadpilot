@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import {
   ResponsiveContainer,
   LineChart,
@@ -64,7 +64,7 @@ const tooltipStyle = {
 };
 
 export function UsageChart({ payload }: Props) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const { series } = payload;
 

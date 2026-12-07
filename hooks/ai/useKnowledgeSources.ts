@@ -35,7 +35,7 @@ interface ListResponse {
 }
 
 export const sourcesQueryKey = () => ["ai", "knowledge", "sources"] as const;
-export const chaveQueryKey = () => ["ai", "knowledge", "chave"] as const;
+export const credentialQueryKey = () => ["ai", "knowledge", "chave"] as const;
 
 export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   return useQuery({
@@ -53,9 +53,9 @@ export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   });
 }
 
-export function useEstadoDaChave(initial?: KeyState) {
+export function useKeyState(initial?: KeyState) {
   return useQuery({
-    queryKey: chaveQueryKey(),
+    queryKey: credentialQueryKey(),
     queryFn: async () => {
       const res = await apiClient.get<{ data: KeyState }>("/api/v1/ai/knowledge/chave");
       return res.data;
@@ -117,7 +117,7 @@ export function useReindexAll() {
   });
 }
 
-export function useArquivarSource() {
+export function useArchiveSource() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({

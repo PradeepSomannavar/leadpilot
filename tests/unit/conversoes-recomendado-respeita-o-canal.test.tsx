@@ -8,23 +8,23 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
 }));
 vi.mock("@/app/actions/settings/salvarRegrasDeConversaoMeta", () => ({
-  salvarRegrasDeConversaoMeta: vi.fn(),
+  saveMetaConversionRules: vi.fn(),
 }));
 
-import { RegrasDeConversaoMeta } from "@/app/app/settings/conversoes/_regrasMeta";
-import type { EtapaAberta } from "@/app/app/settings/conversoes/_regrasGoogle";
+import { MetaConversionRules } from "@/app/app/settings/conversoes/_regrasMeta";
+import type { OpenStage } from "@/app/app/settings/conversoes/_regrasGoogle";
 import {
   CHANNEL_STAGE_EVENTS,
   recommendedMetaEvent,
 } from "@/lib/conversoes/regras-meta";
 
-const QUALIFICATION: EtapaAberta = {
+const QUALIFICATION: OpenStage = {
   id: "et-qualificacao",
   nome: "Qualificação",
   funil: "Comercial",
   primeira: false,
 };
-const BUDGET: EtapaAberta = {
+const BUDGET: OpenStage = {
   id: "et-orcamento",
   nome: "Orçamento enviado",
   funil: "Comercial",
@@ -33,7 +33,7 @@ const BUDGET: EtapaAberta = {
 
 function open(connectionDirect: boolean) {
   return render(
-    <RegrasDeConversaoMeta
+    <MetaConversionRules
       etapas={[QUALIFICATION, BUDGET]}
       regras={[]}
       idioma="en"

@@ -19,7 +19,7 @@ import {
   channelEligibleForResume,
 } from "@/lib/channels/agenda-de-pausa";
 import { instantFor } from "@/lib/agenda/fuso";
-import { aplicarAgendas, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
+import { applySchedules, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const AUTHOR = "99999999-9999-4999-8999-999999999999";
@@ -182,7 +182,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       ],
     });
 
-    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T03:00:00Z"));
+    const summary = await applySchedules(db as never, new Date("2026-10-10T03:00:00Z"));
 
     expect(summary.pausadas).toBe(1);
     expect(capture.rpc).toHaveLength(1);
@@ -217,7 +217,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       ],
     });
 
-    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await applySchedules(db as never, new Date("2026-10-10T05:00:00Z"));
 
     expect(summary.retomadas).toBe(1);
     expect(capture.rpc).toHaveLength(1);
@@ -238,7 +238,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
     const schedules = [calendar()];
     const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)] });
 
-    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T06:00:00Z"));
+    const summary = await applySchedules(db as never, new Date("2026-10-10T06:00:00Z"));
 
     expect(summary.expiradas).toBe(1);
     expect(capture.rpc).toHaveLength(0);
@@ -249,7 +249,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
     const schedules = [calendar()];
     const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)], orgsParadas: [ORG] });
 
-    await aplicarAgendas(db as never, new Date("2026-10-10T03:00:00Z"));
+    await applySchedules(db as never, new Date("2026-10-10T03:00:00Z"));
 
     expect(capture.rpc).toHaveLength(0);
     expect(capture.updates).toHaveLength(0);
@@ -261,7 +261,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
     const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)] });
     const start = new Date("2026-10-10T03:00:00Z");
 
-    await aplicarAgendas(db as never, start);
+    await applySchedules(db as never, start);
 
     expect(synchronizePauseNotice).toHaveBeenCalledTimes(1);
     expect(synchronizePauseNotice).toHaveBeenCalledWith(
@@ -275,7 +275,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       agendas: [calendar({ status: "running", paused_channel_ids: [CHANNEL] })],
       canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
-    await aplicarAgendas(dbEnd as never, new Date("2026-10-10T05:00:00Z"));
+    await applySchedules(dbEnd as never, new Date("2026-10-10T05:00:00Z"));
 
     expect(synchronizePauseNotice).toHaveBeenCalledTimes(1);
     expect(synchronizePauseNotice).toHaveBeenCalledWith(
@@ -301,7 +301,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
 
-    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await applySchedules(db as never, new Date("2026-10-10T05:00:00Z"));
 
 
     expect(capture.rpc).toEqual([
@@ -319,7 +319,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       agendas: [schedules[1]!],
       canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR_2 })],
     });
-    const endB = await aplicarAgendas(dbEndB as never, new Date("2026-10-10T06:00:00Z"));
+    const endB = await applySchedules(dbEndB as never, new Date("2026-10-10T06:00:00Z"));
     expect(endB.retomadas).toBe(1);
     expect(capture.rpc).toEqual([expect.objectContaining({ p_canal: CHANNEL, p_desativado: false })]);
   });
@@ -334,7 +334,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
       canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
 
-    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await applySchedules(db as never, new Date("2026-10-10T05:00:00Z"));
 
     expect(summary).toMatchObject({ retomadas: 1, transferidas: 0 });
     expect(capture.rpc).toEqual([expect.objectContaining({ p_canal: CHANNEL, p_desativado: false })]);

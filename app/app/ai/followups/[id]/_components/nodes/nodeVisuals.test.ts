@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import { RESERVED_BRANCH_IDS, type FlowGraph } from "@/lib/followup/graph-schema";
 
-import { describeNodeConfig, NODE_VISUAL_LIST, NODE_VISUALS, configPadraoDaAcao } from "./nodeVisuals";
+import { describeNodeConfig, NODE_VISUAL_LIST, NODE_VISUALS, defaultActionConfig } from "./nodeVisuals";
 
 /** In Portuguese, the dictionary returns the key itself — the provider's `t` uses the key's language. */
 const pt = (text: string) => text;
@@ -109,11 +109,11 @@ describe("the condition node does not start out deciding on its own", () => {
 
 describe("configPadraoDaAcao", () => {
   it("the return trigger starts as fixed text; the others, as an AI message", () => {
-    expect(configPadraoDaAcao("inbound_after_silence")).toEqual({
+    expect(defaultActionConfig("inbound_after_silence")).toEqual({
       mode: "text",
       body: "Set up this message.",
     });
-    expect(configPadraoDaAcao()).toEqual({ mode: "ai_message", prompt_hint: "Set up this step." });
+    expect(defaultActionConfig()).toEqual({ mode: "ai_message", prompt_hint: "Set up this step." });
     expect(NODE_VISUALS.action.defaultConfig()).toEqual({
       mode: "ai_message",
       prompt_hint: "Set up this step.",

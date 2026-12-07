@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuditoriaDoSite } from "@/components/prospecting/AuditoriaDoSite";
+import { SiteAudit } from "@/components/prospecting/AuditoriaDoSite";
 import { safePublicLink, type ProspectEnrichment } from "@/lib/prospecting/schema";
 
 function BusinessLink({ value, label }: { value: string | null; label?: string }) {
@@ -38,7 +38,7 @@ export function LeadEnrichment({
   sobrescritaVocabulario?: Record<string, string> | null;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   const collected = data ? new Date(data.collected_at) : null;
   return (
     <section data-testid="inbox-enrichment" className="min-w-0 rounded-lg border p-3 text-xs">
@@ -118,7 +118,7 @@ export function LeadEnrichment({
             </div>
           )}
           {data.site && (
-            <AuditoriaDoSite
+            <SiteAudit
               site={data.site}
               nota={data.rating}
               numAvaliacoes={data.reviews}

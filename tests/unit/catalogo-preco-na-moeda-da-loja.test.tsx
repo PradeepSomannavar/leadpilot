@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ProdutosClient } from "@/app/app/products/_client";
+import { ProductsClient } from "@/app/app/products/_client";
 import type { Product } from "@/lib/schemas/produtos";
 
 function product(over: Partial<Product> = {}): Product {
@@ -42,7 +42,7 @@ const TEXTS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
 
 function build(items: Product[]) {
   render(
-    <ProdutosClient
+    <ProductsClient
       inicial={items}
       total={items.length}
       pagina={1}

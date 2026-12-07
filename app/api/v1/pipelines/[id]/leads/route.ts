@@ -12,10 +12,10 @@ import type { Lead } from "@/lib/types/leads";
 export const dynamic = "force-dynamic";
 
 /** The default page size requested by the UI (issue #3172: 50/100/200). */
-export const LEADS_POR_PAGINA = 50;
+export const LEADS_PER_PAGE = 50;
 
 /** The maximum page size the URL can request. Above this, the page stays honest rather than huge. */
-export const LEADS_POR_PAGINA_MAX = 200;
+export const MAX_LEADS_PER_PAGE = 200;
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -36,10 +36,10 @@ function requestedPage(raw: string | null): number {
  * use the default.
  */
 function requestedPageSize(raw: string | null): number {
-  if (raw === null || !/^\d+$/.test(raw.trim())) return LEADS_POR_PAGINA;
+  if (raw === null || !/^\d+$/.test(raw.trim())) return LEADS_PER_PAGE;
   const n = Number(raw.trim());
-  if (!Number.isSafeInteger(n) || n < 1) return LEADS_POR_PAGINA;
-  return Math.min(n, LEADS_POR_PAGINA_MAX);
+  if (!Number.isSafeInteger(n) || n < 1) return LEADS_PER_PAGE;
+  return Math.min(n, MAX_LEADS_PER_PAGE);
 }
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {

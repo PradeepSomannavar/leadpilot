@@ -8,12 +8,12 @@ const session = vi.hoisted(() => ({ moeda: "USD" as string }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
-  useTagDeIdioma: () => "pt-BR",
-  useLocaleDeData: () => "pt-BR",
+  useLanguageTag: () => "pt-BR",
+  useDateLocale: () => "pt-BR",
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useMoedaDaOrgAtiva: () => session.moeda,
+  useActiveOrgCurrency: () => session.moeda,
   useActiveOrg: () => null,
   useAuth: () => ({ activeOrg: null }),
 }));
@@ -21,10 +21,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 
-vi.mock("@/components/agenda/AgendasConectadas", () => ({ AgendasConectadas: () => null }));
-vi.mock("@/components/agenda/PrazosDePresenca", () => ({ PrazosDePresenca: () => null }));
-vi.mock("@/components/agenda/ClientePelaAgenda", () => ({ ClientePelaAgenda: () => null }));
-vi.mock("@/components/agenda/DiasBloqueados", () => ({ DiasBloqueados: () => null }));
+vi.mock("@/components/agenda/AgendasConectadas", () => ({ ConnectedCalendars: () => null }));
+vi.mock("@/components/agenda/PrazosDePresenca", () => ({ AttendanceConfirmationTiming: () => null }));
+vi.mock("@/components/agenda/ClientePelaAgenda", () => ({ CustomerFromAppointment: () => null }));
+vi.mock("@/components/agenda/DiasBloqueados", () => ({ BlockedDays: () => null }));
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -34,13 +34,13 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 
-import { Comandas } from "@/app/app/comandas/_client";
-import { ListaDeLancamentos } from "@/app/app/faturamento/_lancamentos";
-import { Parcelas } from "@/app/app/honorarios/_parcelas";
-import { Recorrencias } from "@/app/app/settings/tenant/financeiro/_recorrencias";
+import { OrderTickets } from "@/app/app/comandas/_client";
+import { LedgerEntryList } from "@/app/app/faturamento/_lancamentos";
+import { Installments } from "@/app/app/honorarios/_parcelas";
+import { Recurrences } from "@/app/app/settings/tenant/financeiro/_recorrencias";
 import {
-  TiposDeAgendamentoClient,
-  type TipoRow,
+  AppointmentTypesClient,
+  type AppointmentTypeRow,
 } from "@/app/app/settings/tenant/agenda/_client";
 
 const COMMANDS_ID = "comanda-1";
@@ -60,7 +60,7 @@ const COMMANDS = {
 };
 
 const TYPE_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-const TYPE: TipoRow = {
+const TYPE: AppointmentTypeRow = {
   id: TYPE_ID,
   name: "Support",
   slug: "atendimento",
@@ -111,7 +111,7 @@ describe("commands — the item's price is read in the currency of the open comm
       return { data: [] };
     });
     const user = userEvent.setup();
-    renderScreen(<Comandas podeLancar podeEstornar moedaDaOrg="USD" />);
+    renderScreen(<OrderTickets podeLancar podeEstornar moedaDaOrg="USD" />);
 
     await user.click(await screen.findByTestId(`comanda-${COMMANDS.number}`));
     await user.type(await screen.findByTestId("item-descricao"), "Corte");
@@ -131,7 +131,7 @@ describe("invoicing — the single entry is read in the organization's currency 
   const build = (moeda: string) => {
     const onCreate = vi.fn();
     renderRTL(
-      <ListaDeLancamentos
+      <LedgerEntryList
         lancamentos={[]}
         contas={[{ id: "conta-1", name: "Cash" }]}
         moeda={moeda}
@@ -173,7 +173,7 @@ describe("fees — the installment is read in the organization's currency (#3367
       url.includes("/parcelas") ? { data: [] } : { data: [{ id: "conta-1", name: "Cash" }] },
     );
     const user = userEvent.setup();
-    renderScreen(<Parcelas contratoId="contrato-1" podeGerenciar />);
+    renderScreen(<Installments contratoId="contrato-1" podeGerenciar />);
 
     await user.type(await screen.findByTestId("parcela-valor"), "1,300");
 
@@ -195,7 +195,7 @@ describe("schedule — default service price is read in the organization's curre
   it("⭐ dollar: `1,300` writes 130000 in standard type price", async () => {
     const user = userEvent.setup();
     renderScreen(
-      <TiposDeAgendamentoClient
+      <AppointmentTypesClient
         tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar
@@ -230,7 +230,7 @@ describe("recurrences — the whole-month value is read in the organization's cu
     const onCreate = vi.fn();
     const user = userEvent.setup();
     renderRTL(
-      <Recorrencias
+      <Recurrences
         recorrencias={[]}
         contas={[{ id: "conta-1", name: "Cash" }]}
         podeEditar

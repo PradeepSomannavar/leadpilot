@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RevisaoDoDocumento } from "./RevisaoDoDocumento";
+import { DocumentReview } from "./RevisaoDoDocumento";
 
 const PROPOSAL = {
   id: "p1",
@@ -40,7 +40,7 @@ describe("Document review on the card (#3316)", () => {
       vi.fn(() => respondsJson({ data: { propostas: [PROPOSAL] } })),
     );
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
+    render(<DocumentReview leadId="l1" podeDecidir />);
 
     expect(await screen.findByText("ABC123")).toBeInTheDocument();
     expect(screen.getByText(/today:/)).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("Document review on the card (#3316)", () => {
   it("With nothing pending, the section does NOT exist — empty sections teach users to ignore space", async () => {
     vi.stubGlobal("fetch", vi.fn(() => respondsJson({ data: { propostas: [] } })));
 
-    const { container } = render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
+    const { container } = render(<DocumentReview leadId="l1" podeDecidir />);
 
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     expect(container.querySelector('[data-peca="revisao-do-documento"]')).toBeNull();
@@ -71,7 +71,7 @@ describe("Document review on the card (#3316)", () => {
     const onDecide = vi.fn();
     const user = userEvent.setup();
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir aoDecidir={onDecide} />);
+    render(<DocumentReview leadId="l1" podeDecidir aoDecidir={onDecide} />);
     await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
     await waitFor(() => expect(onDecide).toHaveBeenCalled());
@@ -91,7 +91,7 @@ describe("Document review on the card (#3316)", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
+    render(<DocumentReview leadId="l1" podeDecidir />);
 
     const field = await screen.findByRole("textbox", { name: /Correct Localizador/ });
     expect(field).toHaveValue("ABC123");
@@ -124,7 +124,7 @@ describe("Document review on the card (#3316)", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
+    render(<DocumentReview leadId="l1" podeDecidir />);
     await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
     expect(await screen.findByText("This suggestion expired due to its deadline.")).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("Document review on the card (#3316)", () => {
   it("Users unable to edit the card can READ the queue but see no decision button", async () => {
     vi.stubGlobal("fetch", vi.fn(() => respondsJson({ data: { propostas: [PROPOSAL] } })));
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir={false} />);
+    render(<DocumentReview leadId="l1" podeDecidir={false} />);
 
     expect(await screen.findByText("ABC123")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "That's correct, save" })).not.toBeInTheDocument();

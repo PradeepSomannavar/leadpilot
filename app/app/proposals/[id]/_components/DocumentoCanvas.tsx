@@ -69,7 +69,7 @@ interface Documento {
 
 type Traduz = (chave: string) => string;
 
-export interface DocumentoCanvasProps {
+export interface DocumentCanvasProps {
   propostaId: string;
   /** manager+ e sem suporte só-leitura — quem a rota PATCH aceita. */
   podeRevisar?: boolean;
@@ -172,7 +172,7 @@ function EditorDeSecao({
   );
 }
 
-export function DocumentoCanvas({ propostaId, podeRevisar = false, emRascunho = false, versao = 0, onModeloConfirmado }: DocumentoCanvasProps) {
+export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = false, versao = 0, onModeloConfirmado }: DocumentCanvasProps) {
   const t = useT();
   const [doc, setDoc] = useState<Documento | null>(null);
   const [ocupado, setOcupado] = useState(false);

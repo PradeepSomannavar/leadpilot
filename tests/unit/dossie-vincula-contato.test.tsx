@@ -18,22 +18,22 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
 type ModuleOfRelacionados = {
-  chaveDosContatosRelacionados: (leadId: string | null) => readonly string[];
+  relatedContactsKey: (leadId: string | null) => readonly string[];
 };
 vi.mock("@/hooks/leads/useContatosRelacionados", async () => {
   const real = await vi.importActual<ModuleOfRelacionados>("@/hooks/leads/useContatosRelacionados");
-  return { ...real, useContatosRelacionados: useContactsRelacionados };
+  return { ...real, useRelatedContacts: useContactsRelacionados };
 });
 vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
-  useAdicionarParticipante: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRemoverParticipante: () => ({ mutate: vi.fn(), isPending: false }),
-  useAdicionarPeloTelefone: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAddParticipant: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRemoveParticipant: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddByPhone: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/kanban/useBoard", () => ({
-  chaveDoQuadro: (pipelineId: string | null) => ["kanban-board", pipelineId],
+  boardKey: (pipelineId: string | null) => ["kanban-board", pipelineId],
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/link", () => ({
@@ -45,7 +45,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { ApiError } from "@/lib/api/types";
-import { ContatoDoNegocio } from "@/components/kanban/ContatoDoNegocio";
+import { DealContact } from "@/components/kanban/ContatoDoNegocio";
 
 
 const PEOPLE: Record<string, unknown> = {
@@ -85,7 +85,7 @@ function build(props: { contactId?: string | null; leadId?: string | null } = {}
   const invalidar = vi.spyOn(customer, "invalidateQueries");
   const utils = render(
     <QueryClientProvider client={customer}>
-      <ContatoDoNegocio
+      <DealContact
         contactId={props.contactId === undefined ? null : props.contactId}
         pipelineId="p-1"
         leadId={props.leadId === undefined ? "l-1" : props.leadId}

@@ -22,14 +22,14 @@ import { contactCreateSchemaForCountry, type ContactCreate } from "@/lib/schemas
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
-import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
+import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
-import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
+import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { AddressFields } from "@/components/contacts/CamposDeEndereco";
 import {
   ADDRESS_FIELDS,
   EMPTY_ADDRESS,
@@ -73,11 +73,11 @@ export function NewContactDialog({
   const create = useCreateContact(leadId);
   const pipeline = useDefaultPipeline(open && Boolean(org));
   const fieldsLocal = fieldsByScope(pipelineFields(pipeline.data?.pipeline?.settings), "contato");
-  const [conversationOnSave, setConversationOnSave] = useState<AlvoDeConversa | null>(null);
+  const [conversationOnSave, setConversationOnSave] = useState<ConversationTarget | null>(null);
   const vocabulary = useContactTagVocabulary(org?.orgId ?? null);
   const [searchOfTag, setSearchOfTag] = useState("");
   const searchInVocabulary = useContactTagVocabulary(org?.orgId ?? null, searchOfTag.trim());
-  const { definirCor: setColor } = useDefinirCorDaEtiqueta();
+  const { definirCor: setColor } = useSetTagColor();
   const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
   const [tagPending, setTagPending] = useState<string | null>(null);
@@ -227,7 +227,7 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <span className="text-sm font-medium">{t("Address")}</span>
-            <CamposDeEndereco
+            <AddressFields
               idPrefix="nc"
               valores={address}
               onCampo={(fieldLocal, valueLocal3) =>
@@ -239,7 +239,7 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-tags">{t("Tags")}</Label>
-            <EtiquetasDoContato
+            <ContactTags
               inputId="new-tags"
               value={tags}
               onChange={(next) => form.setValue("tags", next, { shouldDirty: true })}
@@ -291,7 +291,7 @@ export function NewContactDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-      {conversationOnSave && <AbrirConversaAposSalvar alvo={conversationOnSave} />}
+      {conversationOnSave && <OpenConversationAfterSave alvo={conversationOnSave} />}
     </Dialog>
   );
 }

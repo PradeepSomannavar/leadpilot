@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CopiarLinkDePagamento } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { gracePeriodDays } from "@/lib/cobranca/configuracao";
 import { ERROR_LABEL, STATE_LABEL } from "@/lib/cobranca/rotulos";
@@ -13,12 +13,12 @@ import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { AbasDaCobranca } from "./_abas";
-import { ABAS_DA_COBRANCA, type AbaDaCobranca } from "./_abas-lista";
-import { ConexaoDaCobranca } from "./_conexao";
-import { PlanosDaInstalacao, type PlanoDaTela } from "./_planos";
-import { ReguaDaCobranca } from "./_regua";
-import { FaixaDoModoDeTeste, VisaoGeral } from "./_visao-geral";
+import { BillingTabs } from "./_abas";
+import { BILLING_TABS, type BillingTab } from "./_abas-lista";
+import { BillingConnection } from "./_conexao";
+import { InstallationPlans, type DisplayPlan } from "./_planos";
+import { BillingDunningSchedule } from "./_regua";
+import { TestModeBanner, Overview } from "./_visao-geral";
 
 export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";
@@ -45,14 +45,14 @@ interface ScreenClient {
  * /admin/cobranca (reseller billing spec §9), organized into tabs: Overview
  * (checklist, health, issues), Connection, Dunning schedule, Plans, and Customers.
  */
-export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();
   const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);
   const t = (text: string) => translate(text, idioma);
   const admin = createAdminClient();
   if (!(await isModuleEnabled(admin, "cobranca"))) notFound();
   const { aba: requestedTab } = await searchParams;
-  const initialTab: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === requestedTab) ?? "visao-geral";
+  const initialTab: BillingTab = BILLING_TABS.find((a) => a === requestedTab) ?? "visao-geral";
 
   const [plansResult, clientsResult, overview, graceDays] = await Promise.all([
     admin.from("cobranca_planos").select(PLAN_COLUMNS).order("nome"),
@@ -68,7 +68,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
   if (plansResult.error || clientsResult.error) {
     throw new Error(`billing: read failed (${plansResult.error?.code ?? clientsResult.error?.code})`);
   }
-  const plans = (plansResult.data ?? []) as PlanoDaTela[];
+  const plans = (plansResult.data ?? []) as DisplayPlan[];
   const planNameById = new Map(plans.map((p) => [p.id, p.nome]));
   const pagantes = (clientsResult.data ?? []) as unknown as ScreenClient[];
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
@@ -111,7 +111,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
                   <td className="pr-4">{a.ultimo_erro ? t(ERROR_LABEL[a.ultimo_erro]) : "—"}</td>
                   <td className="py-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {a.link_de_pagamento && <CopiarLinkDePagamento link={a.link_de_pagamento} />}
+                      {a.link_de_pagamento && <CopyPaymentLink link={a.link_de_pagamento} />}
                       <Link href={`/admin/tenants/${c.id}`} className="underline">{t("Open")}</Link>
                     </div>
                   </td>
@@ -131,14 +131,14 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
           {t("The plans you sell and the companies that pay. A company without a plan is exempt: it doesn't pay and has no limits.")}
         </p>
       </header>
-      <FaixaDoModoDeTeste modo={overview.modo} idioma={idioma} />
-      <AbasDaCobranca
+      <TestModeBanner modo={overview.modo} idioma={idioma} />
+      <BillingTabs
         inicial={initialTab}
         paineis={{
-          "visao-geral": <VisaoGeral dados={overview} checklist={buildChecklist(overview)} idioma={idioma} agora={now} />,
-          conexao: <ConexaoDaCobranca provedor={overview.provedor} modo={overview.modo} last4={overview.chaveLast4} urlDoWebhook={overview.urlDoWebhook} />,
-          regua: <ReguaDaCobranca tolerancia={graceDays} />,
-          planos: <PlanosDaInstalacao planos={plans} />,
+          "visao-geral": <Overview dados={overview} checklist={buildChecklist(overview)} idioma={idioma} agora={now} />,
+          conexao: <BillingConnection provedor={overview.provedor} modo={overview.modo} last4={overview.chaveLast4} urlDoWebhook={overview.urlDoWebhook} />,
+          regua: <BillingDunningSchedule tolerancia={graceDays} />,
+          planos: <InstallationPlans planos={plans} />,
           clientes: clientsPanel,
         }}
       />

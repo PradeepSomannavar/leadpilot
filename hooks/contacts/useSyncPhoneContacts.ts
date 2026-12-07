@@ -4,7 +4,7 @@ import type { ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-export interface ResumoDaAgenda {
+export interface AddressBookSummary {
   lidos: number;
   importados: number;
   ja_existentes: number;
@@ -14,7 +14,7 @@ export interface ResumoDaAgenda {
   proximo_offset: number | null;
 }
 
-export interface PedidoDeSync {
+export interface SyncRequest {
   channelSessionId: string;
   offset?: number;
 }
@@ -22,7 +22,7 @@ export interface PedidoDeSync {
 export function useSyncPhoneContacts() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ channelSessionId, offset }: PedidoDeSync): Promise<ResumoDaAgenda> => {
+    mutationFn: async ({ channelSessionId, offset }: SyncRequest): Promise<AddressBookSummary> => {
       const res = await fetch("/api/v1/contacts/import/agenda", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": randomId() },
@@ -42,7 +42,7 @@ export function useSyncPhoneContacts() {
           e?.message,
         );
       }
-      return (parsed as { data: ResumoDaAgenda }).data;
+      return (parsed as { data: AddressBookSummary }).data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["contacts"] });

@@ -15,7 +15,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
 vi.mock("sonner", () => ({ toast: { success: h.sucesso, warning: h.aviso, error: h.erro } }));
 
 import { ApiError } from "@/lib/api/types";
-import { ExportarRespostasButton, ImportarRespostasDialog } from "./BlueprintDeRespostas";
+import { ExportRepliesButton, ImportRepliesDialog } from "./BlueprintDeRespostas";
 
 function comQuery(no: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -40,7 +40,7 @@ describe("Export", () => {
         },
       }),
     );
-    render(comQuery(<ExportarRespostasButton />));
+    render(comQuery(<ExportRepliesButton />));
 
     fireEvent.click(screen.getByTestId("exportar-respostas"));
 
@@ -63,7 +63,7 @@ describe("Export", () => {
         { status: 409 },
       ),
     );
-    render(comQuery(<ExportarRespostasButton />));
+    render(comQuery(<ExportRepliesButton />));
 
     fireEvent.click(screen.getByTestId("exportar-respostas"));
 
@@ -76,7 +76,7 @@ describe("Export", () => {
 
 describe("Import", () => {
   async function escolherEImportar(conteudo: string) {
-    render(comQuery(<ImportarRespostasDialog />));
+    render(comQuery(<ImportRepliesDialog />));
     fireEvent.click(screen.getByTestId("importar-respostas"));
     const entrada = await screen.findByLabelText("Quick replies file (.json)");
     const arquivo = new File([conteudo], "r.json", { type: "application/json" });

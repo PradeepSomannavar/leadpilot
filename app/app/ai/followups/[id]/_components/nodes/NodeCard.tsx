@@ -8,7 +8,7 @@ import type { ValueNames } from "@/lib/followup/vocabulario";
 import { Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { useEtapasDoFluxo } from "../EtapasDoFluxo";
+import { useFlowStages } from "../EtapasDoFluxo";
 import type { NodeVisual } from "./nodeVisuals";
 
 /**
@@ -51,7 +51,7 @@ export function NodeCard({
   branches,
 }: Props) {
   const t = useT();
-  const { nomes: names } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const Icon = visual.icon;
   const hasError = (errors?.length ?? 0) > 0;
 // A single output remains the familiar handle at the bottom: there is nothing

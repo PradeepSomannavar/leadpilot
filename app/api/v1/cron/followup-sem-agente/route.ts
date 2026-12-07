@@ -39,7 +39,7 @@ interface UnarmedPointer {
   active_version_id: string | null;
 }
 
-export function corpoDoAviso(name: string, kind: string): string {
+export function noticeBody(name: string, kind: string): string {
   const when = HOW_IT_TRIGGERS[kind] ?? "by the configured trigger";
   return (
     `The «${name}» flow is published and would trigger ${when} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${name}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
@@ -181,7 +181,7 @@ async function handle(req: NextRequest): Promise<Response> {
       // is.
       severity: "warn",
       title: `The «${pointer.name}» follow-up isn't triggering`,
-      body: corpoDoAviso(pointer.name, pointer.kind),
+      body: noticeBody(pointer.name, pointer.kind),
       ref_kind: "followup_flow",
       ref_id: pointer.id,
     });

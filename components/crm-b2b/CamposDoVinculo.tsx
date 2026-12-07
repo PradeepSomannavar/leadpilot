@@ -5,19 +5,19 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface Vinculo {
+export interface Relationship {
   job_title: string;
   is_decision_maker: boolean;
 }
 
-export const VINCULO_VAZIO: Vinculo = { job_title: "", is_decision_maker: false };
+export const EMPTY_RELATIONSHIP: Relationship = { job_title: "", is_decision_maker: false };
 
-export function CamposDoVinculo({
+export function RelationshipFields({
   valor: valueLocal,
   onChange,
 }: {
-  valor: Vinculo;
-  onChange: (v: Vinculo) => void;
+  valor: Relationship;
+  onChange: (v: Relationship) => void;
 }) {
   const t = useT();
   return (

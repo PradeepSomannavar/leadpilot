@@ -7,12 +7,12 @@ import { createClient } from "@/lib/supabase/server";
 import { buildKeyState } from "@/lib/ai/embeddings/estado";
 import { listAgentsUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
-import { AcervoClient } from "./_client";
+import { KnowledgeCollectionClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
 /** THE ORGANIZATION'S KNOWLEDGE BASE. */
-export default async function AcervoPage() {
+export default async function KnowledgeCollectionPage() {
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
   // language is resolved in `user.idioma` (the person → organization → …
@@ -51,7 +51,7 @@ export default async function AcervoPage() {
         </p>
       </header>
 
-      <AcervoClient
+      <KnowledgeCollectionClient
         initialSources={initialSources}
         initialChave={keyState}
         agentes={agentList}

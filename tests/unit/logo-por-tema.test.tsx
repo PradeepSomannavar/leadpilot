@@ -1,7 +1,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/CampoDeLogo";
 import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -16,7 +16,7 @@ const image = (theme: string) =>
   document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${theme}'] img`)!;
 function field(dark: string | null = null) {
   return render(
-    <CampoDeLogo
+    <LogoField
       escopo="organizacao"
       logoDaCamada={{ url: light, escuraUrl: dark }}
       logoHerdado={null}

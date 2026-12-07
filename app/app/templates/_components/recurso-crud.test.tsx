@@ -111,7 +111,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 import { GET as GET_DA_LISTA } from "@/app/api/v1/message-templates/route";
 import { DELETE, PATCH } from "@/app/api/v1/message-templates/[id]/route";
 import { TemplatesClient } from "@/app/app/templates/_components/TemplatesClient";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 import { barFeatures, type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
@@ -291,7 +291,7 @@ function montarTela() {
 
 /** A barra do Inbox, com a lista que a tela/listagem entregou. */
 function montarBarra(recursos: Feature[]) {
-  return render(<BarraDeRecursos recursos={recursos} onEscolher={() => {}} storage={null} />);
+  return render(<ToolsBar recursos={recursos} onEscolher={() => {}} storage={null} />);
 }
 
 const abrirNovo = () =>

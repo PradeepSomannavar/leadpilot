@@ -39,7 +39,7 @@
       "lane": "humano",
       "col": 1,
       "type": "frontend",
-      "label": "ChaveDeConhecimento",
+      "label": "KnowledgeKey",
       "sublabel": "diz se dá para preparar material, e deixa cadastrar a chave ali mesmo"
     },
     {
@@ -47,7 +47,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "BasesDoAgente",
+      "label": "AgentKnowledgeBases",
       "sublabel": "\"o que ele consulta antes de responder\" — na tela do assistente"
     },
     {
@@ -55,7 +55,7 @@
       "lane": "humano",
       "col": 3,
       "type": "frontend",
-      "label": "TrechosDoMaterialDialog",
+      "label": "MaterialExcerptsDialog",
       "sublabel": "o que o agente APRENDEU, não só quantos trechos"
     },
     {

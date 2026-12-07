@@ -138,7 +138,7 @@ describe("the list of variables has an owner", () => {
     );
 
     expect(source("lib/variaveis/previa.ts")).toContain("resolveVariables");
-    expect(source(FIELD)).toContain("SeletorDeVariavel");
+    expect(source(FIELD)).toContain("VariablePicker");
   });
 });
 

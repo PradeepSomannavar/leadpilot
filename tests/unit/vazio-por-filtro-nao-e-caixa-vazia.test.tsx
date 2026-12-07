@@ -10,13 +10,13 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: false }),
+  useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: () => null,
 }));
 vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
-  useMarcarComoExemplo: () => ({ alternar: () => undefined, salvando: false }),
+  useMarkAsExample: () => ({ alternar: () => undefined, salvando: false }),
 }));
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");

@@ -2,7 +2,7 @@
 
 import type { Locale } from "date-fns";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo } from "react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
@@ -50,7 +50,7 @@ function summarizePayload(p: Record<string, unknown>): string {
 }
 
 export function TimelineView({ contactId, types }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const q = useTimeline(contactId, types);
 

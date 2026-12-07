@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
-import { BuscaDoAdmin } from "@/components/admin/BuscaDoAdmin";
+import { AdminSearch } from "@/components/admin/BuscaDoAdmin";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { destinosDoAdmin } from "@/lib/admin/navegacao";
 import { ThemeProvider } from "@/lib/theme";
@@ -101,7 +101,7 @@ describe("admin panel search", () => {
   });
 
   it("the trigger announces the accessible name even with the label hidden on the cell phone", () => {
-    render(<BuscaDoAdmin />);
+    render(<AdminSearch />);
     expect(
       screen.getByRole("button", { name: /Search installation screens/i }),
     ).toBeTruthy();

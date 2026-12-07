@@ -10,7 +10,7 @@ import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createClient } from "@/lib/supabase/server";
 
-import { POST, TETO_DO_LOTE } from "./route";
+import { POST, BATCH_CAP } from "./route";
 
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -348,7 +348,7 @@ describe("POST /api/v1/conversations/bulk", () => {
 
   it("above the ceiling: 422 bulk_too_large, and no sub-call is made", async () => {
     const ids = Array.from(
-      { length: TETO_DO_LOTE + 1 },
+      { length: BATCH_CAP + 1 },
       (_, i) => `aaaaaaaa-1111-4000-8000-${String(i).padStart(12, "0")}`,
     );
 
@@ -357,7 +357,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(res.status).toBe(422);
     const body = await bodyOf(res);
     expect(body.error?.code).toBe("bulk_too_large");
-    expect(body.error?.message).toContain(String(TETO_DO_LOTE));
+    expect(body.error?.message).toContain(String(BATCH_CAP));
     expect(createClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
@@ -367,7 +367,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     const body = await bodyOf(res);
     expect(body.data).toMatchObject({
       acao: "mark-read",
-      teto: TETO_DO_LOTE,
+      teto: BATCH_CAP,
       total: 2,
       feitos: 1,
       recusados: 1,

@@ -14,13 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updatePassword } from "@/app/actions/auth/updatePassword";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 
 export function ResetPasswordForm() {
   const t = useT();
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [needsMfa, setNeedsMfa] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -153,7 +153,7 @@ export function ResetPasswordForm() {
           {serverError}
         </div>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Saving...") : t("Set new password")}
       </Button>

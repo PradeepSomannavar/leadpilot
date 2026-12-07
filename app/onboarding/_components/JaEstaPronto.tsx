@@ -3,7 +3,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
 /** A primeira coisa que a pessoa lê no wizard: o que ela JÁ tem. */
-export function JaEstaPronto({
+export function ReadyToGo({
   retrato,
   idioma,
 }: {

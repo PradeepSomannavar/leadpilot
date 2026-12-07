@@ -55,7 +55,7 @@ function ToPaste({ rotulo: labelLocal, valor: valueLocal }: { rotulo: string; va
   );
 }
 
-export function CanalGraphParceiroClient() {
+export function PartnerGraphChannelClient() {
   const t = useT();
   const qc = useQueryClient();
   const { data: state = null } = useQuery({

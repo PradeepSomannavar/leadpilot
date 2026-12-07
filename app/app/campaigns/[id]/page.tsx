@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { DetalheDaCampanha } from "./_client";
+import { CampaignDetail } from "./_client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaign" };
 
-export default async function CampanhaPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <DetalheDaCampanha id={id} />;
+  return <CampaignDetail id={id} />;
 }

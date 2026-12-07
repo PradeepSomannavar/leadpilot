@@ -19,7 +19,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { makeQueryClient } from "@/lib/query/client";
 
-import { AgendaDePausa } from "./AgendaDePausa";
+import { PauseSchedule } from "./AgendaDePausa";
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -37,7 +37,7 @@ beforeEach(() => {
 async function openDialog(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AgendaDePausa canais={[]} />
+      <PauseSchedule canais={[]} />
     </QueryClientProvider>,
   );
   await user.click(screen.getByRole("button", { name: "Schedule pause" }));
@@ -105,7 +105,7 @@ describe("AgendaDePausa — organization timezone has not arrived yet (#2676)", 
       const user = userEvent.setup({ delay: null });
       render(
         <QueryClientProvider client={makeQueryClient()}>
-          <AgendaDePausa canais={[]} />
+          <PauseSchedule canais={[]} />
         </QueryClientProvider>,
       );
       await user.click(screen.getByRole("button", { name: "Schedule pause" }));

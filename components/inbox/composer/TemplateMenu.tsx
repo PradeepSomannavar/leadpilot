@@ -11,7 +11,7 @@ export function resolveSlash(text: string): { open: boolean; query: string } {
   return { open: true, query: rest };
 }
 
-export function filtrarRespostas(
+export function filterReplies(
   templates: readonly MessageTemplate[],
   query: string,
   groups: readonly ReplyGroup[] = [],
@@ -38,7 +38,7 @@ interface Props {
 export function TemplateMenu({ open, query, templates, grupos: groupsLocal = [], onPick, onClose: _onClose }: Props) {
   const t = useT();
   if (!open) return null;
-  const filtered = filtrarRespostas(templates, query, groupsLocal ?? []);
+  const filtered = filterReplies(templates, query, groupsLocal ?? []);
   return (
     <div
       className="absolute bottom-14 left-3 z-20 max-h-64 w-80 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"

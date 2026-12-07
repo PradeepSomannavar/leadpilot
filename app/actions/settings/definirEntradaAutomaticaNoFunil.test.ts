@@ -19,7 +19,7 @@ vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { definirEntradaAutomaticaNoFunil } from "./definirEntradaAutomaticaNoFunil";
+import { setAutomaticPipelineEntry } from "./definirEntradaAutomaticaNoFunil";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -73,7 +73,7 @@ describe("definirEntradaAutomaticaNoFunil", () => {
   it.each(["viewer", "agent"])("%s is rejected and nothing is written", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role });
 
-    const r = await definirEntradaAutomaticaNoFunil({ ativa: true });
+    const r = await setAutomaticPipelineEntry({ ativa: true });
 
     expect(r).toEqual({ ok: false, error: "forbidden_role" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
@@ -81,14 +81,14 @@ describe("definirEntradaAutomaticaNoFunil", () => {
   });
 
   it("rejects a non-boolean input before any reads", async () => {
-    const r = await definirEntradaAutomaticaNoFunil({ ativa: "sim" } as never);
+    const r = await setAutomaticPipelineEntry({ ativa: "sim" } as never);
 
     expect(r).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 
   it("enabling without a funnel saves the entry destination and preserves the rest of settings", async () => {
-    const r = await definirEntradaAutomaticaNoFunil({ ativa: true });
+    const r = await setAutomaticPipelineEntry({ ativa: true });
 
     expect(r).toEqual({ ok: true });
     expect(writes).toHaveLength(1);
@@ -109,7 +109,7 @@ describe("definirEntradaAutomaticaNoFunil", () => {
   });
 
   it("disabling saves `ativa: false` and discards the funnel from an earlier version", async () => {
-    const r = await definirEntradaAutomaticaNoFunil({
+    const r = await setAutomaticPipelineEntry({
       ativa: false,
       pipeline_id: pipeline,
     } as never);

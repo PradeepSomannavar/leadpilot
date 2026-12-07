@@ -17,7 +17,7 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export const PAINEL_DE_CHAMADA: FooterElement = {
+export const CALL_PANEL: FooterElement = {
   dono: "components/voice/ActiveCallPanel.tsx",
   distancia: 16,
   altura: 64,
@@ -38,7 +38,7 @@ export function ActiveCallPanel() {
   const contactQuery = useContact(call?.contact_id ?? "");
   const [duration, setDuration] = useState(0);
   const t = useT();
-  const anchor = useFooterElement(PAINEL_DE_CHAMADA);
+  const anchor = useFooterElement(CALL_PANEL);
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
   const name = contact ? contactLabel(contact) : phoneForDisplay(call?.peer_phone ?? "");
@@ -98,7 +98,7 @@ export function ActiveCallPanel() {
       role="region"
       aria-label={t("Call in progress")}
       ref={anchor}
-      style={{ bottom: PAINEL_DE_CHAMADA.distancia }}
+      style={{ bottom: CALL_PANEL.distancia }}
       className="ds-surge fixed right-4 z-50 flex w-[min(320px,calc(100%-2rem))] items-center gap-3 rounded-xl border border-border bg-popover p-3 shadow-2xl"
     >
       <Avatar className="h-10 w-10 shrink-0">

@@ -21,13 +21,13 @@ describe("Cancellation gives away the vacancy", () => {
   const handler = read("app/api/v1/agenda/agendamentos/_handler.ts");
 
   it("`cancelarAgendamentoHandler` calls the fitting with the appointment that opened", () => {
-    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+    const body = bodyOfFunction(handler, "export async function cancelAppointmentHandler");
     expect(body).toContain("afterSlotReleased(");
     expect(body).toContain("appointmentId: atual.id");
   });
 
   it("the call comes AFTER the cancellation is recorded", () => {
-    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+    const body = bodyOfFunction(handler, "export async function cancelAppointmentHandler");
 
 
     expect(body.indexOf("alteraComRevisao(")).toBeGreaterThan(-1);
@@ -37,7 +37,7 @@ describe("Cancellation gives away the vacancy", () => {
   });
 
   it("docking does not drop cancellation response", () => {
-    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+    const body = bodyOfFunction(handler, "export async function cancelAppointmentHandler");
     expect(body).toMatch(/await afterSlotReleased\(/);
   });
 });
@@ -46,7 +46,7 @@ describe("confirmation closes registration", () => {
   const handler = read("app/api/v1/agenda/agendamentos/_handler.ts");
 
   it("`alterarAgendamentoHandler` closes registration when the status becomes `confirmed`", () => {
-    const body = bodyOfFunction(handler, "export async function alterarAgendamentoHandler");
+    const body = bodyOfFunction(handler, "export async function updateAppointmentHandler");
     expect(body).toContain("closeConfirmedWaitlistOffer(");
     expect(body).toContain('"confirmed"');
   });

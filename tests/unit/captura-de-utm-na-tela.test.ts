@@ -33,7 +33,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { updateCapturaDeUtm } from "@/app/actions/settings/updateCapturaDeUtm";
+import { updateUtmCapture } from "@/app/actions/settings/updateCapturaDeUtm";
 
 const ENTRY = {
   whatsapp_e164: "+5511999999999",
@@ -51,7 +51,7 @@ beforeEach(() => {
 
 describe("updateCapturaDeUtm", () => {
   it("configure Google capture with session organization", async () => {
-    expect(await updateCapturaDeUtm({ ...ENTRY, plataforma: "google_ads" })).toEqual({
+    expect(await updateUtmCapture({ ...ENTRY, plataforma: "google_ads" })).toEqual({
       ok: true,
     });
     expect(upserts[0]?.tabela).toBe("google_ads_landing_pages");
@@ -59,7 +59,7 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("records the configuration and records who changed the number", async () => {
-    const result = await updateCapturaDeUtm(ENTRY);
+    const result = await updateUtmCapture(ENTRY);
 
     expect(result).toEqual({ ok: true });
     expect(upserts).toHaveLength(1);
@@ -73,7 +73,7 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("text without the code field is rejected BEFORE writing", async () => {
-    const result = await updateCapturaDeUtm({
+    const result = await updateUtmCapture({
       ...ENTRY,
       message_template: "Hi! I came from the site.",
     });
@@ -84,14 +84,14 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("number not in international format is refused", async () => {
-    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "11 9999-9999" });
+    const result = await updateUtmCapture({ ...ENTRY, whatsapp_e164: "11 9999-9999" });
 
     expect(result.ok).toBe(false);
     expect(upserts).toHaveLength(0);
   });
 
   it("Brazilian cell phone without country code is refused, does not become a US number", async () => {
-    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "11 99999-9999" });
+    const result = await updateUtmCapture({ ...ENTRY, whatsapp_e164: "11 99999-9999" });
 
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.error).toBe("validation_failed");
@@ -99,7 +99,7 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("automatic `+` only starts at twelve digits", async () => {
-    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "551199999999" });
+    const result = await updateUtmCapture({ ...ENTRY, whatsapp_e164: "551199999999" });
 
     expect(result).toEqual({ ok: true });
     expect(upserts[0]?.valores.whatsapp_e164).toBe("+551199999999");
@@ -108,7 +108,7 @@ describe("updateCapturaDeUtm", () => {
   it("number entered without `+` is normalized, not rejected", async () => {
 
 
-    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "5511988887777" });
+    const result = await updateUtmCapture({ ...ENTRY, whatsapp_e164: "5511988887777" });
 
     expect(result).toEqual({ ok: true });
     expect(upserts[0]?.valores.whatsapp_e164).toBe("+5511988887777");
@@ -117,7 +117,7 @@ describe("updateCapturaDeUtm", () => {
   it("below admin does not change the address", async () => {
     role = "manager";
 
-    const result = await updateCapturaDeUtm(ENTRY);
+    const result = await updateUtmCapture(ENTRY);
 
     expect(result.ok === false && result.error).toBe("forbidden_role");
     expect(upserts).toHaveLength(0);
@@ -126,7 +126,7 @@ describe("updateCapturaDeUtm", () => {
   it("MFA in debt does not change address", async () => {
     mfaDevendo = true;
 
-    const result = await updateCapturaDeUtm(ENTRY);
+    const result = await updateUtmCapture(ENTRY);
 
     expect(result.ok === false && result.error).toBe("mfa_required");
     expect(upserts).toHaveLength(0);
@@ -135,7 +135,7 @@ describe("updateCapturaDeUtm", () => {
   it("without a session, it doesn't even reach the bank", async () => {
     userLogged = false;
 
-    const result = await updateCapturaDeUtm(ENTRY);
+    const result = await updateUtmCapture(ENTRY);
 
     expect(result.ok === false && result.error).toBe("unauthenticated");
     expect(upserts).toHaveLength(0);

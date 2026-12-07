@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 vi.mock("./_client", () => ({ RoutersClient: () => null }));
 
 import RoutersPage from "./page";
-import { lerEstadoDosRoteadores, rotuloDoNumero } from "./estado-dos-numeros";
+import { readRoutersState, numberLabel } from "./estado-dos-numeros";
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
@@ -132,7 +132,7 @@ describe("#4340 router list — reflect number state, not just the row", () => {
   });
 
   it("does not show a notice for an available number that already has a router", () => {
-    const state = lerEstadoDosRoteadores(
+    const state = readRoutersState(
       ROUTERS_FIXTURE.map((r) => ({ ...r, member_count: 0 })) as RouterListItem[],
       CHANNELS_FIXTURE,
     );
@@ -143,6 +143,6 @@ describe("#4340 router list — reflect number state, not just the row", () => {
   });
 
   it("uses the same number label on every screen", () => {
-    expect(rotuloDoNumero({ ...CHANNELS_FIXTURE[0]!, phone_number: null })).toBe("Appointment");
+    expect(numberLabel({ ...CHANNELS_FIXTURE[0]!, phone_number: null })).toBe("Appointment");
   });
 });

@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { UltimasCompras } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/UltimasCompras";
 import {
   pipelineDealFields,
   buildPurchases,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/leads/compras-do-contato";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 
 /* ------- the pure rule ------- */
 
@@ -164,7 +164,7 @@ describe("the drawn section", () => {
   const purchases = buildPurchases([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
 
   it("shows both purchases with date of purchase, title and value", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     expect(screen.getByTestId("compra-l-natal")).toHaveTextContent("Pacote Natal");
     expect(screen.getByTestId("compra-l-maceio")).toHaveTextContent("Pacote Maceió");
 
@@ -176,7 +176,7 @@ describe("the drawn section", () => {
   });
 
   it("the fields chosen by the organization appear on the line", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     const row = screen.getByTestId("compra-l-maceio");
     expect(row.textContent).toContain("Destino:");
     expect(row.textContent).toContain("Maceió");
@@ -185,18 +185,18 @@ describe("the drawn section", () => {
   });
 
   it("the shortcut points to the STABLE ROUTE of the business", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     expect(screen.getByTestId("compra-abrir-l-natal")).toHaveAttribute("href", "/app/leads/l-natal");
     expect(screen.getByTestId("compra-abrir-l-maceio")).toHaveAttribute("href", "/app/leads/l-maceio");
   });
 
   it("CONTROL: contact without purchase wins does not draw the section", () => {
-    render(<UltimasCompras compras={buildPurchases([inProgress, lost])} />);
+    render(<RecentPurchases compras={buildPurchases([inProgress, lost])} />);
     expect(screen.queryByTestId("ultimas-compras")).toBeNull();
   });
 
   it("reading that FAILS does not become 'no purchases'", () => {
-    render(<UltimasCompras compras={[]} erro onTentarDeNovo={() => {}} />);
+    render(<RecentPurchases compras={[]} erro onTentarDeNovo={() => {}} />);
     expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/I couldn't read the purchases/);
   });
 });
@@ -254,14 +254,14 @@ vi.mock("@/hooks/contacts/useContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { is_platform_admin: false, support: null },
     activeOrg: { orgId: "org-1", role: "agent", cliente_pela_agenda: false },
   }),
 }));
-vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useHierarquiaDoAnuncio: () => ({ data: null }) }));
+vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useAdHierarchy: () => ({ data: null }) }));
 vi.mock("@/hooks/contacts/useUnblockContact", () => ({ useUnblockContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -271,14 +271,14 @@ vi.mock("@/hooks/contacts/useAlwaysHumanContact", () => ({
   useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
+vi.mock("@/components/modulos/FichasDoModulo", () => ({ ModuleRecords: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
 const conversation = {

@@ -4,7 +4,7 @@ import {
   resolveActiveOrg,
   mfaRequirement,
 } from "@/lib/auth/server";
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/politica-mfa";
 import { listTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
@@ -56,14 +56,14 @@ export default async function SecurityPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={translate("Security", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Security", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate(
             "Your account's two-step verification, recovery codes, and open sessions.",
             idioma,
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       <SecurityClient
         mfaEnrolled={enrolled}

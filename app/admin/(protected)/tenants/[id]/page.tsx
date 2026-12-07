@@ -1,12 +1,12 @@
-import { CardDeAgencia } from "@/components/admin/tenants/CardDeAgencia";
+import { AgencyCard } from "@/components/admin/tenants/CardDeAgencia";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { z } from "zod";
 
-import { CartaoDaIaDoMolde, type IaDoMolde } from "@/components/admin/tenants/CartaoDaIaDoMolde";
+import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CartaoDaIaDoMolde";
 import {
-  CardDeCobranca,
-  type AssinaturaDoCard,
-  type PlanoDoCard,
+  BillingCard,
+  type CardSubscription,
+  type CardPlan,
 } from "@/components/admin/tenants/CardDeCobranca";
 import { installationProvider } from "@/lib/cobranca/configuracao";
 import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
@@ -35,15 +35,15 @@ export default async function TenantDetailPage({ params }: TenantDetailPageProps
     <div className="space-y-6">
       <TenantOverviewClient id={id} cobrancaLigada={billingInfo !== null} />
       {agencyData && (
-        <CardDeAgencia
+        <AgencyCard
           organizationId={id}
           inicial={agencyData.config ?? { habilitada: false, limite_clientes: 0 }}
           utilizadas={agencyData.utilizadas}
           podeEditar={ctx.platformAdmin.scope === "full"}
         />
       )}
-      {templateAi && <CartaoDaIaDoMolde ia={templateAi} />}
-      {billingInfo && <CardDeCobranca orgId={id} {...billingInfo} />}
+      {templateAi && <AiTemplateCard ia={templateAi} />}
+      {billingInfo && <BillingCard orgId={id} {...billingInfo} />}
     </div>
   );
 }
@@ -72,7 +72,7 @@ async function readTenantAgency(orgId: string) {
  * Was the company created with the installation's template AI (migration 9096)?
  * The source is the `ai.molde_de_ia_aplicado` row the trigger wrote to ITS audit log. …
  */
-async function readTemplateAi(orgId: string): Promise<IaDoMolde | null> {
+async function readTemplateAi(orgId: string): Promise<TemplateAi | null> {
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -155,8 +155,8 @@ async function readTenantBilling(orgId: string) {
     provedor_cliente_id: null,
   };
   return {
-    planos: (plans.data ?? []) as PlanoDoCard[],
-    assinatura: (subscription.data ? missingProviderId : null) as AssinaturaDoCard | null,
+    planos: (plans.data ?? []) as CardPlan[],
+    assinatura: (subscription.data ? missingProviderId : null) as CardSubscription | null,
     pedeDocumento: requiresDocument(
       (subscription.data?.provedor ?? configuredProvider) as BillingProvider | null,
       providerCustomer !== null,

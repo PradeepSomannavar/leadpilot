@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
@@ -50,7 +50,7 @@ function Marker({ item }: { item: TimelineItemView }) {
 }
 
 function Row({ item, aoVivo: onLive }: { item: TimelineItemView; aoVivo?: boolean }) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const name = actorName(
     item.actor_kind ?? null,

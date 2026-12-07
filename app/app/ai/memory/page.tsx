@@ -9,7 +9,7 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
 import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { memoryWeightLimit } from "@/lib/schemas/settings";
-import { OrgMemoryClient, type FalhasDeLeitura } from "./_client";
+import { OrgMemoryClient, type ReadFailures } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +73,7 @@ export default async function OrgMemoryPage() {
     .maybeSingle();
 
   // If the pointer cannot be read, whether a version was published is unknown, not empty.
-  const readFailures: FalhasDeLeitura = {
+  const readFailures: ReadFailures = {
     documento: Boolean(pointerError) || activeVersionError,
     versoes: Boolean(versionHistoryError),
     aprendizados: Boolean(entriesError),

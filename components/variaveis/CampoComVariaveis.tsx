@@ -4,11 +4,11 @@ import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
-import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
 import type { Resolver } from "@/lib/variaveis/catalogo";
 
-export function CampoComVariaveis({
+export function FieldWithVariables({
   id,
   rotulo: label,
   fonte: source,
@@ -28,7 +28,7 @@ export function CampoComVariaveis({
   onChange: (text: string) => void;
   placeholder?: string;
   linhas?: number;
-  extras?: readonly AtalhoDeVariavel[];
+  extras?: readonly VariableShortcut[];
   ajuda?: string;
   obrigatorio?: boolean;
   maxLength?: number;
@@ -53,7 +53,7 @@ export function CampoComVariaveis({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={idOfField}>{label}</Label>
-        <SeletorDeVariavel fonte={source} onInserir={insert} extras={extras} />
+        <VariablePicker fonte={source} onInserir={insert} extras={extras} />
       </div>
       <Textarea
         id={idOfField}
@@ -65,7 +65,7 @@ export function CampoComVariaveis({
         required={requiredLocal}
         maxLength={maxLength}
       />
-      <PreviaComValores texto={valueLocal} fonte={source} />
+      <PreviewWithValues texto={valueLocal} fonte={source} />
       {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
     </div>
   );

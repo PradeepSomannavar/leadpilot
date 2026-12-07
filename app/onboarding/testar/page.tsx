@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { TestarClient } from "./_client";
+import { TestClient } from "./_client";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
 /** "Ver ele atender" — o passo que faltava no fim do wizard. */
-export default async function TestarPage() {
+export default async function TestPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/login");
@@ -33,7 +33,7 @@ export default async function TestarPage() {
           )}
         </p>
       </header>
-      <TestarClient
+      <TestClient
         nome={(agente?.name as string | undefined) ?? null}
         agenteId={(agente?.id as string | undefined) ?? null}
         versaoId={(agente?.published_version_id as string | null | undefined) ?? null}

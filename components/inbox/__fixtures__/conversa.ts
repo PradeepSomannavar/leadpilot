@@ -51,7 +51,7 @@ const conversation: ConversationWithContact = {
   },
 };
 
-export const conversaDeExemplo = {
+export const exampleConversation = {
   conversation,
   props: {
     isSelected: false,

@@ -73,7 +73,7 @@ function rotuloDoIcone(icone: ShortcutIcon, t: Tradutor): string {
   return "";
 }
 
-export function EditorDeAtalhos({
+export function ShortcutsEditor({
   valor,
   onChange,
   podeEditar = true,

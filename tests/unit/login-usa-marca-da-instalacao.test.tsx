@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: vi.fn(async () => "pt-BR") }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
 vi.mock("@/components/auth/LoginForm", () => ({ LoginForm: () => null }));
-vi.mock("@/components/auth/EntrarComGoogle", () => ({ EntrarComGoogle: () => null }));
+vi.mock("@/components/auth/EntrarComGoogle", () => ({ SignInWithGoogle: () => null }));
 
 describe("installation mark on login screen", () => {
   beforeEach(() => {

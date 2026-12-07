@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { atualizarBloqueioAteAssumir } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateLockUntilTakeover } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
@@ -19,14 +19,14 @@ interface Props {
  * O bloqueio da caixa de mensagem até assumir (#3012), em
  * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já …
  */
-export function InboxDaEmpresaForm({ initial }: Props) {
+export function CompanyInboxForm({ initial }: Props) {
   const t = useT();
   const [ligado, setLigado] = useState(() => readInterface(initial).settings.bloquearAteAssumir === true);
   const [isPending, startTransition] = useTransition();
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await atualizarBloqueioAteAssumir(ligado);
+      const resultado = await updateLockUntilTakeover(ligado);
       if (resultado.ok) {
         toast.success(t("Message box lock saved."));
         return;

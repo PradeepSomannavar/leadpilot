@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { Badge } from "@/components/ui/badge";
 import { Warning } from "@/lib/ui/icons";
 import type {
@@ -83,7 +83,7 @@ interface TenantOverviewProps {
 // Component
 
 export function TenantOverview({ organization, counts, integrations, cobrancaLigada = false }: TenantOverviewProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const plan = (organization.settings as { plan?: string } | null)?.plan ?? "—";
 

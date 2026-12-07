@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-import { MetaDoMesPanel, type MetaDaEmpresa } from "@/app/app/metrics/_components/MetaDoMesPanel";
+import { MonthlyGoalPanel, type CompanyGoal } from "@/app/app/metrics/_components/MetaDoMesPanel";
 import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
 
 afterEach(cleanup);
 
-const COMPANY: MetaDaEmpresa = {
+const COMPANY: CompanyGoal = {
   id: "m1",
   escopo: "empresa",
   pipeline_id: null,
@@ -48,15 +48,15 @@ function values(parcial: Partial<PeriodValues> = {}): PeriodValues {
   };
 }
 
-function renderLocal(props: Partial<Parameters<typeof MetaDoMesPanel>[0]> = {}) {
+function renderLocal(props: Partial<Parameters<typeof MonthlyGoalPanel>[0]> = {}) {
   return render(
-    createElement(MetaDoMesPanel, {
+    createElement(MonthlyGoalPanel, {
       estado: "ok",
       periodo: "2026-09-01",
       metas: [COMPANY],
       podeConfigurar: true,
       ...props,
-    } as Parameters<typeof MetaDoMesPanel>[0]),
+    } as Parameters<typeof MonthlyGoalPanel>[0]),
   );
 }
 
@@ -216,7 +216,7 @@ describe("MetaDoMesPanel", () => {
 
   it("stays English-only when the profile requests Spanish", () => {
     withIdioma(
-      createElement(MetaDoMesPanel, {
+      createElement(MonthlyGoalPanel, {
         estado: "vazio",
         periodo: null,
         metas: [],

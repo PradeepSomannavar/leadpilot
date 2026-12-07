@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * Editor for a CUSTOMER SERVICE flow. Uses the SAME builder as Follow-ups,
  * but lives at its own route:
  */
-export default async function AtendimentoFlowBuilderPage({
+export default async function CustomerServiceFlowBuilderPage({
   params,
 }: {
   params: Promise<{ id: string }>;

@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { useCreateLead } from "@/hooks/kanban/useCreateLead";
-import { useLeadsPaginados } from "@/hooks/kanban/useLeadsPaginados";
+import { usePaginatedLeads } from "@/hooks/kanban/useLeadsPaginados";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 
 const PIPELINE = "p-1";
@@ -43,7 +43,7 @@ describe("the List is updated after writing to the funnel", () => {
   it("New Lead with the List open asks for page 1 again", async () => {
     api.post.mockResolvedValue({ data: { id: "l-2" } });
     const { result } = build(() => ({
-      lista: useLeadsPaginados(PIPELINE, 1),
+      lista: usePaginatedLeads(PIPELINE, 1),
       criar: useCreateLead(PIPELINE),
     }));
     await waitFor(() => expect(result.current.lista.isSuccess).toBe(true));
@@ -62,7 +62,7 @@ describe("the List is updated after writing to the funnel", () => {
       return { data: { id: "l-1", title: "Depois" } };
     });
     const { result } = build(() => ({
-      lista: useLeadsPaginados(PIPELINE, 1),
+      lista: usePaginatedLeads(PIPELINE, 1),
       editar: useEditLead(PIPELINE),
     }));
     await waitFor(() => expect(result.current.lista.data?.leads[0]?.title).toBe("Antes"));

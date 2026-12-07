@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
-import { corDaTrilha, iniciaisDe } from "./paleta";
-import type { Pessoa } from "./tipos";
+import { trackColor, initialsOf } from "./paleta";
+import type { Person } from "./tipos";
 
 const TAMANHOS = {
   sm: "h-6 w-6 text-[10px]",
@@ -9,13 +9,13 @@ const TAMANHOS = {
 } as const;
 
 /** A pessoa, em cor E em letra. */
-export function AvatarDaPessoa({
+export function PersonAvatar({
   pessoa,
   tamanho = "md",
   ativo = true,
   className,
 }: {
-  pessoa: Pessoa;
+  pessoa: Person;
   tamanho?: keyof typeof TAMANHOS;
   /** Fora do filtro: a cor recua e a letra permanece. */
   ativo?: boolean;
@@ -34,11 +34,11 @@ export function AvatarDaPessoa({
         className,
       )}
       style={{
-        backgroundColor: ativo ? corDaTrilha(pessoa.trilha) : "var(--color-surface-elevated)",
+        backgroundColor: ativo ? trackColor(pessoa.trilha) : "var(--color-surface-elevated)",
         color: ativo ? "var(--color-accent-fg)" : "var(--color-text-muted)",
       }}
     >
-      {iniciaisDe(pessoa.nome)}
+      {initialsOf(pessoa.nome)}
     </span>
   );
 }

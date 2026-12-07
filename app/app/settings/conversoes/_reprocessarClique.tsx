@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function ReprocessarClique({ clickId, idioma }: { clickId: string; idioma: Idioma }) {
+export function ReprocessClick({ clickId, idioma }: { clickId: string; idioma: Idioma }) {
   const [pendente, iniciar] = useTransition();
   const router = useRouter();
   const t = (texto: string) => translate(texto, idioma);

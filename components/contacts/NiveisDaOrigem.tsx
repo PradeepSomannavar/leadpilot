@@ -11,7 +11,7 @@ function LevelOfSource({ rotulo: label, valor: value }: { rotulo: string; valor:
   );
 }
 
-export function NiveisDaOrigem({ origem: source }: { origem: ContactSource }) {
+export function SourceLevels({ origem: source }: { origem: ContactSource }) {
   const t = useT();
   return (
     <>

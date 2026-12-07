@@ -91,7 +91,7 @@ function separaPrazo(iso: string | null | undefined): { dia: string; hora: strin
   };
 }
 
-export function FormularioDeTarefa({
+export function TaskForm({
   aberto,
   aoMudarAbertura,
   tarefa,

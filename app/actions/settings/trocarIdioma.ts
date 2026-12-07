@@ -12,7 +12,7 @@ import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { createClient } from "@/lib/supabase/server";
 
 /** Changes the interface language through the selector at the top. */
-export async function trocarIdioma(
+export async function changeLanguage(
   idioma: Idioma,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(IDIOMAS as readonly string[]).includes(idioma)) {

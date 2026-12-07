@@ -3,20 +3,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { RedesSociaisClient } from "./RedesSociaisClient";
-import { CanalBotClient } from "./CanalBotClient";
-import { CanalGraphParceiroClient } from "./CanalGraphParceiroClient";
-import { CanalOficialClient } from "./CanalOficialClient";
-import { CanalParceiroClient } from "./CanalParceiroClient";
-import { CanalVozClient } from "./CanalVozClient";
+import { SocialNetworksClient } from "./RedesSociaisClient";
+import { BotChannelClient } from "./CanalBotClient";
+import { PartnerGraphChannelClient } from "./CanalGraphParceiroClient";
+import { OfficialChannelClient } from "./CanalOficialClient";
+import { PartnerChannelClient } from "./CanalParceiroClient";
+import { VoiceChannelClient } from "./CanalVozClient";
 import { ConnectionsClient } from "./ConnectionsClient";
 import { TemplatesClient } from "./TemplatesClient";
-import { TemplatesParceiroClient } from "./TemplatesParceiroClient";
-import { TelefoniaClient } from "./TelefoniaClient";
+import { PartnerTemplatesClient } from "./TemplatesParceiroClient";
+import { TelephonyClient } from "./TelefoniaClient";
 import { useT } from "@/hooks/i18n/useT";
 import { templateRoute } from "@/lib/channels/templates-fonte";
 
-export function ConexoesShell({
+export function ConnectionsShell({
   wahaConfigured,
   wacallsConfigured,
   graphParceiro: graphPartner = null,
@@ -72,7 +72,7 @@ export function ConexoesShell({
 
       {bot && (
         <TabsContent value="bot" className="mt-0">
-          <CanalBotClient />
+          <BotChannelClient />
         </TabsContent>
       )}
 
@@ -81,12 +81,12 @@ export function ConexoesShell({
       </TabsContent>
 
       <TabsContent value="telefonia" className="mt-0">
-        <TelefoniaClient />
+        <TelephonyClient />
       </TabsContent>
-      <TabsContent value="sociais" className="mt-0"><RedesSociaisClient /></TabsContent>
+      <TabsContent value="sociais" className="mt-0"><SocialNetworksClient /></TabsContent>
 
       <TabsContent value="voz" className="mt-0">
-        <CanalVozClient wacallsConfigured={wacallsConfigured} />
+        <VoiceChannelClient wacallsConfigured={wacallsConfigured} />
       </TabsContent>
 
       {graphPartner && (
@@ -97,10 +97,10 @@ export function ConexoesShell({
               <TabsTrigger value="templates">{t("Models")}</TabsTrigger>
             </TabsList>
             <TabsContent value="conexao" className="mt-0">
-              <CanalGraphParceiroClient />
+              <PartnerGraphChannelClient />
             </TabsContent>
             <TabsContent value="templates" className="mt-0">
-              <TemplatesParceiroClient rota={templateRoute("graph")} />
+              <PartnerTemplatesClient rota={templateRoute("graph")} />
             </TabsContent>
           </Tabs>
         </TabsContent>
@@ -113,10 +113,10 @@ export function ConexoesShell({
             <TabsTrigger value="templates">{t("Partner templates")}</TabsTrigger>
           </TabsList>
           <TabsContent value="conexao" className="mt-0">
-            <CanalParceiroClient />
+            <PartnerChannelClient />
           </TabsContent>
           <TabsContent value="templates" className="mt-0">
-            <TemplatesParceiroClient />
+            <PartnerTemplatesClient />
           </TabsContent>
         </Tabs>
       </TabsContent>
@@ -128,7 +128,7 @@ export function ConexoesShell({
             <TabsTrigger value="templates">{t("Meta templates")}</TabsTrigger>
           </TabsList>
           <TabsContent value="conexao" className="mt-0">
-            <CanalOficialClient />
+            <OfficialChannelClient />
           </TabsContent>
           <TabsContent value="templates" className="mt-0">
             <TemplatesClient />

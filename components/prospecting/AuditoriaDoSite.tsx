@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import {
   describeProblem,
   type SiteClass,
@@ -17,14 +17,14 @@ import {
   type CampaignOffer,
 } from "@/lib/prospecting/estrategia-site";
 
-export interface AuditoriaDoSiteDados {
+export interface SiteAuditData {
   classe: SiteClass;
   problemas: string[];
   checklist: { tem: string[]; falta: string[]; inconclusivo?: boolean };
   provisorio?: boolean;
   verificado_em?: string;
 }
-export function AuditoriaDoSite({
+export function SiteAudit({
   site,
   nota: note,
   numAvaliacoes: countEvaluations,
@@ -34,7 +34,7 @@ export function AuditoriaDoSite({
   status,
   sobrescritaVocabulario: overrideVocabulary,
 }: {
-  site: AuditoriaDoSiteDados;
+  site: SiteAuditData;
   nota: number | null;
   numAvaliacoes: number | null;
   temInstagram: boolean;
@@ -44,7 +44,7 @@ export function AuditoriaDoSite({
   sobrescritaVocabulario?: Record<string, string> | null;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   const verifiedIn = site.verificado_em ? new Date(site.verificado_em) : null;
   const has: AuditItem[] = (site.checklist?.tem ?? []).filter((i): i is AuditItem => i in CHECKLIST_LABELS);
   const missing: AuditItem[] = (site.checklist?.falta ?? []).filter((i): i is AuditItem => i in CHECKLIST_LABELS);

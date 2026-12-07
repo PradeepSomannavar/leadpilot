@@ -39,10 +39,10 @@ import {
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
-import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
+import { AddressFields } from "@/components/contacts/CamposDeEndereco";
 
-import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
-import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
@@ -89,7 +89,7 @@ export function EditContactDialog({
   const org = useActiveOrg();
   const profile = countryProfile(org?.country);
   const update = useUpdateContact(contact.id);
-  const { definirCor: setColor } = useDefinirCorDaEtiqueta();
+  const { definirCor: setColor } = useSetTagColor();
   const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -237,7 +237,7 @@ export function EditContactDialog({
             <Label htmlFor="ec-birthdate">{t("Date of birth")}</Label>
             <Input id="ec-birthdate" type="date" {...form.register("birthdate")} />
           </div>
-          <CamposDeEndereco
+          <AddressFields
             idPrefix="ec"
             valores={address}
             onCampo={(fieldLocal, valueLocal2) => form.setValue(fieldLocal, valueLocal2, { shouldDirty: true })}
@@ -270,7 +270,7 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-tags">{t("Tags")}</Label>
-            <EtiquetasDoContato
+            <ContactTags
               inputId="ec-tags"
               value={tags}
               onPendente={setTagPending}

@@ -11,13 +11,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
 
-  CHAVE_DOS_TEMPLATES: ["message-templates"],
-  CHAVE_DOS_GRUPOS: ["message-template-groups"],
-  useMoverTemplate: () => ({ mutate: vi.fn(), isPending: false }),
+  MESSAGE_TEMPLATES_KEY: ["message-templates"],
+  GROUPS_KEY: ["message-template-groups"],
+  useMoveTemplate: () => ({ mutate: vi.fn(), isPending: false }),
 
-  useMoverGrupo: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useMoveGroup: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({
     data: [
       { id: "1", title: "Meu Pessoal", body: "Oi {{primeiro_nome}}", shortcut: "oi", owner_user_id: "u1" },

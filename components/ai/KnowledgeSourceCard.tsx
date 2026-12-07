@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
@@ -18,8 +18,8 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SourceStatusBadge, deriveBadgeStatus } from "@/components/ai/SourceStatusBadge";
-import { TrechosDoMaterialDialog } from "@/components/ai/TrechosDoMaterialDialog";
-import { EditarFaqDialog } from "@/components/ai/EditarFaqDialog";
+import { MaterialExcerptsDialog } from "@/components/ai/TrechosDoMaterialDialog";
+import { EditFaqDialog } from "@/components/ai/EditarFaqDialog";
 import {
   SOURCE_TYPE_BY_ID,
   canonicalizeSourceType,
@@ -72,7 +72,7 @@ export function KnowledgeSourceCard({
   isReindexing,
 }: Props) {
   const t = useT();
-  const tagOfLanguageLocal = useTagDeIdioma();
+  const tagOfLanguageLocal = useLanguageTag();
   const [viewingExcerpts, setViewingExcerpts] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -179,7 +179,7 @@ export function KnowledgeSourceCard({
               {t("See what it learned")}
             </Button>
             {viewingExcerpts ? (
-              <TrechosDoMaterialDialog
+              <MaterialExcerptsDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto
@@ -200,7 +200,7 @@ export function KnowledgeSourceCard({
               {t("Edit content")}
             </Button>
             {editing ? (
-              <EditarFaqDialog
+              <EditFaqDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto

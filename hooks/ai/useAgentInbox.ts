@@ -47,7 +47,7 @@ export function useUpdateInboxItem() {
   });
 }
 
-export function useDispararAcoesParadas() {
+export function useTriggerStalledActions() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (runId: string) => apiClient.post(`/api/v1/automation-rules/runs/${runId}/disparar`, {}),

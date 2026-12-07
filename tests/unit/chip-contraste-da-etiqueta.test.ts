@@ -197,10 +197,10 @@ describe("the chip's unique rendering path", () => {
     let usos = 0;
     for (const file of filesOfUi()) {
       const text = readFileSync(join(root, file), "utf8");
-      if (!text.includes("<ChipDeEtiqueta")) continue;
+      if (!text.includes("<TagChip")) continue;
 
 
-      for (const use of text.match(/<ChipDeEtiqueta[^>]*>/g) ?? []) {
+      for (const use of text.match(/<TagChip[^>]*>/g) ?? []) {
         usos += 1;
         expect(use, `${file} passou estilo ao chip: a frente vem da régua, não de quem o usa`).not.toContain(
           "style=",

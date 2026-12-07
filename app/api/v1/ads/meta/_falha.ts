@@ -7,7 +7,7 @@ interface Options {
   requestId?: string;
 }
 
-export function respostaDeFalha(
+export function failureResponse(
   failure: ReadFailure,
   detalhe: string,
   { requestId }: Options = {},
@@ -61,7 +61,7 @@ export function respostaDeFalha(
 }
 
 /** A missing credential is a configuration failure, not a read failure. */
-export function respostaSemConexao(
+export function noConnectionResponse(
   motivo: "sem_conexao" | "cifra_indisponivel",
   { requestId }: Options = {},
 ): NextResponse<ApiError> {

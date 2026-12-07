@@ -3,24 +3,24 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { EstadoDaCampanha } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
 import { EmptyState } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCampanhas } from "@/hooks/campanhas/useCampanhas";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useCampaigns } from "@/hooks/campanhas/useCampanhas";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Megaphone, Plus } from "@/lib/ui/icons";
 import { CAMPAIGN_STATUSES } from "@/lib/campanhas/tipos";
 
-export function ListaDeCampanhas() {
+export function CampaignList() {
   const t = useT();
 // The date follows the reader, not the language used to write the screen.
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const [status, setStatus] = useState<string>("");
   const filters = useMemo(() => ({ status: status || undefined, limit: 30 }), [status]);
-  const q = useCampanhas(filters);
+  const q = useCampaigns(filters);
   const campaigns = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
 
   return (
@@ -108,7 +108,7 @@ export function ListaDeCampanhas() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="text-sm text-muted-foreground">{when(c, t, language)}</span>
-                  <EstadoDaCampanha status={c.status} />
+                  <CampaignState status={c.status} />
                 </div>
               </Link>
             ))}

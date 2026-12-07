@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
@@ -32,7 +32,7 @@ export default async function TrunkSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={translate("SIP trunk", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("SIP trunk", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate(
             "Registration credentials for your SIP provider (Asterisk/AudioSocket). After saving, apply the block below on",
@@ -41,7 +41,7 @@ export default async function TrunkSettingsPage() {
           <code>asterisk/pjsip.conf</code>{" "}
           {translate("on the VPS — applying it is still manual.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       <TrunkSettingsClient initialData={(data as TrunkSettingsRow | null) ?? null} canWrite={canWrite} />
     </div>
   );

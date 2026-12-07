@@ -14,16 +14,16 @@ import { organizationsWithTemporaryPassword } from "@/lib/auth/senha-provisoria"
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
-export type TrocaSenhaProvisoriaResult = {
+export type ChangeTemporaryPasswordResult = {
   ok: false;
   error: "validation_error" | "session_expired" | "not_required" | "same_password" | "update_failed";
   details?: Record<string, unknown>;
 };
 
 /** The MANDATORY password change on first access (#3876). */
-export async function trocarSenhaProvisoria(
+export async function changeTemporaryPassword(
   input: ResetPasswordInput,
-): Promise<TrocaSenhaProvisoriaResult> {
+): Promise<ChangeTemporaryPasswordResult> {
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return {

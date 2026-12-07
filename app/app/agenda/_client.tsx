@@ -2,27 +2,27 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { EntradaDaAgenda } from "@/components/agenda/EntradaDaAgenda";
-import { EnderecoDaMarcacao } from "@/components/agenda/EnderecoDaMarcacao";
-import { VinculoDaMarcacao } from "@/components/agenda/VinculoDaMarcacao";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { CalendarEntry } from "@/components/agenda/EntradaDaAgenda";
+import { BookingLocation } from "@/components/agenda/EnderecoDaMarcacao";
+import { BookingLink } from "@/components/agenda/VinculoDaMarcacao";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 
 import { addDays, format, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import * as React from "react";
 
-import { AvisoDaConexaoGoogle } from "./_components/AvisoDaConexaoGoogle";
-import { CamadaDatasDosNegocios } from "./_components/CamadaDatasDosNegocios";
-import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
+import { GoogleConnectionNotice } from "./_components/AvisoDaConexaoGoogle";
+import { DealDatesLayer } from "./_components/CamadaDatasDosNegocios";
+import { GoogleConnectionCard } from "./_components/CartaoDaConexaoGoogle";
 
-import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
-import { PainelDoDia } from "@/components/agenda/PainelDoDia";
-import { ReservasColetivas } from "@/components/agenda/ReservasColetivas";
-import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
-import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
-import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
-import { EmptyAgenda } from "@/components/empty";
+import { InteractiveCalendar } from "@/components/agenda/AgendaInterativa";
+import { DailyDashboard } from "@/components/agenda/PainelDoDia";
+import { GroupBookings } from "@/components/agenda/ReservasColetivas";
+import { PeopleFilter } from "@/components/agenda/FiltroDePessoas";
+import { CalendarHistory } from "@/components/agenda/HistoricoDaAgenda";
+import type { Appointment, AvailableSlot, CalendarView } from "@/components/agenda/tipos";
+import { EmptyCalendar } from "@/components/empty";
 import { locationLabel } from "@/lib/agenda/locais";
 import {
   MAX_TEAM_GUESTS,
@@ -35,29 +35,29 @@ import { localDayAnchor } from "@/lib/agenda/semana-semente";
 import { wallDate, localDayISO, partsInTimeZone } from "@/lib/agenda/fuso";
 import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
 import type { LayerChoice } from "@/lib/agenda/preferencia-da-camada";
-import { definirCamadaDatasDosNegocios } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
+import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
 import { isBoardAvailable } from "@/lib/agenda/quadro-por-profissional";
 import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/agenda/recorte-da-grade";
 import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
 import { useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
 import { Button } from "@/components/ui/button";
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAgendamentos } from "@/hooks/agenda/useAgendamentos";
-import { useFechamentosDaGrade } from "@/hooks/agenda/useFechamentosDaGrade";
-import { useHorariosLivres } from "@/hooks/agenda/useHorariosLivres";
-import { useMarcarAgendamento } from "@/hooks/agenda/useMarcarAgendamento";
+import { useAppointments } from "@/hooks/agenda/useAgendamentos";
+import { useCalendarGridClosures } from "@/hooks/agenda/useFechamentosDaGrade";
+import { useAvailableSlots } from "@/hooks/agenda/useHorariosLivres";
+import { useBookAppointment } from "@/hooks/agenda/useMarcarAgendamento";
 import {
-  useCancelarAgendamento,
-  useRegistrarDesfecho,
-  useRemarcarAgendamento,
+  useCancelAppointment,
+  useRecordOutcome,
+  useRescheduleAppointment,
 } from "@/hooks/agenda/useRemarcarAgendamento";
-import { usePessoasDaAgenda } from "@/hooks/agenda/usePessoasDaAgenda";
+import { useCalendarPeople } from "@/hooks/agenda/usePessoasDaAgenda";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
 import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 import { cn } from "@/lib/utils";
 
-const VIEWS: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
+const VIEWS: Array<{ id: CalendarView; rotulo: string }> = [
   { id: "dia", rotulo: "Day" },
   { id: "semana", rotulo: "Week" },
   { id: "mes", rotulo: "Month" },
@@ -67,7 +67,7 @@ const VIEWS: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
 ];
 
 /** The calendar screen. */
-export function AgendaClient({
+export function CalendarClient({
   tituloDaAgenda,
   fusoDaAgenda: calendarTimeZone,
   fusoDeApresentacao: displayTimeZone,
@@ -117,7 +117,7 @@ export function AgendaClient({
     localDetalhes: string | null;
   }>;
   /** Current week, resolved on the server because `GET /agendamentos` does not exist. */
-  agendamentosIniciais: Agendamento[];
+  agendamentosIniciais: Appointment[];
   /**
    * Whether the logged-in user can book, using the same minimum role as the route
    * (`requireRole("agent")` in `app/api/v1/agenda/agendamentos/route.ts`).
@@ -131,7 +131,7 @@ export function AgendaClient({
   /** The user's saved selection for the "Deal dates" layer (#4436). */
   escolhaDaCamada?: LayerChoice;
 }) {
-  const dateLocale = useLocaleDeData();
+  const dateLocale = useDateLocale();
   const t = useT();
   const router = useRouter();
   const [bookingOpen, setBookingOpen] = React.useState(false);
@@ -174,11 +174,11 @@ export function AgendaClient({
   }, [resetLink]);
   /** Save the selection for the "Deal dates" layer (#4436). */
   const saveLayerSelection = React.useCallback((selection: LayerChoice) => {
-    void definirCamadaDatasDosNegocios(selection);
+    void setDealDatesLayer(selection);
   }, []);
   // Time selected by clicking the grid. If set, open the panel at confirmation
   // for that time; otherwise ask for a day as usual.
-  const [selectedSlot, setSelectedSlot] = React.useState<HorarioLivre | null>(null);
+  const [selectedSlot, setSelectedSlot] = React.useState<AvailableSlot | null>(null);
   // Rescheduling reuses the booking panel: selecting a new time is the same
   // action as selecting the original one, so it needs no separate screen.
   const [reschedulingId, setReschedulingId] = React.useState<string | null>(null);
@@ -210,10 +210,10 @@ export function AgendaClient({
    * appointments, where a title such as "Work order 1234" identifies the visit.
    */
   const [customTitle, setCustomTitle] = React.useState("");
-  const book = useMarcarAgendamento();
-  const reschedule = useRemarcarAgendamento();
-  const cancel = useCancelarAgendamento();
-  const recordOutcome = useRegistrarDesfecho();
+  const book = useBookAppointment();
+  const reschedule = useRescheduleAppointment();
+  const cancel = useCancelAppointment();
+  const recordOutcome = useRecordOutcome();
   // ⚠️ This used to be `tiposIniciais[0] ?? null`: a constant with no selector
   // anywhere.
   const searchParams = useSearchParams();
@@ -239,7 +239,7 @@ export function AgendaClient({
     [searchParams, pathname],
   );
   const location = editedLocation ?? eventType?.localDetalhes ?? "";
-  const [selectedView, setView] = React.useState<VisaoDaAgenda>("semana");
+  const [selectedView, setView] = React.useState<CalendarView>("semana");
   /** On mobile, open the calendar in day view rather than week view. */
   React.useEffect(() => {
     // The lint rule is generally right, but switching views is the point here.
@@ -262,12 +262,12 @@ export function AgendaClient({
 
   // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
   // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/agenda/lista-de-pessoas.ts`).
-  const { data: staff = [] } = usePessoasDaAgenda();
+  const { data: staff = [] } = useCalendarPeople();
 
   // Show the board only with at least two staff members who have calendars (doc 307).
   // Count them from the same list as the staff filter.
   const canShowBoard = isBoardAvailable(staff.length);
-  const view: VisaoDaAgenda =
+  const view: CalendarView =
     selectedView === "quadro" && !canShowBoard ? "semana" : selectedView;
 
   // The date range follows the month displayed in the panel.
@@ -317,8 +317,8 @@ export function AgendaClient({
   const matchesServerRange =
     gridRange.de === serverRange.de && gridRange.ate === serverRange.ate;
 
-  const { data: liveAppointments } = useAgendamentos(gridRange);
-  const allAppointments: Agendamento[] =
+  const { data: liveAppointments } = useAppointments(gridRange);
+  const allAppointments: Appointment[] =
     liveAppointments ?? (matchesServerRange ? initialAppointments : []);
 
   const appointments = React.useMemo(
@@ -339,7 +339,7 @@ export function AgendaClient({
 
   // Use the same route as the AI so the screen and agent offer exactly
   // the same time slots.
-  const { data: slots, isError: slotsFailed } = useHorariosLivres(
+  const { data: slots, isError: slotsFailed } = useAvailableSlots(
     bookingOpen && eventType
       ? {
           event_type_id: eventType.id,
@@ -383,7 +383,7 @@ export function AgendaClient({
 
   // Read closed time blocks from "Days outside the routine", filtered to the
   // same staff member as the appointments.
-  const { data: liveClosures } = useFechamentosDaGrade(gridRange, calendarTimeZone);
+  const { data: liveClosures } = useCalendarGridClosures(gridRange, calendarTimeZone);
   const gridClosures = React.useMemo(
     () =>
       (liveClosures ?? []).filter((f) => filteredStaffId === null || f.responsavelId === filteredStaffId),
@@ -412,18 +412,18 @@ export function AgendaClient({
       data-fuso={displayTimeZone ?? "organizacao"}
       className="flex h-full flex-col gap-4 p-6"
     >
-      {initialEventTypes.some((eventType) => eventType.servicoColetivo) && <ReservasColetivas today={todayInOrganization} zone={calendarTimeZone} canWrite={canBook}/>}
+      {initialEventTypes.some((eventType) => eventType.servicoColetivo) && <GroupBookings today={todayInOrganization} zone={calendarTimeZone} canWrite={canBook}/>}
       {/*
         `useSearchParams` requires Suspense; without the boundary, Next fails
         the route build. Use a null fallback because visitors arriving through
         normal navigation have no query string and no notice.
       */}
       <React.Suspense fallback={null}>
-        <AvisoDaConexaoGoogle />
-        <EntradaDaAgenda onContext={onContext} />
+        <GoogleConnectionNotice />
+        <CalendarEntry onContext={onContext} />
       </React.Suspense>
 
-      <CartaoDaConexaoGoogle
+      <GoogleConnectionCard
         configurado={googleConfigured}
         falta={missingGoogleSettings}
         linkDeConfiguracao={googleSettingsLink}
@@ -534,7 +534,7 @@ export function AgendaClient({
             the row overflows and `overflow-x: hidden` silently clips the
             view switcher. */}
         <div className="flex flex-wrap items-center gap-3">
-          <FiltroDePessoas pessoas={staff} isolada={filteredStaffId} onIsolar={setFilteredStaffId} />
+          <PeopleFilter pessoas={staff} isolada={filteredStaffId} onIsolar={setFilteredStaffId} />
           <div
             data-testid="alternador-de-visao"
             className="flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5"
@@ -586,7 +586,7 @@ export function AgendaClient({
         returns `null`. In that case this change leaves the previous screen
         untouched.
       */}
-      <CamadaDatasDosNegocios
+      <DealDatesLayer
         funis={pipelinesWithDates ?? []}
         janela={layerDateRange}
         escolhaInicial={layerSelection}
@@ -667,7 +667,7 @@ export function AgendaClient({
           <div className="grid shrink-0 gap-3 rounded-lg border p-3 lg:grid-cols-2">
             {!reschedulingId ? (
               <div className="lg:col-span-2">
-                <VinculoDaMarcacao
+                <BookingLink
                   contactId={contactId}
                   conversationId={conversationId}
                   onChange={(contact, conversation) => selectLink({ contact, conversation })}
@@ -833,7 +833,7 @@ export function AgendaClient({
             ) : null}
             {!reschedulingId ? (
               <>
-                <EnderecoDaMarcacao value={location} onChange={setEditedLocation} />
+                <BookingLocation value={location} onChange={setEditedLocation} />
                 <div>
                   <label className="block" htmlFor="observacao-do-compromisso">
                     {t("Note")}{" "}
@@ -858,7 +858,7 @@ export function AgendaClient({
           </div>
           {eventType && (
             <div className="mt-4 shrink-0">
-              <PainelDeMarcacao
+              <BookingPanel
                 // Open in the organization's current month, like the adjacent grid.
                 ancora={localDayAnchor(todayInOrganization)}
                 agora={new Date()}
@@ -1087,7 +1087,7 @@ export function AgendaClient({
         draws the block at the right time. Busy time remains visible where it
         is useful.
       */}
-      <HistoricoDaAgenda
+      <CalendarHistory
         agendamentos={actionableAppointments}
         pessoas={staff}
         agora={new Date()}
@@ -1138,7 +1138,7 @@ export function AgendaClient({
       />
 
       {/* ⚠️ Keep the grid visible even when empty, a bug found in CI.
-          A ternary used to show `EmptyAgenda` in place of `GradeDaAgenda`
+          A ternary used to show `EmptyCalendar` in place of `GradeDaAgenda`
           with zero appointments. On a fresh installation, the first visit
           showed no calendar at all: no week, no time slots, and a view
           switcher that did nothing.
@@ -1153,7 +1153,7 @@ export function AgendaClient({
           `agenda-tela-do-produto`. */}
       {appointments.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-4">
-          <EmptyAgenda />
+          <EmptyCalendar />
         </div>
       ) : null}
       {/* Read-only day panel (#4029, outcome 3), only in day view. It shows
@@ -1162,13 +1162,13 @@ export function AgendaClient({
           are for a day. In week view, a row for each day's total would no
           longer answer the question this summary is meant to answer. */}
       {view === "dia" && initialEventTypes.some((eventType) => eventType.servicoColetivo) ? (
-        <PainelDoDia dia={localDayISO(anchorDate, calendarTimeZone)} fuso={calendarTimeZone} />
+        <DailyDashboard dia={localDayISO(anchorDate, calendarTimeZone)} fuso={calendarTimeZone} />
       ) : null}
       {/* Interactive grid: click a free block to book, or drag a card to
           reschedule. `AgendaInterativa` handles slot queries for the visible
           range, rescheduling proposals, and optimistic updates with rollback.
           This screen only supplies the context it already has. */}
-      <AgendaInterativa
+      <InteractiveCalendar
         fuso={calendarTimeZone}
         visao={view}
         ancora={anchorDate}

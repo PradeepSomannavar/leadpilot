@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { alterarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { updateAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/agenda/encaixe";
 import { supabasePort } from "@/lib/agenda/encaixe-supabase";
 import { ApiError } from "@/lib/api/types";
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       const supabase = await createClient();
       const result = await acceptWaitlistOffer(porta, entrada, async (appointmentId) => {
         try {
-          await alterarAgendamentoHandler(
+          await updateAppointmentHandler(
             supabase,
             { organization_id: organizationId, actor: { type: "user", id: authz.user.id, role: authz.org.role }, requestId },
             { id: appointmentId, status: "confirmed" },

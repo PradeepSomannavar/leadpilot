@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminCli
 
 import { combineInterfaces } from "@/lib/navigation/interface";
 
-import { atualizarBloqueioAteAssumir, atualizarInterfaceDaEmpresa } from "./atualizarInterfaceDaEmpresa";
+import { updateLockUntilTakeover, updateCompanyInterface } from "./atualizarInterfaceDaEmpresa";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -61,13 +61,13 @@ beforeEach(() => {
 describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
   it("changing the menu preserves the saved lock", async () => {
     const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
-    expect(await atualizarInterfaceDaEmpresa({ preset: "simplificada" })).toEqual({ ok: true });
+    expect(await updateCompanyInterface({ preset: "simplificada" })).toEqual({ ok: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada", bloquearAteAssumir: true } }]);
   });
 
   it("a stale `true` from mount does not re-enable a lock disabled later", async () => {
     const updates = mockAdminWith({ preset: "completa" });
-    await atualizarInterfaceDaEmpresa({ preset: "simplificada", bloquearAteAssumir: true });
+    await updateCompanyInterface({ preset: "simplificada", bloquearAteAssumir: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
 });
@@ -75,7 +75,7 @@ describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
 describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
   it("enabling the lock preserves destinations saved after mount", async () => {
     const updates = mockAdminWith({ preset: "completa", destinos: ["/app/inbox"] });
-    expect(await atualizarBloqueioAteAssumir(true)).toEqual({ ok: true });
+    expect(await updateLockUntilTakeover(true)).toEqual({ ok: true });
     expect(updates).toEqual([
       { interface_settings: { preset: "completa", destinos: ["/app/inbox"], bloquearAteAssumir: true } },
     ]);
@@ -83,12 +83,12 @@ describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
 
   it("disabling the lock removes the key and leaves the menu unchanged", async () => {
     const updates = mockAdminWith({ preset: "simplificada", bloquearAteAssumir: true });
-    await atualizarBloqueioAteAssumir(false);
+    await updateLockUntilTakeover(false);
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
 
   it("rejects non-boolean input before reading anything", async () => {
-    expect(await atualizarBloqueioAteAssumir("true" as never)).toEqual({ ok: false, error: "validation_failed" });
+    expect(await updateLockUntilTakeover("true" as never)).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 });
@@ -96,7 +96,7 @@ describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
 describe("two keys sharing one field (#3012 × #3179)", () => {
   it("enabling the lock in the Inbox card does not clear purchase fields", async () => {
     const updates = mockAdminWith({ preset: "completa", compras_campos: ["destino"] });
-    await atualizarBloqueioAteAssumir(true);
+    await updateLockUntilTakeover(true);
     expect(updates).toEqual([
       { interface_settings: { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true } },
     ]);
@@ -104,7 +104,7 @@ describe("two keys sharing one field (#3012 × #3179)", () => {
 
   it("saving purchase fields in the Menu card does not clear the lock", async () => {
     const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
-    await atualizarInterfaceDaEmpresa({ preset: "completa", compras_campos: ["destino", "hospedagem"] });
+    await updateCompanyInterface({ preset: "completa", compras_campos: ["destino", "hospedagem"] });
     expect(updates).toEqual([
       {
         interface_settings: {

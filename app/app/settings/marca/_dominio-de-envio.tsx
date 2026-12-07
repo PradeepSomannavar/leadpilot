@@ -7,8 +7,8 @@
 import { useState, useTransition } from "react";
 
 import {
-  conferirDominioDeEnvio,
-  type ResultadoDaConferenciaDoDominio,
+  checkSendingDomain,
+  type DomainCheckResult,
 } from "@/app/actions/settings/conferirDominioDeEnvio";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ const CLASSE_DO_ESTADO: Record<RecordStatus, string> = {
   indisponivel: "border-amber-600/40 text-amber-700 dark:text-amber-400",
 };
 
-export function DominioDeEnvio({
+export function SendingDomain({
   dominioInicial,
   idioma,
   contaIndisponivel = false,
@@ -126,7 +126,7 @@ export function DominioDeEnvio({
   function conferir(evento: React.FormEvent) {
     evento.preventDefault();
     iniciar(async () => {
-      const resultado: ResultadoDaConferenciaDoDominio = await conferirDominioDeEnvio();
+      const resultado: DomainCheckResult = await checkSendingDomain();
       if (!resultado.ok) {
         setDiagnostico(null);
         setErro(resultado.error);

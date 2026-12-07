@@ -14,12 +14,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
-  useAvisoDeAgendamento,
-  useGruposDaConexao,
-  useSalvarAvisoDeAgendamento,
-  useTestarAvisoDeAgendamento,
+  useAppointmentNotice,
+  useConnectionGroups,
+  useSaveAppointmentNotice,
+  useTestAppointmentNotice,
 } from "@/hooks/agenda/useAvisoDeAgendamento";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import {
   SEM_GRUPO,
@@ -78,9 +78,9 @@ function draftFromState(state: AppointmentNoticeScreenState): Draft {
   };
 }
 
-export function AvisoDeAgendamento() {
+export function AppointmentNotice() {
   const t = useT();
-  const { data: state, isLoading, error } = useAvisoDeAgendamento();
+  const { data: state, isLoading, error } = useAppointmentNotice();
 
   if (isLoading) {
     return (
@@ -119,9 +119,9 @@ export function AvisoDeAgendamento() {
 
 function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) {
   const t = useT();
-  const saveMutation = useSalvarAvisoDeAgendamento();
-  const testMutation = useTestarAvisoDeAgendamento();
-  const examplePhone = useTelefoneExemplo();
+  const saveMutation = useSaveAppointmentNotice();
+  const testMutation = useTestAppointmentNotice();
+  const examplePhone = useExamplePhone();
   const [draft, setDraft] = useState<Draft>(() => draftFromState(state));
   const [contactConfirmation, setContactConfirmation] = useState<string | null>(null);
 
@@ -139,7 +139,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
   const hasSavedConfig = state.config !== null;
   const caseAlertConnection = state.conexoes.find((c) => c.id === state.aviso_de_caso?.channel_session_id);
   const sendingConnection = draftSenderConnection(draft, state.aviso_de_caso);
-  const groups = useGruposDaConexao(sendingConnection);
+  const groups = useConnectionGroups(sendingConnection);
   // Changing the sending connection clears the group, which belonged to the previous connection (R1, issue #1).
   const updateDraft = (change: Partial<Draft>) =>
     setDraft((r) => changeNoticeDraft(r, change, state.aviso_de_caso));

@@ -13,11 +13,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useAdicionarTelefone } from "@/hooks/contacts/useAdicionarTelefone";
-import { useEditarTelefone } from "@/hooks/contacts/useEditarTelefone";
-import { useEditarTelefonePrincipal } from "@/hooks/contacts/useEditarTelefonePrincipal";
-import { useRemoverTelefone } from "@/hooks/contacts/useRemoverTelefone";
-import { useTornarTelefonePrincipal } from "@/hooks/contacts/useTornarTelefonePrincipal";
+import { useAddPhone } from "@/hooks/contacts/useAdicionarTelefone";
+import { useEditPhone } from "@/hooks/contacts/useEditarTelefone";
+import { useEditPrimaryPhone } from "@/hooks/contacts/useEditarTelefonePrincipal";
+import { useRemovePhone } from "@/hooks/contacts/useRemoverTelefone";
+import { useMakePhonePrimary } from "@/hooks/contacts/useTornarTelefonePrincipal";
 import { ApiError } from "@/lib/api/types";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import type {
@@ -27,9 +27,9 @@ import type {
   PhoneWhatsApp,
 } from "@/lib/types/contacts";
 
-export type TelefoneExtraDaFicha = ExtraPhone & { id: string };
+export type RecordExtraPhone = ExtraPhone & { id: string };
 
-export function textoDoTipoDoTelefone(
+export function phoneTypeText(
   typeLocal: string | null | undefined,
   t: (text: string) => string,
 ): string | null {
@@ -39,7 +39,7 @@ export function textoDoTipoDoTelefone(
   return null;
 }
 
-export function textoDoWhatsappDoTelefone(
+export function phoneWhatsAppText(
   whatsapp: string | null | undefined,
   t: (textLocal: string) => string,
 ): string | null {
@@ -49,7 +49,7 @@ export function textoDoWhatsappDoTelefone(
   return null;
 }
 
-export function mensagemDeErro(err: unknown, t: (textLocal2: string) => string): string {
+export function errorMessage(err: unknown, t: (textLocal2: string) => string): string {
   if (err instanceof ApiError) {
     const ofServer = err.message?.trim();
     if (ofServer && ofServer !== err.code) return ofServer;
@@ -122,7 +122,7 @@ function SelectorOfWhatsapp({
   );
 }
 
-export function TelefonesDaFicha({
+export function RecordPhones({
   contato: contact,
   podeEditar: canEdit,
 }: {
@@ -131,14 +131,14 @@ export function TelefonesDaFicha({
 }) {
   const t = useT();
   const contactId = contact.id;
-  const extras = (contact.additional_phones ?? []) as TelefoneExtraDaFicha[];
+  const extras = (contact.additional_phones ?? []) as RecordExtraPhone[];
   const hasExtra = extras.length > 0;
 
-  const add = useAdicionarTelefone(contactId);
-  const editExtra = useEditarTelefone(contactId);
-  const editPrimary = useEditarTelefonePrincipal(contactId);
-  const removeExtra = useRemoverTelefone(contactId);
-  const makePrimary = useTornarTelefonePrincipal(contactId);
+  const add = useAddPhone(contactId);
+  const editExtra = useEditPhone(contactId);
+  const editPrimary = useEditPrimaryPhone(contactId);
+  const removeExtra = useRemovePhone(contactId);
+  const makePrimary = useMakePhonePrimary(contactId);
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [draft, setDraft] = useState<Draft>(DRAFT_EMPTY);
@@ -174,7 +174,7 @@ export function TelefonesDaFicha({
     setEditing({ modo: "principal" });
   }
 
-  function openEditingOfExtra(extra: TelefoneExtraDaFicha) {
+  function openEditingOfExtra(extra: RecordExtraPhone) {
     setError(null);
     setDraft({
       numero: "",
@@ -215,7 +215,7 @@ export function TelefonesDaFicha({
       }
       closeEditing();
     } catch (err) {
-      setError(mensagemDeErro(err, t));
+      setError(errorMessage(err, t));
     }
   }
 
@@ -224,7 +224,7 @@ export function TelefonesDaFicha({
     try {
       await removeExtra.mutateAsync(id);
     } catch (err) {
-      setError(mensagemDeErro(err, t));
+      setError(errorMessage(err, t));
     }
   }
 
@@ -233,7 +233,7 @@ export function TelefonesDaFicha({
     try {
       await makePrimary.mutateAsync(id);
     } catch (err) {
-      setError(mensagemDeErro(err, t));
+      setError(errorMessage(err, t));
     }
   }
 
@@ -305,14 +305,14 @@ export function TelefonesDaFicha({
             <li className="flex flex-wrap items-center gap-2">
               <span>{phoneForDisplay(contact.phone_number)}</span>
               {hasExtra && <Badge variant="secondary">{t("Primary")}</Badge>}
-              {textoDoTipoDoTelefone(contact.phone_type, t) && (
+              {phoneTypeText(contact.phone_type, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoTipoDoTelefone(contact.phone_type, t)}
+                  {phoneTypeText(contact.phone_type, t)}
                 </span>
               )}
-              {textoDoWhatsappDoTelefone(contact.phone_whatsapp, t) && (
+              {phoneWhatsAppText(contact.phone_whatsapp, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoWhatsappDoTelefone(contact.phone_whatsapp, t)}
+                  {phoneWhatsAppText(contact.phone_whatsapp, t)}
                 </span>
               )}
               {contact.phone_label && (
@@ -345,14 +345,14 @@ export function TelefonesDaFicha({
           {extras.map((extra) => (
             <li key={extra.id} className="flex flex-wrap items-center gap-2">
               <span>{phoneForDisplay(extra.phone_number)}</span>
-              {textoDoTipoDoTelefone(extra.type, t) && (
+              {phoneTypeText(extra.type, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoTipoDoTelefone(extra.type, t)}
+                  {phoneTypeText(extra.type, t)}
                 </span>
               )}
-              {textoDoWhatsappDoTelefone(extra.whatsapp, t) && (
+              {phoneWhatsAppText(extra.whatsapp, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoWhatsappDoTelefone(extra.whatsapp, t)}
+                  {phoneWhatsAppText(extra.whatsapp, t)}
                 </span>
               )}
               {extra.label && <span className="text-xs text-muted-foreground">{extra.label}</span>}

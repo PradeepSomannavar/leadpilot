@@ -4,8 +4,8 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import {
-  definirConteudoNaTelaBloqueada,
-  type ErroTelaBloqueada,
+  setLockScreenContent,
+  type LockScreenError,
 } from "@/app/actions/settings/definirConteudoNaTelaBloqueada";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
@@ -26,7 +26,7 @@ const OPCOES: Record<LockScreenContent, { titulo: string; explicacao: string }> 
   },
 };
 
-const ERROS: Record<ErroTelaBloqueada, string> = {
+const ERROS: Record<LockScreenError, string> = {
   invalido: "Invalid option.",
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -36,7 +36,7 @@ const ERROS: Record<ErroTelaBloqueada, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-export function EscolhaDaTelaBloqueada({
+export function LockScreenChoice({
   valorInicial,
   podeEditar,
 }: {
@@ -51,7 +51,7 @@ export function EscolhaDaTelaBloqueada({
     const anterior = valor;
     setValor(novo);
     startTransition(async () => {
-      const r = await definirConteudoNaTelaBloqueada(novo);
+      const r = await setLockScreenContent(novo);
       if (r.ok) {
         toast.success(t("Saved"));
       } else {

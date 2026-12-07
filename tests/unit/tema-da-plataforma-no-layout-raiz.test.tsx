@@ -11,7 +11,7 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
   platformThemeCss: mocks.css,
 }));
 
-import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
+import { PlatformThemeStyle } from "@/app/tema-da-plataforma";
 
 const CSS_DO_THEME = `:root:root {
   --color-bg: #f6f6f4;
@@ -26,7 +26,7 @@ async function document() {
     <html lang="pt-BR" data-theme="light">
       {/* eslint-disable-next-line @next/next/no-head-element -- the test document IS
           the root layout `<html>`; it is not a Next page, but the SSR it performs. */}
-      <head>{await EstiloDoTemaDaPlataforma()}</head>
+      <head>{await PlatformThemeStyle()}</head>
       <body />
     </html>,
   );

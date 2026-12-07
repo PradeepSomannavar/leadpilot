@@ -27,7 +27,7 @@ import {
   Trash,
 } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { ORDEM_DOS_TIPOS, VISUAL_DO_PASSO, resumirPasso } from "../../_components/visuais";
+import { TYPE_ORDER, STEP_VISUAL, summarizeStep } from "../../_components/visuais";
 
 interface Props {
   configuracao: CadenceConfig;
@@ -45,7 +45,7 @@ interface Props {
 const ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
 
 /** The cadence flow runs from top to bottom, like the HubSpot builder. */
-export function CanvasDoFluxo({ passos: steps, ...props }: Props & { passos: Step[] }) {
+export function FlowCanvas({ passos: steps, ...props }: Props & { passos: Step[] }) {
   const t = useT();
   const [zoomIdx, setZoomIdx] = useState(3);
   const zoom = ZOOMS[zoomIdx] ?? 1;
@@ -200,8 +200,8 @@ function Connector({
             <p className="px-2 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-text-muted">
               {t("Add step")}
             </p>
-            {ORDEM_DOS_TIPOS.map((stepType) => {
-              const v = VISUAL_DO_PASSO[stepType];
+            {TYPE_ORDER.map((stepType) => {
+              const v = STEP_VISUAL[stepType];
               const Icon = v.icon;
               return (
                 <button
@@ -243,7 +243,7 @@ function StepCard({
   onExcluir: onDelete,
 }: Props & { passo: Step }) {
   const t = useT();
-  const v = VISUAL_DO_PASSO[step.tipo];
+  const v = STEP_VISUAL[step.tipo];
   const Icon = v.icon;
   const issues = errors.get(step.id) ?? [];
   const n = stepNumbers.get(step.id) ?? 0;
@@ -296,7 +296,7 @@ function StepCard({
         onClick={() => onSelect(step.id)}
         className="block w-full px-3 py-3 text-center text-sm text-text hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500"
       >
-        <span className="line-clamp-3 break-words">{highlightVariables(resumirPasso(step, t))}</span>
+        <span className="line-clamp-3 break-words">{highlightVariables(summarizeStep(step, t))}</span>
         {step.tipo === "email" && step.corpo.trim() && (
           <span className="mt-1 line-clamp-2 block text-xs text-text-muted">
             {highlightVariables(step.corpo.replace(/\s+/g, " ").trim())}

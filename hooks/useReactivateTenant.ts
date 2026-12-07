@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import { avisarSeNadaMudou, type ResultadoDaTransicao } from "@/hooks/avisarSeNadaMudou";
+import { notifyIfUnchanged, type TransitionResult } from "@/hooks/avisarSeNadaMudou";
 
 export interface ReactivateTenantPayload {
   id: string;
@@ -16,11 +16,11 @@ export function useReactivateTenant() {
 
   return useMutation({
     mutationFn: ({ id, reason }: ReactivateTenantPayload) =>
-      apiClient.post<ResultadoDaTransicao>(`/api/v1/admin/tenants/${id}/reactivate`, { reason }),
+      apiClient.post<TransitionResult>(`/api/v1/admin/tenants/${id}/reactivate`, { reason }),
     onSuccess: (response, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["admin", "tenant", variables.id] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "tenants"] });
-      if (!avisarSeNadaMudou(response, t)) toast.success(t("Tenant reactivated successfully"));
+      if (!notifyIfUnchanged(response, t)) toast.success(t("Tenant reactivated successfully"));
     },
     onError: (err: Error) => {
       toast.error(t("Error reactivating tenant"), { description: err.message });

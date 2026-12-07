@@ -14,7 +14,7 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { META_ID_PATTERN } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoIdentidadeDaConversao =
+export type ConversionIdentityResult =
   | { ok: true }
   | {
       ok: false;
@@ -38,11 +38,11 @@ const entradaSchema = z.object({
   whatsapp_business_account_id: idMeta,
 });
 
-export type IdentidadeDaConversaoInput = z.infer<typeof entradaSchema>;
+export type ConversionIdentityInput = z.infer<typeof entradaSchema>;
 
-export async function definirIdentidadeDaConversao(
-  input: IdentidadeDaConversaoInput,
-): Promise<ResultadoIdentidadeDaConversao> {
+export async function setConversionIdentity(
+  input: ConversionIdentityInput,
+): Promise<ConversionIdentityResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

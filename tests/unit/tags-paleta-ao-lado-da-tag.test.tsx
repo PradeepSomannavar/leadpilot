@@ -34,7 +34,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 
 const pintado = (el: HTMLElement) => (el.getAttribute("style") ?? "").replace(/\s/g, "");
 const readingsOfColors = () =>
@@ -44,7 +44,7 @@ function build(element: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ProvedorDeCoresDasEtiquetas>{element}</ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>{element}</TagColorsProvider>
     </QueryClientProvider>,
   );
 }

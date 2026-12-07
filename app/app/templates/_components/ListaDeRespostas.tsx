@@ -23,7 +23,7 @@ import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import { replySections } from "@/lib/templates/grupos";
 
 /** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
-export interface PropsDeLista {
+export interface ListProps {
   templates: MessageTemplate[];
   podeMover: (template: MessageTemplate) => boolean;
   onEditar: (template: MessageTemplate) => void;
@@ -149,7 +149,7 @@ function ItemDeResposta({
  * A LISTA PLANA — o que a tela renderiza quando não há grupo nenhum. É o
  * componente de antes dos grupos, inteiro:
  */
-export function ListaPlana({ templates, podeMover, onEditar, onExcluir, aoSoltar }: PropsDeLista) {
+export function FlatList({ templates, podeMover, onEditar, onExcluir, aoSoltar }: ListProps) {
   return (
     <DragDropContext onDragEnd={aoSoltar}>
       <Droppable droppableId="respostas-rapidas">
@@ -190,11 +190,11 @@ export function ListaPlana({ templates, podeMover, onEditar, onExcluir, aoSoltar
 }
 
 /** O `droppableId` de uma seção — o mesmo vocabulário que o pai lê no `DropResult`. */
-export function chaveDaSecao(grupo: ReplyGroup | null): string {
+export function sectionKey(grupo: ReplyGroup | null): string {
   return grupo ? `grupo:${grupo.id}` : "sem-grupo";
 }
 
-interface PropsAgrupada extends PropsDeLista {
+interface PropsAgrupada extends ListProps {
   grupos: ReplyGroup[];
   /** Só `manager+` vê renomear/excluir/reordenar — a mesma régua da policy. */
   podeGerirGrupos: boolean;
@@ -207,7 +207,7 @@ interface PropsAgrupada extends PropsDeLista {
  * A LISTA EM SEÇÕES (#3245). Os cabeçalhos são os grupos, na ordem deles, com a
  * seção "Sem grupo" no fim — e ela só aparece quando existe resposta sem grupo …
  */
-export function ListaAgrupada({
+export function GroupedList({
   templates,
   grupos,
   podeMover,
@@ -222,13 +222,13 @@ export function ListaAgrupada({
   const t = useT();
   const secoes = replySections(templates, grupos);
   // Defesa: quem chama já conferiu que há grupo. Sem grupo, a lista de hoje.
-  if (!secoes) return <ListaPlana {...{ templates, podeMover, onEditar, onExcluir, aoSoltar }} />;
+  if (!secoes) return <FlatList {...{ templates, podeMover, onEditar, onExcluir, aoSoltar }} />;
 
   return (
     <DragDropContext onDragEnd={aoSoltar}>
       <div className="space-y-6">
         {secoes.map((secao, posicaoDaSecao) => {
-          const chave = chaveDaSecao(secao.grupo);
+          const chave = sectionKey(secao.grupo);
           const primeiro = posicaoDaSecao === 0;
           const ultimo = posicaoDaSecao === secoes.length - 1 || secao.grupo === null;
           return (
@@ -321,10 +321,10 @@ export function ListaAgrupada({
 }
 
 /** A PORTA DA TELA: com grupo, seções; sem grupo, a lista plana de hoje. */
-export function ListaDeRespostas({
+export function RepliesList({
   grupos,
   ...props
-}: PropsDeLista & {
+}: ListProps & {
   grupos?: ReplyGroup[] | null;
   podeGerirGrupos?: boolean;
   onRenomearGrupo?: (grupo: ReplyGroup) => void;
@@ -332,9 +332,9 @@ export function ListaDeRespostas({
   onMoverGrupo?: (grupo: ReplyGroup, direcao: -1 | 1) => void;
 }) {
   const secoes = replySections(props.templates, grupos);
-  if (!secoes) return <ListaPlana {...props} />;
+  if (!secoes) return <FlatList {...props} />;
   return (
-    <ListaAgrupada
+    <GroupedList
       {...props}
       grupos={grupos ?? []}
       podeGerirGrupos={props.podeGerirGrupos ?? false}

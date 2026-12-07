@@ -21,11 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { JanelaSelo } from "@/components/inbox/JanelaSelo";
+import { WindowBadge } from "@/components/inbox/JanelaSelo";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Phone, MagnifyingGlass, DotsThree, Pause, Archive, EyeSlash, UserCircle, UsersThree, Robot, Check, DownloadSimple, CalendarCheck } from "@/lib/ui/icons";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { NovaTarefaDaConversa } from "@/components/inbox/NovaTarefaDaConversa";
+import { NewConversationTask } from "@/components/inbox/NovaTarefaDaConversa";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useReleaseConversation } from "@/hooks/inbox/useReleaseConversation";
 import {
@@ -40,23 +40,23 @@ import {
 } from "@/hooks/inbox/useCloseConversation";
 import { useResumeAiAttendance } from "@/hooks/inbox/useResumeAiAttendance";
 import { usePauseAiAttendance } from "@/hooks/inbox/usePauseAiAttendance";
-import { useIaComDono } from "@/hooks/inbox/useIaComDono";
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAiWithOwner } from "@/hooks/inbox/useIaComDono";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
-import { FaixaDaCarteira } from "@/components/inbox/FaixaDaCarteira";
+import { PortfolioBanner } from "@/components/inbox/FaixaDaCarteira";
 import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
-import { DialogoDeConvite, ParticipantesDaConversa } from "@/components/inbox/ParticipantesDaConversa";
-import { DialogoMoverParaFila, ItemMoverParaFila } from "@/components/inbox/MoverParaFila";
+import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ParticipantesDaConversa";
+import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoverParaFila";
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
-import { ItemReservarServico, ReservarServicoNaConversa } from "@/components/agenda/ReservarServicoNaConversa";
+import { BookServiceItem, BookServiceInConversation } from "@/components/agenda/ReservarServicoNaConversa";
 import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { useEnderecoDaResposta } from "@/hooks/inbox/useEnderecoDaResposta";
+import { useReplyAddress } from "@/hooks/inbox/useEnderecoDaResposta";
 import { conversationChannelLabel } from "@/lib/channels/estado";
 
 interface Props {
@@ -93,8 +93,8 @@ export function ConversationHeader({
   const archive = useArchiveConversation();
   const resume = useResumeAiAttendance();
   const pause = usePauseAiAttendance();
-  const aiWithOwner = useIaComDono();
-  const automaticOfOrg = useAutomaticoAtivo();
+  const aiWithOwner = useAiWithOwner();
+  const automaticOfOrg = useAutomationEnabled();
   const [reassignOpen, setReassignOpen] = useState(false);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const [releaseOnClose, setReleaseOnClose] = useState(true);
@@ -151,7 +151,7 @@ export function ConversationHeader({
   const markPersonal = useMarkPersonalContact(c?.id ?? "");
   const unmarkPersonal = useUnmarkPersonalContact(c?.id ?? "");
 
-  const addressOfResponse = useEnderecoDaResposta(conversation.id, conversation.last_inbound_at ?? null);
+  const addressOfResponse = useReplyAddress(conversation.id, conversation.last_inbound_at ?? null);
   const address = addressOfResponse.data?.data ?? null;
 
   const factsOfCommand = {
@@ -196,7 +196,7 @@ export function ConversationHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-2 md:gap-3 md:px-4 md:py-3">
       {c?.id && (
-        <FaixaDaCarteira contactId={c.id} quemAtendeId={conversation.assigned_to_user_id} />
+        <PortfolioBanner contactId={c.id} quemAtendeId={conversation.assigned_to_user_id} />
       )}
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -205,7 +205,7 @@ export function ConversationHeader({
           <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px]">
             {t(STATUS_LABEL[status] ?? status)}
           </Badge>
-          <JanelaSelo
+          <WindowBadge
             provider={conversation.channel_sessions?.provider ?? null}
             lastInboundAt={conversation.last_inbound_at}
           />
@@ -263,7 +263,7 @@ export function ConversationHeader({
             <MagnifyingGlass size={16} aria-hidden />
           </Button>
         )}
-        <ParticipantesDaConversa
+        <ConversationParticipants
           conversationId={conversation.id}
           podeConvidar={canInvite}
           atendenteId={user.id}
@@ -411,7 +411,7 @@ export function ConversationHeader({
                 {t("Create task")}
               </DropdownMenuItem>
             )}
-            {canReserve && <ItemReservarServico onSelect={() => setReservationOpen(true)} />}
+            {canReserve && <BookServiceItem onSelect={() => setReservationOpen(true)} />}
             <VideoCallButton
               conversationId={conversation.id}
               provider={conversation.channel_sessions?.provider ?? null}
@@ -430,7 +430,7 @@ export function ConversationHeader({
                 {t("Invite")}
               </DropdownMenuItem>
             )}
-            <ItemMoverParaFila encerrada={closedLocal} onAbrir={() => setQueueOpen(true)} />
+            <MoveToQueueItem encerrada={closedLocal} onAbrir={() => setQueueOpen(true)} />
             <DropdownMenuSeparator />
             {canPause && (
               <DropdownMenuItem
@@ -555,13 +555,13 @@ export function ConversationHeader({
             : undefined
         }
       />
-      <DialogoDeConvite
+      <InvitationDialog
         conversationId={conversation.id}
         aberto={invitationOpen}
         onAbertoChange={setInvitationOpen}
       />
       {queueOpen && (
-        <DialogoMoverParaFila
+        <MoveToQueueDialog
           conversationId={conversation.id}
           filaAtual={conversation.sector_id ?? null}
           aberto
@@ -569,7 +569,7 @@ export function ConversationHeader({
         />
       )}
       {canReserve && c?.id && activeOrg && (
-        <ReservarServicoNaConversa
+        <BookServiceInConversation
           key={`${activeOrg.orgId}:${conversation.id}`}
           contactId={c.id}
           conversationId={conversation.id}
@@ -700,7 +700,7 @@ export function ConversationHeader({
         </AlertDialogContent>
       </AlertDialog>
       {taskOpen && c?.id && (
-        <NovaTarefaDaConversa
+        <NewConversationTask
           contactId={c.id}
           demandaId={conversation.current_demanda_id ?? null}
           responsavelPadrao={user?.id}

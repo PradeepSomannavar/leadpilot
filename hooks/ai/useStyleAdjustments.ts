@@ -5,13 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { StyleAdjustment } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
 
-export interface AjusteDeEstiloDaTela {
+export interface ScreenStyleSetting {
   ajuste: StyleAdjustment;
   enabled: boolean;
 }
 
 interface Response {
-  data: { ajustes: AjusteDeEstiloDaTela[]; podeEditar: boolean };
+  data: { ajustes: ScreenStyleSetting[]; podeEditar: boolean };
 }
 
 const KEY = ["ai", "style-adjustments"] as const;

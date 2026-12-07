@@ -32,7 +32,7 @@ const MAX_EVENTS = 500;
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
-export interface DossieDoEnrollment {
+export interface EnrollmentDossier {
   id: string;
   status: string;
   current_node_id: string;
@@ -168,7 +168,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   );
   const agent = embedded(row.ai_agents as { name: string } | { name: string }[] | null);
 
-  const dossier: DossieDoEnrollment = {
+  const dossier: EnrollmentDossier = {
     id: row.id,
     status: row.status,
     current_node_id: row.current_node_id,

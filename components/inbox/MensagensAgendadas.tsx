@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { PencilSimple, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { scheduledMessageOutcome, type Outcome } from "@/lib/agendamento-mensagem/desfecho";
 
 interface Appointment {
@@ -99,7 +99,7 @@ function useAppointments(conversationId: string) {
   });
 }
 
-export function MensagensAgendadasBotao({
+export function ScheduledMessagesButton({
   conversationId,
   textoInicial: textInitial,
   aberto: openLocal,
@@ -150,7 +150,7 @@ function MessagesScheduledDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const qc = useQueryClient();
   const queryLocal = useAppointments(conversationId);
   const [report, setReport] = useState(false);

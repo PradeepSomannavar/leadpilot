@@ -1,14 +1,14 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { usePrevisaoFunil } from "@/hooks/metrics/usePrevisaoFunil";
+import { usePipelineForecast } from "@/hooks/metrics/usePrevisaoFunil";
 import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** Painel "Previsão" de `/app/metrics` (issue #1535) — mês × moeda. */
-export function PrevisaoPanel() {
+export function ForecastPanel() {
   const t = useT();
-  const { data, isLoading, isError } = usePrevisaoFunil();
+  const { data, isLoading, isError } = usePipelineForecast();
 
   if (isLoading) {
     return (

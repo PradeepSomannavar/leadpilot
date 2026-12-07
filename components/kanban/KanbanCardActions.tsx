@@ -26,7 +26,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DotsThree, PencilSimple, Users } from "@/lib/ui/icons";
 import { useWinLead, useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useBulkAction } from "@/hooks/kanban/useBulkAction";
-import { usePropostaEnviadaDoLead } from "@/hooks/kanban/usePropostaEnviadaDoLead";
+import { useSentLeadProposal } from "@/hooks/kanban/usePropostaEnviadaDoLead";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
 import { usePermission } from "@/hooks/auth/AuthProvider";
@@ -54,7 +54,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas: stages, onMoverPar
   const winMutation = useWinLead(pipelineId);
   const editMutation = useEditLead(pipelineId);
   const bulk = useBulkAction(pipelineId);
-  const { data: proposalSent } = usePropostaEnviadaDoLead(lead.id, deleteOpen);
+  const { data: proposalSent } = useSentLeadProposal(lead.id, deleteOpen);
   const canAssign = usePermission("pipeline.move_card");
   const { data: members } = useAssignableMembers(canAssign);
   const { data: agents } = useAssignableAgents(canAssign);

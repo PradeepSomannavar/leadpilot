@@ -23,7 +23,7 @@ const { TABELA, TABELA_PK_CRUA, DESCRICAO, LINHAS } = vi.hoisted(() => {
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
 vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({
-  useCatalogoExterno: () => ({
+  useExternalCatalog: () => ({
     data: [TABELA, TABELA_PK_CRUA],
     isLoading: false,
     isError: false,
@@ -32,14 +32,14 @@ vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({
 }));
 
 vi.mock("@/hooks/external-db/useDadosExternos", () => ({
-  useDadosExternos: () => ({
+  useExternalData: () => ({
     data: { colunas: ["id", "descricao"], linhas: LINHAS },
     isLoading: false,
     isError: false,
   }),
 }));
 
-import { ExploradorDeDados } from "./ExploradorDeDados";
+import { DataExplorer } from "./ExploradorDeDados";
 
 const CHAVE_LARGURAS = "external-db:conn-1:public.pedidos:larguras";
 const CHAVE_ALTURAS = "external-db:conn-1:public.pedidos:alturas";
@@ -63,7 +63,7 @@ function alcaDaLinha(indice: number): HTMLElement {
 }
 
 async function abrirGrade() {
-  render(<ExploradorDeDados connectionId="conn-1" />);
+  render(<DataExplorer connectionId="conn-1" />);
   await userEvent.click(screen.getByRole("button", { name: "pedidos" }));
   await screen.findByText(DESCRICAO);
 }
@@ -85,7 +85,7 @@ describe("ExploradorDeDados — compact and resizable view", () => {
   });
 
   it("does not break when the PK arrives as a raw string instead of a list", async () => {
-    render(<ExploradorDeDados connectionId="conn-1" />);
+    render(<DataExplorer connectionId="conn-1" />);
     await userEvent.click(screen.getByRole("button", { name: "legado" }));
     expect(await screen.findByText(DESCRICAO)).toBeInTheDocument();
   });

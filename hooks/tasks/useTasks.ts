@@ -12,7 +12,7 @@ import {
 const BASE = "/api/v1/tasks";
 const KEY = ["crm_tasks"] as const;
 
-export interface FiltrosDeTarefa {
+export interface TaskFilters {
   status?: string;
   priority?: string;
   lead_id?: string;
@@ -25,7 +25,7 @@ export interface FiltrosDeTarefa {
   limite?: number;
 }
 
-export interface OpcoesDeTarefas {
+export interface TaskOptions {
   enabled?: boolean;
   refetchInterval?: number;
 }
@@ -39,7 +39,7 @@ async function readJson<T>(res: Response, whatFailed: string): Promise<T> {
   return json.data;
 }
 
-export function useTasks(filtros: FiltrosDeTarefa = {}, options: OpcoesDeTarefas = {}) {
+export function useTasks(filtros: TaskFilters = {}, options: TaskOptions = {}) {
   const queryClient = useQueryClient();
 
   const params = new URLSearchParams();

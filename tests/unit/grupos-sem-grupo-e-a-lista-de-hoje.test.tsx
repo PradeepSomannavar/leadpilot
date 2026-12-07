@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ListaDeRespostas } from "@/app/app/templates/_components/ListaDeRespostas";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { RepliesList } from "@/app/app/templates/_components/ListaDeRespostas";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 
 const TEMPLATES = [
@@ -33,7 +33,7 @@ const canMove = (template: MessageTemplate) =>
 
 function list(groups: ReplyGroup[] | null | undefined) {
   return render(
-    <ListaDeRespostas
+    <RepliesList
       templates={TEMPLATES}
       grupos={groups}
       podeMover={canMove}
@@ -83,7 +83,7 @@ describe("#3245 — without group, the list is TODAY (byte by byte)", () => {
 
   it("the Inbox bar, with `grupos=[]`, keeps the CONTENT prior to the change", () => {
     const { container } = render(
-      <BarraDeRecursos recursos={RESOURCES as never} grupos={[]} onEscolher={() => {}} />,
+      <ToolsBar recursos={RESOURCES as never} grupos={[]} onEscolher={() => {}} />,
     );
     const bar = container.querySelector('[data-testid="barra-de-recursos"]')!;
     const buttons = [...bar.querySelectorAll("button")];
@@ -113,7 +113,7 @@ describe("#3245 — without group, the list is TODAY (byte by byte)", () => {
 describe("#3245 — with group, sections", () => {
   it("the sections come out in the ORDER of the groups, and 'No group' comes last", () => {
     const { container } = render(
-      <ListaDeRespostas
+      <RepliesList
         templates={WITH_GROUP}
         grupos={GROUPS}
         podeMover={canMove}
@@ -140,7 +140,7 @@ describe("#3245 — with group, sections", () => {
 
     const all = TEMPLATES.map((template) => ({ ...template, grupo_id: "g-abordagem" }));
     const { container } = render(
-      <ListaDeRespostas
+      <RepliesList
         templates={all}
         grupos={GROUPS}
         podeMover={canMove}
@@ -159,7 +159,7 @@ describe("#3245 — with group, sections", () => {
 
   it("each section is its own droppable — dragging is within the section", () => {
     const { container } = render(
-      <ListaDeRespostas
+      <RepliesList
         templates={WITH_GROUP}
         grupos={GROUPS}
         podeMover={canMove}
@@ -177,7 +177,7 @@ describe("#3245 — with group, sections", () => {
   it("group that the list does not know drops to 'No group' instead of disappearing", () => {
     const orphan = [{ ...TEMPLATES[0]!, grupo_id: "g-apagado-agora-mesmo" }];
     const { container } = render(
-      <ListaDeRespostas
+      <RepliesList
         templates={orphan as unknown as MessageTemplate[]}
         grupos={GROUPS}
         podeMover={() => true}
@@ -191,7 +191,7 @@ describe("#3245 — with group, sections", () => {
 
   it("those who are not manager+ do not see rename/delete/move group", () => {
     render(
-      <ListaDeRespostas
+      <RepliesList
         templates={WITH_GROUP}
         grupos={GROUPS}
         podeMover={canMove}

@@ -6,7 +6,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { FormularioDoGoogle } from "./_form";
+import { GoogleForm } from "./_form";
 
 export const metadata = { title: "Installation Google Calendar" };
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export default async function Page() {
   const fromEnv = environmentConfig();
 
   return (
-    <FormularioDoGoogle
+    <GoogleForm
       clientIdSalvo={row?.client_id ?? null}
       temSegredoSalvo={Boolean(row?.client_secret_encrypted)}
       atualizadoEm={

@@ -57,7 +57,7 @@ function emMinutos(hhmm: string): number {
   return Number(h) * 60 + Number(m);
 }
 
-export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
+export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [data, setData] = useState("");

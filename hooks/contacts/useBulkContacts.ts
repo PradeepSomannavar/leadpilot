@@ -6,12 +6,12 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-export type AcaoEmLoteDeContatos =
+export type BulkContactAction =
   | { action: "tag"; op: "add" | "remove"; tag: string }
   | { action: "carteira"; dono_user_id: string | null; origem?: "manual" }
   | { action: "custom-field"; chave: string; valor: string | number | boolean | null };
 
-export interface ResultadoDoItem {
+export interface ItemResult {
   id: string;
   feito: boolean;
   codigo?: string;
@@ -19,13 +19,13 @@ export interface ResultadoDoItem {
   request_id?: string;
 }
 
-export interface RelatorioDoLote {
+export interface BulkReport {
   acao: string;
   teto: number;
   total: number;
   feitos: number;
   recusados: number;
-  resultados: ResultadoDoItem[];
+  resultados: ItemResult[];
 }
 
 interface BulkArgs {
@@ -37,8 +37,8 @@ export function useBulkContacts() {
   const t = useT();
 
   return useMutation({
-    mutationFn: (args: BulkArgs & AcaoEmLoteDeContatos) =>
-      apiClient.post<{ data: RelatorioDoLote }>("/api/v1/contacts/bulk", {
+    mutationFn: (args: BulkArgs & BulkContactAction) =>
+      apiClient.post<{ data: BulkReport }>("/api/v1/contacts/bulk", {
         ...args,
       }),
     onError: (err) => {

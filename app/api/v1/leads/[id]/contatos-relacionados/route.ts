@@ -16,8 +16,8 @@ import { logger } from "@/lib/logger";
 export const dynamic = "force-dynamic";
 
 /** The VOCABULARY OF THIS LINK, in one place. */
-export const ALVO_DE_CONTATO = "contact" as const;
-export const VINCULO_DE_CONTATO = "related" as const;
+export const CONTACT_TARGET = "contact" as const;
+export const CONTACT_RELATIONSHIP = "related" as const;
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -34,7 +34,7 @@ interface ContactRow {
 }
 
 /** What the screen receives per person: the anchor, name, role and LGPD status. */
-export interface ContatoRelacionado {
+export interface RelatedContact {
   contact_id: string;
   nome: string | null;
   papel: string | null;
@@ -88,8 +88,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("target_id, metadata")
     .eq("lead_id", leadId)
     .eq("organization_id", orgId)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
         // Explicit ordering: otherwise list order and which role wins during
         // deduplication would depend on the table's physical order.
     .order("created_at", { ascending: true });
@@ -128,7 +128,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     for (const v of newRows) byId.set(v.id, v);
   }
 
-  const result: ContatoRelacionado[] = [];
+  const result: RelatedContact[] = [];
   const seen = new Set<string>();
   for (const link of linkRows) {
     let contact = byId.get(link.target_id) ?? null;
@@ -282,9 +282,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     {
       organization_id: lead.organization_id,
       lead_id: leadId,
-      target_kind: ALVO_DE_CONTATO,
+      target_kind: CONTACT_TARGET,
       target_id: contactId,
-      link_kind: VINCULO_DE_CONTATO,
+      link_kind: CONTACT_RELATIONSHIP,
             // `metadata` is NOT NULL with default `{}`: a blank role is an empty object,
             // never null.
       metadata: role ? { papel: role } : {},
@@ -345,8 +345,8 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .delete()
     .eq("lead_id", leadId)
     .eq("organization_id", lead.organization_id)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
     .eq("target_id", contactId)
     .select("target_id");
   if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });

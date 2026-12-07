@@ -10,7 +10,7 @@ const ROOT = join(__dirname, "..", "..");
 
 const AREAS = ["components/agenda", "app/app/agenda", "app/app/settings/tenant/agenda"];
 
-const USES_TYPE = /\bAgendamento\b/;
+const USES_TYPE = /\bAppointment\b/;
 
 const FIELDS_OF_OPERADOR = ["titulo", "tipo", "quemSeraAtendido", "local"];
 

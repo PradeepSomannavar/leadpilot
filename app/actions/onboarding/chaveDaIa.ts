@@ -13,7 +13,7 @@ import {
 } from "@/lib/ai/pontos/provedores-oferecidos";
 import { requireOnboardingCtx, OnboardingError } from "./_shared";
 
-export type ResultadoDaChave =
+export type KeyResult =
   | {
       ok: true;
       final: string;
@@ -27,7 +27,7 @@ export type ResultadoDaChave =
     }
   | { ok: false; erro: string };
 
-export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaChave> {
+export async function saveAiKey(formData: FormData): Promise<KeyResult> {
   let ctx;
   try {
     ctx = await requireOnboardingCtx();

@@ -9,13 +9,13 @@ vi.mock("@/hooks/ai/useSkills", () => ({
   useImportSkill: () => ({ mutate: vi.fn(), isPending: false }),
 
   useSkill: () => ({ data: undefined, isLoading: false }),
-  useSalvarSkill: () => ({ mutate: vi.fn(), isPending: false }),
+  useSaveSkill: () => ({ mutate: vi.fn(), isPending: false }),
   useSkillVersions: () => ({ data: [], isLoading: false }),
-  useRestaurarSkill: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreSkill: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ usePermission: () => true }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

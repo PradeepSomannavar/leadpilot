@@ -1,4 +1,4 @@
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
@@ -20,11 +20,11 @@ export default async function ProfilePage() {
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={translate("Profile", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Profile", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate("Personal information. You'll be able to change your email soon.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       <ProfileForm
         email={user.email}
         initialFullName={meta.full_name}

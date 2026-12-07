@@ -6,21 +6,21 @@ import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { tagKey, vocabularyColors, type ColorsByTag } from "@/lib/tags/cor-da-etiqueta";
 
-export const CHAVE_DAS_CORES = "cores-das-etiquetas";
+export const COLORS_KEY = "cores-das-etiquetas";
 
-export function invalidarCoresDasEtiquetas(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_CORES] });
+export function invalidateTagColors(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [COLORS_KEY] });
 }
 
 const EMPTY: ColorsByTag = {};
 
 const Ctx = createContext<ColorsByTag>(EMPTY);
 
-export function ProvedorDeCoresDasEtiquetas({ children }: { children: ReactNode }) {
+export function TagColorsProvider({ children }: { children: ReactNode }) {
   const { activeOrg } = useAuth();
   const orgId = activeOrg?.orgId ?? null;
   const { data } = useQuery({
-    queryKey: [CHAVE_DAS_CORES, orgId],
+    queryKey: [COLORS_KEY, orgId],
     enabled: !!orgId,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<ColorsByTag> => {
@@ -34,12 +34,12 @@ export function ProvedorDeCoresDasEtiquetas({ children }: { children: ReactNode 
   return <Ctx.Provider value={valueLocal}>{children}</Ctx.Provider>;
 }
 
-export function useCoresDasEtiquetas(): ColorsByTag {
+export function useTagColors(): ColorsByTag {
   return useContext(Ctx);
 }
 
-export function useCorDaEtiqueta(tag: string | null | undefined): string | null {
-  const map = useCoresDasEtiquetas();
+export function useTagColor(tag: string | null | undefined): string | null {
+  const map = useTagColors();
   if (!tag) return null;
   return map[tagKey(tag)] ?? null;
 }

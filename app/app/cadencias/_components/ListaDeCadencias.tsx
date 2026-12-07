@@ -29,8 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCadencias } from "@/hooks/cadencias/useCadencias";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useCadences } from "@/hooks/cadencias/useCadencias";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type { Cadence, CadenceStatus } from "@/lib/cadencias/tipos";
 import { EnvelopeSimple, Info, Plus, Trash } from "@/lib/ui/icons";
@@ -46,11 +46,11 @@ const STATUS_LABEL: Record<CadenceStatus, string> = {
   rascunho: "Draft",
 };
 
-export function ListaDeCadencias() {
+export function CadenceList() {
   const t = useT();
-  const locale = useTagDeIdioma();
+  const locale = useLanguageTag();
   const router = useRouter();
-  const { lista: cadences, criar: create, excluir: remove, carregando: loading, erro: error, recarregar: reload, carregarMais: loadMore, temMais: hasMore, carregandoMais: loadingMore, erroMais: loadMoreError } = useCadencias();
+  const { lista: cadences, criar: create, excluir: remove, carregando: loading, erro: error, recarregar: reload, carregarMais: loadMore, temMais: hasMore, carregandoMais: loadingMore, erroMais: loadMoreError } = useCadences();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<Cadence | null>(null);
 

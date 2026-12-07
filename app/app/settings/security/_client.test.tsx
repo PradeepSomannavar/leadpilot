@@ -17,17 +17,17 @@ vi.mock("@/app/actions/settings/signOutEverywhere", () => ({
   signOutEverywhere: sair,
 }));
 vi.mock("@/app/actions/settings/esquecerDispositivosConfiaveis", () => ({
-  esquecerDispositivosConfiaveis: vi.fn(),
+  forgetTrustedDevices: vi.fn(),
 }));
 vi.mock("@/app/actions/auth/politicaDeMfa", () => ({
-  definirExigenciaDeMfa: vi.fn(),
-  desativarMfaDaConta: desligarMfa,
+  setMfaRequirement: vi.fn(),
+  disableAccountMfa: desligarMfa,
 }));
 vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/auth/RecoveryCodesPanel", () => ({ RecoveryCodesPanel: () => null }));
 vi.mock("@/components/auth/MfaEnrollModal", () => ({ MfaEnrollModal: () => null }));
-vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ PainelDeChamadaDeVoz: () => null }));
+vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ VoiceCallPanel: () => null }));
 
 const semReload = vi.fn();
 

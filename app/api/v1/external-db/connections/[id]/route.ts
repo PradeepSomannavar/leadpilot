@@ -18,7 +18,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { seModuloDesligado } from "../../_falha";
+import { ifModuleDisabled } from "../../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
@@ -64,7 +64,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
@@ -172,7 +172,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 

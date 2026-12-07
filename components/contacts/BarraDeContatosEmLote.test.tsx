@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
 
-import { BarraDeContatosEmLote } from "./BarraDeContatosEmLote";
+import { BulkContactsBar } from "./BarraDeContatosEmLote";
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
@@ -35,18 +35,18 @@ function hand() {
 
 describe("Contact batch action bar", () => {
   it("Without a selection, the bar does not exist", () => {
-    render(<BarraDeContatosEmLote quantidade={0} pendente={false} {...hand()} />);
+    render(<BulkContactsBar quantidade={0} pendente={false} {...hand()} />);
     expect(screen.queryByTestId("barra-de-contatos-em-lote")).toBeNull();
   });
 
   it("With 3 selected, the bar appears with the count", () => {
-    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...hand()} />);
+    render(<BulkContactsBar quantidade={3} pendente={false} {...hand()} />);
     expect(screen.getByTestId("barra-de-contatos-em-lote")).toBeInTheDocument();
     expect(screen.getByText("3 contacts selected")).toBeInTheDocument();
   });
 
   it("The count exceeds 4.5:1 against the bar background in both themes", () => {
-    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...hand()} />);
+    render(<BulkContactsBar quantidade={3} pendente={false} {...hand()} />);
     const bar = screen.getByTestId("barra-de-contatos-em-lote");
     const background = tokenDaClasse(bar.className, "bg");
     const front = tokenDaClasse(screen.getByText("3 contacts selected").className, "text");
@@ -58,7 +58,7 @@ describe("Contact batch action bar", () => {
   it("Add tag: types, confirms and delegates the trimmed tag", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
     await user.click(screen.getByTestId("lote-adicionar-etiqueta"));
@@ -72,7 +72,7 @@ describe("Contact batch action bar", () => {
   it("Remove tag delegates through removal, not addition", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeContatosEmLote quantidade={1} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={1} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
     await user.click(screen.getByTestId("lote-remover-etiqueta"));
@@ -86,7 +86,7 @@ describe("Contact batch action bar", () => {
   it("Change owner: confirmation stays disabled without a destination; selection returns user_id", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
     await user.click(screen.getByTestId("lote-mudar-responsavel"));
@@ -102,7 +102,7 @@ describe("Contact batch action bar", () => {
   it("Without onMudarResponsavel for a role below manager, the item does not appear", async () => {
     const user = userEvent.setup();
     const h = { ...hand(), onMudarResponsavel: undefined };
-    render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
     expect(screen.getByTestId("lote-adicionar-etiqueta")).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("Contact batch action bar", () => {
   it("Fill custom field: key and value together; disabled without a key", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeContatosEmLote quantidade={1} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={1} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
     await user.click(screen.getByTestId("lote-preencher-campo"));
@@ -128,7 +128,7 @@ describe("Contact batch action bar", () => {
   it("Clearing selection delegates without opening any dialog", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeContatosEmLote quantidade={4} pendente={false} {...h} />);
+    render(<BulkContactsBar quantidade={4} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-limpar"));
 
@@ -137,7 +137,7 @@ describe("Contact batch action bar", () => {
   });
 
   it("While the batch is pending, actions stay disabled", () => {
-    render(<BarraDeContatosEmLote quantidade={2} pendente {...hand()} />);
+    render(<BulkContactsBar quantidade={2} pendente {...hand()} />);
     expect(screen.getByTestId("lote-mais-acoes")).toBeDisabled();
   });
 });

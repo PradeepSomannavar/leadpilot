@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ auth: { updateUser: updateUserMock } })),
 }));
 
-import { definirCamadaDatasDosNegocios } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
+import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
 import { CHAVE_DA_CAMADA } from "@/lib/agenda/preferencia-da-camada";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe("defineCamadaDatasDosNegocios — the choice goes to the person’s metadata", () => {
   it("writes the ENTIRE choice under the layer key, and invalidates the session cache", async () => {
-    const answer = await definirCamadaDatasDosNegocios(CHOICE);
+    const answer = await setDealDatesLayer(CHOICE);
 
     expect(answer).toEqual({ ok: true, escolha: CHOICE });
 
@@ -46,7 +46,7 @@ describe("defineCamadaDatasDosNegocios — the choice goes to the person’s met
   it("also records the OFF layer with the funnel and field — turning off does not forget the choice", async () => {
     const disabled = { ...CHOICE, ligada: false };
 
-    expect(await definirCamadaDatasDosNegocios(disabled)).toEqual({ ok: true, escolha: disabled });
+    expect(await setDealDatesLayer(disabled)).toEqual({ ok: true, escolha: disabled });
     expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: disabled } });
   });
 
@@ -54,11 +54,11 @@ describe("defineCamadaDatasDosNegocios — the choice goes to the person’s met
     const idTorto = { ...CHOICE, funilId: "p-viagens" };
     const keyTorta = { ...CHOICE, campo: "data inicio" };
 
-    expect(await definirCamadaDatasDosNegocios(idTorto)).toEqual({
+    expect(await setDealDatesLayer(idTorto)).toEqual({
       ok: false,
       erro: "validacao",
     });
-    expect(await definirCamadaDatasDosNegocios(keyTorta)).toEqual({
+    expect(await setDealDatesLayer(keyTorta)).toEqual({
       ok: false,
       erro: "validacao",
     });
@@ -68,14 +68,14 @@ describe("defineCamadaDatasDosNegocios — the choice goes to the person’s met
   it("Without a session, it doesn't record", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(null);
 
-    expect(await definirCamadaDatasDosNegocios(CHOICE)).toEqual({ ok: false, erro: "sessao" });
+    expect(await setDealDatesLayer(CHOICE)).toEqual({ ok: false, erro: "sessao" });
     expect(updateUserMock).not.toHaveBeenCalled();
   });
 
   it("in read-only monitoring does not record", async () => {
     vi.mocked(supportWriteError).mockReturnValue("Este acompanhamento permite somente leitura.");
 
-    expect(await definirCamadaDatasDosNegocios(CHOICE)).toEqual({
+    expect(await setDealDatesLayer(CHOICE)).toEqual({
       ok: false,
       erro: "somente_leitura",
     });
@@ -85,7 +85,7 @@ describe("defineCamadaDatasDosNegocios — the choice goes to the person’s met
   it("GoTrue failure becomes code, not exception: the layer cannot break the Agenda", async () => {
     updateUserMock.mockResolvedValue({ error: { message: "indisponível" } });
 
-    await expect(definirCamadaDatasDosNegocios(CHOICE)).resolves.toEqual({
+    await expect(setDealDatesLayer(CHOICE)).resolves.toEqual({
       ok: false,
       erro: "falha",
     });

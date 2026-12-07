@@ -34,7 +34,7 @@ import {
 import { Plus, Trash } from "@/lib/ui/icons";
 
 /** Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa. */
-export function HorarioDoSetorDialog({
+export function SectorHoursDialog({
   setor,
   open,
   onOpenChange,

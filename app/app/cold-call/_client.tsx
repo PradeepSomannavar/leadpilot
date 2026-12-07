@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ImportarLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChatThread } from "@/components/inbox/ChatThread";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
@@ -39,7 +39,7 @@ import {
   type CallOutcome,
 } from "@/lib/cold-call/regras";
 import { unlockSounds, playAnswered, playDialing, playEnded, playRejected } from "@/lib/cold-call/sons";
-import { GuiaDoColdCall, guiaJaVisto } from "./_guia";
+import { ColdCallGuide, hasSeenGuide } from "./_guia";
 import {
   ArrowRight,
   CalendarCheck,
@@ -146,7 +146,7 @@ function Initials({ nome: displayName, tamanho: size = "size-8" }: { nome: strin
  * The call outcome in the contact column. For contacts who cannot receive calls (blocked,
  * personal, anonymized), it is disabled and explains why: the server would reject it with 403.
  */
-export function SeletorDoResultado({
+export function ResultPicker({
   valor: value,
   aoMudar: onChange,
   naoLigar: doNotCall,
@@ -216,7 +216,7 @@ export function ColdCall() {
 
     // After mounting: the server cannot access browser storage.
   useEffect(() => {
-    if (!guiaJaVisto()) setGuide(true);
+    if (!hasSeenGuide()) setGuide(true);
   }, []);
 
   const query = useQuery({
@@ -294,7 +294,7 @@ export function ColdCall() {
         aoAbrirGuia={() => setGuide(true)}
       />
       {editing && <ScriptEditor roteiro={data.roteiro} aoFechar={() => setEditing(false)} />}
-      {guide && <GuiaDoColdCall aoFechar={() => setGuide(false)} />}
+      {guide && <ColdCallGuide aoFechar={() => setGuide(false)} />}
     </>
   );
 }
@@ -315,7 +315,7 @@ function Queue({
   aoAbrirGuia: () => void;
 }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const qc = useQueryClient();
   const [stage, setStage] = useState("fila");
   const [search, setSearch] = useState("");
@@ -389,7 +389,7 @@ function Queue({
         <div className="ml-auto">
           {/* QueryClient does not refetch on focus, and staleTime is 30 s: without this, the queue
               stayed at "(0)" after importing until the page was reloaded. */}
-          <ImportarLeads funis={[pipeline]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
+          <ImportLeads funis={[pipeline]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
         </div>
       </header>
 
@@ -769,7 +769,7 @@ function Session({
   aoSair: () => void;
 }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const qc = useQueryClient();
   const user = useUser();
   const { data: voice } = useVoiceSessionStatus();
@@ -974,7 +974,7 @@ function Session({
                 </span>
               </p>
             </div>
-            <SeletorDoResultado valor={outcome} aoMudar={setOutcome} naoLigar={lead.nao_ligar} />
+            <ResultPicker valor={outcome} aoMudar={setOutcome} naoLigar={lead.nao_ligar} />
             <p className="mt-2 text-xs tabular-nums text-text-muted">
               {t("Attempts")}: {lead.tentativas}
             </p>
@@ -1366,7 +1366,7 @@ function Session({
 
 function ContactTasks({ contatoId: contactId }: { contatoId: string | null }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const query = useQuery({
     enabled: !!contactId,
     queryKey: ["cold-call", "tarefas", contactId],

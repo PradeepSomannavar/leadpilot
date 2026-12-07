@@ -12,7 +12,7 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn().mockResolvedValue({ data: { templates: [] } }), post: vi.fn() },
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "es-PY" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "es-PY" }));
 vi.mock("@/hooks/channels/useTemplates", () => ({
   useTemplates: () => ({
     isPending: false,
@@ -23,10 +23,10 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
 }));
 
 import { TemplatesClient } from "./TemplatesClient";
-import { TemplatesParceiroClient } from "./TemplatesParceiroClient";
+import { PartnerTemplatesClient } from "./TemplatesParceiroClient";
 
 async function openForm(): Promise<HTMLElement> {
-  const { container } = render(<TemplatesParceiroClient />);
+  const { container } = render(<PartnerTemplatesClient />);
   await userEvent.click(screen.getByRole("button", { name: "Create template" }));
   const form = container.querySelector<HTMLElement>("[data-formulario-do-modelo]");
   if (!form) throw new Error("o formulário de criar não abriu");

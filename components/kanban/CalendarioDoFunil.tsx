@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,9 +38,9 @@ interface Props {
   leads: Lead[];
 }
 
-export function CalendarioDoFunil({ pipelineId, pipeline: pipelineLocal, stages, leads }: Props) {
+export function PipelineCalendar({ pipelineId, pipeline: pipelineLocal, stages, leads }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(
     () => new Map((members ?? []).map((m) => [m.user_id, m.full_name])),

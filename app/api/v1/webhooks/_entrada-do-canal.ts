@@ -33,7 +33,7 @@ function schedule(task: () => Promise<void>): void {
   });
 }
 
-export async function processarEntradaDoCanal(
+export async function processChannelInbound(
   admin: SupabaseClient,
   entrada: {
     sessao: InboundWebhookInput["session"];

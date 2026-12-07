@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 
-import { OndeOTextoEProcessado } from "./OndeOTextoEProcessado";
+import { WhereTextIsProcessed } from "./OndeOTextoEProcessado";
 
 function row(selectedProvider: { pais: string; fonteDoPais: { url: string; consultadoEm: string } | null }, customEndpoint?: string) {
-  render(<OndeOTextoEProcessado provedor={selectedProvider} enderecoProprio={customEndpoint ?? null} />);
+  render(<WhereTextIsProcessed provedor={selectedProvider} enderecoProprio={customEndpoint ?? null} />);
   return screen.getByTestId("onde-o-texto-e-processado");
 }
 
@@ -81,7 +81,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
 
     for (const selectedProvider of allItems) {
       const { unmount } = render(
-        <OndeOTextoEProcessado provedor={selectedProvider} enderecoProprio={null} />,
+        <WhereTextIsProcessed provedor={selectedProvider} enderecoProprio={null} />,
       );
       const el = screen.getByTestId("onde-o-texto-e-processado");
       // The row must exist and contain text: `null` from the component fails here.

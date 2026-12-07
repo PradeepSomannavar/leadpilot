@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -31,14 +31,14 @@ import {
   useOrgMemoryVersion,
   type OrgMemoryState,
   type OrgMemoryVersionMeta,
-  type OrigemDaMemoria,
+  type MemorySource,
 } from "@/hooks/ai/useOrgMemory";
 import { useT } from "@/hooks/i18n/useT";
 import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
 import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import {
-  definirLimiteDoPesoDaMemoria,
-  type ErroLimiteDoPeso,
+  setMemoryWeightLimit,
+  type WeightLimitError,
 } from "@/app/actions/settings/definirLimiteDoPesoDaMemoria";
 import {
   MAX_MEMORY_WEIGHT_LIMIT,
@@ -47,7 +47,7 @@ import {
 } from "@/lib/schemas/settings";
 
 /** Which page reads failed, as opposed to returning empty results. */
-export interface FalhasDeLeitura {
+export interface ReadFailures {
   /** The active-version pointer or the version it points to could not be read. */
   documento: boolean;
   /** The version history could not be read. */
@@ -62,7 +62,7 @@ interface Props {
    * What the page could not read, not what was missing.
    * Optional: when the caller omits failures, assume there were none.
    */
-  falhasDeLeitura?: FalhasDeLeitura;
+  falhasDeLeitura?: ReadFailures;
   /** `YYYY-MM-DD` in the organization's time zone, as used by the runtime to check expiry. */
   hoje: string;
   /** The memory size warning threshold for this organization (`limiteDoPesoDaMemoria`). */
@@ -78,7 +78,7 @@ interface Props {
  * Memory size in tokens, calculated as in the runtime: `renderOrgMemory` on
  * the text and active, unexpired entries (`entradasVigentes`, in the organization's time zone).
  */
-export function pesoDaMemoriaEmTokens(
+export function memoryWeightInTokens(
   content: string,
   entries: OrgMemoryState["entries"],
   today: string,
@@ -95,7 +95,7 @@ export function pesoDaMemoriaEmTokens(
 }
 
 /** Show character and token counts and an informational warning above the size threshold. */
-export function PesoDaMemoria({
+export function MemoryWeight({
   content,
   entries,
   hoje: today,
@@ -107,7 +107,7 @@ export function PesoDaMemoria({
   limite: number;
 }) {
   const t = useT();
-  const tokens = pesoDaMemoriaEmTokens(content, entries, today);
+  const tokens = memoryWeightInTokens(content, entries, today);
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-muted-foreground" data-testid="memoria-peso">
@@ -124,7 +124,7 @@ export function PesoDaMemoria({
   );
 }
 
-const LIMIT_ERRORS: Record<ErroLimiteDoPeso, string> = {
+const LIMIT_ERRORS: Record<WeightLimitError, string> = {
   invalido: "Use a whole number of tokens within the field's range.",
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -138,7 +138,7 @@ const LIMIT_ERRORS: Record<ErroLimiteDoPeso, string> = {
  * Show the current size warning threshold and the recommended value. An organization
  * admin sets it; everyone else can only view it. The warning remains informational.
  */
-export function LimiteDoAviso({
+export function NoticeLimit({
   limite: limit,
   podeEditar: canEdit,
   onSalvo: onSaved,
@@ -148,7 +148,7 @@ export function LimiteDoAviso({
   onSalvo: (value: number) => void;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const [text, setText] = React.useState(String(limit));
   const [saving, startTransition] = React.useTransition();
   const recommendation = (
@@ -178,7 +178,7 @@ export function LimiteDoAviso({
     e.preventDefault();
     const value = Number(text);
     startTransition(async () => {
-      const r = await definirLimiteDoPesoDaMemoria(value);
+      const r = await setMemoryWeightLimit(value);
       if (r.ok) {
         onSaved(r.valor);
         toast.success(t("Saved"));
@@ -218,7 +218,7 @@ export function LimiteDoAviso({
 
 /** Calendar date (`YYYY-MM-DD`) for display. */
 /** The row's "Valid until" field saves on blur only if the value changed. */
-export function ValidadeDaLinha({
+export function RowValidity({
   id,
   valor: value,
   onSalvar: onSave,
@@ -266,7 +266,7 @@ function formatDate(iso: string, locale: string): string {
   });
 }
 
-const NO_READ_FAILURES: FalhasDeLeitura = { documento: false, versoes: false, aprendizados: false };
+const NO_READ_FAILURES: ReadFailures = { documento: false, versoes: false, aprendizados: false };
 
 export function OrgMemoryClient({
   initialState,
@@ -275,11 +275,11 @@ export function OrgMemoryClient({
   limiteDoAviso: warningLimit,
   podeEditarOLimite: canEditLimit,
 }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   // Exhaustive by type: a new source in the CHECK without a label here fails compilation
   // rather than displaying an AI-generated entry as "manual".
-  const sourceLabel: Record<OrigemDaMemoria, string> = {
+  const sourceLabel: Record<MemorySource, string> = {
     manual: t("manual"),
     flywheel: t("learned automatically"),
     agent: t("noted by the agent"),
@@ -457,8 +457,8 @@ export function OrgMemoryClient({
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-col gap-2">
-              <PesoDaMemoria content={content} entries={entries} hoje={today} limite={limit} />
-              <LimiteDoAviso limite={limit} podeEditar={canEditLimit} onSalvo={setLimit} />
+              <MemoryWeight content={content} entries={entries} hoje={today} limite={limit} />
+              <NoticeLimit limite={limit} podeEditar={canEditLimit} onSalvo={setLimit} />
             </div>
             <div className="flex items-center gap-2">
               {!canPublish && (
@@ -633,7 +633,7 @@ export function OrgMemoryClient({
                         {t("Valid until")}
                       </Label>
                       <div className="flex flex-wrap items-center gap-2">
-                        <ValidadeDaLinha
+                        <RowValidity
                           key={`${entry.id}-${entry.valid_until ?? ""}`}
                           id={`entry-validade-${entry.id}`}
                           valor={entry.valid_until ?? ""}

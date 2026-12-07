@@ -13,8 +13,8 @@ import { normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { querySchema, listarTenants } from "../_lista";
-import { csvDosTenants, nomeDoArquivo } from "./_csv";
+import { querySchema, listTenants } from "../_lista";
+import { tenantsCsv, fileName } from "./_csv";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   let truncado = false;
 
   for (;;) {
-    const pageNumber = await listarTenants(admin, {
+    const pageNumber = await listTenants(admin, {
       q,
       status,
       cursor,
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const exportedCount = rows.slice(0, EXPORT_LIMIT);
-  const body = csvDosTenants(exportedCount);
+  const body = tenantsCsv(exportedCount);
 
   void audit({
     action: "platform.tenants_exported",
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivo()}"`,
+      "Content-Disposition": `attachment; filename="${fileName()}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
       ...(truncado ? { "X-Export-Truncado": "true" } : {}),

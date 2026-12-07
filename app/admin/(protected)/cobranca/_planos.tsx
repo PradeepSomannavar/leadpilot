@@ -17,7 +17,7 @@ import { formatCents } from "@/lib/money";
 import { newPlanSchema } from "@/lib/schemas/cobranca-plano";
 
 /** A `cobranca_planos` plan as received by the screen (COLUNAS_DO_PLANO). */
-export interface PlanoDaTela {
+export interface DisplayPlan {
   id: string;
   nome: string;
   preco_cents: number;
@@ -66,7 +66,7 @@ function buildPlanBody(c: PlanFields) {
   };
 }
 
-function fieldsFrom(p: PlanoDaTela): PlanFields {
+function fieldsFrom(p: DisplayPlan): PlanFields {
   return {
     nome: p.nome,
     preco: decimal(p.preco_cents),
@@ -83,7 +83,7 @@ function fieldsFrom(p: PlanoDaTela): PlanFields {
  * Installation plans (billing spec §9, Plans tab): create, edit,
  * archive, and mark the sign-up plan.
  */
-export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDaTela[] }) {
+export function InstallationPlans({ planos: plans }: { planos: readonly DisplayPlan[] }) {
   const t = useT();
   const idioma = useIdioma();
   const router = useRouter();

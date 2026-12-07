@@ -38,9 +38,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Clock, PencilSimple, Trash, X } from "@/lib/ui/icons";
-import { HorarioDoSetorDialog } from "@/app/app/team/_components/HorarioDoSetor";
+import { SectorHoursDialog } from "@/app/app/team/_components/HorarioDoSetor";
 import { workingHoursSummary } from "@/lib/agenda/editor-de-jornada";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 
@@ -266,7 +266,7 @@ export function SectorsClient({
                           faria o setor sem cor parecer diferente do que era.
                         */}
                         {s.color ? (
-                          <ChipDeEtiqueta
+                          <TagChip
                             tag={s.name}
                             cor={s.color}
                             data-testid="cor-do-setor"
@@ -414,7 +414,7 @@ export function SectorsClient({
       ) : null}
 
       {horario ? (
-        <HorarioDoSetorDialog
+        <SectorHoursDialog
           setor={horario}
           open
           onOpenChange={(o) => !o && setHorario(null)}

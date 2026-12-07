@@ -1,5 +1,5 @@
 "use client";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState, type FormEvent } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallsQuery, useDialCall, type CallRow } from "@/hooks/calls/useCallsQuery";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
@@ -74,7 +74,7 @@ function counterpartLabel(call: CallRow): string {
 function DialerDialog() {
   const t = useT();
   // The example number uses the organization's country, not a hardcoded « +55 ».
-  const examplePhoneNumber = useTelefoneExemplo();
+  const examplePhoneNumber = useExamplePhone();
   const [open, setOpen] = useState(false);
   const [toNumber, setToNumber] = useState("");
   const dial = useDialCall();
@@ -133,7 +133,7 @@ export function CallsClient() {
   const t = useT();
   // The date follows the reader's language: `tests/unit/i18n-a-data-segue-o-idioma`
   // rejects a fixed `toLocaleString("pt-BR")`.
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const { data: calls, isLoading } = useCallsQuery();
   const [selected, setSelected] = useState<CallRow | null>(null);
 

@@ -22,7 +22,7 @@ function play(type: SoundType, url: string | null): void {
   }
 }
 
-export function useSonsDaCentral(notices: ReadonlyArray<AgentInboxItem> | undefined): void {
+export function useCentralSounds(notices: ReadonlyArray<AgentInboxItem> | undefined): void {
   const seen = useRef<Set<string> | null>(null);
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],

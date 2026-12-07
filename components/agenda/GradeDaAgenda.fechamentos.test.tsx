@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
 
-import { GradeDaAgenda } from "./GradeDaAgenda";
-import type { Agendamento, Pessoa } from "./tipos";
+import { CalendarGrid } from "./GradeDaAgenda";
+import type { Appointment, Person } from "./tipos";
 
 const SP = "America/Sao_Paulo";
 const QUARTA = new Date("2026-11-04T12:00:00-03:00");
-const ANA: Pessoa = { id: "ana", nome: "Ana", trilha: 1 };
-const BRUNO: Pessoa = { id: "bruno", nome: "Bruno", trilha: 2 };
+const ANA: Person = { id: "ana", nome: "Ana", trilha: 1 };
+const BRUNO: Person = { id: "bruno", nome: "Bruno", trilha: 2 };
 
 /** 14:00–15:30 de São Paulo na terça, 03/11. */
 const PARCIAL: ScheduleClosure = {
@@ -30,10 +30,10 @@ const DIA_TODO: ScheduleClosure = {
 
 function grade(
   fechamentos: ScheduleClosure[],
-  opcoes: { pessoas?: Pessoa[]; agendamentos?: Agendamento[]; visao?: "semana" | "mes" } = {},
+  opcoes: { pessoas?: Person[]; agendamentos?: Appointment[]; visao?: "semana" | "mes" } = {},
 ) {
   return render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao={opcoes.visao ?? "semana"}
       ancora={QUARTA}
       agora={new Date("2026-11-01T12:00:00-03:00")}
@@ -87,7 +87,7 @@ describe("the closed interval in the week", () => {
   });
 
   it("does not intercept the pointer and stays BELOW the existing appointment card", () => {
-    const card: Agendamento = {
+    const card: Appointment = {
       id: "c1",
       titulo: "Consultation",
       responsavelId: "ana",

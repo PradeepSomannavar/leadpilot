@@ -4,7 +4,7 @@
  */
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { installationBranding } from "@/lib/branding/instalacao";
@@ -17,13 +17,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDaMarcaDaOrganizacao } from "./_form";
-import { DominioDeEnvio } from "./_dominio-de-envio";
+import { OrganizationBrandingForm } from "./_form";
+import { SendingDomain } from "./_dominio-de-envio";
 
 export const metadata = { title: "Branding" };
 export const dynamic = "force-dynamic";
 
-export default async function MarcaDaOrganizacaoPage() {
+export default async function OrganizationBrandingPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -57,13 +57,13 @@ export default async function MarcaDaOrganizacaoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={translate("Branding", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Branding", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {translate("The name and color your company shows to people working here.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
-      <FormularioDaMarcaDaOrganizacao
+      <OrganizationBrandingForm
         gravada={{
           app_name: gravada?.app_name ?? null,
           accent_hex: gravada?.accent_hex ?? null,
@@ -109,7 +109,7 @@ export default async function MarcaDaOrganizacaoPage() {
         }}
       />
 
-      <DominioDeEnvio key={dominioDoRemetente ?? "sem-conta"} dominioInicial={dominioDoRemetente} contaIndisponivel={contaIndisponivel} idioma={idioma} />
+      <SendingDomain key={dominioDoRemetente ?? "sem-conta"} dominioInicial={dominioDoRemetente} contaIndisponivel={contaIndisponivel} idioma={idioma} />
     </div>
   );
 }

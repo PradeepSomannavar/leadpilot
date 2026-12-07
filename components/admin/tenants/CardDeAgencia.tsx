@@ -7,7 +7,7 @@ import { agencySettingsSchema, type AgencySettings } from "@/lib/agencias/schema
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function CardDeAgencia({
+export function AgencyCard({
   organizationId,
   inicial,
   utilizadas,

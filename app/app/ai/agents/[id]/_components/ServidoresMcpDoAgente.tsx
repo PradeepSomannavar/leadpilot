@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  descobrirOauthDoServidor,
-  listarFerramentasDoServidorMcpDoAgente,
-  listarServidoresMcpDoAgente,
-  removerServidorMcpDoAgente,
-  salvarServidorMcpDoAgente,
-  type ErroDaAcao,
-  type ServidorNaTela,
+  discoverServerOauth,
+  listAgentMcpServerTools,
+  listAgentMcpServers,
+  removeAgentMcpServer,
+  saveAgentMcpServer,
+  type ActionError,
+  type DisplayServer,
 } from "@/app/actions/agents/servidoresMcpDoAgente";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,7 +37,7 @@ interface Props {
   disabled?: boolean;
 }
 
-const ERROR_MESSAGE: Record<ErroDaAcao, string> = {
+const ERROR_MESSAGE: Record<ActionError, string> = {
   unauthenticated: "Your session expired. Sign in again to continue.",
   forbidden_tenant: "Could not identify the active company for this session.",
   forbidden_role: "Only administrators manage the agent's MCP servers.",
@@ -91,7 +91,7 @@ const EMPTY: Formulario = {
   ativo: true,
 };
 
-function doServidor(s: ServidorNaTela): Formulario {
+function doServidor(s: DisplayServer): Formulario {
   return {
     nome: s.nome,
     endpoint: s.endpoint,
@@ -115,9 +115,9 @@ interface DiscoveryResult {
   redirectUri: string | null;
 }
 
-export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disabled }: Props) {
+export function AgentMcpServers({ agentId, toolIds, onChangeToolIds, disabled }: Props) {
   const t = useT();
-  const [servers, setServers] = useState<ServidorNaTela[] | null>(null);
+  const [servers, setServers] = useState<DisplayServer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // `idNovo`: the ID reserved for the new server — the return address is
   // per server, and manual registration with the third party needs it before saving.
@@ -128,7 +128,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
   const reload = useCallback(async () => {
   // The action uses the network: transport failure (or a test without request scope) becomes
   // screen state, never an unhandled rejection.
-    const r = await listarServidoresMcpDoAgente(agentId).catch(
+    const r = await listAgentMcpServers(agentId).catch(
       () => ({ ok: false, error: "rede" }) as const,
     );
     if (!r.ok) {
@@ -146,7 +146,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     void reload();
   }, [reload]);
 
-  function open(s: ServidorNaTela | null) {
+  function open(s: DisplayServer | null) {
     setDiscovery(null);
     setError(null);
     setEditing({ id: s?.id ?? null, idNovo: randomId(), form: s ? doServidor(s) : EMPTY });
@@ -161,7 +161,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     setBusy(true);
     setError(null);
     try {
-      const r = await descobrirOauthDoServidor(agentId, editing.form.endpoint.trim(), editing.id ?? editing.idNovo);
+      const r = await discoverServerOauth(agentId, editing.form.endpoint.trim(), editing.id ?? editing.idNovo);
       if (!r.ok) {
         setDiscovery(null);
         setError(t(ERROR_MESSAGE[r.error]));
@@ -179,7 +179,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     setBusy(true);
     setError(null);
     try {
-      const r = await salvarServidorMcpDoAgente(agentId, editing.id, {
+      const r = await saveAgentMcpServer(agentId, editing.id, {
         ...editing.form,
         nome: editing.form.nome.trim(),
         endpoint: editing.form.endpoint.trim(),
@@ -197,10 +197,10 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     }
   }
 
-  async function remove(s: ServidorNaTela) {
+  async function remove(s: DisplayServer) {
     setBusy(true);
     try {
-      const r = await removerServidorMcpDoAgente(agentId, s.id);
+      const r = await removeAgentMcpServer(agentId, s.id);
       if (!r.ok) {
         setError(t(ERROR_MESSAGE[r.error]));
         return;
@@ -476,7 +476,7 @@ function ServerInList({
   onRemover: onRemove,
 }: {
   agentId: string;
-  servidor: ServidorNaTela;
+  servidor: DisplayServer;
   toolIds: readonly string[];
   onChangeToolIds: (ids: string[]) => void;
   disabled?: boolean;
@@ -495,7 +495,7 @@ function ServerInList({
 
   async function load() {
     setError(null);
-    const r = await listarFerramentasDoServidorMcpDoAgente(agentId, servidor.id);
+    const r = await listAgentMcpServerTools(agentId, servidor.id);
     if (!r.ok) {
       setError(t(ERROR_MESSAGE[r.error]));
       setList(null);

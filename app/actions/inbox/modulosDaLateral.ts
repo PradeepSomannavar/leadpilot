@@ -22,15 +22,15 @@ import { createClient } from "@/lib/supabase/server";
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
  * settings actions.
  */
-export type ErroDosModulosDaLateral = "sessao" | "somente_leitura" | "validacao" | "falha";
+export type SidebarModulesError = "sessao" | "somente_leitura" | "validacao" | "falha";
 
-export type RespostaDosModulosDaLateral =
+export type SidebarModulesResponse =
   | { ok: true; modulos: SidebarModule[] }
-  | { ok: false; erro: ErroDosModulosDaLateral };
+  | { ok: false; erro: SidebarModulesError };
 
-export async function salvarModulosDaLateral(
+export async function saveSidebarModules(
   input: SidebarModule[],
-): Promise<RespostaDosModulosDaLateral> {
+): Promise<SidebarModulesResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach
   // the server, and what we save here is read on every Inbox load.
   const parsed = sidebarModulesSchema.safeParse(input);
@@ -80,7 +80,7 @@ export async function salvarModulosDaLateral(
 }
 
 /** What the sidebar renders on open — the saved preference, already normalized. */
-export async function carregarModulosDaLateral(): Promise<{
+export async function loadSidebarModules(): Promise<{
   ok: boolean;
   modulos: SidebarModule[];
 }> {

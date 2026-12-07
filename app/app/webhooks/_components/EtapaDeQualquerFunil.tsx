@@ -9,14 +9,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { etapasPorFunil, nomeDaEtapa, useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
  * O valor da condição "Etapa de destino" com as etapas de TODOS os funis,
  * agrupadas por funil.
  */
-export function EtapaDeQualquerFunil({
+export function StageFromAnyPipeline({
   value,
   onChange,
 }: {
@@ -24,8 +24,8 @@ export function EtapaDeQualquerFunil({
   onChange: (stageId: string) => void;
 }) {
   const t = useT();
-  const { etapas, carregando, falhou } = useEtapasDeGatilho();
-  const funis = etapasPorFunil(etapas);
+  const { etapas, carregando, falhou } = useTriggerStages();
+  const funis = stagesByPipeline(etapas);
   const conhecida = etapas.some((e) => e.stageId === value);
 
   return (
@@ -40,7 +40,7 @@ export function EtapaDeQualquerFunil({
               <SelectLabel>{funil.nome}</SelectLabel>
               {funil.etapas.map((etapa) => (
                 <SelectItem key={etapa.stageId} value={etapa.stageId}>
-                  {nomeDaEtapa(etapa)}
+                  {stageName(etapa)}
                 </SelectItem>
               ))}
             </SelectGroup>

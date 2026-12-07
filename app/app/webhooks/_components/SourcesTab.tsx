@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlugsConnected, Plus } from "@/lib/ui/icons";
-import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operacao/SeloDeAutoria";
 import { useWebhookSources, type WebhookSourceRow } from "@/hooks/webhooks/useWebhookSources";
 import { CreateSourceDialog } from "./CreateSourceDialog";
 import { SourceDetail } from "./SourceDetail";
@@ -23,7 +23,7 @@ function lastReceivedLabel(iso: string | null, t: (texto: string) => string, loc
 }
 
 export function SourcesTab() {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading } = useWebhookSources();
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -100,7 +100,7 @@ export function SourcesTab() {
               </p>
               {/* Desligada, ela para de receber contatos e ninguém do outro lado
                   é avisado — então quem a desligou entra na leitura do card. */}
-              <SeloDeAutoria kind={s.last_change_actor_kind} em={s.last_change_at} />
+              <AuthorshipBadge kind={s.last_change_actor_kind} em={s.last_change_at} />
             </CardHeader>
           </Card>
         ))}

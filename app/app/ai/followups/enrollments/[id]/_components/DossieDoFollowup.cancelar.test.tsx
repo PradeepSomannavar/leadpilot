@@ -1,13 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FollowupEnrollmentDossie } from "@/hooks/followup/useFollowupEnrollment";
+import type { FollowupEnrollmentDossier } from "@/hooks/followup/useFollowupEnrollment";
 import type * as DateFnsLocale from "date-fns/locale";
 
-import { DossieDoFollowup } from "./DossieDoFollowup";
+import { FollowupDossier } from "./DossieDoFollowup";
 
 const data = vi.hoisted(() => {
-  const data: FollowupEnrollmentDossie = {
+  const data: FollowupEnrollmentDossier = {
     id: "9f2c1b6a-4d7e-4f8a-9c0b-1d2e3f4a5b6c",
     status: "active",
     current_node_id: "n1",
@@ -39,7 +39,7 @@ const data = vi.hoisted(() => {
 
 vi.mock("@/hooks/followup/useFollowupEnrollment", () => ({
   useFollowupEnrollment: () => ({ data: data.data, isLoading: false, isError: false }),
-  useIntervirNoFollowup: () => ({ mutate: () => {}, isPending: false }),
+  useInterveneInFollowup: () => ({ mutate: () => {}, isPending: false }),
 }));
 vi.mock("@/hooks/followup/useFollowupQueue", () => ({
   useCancelFollowupEnrollment: () => ({ mutate: () => {}, isPending: false }),
@@ -47,14 +47,14 @@ vi.mock("@/hooks/followup/useFollowupQueue", () => ({
 vi.mock("sonner", () => ({ toast: { success: () => {}, error: () => {} } }));
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await vi.importActual<typeof DateFnsLocale>("date-fns/locale");
-  return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
+  return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
 afterEach(cleanup);
 
 function openWithStatus(status: string, canWrite = true) {
   data.data.status = status;
-  render(<DossieDoFollowup id={data.data.id} canWrite={canWrite} />);
+  render(<FollowupDossier id={data.data.id} canWrite={canWrite} />);
 }
 
 describe("follow-up dossier cancel button", () => {

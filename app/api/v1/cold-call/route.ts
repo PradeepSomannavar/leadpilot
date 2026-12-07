@@ -20,7 +20,7 @@ import { idBatches } from "@/lib/kanban/selecao";
 import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { lerFunis } from "../pipelines/_funis";
+import { readPipelines } from "../pipelines/_funis";
 
 export const dynamic = "force-dynamic";
 
@@ -201,7 +201,7 @@ export async function POST(): Promise<Response> {
     const existing = await findColdCallPipeline(supabase, orgId);
     if (existing) return ok({ id: existing.funil.id }, { requestId });
 
-    const pipelines = await lerFunis(supabase, orgId);
+    const pipelines = await readPipelines(supabase, orgId);
     const usados = pipelines.map((f) => f.name.toLowerCase());
     const name = usados.includes(COLD_CALL_PIPELINE_NAME.toLowerCase()) ? `${COLD_CALL_PIPELINE_NAME} (ligações)` : COLD_CALL_PIPELINE_NAME;
     const { data: created, error } = await supabase

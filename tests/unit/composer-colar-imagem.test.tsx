@@ -204,5 +204,5 @@ describe("Composer — text entered during submission", () => {
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));

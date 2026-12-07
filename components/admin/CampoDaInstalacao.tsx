@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
-  salvarConfiguracaoDaInstalacao,
-  voltarConfiguracaoAoPadrao,
+  saveInstallationSettings,
+  resetSettingsToDefaults,
 } from "@/app/actions/admin/salvarConfiguracaoDaInstalacao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import type { InstallationKey } from "@/lib/instalacao/catalogo";
 import type { ScreenState } from "@/lib/instalacao/config";
 
 /** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */
-export interface LinhaDaInstalacao {
+export interface InstallationRow {
   readonly definicao: InstallationKey;
   readonly estado: ScreenState;
 }
@@ -25,7 +25,7 @@ export interface LinhaDaInstalacao {
  * De onde o valor em vigor veio. É a pergunta que o operador faz primeiro quando
  * algo não bate — "então de onde está saindo isso?" — e a tela responde sem que …
  */
-export function Origem({
+export function SourceBadge({
   fonte,
   idioma,
 }: {
@@ -57,7 +57,7 @@ export function Origem({
   );
 }
 
-export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idioma: Idioma }) {
+export function EditableField({ linha, idioma }: { linha: InstallationRow; idioma: Idioma }) {
   const t = (s: string) => translate(s, idioma);
   const [valor, setValor] = useState("");
   const [salvando, comecar] = useTransition();
@@ -68,7 +68,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
 
   function salvar() {
     comecar(async () => {
-      const r = await salvarConfiguracaoDaInstalacao(definicao.chave, valor);
+      const r = await saveInstallationSettings(definicao.chave, valor);
       if (r.ok) {
         setValor("");
         setEstado(r.estado);
@@ -81,7 +81,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
 
   function limpar() {
     comecar(async () => {
-      const r = await voltarConfiguracaoAoPadrao(definicao.chave);
+      const r = await resetSettingsToDefaults(definicao.chave);
       if (r.ok) {
         setEstado(r.estado);
         toast.success(t("Reverted to the value from the installation file."));
@@ -100,7 +100,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
         <Label htmlFor={idCampo} className="text-sm font-medium">
           {t(definicao.rotulo)}
         </Label>
-        <Origem fonte={estado.fonte} idioma={idioma} />
+        <SourceBadge fonte={estado.fonte} idioma={idioma} />
       </div>
 
       <p id={idAjuda} className="text-sm text-text-muted">

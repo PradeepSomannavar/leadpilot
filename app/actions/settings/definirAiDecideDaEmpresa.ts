@@ -11,7 +11,7 @@ import { CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoInterruptorAiDecide =
+export type AiDecideToggleResult =
   | { ok: true }
   | {
       ok: false;
@@ -24,7 +24,7 @@ export type ResultadoInterruptorAiDecide =
         | "erro_ao_gravar";
     };
 
-export async function definirAiDecideDaEmpresa(enable: boolean): Promise<ResultadoInterruptorAiDecide> {
+export async function setCompanyAiDecide(enable: boolean): Promise<AiDecideToggleResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

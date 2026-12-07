@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 
 import {
   TestPanel,
-  historicoDaConversa,
+  conversationHistory,
 } from "@/app/app/ai/agents/[id]/_components/TestPanel";
 
 const AGENT_ROW = { id: AGENT, name: "Sofia", published_version_id: null } as never;
@@ -151,7 +151,7 @@ describe("historicoDaConversa — the limits that the route imposes", () => {
       resultado: { final_text: `resposta ${i}` } as never,
     }));
 
-    const history = historicoDaConversa(shifts);
+    const history = conversationHistory(shifts);
 
     expect(history).toHaveLength(30);
 
@@ -160,7 +160,7 @@ describe("historicoDaConversa — the limits that the route imposes", () => {
   });
 
   it("does not send an empty response and truncates the message that goes beyond the ceiling per message", () => {
-    const history = historicoDaConversa([
+    const history = conversationHistory([
       { pergunta: "oi", resultado: { final_text: "   " } as never },
       { pergunta: "x".repeat(5000), resultado: { final_text: "ok" } as never },
     ]);

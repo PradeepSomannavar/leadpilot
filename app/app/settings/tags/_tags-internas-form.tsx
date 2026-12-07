@@ -8,8 +8,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirTagsDaEquipe } from "@/app/actions/settings/definirTagsDaEquipe";
-import { definirTagsDeContatoInterno } from "@/app/actions/settings/definirTagsDeContatoInterno";
+import { setTeamTags } from "@/app/actions/settings/definirTagsDaEquipe";
+import { setInternalContactTags } from "@/app/actions/settings/definirTagsDeContatoInterno";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +47,7 @@ const TEXTOS: Record<
   },
 };
 
-export function TagsInternasForm({
+export function InternalTagsForm({
   tags,
   idioma,
   variante = "interna",
@@ -73,8 +73,8 @@ export function TagsInternasForm({
     startTransition(async () => {
       const r =
         variante === "equipe"
-          ? await definirTagsDaEquipe({ tags: lista })
-          : await definirTagsDeContatoInterno({ tags: lista });
+          ? await setTeamTags({ tags: lista })
+          : await setInternalContactTags({ tags: lista });
       if (r.ok) {
         // Espelha o que o servidor normalizou (minúscula, sem repetição).
         setTexto(r.tags.join("\n"));

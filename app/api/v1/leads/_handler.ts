@@ -4,7 +4,7 @@ import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
 import { logger } from "@/lib/logger";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 /**
  * Core handlers for /api/v1/leads.
  *
@@ -411,7 +411,7 @@ export async function listLeadsHandler(
   // Personal-contact deals are not listed (spec 21, step 12 — excluded from reads):
   // the SAME id primitive as the inbox list (`conversations/_handler.ts`),
   // before the limit, so the cursor and `has_more` describe the visible set.
-  const pessoais = await idsDeContatosPessoais(supabase, ctx.organization_id);
+  const pessoais = await personalContactIds(supabase, ctx.organization_id);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
@@ -1911,7 +1911,7 @@ export async function moveLeadHandler(
 }
 
 
-export interface RetomarLeadInput {
+export interface ResumeLeadInput {
   /**
    * The stage for the NEW attempt — the one the drag action tried to use. Without it, use
    * the pipeline's first open stage (same choice as clone without `stage_id`).
@@ -1939,11 +1939,11 @@ export interface RetomarLeadInput {
  * apply here — in `mesmo_registro`, drag decides whether a closed deal reopens;
  * this path is for an intentional new attempt.
  */
-export async function retomarLeadHandler(
+export async function resumeLeadHandler(
   supabase: SB,
   ctx: HandlerCtx,
   leadId: string,
-  input: RetomarLeadInput = {},
+  input: ResumeLeadInput = {},
 ): Promise<Record<string, unknown>> {
   const idioma = ctx.idioma ?? "en";
 

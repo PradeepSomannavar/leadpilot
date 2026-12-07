@@ -19,7 +19,7 @@ import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import {
@@ -33,7 +33,7 @@ import {
 
 type Traduz = (texto: string) => string;
 
-export interface CampoDoFunilDaCaptacao {
+export interface LeadCapturePipelineField {
   /** Só é `true` quando há funil legível e a fonte ainda existe — sem isso não se oferece o botão. */
   pronto: boolean;
   /** As definições do funil da fonte, para dar rótulo ao que já está cadastrado. */
@@ -45,7 +45,7 @@ export interface CampoDoFunilDaCaptacao {
  * O funil de destino da fonte que recebeu a captação, lido de `usePipelines`
  * (rota de `manager`: quem não tem o papel fica com `pronto:
  */
-export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): CampoDoFunilDaCaptacao {
+export function useLeadCapturePipelineField(webhookSourceId: string | null): LeadCapturePipelineField {
   const t = useT();
   const fontes = useWebhookSources();
   const funis = usePipelines();
@@ -117,7 +117,7 @@ function mensagemDoMotivo(
  * "Cadastrar como campo do lead" — o botão e o formulário de duas perguntas (como
  * a pessoa chama o campo e de que tipo ele é), sugeridas a partir do que chegou.
  */
-export function CadastrarCampo({
+export function RegisterField({
   chave,
   valor,
   tipoInicial,
@@ -126,11 +126,11 @@ export function CadastrarCampo({
   chave: string;
   valor: unknown;
   tipoInicial?: RegistrableType;
-  cadastrar: CampoDoFunilDaCaptacao["cadastrar"];
+  cadastrar: LeadCapturePipelineField["cadastrar"];
 }) {
   const t = useT();
   // O tipo moeda diz a moeda da organização (« Moeda (EUR) »), não « (BRL) » em duro.
-  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [aberto, setAberto] = React.useState(false);
   const [rotulo, setRotulo] = React.useState(() => suggestedLabel(chave));
   const [tipo, setTipo] = React.useState<RegistrableType>(() => tipoInicial ?? suggestedType(valor));

@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({
@@ -24,7 +24,7 @@ function build(ui: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ProvedorDeCoresDasEtiquetas>{ui}</ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>{ui}</TagColorsProvider>
     </QueryClientProvider>,
   );
 }
@@ -40,7 +40,7 @@ afterEach(() => {
 describe("ChipDeEtiqueta", () => {
   it("Color the label when the vocabulary has a color for it (indifferent box)", async () => {
     get.mockResolvedValue({ data: [{ tag: "vip", cor: "#0091ff" }] });
-    build(<ChipDeEtiqueta tag="VIP" />);
+    build(<TagChip tag="VIP" />);
 
     await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/tags/cores"));
 
@@ -51,7 +51,7 @@ describe("ChipDeEtiqueta", () => {
 
   it("text turns white when the background is dark — the ruler decides, not the list", async () => {
     get.mockResolvedValue({ data: [{ tag: "vip", cor: "#3e63dd" }] });
-    build(<ChipDeEtiqueta tag="vip" />);
+    build(<TagChip tag="vip" />);
     await waitFor(() => expect(get).toHaveBeenCalled());
     await waitFor(() => expect(pintado(screen.getByText("vip"))).toContain("background-color"));
     expect(pintado(screen.getByText("vip"))).toContain("color:rgb(255,255,255)");
@@ -59,7 +59,7 @@ describe("ChipDeEtiqueta", () => {
 
   it("label without color comes out exactly as it did before: gray, without inline style", async () => {
     get.mockResolvedValue({ data: [{ tag: "vip", cor: "#0091ff" }] });
-    build(<ChipDeEtiqueta tag="obra" />);
+    build(<TagChip tag="obra" />);
 
     const chip = screen.getByText("obra");
     await waitFor(() => expect(get).toHaveBeenCalled());
@@ -70,18 +70,18 @@ describe("ChipDeEtiqueta", () => {
 
 
     get.mockResolvedValue({ data: [] });
-    build(<ChipDeEtiqueta tag="obra" cor="#e54d2e" />);
+    build(<TagChip tag="obra" cor="#e54d2e" />);
     expect(pintado(screen.getByText("obra"))).toContain("background-color");
   });
 
   it("Outside the provider, the chip doesn't break — it just doesn't have color", () => {
-    render(<ChipDeEtiqueta tag="vip" />);
+    render(<TagChip tag="vip" />);
     expect(screen.getByText("vip").getAttribute("style")).toBeNull();
   });
 
   it("the reading failure does not become an error on the screen: the chip turns gray", async () => {
     get.mockRejectedValue(new Error("500"));
-    build(<ChipDeEtiqueta tag="vip" />);
+    build(<TagChip tag="vip" />);
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.getByText("vip").getAttribute("style")).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("ChipDeEtiqueta", () => {
 describe("TagPoint (the filter option)", () => {
   it("draws the dot in the label color", async () => {
     get.mockResolvedValue({ data: [{ tag: "vip", cor: "#ffb224" }] });
-    const { container } = build(<PontoDaEtiqueta tag="vip" />);
+    const { container } = build(<TagDot tag="vip" />);
 
     const point = await waitFor(() => {
       const el = container.querySelector("[data-ponto-da-etiqueta='vip']");
@@ -102,7 +102,7 @@ describe("TagPoint (the filter option)", () => {
 
   it("without color, no dots are drawn — 'I didn't choose' doesn't turn into 'I chose gray'", async () => {
     get.mockResolvedValue({ data: [] });
-    const { container } = build(<PontoDaEtiqueta tag="obra" />);
+    const { container } = build(<TagDot tag="obra" />);
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(container.querySelector("[data-ponto-da-etiqueta]")).toBeNull();
   });

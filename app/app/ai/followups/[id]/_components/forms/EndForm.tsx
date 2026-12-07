@@ -26,7 +26,7 @@ type FinishType = "nada" | "ia" | "skill" | "proximo_fluxo";
  * Intentionally LOCAL labels: `ao_finalizar` is a union of literals (a structural
  * discriminant), not a wire enum — the vocabulary invariant does not cover it. …
  */
-export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: FinishType; rotulo: string }> = [
+export const COMPLETION_ACTIONS: ReadonlyArray<{ valor: FinishType; rotulo: string }> = [
   { valor: "nada", rotulo: "Nothing (just ends)" },
   { valor: "ia", rotulo: "Return to AI" },
   { valor: "skill", rotulo: "Call a skill" },
@@ -155,7 +155,7 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ACOES_AO_FINALIZAR.map(({ valor: value, rotulo: label }) => (
+              {COMPLETION_ACTIONS.map(({ valor: value, rotulo: label }) => (
                 <SelectItem key={value} value={value}>
                   {t(label)}
                 </SelectItem>

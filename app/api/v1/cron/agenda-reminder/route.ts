@@ -100,7 +100,7 @@ function getType(row: AppointmentDue): AppointmentType | null {
 }
 
 /** The reminder text. */
-export function aplicarMoldeDoLembrete(messageTemplate: string, parts: Record<string, string>): string {
+export function applyReminderTemplate(messageTemplate: string, parts: Record<string, string>): string {
   return messageTemplate.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (literal, raw: string) => {
     const v = parts[raw.toLowerCase()];
     return v === undefined ? literal : v;
@@ -111,7 +111,7 @@ export function aplicarMoldeDoLembrete(messageTemplate: string, parts: Record<st
   * Reminder placeholders — shared by free text and the approved template
   * (`lib/agenda/lembrete-por-modelo.ts`), so both outputs give the same day …
  */
-export function pecasDoLembrete(input: {
+export function reminderParts(input: {
   nomeDoContato: string | null;
   titulo: string;
   quando: Date;
@@ -154,13 +154,13 @@ export function pecasDoLembrete(input: {
 }
 
 /** Placeholders for the approved template: `{{1}}` is never empty (the platform rejects empty parameters). */
-function partsForTemplate(input: Parameters<typeof pecasDoLembrete>[0]): Record<string, string> {
-  const parts = pecasDoLembrete(input);
+function partsForTemplate(input: Parameters<typeof reminderParts>[0]): Record<string, string> {
+  const parts = reminderParts(input);
   if (!parts.primeiro_nome) parts.primeiro_nome = translate("cliente", input.idioma ?? IDIOMA_PADRAO);
   return parts;
 }
 
-export function montarLembrete(input: {
+export function buildReminder(input: {
   nomeDoContato: string | null;
   titulo: string;
   quando: Date;
@@ -181,7 +181,7 @@ export function montarLembrete(input: {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
   const t = (text: string) => translate(text, idioma);
   const link = input.linkDaReuniao ?? null;
-  const parts = pecasDoLembrete({ ...input, link: link?.url ?? null });
+  const parts = reminderParts({ ...input, link: link?.url ?? null });
   const { nome: name = "", dia: day = "", hora: time = "" } = parts;
   const linkLine = link?.url
     ? `${t("Meeting link:")} ${link.url}`
@@ -191,7 +191,7 @@ export function montarLembrete(input: {
 
   const messageTemplate = input.molde?.trim();
   if (messageTemplate) {
-    const text = aplicarMoldeDoLembrete(messageTemplate, parts);
+    const text = applyReminderTemplate(messageTemplate, parts);
     const usedTheLink = /\{\{\s*link\s*\}\}/i.test(messageTemplate);
     return linkLine && !(usedTheLink && link?.url) ? `${text}\n${linkLine}` : text;
   }
@@ -209,7 +209,7 @@ export function montarLembrete(input: {
 
 
 /** An eve-of appointment that falls on the SAME LOCAL DAY it was scheduled, in the organization's timezone. */
-export function vesperaNoDiaDaMarcacao(
+export function isAdvanceReminderOnBookingDay(
   starts: Date,
   offsetMinutes: number,
   scheduledAt: Date | null | undefined,
@@ -227,7 +227,7 @@ export function vesperaNoDiaDaMarcacao(
 }
 
 /** Which reminder steps are overdue and have not been sent yet. */
-export function degrausPendentes(input: {
+export function pendingReminderOffsets(input: {
   agora: Date;
   comeca: Date;
   principal: number;
@@ -272,7 +272,7 @@ export function degrausPendentes(input: {
         !sentOffsets.has(step) &&
         isDue(input.agora, input.comeca, step) &&
         !overdueAtBooking(input.comeca, step, scheduledAt) &&
-        !vesperaNoDiaDaMarcacao(input.comeca, step, scheduledAt, input.timezone),
+        !isAdvanceReminderOnBookingDay(input.comeca, step, scheduledAt, input.timezone),
     )
     .sort((a, b) => b - a);
 }
@@ -384,7 +384,7 @@ async function handle(req: NextRequest): Promise<Response> {
       pular("sem_tipo");
       continue;
     }
-    const pending = degrausPendentes({
+    const pending = pendingReminderOffsets({
       agora: agora,
       comeca: new Date(linha.starts_at),
       principal: appointmentType.reminder_minutes_before,
@@ -517,7 +517,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (textTemplate?.body) messageTemplate = textTemplate.body;
     }
 
-    const body = montarLembrete({ ...reminderData, molde: messageTemplate, linkDaReuniao: link });
+    const body = buildReminder({ ...reminderData, molde: messageTemplate, linkDaReuniao: link });
 
         // Stamp ALL overdue steps, not only the one that produced this message:
     const { error: stampError } = await admin

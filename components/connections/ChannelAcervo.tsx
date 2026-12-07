@@ -14,7 +14,7 @@ interface Archive {
   aplicado?: boolean;
 }
 
-export function ChannelAcervo({ channelId }: { channelId: string }) {
+export function ChannelKnowledgeCollection({ channelId }: { channelId: string }) {
   const t = useT();
   const id = useId();
   const qc = useQueryClient();

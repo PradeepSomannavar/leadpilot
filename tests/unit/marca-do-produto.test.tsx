@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { CLASSES_DE_COR, LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
+import { COLOR_CLASSES, ProductLogo, ProductMark } from "@/components/branding/MarcaDoProduto";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { DEFAULT_APP_NAME, isProductBranding, type Branding } from "@/lib/branding";
 import { InstallationBrandingProvider } from "@/lib/branding/contexto";
@@ -18,11 +18,11 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
 }));
 
 
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ ContadorDeCasos: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ ContadorDaFila: () => null }));
+vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
 
 
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ ContadorDeTarefas: () => null }));
+vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
 const user = {
@@ -111,13 +111,13 @@ describe("the colors of the drawing", () => {
   it("component classes cover exactly the declared palette, in both themes", () => {
 
 
-    const inClasses = Object.values(CLASSES_DE_COR).join(" ").match(/#[0-9a-f]{6}/g) ?? [];
+    const inClasses = Object.values(COLOR_CLASSES).join(" ").match(/#[0-9a-f]{6}/g) ?? [];
     const inPalette = [...Object.values(BRAND_COLORS.claro), ...Object.values(BRAND_COLORS.escuro)];
     expect([...inClasses].sort()).toEqual([...inPalette].sort());
   });
 
   it("each theme has its own class: `dark:` in the dark, nothing in the light", () => {
-    for (const [role, classes] of Object.entries(CLASSES_DE_COR)) {
+    for (const [role, classes] of Object.entries(COLOR_CLASSES)) {
       const key = role as keyof typeof BRAND_COLORS.claro;
       expect(classes).toContain(`fill-[${BRAND_COLORS.claro[key]}]`);
       expect(classes).toContain(`dark:fill-[${BRAND_COLORS.escuro[key]}]`);
@@ -125,10 +125,10 @@ describe("the colors of the drawing", () => {
   });
 
   it("decorative hides from screen reader; without that, name the brand", () => {
-    render(<SimboloDoProduto nome="Marca X" decorativo />);
+    render(<ProductMark nome="Marca X" decorativo />);
     expect(document.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     cleanup();
-    render(<LogotipoDoProduto nome="Marca X" />);
+    render(<ProductLogo nome="Marca X" />);
     expect(screen.getByRole("img", { name: "Marca X" })).toBeTruthy();
   });
 });
@@ -150,7 +150,7 @@ describe("the onboarding header follows the same rule as the favicon", () => {
     expect(layout).toMatch(
       /iconeUrl === DRAWN_ICON &&\s*isProductBranding\(\{ name: marcaDoIcone\.nome, logoUrl: marcaDoIcone\.logoUrl \}\)/,
     );
-    expect(layout).toMatch(/simboloDoProduto \? \(\s*<SimboloDoProduto[^>]*decorativo/);
+    expect(layout).toMatch(/simboloDoProduto \? \(\s*<ProductMark[^>]*decorativo/);
   });
 
   it("the icon is decorative: the name is already written next to it", () => {

@@ -8,7 +8,7 @@ import { AdminCommandPalette } from "./AdminCommandPalette";
 import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 /** O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K. */
-export function BuscaDoAdmin({
+export function AdminSearch({
   modulosLigados = [],
 }: {
   modulosLigados?: readonly OptionalModule[];

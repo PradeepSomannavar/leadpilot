@@ -19,7 +19,7 @@ import { choosePackageFromText, suggestPipeline, type Suggestion } from "@/lib/o
 import { requireOnboardingCtx, patchOnboardingState, loadOnboardingState, OnboardingError } from "./_shared";
 
 /** The pipeline the trigger seeded — what the person has before this step. */
-export interface QuadroAtual {
+export interface CurrentBoard {
   pipelineId: string;
   nome: string;
   colunas: string[];
@@ -76,7 +76,7 @@ async function loadAgentModel(
 async function loadCurrentBoard(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-): Promise<QuadroAtual | null> {
+): Promise<CurrentBoard | null> {
   const { data: pipeline } = await admin
     .from("crm_pipelines")
     .select("id, name")
@@ -101,13 +101,13 @@ async function loadCurrentBoard(
   };
 }
 
-export interface DadosDoPasso {
-  atual: QuadroAtual | null;
+export interface StepData {
+  atual: CurrentBoard | null;
   sugestao: Suggestion;
 }
 
 /** What the screen needs to render: the current board and the proposal. */
-export async function dadosDoPasso(orgId: string, business: string): Promise<DadosDoPasso> {
+export async function stepData(orgId: string, business: string): Promise<StepData> {
   const admin = createAdminClient();
   const current = await loadCurrentBoard(admin, orgId);
 
@@ -148,7 +148,7 @@ export async function dadosDoPasso(orgId: string, business: string): Promise<Dad
   return { atual: current, sugestao: suggestion };
 }
 
-export type ResultadoDoQuadro =
+export type BoardResult =
   | { ok: true }
   | {
       ok: false;
@@ -160,7 +160,7 @@ export type ResultadoDoQuadro =
     };
 
 /** Saves the board the person approved on screen. */
-export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuadro> {
+export async function applyBoard(formData: FormData): Promise<BoardResult> {
   let ctx;
   try {
     ctx = await requireOnboardingCtx();
@@ -263,7 +263,7 @@ function explainRejection(reason: string | undefined, count: number | undefined)
   }
 }
 
-export async function pularQuadro(): Promise<void> {
+export async function skipBoard(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { funil: { skipped: true } });
   // Skipping is also a decision, and it is what leaves the e-commerce board in place

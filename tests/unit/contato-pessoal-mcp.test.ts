@@ -9,7 +9,7 @@ import {
   getLeadHandler,
   updateLeadHandler,
   moveLeadHandler,
-  retomarLeadHandler,
+  resumeLeadHandler,
 } from "@/app/api/v1/leads/_handler";
 import { crmSearchContacts, crmGetContact } from "@/lib/mcp/tools/contacts";
 import { crmGetConversation, crmGetConversationHistory } from "@/lib/mcp/tools/conversations";
@@ -348,7 +348,7 @@ describe("crm_get_lead personal decline; writing lead decline in handler", () =>
 
   it("resume personnel business takes 403", async () => {
     const origin = { ...LEAD_OF_PERSONAL, status: "lost" };
-    const err = await retomarLeadHandler(
+    const err = await resumeLeadHandler(
       databaseLeads(origin, true) as never,
       ctxHandler(),
       "lead-1",
@@ -508,7 +508,7 @@ describe("sending and calling: inheritance and fences in code", () => {
       ["app", "api", "v1", "voice", "calls", "history", "route.ts"],
     ] as Array<string[]>) {
       const src = withoutComments(source(...parts));
-      expect(src).toMatch(/idsDeContatosPessoais/);
+    expect(src).toMatch(/personalContactIds/);
       expect(src).toMatch(/\.not\("contact_id",\s*"in"/);
     }
   });

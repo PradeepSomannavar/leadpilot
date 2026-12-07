@@ -12,9 +12,9 @@ import { locationLabel } from "@/lib/agenda/locais";
 import { localDayISO } from "@/lib/agenda/fuso";
 import { localLabel } from "@/lib/tempo/agora";
 import {
-  alterarAgendamentoHandler,
-  cancelarAgendamentoHandler,
-  marcarAgendamentoHandler,
+  updateAppointmentHandler,
+  cancelAppointmentHandler,
+  bookAppointmentHandler,
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
@@ -559,7 +559,7 @@ export const crmBookAppointment: McpToolDefinition<typeof bookShape> = {
             "NOTHING was booked: the invite can only include the email of someone from this company's team. Book again WITHOUT `guest_email` and, if the person wants another participant, say the team will add them to the invite.",
         };
       }
-      const r = await marcarAgendamentoHandler(
+      const r = await bookAppointmentHandler(
         ctx.supabase,
         {
           organization_id: ctx.organizationId,
@@ -811,7 +811,7 @@ export const crmRescheduleAppointment: McpToolDefinition<typeof rescheduleShape>
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     withoutBreakOShift("remarcado", async () => {
-      const r = await alterarAgendamentoHandler(
+      const r = await updateAppointmentHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
         {
@@ -840,7 +840,7 @@ export const crmCancelAppointment: McpToolDefinition<typeof cancelShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     withoutBreakOShift("cancelado", async () => {
-      const r = await cancelarAgendamentoHandler(
+      const r = await cancelAppointmentHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
         { id: input.appointment_id, reason: input.reason },
@@ -864,7 +864,7 @@ export const crmConfirmAppointment: McpToolDefinition<typeof confirmShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     withoutBreakOShift("confirmado", async () => {
-      const r = await alterarAgendamentoHandler(
+      const r = await updateAppointmentHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
         {
@@ -898,7 +898,7 @@ export const crmSetAppointmentOutcome: McpToolDefinition<typeof outcomeShape> = 
       if (ctx.actor.type !== "user") return { registrado: false, requer_confirmacao_humana: true,
         orientacao: "Ask the team to open the appointment in the Calendar and confirm attendance.",
         href: `/app/agenda?compromisso=${input.appointment_id}` };
-      const r = await alterarAgendamentoHandler(
+      const r = await updateAppointmentHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
         {

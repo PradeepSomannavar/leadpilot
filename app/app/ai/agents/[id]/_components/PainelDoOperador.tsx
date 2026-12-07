@@ -85,7 +85,7 @@ function HowRoleIsDoing({ agentId }: { agentId: string | null }) {
   );
 }
 
-export function PainelDoOperador(props: Props) {
+export function OperatorPanel(props: Props) {
   const t = useT();
   const disabled = props.disabled ?? false;
 

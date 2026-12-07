@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import Link from "next/link";
 import { format } from "date-fns";
 import { CaretLeft } from "@/lib/ui/icons";
@@ -23,7 +23,7 @@ interface SlaTimelineProps {
 }
 
 function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelineProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const receivedAt = new Date(received_at);
   const now = new Date();
@@ -125,7 +125,7 @@ interface AuditEntry {
 }
 
 function AuditTrailInline({ entries }: { entries: AuditEntry[] }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (entries.length === 0) {
     return (
@@ -213,7 +213,7 @@ interface Props {
 }
 
 export function LgpdRequestAdminDetail({ id }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, error } = useAdminLgpdRequest(id);
 

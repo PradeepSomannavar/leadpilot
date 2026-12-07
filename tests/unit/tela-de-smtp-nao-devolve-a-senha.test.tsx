@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import Page from "@/app/admin/(protected)/email/page";
-import { FormularioDeSmtp } from "@/app/admin/(protected)/email/_form";
+import { SmtpForm } from "@/app/admin/(protected)/email/_form";
 
 beforeEach(() => {
   user = { is_platform_admin: true, idioma: "pt-BR" };
@@ -45,11 +45,11 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-type Props = Parameters<typeof FormularioDeSmtp>[0];
+type Props = Parameters<typeof SmtpForm>[0];
 
 async function propsOfPage(): Promise<Props> {
   const element = (await Page()) as unknown as { type: unknown; props: Props };
-  expect(element.type).toBe(FormularioDeSmtp);
+  expect(element.type).toBe(SmtpForm);
   return element.props;
 }
 

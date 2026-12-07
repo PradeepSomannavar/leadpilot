@@ -2,11 +2,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  ALTURA_DA_HORA_PX,
-  GradeDaAgenda,
-  JANELA_DA_GRADE,
+  HOUR_HEIGHT_PX,
+  CalendarGrid,
+  GRID_WINDOW,
 } from "@/components/agenda/GradeDaAgenda";
-import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
+import type { Appointment, Person } from "@/components/agenda/tipos";
 import { partsInTimeZone } from "@/lib/agenda/fuso";
 
 afterEach(cleanup);
@@ -24,16 +24,16 @@ const CANDIDATES = [
 ];
 const IN_GRID = (f: string) => {
   const h = partsInTimeZone(NOW, f).hora;
-  return h >= JANELA_DA_GRADE.primeira && h <= JANELA_DA_GRADE.ultima;
+  return h >= GRID_WINDOW.primeira && h <= GRID_WINDOW.ultima;
 };
 const TIMEZONE =
   CANDIDATES.find(
     (f) => IN_GRID(f) && partsInTimeZone(NOW, f).hora !== NOW.getHours(),
   ) ?? "UTC";
 
-const PEOPLE: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
+const PEOPLE: Person[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
 
-const COMMITMENT: Agendamento = {
+const COMMITMENT: Appointment = {
   id: "a1",
   titulo: "Consultation",
   responsavelId: "p1",
@@ -47,8 +47,8 @@ const COMMITMENT: Agendamento = {
 
 function topExpected(instant: Date, timezone: string): string {
   const p = partsInTimeZone(instant, timezone);
-  const minutes = (p.hora - JANELA_DA_GRADE.primeira) * 60 + p.minuto;
-  return `${(minutes / 60) * ALTURA_DA_HORA_PX}px`;
+  const minutes = (p.hora - GRID_WINDOW.primeira) * 60 + p.minuto;
+  return `${(minutes / 60) * HOUR_HEIGHT_PX}px`;
 }
 
 function clockEnvironment(): string {
@@ -57,7 +57,7 @@ function clockEnvironment(): string {
 
 function desenhar(timezone: string) {
   return render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao="dia"
 
 

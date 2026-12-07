@@ -9,7 +9,7 @@ import type { ExtensionOperationView } from "@/lib/extensions/view";
 import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/versao";
 import { ArrowsClockwise, X } from "@/lib/ui/icons";
 
-import { organizacoesComElaAtiva, organizacoesDesativadas } from "./frases-de-versao";
+import { organizationsWithExtensionEnabled, disabledOrganizations } from "./frases-de-versao";
 
 const OPERATION_STATUS: Record<
   ExtensionOperationView["status"],
@@ -47,11 +47,11 @@ function operationSubject(operation: ExtensionOperationView, t: (textLocal: stri
   const count = operation.organizations_affected;
   if ((operation.kind === "update" || operation.kind === "revert") && operation.from_version && operation.to_version) {
     const base = `${identity} ${operation.from_version} → ${operation.to_version}`;
-    return count !== null ? `${base} · ${organizacoesComElaAtiva(t, count)}` : base;
+    return count !== null ? `${base} · ${organizationsWithExtensionEnabled(t, count)}` : base;
   }
   const base = `${identity}${operation.version ? `@${operation.version}` : ""}`;
   return operation.kind === "removal" && count !== null
-    ? `${base} · ${organizacoesDesativadas(t, count)}`
+    ? `${base} · ${disabledOrganizations(t, count)}`
     : base;
 }
 

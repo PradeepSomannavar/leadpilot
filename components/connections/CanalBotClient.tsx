@@ -26,7 +26,7 @@ interface State {
   webhook_url: string | null;
 }
 
-export function CanalBotClient() {
+export function BotChannelClient() {
   const t = useT();
   const qc = useQueryClient();
   const { data: estado = null } = useQuery({

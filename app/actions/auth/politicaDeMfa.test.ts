@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { definirExigenciaDeMfa } from "./politicaDeMfa";
+import { setMfaRequirement } from "./politicaDeMfa";
 
 function preparar({ temFator: hasFactor, aal }: { temFator: boolean; aal: "aal1" | "aal2" }): void {
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "eu", is_platform_admin: false } as never);
@@ -51,7 +51,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("definirExigenciaDeMfa", () => {
   it.each([true, false])("an admin with a factor and an aal1 session cannot change the policy (require=%s)", async (requireMfa) => {
     preparar({ temFator: true, aal: "aal1" });
-    expect(await definirExigenciaDeMfa(requireMfa)).toEqual({
+    expect(await setMfaRequirement(requireMfa)).toEqual({
       ok: false,
       erro: "Confirm two-step verification in this session.",
     });
@@ -63,14 +63,14 @@ describe("definirExigenciaDeMfa", () => {
     preparar({ temFator: true, aal: "aal2" });
     // `true` on empty settings is a CHANGE (nobody → administrators): since
     // #2163, resaving the same value neither writes nor audits.
-    expect(await definirExigenciaDeMfa(true)).toEqual({ ok: true });
+    expect(await setMfaRequirement(true)).toEqual({ ok: true });
     expect(deps.update).toHaveBeenCalledTimes(1);
   });
 
   // MFA is optional: users who have not enrolled a factor have nothing to prove.
   it("an admin without a factor can change the policy", async () => {
     preparar({ temFator: false, aal: "aal1" });
-    expect(await definirExigenciaDeMfa(true)).toEqual({ ok: true });
+    expect(await setMfaRequirement(true)).toEqual({ ok: true });
     expect(deps.update).toHaveBeenCalledTimes(1);
   });
 });

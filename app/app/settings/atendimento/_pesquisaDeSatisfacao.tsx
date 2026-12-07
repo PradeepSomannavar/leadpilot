@@ -14,7 +14,7 @@ import type { SatisfactionSummary } from "@/lib/atendimento/satisfacao";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function PesquisaDeSatisfacao({
+export function SatisfactionSurvey({
   ligada,
   janelaHoras,
   resumo,

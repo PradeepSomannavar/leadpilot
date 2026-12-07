@@ -6,11 +6,11 @@ import { useState } from "react";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useUser } from "@/hooks/auth/AuthProvider";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import type { Sector } from "@/hooks/team/useSectors";
-import { useTasks, type FiltrosDeTarefa } from "@/hooks/tasks/useTasks";
+import { useTasks, type TaskFilters } from "@/hooks/tasks/useTasks";
 import {
   hasWorkloadReachedLimit,
   NO_STATUS_COLUMN,
@@ -28,12 +28,12 @@ import {
 import { Kanban, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-import { COR_DA_PRIORIDADE, COR_DA_SITUACAO, ESTILO_DA_URGENCIA } from "./estilo-da-prioridade";
+import { PRIORITY_COLOR, STATUS_COLOR, URGENCY_STYLE } from "./estilo-da-prioridade";
 
 const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
 
 /** O QUADRO DE TAREFAS (#4028) — as quatro situações como colunas. */
-export function QuadroDeTarefas({
+export function TaskBoard({
   podeEditar,
   filtros,
   aoEditar,
@@ -46,12 +46,12 @@ export function QuadroDeTarefas({
    */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
   /** Os filtros da tela (responsável e funil). A situação NÃO entra: as colunas são as situações. */
-  filtros: FiltrosDeTarefa;
+  filtros: TaskFilters;
   aoEditar: (tarefa: Task) => void;
 }) {
   const t = useT();
   const usuario = useUser();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const { tarefas, carregando, falhou, recarregar, editarTarefa } = useTasks({
     ...filtros,
     limite: BOARD_LIMIT,
@@ -184,7 +184,7 @@ export function QuadroDeTarefas({
               className="flex w-[85vw] max-w-80 shrink-0 snap-center flex-col rounded-lg border border-border bg-muted/20 md:w-80"
             >
               <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-                <span className={cn("h-2 w-2 rounded-full", COR_DA_SITUACAO[coluna])} aria-hidden />
+                <span className={cn("h-2 w-2 rounded-full", STATUS_COLOR[coluna])} aria-hidden />
                 <h2 className="flex-1 truncate text-sm font-semibold">{rotuloDaColuna[coluna]}</h2>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                   {daColuna.length}
@@ -203,7 +203,7 @@ export function QuadroDeTarefas({
                   >
                     {daColuna.map((tarefa, indice) => {
                       const urgencia = calculateDueDateUrgency(tarefa);
-                      const estiloUrgencia = ESTILO_DA_URGENCIA[urgencia];
+                      const estiloUrgencia = URGENCY_STYLE[urgencia];
                       return (
                       <Draggable
                         key={tarefa.id}
@@ -244,7 +244,7 @@ export function QuadroDeTarefas({
                               <span
                                 className={cn(
                                   "rounded-full px-2 py-0.5 font-medium",
-                                  COR_DA_PRIORIDADE[tarefa.priority],
+                                  PRIORITY_COLOR[tarefa.priority],
                                 )}
                               >
                                 {rotuloDaPrioridade[tarefa.priority]}

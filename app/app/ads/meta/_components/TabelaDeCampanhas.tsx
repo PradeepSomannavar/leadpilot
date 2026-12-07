@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import {
   getLocalStorage,
@@ -102,9 +102,9 @@ interface Props {
   avisos?: string[];
 }
 
-export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos: notices }: Props) {
+export function CampaignsTable({ linhas: rows, moeda: accountCurrency, avisos: notices }: Props) {
   const t = useT();
-  const dateLocale = useLocaleDeData();
+  const dateLocale = useDateLocale();
 
   /**
    * Sorting is a DISPLAY preference, not data. It lives in the component and is not

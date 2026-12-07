@@ -7,8 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { DialogoDeApagarModelo, type AlvoDoApagamento } from "./DialogoDeApagarModelo";
-import { FormularioDaDefinicao, type CorpoDoModelo, type ModeloEmEdicao } from "./FormularioDaDefinicao";
+import { DeleteTemplateDialog, type DeletionTarget } from "./DialogoDeApagarModelo";
+import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./FormularioDaDefinicao";
 import {
   useSaveTemplateValues,
   useSyncTemplates,
@@ -130,8 +130,8 @@ export function TemplatesClient() {
   const qc = useQueryClient();
 
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<ModeloEmEdicao | null>(null);
-  const [deleting, setDeleting] = useState<AlvoDoApagamento | null>(null);
+  const [editing, setEditing] = useState<TemplateBeingEdited | null>(null);
+  const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const form = useRef<HTMLDivElement>(null);
 
   const waba = data?.data.waba ?? null;
@@ -144,7 +144,7 @@ export function TemplatesClient() {
   }
 
   const management = useMutation({
-    mutationFn: (body: CorpoDoModelo) =>
+    mutationFn: (body: TemplateBody) =>
       apiClient.post<{ data: Record<string, number> }>("/api/v1/channels/templates", body),
     onSuccess: (_r, bodyLocal) => {
       invalidateMirror();
@@ -161,7 +161,7 @@ export function TemplatesClient() {
   });
 
   const deleteLocal = useMutation({
-    mutationFn: (v: { alvo: AlvoDoApagamento; confirmado: boolean }) =>
+    mutationFn: (v: { alvo: DeletionTarget; confirmado: boolean }) =>
       apiClient.post<{ data: Record<string, number> }>("/api/v1/channels/templates", {
         acao: "apagar",
         name: v.alvo.name,
@@ -243,7 +243,7 @@ export function TemplatesClient() {
 
       {creating && (
         <div ref={form}>
-          <FormularioDaDefinicao
+          <DefinitionForm
             key={editing ? `${editing.name}:${editing.language}` : "novo"}
             editando={editing}
             salvando={management.isPending}
@@ -339,7 +339,7 @@ export function TemplatesClient() {
         </div>
       )}
 
-      <DialogoDeApagarModelo
+      <DeleteTemplateDialog
         alvo={deleting}
         apagando={deleteLocal.isPending}
         onCancelar={() => setDeleting(null)}

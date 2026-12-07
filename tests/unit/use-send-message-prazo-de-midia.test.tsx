@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PRAZO_DO_ENVIO_DE_MIDIA_MS, useSendMessage } from "@/hooks/inbox/useSendMessage";
+import { MEDIA_SEND_TIMEOUT_MS, useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
@@ -55,7 +55,7 @@ afterEach(() => {
 
 describe("sending media via inbox: the browser waits for the server", () => {
   it("browser deadline is above server ceiling", () => {
-    expect(PRAZO_DO_ENVIO_DE_MIDIA_MS).toBeGreaterThan(MEDIA_TIMEOUT_CAP_MS);
+    expect(MEDIA_SEND_TIMEOUT_MS).toBeGreaterThan(MEDIA_TIMEOUT_CAP_MS);
   });
 
   it("video whose server responds at the ceiling limit arrives as sent, without abort", async () => {

@@ -42,7 +42,7 @@ function listOf<T>(valueLocal: unknown): T[] {
   return Array.isArray(valueLocal) ? (valueLocal as T[]) : [];
 }
 
-export function FollowupDoContato({
+export function ContactFollowup({
   contactId,
   conversationId = null,
   somenteLeitura: onlyRead,

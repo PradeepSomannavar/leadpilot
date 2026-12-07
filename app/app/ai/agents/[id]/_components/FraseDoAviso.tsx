@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** "Handoff notice phrase" card on the AGENT screen (#3725, screen in #3816). */
-export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props) {
+export function NoticeText({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
   const savedValue = typeof initialValue === "string" ? initialValue : "";
   const [frase, setFrase] = useState(savedValue);

@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { WebhooksClient, type AbaDosWebhooks } from "./_components/WebhooksClient";
+import { WebhooksClient, type WebhooksTab } from "./_components/WebhooksClient";
 
-const ABAS: ReadonlyArray<AbaDosWebhooks> = ["receber", "leads", "automacoes", "atividade"];
+const ABAS: ReadonlyArray<WebhooksTab> = ["receber", "leads", "automacoes", "atividade"];
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Webhooks" };

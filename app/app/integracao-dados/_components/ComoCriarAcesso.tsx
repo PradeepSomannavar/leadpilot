@@ -8,7 +8,7 @@ import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/ex
  * Guia rápido, em linguagem de quem NÃO programa, dentro da janela de conexão: a
  * explicação precisa estar onde a função é usada (padrão do ComoUsar).
  */
-export function ComoCriarAcesso({ motor }: { motor: "postgres" | "mysql" }) {
+export function HowToCreateAccess({ motor }: { motor: "postgres" | "mysql" }) {
   const t = useT();
   if (motor !== "mysql") return null;
 

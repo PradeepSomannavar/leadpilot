@@ -53,7 +53,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/app/app/lgpd/requests/RequestsTable", () => ({ RequestsTable: () => null }));
 vi.mock("@/app/app/lgpd/requests/[id]/_client", () => ({ LgpdRequestDetail: () => null }));
-vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({ OutrasOrganizacoes: () => null }));
+vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({ OtherOrganizations: () => null }));
 
 const SCREENS: Array<[string, () => Promise<ReactElement>]> = [
   ["/403", async () => (await import("@/app/403/page")).default()],

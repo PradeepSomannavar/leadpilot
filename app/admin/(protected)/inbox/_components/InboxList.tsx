@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
@@ -63,7 +63,7 @@ const STATUS_OPTIONS = [
 // Component
 
 export function InboxList() {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const router = useRouter();
   const params = useParams();

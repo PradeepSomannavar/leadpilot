@@ -131,7 +131,7 @@ function Buttons({ bloco: blockLocal, prefixo: prefixLocal, tom: toneLocal }: { 
   );
 }
 
-export function PreviaDoModelo({ previa: preview, tom: toneLocal2 = "aviso" }: { previa: MessagePreview; tom?: Tone }) {
+export function TemplatePreview({ previa: preview, tom: toneLocal2 = "aviso" }: { previa: MessagePreview; tom?: Tone }) {
   const t = useT();
   const colorLocal = COLORS[toneLocal2];
   return (

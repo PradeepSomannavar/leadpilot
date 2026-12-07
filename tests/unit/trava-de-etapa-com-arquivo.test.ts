@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { retomarLeadHandler } from "@/app/api/v1/leads/_handler";
+import { resumeLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
@@ -366,7 +366,7 @@ describe("the resumption enters the step that requires archive (creation, #3433)
       fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [StageLocal] } }],
     });
 
-    const error = await retomarLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
+    const error = await resumeLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
 
 
 
@@ -383,7 +383,7 @@ describe("the resumption enters the step that requires archive (creation, #3433)
       ],
     });
 
-    const error = await retomarLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
+    const error = await resumeLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe("required_fields_missing");

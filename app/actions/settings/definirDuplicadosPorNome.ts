@@ -15,7 +15,7 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDuplicadosPorNome =
+export type DuplicatesByNameResult =
   | { ok: true; ligado: boolean }
   | {
       ok: false;
@@ -28,9 +28,9 @@ export type ResultadoDuplicadosPorNome =
         | "erro_ao_gravar";
     };
 
-export async function definirDuplicadosPorNome(
+export async function setDuplicatesByName(
   enable: boolean,
-): Promise<ResultadoDuplicadosPorNome> {
+): Promise<DuplicatesByNameResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

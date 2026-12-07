@@ -2,30 +2,30 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ResultadoDoTesteDeAgendamento } from "@/hooks/agenda/useAvisoDeAgendamento";
+import type { AppointmentTestResult } from "@/hooks/agenda/useAvisoDeAgendamento";
 import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
 const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoisted(() => ({
   consulta: vi.fn(),
   testar: vi.fn(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
-  resultado: { atual: undefined as ResultadoDoTesteDeAgendamento | undefined },
+  resultado: { atual: undefined as AppointmentTestResult | undefined },
 }));
 
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/agenda/useAvisoDeAgendamento", () => ({
-  CHAVE_DO_AVISO_DE_AGENDAMENTO: ["agenda-aviso-de-agendamento"],
-  useAvisoDeAgendamento: () => query(),
-  useGruposDaConexao: (id: string | null) => ({
+  APPOINTMENT_NOTICE_KEY: ["agenda-aviso-de-agendamento"],
+  useAppointmentNotice: () => query(),
+  useConnectionGroups: (id: string | null) => ({
     data: id ? [{ chatId: GROUP, subject: "Equipe da agenda", presente: true }] : [],
     isLoading: false,
     isError: false,
   }),
-  useSalvarAvisoDeAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useTestarAvisoDeAgendamento: () => ({ mutateAsync: sendTest, isPending: false, data: result.atual }),
+  useSaveAppointmentNotice: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTestAppointmentNotice: () => ({ mutateAsync: sendTest, isPending: false, data: result.atual }),
 }));
 
-import { AvisoDeAgendamento } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
 
 const CONNECTION = "11111111-1111-4111-8111-111111111111";
 const GROUP = "120363000000000001@g.us";
@@ -55,7 +55,7 @@ function build(e: AppointmentNoticeScreenState = state()) {
   query.mockReturnValue({ data: e, isLoading: false, error: null });
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AvisoDeAgendamento />
+      <AppointmentNotice />
     </QueryClientProvider>,
   );
 }
@@ -68,7 +68,7 @@ afterEach(cleanup);
 
 describe("'Send test' tells you where it went", () => {
   it("number and group: the message talks about both and the line names the group", async () => {
-    const r: ResultadoDoTesteDeAgendamento = { enviado: true, destinoMascarado: "••••6398", grupo: { enviado: true } };
+    const r: AppointmentTestResult = { enviado: true, destinoMascarado: "••••6398", grupo: { enviado: true } };
     sendTest.mockResolvedValue(r);
     result.atual = r;
     build();
@@ -87,7 +87,7 @@ describe("'Send test' tells you where it went", () => {
       enviado: true,
       destinoMascarado: "••••6398",
       grupo: { enviado: false, codigo: "falha_no_envio" },
-    } satisfies ResultadoDoTesteDeAgendamento);
+    } satisfies AppointmentTestResult);
     build();
 
     fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
@@ -101,7 +101,7 @@ describe("'Send test' tells you where it went", () => {
 
 
   it("number that did not leave and group that left: the number error and sending to the group appear both", async () => {
-    const r: ResultadoDoTesteDeAgendamento = {
+    const r: AppointmentTestResult = {
       enviado: false,
       codigo: "falha_no_envio",
       grupo: { enviado: true },

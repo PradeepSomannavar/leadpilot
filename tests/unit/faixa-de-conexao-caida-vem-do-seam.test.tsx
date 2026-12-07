@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe("the dropped connection strip", () => {
   it("receives EXACTLY what seam returned — not a list assembled on the screen", async () => {
-    const { ConexaoCaidaBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
+    const { ConnectionDownBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
     const { default: AppLayout } = await import("@/app/app/layout");
 
     const tree = (await AppLayout({ children: null })) as ReactElement;

@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
-import { AtendimentosSemComanda, type Pendente } from "./_pendentes";
+import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "./_pendentes";
 
 type Item = {
   id: string;
@@ -46,7 +46,7 @@ const STATUS_LABEL: Record<Tab["status"], string> = {
   cancelled: "Canceled",
 };
 
-export function Comandas({
+export function OrderTickets({
   podeLancar: canPost,
   podeEstornar: canReverse,
   moedaDaOrg: orgCurrency,
@@ -142,7 +142,7 @@ export function Comandas({
     queryKey: ["comandas", "pendentes"],
     enabled: canPost,
     queryFn: async () =>
-      (await apiClient.get<{ data: Pendente[] }>("/api/v1/financeiro/comandas/pendentes")).data,
+      (await apiClient.get<{ data: PendingOrder[] }>("/api/v1/financeiro/comandas/pendentes")).data,
   });
 
   const billBatch = useMutation({
@@ -201,7 +201,7 @@ export function Comandas({
           ) : null}
         </ul>
 
-        <AtendimentosSemComanda
+        <CustomerServiceWithoutOrderTickets
           pendentes={pendingAppointments.data ?? []}
           formas={paymentMethods.data ?? []}
           moeda={orgCurrency}

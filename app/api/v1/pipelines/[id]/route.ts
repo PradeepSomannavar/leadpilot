@@ -22,7 +22,7 @@ import {
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 
-import { conflitoDoBanco, corpo, lerDependencias, lerFunis } from "../_funis";
+import { databaseConflict, body, readDependencies, readPipelines } from "../_funis";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -96,7 +96,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -227,7 +227,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!error) continue;
 
     const name = pipelines.find((f) => f.id === u.pipelineId)?.name ?? target.name;
-    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -247,7 +247,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   try {
-    return ok(corpo(await lerFunis(supabase, orgId)), { requestId });
+    return ok(body(await readPipelines(supabase, orgId)), { requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -270,7 +270,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -279,7 +279,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   let deps;
   try {
-    deps = await lerDependencias(supabase, orgId, pipelineId);
+    deps = await readDependencies(supabase, orgId, pipelineId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -309,7 +309,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
         .eq("organization_id", orgId);
 
   if (error) {
-    const conflict = conflitoDoBanco(error as { code?: string }, target.name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, target.name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -325,7 +325,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   });
 
   try {
-    return ok(corpo(await lerFunis(supabase, orgId)), { requestId });
+    return ok(body(await readPipelines(supabase, orgId)), { requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }

@@ -7,7 +7,7 @@ import { LeadDossier } from "@/components/kanban/LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
 
@@ -25,13 +25,13 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   }),
 }));
 
-vi.mock("@/components/kanban/ContatoDoNegocio", () => ({ ContatoDoNegocio: () => null }));
-vi.mock("@/components/kanban/TarefasDoNegocio", () => ({ TarefasDoNegocio: () => null }));
-vi.mock("@/components/kanban/PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/kanban/ContatoDoNegocio", () => ({ DealContact: () => null }));
+vi.mock("@/components/kanban/TarefasDoNegocio", () => ({ DealTasks: () => null }));
+vi.mock("@/components/kanban/PropostasDoNegocio", () => ({ DealProposals: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
-  chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
-  useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
+  relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
+  useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));

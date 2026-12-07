@@ -3,20 +3,20 @@ import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { listarAcessosMcpDoContato, revogarAcessoMcpDoContato } from "@/app/actions/agents/acessosMcpDoContato";
+import { listContactMcpGrants, revokeContactMcpAccess } from "@/app/actions/agents/acessosMcpDoContato";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import type { ContactAccess } from "@/lib/mcp/servidor-externo/do-agente/credencial";
 
-export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
+export function ContactMcpGrants({ contactId }: { contactId: string }) {
   const t = useT();
   const [accesses, setAccesses] = useState<ContactAccess[] | null>(null);
   const [visible, setVisible] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await listarAcessosMcpDoContato(contactId).catch(() => ({ ok: false as const }));
+    const r = await listContactMcpGrants(contactId).catch(() => ({ ok: false as const }));
     if (!r.ok) {
       setVisible(false);
       return;
@@ -32,7 +32,7 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
   async function revoke(id: string) {
     setRevoking(id);
     try {
-      const r = await revogarAcessoMcpDoContato(contactId, id);
+      const r = await revokeContactMcpAccess(contactId, id);
       if (!r.ok) {
         toast.error(t("Could not revoke the access."));
         return;

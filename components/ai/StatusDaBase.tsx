@@ -6,14 +6,14 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
-export interface ResumoDaBase {
+export interface KnowledgeBaseSummary {
   total: number;
   prontos: number;
   preparando: number;
   comErro: number;
 }
 
-export function resumirBase(materials: readonly Pick<SourceRow, "status" | "last_index_status">[]): ResumoDaBase {
+export function summarizeKnowledgeBase(materials: readonly Pick<SourceRow, "status" | "last_index_status">[]): KnowledgeBaseSummary {
   const activeItems = materials.filter((m) => m.status !== "archived");
   const count = (...states: Array<SourceRow["last_index_status"]>) =>
     activeItems.filter((m) => states.includes(m.last_index_status)).length;
@@ -25,7 +25,7 @@ export function resumirBase(materials: readonly Pick<SourceRow, "status" | "last
   };
 }
 
-export function StatusDaBase({
+export function KnowledgeBaseStatus({
   materiais: materialsLocal,
   podeIndexar: canIndex,
 }: {
@@ -33,7 +33,7 @@ export function StatusDaBase({
   podeIndexar: boolean;
 }) {
   const t = useT();
-  const r = resumirBase(materialsLocal);
+  const r = summarizeKnowledgeBase(materialsLocal);
   if (r.total === 0) return null;
 
   return (

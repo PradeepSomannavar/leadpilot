@@ -20,7 +20,7 @@ vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
 
-import { definirOuvidoriaDaEmpresa } from "./definir-ouvidoria";
+import { setCompanyOmbudsman } from "./definir-ouvidoria";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -66,7 +66,7 @@ describe("definirOuvidoriaDaEmpresa — the installation module", () => {
   it("⭐ rejects enabling without the module installed and writes nothing", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
 
-    expect(await definirOuvidoriaDaEmpresa({ ativa: true })).toEqual({
+    expect(await setCompanyOmbudsman({ ativa: true })).toEqual({
       ok: false,
       error: "modulo_nao_instalado",
     });
@@ -78,12 +78,12 @@ describe("definirOuvidoriaDaEmpresa — the installation module", () => {
   it("still allows disabling without the module installed", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
 
-    expect(await definirOuvidoriaDaEmpresa({ ativa: false })).toEqual({ ok: true });
+    expect(await setCompanyOmbudsman({ ativa: false })).toEqual({ ok: true });
     expect(fake.updates).toEqual([{ settings: { crm: { x: 1 }, ouvidoria: { ativa: false } } }]);
   });
 
   it("saves the enabled state with the module installed and preserves the other settings (control)", async () => {
-    expect(await definirOuvidoriaDaEmpresa({ ativa: true })).toEqual({ ok: true });
+    expect(await setCompanyOmbudsman({ ativa: true })).toEqual({ ok: true });
     expect(fake.updates).toEqual([{ settings: { crm: { x: 1 }, ouvidoria: { ativa: true } } }]);
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "settings.ouvidoria_updated", metadata: { ativa: true } }),

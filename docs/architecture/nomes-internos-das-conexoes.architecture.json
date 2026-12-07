@@ -16,7 +16,7 @@
   "mainPath": ["cartoes", "dialogo", "rota", "sessao", "listas"],
   "nodes": [
     { "id": "cartoes", "lane": "operador", "col": 1, "type": "frontend", "label": "Conexões: WhatsApp, parceiro e redes sociais" },
-    { "id": "dialogo", "lane": "operador", "col": 2, "type": "frontend", "label": "RenomearConexao — nome interno, até 80 caracteres" },
+    { "id": "dialogo", "lane": "operador", "col": 2, "type": "frontend", "label": "RenameConnection — nome interno, até 80 caracteres" },
     { "id": "rota", "lane": "servidor", "col": 3, "type": "route", "label": "PATCH /api/v1/channel-sessions/[id]/name — admin e tenant ativo" },
     { "id": "sessao", "lane": "banco", "col": 4, "type": "database", "label": "channel_sessions.display_name" },
     { "id": "audit", "lane": "banco", "col": 4, "type": "database", "label": "api_audit_log / channel.renamed" },

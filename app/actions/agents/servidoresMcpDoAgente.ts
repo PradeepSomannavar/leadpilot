@@ -41,7 +41,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ErroDaAcao =
+export type ActionError =
   | "unauthenticated"
   | "forbidden_tenant"
   | "forbidden_role"
@@ -54,15 +54,15 @@ export type ErroDaAcao =
   | "modulo_desligado"
   | OauthErrorCode;
 
-export type Resultado<T> = { ok: true; data: T } | { ok: false; error: ErroDaAcao };
+export type Result<T> = { ok: true; data: T } | { ok: false; error: ActionError };
 
 /** What the screen sees for a server: the hosts it can reach, but no secret. */
-export interface ServidorNaTela extends AgentServer {
+export interface DisplayServer extends AgentServer {
   hosts: string[];
   redirectUri: string;
 }
 
-function toScreenView(s: AgentServer): ServidorNaTela {
+function toScreenView(s: AgentServer): DisplayServer {
   return { ...s, hosts: serverHosts(s.endpoint, s.oauth), redirectUri: mcpCallbackUrl(s.id) };
 }
 
@@ -100,7 +100,7 @@ async function requireAgentAdmin(agentId: string, forWrite: boolean) {
 }
 
 /** Lists the agent's servers (without secrets). */
-export async function listarServidoresMcpDoAgente(agentId: string): Promise<Resultado<ServidorNaTela[]>> {
+export async function listAgentMcpServers(agentId: string): Promise<Result<DisplayServer[]>> {
   const g = await requireAgentAdmin(agentId, false);
   if (!g.ok) return g;
   const servers = await readAgentServers(g.admin, g.orgId, agentId);
@@ -111,12 +111,12 @@ export async function listarServidoresMcpDoAgente(agentId: string): Promise<Resu
  * Discovers OAuth at the address (without saving) — "Test connection" in
  * `oauth_por_contato`.
  */
-export async function descobrirOauthDoServidor(
+export async function discoverServerOauth(
   agentId: string,
   endpoint: string,
   serverId?: string,
 ): Promise<
-  Resultado<{
+  Result<{
     emissor: string;
     escopos: string[];
     temRegistroDinamico: boolean;
@@ -154,12 +154,12 @@ export async function descobrirOauthDoServidor(
  * Creates (without `servidorId`) or edits a server. For `oauth_por_contato`, it runs
  * discovery and — if no `client_id` was supplied and a `registration_endpoint` exists — …
  */
-export async function salvarServidorMcpDoAgente(
+export async function saveAgentMcpServer(
   agentId: string,
   serverId: string | null,
   rawInput: unknown,
   newId?: string,
-): Promise<Resultado<ServidorNaTela>> {
+): Promise<Result<DisplayServer>> {
   const g = await requireAgentAdmin(agentId, true);
   if (!g.ok) return g;
   const parsed = ServerInputSchema.safeParse(rawInput);
@@ -295,10 +295,10 @@ export async function salvarServidorMcpDoAgente(
  * Removes the server. First REVOKES all its contact credentials at the third party
  * (best effort); the cascading FK deletes the rows and requests.
  */
-export async function removerServidorMcpDoAgente(
+export async function removeAgentMcpServer(
   agentId: string,
   serverId: string,
-): Promise<Resultado<{ revogadas: number }>> {
+): Promise<Result<{ revogadas: number }>> {
   const g = await requireAgentAdmin(agentId, true);
   if (!g.ok) return g;
   if (!UUID.test(serverId)) return { ok: false, error: "validation_failed" };
@@ -326,10 +326,10 @@ export async function removerServidorMcpDoAgente(
 }
 
 /** The tools the server advertises, for the selector in the editor. */
-export async function listarFerramentasDoServidorMcpDoAgente(
+export async function listAgentMcpServerTools(
   agentId: string,
   serverId: string,
-): Promise<Resultado<{ origem: "servidor" | "vistas_em_turnos"; ferramentas: Array<{ name: string; description?: string; somenteLeitura?: boolean }> }>> {
+): Promise<Result<{ origem: "servidor" | "vistas_em_turnos"; ferramentas: Array<{ name: string; description?: string; somenteLeitura?: boolean }> }>> {
   const g = await requireAgentAdmin(agentId, false);
   if (!g.ok) return g;
   if (!UUID.test(serverId)) return { ok: false, error: "validation_failed" };

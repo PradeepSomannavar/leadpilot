@@ -102,7 +102,7 @@ describe("both channel inputs go through the SAME path", () => {
     "%s delivers to processEntradaDoCanal, without checking signature on your own in the middle",
     (rel) => {
       const source = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
-      expect(source).toMatch(/return processarEntradaDoCanal\(admin,/);
+    expect(source).toMatch(/return processChannelInbound\(admin,/);
       expect(source).not.toMatch(
         /\b(handleInboundWebhook|openWebhookArchive|verifyInboundWebhookSignature)\(/,
       );

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  AVISO,
+  NOTICE,
   useOrganizationTransition,
 } from "@/components/shell/OrganizationTransitionProvider";
 
@@ -22,8 +22,8 @@ export interface ImpersonatingInfo {
 }
 export function notifySupportTransition() {
   const timestamp = String(Date.now());
-  localStorage.setItem(AVISO, timestamp);
-  sessionStorage.setItem(AVISO, timestamp);
+  localStorage.setItem(NOTICE, timestamp);
+  sessionStorage.setItem(NOTICE, timestamp);
 }
 export function ImpersonateBanner({
   impersonating,

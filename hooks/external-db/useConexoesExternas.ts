@@ -6,7 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { IdentifierType } from "@/lib/external-db/schemas";
 
-export interface ConexaoExternaRow {
+export interface ExternalConnectionRow {
   id: string;
   organization_id: string;
   label: string;
@@ -34,18 +34,18 @@ export interface ConexaoExternaRow {
 }
 
 interface ListResponse {
-  data: ConexaoExternaRow[];
+  data: ExternalConnectionRow[];
 }
 
 interface OneResponse {
-  data: ConexaoExternaRow;
+  data: ExternalConnectionRow;
 }
 
-export const conexoesExternasQueryKey = ["external-db", "connections", "list"] as const;
+export const externalConnectionsQueryKey = ["external-db", "connections", "list"] as const;
 
-export function useConexoesExternas(opts?: { initialData?: ConexaoExternaRow[] }) {
+export function useExternalConnections(opts?: { initialData?: ExternalConnectionRow[] }) {
   return useQuery({
-    queryKey: conexoesExternasQueryKey,
+    queryKey: externalConnectionsQueryKey,
     queryFn: async () => {
       try {
         const res = await apiClient.get<ListResponse>("/api/v1/external-db/connections");
@@ -59,7 +59,7 @@ export function useConexoesExternas(opts?: { initialData?: ConexaoExternaRow[] }
   });
 }
 
-export interface EntradaDeConexao {
+export interface ConnectionInput {
   label: string;
   host: string;
   port: number;
@@ -76,36 +76,36 @@ export interface EntradaDeConexao {
   db_type?: "postgres" | "mysql";
 }
 
-export type PatchDeConexao = Partial<Omit<EntradaDeConexao, "password">> & {
+export type ConnectionPatch = Partial<Omit<ConnectionInput, "password">> & {
   password?: string;
 };
 
-export async function criarConexao(input: EntradaDeConexao): Promise<ConexaoExternaRow> {
+export async function createConnection(input: ConnectionInput): Promise<ExternalConnectionRow> {
   const res = await apiClient.post<OneResponse>("/api/v1/external-db/connections", input);
   return res.data;
 }
 
-export async function atualizarConexao(
+export async function updateConnection(
   id: string,
-  patch: PatchDeConexao,
-): Promise<ConexaoExternaRow> {
+  patch: ConnectionPatch,
+): Promise<ExternalConnectionRow> {
   const res = await apiClient.patch<OneResponse>(`/api/v1/external-db/connections/${id}`, patch);
   return res.data;
 }
 
-export async function removerConexao(id: string): Promise<void> {
+export async function removeConnection(id: string): Promise<void> {
   await apiClient.delete<unknown>(`/api/v1/external-db/connections/${id}`);
 }
 
-export interface ResultadoDeTesteDaConexao {
+export interface ConnectionTestResult {
   ok: boolean;
   erro?: string;
   testado_em?: string;
   aviso?: string;
 }
 
-export async function testarConexao(id: string): Promise<ResultadoDeTesteDaConexao> {
-  const res = await apiClient.post<{ data: ResultadoDeTesteDaConexao }>(
+export async function testConnection(id: string): Promise<ConnectionTestResult> {
+  const res = await apiClient.post<{ data: ConnectionTestResult }>(
     `/api/v1/external-db/connections/${id}/test`,
     {},
   );

@@ -5,13 +5,13 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { lockScreenContent } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { EscolhaDaTelaBloqueada } from "./_tela-bloqueada-escolha";
+import { LockScreenChoice } from "./_tela-bloqueada-escolha";
 
 /**
  * A seção da EMPRESA: o que os avisos do celular mostram com a tela bloqueada.
  * Todo membro vê o valor em vigor;
  */
-export async function ConteudoNaTelaBloqueada() {
+export async function LockScreenContent() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) return null;
@@ -32,7 +32,7 @@ export async function ConteudoNaTelaBloqueada() {
   }
 
   return (
-    <EscolhaDaTelaBloqueada
+    <LockScreenChoice
       valorInicial={lockScreenContent(data?.settings)}
       podeEditar={activeOrg.role === "admin" && supportWriteError(user.support) === null}
     />

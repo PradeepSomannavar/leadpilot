@@ -6,9 +6,9 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { visibleBlocks } from "@/lib/ajuda/hub";
 import { interfaceDestinations } from "@/lib/navigation/interface";
-import { BlocoDoPapel } from "./_papel";
+import { RoleBlock } from "./_papel";
 
-export function AjudaConteudo() {
+export function HelpContent() {
   const t = useT();
   const { user, activeOrg } = useAuth();
   // Same context enriched by the layout, and the same rule as the Sidebar.
@@ -36,7 +36,7 @@ export function AjudaConteudo() {
       </header>
 
       {/* Apply role visibility BEFORE indexing: "can I?" before "where?". */}
-      <BlocoDoPapel papel={activeOrg?.role ?? null} destinos={destinations} />
+      <RoleBlock papel={activeOrg?.role ?? null} destinos={destinations} />
 
       <div className="grid gap-6 md:grid-cols-2">
         {blocks.map((block) => (

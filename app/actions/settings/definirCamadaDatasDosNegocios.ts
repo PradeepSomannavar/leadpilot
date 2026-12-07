@@ -13,14 +13,14 @@ import { createClient } from "@/lib/supabase/server";
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
  * settings actions.
  */
-export type ErroDaEscolhaDaCamada = "sessao" | "somente_leitura" | "validacao" | "falha";
+export type LayerChoiceError = "sessao" | "somente_leitura" | "validacao" | "falha";
 
-export type RespostaDaEscolhaDaCamada =
-  { ok: true; escolha: LayerChoice } | { ok: false; erro: ErroDaEscolhaDaCamada };
+export type LayerChoiceResponse =
+  { ok: true; escolha: LayerChoice } | { ok: false; erro: LayerChoiceError };
 
-export async function definirCamadaDatasDosNegocios(
+export async function setDealDatesLayer(
   entrada: LayerChoice,
-): Promise<RespostaDaEscolhaDaCamada> {
+): Promise<LayerChoiceResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = layerSelectionSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, erro: "validacao" };

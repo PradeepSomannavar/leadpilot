@@ -1,7 +1,7 @@
 import { expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MessageBubble, colunasDoSeletorDeReacao } from "./MessageBubble";
+import { MessageBubble, reactionPickerColumns } from "./MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
 vi.mock("@emoji-mart/react", () => ({
@@ -51,9 +51,9 @@ it("Opens the full selector and displays emoji only after server confirmation", 
 
 it("The reaction selector fits the modal on narrow screens and has 9 columns on wide screens", () => {
   for (const window of [320, 360, 375, 390, 414, 640, 1280]) {
-    const columns = colunasDoSeletorDeReacao(window);
+    const columns = reactionPickerColumns(window);
     expect(columns * 36 + 28, `janela ${window}px`).toBeLessThanOrEqual(window - 58);
   }
-  expect(colunasDoSeletorDeReacao(375)).toBe(8);
-  expect(colunasDoSeletorDeReacao(1280)).toBe(9);
+  expect(reactionPickerColumns(375)).toBe(8);
+  expect(reactionPickerColumns(1280)).toBe(9);
 });

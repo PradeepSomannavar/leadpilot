@@ -121,7 +121,7 @@ describe("updateMetaApp — with the app already configured", () => {
 describe("rotacionarVerifyTokenDaMeta", () => {
   it("⭐ without a recorded key it is refused — the new token would not be valid", async () => {
     row = { app_secret_encrypted: null, verify_token_encrypted: "cifra(token-antigo)" };
-    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
+    const { rotateMetaVerifyToken: rotacionarVerifyTokenOfGoal } = await actions();
 
     expect(await rotacionarVerifyTokenOfGoal()).toEqual({ ok: false, error: "app_secret_obrigatorio" });
     expect(recordings).toEqual([]);
@@ -129,7 +129,7 @@ describe("rotacionarVerifyTokenDaMeta", () => {
 
   it("with the app configured, it returns a NEW token and the trail does not load the value", async () => {
     row = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: "cifra(token-antigo)" };
-    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
+    const { rotateMetaVerifyToken: rotacionarVerifyTokenOfGoal } = await actions();
 
     const r = await rotacionarVerifyTokenOfGoal();
 
@@ -157,7 +157,7 @@ describe("reading what is recorded failed", () => {
 
   it("🔒 the rotation is REFUSED with the right reason — it does not send those who have already registered the key to register", async () => {
     errorOfReading = FAILURE;
-    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
+    const { rotateMetaVerifyToken: rotacionarVerifyTokenOfGoal } = await actions();
 
     expect(await rotacionarVerifyTokenOfGoal()).toMatchObject({ ok: false, error: "leitura_do_app_falhou" });
     expect(recordings).toEqual([]);

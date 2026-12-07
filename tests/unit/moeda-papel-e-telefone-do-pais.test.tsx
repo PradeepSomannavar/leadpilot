@@ -12,24 +12,24 @@ vi.mock(import("@/hooks/auth/AuthProvider"), async (original) => ({
   ...(await original()),
 
   useActiveOrg: () => h.org as unknown as ActiveOrg | null,
-  useMoedaDaOrgAtiva: () => h.org?.currency ?? null,
-  usePaisDaOrgAtiva: () => h.org?.country ?? null,
+  useActiveOrgCurrency: () => h.org?.currency ?? null,
+  useActiveOrgCountry: () => h.org?.country ?? null,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({ updatePipelineConfig: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/app/app/settings/tenant/pipelines/_stages", () => ({ StagesSection: () => null, ancoraDasEtapas: () => "etapas" }));
+vi.mock("@/app/app/settings/tenant/pipelines/_stages", () => ({ StagesSection: () => null, stageAnchor: () => "etapas" }));
 vi.mock("@/app/app/settings/tenant/pipelines/_mapping", () => ({
   AgentMappingSection: () => null,
-  ancoraDoMapeamento: () => "mapeamento",
+  mappingAnchor: () => "mapeamento",
 }));
 
 import { PipelinesClient, type PipelineRow } from "@/app/app/settings/tenant/pipelines/_client";
-import { CadastrarCampo } from "@/app/app/webhooks/_components/CadastrarCampo";
+import { RegisterField } from "@/app/app/webhooks/_components/CadastrarCampo";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { CamposObrigatoriosDialog } from "@/components/kanban/CamposObrigatoriosDialog";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import type { ActiveOrg } from "@/lib/auth/types";
@@ -112,7 +112,7 @@ describe("1. the currency field follows the organization's currency", () => {
   it("in the mandatory fields dialog, in euros: the example and the value that goes into the funnel", () => {
     const confirmed: Array<{ customFields: Record<string, unknown> }> = [];
     render(
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open
         onOpenChange={() => {}}
         recusa={{ args: {} as never, faltando: [{ chave: "orcamento", rotulo: "Budget", tipo: "currency" }] }}
@@ -150,7 +150,7 @@ describe("1. the currency field follows the organization's currency", () => {
   });
 
   it("When registering a field coming from capture, the currency type is that of the organization", () => {
-    render(<CadastrarCampo chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
+    render(<RegisterField chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
     fireEvent.click(screen.getByRole("button", { name: "Add as a lead field" }));
     expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
     expect(screen.queryByText("Currency (BRL)")).toBeNull();
@@ -192,7 +192,7 @@ describe("2. the team invite says the role by name", () => {
 
 
 function Exemplo() {
-  return <span data-testid="exemplo">{useTelefoneExemplo()}</span>;
+  return <span data-testid="exemplo">{useExamplePhone()}</span>;
 }
 
 describe("3. the telephone example is from the organization's country", () => {

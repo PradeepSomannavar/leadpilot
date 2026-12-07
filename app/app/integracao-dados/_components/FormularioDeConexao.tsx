@@ -27,15 +27,15 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
-  atualizarConexao,
-  conexoesExternasQueryKey,
-  criarConexao,
-  type ConexaoExternaRow,
+  updateConnection,
+  externalConnectionsQueryKey,
+  createConnection,
+  type ExternalConnectionRow,
 } from "@/hooks/external-db/useConexoesExternas";
 import { useT } from "@/hooks/i18n/useT";
 import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "@/lib/external-db/limites";
 
-import { ComoCriarAcesso } from "./ComoCriarAcesso";
+import { HowToCreateAccess } from "./ComoCriarAcesso";
 
 const MODOS_TLS = [
   { valor: "require", rotulo: "Required (default)" },
@@ -94,14 +94,14 @@ interface Props {
   open: boolean;
   onOpenChange: (aberto: boolean) => void;
   /** Presente = editar; ausente = criar. */
-  conexao?: ConexaoExternaRow | null;
+  conexao?: ExternalConnectionRow | null;
 }
 
 /**
  * O componente é MONTADO a cada abertura (o pai o renderiza condicionalmente),
  * então os `useState` abaixo já nascem com os valores certos — sem `useEffect` …
  */
-export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
+export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const router = useRouter();
@@ -192,7 +192,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
     let destino: string | null = null;
     try {
       if (editando && conexao) {
-        await atualizarConexao(conexao.id, {
+        await updateConnection(conexao.id, {
           label: parsed.data.label,
           host: parsed.data.host,
           port: parsed.data.port,
@@ -208,7 +208,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
         });
         toast.success(t("Connection updated."));
       } else {
-        const criada = await criarConexao({
+        const criada = await createConnection({
           db_type: dbType,
           label: parsed.data.label,
           host: parsed.data.host,
@@ -226,7 +226,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
         toast.success(t("Connection created. Now choose what the assistant can read."));
         destino = `/app/integracao-dados/${criada.id}?fontes=1`;
       }
-      await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
+      await qc.invalidateQueries({ queryKey: externalConnectionsQueryKey });
       onOpenChange(false);
       if (destino) router.push(destino);
     } catch (err) {
@@ -276,7 +276,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 {t("In MySQL, connect with a read-only user (SELECT only). If it's WordPress, create a view with the data the assistant should see.")}
               </p>
             )}
-            <ComoCriarAcesso motor={dbType} />
+            <HowToCreateAccess motor={dbType} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="ext-label">{t("Connection name")}</Label>

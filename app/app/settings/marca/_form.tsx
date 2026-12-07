@@ -6,13 +6,13 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { updateMarcaDaOrganizacao } from "@/app/actions/settings/updateMarcaDaOrganizacao";
+import { updateOrganizationBranding } from "@/app/actions/settings/updateMarcaDaOrganizacao";
 import {
-  conectarContaResendDaOrganizacao,
-  desconectarContaResendDaOrganizacao,
+  connectOrganizationResendAccount,
+  disconnectOrganizationResendAccount,
 } from "@/app/actions/settings/conectarContaResendDaOrganizacao";
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
-import { TiraDeTons, type ItemDaLegenda } from "@/components/branding/TiraDeTons";
+import { LogoField } from "@/components/branding/CampoDeLogo";
+import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,7 @@ function LinhaDeOrigem({ campo, valor }: { campo: string; valor: string }) {
   );
 }
 
-export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalacao, ambiente, vocabulario }: Props) {
+export function OrganizationBrandingForm({ gravada, contaResend, instalacao, ambiente, vocabulario }: Props) {
   const t = useT();
   const router = useRouter();
   const [nome, setNome] = useState(gravada.app_name ?? "");
@@ -239,7 +239,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     [resolvida.motivos, serializacao.motivos, distancia],
   );
 
-  const legenda = useMemo<ItemDaLegenda[]>(() => {
+  const legenda = useMemo<LegendItem[]>(() => {
     if (!derivada || !derivadaEscura || !degraus) return [];
     return [
       {
@@ -279,7 +279,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     }
 
     startTransition(async () => {
-      const resultado = await updateMarcaDaOrganizacao(lido.data);
+      const resultado = await updateOrganizationBranding(lido.data);
       if (resultado.ok) {
         toast.success(t("Brand saved."));
         // O bloco de cor e o nome no menu são emitidos pelo LAYOUT de `/app`, e a
@@ -301,7 +301,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     setErroConta(null);
     setSalvandoConta(true);
     try {
-      const resultado = await conectarContaResendDaOrganizacao({
+      const resultado = await connectOrganizationResendAccount({
         api_key: chaveResend.trim(),
         from_email: emailRemetenteResend.trim(),
       });
@@ -331,7 +331,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     setErroConta(null);
     setSalvandoConta(true);
     try {
-      const resultado = await desconectarContaResendDaOrganizacao();
+      const resultado = await disconnectOrganizationResendAccount();
       if (resultado.ok) {
         setContaConectada(null);
         setEmailRemetenteResend("");
@@ -472,7 +472,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                 "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
-            <TiraDeTons tons={derivada.rampa} legenda={legenda} />
+            <ShadeStrip tons={derivada.rampa} legenda={legenda} />
             {/* Fato de desenho do produto, não diagnóstico desta cor: o modo
                 escuro parte de um tom mais claro da escala por construção. Sem
                 esta linha, ver dois tons marcados na escala parece incoerência. */}
@@ -490,7 +490,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           aparece"). O que o separa é o mecanismo — ele sobe na hora, sem passar
           pelo Salvar —, e isso a própria caixa explica.
         */}
-        <CampoDeLogo
+        <LogoField
           escopo="organizacao"
           // Literal, nunca memoizado: a identidade deste objeto é o que diz ao
           // campo que houve render NOVO do servidor. Ver os Props de CampoDeLogo.

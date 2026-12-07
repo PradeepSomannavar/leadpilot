@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 
-export interface PropostaPendente {
+export interface PendingProposal {
   lead_id: string;
   lead_title: string;
   stage_name: string | null;
@@ -15,7 +15,7 @@ export interface PropostaPendente {
   proposed_at: string;
 }
 
-export interface DecisaoPassada {
+export interface PastDecision {
   activity_id: string;
   lead_id: string;
   lead_title: string;
@@ -25,9 +25,9 @@ export interface DecisaoPassada {
   decided_at: string;
 }
 
-export interface Propostas {
-  pending: PropostaPendente[];
-  history: DecisaoPassada[];
+export interface Proposals {
+  pending: PendingProposal[];
+  history: PastDecision[];
 }
 
 const QUERY_KEY = ["proposals"] as const;
@@ -36,13 +36,13 @@ export function useProposals() {
   return useQuery({
     queryKey: QUERY_KEY,
     queryFn: async () => {
-      const res = await apiClient.get<{ data: Propostas }>("/api/v1/leads/proposals");
+      const res = await apiClient.get<{ data: Proposals }>("/api/v1/leads/proposals");
       return res.data;
     },
   });
 }
 
-export function useDecidirProposta() {
+export function useDecideProposal() {
   const qc = useQueryClient();
 
   return useMutation({

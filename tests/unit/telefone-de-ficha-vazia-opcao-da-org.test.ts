@@ -52,7 +52,7 @@ describe("the option has a screen and has a writing path", () => {
 
 
     expect(page).toContain("isPhoneForEmptyRecordEnabled");
-    expect(page).toContain("<TelefoneDeFichaVazia");
+    expect(page).toContain("<EmptyRecordPhone");
     expect(page).toContain("canManageCompany(user, activeOrg)");
   });
 

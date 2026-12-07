@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { format } from "date-fns";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type { ScreenNotice, NoticeStatusCode } from "@/lib/escalacao/estado-do-aviso";
 import { ArrowSquareOut, Info, Warning, WarningOctagon } from "@/lib/ui/icons";
@@ -80,9 +80,9 @@ function numero(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function AlertasDoAviso({ avisos: alerts }: { avisos: ScreenNotice[] }) {
+export function NoticeAlerts({ avisos: alerts }: { avisos: ScreenNotice[] }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
 
   if (alerts.length === 0) return null;
 

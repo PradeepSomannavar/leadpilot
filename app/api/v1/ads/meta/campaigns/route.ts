@@ -10,7 +10,7 @@ import { readCampaigns, readInsights } from "@/lib/plataformas-de-anuncio/meta/i
 import { buildCampaignTable } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { respostaDeFalha, respostaSemConexao } from "../_falha";
+import { failureResponse, noConnectionResponse } from "../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const credencial = await readReadCredential(admin, org.orgId, "meta_ads");
-  if (!credencial.ok) return respostaSemConexao(credencial.motivo, { requestId });
+  if (!credencial.ok) return noConnectionResponse(credencial.motivo, { requestId });
 
   const token = credencial.credencial.accessToken;
   const accountId = parsed.data.account_id;
@@ -75,8 +75,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // Report the first failure. The calls almost always fail for the SAME reason
   // (token, permission, quota), and reporting both would produce two notices …
-  if (!campaigns.ok) return respostaDeFalha(campaigns.falha, campaigns.detalhe, { requestId });
-  if (!insights.ok) return respostaDeFalha(insights.falha, insights.detalhe, { requestId });
+  if (!campaigns.ok) return failureResponse(campaigns.falha, campaigns.detalhe, { requestId });
+  if (!insights.ok) return failureResponse(insights.falha, insights.detalhe, { requestId });
 
   const rows = buildCampaignTable(campaigns.dados, insights.dados);
 

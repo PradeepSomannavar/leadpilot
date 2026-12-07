@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 
-import { ImportarLeads } from "./_components/ImportarLeads";
+import { ImportLeads } from "./_components/ImportarLeads";
 import { EmptyPipeline } from "@/components/empty";
 import {
   AlertDialog,
@@ -32,9 +32,9 @@ import {
   Plus,
   Trash,
 } from "@/lib/ui/icons";
-import { useArquivarFunil, useCriarFunil, useEditarFunil } from "@/hooks/pipelines/usePipelines";
+import { useArchivePipeline, useCreatePipeline, useEditPipeline } from "@/hooks/pipelines/usePipelines";
 
-export interface FunilDaLista {
+export interface PipelineListItem {
   id: string;
   name: string;
   slug: string;
@@ -45,8 +45,8 @@ export interface FunilDaLista {
 }
 
 /** O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista). */
-export function vizinhoAoMover(
-  funis: FunilDaLista[],
+export function neighborWhenMoving(
+  funis: PipelineListItem[],
   i: number,
   direcao: "subir" | "descer",
 ): string | null {
@@ -64,15 +64,15 @@ function textoDoErro(e: unknown, t: (texto: string) => string): string {
   return t("I couldn't complete that action. Try again.");
 }
 
-export function FunisClient({
+export function PipelinesClient({
   funis: funisDoServidor,
   arquivados: arquivadosDoServidor,
   podeGerenciar,
   podeImportar,
 }: {
-  funis: FunilDaLista[];
+  funis: PipelineListItem[];
   /** O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. */
-  arquivados: FunilDaLista[];
+  arquivados: PipelineListItem[];
   /** Espelha o `requireRole("manager")` das rotas — ver o comentário da page. */
   podeGerenciar: boolean;
   /** Espelha o `requireRole("agent")` de `POST /api/v1/leads/import`. */
@@ -89,9 +89,9 @@ export function FunisClient({
   const clientesLigado =
     orgAtiva?.cliente_pela_agenda === true || orgAtiva?.cliente_pela_venda === true;
   /** ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA. */
-  const [funis, setFunis] = useState<FunilDaLista[]>(funisDoServidor);
-  const [arquivados, setArquivados] = useState<FunilDaLista[]>(arquivadosDoServidor);
-  const [ultimoDoServidor, setUltimoDoServidor] = useState<FunilDaLista[]>(funisDoServidor);
+  const [funis, setFunis] = useState<PipelineListItem[]>(funisDoServidor);
+  const [arquivados, setArquivados] = useState<PipelineListItem[]>(arquivadosDoServidor);
+  const [ultimoDoServidor, setUltimoDoServidor] = useState<PipelineListItem[]>(funisDoServidor);
   // Ajuste DURANTE o render, não em efeito: é o padrão do React para "a prop
   // mudou, reponha o estado" e não dispara render em cascata (o efeito …
   if (funisDoServidor !== ultimoDoServidor) {
@@ -100,9 +100,9 @@ export function FunisClient({
     setArquivados(arquivadosDoServidor);
   }
 
-  const criar = useCriarFunil();
-  const editar = useEditarFunil();
-  const arquivar = useArquivarFunil();
+  const criar = useCreatePipeline();
+  const editar = useEditPipeline();
+  const arquivar = useArchivePipeline();
 
   const [novo, setNovo] = useState<string | null>(null);
   const [renomeando, setRenomeando] = useState<{ id: string; nome: string } | null>(null);
@@ -114,7 +114,7 @@ export function FunisClient({
   const ocupado = criar.isPending || editar.isPending || arquivar.isPending;
 
   /** As DUAS listas vêm de toda resposta, e as duas se aplicam juntas. */
-  function aplicarResposta(r: { data: { pipelines: FunilDaLista[]; arquivados: FunilDaLista[] } }) {
+  function aplicarResposta(r: { data: { pipelines: PipelineListItem[]; arquivados: PipelineListItem[] } }) {
     setFunis(r.data.pipelines);
     setArquivados(r.data.arquivados);
   }
@@ -411,7 +411,7 @@ export function FunisClient({
               lista que se escolhe o funil, e a planilha precisa de um destino.
               Uma rota nova exigiria um item de menu para uma coisa que se faz
               uma vez por mês — ruído permanente para um gesto ocasional. */}
-          {podeImportar ? <ImportarLeads funis={funis} /> : null}
+          {podeImportar ? <ImportLeads funis={funis} /> : null}
           {podeGerenciar && novo === null ? (
             <Button onClick={() => setNovo("")} disabled={ocupado} data-testid="novo-funil" className="w-full sm:w-auto">
               <Plus size={16} className="mr-2" aria-hidden /> {t("New pipeline")}
@@ -455,7 +455,7 @@ export function FunisClient({
                       aria-label={`${t("Move up")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`subir-${funil.id}`}
                       disabled={ocupado || i === 0}
-                      onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "subir") })}
+                      onClick={() => aplicar(funil.id, { depois_de: neighborWhenMoving(funis, i, "subir") })}
                     >
                       <CaretUp size={16} aria-hidden />
                     </Button>
@@ -465,7 +465,7 @@ export function FunisClient({
                       aria-label={`${t("Move down")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`descer-${funil.id}`}
                       disabled={ocupado || i === funis.length - 1}
-                      onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "descer") })}
+                      onClick={() => aplicar(funil.id, { depois_de: neighborWhenMoving(funis, i, "descer") })}
                     >
                       <CaretDown size={16} aria-hidden />
                     </Button>

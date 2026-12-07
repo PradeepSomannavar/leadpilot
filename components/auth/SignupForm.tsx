@@ -21,11 +21,11 @@ import { Label } from "@/components/ui/label";
 import { signUp } from "@/app/actions/auth/signUp";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 import type { SignupPlan } from "@/lib/cobranca/cadastro";
 import { formatCents } from "@/lib/money";
 
-export interface ConviteDoSignup {
+export interface SignupInvitation {
   token: string;
   email: string;
 }
@@ -35,14 +35,14 @@ export function SignupForm({
   planos: plans = [],
   planoInicial: planInitial,
 }: {
-  convite?: ConviteDoSignup;
+  convite?: SignupInvitation;
   planos?: readonly SignupPlan[];
   planoInicial?: string;
 }) {
   const t = useT();
   const language = useIdioma();
   const router = useRouter();
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [accountExisting, setAccountExisting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -295,7 +295,7 @@ export function SignupForm({
           {serverError}
         </div>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Creating account...") : t(!invitation && planSelected?.trial_dias === 0 ? "Create account and continue to payment" : "Create account")}
       </Button>

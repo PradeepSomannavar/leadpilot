@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 /** The AI runs page. */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
-import { RoteamentoResultados } from "./RoteamentoResultados";
+import { RoutingResults } from "./RoteamentoResultados";
 
 /**
  * SAME format as the Usage page: both read `llm_calls.cost_cents`, in
@@ -53,8 +53,8 @@ interface Summary {
   porCodigo: Array<{ codigo: string; quantas: number; oQueFazer: string | null }>;
 }
 
-export function ExecucoesDeIa() {
-  const languageTag = useTagDeIdioma();
+export function AiRuns() {
+  const languageTag = useLanguageTag();
   const t = useT();
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [runSummary, setSummary] = useState<Summary | null>(null);
@@ -102,7 +102,7 @@ export function ExecucoesDeIa() {
     void load();
   }, [load]);
 
-  if (routingTab) return <RoteamentoResultados />;
+  if (routingTab) return <RoutingResults />;
 
   if (viewError) {
     return (

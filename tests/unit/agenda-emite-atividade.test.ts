@@ -17,7 +17,7 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
 });
 
 const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
-const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler, cancelarAgendamentoHandler: cancelAppointmentHandler } =
+const { bookAppointmentHandler: markAppointmentHandler, updateAppointmentHandler: changeAppointmentHandler, cancelAppointmentHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";

@@ -1,7 +1,7 @@
 /** Configurações → Distribuição de atendimento (issue #144). */
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/auth/types";
 import { routingConfigSchema } from "@/lib/schemas";
@@ -10,14 +10,14 @@ import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { signatureConfig } from "@/lib/messaging/assinatura";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
-import { AssinaturaForm } from "./_assinatura-form";
-import { ClientePelaVenda } from "./_clientePelaVenda";
+import { SignatureForm } from "./_assinatura-form";
+import { CustomerFromSale } from "./_clientePelaVenda";
 import { ChannelRoutingForm } from "./_channels-form";
-import { AtendimentoForm } from "./_form";
-import { TelefoneDeFichaVazia } from "./_telefoneDeFichaVazia";
-import { NomeInformado } from "./_nomeInformado";
-import { DuplicadosPorNome } from "./_duplicadosPorNome";
-import { PesquisaDeSatisfacao } from "./_pesquisaDeSatisfacao";
+import { CustomerServiceForm } from "./_form";
+import { EmptyRecordPhone } from "./_telefoneDeFichaVazia";
+import { ProvidedName } from "./_nomeInformado";
+import { DuplicatesByName } from "./_duplicadosPorNome";
+import { SatisfactionSurvey } from "./_pesquisaDeSatisfacao";
 import {
   closeExpiredRequests,
   readSatisfactionOption,
@@ -30,7 +30,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-export default async function AtendimentoSettingsPage() {
+export default async function CustomerServiceSettingsPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -90,39 +90,39 @@ export default async function AtendimentoSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={translate("Conversation distribution", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Conversation distribution", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {translate(
             "Who receives each new client, and what each agent sees. The two decisions go together: distributing without restricting leaves everyone seeing their colleague's portfolio; restricting without distributing leaves everyone's pipeline empty.",
             idioma,
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
-      <AtendimentoForm
+      <CustomerServiceForm
         initial={{ ...routing, visibility_mode: settings.visibility_mode ?? DEFAULT_VISIBILITY_MODE }}
         setoresLigado={await isModuleEnabled(admin, "setores")}
       />
       <ChannelRoutingForm initial={channels} />
-      <AssinaturaForm initial={assinaturaInicial} />
-      <NomeInformado ligada={isProvidedNameEnabled({ crm: settings.crm })} idioma={idioma} podeMudar={canManageCompany(user, activeOrg)} />
-      <TelefoneDeFichaVazia
+      <SignatureForm initial={assinaturaInicial} />
+      <ProvidedName ligada={isProvidedNameEnabled({ crm: settings.crm })} idioma={idioma} podeMudar={canManageCompany(user, activeOrg)} />
+      <EmptyRecordPhone
         ligada={telefoneDeFichaVazia}
         idioma={idioma}
         podeMudar={canManageCompany(user, activeOrg)}
       />
-      <ClientePelaVenda
+      <CustomerFromSale
         ligada={venda.pelaVenda}
         posVendaDias={venda.posVendaDias}
         idioma={idioma}
         podeMudar={canManageCompany(user, activeOrg)}
       />
-      <DuplicadosPorNome
+      <DuplicatesByName
         ligada={duplicadosPorNome}
         idioma={idioma}
         podeMudar={canManageCompany(user, activeOrg)}
       />
-      <PesquisaDeSatisfacao
+      <SatisfactionSurvey
         ligada={satisfacao.ligado}
         janelaHoras={satisfacao.janela_horas}
         resumo={resumoDaPesquisa}

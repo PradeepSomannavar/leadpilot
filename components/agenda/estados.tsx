@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowsClockwise, WarningOctagon } from "@/lib/ui/icons";
 
-import { JANELA_DA_GRADE } from "./GradeDaAgenda";
+import { GRID_WINDOW } from "./GradeDaAgenda";
 
 /** Carregando com a FORMA da grade, não três barras genéricas. */
-export function AgendaCarregando() {
+export function CalendarLoadingView() {
   const t = useT();
   // `bg-neutral-400` em cada Skeleton, e não o default do primitivo.
-  const linhas = JANELA_DA_GRADE.ultima - JANELA_DA_GRADE.primeira + 1;
+  const linhas = GRID_WINDOW.ultima - GRID_WINDOW.primeira + 1;
   return (
     <div
       data-testid="agenda-carregando"
@@ -48,7 +48,7 @@ export function AgendaCarregando() {
 }
 
 /** Erro que nomeia o dono do problema. */
-export function AgendaComErro({
+export function CalendarError({
   motivo,
   onTentarDeNovo,
 }: {

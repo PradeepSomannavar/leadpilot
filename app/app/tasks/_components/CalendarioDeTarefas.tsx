@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { localDueDate, isOverdue, isClosed, type Task } from "@/lib/tarefas/tipos";
 import { CaretLeft, CaretRight } from "@/lib/ui/icons";
@@ -29,9 +29,9 @@ function diasDaGrade(ano: number, mes: number): (Date | null)[] {
   return grade;
 }
 
-export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClicarNoDia }: Props) {
+export function TaskCalendar({ tarefas, podeEditar, aoAbrirTarefa, aoClicarNoDia }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth());

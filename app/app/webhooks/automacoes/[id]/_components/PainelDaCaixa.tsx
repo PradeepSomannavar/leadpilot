@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { useCapacidadesLigadas } from "@/hooks/auth/AuthProvider";
+import { useEnabledCapabilities } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
@@ -41,25 +41,25 @@ import {
 import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import {
-  ValorDaCondicaoDoContato,
-  valorDaCondicaoNaTela,
+  ContactConditionValue,
+  displayedConditionValue,
 } from "@/app/app/webhooks/_components/CondicaoDoContato";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
 import {
   ACTION_LABELS,
   TRIGGER_LABELS,
-  gatilhoOferecido,
+  offeredTrigger,
   type ActionType,
   type TriggerEvent,
 } from "@/app/app/webhooks/_components/labels";
 
-import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao, type VisualDaCaixa } from "./visual";
+import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual, type BoxVisual } from "./visual";
 
 const QUALQUER_FONTE = "__qualquer_fonte__";
 /** O formulário em gaveta vive na aba de automações — o "editar pelo formulário". */
 const VOLTAR = "/app/webhooks?aba=automacoes";
 
-function Cabecalho({ visual, titulo, etapa }: { visual: VisualDaCaixa; titulo: string; etapa?: string }) {
+function Cabecalho({ visual, titulo, etapa }: { visual: BoxVisual; titulo: string; etapa?: string }) {
   const Icone = visual.icon;
   return (
     <div className="flex items-start gap-2">
@@ -91,7 +91,7 @@ function Problemas({ lista }: { lista?: DiagramIssue[] }) {
 
 /* ───────────────────────── gatilho ───────────────────────── */
 
-export function PainelDoGatilho({
+export function TriggerPanel({
   dados,
   etapa,
   onEvento,
@@ -103,7 +103,7 @@ export function PainelDoGatilho({
   onTela: (tela: TriggerScreen) => void;
 }) {
   const t = useT();
-  const capacidadesLigadas = useCapacidadesLigadas();
+  const capacidadesLigadas = useEnabledCapabilities();
   const { data: funisRes } = usePipelines();
   const { data: fontesRes } = useWebhookSources();
   const funis = funisRes?.data ?? [];
@@ -115,7 +115,7 @@ export function PainelDoGatilho({
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DO_GATILHO} titulo={t("Trigger")} etapa={etapa} />
+      <Cabecalho visual={TRIGGER_VISUAL} titulo={t("Trigger")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <div className="space-y-1">
         <Label>{t("What triggers the automation")}</Label>
@@ -124,7 +124,7 @@ export function PainelDoGatilho({
             <SelectValue placeholder={t("Choose the trigger")} />
           </SelectTrigger>
           <SelectContent>
-            {TRIGGER_EVENTS.filter((ev) => gatilhoOferecido(ev, capacidadesLigadas, evento)).map((ev) => (
+            {TRIGGER_EVENTS.filter((ev) => offeredTrigger(ev, capacidadesLigadas, evento)).map((ev) => (
               <SelectItem key={ev} value={ev}>
                 {t(TRIGGER_LABELS[ev])}
               </SelectItem>
@@ -299,7 +299,7 @@ export function PainelDoGatilho({
 
 /* ───────────────────────── condições ───────────────────────── */
 
-export function PainelDasCondicoes({
+export function ConditionsPanel({
   dados,
   evento,
   etapa,
@@ -329,7 +329,7 @@ export function PainelDasCondicoes({
   if (grupoPreservado) {
     return (
       <div className="space-y-4" data-testid="condicoes-preservadas">
-        <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
+        <Cabecalho visual={CONDITIONS_VISUAL} titulo={t("Terms")} etapa={etapa} />
         <Problemas lista={dados.problemas} />
         <p role="note" className="rounded-md border border-border bg-muted p-3 text-sm text-text-muted">
           {t(
@@ -345,7 +345,7 @@ export function PainelDasCondicoes({
             // pessoa lê é `Sim · 7 dias · Manutenção`.
             const valor =
               curado?.kind === "sim_nao"
-                ? valorDaCondicaoNaTela(linha.value, t)
+                ? displayedConditionValue(linha.value, t)
                 : linha.op === "campo_alterado"
                   ? t(changedFieldLabel(linha.value))
                   : linha.value;
@@ -371,7 +371,7 @@ export function PainelDasCondicoes({
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
+      <Cabecalho visual={CONDITIONS_VISUAL} titulo={t("Terms")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <p className="text-sm text-text-muted">
         {t("All conditions must match for the actions to run. If any doesn't match, nothing happens.")}
@@ -463,7 +463,7 @@ export function PainelDasCondicoes({
                   </SelectContent>
                 </Select>
               ) : curado?.kind === "sim_nao" && !avancado ? (
-                <ValorDaCondicaoDoContato
+                <ContactConditionValue
                   campo={linha.field}
                   valor={linha.value}
                   onChange={(v) => mudar(i, { value: v })}
@@ -519,7 +519,7 @@ export function PainelDasCondicoes({
 
 /* ───────────────────────── ação ───────────────────────── */
 
-export function PainelDaAcao({
+export function ActionPanel({
   acao,
   problemas,
   etapa,
@@ -533,7 +533,7 @@ export function PainelDaAcao({
   onAcao: (acao: RuleAction) => void;
 }) {
   const t = useT();
-  const visual = visualDaAcao(acao.type);
+  const visual = actionVisual(acao.type);
   if (acao.type === "ai_decide") {
     const opcoes = Array.isArray(acao.config.opcoes)
       ? (acao.config.opcoes as Array<{ id?: unknown; rotulo?: unknown; acao?: { type?: unknown } | null }>)
@@ -599,7 +599,7 @@ export function PainelDaAcao({
 
 /* ───────────────────────── ligação e resumo ───────────────────────── */
 
-export function PainelDaLigacao({ origem, destino, onExcluir }: { origem: string; destino: string; onExcluir: () => void }) {
+export function CallPanel({ origem, destino, onExcluir }: { origem: string; destino: string; onExcluir: () => void }) {
   const t = useT();
   return (
     <div className="space-y-3">
@@ -618,7 +618,7 @@ export function PainelDaLigacao({ origem, destino, onExcluir }: { origem: string
   );
 }
 
-export function ResumoDaAutomacao({
+export function AutomationSummary({
   percurso,
   evento,
   problemasGerais,

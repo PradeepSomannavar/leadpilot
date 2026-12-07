@@ -39,7 +39,7 @@
       "id": "telaTenant",
       "lane": "telas",
       "label": "/admin/tenants/[id] › IA copiada do molde",
-      "sublabel": "CartaoDaIaDoMolde · lê a linha ai.molde_de_ia_aplicado da empresa",
+      "sublabel": "AiTemplateCard · lê a linha ai.molde_de_ia_aplicado da empresa",
       "type": "ui",
       "dot": "emerald"
     },
@@ -54,7 +54,7 @@
     {
       "id": "acao",
       "lane": "escrita",
-      "label": "updateMoldeDeIa",
+      "label": "updateAiTemplate",
       "sublabel": "app/actions/settings · escritaDeAdminOuRecusa + Zod (uuid|null) + só empresa ativa",
       "type": "route",
       "dot": "violet"

@@ -22,7 +22,7 @@ vi.mock("@/hooks/inbox/useSendMessage", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({
     data: [
       {
@@ -42,7 +42,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";

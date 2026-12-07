@@ -5,32 +5,32 @@ import { useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-export interface ColunaExterna {
+export interface ExternalColumn {
   nome: string;
   tipo: string;
   nulavel: boolean;
   posicao: number;
 }
 
-export interface TabelaExterna {
+export interface ExternalTable {
   schema: string;
   nome: string;
   tipo: "tabela" | "view" | "outro";
-  colunas: ColunaExterna[];
+  colunas: ExternalColumn[];
   chavePrimaria: string[];
   estimativaLinhas: number;
 }
 
 interface CatalogoResponse {
-  data: { tabelas: TabelaExterna[] };
+  data: { tabelas: ExternalTable[] };
 }
 
-export const catalogoExternoQueryKey = (connectionId: string) =>
+export const externalCatalogQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "schemas"] as const;
 
-export function useCatalogoExterno(connectionId: string) {
+export function useExternalCatalog(connectionId: string) {
   return useQuery({
-    queryKey: catalogoExternoQueryKey(connectionId),
+    queryKey: externalCatalogQueryKey(connectionId),
     queryFn: async () => {
       try {
         const res = await apiClient.get<CatalogoResponse>(

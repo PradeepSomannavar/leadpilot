@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
 import {
   Dialog,
   DialogContent,
@@ -357,7 +357,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             catálogo; antes esta tela não oferecia nada e o operador tinha de
             adivinhar o token.
           */}
-          <CampoComVariaveis
+          <FieldWithVariables
             id="tpl-body"
             rotulo={t("Message")}
             fonte="inbox"

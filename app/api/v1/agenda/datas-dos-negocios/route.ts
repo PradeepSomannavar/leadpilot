@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /** Number of deals read per batch. */
-export const NEGOCIOS_POR_LEITURA = 500;
+export const DEALS_PER_READ = 500;
 
 /** `YYYY-MM-DD` minus N days in the plain calendar (no timezone: this is a day, not an instant). */
 function daysBefore(day: string, days: number): string {
@@ -129,7 +129,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data: rows, error: leadsErr } = await inWindow
     .order(startColumn)
     .order("id")
-    .limit(NEGOCIOS_POR_LEITURA);
+    .limit(DEALS_PER_READ);
   if (leadsErr) return fail("internal_error", leadsErr.message, 500, { requestId });
 
   const deals: DealWithDates[] = (
@@ -164,7 +164,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   );
 
   return ok(
-    { itens: items, truncado: deals.length >= NEGOCIOS_POR_LEITURA },
+    { itens: items, truncado: deals.length >= DEALS_PER_READ },
     { requestId },
   );
 }

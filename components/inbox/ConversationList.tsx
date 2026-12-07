@@ -7,15 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check } from "@/lib/ui/icons";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
-import { useConversasComMencao } from "@/hooks/inbox/useConversasComMencao";
+import { useConversationsWithMentions } from "@/hooks/inbox/useConversasComMencao";
 import { unmarkMentionedConversation } from "@/lib/notifications/mencao-na-lista";
 
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
-import { useMarcarComoExemplo } from "@/hooks/inbox/useMarcarComoExemplo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useMarkAsExample } from "@/hooks/inbox/useMarcarComoExemplo";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
-import { EmptyPorFiltro } from "./EmptyPorFiltro";
+import { EmptyByFilter } from "./EmptyPorFiltro";
 import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
 import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type {
@@ -55,7 +55,7 @@ export function ConversationList({
   podeMarcarExemplo: canMarkExample = false,
 }: Props) {
   const t = useT();
-  const mentioned = useConversasComMencao();
+  const mentioned = useConversationsWithMentions();
   const openConversation = useCallback(
     (id: string) => {
       unmarkMentionedConversation(id);
@@ -67,9 +67,9 @@ export function ConversationList({
   const moreOfOneChannel = channels.length > 1;
 
   const isQueue = matchesQueue(filters);
-  const automaticOfOrg = useAutomaticoAtivo();
+  const automaticOfOrg = useAutomationEnabled();
 
-  const { alternar: toggleExample } = useMarcarComoExemplo();
+  const { alternar: toggleExample } = useMarkAsExample();
 
   const items = useMemo(
     () => (q.data?.pages.flatMap((p) => p.data) ?? []) as ConversationWithContact[],
@@ -136,7 +136,7 @@ export function ConversationList({
     <div className="flex h-full flex-col">
       <div className="flex-1 overflow-y-auto">
         {items.length === 0 && filtersActiveItems.length > 0 && (
-          <EmptyPorFiltro filtros={filtersActiveItems} onLimpar={onClearFilters} />
+          <EmptyByFilter filtros={filtersActiveItems} onLimpar={onClearFilters} />
         )}
         {items.length === 0 && filters.is_group && (
           <p className="px-6 pb-6 text-center text-xs text-text-subtle">

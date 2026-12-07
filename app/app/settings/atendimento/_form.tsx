@@ -18,7 +18,7 @@ import { DEFAULT_SILENCE_DURATION_MINUTES } from "@/lib/escalacao/atendimento-ma
 import { ROUTING_MODES, VISIBILITY_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface AtendimentoConfig {
+export interface CustomerServiceConfig {
   mode: RoutingMode;
   max_retries: number;
   backoff_seconds: number;
@@ -35,7 +35,7 @@ export interface AtendimentoConfig {
  * A cópia dos modos de distribuição. Exportada porque a tela por número
  * (`_channels-form.tsx`, issue #2331) precisa dos MESMOS rótulos:
  */
-export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
+export const MODE_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
   manual: {
     titulo: "Everyone picks what they want",
     corpo:
@@ -121,17 +121,17 @@ function Escolha({
   );
 }
 
-export function AtendimentoForm({
+export function CustomerServiceForm({
   initial,
   setoresLigado = false,
 }: {
-  initial: AtendimentoConfig;
+  initial: CustomerServiceConfig;
   /** Módulo opcional `setores` (doc 213): desligado, o modo do setor não é oferecido. */
   setoresLigado?: boolean;
 }) {
   const t = useT();
-  const [form, setForm] = useState<AtendimentoConfig>(initial);
-  const [salvo, setSalvo] = useState<AtendimentoConfig>(initial);
+  const [form, setForm] = useState<CustomerServiceConfig>(initial);
+  const [salvo, setSalvo] = useState<CustomerServiceConfig>(initial);
   const [isPending, startTransition] = useTransition();
 
   const sujo = JSON.stringify(form) !== JSON.stringify(salvo);
@@ -173,8 +173,8 @@ export function AtendimentoForm({
               nome="modo"
               valor={m}
               atual={form.mode}
-              titulo={t(MODO_COPY[m].titulo)}
-              corpo={t(MODO_COPY[m].corpo)}
+              titulo={t(MODE_COPY[m].titulo)}
+              corpo={t(MODE_COPY[m].corpo)}
               disabled={isPending}
               onPick={(v) => setForm((f) => ({ ...f, mode: v as RoutingMode }))}
             />

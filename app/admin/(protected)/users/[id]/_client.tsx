@@ -2,7 +2,7 @@
 
 import type { Locale } from "date-fns";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import Link from "next/link";
 import { formatDistanceToNow, format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +75,7 @@ interface UserDetailClientProps {
 }
 
 export function UserDetailClient({ id }: UserDetailClientProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, isError } = useAdminUser(id);
 

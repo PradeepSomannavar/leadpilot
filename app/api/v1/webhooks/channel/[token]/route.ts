@@ -8,7 +8,7 @@ import { acceptsInboundWebhook } from "@/lib/channels/inbound";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-import { processarEntradaDoCanal } from "../../_entrada-do-canal";
+import { processChannelInbound } from "../../_entrada-do-canal";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -69,7 +69,7 @@ export async function POST(
   const encrypted = session.webhook_secret_encrypted;
   const secret = encrypted ? await decryptWebhookSecret(admin, encrypted as string) : null;
 
-  return processarEntradaDoCanal(admin, {
+  return processChannelInbound(admin, {
     sessao: session,
     rawBody,
     headers: req.headers,

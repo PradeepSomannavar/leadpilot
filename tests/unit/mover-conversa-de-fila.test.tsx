@@ -35,9 +35,9 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 
 import {
-  DialogoMoverParaFila,
-  ItemMoverParaFila,
-  podeMoverParaFila,
+  MoveToQueueDialog,
+  MoveToQueueItem,
+  canMoveToQueue,
 } from "@/components/inbox/MoverParaFila";
 import {
   DropdownMenu,
@@ -74,51 +74,51 @@ afterEach(() => cleanup());
 
 describe("#3876 — the ⋯ item only exists for those who accept the route", () => {
   it("agent with the module turned on sees the item", () => {
-    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<MoveToQueueItem encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.getByTestId("acao-mover-para-fila").textContent).toContain("Move to queue");
   });
 
   it("the separator comes with the item — and disappears together, without doubling the menu", () => {
-    const visa = withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    const visa = withMenu(<MoveToQueueItem encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.getByTestId("separador-mover-para-fila")).toBeTruthy();
     visa.unmount();
 
 
     h.modulos = [];
-    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<MoveToQueueItem encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
     expect(screen.queryByTestId("separador-mover-para-fila")).toBeNull();
   });
 
   it("viewer DOES NOT see: route would respond 403", () => {
     h.papel = "viewer";
-    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<MoveToQueueItem encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
   it("Sectors off module DOES NOT see: the route would respond 404", () => {
     h.modulos = [];
-    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<MoveToQueueItem encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
   it("conversation closed DO NOT see: route would respond 409", () => {
-    withMenu(<ItemMoverParaFila encerrada onAbrir={vi.fn()} />);
+    withMenu(<MoveToQueueItem encerrada onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
   it("the ruler is the same as the three route refusals", () => {
-    expect(podeMoverParaFila({ papel: "agent", modulos: ["setores"], encerrada: false })).toBe(true);
-    expect(podeMoverParaFila({ papel: "viewer", modulos: ["setores"], encerrada: false })).toBe(false);
-    expect(podeMoverParaFila({ papel: "agent", modulos: [], encerrada: false })).toBe(false);
-    expect(podeMoverParaFila({ papel: "agent", modulos: ["setores"], encerrada: true })).toBe(false);
+    expect(canMoveToQueue({ papel: "agent", modulos: ["setores"], encerrada: false })).toBe(true);
+    expect(canMoveToQueue({ papel: "viewer", modulos: ["setores"], encerrada: false })).toBe(false);
+    expect(canMoveToQueue({ papel: "agent", modulos: [], encerrada: false })).toBe(false);
+    expect(canMoveToQueue({ papel: "agent", modulos: ["setores"], encerrada: true })).toBe(false);
 
 
     expect(
-      podeMoverParaFila({ papel: "viewer", modulos: ["setores"], encerrada: false, plataformaAdmin: true }),
+      canMoveToQueue({ papel: "viewer", modulos: ["setores"], encerrada: false, plataformaAdmin: true }),
     ).toBe(true);
     expect(
-      podeMoverParaFila({ papel: "viewer", modulos: [], encerrada: true, plataformaAdmin: true }),
+      canMoveToQueue({ papel: "viewer", modulos: [], encerrada: true, plataformaAdmin: true }),
     ).toBe(false);
   });
 });
@@ -126,7 +126,7 @@ describe("#3876 — the ⋯ item only exists for those who accept the route", ()
 describe("#3876 — the dialog writes the PUT queue that already existed", () => {
   it("send PUT .../sector with the chosen sector_id", async () => {
     withQuery(
-      <DialogoMoverParaFila
+      <MoveToQueueDialog
         conversationId="conversa-1"
         filaAtual="fila-comercial"
         aberto
@@ -146,7 +146,7 @@ describe("#3876 — the dialog writes the PUT queue that already existed", () =>
 
   it("shows the queue color (migration 9084) and marks the current queue", async () => {
     withQuery(
-      <DialogoMoverParaFila
+      <MoveToQueueDialog
         conversationId="conversa-1"
         filaAtual="fila-comercial"
         aberto
@@ -165,7 +165,7 @@ describe("#3876 — the dialog writes the PUT queue that already existed", () =>
 
   it("the Move button is disabled until a queue is chosen", async () => {
     withQuery(
-      <DialogoMoverParaFila conversationId="conversa-1" filaAtual={null} aberto onAbertoChange={vi.fn()} />,
+      <MoveToQueueDialog conversationId="conversa-1" filaAtual={null} aberto onAbertoChange={vi.fn()} />,
     );
     const move = await screen.findByRole("button", { name: "Move" });
     expect(move.hasAttribute("disabled")).toBe(true);

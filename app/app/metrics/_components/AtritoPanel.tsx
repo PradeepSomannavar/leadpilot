@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAtritoMetrics, useSalvarReguaAbandono } from "@/hooks/metrics/useAtritoMetrics";
+import { useFrictionMetrics, useSaveAbandonmentSchedule } from "@/hooks/metrics/useAtritoMetrics";
 import { formatMeasurement, type Measurement, type Pair } from "@/lib/metrics/atrito";
 
 /** Índice de Atrito (spec 17) — a medida do PROPÓSITO. */
@@ -64,7 +64,7 @@ function ParCard({ par }: { par: Pair }) {
 function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: number; podeEditar: boolean }) {
   const t = useT();
   const [valor, setValor] = useState(String(horas));
-  const salvar = useSalvarReguaAbandono();
+  const salvar = useSaveAbandonmentSchedule();
   const n = Number(valor);
   const valido = Number.isInteger(n) && n >= 1 && n <= 24 * 90;
   const sujo = String(horas) !== valor.trim();
@@ -114,9 +114,9 @@ function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: n
   );
 }
 
-export function AtritoPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
+export function FrictionPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
   const t = useT();
-  const { data, isLoading, isError } = useAtritoMetrics();
+  const { data, isLoading, isError } = useFrictionMetrics();
 
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t("Loading the friction index…")}</p>;

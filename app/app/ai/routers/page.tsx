@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 import { translate } from "@/lib/i18n/dicionario";
 import { RoutersClient } from "./_client";
-import { lerEstadoDosRoteadores } from "./estado-dos-numeros";
+import { readRoutersState } from "./estado-dos-numeros";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,7 @@ export default async function RoutersPage() {
   }));
 
   // #4340 — the list reflects the number, not just the `ai_routers` row:
-  const state = lerEstadoDosRoteadores(routers, channelSessions);
+  const state = readRoutersState(routers, channelSessions);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">

@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type {
   PipelineWithDates,
@@ -53,9 +53,9 @@ function localDate(key: string): Date {
   return new Date(year!, month! - 1, day!, 12, 0, 0);
 }
 
-export function CamadaDatasDosNegocios({ funis: pipelines, janela: dateRange, escolhaInicial: initialSelection, aoEscolher: onSelectionChange }: Props) {
+export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaInicial: initialSelection, aoEscolher: onSelectionChange }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
 
   /** Open with the saved selection (#4436) rather than the default. */
   const openingSelection = initialSelection ?? defaultLayerChoice();

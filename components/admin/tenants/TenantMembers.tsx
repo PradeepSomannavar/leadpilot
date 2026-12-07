@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useChangeMemberEmail,
   useTenantMembers,
-  type MembroDoTenant,
+  type TenantMember,
 } from "@/hooks/useTenantMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_LABEL, type Role } from "@/lib/auth/types";
@@ -38,7 +38,7 @@ interface TenantMembersProps {
 export function TenantMembers({ organizationId, readOnly = false }: TenantMembersProps) {
   const t = useT();
   const { data, isLoading, isError } = useTenantMembers(organizationId);
-  const [editando, setEditando] = useState<MembroDoTenant | null>(null);
+  const [editando, setEditando] = useState<TenantMember | null>(null);
 
   const membros = data?.data.members ?? [];
 
@@ -110,7 +110,7 @@ function TrocarEmailDialog({
   onClose,
 }: {
   organizationId: string;
-  membro: MembroDoTenant | null;
+  membro: TenantMember | null;
   onClose: () => void;
 }) {
   const t = useT();

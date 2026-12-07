@@ -9,7 +9,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { extraPhoneCreateSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
-import { adicionarTelefone, ehUuid } from "./_handler";
+import { addPhone, isUuid } from "./_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, ctx: Context): Promise<Response> {
   const user = authz.user;
   const activeOrg = authz.org;
 
-  if (!ehUuid(id)) {
+  if (!isUuid(id)) {
     return fail("not_found", "Contact not found.", 404, { requestId });
   }
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: Context): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const result = await adicionarTelefone(
+    const result = await addPhone(
       {
         supabase,
         organizationId: activeOrg.orgId,

@@ -12,12 +12,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * The external database is an OPTIONAL MODULE of the installation, off by default (doc 37,
  * `lib/instalacao/modulos.ts`). When off, none of its routes exist:
  */
-export async function seModuloDesligado(requestId: string): Promise<NextResponse<ApiError> | null> {
+export async function ifModuleDisabled(requestId: string): Promise<NextResponse<ApiError> | null> {
   if (await isModuleEnabled(createAdminClient(), "banco_externo")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
-export function respostaDeAcesso(
+export function accessResponse(
   motivo: AccessReason,
   { requestId, idioma }: { requestId: string; idioma?: Idioma },
 ): NextResponse<ApiError> {

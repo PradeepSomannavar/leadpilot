@@ -4,9 +4,9 @@ import { z } from "zod";
 import { signOut } from "@/app/actions/auth/signOut";
 import { LgpdRequestDetail } from "@/app/app/lgpd/requests/[id]/_client";
 import { RequestsTable } from "@/app/app/lgpd/requests/RequestsTable";
-import { OutrasOrganizacoes } from "@/app/onboarding/_components/OutrasOrganizacoes";
-import { AcoesDaAssinatura } from "@/components/cobranca/AcoesDaAssinatura";
-import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
+import { OtherOrganizations } from "@/app/onboarding/_components/OutrasOrganizacoes";
+import { SubscriptionActions } from "@/components/cobranca/AcoesDaAssinatura";
+import { SubscriptionPanel } from "@/components/cobranca/PainelDaAssinatura";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
@@ -142,7 +142,7 @@ export default async function AccountSuspendedPage({
             </p>
           )}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            <OutrasOrganizacoes outras={otherOrganizations} />
+            <OtherOrganizations outras={otherOrganizations} />
             {/* End the session, like the sibling /acesso-revogado: a link to /login
                 left the person signed in, and the next visit to /app brought them back here. */}
             <form action={signOut}>
@@ -157,8 +157,8 @@ export default async function AccountSuspendedPage({
         )}
         {!isFirstPaymentPending && hubView === "pagamento" && dashboard?.assinatura && (
           <section aria-label={t("Payment")} className="w-full max-w-xl space-y-4">
-            <PainelDaAssinatura dados={dashboard} idioma={locale} />
-            <AcoesDaAssinatura
+            <SubscriptionPanel dados={dashboard} idioma={locale} />
+            <SubscriptionActions
               estado={dashboard.assinatura.estado}
               temProvedor={dashboard.assinatura.provedor !== null}
               assinaturasVivas={dashboard.assinatura.assinaturas_vivas}

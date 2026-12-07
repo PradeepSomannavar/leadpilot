@@ -21,7 +21,7 @@ interface ProposalToCheck {
   status: string; valid_until: string | null;
 }
 
-export function encontrarPropostasVencidas(
+export function findExpiredProposals(
   proposals: readonly ProposalToCheck[],
   now: Date,
   timezoneByOrganization: ReadonlyMap<string, string>,
@@ -34,12 +34,12 @@ export function encontrarPropostasVencidas(
   });
 }
 
-export interface VencimentoResult { vencidas: number }
+export interface ExpiryResult { vencidas: number }
 
 async function runExpiry(
   admin: ReturnType<typeof createAdminClient>,
   requestId: string,
-): Promise<VencimentoResult> {
+): Promise<ExpiryResult> {
   const { data: candidates, error: selectError } = await admin
     .from("crm_proposals")
     .select("id, organization_id, lead_id, contact_id, status, valid_until")
@@ -55,7 +55,7 @@ async function runExpiry(
       timezoneByOrganization.set(o.id, isUsableTimeZone(o.timezone));
     }
   }
-  const expired = encontrarPropostasVencidas(candidates ?? [], new Date(), timezoneByOrganization);
+  const expired = findExpiredProposals(candidates ?? [], new Date(), timezoneByOrganization);
   if (expired.length === 0) return { vencidas: 0 };
 
   for (const p of expired) {
@@ -111,7 +111,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: VencimentoResult;
+  let result: ExpiryResult;
   try {
     result = await runExpiry(createAdminClient(), requestId);
   } catch (err) {

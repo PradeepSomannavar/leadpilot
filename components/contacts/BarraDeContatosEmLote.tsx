@@ -42,7 +42,7 @@ interface Props {
   onLimpar: () => void;
 }
 
-export function BarraDeContatosEmLote({
+export function BulkContactsBar({
   quantidade: quantity,
   pendente: pending,
   onAdicionarEtiqueta: onAddTag,

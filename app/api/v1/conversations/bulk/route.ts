@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  * How many conversations one call accepts. Issue #2484 asks for a "per-call
  * ceiling (e.g. 100)";
  */
-export const TETO_DO_LOTE = 100;
+export const BATCH_CAP = 100;
 
 /** One report row: what happened to ONE id. */
 interface ItemResult {
@@ -131,10 +131,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw error;
   }
 
-  if (input.ids.length > TETO_DO_LOTE) {
+  if (input.ids.length > BATCH_CAP) {
     return fail(
       "bulk_too_large",
-      `${t("Maximum")} ${TETO_DO_LOTE} ${t("conversas por chamada.")}`,
+      `${t("Maximum")} ${BATCH_CAP} ${t("conversas por chamada.")}`,
       422,
       { requestId },
     );
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   return ok(
     {
       acao: input.action,
-      teto: TETO_DO_LOTE,
+      teto: BATCH_CAP,
       total: results.length,
       feitos: completed,
       recusados: results.length - completed,

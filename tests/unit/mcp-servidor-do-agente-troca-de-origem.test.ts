@@ -58,7 +58,7 @@ vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
   },
 }));
 
-import { salvarServidorMcpDoAgente } from "@/app/actions/agents/servidoresMcpDoAgente";
+import { saveAgentMcpServer } from "@/app/actions/agents/servidoresMcpDoAgente";
 
 function entry(p: Partial<{ nome: string; endpoint: string; modo: string; oauthClientId: string }> = {}) {
   return { nome: "Casa", endpoint: OLD, modo: "oauth_por_contato", ...p };
@@ -101,22 +101,22 @@ beforeEach(() => {
 
 describe("editing the origin of the tokens revokes access with the old configuration, before recording", () => {
   it("new address: revokes with the OLD address, still registered in the bank", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ endpoint: "https://mcp-novo.example.com/mcp" }));
+    const r = await saveAgentMcpServer(AGENT, SERVER, entry({ endpoint: "https://mcp-novo.example.com/mcp" }));
     expect(r.ok).toBe(true);
     expect(revocations).toEqual([{ servidorEndpoint: OLD, noBanco: OLD }]);
     expect(database.tabelas.ai_agent_mcp_servers![0]!.endpoint).toBe("https://mcp-novo.example.com/mcp");
   });
 
   it("new client_id or exiting OAuth mode also revokes", async () => {
-    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ oauthClientId: "outro-cliente" }));
+    await saveAgentMcpServer(AGENT, SERVER, entry({ oauthClientId: "outro-cliente" }));
     expect(revocations).toHaveLength(1);
     database.tabelas.ai_agent_mcp_servers![0]!.oauth_client_id = "cliente-antigo";
-    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ modo: "nenhuma" }));
+    await saveAgentMcpServer(AGENT, SERVER, entry({ modo: "nenhuma" }));
     expect(revocations).toHaveLength(2);
   });
 
   it("control: changing just the name does not revoke anything", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
+    const r = await saveAgentMcpServer(AGENT, SERVER, entry({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
     expect(r.ok).toBe(true);
     expect(revocations).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe("editing the origin of the tokens revokes access with the old configura
 
 describe("new server: DCR records the return address of THIS server", () => {
   it("with the id reserved by the screen, which becomes the server id", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, null, entry({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NEW);
+    const r = await saveAgentMcpServer(AGENT, null, entry({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NEW);
     expect(r.ok && r.data.id).toBe(ID_NEW);
     expect(records).toEqual([
       {

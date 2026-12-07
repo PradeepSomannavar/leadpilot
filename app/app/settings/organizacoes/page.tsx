@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ClientesDaAgencia } from "./_client";
-export default async function OrganizacoesDaAgenciaPage() {
+import { AgencyClients } from "./_client";
+export default async function AgencyOrganizationsPage() {
   // Doc 321: módulo desligado, a tela não existe — a mesma resposta das rotas.
   if (!(await isModuleEnabled(createAdminClient(), "agencias"))) notFound();
   const user = await requireAuth();
@@ -14,9 +14,9 @@ export default async function OrganizacoesDaAgenciaPage() {
   return (
     <>
       <div className="px-6 pt-6">
-        <CabecalhoDaSubTela idioma={user.idioma} />
+        <SubpageHeader idioma={user.idioma} />
       </div>
-      <ClientesDaAgencia />
+      <AgencyClients />
     </>
   );
 }

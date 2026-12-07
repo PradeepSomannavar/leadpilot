@@ -11,7 +11,7 @@ import { forgetTrustedDevices as esquecer } from "@/lib/auth/dispositivo-confiav
  * "Forget all devices": the next login in any browser will ask for
  * the code again.
  */
-export async function esquecerDispositivosConfiaveis(): Promise<{ ok: boolean }> {
+export async function forgetTrustedDevices(): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const {
     data: { user },

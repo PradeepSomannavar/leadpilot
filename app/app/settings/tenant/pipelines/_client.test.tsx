@@ -13,11 +13,11 @@ vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({
 // As duas seções irmãs falam com a API; este arquivo é sobre os CAMPOS.
 vi.mock("./_stages", () => ({
   StagesSection: () => null,
-  ancoraDasEtapas: () => "etapas",
+  stageAnchor: () => "etapas",
 }));
 vi.mock("./_mapping", () => ({
   AgentMappingSection: () => null,
-  ancoraDoMapeamento: () => "mapeamento",
+  mappingAnchor: () => "mapeamento",
 }));
 
 // Polyfills que o Radix Select exige e o jsdom não tem.
@@ -37,9 +37,9 @@ import { TYPE_LABELS } from "@/lib/schemas/rotulos-do-campo";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {
   PipelinesClient,
-  TIPOS_DE_CAMPO,
-  tipoTemOpcoes,
-  type EtapaDoFunil,
+  FIELD_TYPES,
+  typeHasOptions,
+  type PipelineStage,
   type PipelineRow,
 } from "./_client";
 
@@ -114,16 +114,16 @@ const FUNIL: PipelineRow = {
 describe("field types offered by the pipeline screen", () => {
   it("offers EVERY type accepted by the schema — a shorter list leaves a saved field without a selector", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();
-    const daTela = [...TIPOS_DE_CAMPO].sort();
+    const daTela = [...FIELD_TYPES].sort();
     expect(daTela).toEqual(doSchema);
   });
 
   it("shows options for every closed list, not just `select`", () => {
-    expect(tipoTemOpcoes("select")).toBe(true);
-    expect(tipoTemOpcoes("multiselect")).toBe(true);
+    expect(typeHasOptions("select")).toBe(true);
+    expect(typeHasOptions("multiselect")).toBe(true);
     // Um tipo de texto livre não tem lista para editar.
-    expect(tipoTemOpcoes("text")).toBe(false);
-    expect(tipoTemOpcoes("date")).toBe(false);
+    expect(typeHasOptions("text")).toBe(false);
+    expect(typeHasOptions("date")).toBe(false);
   });
 });
 
@@ -358,7 +358,7 @@ describe("pipeline obrigatorio_em editor (#1536)", () => {
   const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const FUNIL_MARCADO_ID = "33333333-3333-4333-8333-333333333333";
-  const ETAPAS: Record<string, EtapaDoFunil[]> = {
+  const ETAPAS: Record<string, PipelineStage[]> = {
     [FUNIL.id]: [
       { id: ETAPA_A, name: "Avaliação", is_archived: false },
       { id: ETAPA_B, name: "Proposta (antiga)", is_archived: true },
@@ -529,7 +529,7 @@ describe("order on winning (#1477)", () => {
 
 describe("escreveMostrarQuando — the 'ainda não escolhi' item does not become a value", () => {
   it("choosing the empty value-selector item leaves the condition incomplete, so it is not saved", async () => {
-    const { escreveMostrarQuando, normalizaMostrarQuando, SEM_VALOR_DA_CONDICAO } =
+    const { writeShowWhen: escreveMostrarQuando, normalizeShowWhen: normalizaMostrarQuando, NO_CONDITION_VALUE: SEM_VALOR_DA_CONDICAO } =
       await import("./_client");
     const meio = escreveMostrarQuando(
       { campo: "tipo", operador: "igual", valor: "Other" },
@@ -545,7 +545,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
   const PACOTE = { campo: "tipo_servico", operador: "contem" as const, valor: "Pacote" };
 
   it("'+ condição' adds a blank row and the field selector fills it", async () => {
-    const { adicionaCondicao, escreveCondicaoNoIndice } = await import("./_client");
+    const { addCondition: adicionaCondicao, writeConditionAtIndex: escreveCondicaoNoIndice } = await import("./_client");
 
     const duas = adicionaCondicao(AEREO);
     expect(duas).toEqual({ modo: "qualquer", condicoes: [AEREO, { campo: "" }] });
@@ -564,7 +564,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
   });
 
   it("the selected mode survives editing a row", async () => {
-    const { escreveCondicaoNoIndice, escreveModoMostrarQuando } = await import("./_client");
+    const { writeConditionAtIndex: escreveCondicaoNoIndice, writeShowWhenMode: escreveModoMostrarQuando } = await import("./_client");
     const lista = { modo: "qualquer" as const, condicoes: [AEREO, PACOTE] };
     const todas = escreveModoMostrarQuando(lista, "todas");
     expect(todas).toEqual({ modo: "todas", condicoes: [AEREO, PACOTE] });
@@ -576,11 +576,11 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
 
   it("'todas' selected with an incomplete row does not revert to 'qualquer'", async () => {
     const {
-      adicionaCondicao,
-      escreveCondicaoNoIndice,
-      escreveModoMostrarQuando,
-      normalizaMostrarQuando,
-      removeCondicaoNoIndice,
+      addCondition: adicionaCondicao,
+      writeConditionAtIndex: escreveCondicaoNoIndice,
+      writeShowWhenMode: escreveModoMostrarQuando,
+      normalizeShowWhen: normalizaMostrarQuando,
+      removeConditionAtIndex: removeCondicaoNoIndice,
     } = await import("./_client");
     const { declaredMode: modoDeclarado } = await import("@/lib/schemas/mostrar-quando");
 
@@ -607,7 +607,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
   });
 
   it("removing the second row restores the SINGLE-condition format (the existing JSON)", async () => {
-    const { removeCondicaoNoIndice } = await import("./_client");
+    const { removeConditionAtIndex: removeCondicaoNoIndice } = await import("./_client");
     expect(removeCondicaoNoIndice({ modo: "qualquer", condicoes: [AEREO, PACOTE] }, 1)).toEqual(
       AEREO,
     );
@@ -616,7 +616,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
   });
 
   it("saving: the incomplete row is removed, complete rows stay, and the single condition returns intact", async () => {
-    const { normalizaMostrarQuando } = await import("./_client");
+    const { normalizeShowWhen: normalizaMostrarQuando } = await import("./_client");
 
     // (a) o JSON antigo volta BYTE A BYTE — é o que impede o save de todo funil
     // já configurado de reescrever a condição que estava lá.
@@ -1034,7 +1034,7 @@ describe("Inbox conversation entry stage on screen (#3011)", () => {
   const ETAPA_ARQUIVADA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const ETAPA_GANHO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-  const ETAPAS_DE_ENTRADA: Record<string, EtapaDoFunil[]> = {
+  const ETAPAS_DE_ENTRADA: Record<string, PipelineStage[]> = {
     [FUNIL.id]: [
       { id: ETAPA_ABERTA, name: "In progress", is_archived: false },
       { id: OUTRA_ABERTA, name: "Proposal", is_archived: false },

@@ -67,15 +67,15 @@ import { usePipelines, usePipelineStages, useWebhookSources } from "@/hooks/webh
 import {
   TRIGGER_LABELS,
   ACTION_LABELS,
-  acaoOferecida,
-  gatilhoOferecido,
+  offeredAction,
+  offeredTrigger,
   type TriggerEvent,
   type ActionType,
 } from "./labels";
-import { useCapacidadesLigadas, useModulosLigados } from "@/hooks/auth/AuthProvider";
+import { useEnabledCapabilities, useEnabledModules } from "@/hooks/auth/AuthProvider";
 import { ActionConfigForm, defaultActionConfig, type ActionItem } from "./ActionConfigForm";
-import { EtapaDeQualquerFunil } from "./EtapaDeQualquerFunil";
-import { ValorDaCondicaoDoContato } from "./CondicaoDoContato";
+import { StageFromAnyPipeline } from "./EtapaDeQualquerFunil";
+import { ContactConditionValue } from "./CondicaoDoContato";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -278,8 +278,8 @@ const QUALQUER_FONTE = "__qualquer_fonte__";
 
 export function RuleEditor({ open, onOpenChange, rule }: Props) {
   const t = useT();
-  const modulosLigados = useModulosLigados();
-  const capacidadesLigadas = useCapacidadesLigadas();
+  const modulosLigados = useEnabledModules();
+  const capacidadesLigadas = useEnabledCapabilities();
   const isEdit = !!rule;
   const [name, setName] = React.useState("");
   const [triggerEvent, setTriggerEvent] = React.useState<TriggerEvent | "">("");
@@ -572,7 +572,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 <SelectValue placeholder={t("Choose the trigger")} />
               </SelectTrigger>
               <SelectContent>
-                {TRIGGER_EVENTS.filter((ev) => gatilhoOferecido(ev, capacidadesLigadas, triggerEvent)).map((ev) => (
+                {TRIGGER_EVENTS.filter((ev) => offeredTrigger(ev, capacidadesLigadas, triggerEvent)).map((ev) => (
                   <SelectItem key={ev} value={ev}>
                     {t(TRIGGER_LABELS[ev])}
                   </SelectItem>
@@ -980,12 +980,12 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       </SelectContent>
                     </Select>
                     {OPS_SEM_VALOR.has(cond.op) ? null : curated?.kind === "stage" ? (
-                      <EtapaDeQualquerFunil
+                      <StageFromAnyPipeline
                         value={cond.value}
                         onChange={(v) => updateCondition(idx, { value: v })}
                       />
                     ) : curated?.kind === "sim_nao" ? (
-                      <ValorDaCondicaoDoContato
+                      <ContactConditionValue
                         campo={cond.field}
                         valor={cond.value}
                         onChange={(v) => updateCondition(idx, { value: v })}
@@ -1102,7 +1102,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     as ações que regravam o lead: fechariam laço (#1528). */}
                 {(Object.keys(ACTION_LABELS) as ActionType[])
                   .filter((actionType) => !actionsThatCloseLoop(triggerEvent, [{ type: actionType }]).length)
-                  .filter((actionType) => acaoOferecida(actionType, modulosLigados))
+                  .filter((actionType) => offeredAction(actionType, modulosLigados))
                   .map((actionType) => (
                     <SelectItem key={actionType} value={actionType}>
                       {t(ACTION_LABELS[actionType])}

@@ -16,7 +16,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({

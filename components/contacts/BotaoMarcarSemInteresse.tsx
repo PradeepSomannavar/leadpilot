@@ -12,11 +12,11 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useMarcarSemInteresse } from "@/hooks/contacts/useSemInteresse";
+import { useMarkNotInterested } from "@/hooks/contacts/useSemInteresse";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
-export function BotaoMarcarSemInteresse({
+export function MarkNotInterestedButton({
   contactId,
   compacto: compact = false,
   className,
@@ -28,7 +28,7 @@ export function BotaoMarcarSemInteresse({
   onMarcado?: () => void;
 }) {
   const t = useT();
-  const mark = useMarcarSemInteresse(contactId);
+  const mark = useMarkNotInterested(contactId);
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>

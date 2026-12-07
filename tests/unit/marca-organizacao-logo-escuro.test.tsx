@@ -5,10 +5,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateMarcaDaOrganizacao", () => ({
-  updateMarcaDaOrganizacao: vi.fn(),
+  updateOrganizationBranding: vi.fn(),
 }));
 
-import { FormularioDaMarcaDaOrganizacao } from "@/app/app/settings/marca/_form";
+import { OrganizationBrandingForm } from "@/app/app/settings/marca/_form";
 import { publicLogoUrl } from "@/lib/branding/logo";
 
 const BASE = "https://proj.supabase.co";
@@ -24,7 +24,7 @@ function image(theme: "claro" | "escuro"): HTMLImageElement | null {
 
 function pintar(recorded: { logo_path: string | null; logo_dark_path: string | null }) {
   return render(
-    <FormularioDaMarcaDaOrganizacao
+    <OrganizationBrandingForm
       gravada={{
         app_name: null,
         accent_hex: null,

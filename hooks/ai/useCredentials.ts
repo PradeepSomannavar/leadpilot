@@ -48,7 +48,7 @@ export function useCredentialsList(opts?: { initialData?: CredentialRow[] }) {
   });
 }
 
-export const JANELA_DE_VALIDACAO_MS = 2 * 60_000;
+export const VALIDATION_WINDOW_MS = 2 * 60_000;
 
 export type CredentialStatus = "validated" | "validating" | "unvalidated" | "invalid" | "inactive";
 
@@ -56,6 +56,6 @@ export function credentialStatus(row: CredentialRow, now: number = Date.now()): 
   if (!row.is_active) return "inactive";
   if (row.validation_error) return "invalid";
   if (row.validated_at) return "validated";
-  if (now - Date.parse(row.created_at) > JANELA_DE_VALIDACAO_MS) return "unvalidated";
+  if (now - Date.parse(row.created_at) > VALIDATION_WINDOW_MS) return "unvalidated";
   return "validating";
 }

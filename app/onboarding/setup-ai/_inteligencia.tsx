@@ -7,12 +7,12 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
+import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import { installerExplanation } from "@/lib/instalacao/explicacao-da-falha";
 
 /** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
-export interface EstadoDaChave {
+export interface KeyState {
   origem: "org" | "instalacao" | "nenhuma";
   provedor: string;
   rotulo: string;
@@ -26,7 +26,7 @@ type Prova =
   | { estado: "problema"; codigo: string }
   | { estado: "nao_deu" };
 
-export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
+export function AiKeySetup({ inicial }: { inicial: KeyState }) {
   const t = useT();
   const [chave, setChave] = useState(inicial);
   const [prova, setProva] = useState<Prova | null>(null);
@@ -138,7 +138,7 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
               const fd = new FormData();
               fd.set("provider", provedor);
               fd.set("api_key", apiKey);
-              const r = await salvarChaveDaIa(fd);
+              const r = await saveAiKey(fd);
               setSalvando(false);
               if (!r.ok) return toast.error(t(r.erro));
               // A chave sai da memória da tela no mesmo instante em que é aceita.

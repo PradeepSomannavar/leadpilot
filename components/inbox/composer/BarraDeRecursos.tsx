@@ -45,7 +45,7 @@ function labelOfButton(read: QuickReplyRead, titleLocal: string): string {
   return icons.length ? `${icons.join("")} ${titleLocal}` : titleLocal;
 }
 
-export function BarraDeRecursos({
+export function ToolsBar({
   recursos: features,
   onEscolher: onChoose,
   disabled = false,

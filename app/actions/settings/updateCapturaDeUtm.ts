@@ -15,7 +15,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Saves WHERE the UTM capture address sends whoever clicked the landing page
  * button — the WhatsApp number and the pre-filled text.
  */
-export type UpdateCapturaDeUtmResult =
+export type UpdateUtmCaptureResult =
   | { ok: true }
   | {
       ok: false;
@@ -50,11 +50,11 @@ const entradaSchema = z.object({
   enabled: z.boolean(),
 });
 
-export type CapturaDeUtmInput = z.input<typeof entradaSchema>;
+export type UtmCaptureInput = z.input<typeof entradaSchema>;
 
-export async function updateCapturaDeUtm(
-  input: CapturaDeUtmInput,
-): Promise<UpdateCapturaDeUtmResult> {
+export async function updateUtmCapture(
+  input: UtmCaptureInput,
+): Promise<UpdateUtmCaptureResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

@@ -4,17 +4,17 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { cn } from "@/lib/utils";
 
-import { AvatarDaPessoa } from "./AvatarDaPessoa";
-import type { Pessoa } from "./tipos";
+import { PersonAvatar } from "./AvatarDaPessoa";
+import type { Person } from "./tipos";
 
 /** Quem aparece na grade. */
-export function FiltroDePessoas({
+export function PeopleFilter({
   pessoas,
   isolada,
   onIsolar,
   className,
 }: {
-  pessoas: Pessoa[];
+  pessoas: Person[];
   /** `null` = todos. */
   isolada: string | null;
   onIsolar: (id: string | null) => void;
@@ -54,7 +54,7 @@ export function FiltroDePessoas({
                 isolada === p.id ? "-translate-y-0.5" : "hover:-translate-y-0.5",
               )}
             >
-              <AvatarDaPessoa pessoa={p} ativo={ativo} />
+              <PersonAvatar pessoa={p} ativo={ativo} />
             </button>
           );
         })}

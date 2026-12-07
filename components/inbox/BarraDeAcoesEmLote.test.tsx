@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
 
-import { BarraDeAcoesEmLote } from "./BarraDeAcoesEmLote";
+import { BulkActionsBar } from "./BarraDeAcoesEmLote";
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({
@@ -30,7 +30,7 @@ function hand() {
 describe("Conversation batch action bar", () => {
   it("Without a selection, the bar does not exist", () => {
     render(
-      <BarraDeAcoesEmLote
+      <BulkActionsBar
         quantidade={0}
         pendente={false}
         {...hand()}
@@ -42,7 +42,7 @@ describe("Conversation batch action bar", () => {
   it("With 3 selected, the bar appears and closing delegates", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...h} />);
+    render(<BulkActionsBar quantidade={3} pendente={false} {...h} />);
 
     expect(screen.getByTestId("barra-de-acoes-em-lote")).toBeInTheDocument();
     expect(screen.getByText("3 conversations selected")).toBeInTheDocument();
@@ -58,12 +58,12 @@ describe("Conversation batch action bar", () => {
   });
 
   it("With 1 selected, the text is singular", () => {
-    render(<BarraDeAcoesEmLote quantidade={1} pendente={false} {...hand()} />);
+    render(<BulkActionsBar quantidade={1} pendente={false} {...hand()} />);
     expect(screen.getByText("1 conversation selected")).toBeInTheDocument();
   });
 
   it("The count exceeds 4.5:1 against the bar background in both themes", () => {
-    render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...hand()} />);
+    render(<BulkActionsBar quantidade={3} pendente={false} {...hand()} />);
     const bar = screen.getByTestId("barra-de-acoes-em-lote");
     const background = tokenDaClasse(bar.className, "bg");
     const front = tokenDaClasse(screen.getByText("3 conversations selected").className, "text");
@@ -78,7 +78,7 @@ describe("Conversation batch action bar", () => {
   it("Secondary actions appear under more actions and delegate", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
+    render(<BulkActionsBar quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-arquivar"));
@@ -96,7 +96,7 @@ describe("Conversation batch action bar", () => {
   it("Batch transfer chooses a destination and returns (to_user_id, reason)", async () => {
     const user = userEvent.setup();
     const h = hand();
-    render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
+    render(<BulkActionsBar quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-transferir"));

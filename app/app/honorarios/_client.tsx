@@ -6,16 +6,16 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { formatCents } from "@/lib/money";
 
-import { Parcelas } from "./_parcelas";
+import { Installments } from "./_parcelas";
 
 type BillingModel = "fixo" | "exito" | "misto";
 
-export type Contrato = {
+export type Contract = {
   id: string;
   lead_id: string | null;
   modelo: BillingModel;
@@ -31,28 +31,28 @@ function modelLabel(model: BillingModel, t: (s: string) => string): string {
   return t("Mixed");
 }
 
-function amountSummary(c: Contrato, t: (s: string) => string): string {
+function amountSummary(c: Contract, t: (s: string) => string): string {
   const parts: string[] = [];
   if (c.valor_fixo_cents != null) parts.push(formatCents(c.valor_fixo_cents, "BRL"));
   if (c.percentual_exito != null) parts.push(`${c.percentual_exito}% ${t("contingency")}`);
   return parts.join(" + ") || "—";
 }
 
-export function Honorarios({ podeGerenciar: canManage }: { podeGerenciar: boolean }) {
+export function Fees({ podeGerenciar: canManage }: { podeGerenciar: boolean }) {
   const t = useT();
-  const languageTag = useTagDeIdioma();
+  const languageTag = useLanguageTag();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const agreements = useQuery({
     queryKey: ["honorarios", "contratos"],
-    queryFn: async () => (await apiClient.get<{ data: Contrato[] }>("/api/v1/honorarios/contratos")).data,
+    queryFn: async () => (await apiClient.get<{ data: Contract[] }>("/api/v1/honorarios/contratos")).data,
     retry: false,
   });
 
   const create = useMutation({
     mutationFn: (body: Record<string, unknown>) =>
-      apiClient.post<{ data: Contrato }>("/api/v1/honorarios/contratos", body),
+      apiClient.post<{ data: Contract }>("/api/v1/honorarios/contratos", body),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["honorarios", "contratos"] });
       setSelectedId(res.data.id);
@@ -114,7 +114,7 @@ export function Honorarios({ podeGerenciar: canManage }: { podeGerenciar: boolea
         )}
       </section>
 
-      {selectedId ? <Parcelas contratoId={selectedId} podeGerenciar={canManage} /> : null}
+      {selectedId ? <Installments contratoId={selectedId} podeGerenciar={canManage} /> : null}
     </div>
   );
 }

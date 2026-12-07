@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { useEscolherNegocioDoRoteiro } from "@/hooks/contacts/useEscolherNegocioDoRoteiro";
-import { useRoteirosDoContato } from "@/hooks/contacts/useRoteirosDoContato";
+import { useChooseScriptDeal } from "@/hooks/contacts/useEscolherNegocioDoRoteiro";
+import { useContactScripts } from "@/hooks/contacts/useRoteirosDoContato";
 import { useT } from "@/hooks/i18n/useT";
 import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
 import type { ScreenDeal } from "@/lib/followup/negocio-do-roteiro";
@@ -30,7 +30,7 @@ function ChoiceOfDeal({
 }) {
   const t = useT();
   const [chosen, setChosen] = useState("");
-  const choose = useEscolherNegocioDoRoteiro(contactId);
+  const choose = useChooseScriptDeal(contactId);
 
   if (deal.vinculo !== null) {
     return (
@@ -87,11 +87,11 @@ function ChoiceOfDeal({
   );
 }
 
-export function RoteirosDoContato({ contactId, variante: variantLocal = "ficha" }: Props) {
+export function ContactScripts({ contactId, variante: variantLocal = "ficha" }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
   const enabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
-  const { data, isLoading } = useRoteirosDoContato(contactId, enabled);
+  const { data, isLoading } = useContactScripts(contactId, enabled);
 
   if (!enabled) return null;
   if (isLoading) return <Skeleton className="h-16 w-full" />;

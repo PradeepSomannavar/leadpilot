@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useAgentInbox,
-  useDispararAcoesParadas,
+  useTriggerStalledActions,
   useResolveAllInboxItems,
   useUpdateInboxItem,
   type AgentInboxItem,
@@ -42,7 +42,7 @@ export function AgentInboxList({ canResolve, podeDisparar: canDispatch = false }
   const data = accessDenied ? undefined : cachedData;
   const update = useUpdateInboxItem();
   const resolveAll = useResolveAllInboxItems();
-  const dispatch = useDispararAcoesParadas();
+  const dispatch = useTriggerStalledActions();
 
   /* PEOPLE WITHOUT ACCESS TO THE CENTRAL INBOX DO NOT SEE "NO OPEN NOTICES" (issue #3147). */
   if (!canView) {
@@ -158,7 +158,7 @@ function InboxRow({
   onDisparar?: () => void;
   disparando?: boolean;
 }) {
-  const dateLocale = useLocaleDeData();
+  const dateLocale = useDateLocale();
   const t = useT();
   const when = formatDistanceToNowStrict(new Date(item.created_at), {
     addSuffix: true,

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { FRASE_DO_EXCEDENTE } from "@/components/admin/tenants/CardDeCobranca";
+import { OVERAGE_MESSAGE } from "@/components/admin/tenants/CardDeCobranca";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import type { SubscriptionState, BillingProvider } from "@/lib/cobranca/vocabula
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
 
-export interface PropsDasAcoes {
+export interface ActionProps {
   estado: SubscriptionState;
   temProvedor: boolean;
   assinaturasVivas: number;
@@ -67,7 +67,7 @@ const PHRASE_OF_ERROR: Record<string, string> = {
 const PHRASE_GENERIC = "Couldn't complete this right now. Try again.";
 type Read = { estado: SubscriptionState | null; assinaturas_vivas: number; org_operante: boolean };
 
-export function AcoesDaAssinatura(p: PropsDasAcoes) {
+export function SubscriptionActions(p: ActionProps) {
   const t = useT();
   const language = useIdioma();
   const router = useRouter();
@@ -122,9 +122,9 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
     } catch (e) {
       if (e instanceof ApiError && e.code === "plan_limit_reached") {
         const excess = (e.details?.excedente ?? {}) as Record<string, number>;
-        const steps = (Object.keys(FRASE_DO_EXCEDENTE) as Array<keyof typeof FRASE_DO_EXCEDENTE>)
+        const steps = (Object.keys(OVERAGE_MESSAGE) as Array<keyof typeof OVERAGE_MESSAGE>)
           .filter((r) => (excess[r] ?? 0) > 0)
-          .map((r) => t(FRASE_DO_EXCEDENTE[r]).replace("{n}", String(excess[r])));
+          .map((r) => t(OVERAGE_MESSAGE[r]).replace("{n}", String(excess[r])));
         setMessage([t("Current usage doesn't fit in the chosen plan. To change, first:"), ...steps].join(" "));
       } else if (e instanceof ApiError) {
         setMessage(t(PHRASE_OF_ERROR[e.code] ?? PHRASE_GENERIC));

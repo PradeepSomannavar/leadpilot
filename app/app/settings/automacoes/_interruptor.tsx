@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirAiDecideDaEmpresa } from "@/app/actions/settings/definirAiDecideDaEmpresa";
+import { setCompanyAiDecide } from "@/app/actions/settings/definirAiDecideDaEmpresa";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -19,7 +19,7 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idioma: Idioma }) {
+export function AiDecideToggle({ ligado, idioma }: { ligado: boolean; idioma: Idioma }) {
   const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligado);
@@ -28,7 +28,7 @@ export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idiom
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirAiDecideDaEmpresa(novo);
+      const r = await setCompanyAiDecide(novo);
       if (r.ok) {
         toast.success(t("Configuration saved."));
         router.refresh();

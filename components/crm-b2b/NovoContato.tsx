@@ -11,23 +11,23 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { mensagemDeErro } from "@/components/crm-b2b/BuscarEEscolher";
-import { telefoneOuEmail } from "@/components/crm-b2b/telefone-ou-email";
+import { errorMessage } from "@/components/crm-b2b/BuscarEEscolher";
+import { phoneOrEmail } from "@/components/crm-b2b/telefone-ou-email";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface ContatoInicial {
+export interface InitialContact {
   telefone: string;
   email: string;
 }
 
-export function NovoContato({
+export function NewContact({
   inicial: initial,
   personId,
   nome: nameLocal,
   onFechar: onClose,
   onCriado: onCreated,
 }: {
-  inicial: ContatoInicial | null;
+  inicial: InitialContact | null;
   personId: string;
   nome: string;
   onFechar: () => void;
@@ -40,8 +40,8 @@ export function NovoContato({
   const [error, setError] = useState<string | null>(null);
 
   async function create() {
-    const phoneLocal = phone.trim() ? telefoneOuEmail(phone) : null;
-    const mail = email.trim() ? telefoneOuEmail(email) : null;
+    const phoneLocal = phone.trim() ? phoneOrEmail(phone) : null;
+    const mail = email.trim() ? phoneOrEmail(email) : null;
     if (phone.trim() && !(phoneLocal && "phone_number" in phoneLocal)) {
       setError(t("Invalid phone: use area code and number."));
       return;
@@ -62,7 +62,7 @@ export function NovoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: nameLocal, ...phoneLocal, ...mail, source: "manual" }),
     });
-    let failure = await mensagemDeErro(res, t("Couldn't save."));
+    let failure = await errorMessage(res, t("Couldn't save."));
     if (!failure) {
       const json = await res.json().catch(() => null);
       const newId = json?.data?.contact?.id as string | undefined;
@@ -74,7 +74,7 @@ export function NovoContato({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ person_id: personId }),
         });
-        failure = await mensagemDeErro(enables, t("Couldn't save."));
+        failure = await errorMessage(enables, t("Couldn't save."));
         onCreated();
       }
     }

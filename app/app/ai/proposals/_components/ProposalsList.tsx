@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useState } from "react";
@@ -12,9 +12,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useProposals,
-  useDecidirProposta,
-  type DecisaoPassada,
-  type PropostaPendente,
+  useDecideProposal,
+  type PastDecision,
+  type PendingProposal,
 } from "@/hooks/leads/useProposals";
 import { Check, X } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
@@ -29,7 +29,7 @@ export function ProposalsList({ canDecide }: { canDecide: boolean }) {
   const t = useT();
   const [tab, setTab] = useState<"pending" | "history">("pending");
   const { data, isLoading } = useProposals();
-  const decide = useDecidirProposta();
+  const decide = useDecideProposal();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -67,12 +67,12 @@ function PendingItems({
   pending,
   onDecidir: onDecide,
 }: {
-  itens: PropostaPendente[];
+  itens: PendingProposal[];
   canDecide: boolean;
   pending: boolean;
   onDecidir: (leadId: string, decision: "approve" | "dismiss", seq: number) => void;
 }) {
-  const dateLocale = useLocaleDeData();
+  const dateLocale = useDateLocale();
   const t = useT();
   if (items.length === 0) {
     return (
@@ -135,8 +135,8 @@ function PendingItems({
   );
 }
 
-function History({ itens: items }: { itens: DecisaoPassada[] }) {
-  const dateLocale = useLocaleDeData();
+function History({ itens: items }: { itens: PastDecision[] }) {
+  const dateLocale = useDateLocale();
   const t = useT();
   if (items.length === 0) {
     return (

@@ -13,30 +13,30 @@ export const dynamic = "force-dynamic";
 const ACCEPTANCE_FLOOR = 0.3;
 const MIN_DECISIONS = 5; // below that, 30% of 1 proposal means nothing
 
-export function calcularTaxaDeAceite(proposals: readonly { status: string }[]): number | null {
+export function calculateAcceptanceRate(proposals: readonly { status: string }[]): number | null {
   const decided = proposals.filter((p) => p.status === "aceita" || p.status === "recusada");
   if (decided.length < MIN_DECISIONS) return null;
   const accepted = decided.filter((p) => p.status === "aceita").length;
   return accepted / decided.length;
 }
 
-export interface TaxaDeAceiteResult { organizacoes_avisadas: number }
+export interface AcceptanceRateResult { organizacoes_avisadas: number }
 
 /** Only the organizations that turned Proposals on enter the feedback-loop run. */
-export function organizacoesComPropostas(
+export function organizationsWithProposals(
   orgs: { id: string; settings: unknown }[],
   modules: readonly OptionalModule[],
 ): string[] {
   return orgs.filter((o) => enabledCapabilities(o.settings, modules).includes("propostas")).map((o) => o.id);
 }
 
-async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<TaxaDeAceiteResult> {
+async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<AcceptanceRateResult> {
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const { data: orgs, error: orgsError } = await admin.from("organizations").select("id, settings");
   if (orgsError) throw new Error(`query_orgs_failed: ${orgsError.message}`);
 
   let notified = 0;
-  for (const orgId of organizacoesComPropostas(orgs ?? [], await enabledModules(admin))) {
+  for (const orgId of organizationsWithProposals(orgs ?? [], await enabledModules(admin))) {
     const org = { id: orgId };
     const { data: proposals, error: proposalsError } = await admin
       .from("crm_proposals")
@@ -49,7 +49,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
       continue;
     }
 
-    const rate = calcularTaxaDeAceite(proposals ?? []);
+    const rate = calculateAcceptanceRate(proposals ?? []);
     if (rate === null || rate >= ACCEPTANCE_FLOOR) continue;
 
     const { data: existing } = await admin
@@ -81,7 +81,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: TaxaDeAceiteResult;
+  let result: AcceptanceRateResult;
   try {
     result = await run(createAdminClient(), requestId);
   } catch (err) {

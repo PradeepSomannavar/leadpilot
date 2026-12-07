@@ -56,7 +56,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
-  useRascunhoAssistido: () => ({ sugestao: undefined, invalidar: () => {} }),
+  useAssistedDraft: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
@@ -65,7 +65,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
 }));
 
 vi.mock("sonner", () => ({
@@ -103,8 +103,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({

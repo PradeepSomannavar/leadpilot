@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Note } from "@/lib/types/messaging";
 
-export interface AnexoDeNota {
+export interface NoteAttachment {
   storage_path: string;
   media_mime: string;
   media_size_bytes: number;
@@ -13,7 +13,7 @@ export interface AnexoDeNota {
 interface CreateNoteArgs {
   conversation_id: string;
   body: string;
-  anexo?: AnexoDeNota;
+  anexo?: NoteAttachment;
 }
 
 export function useCreateNote() {

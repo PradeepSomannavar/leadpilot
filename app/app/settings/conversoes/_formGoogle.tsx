@@ -21,7 +21,7 @@ import {
   type SaleValueMode,
 } from "@/lib/conversoes/regras-google";
 
-import { CriarAcaoNoGoogle } from "./_criarAcaoGoogle";
+import { CreateGoogleAction } from "./_criarAcaoGoogle";
 
 const MODOS_DE_VALOR: Array<{ valor: SaleValueMode; rotulo: string }> = [
   { valor: "quando_houver", rotulo: "Send the sale; the value is sent when it's filled in" },
@@ -38,7 +38,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function FormularioDeConversoesGoogle({
+export function GoogleConversionsForm({
   estado,
   idioma,
   configurado,
@@ -231,7 +231,7 @@ export function FormularioDeConversoesGoogle({
                 onChange={(e) => setConversionActionId(e.target.value.replace(/\D/g, ""))}
                 placeholder="123456789"
               />
-              <CriarAcaoNoGoogle
+              <CreateGoogleAction
                 idioma={idioma}
                 habilitado={podeCriarAcao && estado.temRefreshToken && Boolean(estado.customerId)}
                 nome="Venda"

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useEncaminharMensagem } from "@/hooks/inbox/useEncaminharMensagem";
+import { useForwardMessage } from "@/hooks/inbox/useEncaminharMensagem";
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { post } }));
@@ -44,7 +44,7 @@ describe("forward: idempotence key is stable BY INTENT", () => {
     let responder!: (value: unknown) => void;
     post.mockImplementation(() => new Promise((resolve) => (responder = resolve)));
 
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -71,7 +71,7 @@ describe("forward: idempotence key is stable BY INTENT", () => {
 
   it("repeating the SAME intent after a failure reuses the key (idempotent retry)", async () => {
     post.mockRejectedValueOnce(new Error("rede caiu"));
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -90,7 +90,7 @@ describe("forward: idempotence key is stable BY INTENT", () => {
 
   it("changing the DESTINATION after a failure DOES NOT reuse the key (it would be a conflict on the server)", async () => {
     post.mockRejectedValueOnce(new Error("rede caiu"));
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -107,7 +107,7 @@ describe("forward: idempotence key is stable BY INTENT", () => {
 
   it("closed dialogue nullifies the intention: the same pair gets a new key", async () => {
     post.mockResolvedValue({ data: { status: "sent" } });
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -129,7 +129,7 @@ describe("forward: toast tells the truth about the outcome", () => {
     post.mockResolvedValueOnce({
       data: { status: "failed", error_code: "waha_error", error_message: null },
     });
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -149,7 +149,7 @@ describe("forward: toast tells the truth about the outcome", () => {
         error_message: "texto que o envio gravou",
       },
     });
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -174,7 +174,7 @@ describe("forward: toast tells the truth about the outcome", () => {
         error_message: "fetch failed http://servico-interno:3000/api/sendText",
       },
     });
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);
@@ -186,7 +186,7 @@ describe("forward: toast tells the truth about the outcome", () => {
 
   it("send DELIVERED: success toast, no error toast", async () => {
     post.mockResolvedValueOnce({ data: { status: "sent" } });
-    const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
+    const { result } = renderHook(() => useForwardMessage(), { wrapper });
 
     await act(async () => {
       result.current.mutate(vars);

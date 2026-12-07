@@ -38,7 +38,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", async () => {
     ...real,
     useMessageTemplates: () => ({ data: h.listaDaTela, isLoading: false }),
 
-    useGruposDeRespostas: () => ({ data: [] }),
+    useReplyGroups: () => ({ data: [] }),
   };
 });
 vi.mock("@hello-pangea/dnd", () => ({

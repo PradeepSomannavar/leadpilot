@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 
-export function TituloDaAgenda({ tituloInicial, podeEditar }: { tituloInicial: string | null; podeEditar: boolean }) {
+export function CalendarTitle({ tituloInicial, podeEditar }: { tituloInicial: string | null; podeEditar: boolean }) {
   const t = useT(); const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState("");

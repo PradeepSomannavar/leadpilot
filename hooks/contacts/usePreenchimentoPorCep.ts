@@ -5,15 +5,15 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
 
-export type EstadoDaConsultaDeCep =
+export type CepLookupState =
   "parado" | "buscando" | "preenchido" | "invalido" | "nao_encontrado" | "falhou";
 
-export function usePreenchimentoPorCep(): {
-  estado: EstadoDaConsultaDeCep;
+export function useCepAutofill(): {
+  estado: CepLookupState;
   buscar: (rawCep: string) => Promise<CepLookup | null>;
   cancelar: () => void;
 } {
-  const [state, setState] = useState<EstadoDaConsultaDeCep>("parado");
+  const [state, setState] = useState<CepLookupState>("parado");
   const currentQuery = useRef(0);
 
   useEffect(

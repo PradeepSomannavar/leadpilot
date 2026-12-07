@@ -6,18 +6,18 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { aplicarQuadro, pularQuadro, type QuadroAtual } from "@/app/actions/onboarding/montarQuadro";
+import { applyBoard, skipBoard, type CurrentBoard } from "@/app/actions/onboarding/montarQuadro";
 import { stepExplanation } from "@/lib/leads/agent-mapping";
 import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/proposta-de-funil";
 import { PACKAGES } from "@/lib/onboarding/pacotes-de-funil";
 import type { Suggestion } from "@/lib/onboarding/sugerir-funil";
 
 /** O quadro proposto, editável antes de existir. */
-export function QuadroClient({
+export function BoardClient({
   atual,
   sugestao,
 }: {
-  atual: QuadroAtual | null;
+  atual: CurrentBoard | null;
   sugestao: Suggestion;
 }) {
   const t = useT();
@@ -221,7 +221,7 @@ export function QuadroClient({
           type="button"
           variant="ghost"
           disabled={pending}
-          onClick={() => startTransition(async () => void (await pularQuadro()))}
+          onClick={() => startTransition(async () => void (await skipBoard()))}
         >
           {t("Skip for now")}
         </Button>
@@ -240,7 +240,7 @@ export function QuadroClient({
               const fd = new FormData();
               fd.set("quadro", JSON.stringify(quadro));
               fd.set("origem", origem);
-              const res = await aplicarQuadro(fd);
+              const res = await applyBoard(fd);
               // Sucesso redireciona no servidor; só o desfecho ruim volta.
               if (res && !res.ok) toast.error(res.erro);
             })

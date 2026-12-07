@@ -66,7 +66,7 @@
       "lane": "humano",
       "col": 4,
       "type": "frontend",
-      "label": "PlanoDeTempoBloco",
+      "label": "TimePlanBlock",
       "sublabel": "quanto a IA escolheu, por quê, e se bateu no limite"
     },
     {
@@ -202,7 +202,7 @@
       "lane": "humano",
       "col": 6,
       "type": "frontend",
-      "label": "DetalheDoCompromisso · /app/agenda?compromisso=id",
+      "label": "AppointmentDetail · /app/agenda?compromisso=id",
       "sublabel": "presença humana · revisão do rascunho · conflito pede revisão explícita · idioma da interface + fuso do compromisso"
     },
     {

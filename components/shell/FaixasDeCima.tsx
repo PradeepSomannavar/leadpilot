@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-export const VARIAVEL_DAS_FAIXAS = "--faixas-de-cima";
+export const BANNERS_VARIABLE = "--faixas-de-cima";
 
-export function FaixasDeCima({ children }: { children: ReactNode }) {
+export function TopBanners({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export function FaixasDeCima({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const publish = () =>
       root.style.setProperty(
-        VARIAVEL_DAS_FAIXAS,
+        BANNERS_VARIABLE,
         `${Math.ceil(element.getBoundingClientRect().height)}px`,
       );
     publish();
@@ -21,7 +21,7 @@ export function FaixasDeCima({ children }: { children: ReactNode }) {
     observer?.observe(element);
     return () => {
       observer?.disconnect();
-      root.style.removeProperty(VARIAVEL_DAS_FAIXAS);
+      root.style.removeProperty(BANNERS_VARIABLE);
     };
   }, []);
 

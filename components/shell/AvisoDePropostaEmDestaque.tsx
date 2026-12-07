@@ -6,13 +6,13 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useAgentInbox, type AgentInboxItem } from "@/hooks/ai/useAgentInbox";
-import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
 import { useT } from "@/hooks/i18n/useT";
 import { interfaceDestinations } from "@/lib/navigation/interface";
 
 const KIND_PROPOSAL_READY = "proposta_pronta_para_revisao";
 
-export function AvisoDePropostaEmDestaque() {
+export function FeaturedProposalNotice() {
   const { user, activeOrg } = useAuth();
   if (
     !interfaceDestinations(
@@ -28,7 +28,7 @@ export function AvisoDePropostaEmDestaque() {
 function NoticeVisible() {
   const t = useT();
   const { data } = useAgentInbox("open");
-  const intent = usePrefetchPorIntencao();
+  const intent = usePrefetchOnIntent();
   const seenItems = useRef<Set<string> | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [currentLocal, setCurrent] = useState<AgentInboxItem | null>(null);

@@ -25,7 +25,7 @@ type Props = {
   cancelada?: boolean;
 };
 
-export function ContinuarPagamento(p: Props) {
+export function ContinuePayment(p: Props) {
   const t = useT();
   const router = useRouter();
   const [document, setDocument] = useState(p.documentoInicial ?? "");

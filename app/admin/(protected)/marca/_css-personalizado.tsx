@@ -15,7 +15,7 @@ const LIGHT_EXAMPLE = `.text-muted-foreground {\n  color: #52645a;\n}\n\n.rounde
 const DARK_EXAMPLE = `.nav-grupo-crm .rounded-md:hover {\n  background-color: #1f3a2b;\n}\n\n.card {\n  background-color: #10261a;\n}`;
 
 /** Editor for BOTH custom CSS stylesheets (#4463). */
-export function CssPersonalizado({
+export function CustomCss({
   gravado: savedCss,
   gravadoEscuro: savedDarkCss,
   erroAtual: currentError,

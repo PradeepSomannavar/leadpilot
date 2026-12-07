@@ -21,7 +21,7 @@ interface Props {
   onEscolher: (contact: Contact | null) => void;
 }
 
-export function SeletorDeContato({ escolhido: chosen, onEscolher: onChoose }: Props) {
+export function ContactPicker({ escolhido: chosen, onEscolher: onChoose }: Props) {
   const t = useT();
   const [term, setTerm] = useState("");
   const [searchLocal, setSearch] = useState("");

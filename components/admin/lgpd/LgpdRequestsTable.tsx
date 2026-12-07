@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
@@ -146,7 +146,7 @@ export function LgpdRequestsTable({
   isFetchingNextPage,
   onLoadMore,
 }: LgpdRequestsTableProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (data.length === 0) return <EmptyState />;
 

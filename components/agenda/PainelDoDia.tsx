@@ -4,15 +4,15 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { DailyDashboard as Painel } from "@/lib/agenda/painel-do-dia";
 
 /** O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3). */
-export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
+export function DailyDashboard({ dia, fuso }: { dia: string; fuso: string }) {
   const t = useT();
-  const locale = useTagDeIdioma();
+  const locale = useLanguageTag();
 
   const consulta = useQuery({
     queryKey: ["agenda", "painel-do-dia", dia, fuso],

@@ -6,8 +6,8 @@ import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { listPendingRegistrationRequests } from "@/lib/auth/registration-requests";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDeCadastro } from "./_form";
-import { PedidosPendentes } from "./_pedidos";
+import { RegistrationForm } from "./_form";
+import { PendingRequests } from "./_pedidos";
 
 export const metadata = { title: "Sign-up on the installation" };
 export const dynamic = "force-dynamic";
@@ -91,8 +91,8 @@ export default async function Page() {
           )}
         </div>
       )}
-      <FormularioDeCadastro modoInicial={signupModeValue} />
-      {requests && <PedidosPendentes pedidos={requests} />}
+      <RegistrationForm modoInicial={signupModeValue} />
+      {requests && <PendingRequests pedidos={requests} />}
     </div>
   );
 }

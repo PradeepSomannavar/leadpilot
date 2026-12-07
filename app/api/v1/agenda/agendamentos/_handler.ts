@@ -88,7 +88,7 @@ const CODIGO_DA_RECUSA = {
   erro_interno: { status: 500, code: "internal_error" },
 } as const;
 
-export interface MarcarInput {
+export interface BookAppointmentInput {
   event_type_id: string;
   starts_at: string;
   owner_user_id?: string;
@@ -120,7 +120,7 @@ export interface MarcarInput {
   expected_service_revision?: number;
 }
 
-export interface AlterarInput {
+export interface UpdateAppointmentInput {
   id: string;
   revision?: number;
   outcome_message_id?: string;
@@ -144,7 +144,7 @@ export interface AlterarInput {
   duration_minutes?: number;
 }
 
-export interface CancelarInput {
+export interface CancelAppointmentInput {
   id: string;
   revision?: number;
   reason: string;
@@ -166,7 +166,7 @@ const COLLEAGUE_REFUSAL =
   "This company has “Agents can change their colleagues' calendars” turned off: you can only change the appointments you're responsible for. Ask a manager or administrator.";
 
 /** THE QUESTION THAT COMES BEFORE THE READ — and it is what avoids reading the option for nothing. */
-export function aOpcaoPodeRecortar(actor: Actor, isOwner: boolean): boolean {
+export function canSettingRestrictCalendarEdits(actor: Actor, isOwner: boolean): boolean {
   // AI and integration aren't "an attendant" and have no calendar of their own: what
   // governs them is the token's role, enforced in the route.
   if (actor.type !== "user") return false;
@@ -177,13 +177,13 @@ export function aOpcaoPodeRecortar(actor: Actor, isOwner: boolean): boolean {
   return !isOwner;
 }
 
-export function recusaMudancaNaAgendaAlheia(
+export function rejectChangeToSomeoneElsesCalendar(
   actor: Actor,
   optionOn: boolean,
   isOwner: boolean,
 ): boolean {
   // ON is the default and the long-standing behaviour: nothing changes.
-  return aOpcaoPodeRecortar(actor, isOwner) && !optionOn;
+  return canSettingRestrictCalendarEdits(actor, isOwner) && !optionOn;
 }
 
 /** Is the option off and the appointment NOT the requester's? */
@@ -195,9 +195,9 @@ async function requireAppointmentOwner(
   // A group service with no professional is a team calendar, not a colleague's private calendar.
   if (atual.service_occurrence_id && atual.owner_user_id === null) return;
   const isOwner = ctx.actor.type === "user" && atual.owner_user_id === ctx.actor.id;
-  if (!aOpcaoPodeRecortar(ctx.actor, isOwner)) return;
+  if (!canSettingRestrictCalendarEdits(ctx.actor, isOwner)) return;
   const enabled = await colleaguesCanChangeCalendar(supabase, ctx);
-  if (!recusaMudancaNaAgendaAlheia(ctx.actor, enabled, isOwner)) return;
+  if (!rejectChangeToSomeoneElsesCalendar(ctx.actor, enabled, isOwner)) return;
   throw new ApiError(403, "appointment_do_colega", undefined, ctx.requestId, COLLEAGUE_REFUSAL);
 }
 
@@ -207,10 +207,10 @@ const CALENDAR_IDEMPOTENCY_ENDPOINT = "/api/v1/agenda/agendamentos";
  * Creates the receipt in the shared handler, where REST and MCP reach the same
  * persistent effect. External requests provide the key through the header;
  */
-export async function marcarAgendamentoHandler(
+export async function bookAppointmentHandler(
   supabase: SB,
   ctx: HandlerCtx,
-  input: MarcarInput,
+  input: BookAppointmentInput,
 ): Promise<Record<string, unknown>> {
   const idempotencyKey =
     ctx.idempotencyKey ??
@@ -261,7 +261,7 @@ export async function marcarAgendamentoHandler(
 async function runAppointmentCreation(
   supabase: SB,
   ctx: HandlerCtx,
-  input: MarcarInput,
+  input: BookAppointmentInput,
 ): Promise<Record<string, unknown>> {
   const start = new Date(input.starts_at);
 
@@ -357,9 +357,9 @@ async function runAppointmentCreation(
   // The refusal exists only when the THREE things hold together: (a) the requester is a
   // person and is below `manager` — the rule is `aOpcaoPodeRecortar` —, (b) the …
   const isOwnerOfNewAppointment = ctx.actor.type === "user" && ownerId === ctx.actor.id;
-  if (aOpcaoPodeRecortar(ctx.actor, isOwnerOfNewAppointment)) {
+  if (canSettingRestrictCalendarEdits(ctx.actor, isOwnerOfNewAppointment)) {
     const colleagueCalendarEnabled = await colleaguesCanChangeCalendar(supabase, ctx);
-    if (recusaMudancaNaAgendaAlheia(ctx.actor, colleagueCalendarEnabled, isOwnerOfNewAppointment)) {
+    if (rejectChangeToSomeoneElsesCalendar(ctx.actor, colleagueCalendarEnabled, isOwnerOfNewAppointment)) {
       throw new ApiError(403, "appointment_do_colega", undefined, ctx.requestId, COLLEAGUE_REFUSAL);
     }
   }
@@ -469,10 +469,10 @@ async function runAppointmentCreation(
 }
 
 /** ⚠️ RESCHEDULING ISN'T CANCEL AND CREATE AGAIN — it's the SAME row changing time. */
-export async function alterarAgendamentoHandler(
+export async function updateAppointmentHandler(
   supabase: SB,
   ctx: HandlerCtx,
-  input: AlterarInput,
+  input: UpdateAppointmentInput,
 ): Promise<Record<string, unknown>> {
   const atual = await requireAppointment(supabase, ctx, input.id, [
     "id",
@@ -676,10 +676,10 @@ export async function alterarAgendamentoHandler(
  * Really cancels (status), doesn't delete the row: the history of what was booked
  * and unbooked is what lets the Radar tell a lead who gave up from a lead who …
  */
-export async function cancelarAgendamentoHandler(
+export async function cancelAppointmentHandler(
   supabase: SB,
   ctx: HandlerCtx,
-  input: CancelarInput,
+  input: CancelAppointmentInput,
 ): Promise<Record<string, unknown>> {
   const atual = await requireAppointment(supabase, ctx, input.id, [
     "id",
@@ -779,7 +779,7 @@ async function requireAppointment(
 }
 
 /** Who can book OUTSIDE the schedule grid. */
-export function podeMarcarForaDaGrade(actor: Actor): boolean {
+export function canBookOutsideWorkingHours(actor: Actor): boolean {
   return actor.type === "user";
 }
 
@@ -835,7 +835,7 @@ async function requireFreeTime(
     );
   }
 
-  const foraDaGrade = podeMarcarForaDaGrade(ctx.actor);
+  const foraDaGrade = canBookOutsideWorkingHours(ctx.actor);
   if (foraDaGrade) {
     await requireNoOverlap(supabase, ctx, args);
   } else if (!availability.slots.some((s) => s.inicio.getTime() === args.inicio.getTime())) {

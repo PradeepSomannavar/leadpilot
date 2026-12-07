@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { ModulosManager } from "@/components/modulos/ModulosManager";
+import { ModulesManager } from "@/components/modulos/ModulosManager";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
@@ -28,7 +28,7 @@ export default async function Page() {
           )}
         </p>
       </div>
-      <ModulosManager inicial={modules} />
+      <ModulesManager inicial={modules} />
     </div>
   );
 }

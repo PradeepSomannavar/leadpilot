@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -8,7 +8,7 @@ import type { ChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { toast } from "sonner";
 
 import type { ChannelDeletionImpact } from "@/app/api/v1/channel-sessions/[id]/route";
-import type { ResultadoDoLoteDePausa } from "@/app/api/v1/channel-sessions/disabled/route";
+import type { BulkPauseResult } from "@/app/api/v1/channel-sessions/disabled/route";
 import { copyToClipboard } from "@/lib/clipboard";
 import { randomId } from "@/lib/random-id";
 import { apiClient } from "@/lib/api/client";
@@ -26,12 +26,12 @@ import {
 import type { ChannelProvider } from "@/lib/channels/capabilities";
 import { usePacingKnobs } from "@/hooks/channels/usePacingKnobs";
 import { AntiBanSheet } from "./AntiBanSheet";
-import { GruposSheet } from "./GruposSheet";
+import { GroupsSheet } from "./GruposSheet";
 import { PairingOptions } from "./PairingOptions";
-import { ChannelAcervo } from "./ChannelAcervo";
-import { ChannelHistorico } from "./ChannelHistorico";
+import { ChannelKnowledgeCollection } from "./ChannelAcervo";
+import { ChannelHistory } from "./ChannelHistorico";
 import { ChannelAiAccess } from "./ChannelAiAccess";
-import { ParaIntegrar } from "./ParaIntegrar";
+import { IntegrationTarget } from "./ParaIntegrar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -59,9 +59,9 @@ import { channelDisabled } from "@/lib/channels/desativado";
 import { readChannelState } from "@/lib/channels/estado";
 import { templateSource } from "@/lib/channels/templates-fonte";
 import { useT } from "@/hooks/i18n/useT";
-import { AgendaDePausa } from "@/components/connections/AgendaDePausa";
-import { RenomearConexao } from "./RenomearConexao";
-import { DefeitoDoNumero, numeroComDefeito } from "./DefeitoDoNumero";
+import { PauseSchedule } from "@/components/connections/AgendaDePausa";
+import { RenameConnection } from "./RenomearConexao";
+import { NumberDefect, defectiveNumber } from "./DefeitoDoNumero";
 
 type Variant = "success" | "warning" | "error" | "neutral";
 
@@ -101,8 +101,8 @@ function enumerate(parts: (string | null)[], t: (textLocal3: string) => string):
   return useful.length > 0 ? `${useful.join(", ")} ${t("and")} ${last}` : last;
 }
 
-export function frasesDoLoteDePausa(
-  result: ResultadoDoLoteDePausa,
+export function bulkPauseMessages(
+  result: BulkPauseResult,
   t: (textLocal4: string) => string = (textLocal5) => textLocal5,
 ): { sucesso: string | null; erro: string | null } {
   const { disabled: pause } = result;
@@ -143,7 +143,7 @@ export function frasesDoLoteDePausa(
 }
 
 export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean }) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const qc = useQueryClient();
   const {
@@ -265,11 +265,11 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       if (target.length === 0) return;
       setBatchBusy(true);
       try {
-        const res = await apiClient.patch<{ data: ResultadoDoLoteDePausa }>(
+        const res = await apiClient.patch<{ data: BulkPauseResult }>(
           "/api/v1/channel-sessions/disabled",
           { disabled: pauseLocal, ids: target },
         );
-        const phrases = frasesDoLoteDePausa(res.data, t);
+        const phrases = bulkPauseMessages(res.data, t);
         if (phrases.erro) toast.error(phrases.erro);
         else if (phrases.sucesso) toast.success(phrases.sucesso);
       } catch (err) {
@@ -349,7 +349,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
               {t("Resume all")} ({toResume.length})
             </Button>
           )}
-          <AgendaDePausa canais={list} />
+          <PauseSchedule canais={list} />
           <Button size="sm" disabled={creating || !wahaConfigured} onClick={handleConnectNew}>
             {creating ? (
               <CircleNotch size={14} className="animate-spin" aria-hidden />
@@ -366,7 +366,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       </p>
 
       {list.length > 0 ? (
-        <ParaIntegrar
+        <IntegrationTarget
           campos={[]}
           ajuda={
             <div className="space-y-1.5">
@@ -452,7 +452,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {list.map((c) => {
-            const info = numeroComDefeito(c.status, c.status_reason)
+            const info = defectiveNumber(c.status, c.status_reason)
               ? { label: t("Warning"), variant: "warning" as const }
               : statusInfo(c.status, t);
             const paused = channelDisabled(c.metadata);
@@ -481,18 +481,18 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                   <Badge variant={info.variant}>{info.label}</Badge>
                   {paused && <Badge variant="neutral">{t("Paused")}</Badge>}
                 </div>
-                <DefeitoDoNumero status={c.status} motivo={c.status_reason} />
+                <NumberDefect status={c.status} motivo={c.status_reason} />
                 <p className="text-[11px] text-muted-foreground">
                   {c.last_health_check_at
                     ? `${t("Verified")} ${new Date(c.last_health_check_at).toLocaleString(tagOfLanguage)}`
                     : t("Not verified yet")}
                 </p>
                 <ChannelAiAccess channelId={c.id} />
-                {dependsOfTransport(c) && <ChannelAcervo channelId={c.id} />}
-                {dependsOfTransport(c) && <ChannelHistorico channelId={c.id} />}
+                {dependsOfTransport(c) && <ChannelKnowledgeCollection channelId={c.id} />}
+                {dependsOfTransport(c) && <ChannelHistory channelId={c.id} />}
                 <p className="text-xs text-muted-foreground">{t(!policy ? "Check the owners in Support." : policy.mode === "legacy_unconfigured" ? "Uses all eligible agents in the organization." : policy.mode === "restricted_empty" ? "Nobody configured — conversations will stay in the queue." : "Only the selected people receive this number.")}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
-                  <RenomearConexao
+                  <RenameConnection
                     channelId={c.id}
                     currentName={c.display_name}
                     onSaved={() => qc.invalidateQueries({ queryKey: ["channel-sessions"] })}
@@ -571,7 +571,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         />
       )}
 
-      {groupsId !== null && <GruposSheet channelId={groupsId} onClose={() => setGroupsId(null)} />}
+      {groupsId !== null && <GroupsSheet channelId={groupsId} onClose={() => setGroupsId(null)} />}
 
       {toDelete && (
         <DeleteChannelDialog
@@ -595,7 +595,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   );
 }
 
-export function frasesDoImpacto(
+export function impactMessages(
   impact: ChannelDeletionImpact,
   t: (textLocal6: string) => string = (textLocal7) => textLocal7,
 ): string[] {
@@ -707,7 +707,7 @@ function DeleteChannelDialog({
                 </p>
               ) : (
                 <ul className="list-disc space-y-1 pl-5">
-                  {frasesDoImpacto(impact, t).map((phrase) => (
+                  {impactMessages(impact, t).map((phrase) => (
                     <li key={phrase}>{phrase}</li>
                   ))}
                 </ul>

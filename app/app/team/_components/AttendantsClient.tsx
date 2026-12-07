@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
 import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
 
@@ -165,7 +165,7 @@ function SectorCell({
  * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
  */
 /** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
-export function fusoNoResumo(
+export function summaryTimeZone(
   windows: ScheduleWindow[],
   fusoDaPessoa: string | undefined,
   fusoDaOrganizacao: string | undefined,
@@ -204,7 +204,7 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
 /** O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996). */
 function PresenceBadge({ attendant }: { attendant: Attendant }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const carimbo = attendant.availability?.last_heartbeat_at ?? null;
   const presente = !!attendant.availability?.present;
   const hora =
@@ -752,7 +752,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                       <div className="flex items-center gap-2">
                         <span>
                           {summarizeSchedule(windows, t)}
-                          {fusoNoResumo(windows, a.availability?.schedule?.timezone, organizationTimezone)}
+                          {summaryTimeZone(windows, a.availability?.schedule?.timezone, organizationTimezone)}
                         </span>
                         {canManage ? (
                           <Button

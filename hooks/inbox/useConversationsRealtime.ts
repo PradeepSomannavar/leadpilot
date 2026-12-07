@@ -2,8 +2,8 @@
 import { hashKey, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
-import { agendarRecargaDasConversas } from "@/hooks/inbox/recargaDasConversas";
+import { useSafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
 import { applyListUpdate } from "@/lib/inbox/atualizacao-da-lista";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
@@ -42,7 +42,7 @@ export type ConversationWithContact = Conversation & {
   assigned_to_user_name?: string | null;
 };
 
-export type StatusDeConversa =
+export type ConversationStatus =
   | "open"
   | "pending"
   | "resolved"
@@ -52,7 +52,7 @@ export type StatusDeConversa =
   | "archived";
 
 export interface ConversationsFilters {
-  status?: StatusDeConversa | readonly StatusDeConversa[];
+  status?: ConversationStatus | readonly ConversationStatus[];
   exclude_finished?: boolean;
   assigned_to?: "me" | "unassigned" | string;
   comando?: readonly DatabaseControl[];
@@ -70,7 +70,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-export function soMudouOAutomaticoDaFila(
+export function onlyQueueAutomationChanged(
   previous: ConversationsFilters,
   current: ConversationsFilters,
 ): boolean {
@@ -94,7 +94,7 @@ export function useConversationsRealtime(
     queryFn: async ({ pageParam }) => {
       const qs = new URLSearchParams();
       if (filters.status) {
-        const list: readonly StatusDeConversa[] =
+        const list: readonly ConversationStatus[] =
           typeof filters.status === "string" ? [filters.status] : filters.status;
         qs.set("status", list.join(","));
       }
@@ -126,7 +126,7 @@ export function useConversationsRealtime(
       last.meta?.has_more && last.meta.cursor ? last.meta.cursor : undefined,
     refetchOnWindowFocus: true,
     placeholderData: (previous, previousQuery) =>
-      previousQuery && soMudouOAutomaticoDaFila(previousQuery.queryKey[1], filters)
+      previousQuery && onlyQueueAutomationChanged(previousQuery.queryKey[1], filters)
         ? previous
         : undefined,
   });
@@ -134,7 +134,7 @@ export function useConversationsRealtime(
   const onChange = useCallback(
     (payload: unknown) => {
       if (applyListUpdate(qc, queryKey, filters, payload)) return;
-      agendarRecargaDasConversas(qc);
+      scheduleConversationReload(qc);
     },
     [qc, queryKey, filters],
   );
@@ -153,7 +153,7 @@ export function useConversationsRealtime(
     enabled: !!orgId,
   });
 
-  const security = useRefetchDeSeguranca<{ pages: ListResponse[] }>({
+  const security = useSafetyRefetch<{ pages: ListResponse[] }>({
     queryKey,
     assinatura: (d) => {
       const conversations = d?.pages.flatMap((p) => p.data) ?? [];

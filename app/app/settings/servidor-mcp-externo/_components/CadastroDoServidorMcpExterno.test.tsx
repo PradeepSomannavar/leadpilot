@@ -2,21 +2,21 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/settings/definirServidorMcpExterno", () => ({
-  definirServidorMcpExterno: vi.fn(),
+  setExternalMcpServer: vi.fn(),
 }));
 vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
-  listarFerramentasMcpExternas: vi.fn(),
+  listExternalMcpTools: vi.fn(),
 }));
 // O dicionário de verdade fica de fora: o que se mede é o literal da tela, e a
 // tradução tem guarda própria (`tests/unit/i18n-espanhol-cobre-a-tela.test.ts`).
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 
-import { definirServidorMcpExterno } from "@/app/actions/settings/definirServidorMcpExterno";
-import { listarFerramentasMcpExternas } from "@/app/actions/settings/listarFerramentasMcpExternas";
+import { setExternalMcpServer } from "@/app/actions/settings/definirServidorMcpExterno";
+import { listExternalMcpTools } from "@/app/actions/settings/listarFerramentasMcpExternas";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
-import { CadastroDoServidorMcpExterno } from "./CadastroDoServidorMcpExterno";
+import { ExternalMcpServerRegistration } from "./CadastroDoServidorMcpExterno";
 
 const ENDERECO = "https://erp.loja/mcp";
 const CHAVE = "segredo-do-erp-abcd";
@@ -25,11 +25,11 @@ const LIBERADAS_CONEXAO = "criar_titulo";
 /** O de sempre: o endereço de metadados da nuvem que o guard recusa. */
 const ENDERECO_INSEGURO = "http://169.254.169.254/mcp";
 
-const cadastro = () => vi.mocked(definirServidorMcpExterno);
-const listagem = () => vi.mocked(listarFerramentasMcpExternas);
+const cadastro = () => vi.mocked(setExternalMcpServer);
+const listagem = () => vi.mocked(listExternalMcpTools);
 
 function abrir() {
-  render(<CadastroDoServidorMcpExterno />);
+  render(<ExternalMcpServerRegistration />);
 }
 
 function digitar(endpoint: string, chave = CHAVE) {
@@ -86,7 +86,7 @@ describe("the ALREADY SAVED write list opens prefilled (decision doc 347)", () =
   it("changing only address and key saves the existing list without erasing it", async () => {
     // Antes, o campo abria em branco: salvar o endereço de novo mandava "" e a
     // action, que trata "" como revogar, apagava as liberações.
-    render(<CadastroDoServidorMcpExterno liberadasIniciais="criar_titulo" />);
+    render(<ExternalMcpServerRegistration liberadasIniciais="criar_titulo" />);
     expect((screen.getByTestId("escritas-conexao") as HTMLTextAreaElement).value).toBe("criar_titulo");
 
     digitar(ENDERECO);

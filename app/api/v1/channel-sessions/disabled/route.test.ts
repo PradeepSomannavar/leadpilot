@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
-import { PATCH, MAX_LOTE } from "./route";
+import { PATCH, MAX_BATCH_SIZE } from "./route";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -228,7 +228,7 @@ describe("bulk pause/resume action", () => {
       { disabled: true, ids: ["nao-e-uuid"] },
       // VALID UUIDs: malformed IDs would be rejected by format with 422, and removing
       // `.max(MAX_LOTE)` from the route would make this case pass incorrectly.
-      { disabled: true, ids: batch(MAX_LOTE + 1) },
+      { disabled: true, ids: batch(MAX_BATCH_SIZE + 1) },
       { disabled: true, ids: [A], descarte: true },
     ]) {
       const response = await PATCH(req(body));
@@ -240,10 +240,10 @@ describe("bulk pause/resume action", () => {
   });
 
   it("exactly MAX_LOTE IDs pass the cap (51 is rejected)", async () => {
-    const ids = batch(MAX_LOTE);
+    const ids = batch(MAX_BATCH_SIZE);
     const response = await PATCH(req({ disabled: true, ids }));
     expect(response.status).toBe(200);
     // `rows` is empty: none exist in this organization, so all 50 are failures.
-    expect((await response.json()).data).toMatchObject({ pedidos: MAX_LOTE, alterados: 0, falharam: ids });
+    expect((await response.json()).data).toMatchObject({ pedidos: MAX_BATCH_SIZE, alterados: 0, falharam: ids });
   });
 });

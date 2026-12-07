@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
 import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
 import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
@@ -25,7 +25,7 @@ import { Plus, Trash } from "@/lib/ui/icons";
 import { isWildcard, catalogVariable, variablesFor } from "@/lib/variaveis/catalogo";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
-import { useModelosAprovadosDoFluxo } from "@/hooks/followup/useModelosAprovadosDoFluxo";
+import { useApprovedFlowTemplates } from "@/hooks/followup/useModelosAprovadosDoFluxo";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
@@ -49,7 +49,7 @@ function ModelSelector({
 }) {
   const t = useT();
   const approvedTexts = useMessageTemplates();
-  const approved = useModelosAprovadosDoFluxo();
+  const approved = useApprovedFlowTemplates();
   const ready = approvedOnly ? [] : (approvedTexts.data ?? []);
 // The AI fallback has no variable map: only a model without variables works for it.
   const fromChannel = (approved.data ?? []).filter((m) => !approvedOnly || m.variaveis.length === 0);
@@ -295,7 +295,7 @@ export function ActionForm({
   const [templateValues, setTemplateValues] = useState<TemplateVariables>(
     config.mode === "template" ? (config.template_values ?? {}) : {},
   );
-  const approved = useModelosAprovadosDoFluxo();
+  const approved = useApprovedFlowTemplates();
   const variablesFrom = (id: string) => approved.data?.find((m) => m.id === id)?.variaveis ?? [];
 // #2734 — OPTIONAL step media: with an image, video, audio, or document (#2972),
 // the text above becomes the CAPTION.
@@ -387,7 +387,7 @@ export function ActionForm({
             quick replies. Previously follow-up offered no variables:
             authors had to guess `{{primeiro_nome}}`.
           */}
-          <CampoComVariaveis
+          <FieldWithVariables
             id="action-body"
             rotulo={t("Text sent to the contact")}
             fonte="automacao"
@@ -422,7 +422,7 @@ export function ActionForm({
                 {/* Each variation uses the SAME variable-aware field as the main text
                     (#3687): same selector, preview and return shortcuts. */}
                 <div className="min-w-0 flex-1">
-                  <CampoComVariaveis
+                  <FieldWithVariables
                     id={`action-variacao-${idx}`}
                     rotulo={`${t("Wording")} ${idx + 2}`}
                     fonte="automacao"

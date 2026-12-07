@@ -13,7 +13,7 @@ const pushNesteEndereco = () => window.isSecureContext && "PushManager" in windo
 const peloServidor = () => true;
 
 /** O cartão de quando o par VAPID existe. O par é condição do servidor; */
-export function PushProntoNesteEndereco() {
+export function PushReadyAtThisAddress() {
   const t = useT();
   const funciona = useSyncExternalStore(nadaMuda, pushNesteEndereco, peloServidor);
   if (!funciona) {

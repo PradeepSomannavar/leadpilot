@@ -5,7 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { salvarRegrasDeConversaoGoogle } from "@/app/actions/settings/salvarRegrasDeConversaoGoogle";
+import { saveGoogleConversionRules } from "@/app/actions/settings/salvarRegrasDeConversaoGoogle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,9 +21,9 @@ import {
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { CriarAcaoNoGoogle } from "./_criarAcaoGoogle";
+import { CreateGoogleAction } from "./_criarAcaoGoogle";
 
-export interface EtapaAberta {
+export interface OpenStage {
   id: string;
   nome: string;
   funil: string;
@@ -51,7 +51,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
 };
 
 /** A sugestão para uma etapa, pelo lugar e pelo nome. Só preenche; não liga ação nenhuma. */
-function recomendado(etapa: EtapaAberta): Pick<Rascunho, "label" | "category"> | null {
+function recomendado(etapa: OpenStage): Pick<Rascunho, "label" | "category"> | null {
   const nome = etapa.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (etapa.primeira) return { label: "New lead", category: "CONTACT" };
   if (/qualific|qualified|problema|interess|interest|diagnost|diagnos/.test(nome))
@@ -63,13 +63,13 @@ function recomendado(etapa: EtapaAberta): Pick<Rascunho, "label" | "category"> |
   return null;
 }
 
-export function RegrasDeConversaoGoogle({
+export function GoogleConversionRules({
   etapas,
   regras,
   idioma,
   podeCriarAcao,
 }: {
-  etapas: EtapaAberta[];
+  etapas: OpenStage[];
   regras: GoogleConversionRule[];
   idioma: Idioma;
   /** A instalação tem developer token e a conta autorizou o escopo do Google Ads. */
@@ -136,7 +136,7 @@ export function RegrasDeConversaoGoogle({
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await salvarRegrasDeConversaoGoogle(
+      const resultado = await saveGoogleConversionRules(
         etapas.map((e) => {
           const r = rascunhos[e.id]!;
           return {
@@ -238,7 +238,7 @@ export function RegrasDeConversaoGoogle({
                         }
                         placeholder="123456789"
                       />
-                      <CriarAcaoNoGoogle
+                      <CreateGoogleAction
                         idioma={idioma}
                         habilitado={podeCriarAcao}
                         nome={r.label}

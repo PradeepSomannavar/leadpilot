@@ -6,7 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-export type AcaoEmLote =
+export type BulkAction =
   | "close"
   | "archive"
   | "mark-read"
@@ -14,7 +14,7 @@ export type AcaoEmLote =
   | "reactivate-bot"
   | "transfer";
 
-export interface ResultadoDoItem {
+export interface ItemResult {
   id: string;
   feito: boolean;
   codigo?: string;
@@ -22,18 +22,18 @@ export interface ResultadoDoItem {
   request_id?: string;
 }
 
-export interface RelatorioDoLote {
-  acao: AcaoEmLote;
+export interface BulkReport {
+  acao: BulkAction;
   teto: number;
   total: number;
   feitos: number;
   recusados: number;
-  resultados: ResultadoDoItem[];
+  resultados: ItemResult[];
 }
 
 interface BulkArgs {
   ids: string[];
-  action: AcaoEmLote;
+  action: BulkAction;
   to_user_id?: string;
   reason?: string;
 }
@@ -44,7 +44,7 @@ export function useBulkConversations() {
 
   return useMutation({
     mutationFn: (args: BulkArgs) =>
-      apiClient.post<{ data: RelatorioDoLote }>("/api/v1/conversations/bulk", {
+      apiClient.post<{ data: BulkReport }>("/api/v1/conversations/bulk", {
         action: args.action,
         ids: args.ids,
         ...(args.to_user_id ? { to_user_id: args.to_user_id } : {}),

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 
 import { Card } from "@/components/ui/card";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
 import type { ScreenDelivery } from "@/lib/escalacao/tela-do-aviso";
@@ -32,7 +32,7 @@ function errorMessage(codigo: string | null): string | null {
     : null;
 }
 
-export function EntregasDoAviso({
+export function NoticeDeliveries({
   entregas: deliveries,
   laco: loop,
 }: {
@@ -40,7 +40,7 @@ export function EntregasDoAviso({
   laco: NoticeLoop;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
 
   return (
     <Card className="p-4">

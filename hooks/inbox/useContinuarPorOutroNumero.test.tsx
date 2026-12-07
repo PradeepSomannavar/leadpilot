@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: (e: unknown) => showApiError(e) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "eu" } }) }));
 
-import { useContinuarPorOutroNumero } from "./useContinuarPorOutroNumero";
+import { useContinueFromAnotherNumber } from "./useContinuarPorOutroNumero";
 
 const conflict = () => new ApiError(409, "conflict", undefined, "req-1");
 
@@ -28,7 +28,7 @@ function build() {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useContinuarPorOutroNumero(), { wrapper });
+  return renderHook(() => useContinueFromAnotherNumber(), { wrapper });
 }
 
 async function proceed() {

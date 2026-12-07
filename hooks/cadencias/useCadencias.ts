@@ -38,7 +38,7 @@ async function extractError(res: Response): Promise<string> {
   }
 }
 
-export function useCadencias() {
+export function useCadences() {
   const [list, setList] = useState<Cadence[]>([]);
   const [error, setError] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function useCadencias() {
 
 const DEBOUNCE_WAIT_MS = 700;
 
-export function useCadencia(id: string) {
+export function useCadence(id: string) {
   const t = useT();
   const [cadence, setCadence] = useState<Cadence | null>(null);
   const [loading, setLoading] = useState(true);

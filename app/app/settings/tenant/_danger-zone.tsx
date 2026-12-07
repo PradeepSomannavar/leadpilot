@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { apagarDadosOperacionaisDaOrganizacao } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
+import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,7 +36,7 @@ interface Props {
   readonly displayName: string;
 }
 
-export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
+export function OrganizationDangerZone({ displayName }: Props) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -48,7 +48,7 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
   function handleConfirm() {
     if (!confere) return;
     startTransition(async () => {
-      const resultado = await apagarDadosOperacionaisDaOrganizacao({
+      const resultado = await deleteOrganizationOperationalDataAction({
         confirmNome: digitado.trim(),
       });
       if (resultado.ok) {

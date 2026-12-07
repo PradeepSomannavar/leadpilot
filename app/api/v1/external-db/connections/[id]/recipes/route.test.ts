@@ -43,7 +43,7 @@ vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => {
   };
 });
 vi.mock("../../../_falha", () => ({
-  seModuloDesligado: deps.moduloDesligado,
+  ifModuleDisabled: deps.moduloDesligado,
 }));
 
 import { GET, PUT } from "./route";

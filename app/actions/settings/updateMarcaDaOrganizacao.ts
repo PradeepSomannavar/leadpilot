@@ -15,7 +15,7 @@ import {
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type UpdateMarcaDaOrganizacaoResult =
+export type UpdateOrganizationBrandingResult =
   | { ok: true }
   | {
       ok: false;
@@ -31,9 +31,9 @@ export type UpdateMarcaDaOrganizacaoResult =
     };
 
 /** Changes the name and color the ORGANIZATION displays in the product. */
-export async function updateMarcaDaOrganizacao(
+export async function updateOrganizationBranding(
   input: OrganizationBrandingInput,
-): Promise<UpdateMarcaDaOrganizacaoResult> {
+): Promise<UpdateOrganizationBrandingResult> {
   const parsed = organizationBrandingSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

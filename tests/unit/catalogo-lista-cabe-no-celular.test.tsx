@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ProdutosClient } from "@/app/app/products/_client";
+import { ProductsClient } from "@/app/app/products/_client";
 import { formatCents } from "@/lib/money";
 import type { Product } from "@/lib/schemas/produtos";
 
@@ -41,7 +41,7 @@ function product(over: Partial<Product> = {}): Product {
 
 function screenLocal(p: Product, canEdit = true) {
   return render(
-    <ProdutosClient
+    <ProductsClient
       inicial={[p]}
       total={1}
       pagina={1}

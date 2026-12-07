@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCadencia } from "@/hooks/cadencias/useCadencias";
+import { useCadence } from "@/hooks/cadencias/useCadencias";
 import { useT } from "@/hooks/i18n/useT";
 import {
   updateStep,
@@ -21,19 +21,19 @@ import {
   validateSteps,
 } from "@/lib/cadencias/arvore";
 import { activationIssues } from "@/lib/cadencias/ativacao";
-import { Atividade } from "./Atividade";
+import { Activity } from "./Atividade";
 import type { Cadence } from "@/lib/cadencias/tipos";
 import { ArrowLeft, Pause, Play } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { AbaConfiguracoes } from "./AbaConfiguracoes";
-import { CanvasDoFluxo } from "./CanvasDoFluxo";
-import { PainelDoPasso } from "./PainelDoPasso";
+import { SettingsTab } from "./AbaConfiguracoes";
+import { FlowCanvas } from "./CanvasDoFluxo";
+import { StepPanel } from "./PainelDoPasso";
 
 type Tab = "fluxo" | "configuracoes" | "atividade";
 
-export function Construtor({ id }: { id: string }) {
+export function Builder({ id }: { id: string }) {
   const t = useT();
-  const { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus } = useCadencia(id);
+  const { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus } = useCadence(id);
   const [tab, setTab] = useState<Tab>("fluxo");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -163,7 +163,7 @@ export function Construtor({ id }: { id: string }) {
       <div className="flex min-h-0 flex-1">
         {tab === "fluxo" && (
           <>
-            <CanvasDoFluxo
+            <FlowCanvas
               passos={cadence.passos}
               configuracao={cadence.configuracao}
               numeros={stepNumbers}
@@ -184,7 +184,7 @@ export function Construtor({ id }: { id: string }) {
               }}
             />
             {openStep && (
-              <PainelDoPasso
+              <StepPanel
                 key={openStep.id}
                 passo={openStep}
                 numero={stepNumbers.get(openStep.id) ?? 0}
@@ -203,14 +203,14 @@ export function Construtor({ id }: { id: string }) {
         )}
         {tab === "configuracoes" && (
           <div className="flex-1">
-            <AbaConfiguracoes
+            <SettingsTab
               configuracao={cadence.configuracao}
               somenteLeitura={readOnly}
               onMudar={(settings) => change({ configuracao: settings })}
             />
           </div>
         )}
-        {tab === "atividade" && <Atividade id={id} ativa={active} />}
+        {tab === "atividade" && <Activity id={id} ativa={active} />}
       </div>
     </div>
   );

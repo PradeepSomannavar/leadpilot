@@ -10,10 +10,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
 vi.mock("@/components/shell/BarraDeProgressoNavegacao", () => ({
-  BarraDeProgressoNavegacao: () => null,
+  NavigationProgressBar: () => null,
 }));
-vi.mock("@/components/shell/BarraInferior", () => ({ BarraInferior: () => null }));
-vi.mock("@/hooks/atendimento/useSinalDePresenca", () => ({ useSinalDePresenca: () => {} }));
+vi.mock("@/components/shell/BarraInferior", () => ({ BottomBar: () => null }));
+vi.mock("@/hooks/atendimento/useSinalDePresenca", () => ({ usePresenceSignal: () => {} }));
 vi.mock("@/hooks/notifications/useInboundMessageAlerts", () => ({
   useInboundMessageAlerts: () => {},
 }));
@@ -24,7 +24,7 @@ vi.mock("@/lib/notifications/notify_open", () => ({ useNotifyOpenFromServiceWork
 import type { ReactElement } from "react";
 
 import { AppShell } from "@/app/app/_components/AppShell";
-import { ActiveCallPanel, PAINEL_DE_CHAMADA } from "@/components/voice/ActiveCallPanel";
+import { ActiveCallPanel, CALL_PANEL } from "@/components/voice/ActiveCallPanel";
 import {
   FOOTER_MINIMUM,
   FooterOccupancyProvider,
@@ -146,7 +146,7 @@ afterEach(() => {
 describe("with the call in progress", () => {
   it("the panel occupies more than the baseboard, and the shell discounts what it occupies", () => {
     const { reserva: reservation, variavel: variable, rodape: footer } = build();
-    const occupancy = elementOccupancy(PAINEL_DE_CHAMADA);
+    const occupancy = elementOccupancy(CALL_PANEL);
 
 
 
@@ -173,7 +173,7 @@ describe("with the call in progress", () => {
     const { painel: panel } = build();
     const element = panel();
     expect(element).not.toBeNull();
-    expect(element!.style.bottom).toBe(`${PAINEL_DE_CHAMADA.distancia}px`);
+    expect(element!.style.bottom).toBe(`${CALL_PANEL.distancia}px`);
     expect(
       element!.className,
       "o painel voltou a escrever a posição do rodapé por conta própria",
@@ -191,14 +191,14 @@ describe("with the call in progress", () => {
       for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
 
-    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(CALL_PANEL.distancia + 76);
     expect(reservation()).toBeGreaterThan(declarada);
   });
 
   it("two pieces in the same corner: the reserve is the BIGGEST, not the sum", () => {
     const { reserva: reservation } = build({ comAtalho: true });
     expect(reservation()).toBe(elementOccupancy(SHORTCUT));
-    expect(reservation()).toBeLessThan(elementOccupancy(SHORTCUT) + elementOccupancy(PAINEL_DE_CHAMADA));
+    expect(reservation()).toBeLessThan(elementOccupancy(SHORTCUT) + elementOccupancy(CALL_PANEL));
   });
 
   it("when the call ends, the reserve returns to zero", () => {
@@ -220,7 +220,7 @@ describe("when the measurement drops to zero", () => {
     act(() => {
       for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(CALL_PANEL.distancia + 76);
 
     element.style.display = "none";
     measurement.mockReturnValue({ height: 0 } as DOMRect);
@@ -228,7 +228,7 @@ describe("when the measurement drops to zero", () => {
       for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
 
-    expect(reservation()).toBe(elementOccupancy(PAINEL_DE_CHAMADA));
+    expect(reservation()).toBe(elementOccupancy(CALL_PANEL));
 
 
     expect(reservation()).toBeGreaterThan(0);
@@ -243,13 +243,13 @@ describe("when the measurement drops to zero", () => {
     act(() => {
       for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(CALL_PANEL.distancia + 76);
 
     measurement.mockReturnValue({ height: 0 } as DOMRect);
     act(() => {
       for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(CALL_PANEL.distancia + 76);
   });
 });
 

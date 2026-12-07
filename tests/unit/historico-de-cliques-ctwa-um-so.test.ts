@@ -108,6 +108,6 @@ describe("CTWA click history is one, read after disclosure (#4618)", () => {
     ]);
 
     const page = readFileSync(join(ROOT, "app/app/settings/conversoes/page.tsx"), "utf8");
-    expect(page.match(/<HistoricoDeCliques\b/g) ?? []).toHaveLength(1);
+    expect(page.match(/<ClickHistory\b/g) ?? []).toHaveLength(1);
   });
 });

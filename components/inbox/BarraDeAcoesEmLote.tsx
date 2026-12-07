@@ -45,7 +45,7 @@ interface Props {
   onLimpar: () => void;
 }
 
-export function BarraDeAcoesEmLote({
+export function BulkActionsBar({
   quantidade: quantity,
   pendente: pending,
   onFechar: onClose,

@@ -17,7 +17,7 @@ interface Props {
 
 const DAYS: DayOfWeek[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
 
-export function AbaConfiguracoes({ configuracao: c, somenteLeitura: readOnly, onMudar: onChange }: Props) {
+export function SettingsTab({ configuracao: c, somenteLeitura: readOnly, onMudar: onChange }: Props) {
   const t = useT();
   const labels = { seg: t("Mon"), ter: t("Tue"), qua: t("Wed"), qui: t("Thu"), sex: t("Fri"), sab: t("Sat"), dom: t("Sun") };
 

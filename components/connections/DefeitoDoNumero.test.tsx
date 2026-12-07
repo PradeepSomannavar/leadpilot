@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "@/lib/channels/defeito-do-numero";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-import { DefeitoDoNumero, numeroComDefeito } from "./DefeitoDoNumero";
+import { NumberDefect, defectiveNumber } from "./DefeitoDoNumero";
 
 function open(status: string, reason: string | null, locale = "pt-BR") {
   return render(
     <IdiomaProvider locale={locale}>
-      <DefeitoDoNumero status={status} motivo={reason} />
+      <NumberDefect status={status} motivo={reason} />
     </IdiomaProvider>,
   );
 }
@@ -46,12 +46,12 @@ describe("Number defect on the connections card", () => {
   it("A disconnected number does not get the defect row — disconnection has its own badge and banner", () => {
     open("FAILED", CANNOT_RECEIVE_DETAIL);
     expect(screen.queryByTestId("defeito-do-numero")).toBeNull();
-    expect(numeroComDefeito("FAILED", CANNOT_RECEIVE_DETAIL)).toBe(false);
+    expect(defectiveNumber("FAILED", CANNOT_RECEIVE_DETAIL)).toBe(false);
   });
 
   it("The badge changes from connected to attention only for an online number with a defect", () => {
-    expect(numeroComDefeito("WORKING", CANNOT_RECEIVE_DETAIL)).toBe(true);
-    expect(numeroComDefeito("WORKING", `${RESTRICTED_SEND_PREFIX}368`)).toBe(true);
-    expect(numeroComDefeito("WORKING", null)).toBe(false);
+    expect(defectiveNumber("WORKING", CANNOT_RECEIVE_DETAIL)).toBe(true);
+    expect(defectiveNumber("WORKING", `${RESTRICTED_SEND_PREFIX}368`)).toBe(true);
+    expect(defectiveNumber("WORKING", null)).toBe(false);
   });
 });

@@ -9,34 +9,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useCriarCampanha,
-  useModelosDaCampanha,
-  usePreviaDaAudiencia,
+  useCreateCampaign,
+  useCampaignTemplates,
+  useAudiencePreview,
 } from "@/hooks/campanhas/useCampanhas";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { useAgentesPublicados, useEtapas, useFunis } from "@/hooks/campanhas/useDestinoDaCampanha";
-import { SeletorDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
-import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
+import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
+import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
 
 import {
-  ModeloDaCampanha,
-  variaveisIncompletas,
-  type EscolhaDoModelo,
+  CampaignTemplate,
+  incompleteVariables,
+  type TemplateChoice,
 } from "../_components/ModeloDaCampanha";
 import {
-  VelocidadeDaCampanha,
-  variaveisParaOBroadcast,
-  variaveisQueImpedemOBroadcast,
-  type Velocidade,
+  CampaignSpeed,
+  broadcastVariables as buildBroadcastVariables,
+  variablesBlockingBroadcast,
+  type Speed,
 } from "../_components/VelocidadeDaCampanha";
 
-export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigado?: boolean }) {
+export function NewCampaign({ emailLigado: emailEnabled = false }: { emailLigado?: boolean }) {
   const t = useT();
   const router = useRouter();
   const channels = useChannelSessions();
-  const create = useCriarCampanha();
-  const preview = usePreviaDaAudiencia();
+  const create = useCreateCampaign();
+  const preview = useAudiencePreview();
 
   const [campaignName, setName] = useState("");
   const [channel, setChannel] = useState("");
@@ -58,8 +58,8 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
   const [agent, setAgent] = useState("");
   const [audiencePipeline, setAudiencePipeline] = useState("");
   const [audienceStage, setAudienceStage] = useState("");
-  const [template, setTemplate] = useState<EscolhaDoModelo | null>(null);
-  const [speed, setSpeed] = useState<Velocidade>("gradual");
+  const [template, setTemplate] = useState<TemplateChoice | null>(null);
+  const [speed, setSpeed] = useState<Speed>("gradual");
   /**
    * Email channel (#3441). When enabled, the campaign has no number: the sender is the
    * organization's Resend account and the address belongs to each contact.
@@ -69,12 +69,12 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
 
   // What the selected number accepts: free text (QR) or an approved template
   // (official).
-  const channelData = useModelosDaCampanha(isEmailChannel ? "" : channel);
+  const channelData = useCampaignTemplates(isEmailChannel ? "" : channel);
   const isOfficial = !isEmailChannel && channelData.data?.modo === "template";
   // Fast and broadcast modes require an official number: switching to a QR number resets
   // to gradual. Broadcast is available only when the number's provider supports it.
   const numberBroadcast = isOfficial && channelData.data?.transmissao === true;
-  const effectiveSpeed: Velocidade = !isOfficial
+  const effectiveSpeed: Speed = !isOfficial
     ? "gradual"
     : speed === "transmissao" && !numberBroadcast
       ? "rapida"
@@ -90,14 +90,14 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
   const templateReady =
     template !== null &&
     selectedTemplate !== null &&
-    variaveisIncompletas(selectedTemplate, template.variables).length === 0;
-  const broadcastVariables = variaveisParaOBroadcast(selectedTemplate, template?.variables);
-  const broadcastBlocked = inBroadcastMode && variaveisQueImpedemOBroadcast(broadcastVariables).length > 0;
+    incompleteVariables(selectedTemplate, template.variables).length === 0;
+  const broadcastVariables = buildBroadcastVariables(selectedTemplate, template?.variables);
+  const broadcastBlocked = inBroadcastMode && variablesBlockingBroadcast(broadcastVariables).length > 0;
 
-  const pipelines = useFunis();
-  const stages = useEtapas(pipeline || null);
-  const audienceStages = useEtapas(audiencePipeline || null);
-  const agents = useAgentesPublicados();
+  const pipelines = usePipelines();
+  const stages = useStages(pipeline || null);
+  const audienceStages = useStages(audiencePipeline || null);
+  const agents = usePublishedAgents();
 
   const filter = useMemo(
     () => ({
@@ -491,7 +491,7 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
           </div>
         )}
         {isOfficial ? (
-          <ModeloDaCampanha
+          <CampaignTemplate
             channelSessionId={channel}
             provider={channelProvider}
             valor={template}
@@ -510,11 +510,11 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
               }
               aria-label={isEmailChannel ? t("Email body (plain text)") : t("Message text")}
             />
-            <PreviaComValores texto={text} fonte="campanha" />
+            <PreviewWithValues texto={text} fonte="campanha" />
             <div className="space-y-1 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
                 <p>{t("You can use:")}</p>
-                <SeletorDeVariavel
+                <VariablePicker
                   fonte="campanha"
                   onInserir={(token) => setText((current) => `${current}${token}`)}
                 />
@@ -610,7 +610,7 @@ export function NovaCampanha({ emailLigado: emailEnabled = false }: { emailLigad
       <Card className="space-y-4 p-4">
         <h2 className="font-medium">{t("This campaign's pace")}</h2>
         {channel && (
-          <VelocidadeDaCampanha
+          <CampaignSpeed
             valor={effectiveSpeed}
             onChange={setSpeed}
             ehOficial={isOfficial}

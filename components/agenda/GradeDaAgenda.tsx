@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 
 import {
@@ -34,8 +34,8 @@ import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-import { corDaTrilha, fundoDaTrilha } from "./paleta";
-import type { Agendamento, Pessoa, VisaoDaAgenda } from "./tipos";
+import { trackColor, trackBackground } from "./paleta";
+import type { Appointment, Person, CalendarView } from "./tipos";
 
 /**
  * Altura de uma hora, em pixels. É a régua de toda a grade: posição e duração
@@ -53,7 +53,7 @@ const HORAS = Array.from(
 );
 
 /** O que transforma a grade de DESENHO em AGENDA. */
-export interface InteracaoDaGrade {
+export interface GridInteraction {
   /** `yyyy-MM-dd` → horários publicados naquele dia. */
   horariosPorDia: Record<string, PublishedSlot[]>;
   /** Por que a grade inteira está travada, quando está. */
@@ -139,15 +139,15 @@ function diasDaSemanaDe(ancora: Date): Date[] {
 }
 
 /** Onde cada bloco cabe quando dois caem no mesmo horário. */
-type Posicionado = { agendamento: Agendamento; coluna: number; colunas: number };
+type Posicionado = { agendamento: Appointment; coluna: number; colunas: number };
 
-function repartirSobrepostos(agendamentos: Agendamento[]): Posicionado[] {
+function repartirSobrepostos(agendamentos: Appointment[]): Posicionado[] {
   const ordenados = [...agendamentos].sort(
     (a, b) => new Date(a.comeca).getTime() - new Date(b.comeca).getTime(),
   );
 
   const resultado: Posicionado[] = [];
-  let grupo: Array<{ agendamento: Agendamento; coluna: number }> = [];
+  let grupo: Array<{ agendamento: Appointment; coluna: number }> = [];
   let fimDoGrupo = 0;
 
   const fecharGrupo = () => {
@@ -190,11 +190,11 @@ function CamadaDeMarcacao({
   dia: Date;
   agora: Date;
   fuso: string;
-  agendamentosDoDia: Agendamento[];
-  interacao: InteracaoDaGrade;
+  agendamentosDoDia: Appointment[];
+  interacao: GridInteraction;
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const chave = chaveDoDia(dia);
   const publicados = interacao.horariosPorDia[chave] ?? [];
 
@@ -293,7 +293,7 @@ function FaixaFechada({
 }: {
   fechamento: ScheduleClosure;
   trecho: { de: number; ate: number };
-  pessoa: Pessoa | undefined;
+  pessoa: Person | undefined;
   /** Com duas pessoas ou mais na grade, a faixa diz DE QUEM é o fechamento. */
   mostrarQuem: boolean;
 }) {
@@ -322,7 +322,7 @@ function FaixaFechada({
         <span
           aria-hidden
           className="absolute inset-y-0 left-0 w-[3px]"
-          style={{ backgroundColor: corDaTrilha(pessoa.trilha) }}
+          style={{ backgroundColor: trackColor(pessoa.trilha) }}
         />
       )}
       <span className="ml-1 block truncate text-[10px] font-semibold leading-4 text-text-muted">
@@ -344,10 +344,10 @@ function BlocoDeAgendamento({
   colunas,
   arraste,
 }: {
-  agendamento: Agendamento;
-  pessoa: Pessoa | undefined;
+  agendamento: Appointment;
+  pessoa: Person | undefined;
   /** QUEM MAIS FOI CONVIDADO (#4006) — pessoas da equipe, resolvidas pelo pai. */
-  convidados?: Pessoa[];
+  convidados?: Person[];
   onAbrir?: (id: string) => void;
   fuso: string;
   coluna: number;
@@ -356,8 +356,8 @@ function BlocoDeAgendamento({
   arraste?: {
     /** Este card está com uma proposta aberta. */
     ativo: boolean;
-    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => void;
-    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => void;
+    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => void;
+    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => void;
     /** Houve arraste de verdade: o clique que vem a seguir não deve abrir nada. */
     moveu: () => boolean;
   };
@@ -428,7 +428,7 @@ function BlocoDeAgendamento({
         background: doGoogle
           ? // Hachura: diz "ocupado" sem fingir que é um agendamento nosso.
             "repeating-linear-gradient(135deg, var(--color-surface-elevated) 0 6px, var(--color-surface) 6px 12px)"
-          : fundoDaTrilha(trilha),
+          : trackBackground(trilha),
         opacity: doGoogle ? 0.75 : undefined,
       }}
     >
@@ -436,7 +436,7 @@ function BlocoDeAgendamento({
         aria-hidden
         data-testid={`faixa-${agendamento.id}`}
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-sm"
-        style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha) }}
+        style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : trackColor(trilha) }}
       />
       <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
         {agendamento.titulo}
@@ -553,22 +553,22 @@ function ColunaDeDia({
   dia: Date;
   agora: Date;
   fuso: string;
-  agendamentos: Agendamento[];
+  agendamentos: Appointment[];
   fechamentos: ScheduleClosure[];
-  pessoas: Pessoa[];
+  pessoas: Person[];
   onAbrir?: (id: string) => void;
   destacado: boolean;
   /** Some abaixo de `md`. Na semana, o celular mostra UM dia por vez: */
   soNoDesktop?: boolean;
-  interacao?: InteracaoDaGrade;
+  interacao?: GridInteraction;
   proposta?: PropostaDeRemarcacao | null;
   arrasteDoCard?: {
-    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => void;
-    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => void;
+    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => void;
+    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => void;
     moveu: () => boolean;
   };
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const doDia = agendamentos.filter(
     (c) => chaveDoDiaDoInstante(new Date(c.comeca), fuso) === chaveDoDia(dia),
   );
@@ -646,7 +646,7 @@ function ColunaDeDia({
             pessoa={pessoas.find((p) => p.id === agendamento.responsavelId)}
             convidados={(agendamento.convidadosDaEquipe ?? [])
               .map((id) => pessoas.find((p) => p.id === id))
-              .filter((p): p is Pessoa => p !== undefined)}
+              .filter((p): p is Person => p !== undefined)}
             onAbrir={onAbrir}
             fuso={fuso}
             coluna={coluna}
@@ -682,12 +682,12 @@ function VisaoDeMes({
   ancora: Date;
   agora: Date;
   fuso: string;
-  agendamentos: Agendamento[];
+  agendamentos: Appointment[];
   fechamentos: ScheduleClosure[];
-  pessoas: Pessoa[];
+  pessoas: Person[];
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   // O mesmo período que `_client.tsx` BUSCA — ver `lib/agenda/recorte-da-grade.ts`.
   const primeiro = firstDayOfMonthView(ancora);
   // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
@@ -769,12 +769,12 @@ function VisaoDeMes({
                       // A MESMA identidade que o bloco da semana carrega.
                       data-origem={c.origem}
                       className="flex items-center gap-1 rounded-sm px-1 py-0.5"
-                      style={{ background: fundoDaTrilha(trilha, 14) }}
+                      style={{ background: trackBackground(trilha, 14) }}
                     >
                       <span
                         aria-hidden
                         className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: corDaTrilha(trilha) }}
+                        style={{ backgroundColor: trackColor(trilha) }}
                       />
                       <span className="truncate text-[10px] leading-4 text-text">
                         {rotuloHora(new Date(c.comeca), fuso)} {c.titulo}
@@ -791,7 +791,7 @@ function VisaoDeMes({
   );
 }
 
-export function GradeDaAgenda({
+export function CalendarGrid({
   visao,
   ancora,
   agora,
@@ -803,15 +803,15 @@ export function GradeDaAgenda({
   interacao,
   className,
 }: {
-  visao: VisaoDaAgenda;
+  visao: CalendarView;
   /** O período que a grade mostra. */
   ancora: Date;
   /** O fuso RESOLVIDO da organização — a régua de toda a grade. */
   fuso: string;
   /** O instante do "agora" — INJETADO, nunca `new Date()` aqui dentro. */
   agora: Date;
-  pessoas: Pessoa[];
-  agendamentos: Agendamento[];
+  pessoas: Person[];
+  agendamentos: Appointment[];
   /**
    * As faixas fechadas em "Dias fora da rotina", já em instantes e já filtradas
    * pela mesma pessoa que os agendamentos. Ausente = nenhuma (a vitrine).
@@ -819,7 +819,7 @@ export function GradeDaAgenda({
   fechamentos?: ScheduleClosure[];
   onAbrirAgendamento?: (id: string) => void;
   /** Ausente = grade só de leitura, como a vitrine a monta. Ver `InteracaoDaGrade`. */
-  interacao?: InteracaoDaGrade;
+  interacao?: GridInteraction;
   className?: string;
 }) {
   const dias = visao === "dia" ? [ancora] : diasDaSemanaDe(ancora);
@@ -908,7 +908,7 @@ export function GradeDaAgenda({
   );
 
   const aoApontar = React.useCallback(
-    (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => {
+    (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => {
       if (e.button !== 0 || !interacao?.onArrastarPara) return;
       const el = e.currentTarget;
       const g = {
@@ -954,7 +954,7 @@ export function GradeDaAgenda({
    * consuma, `Esc` desfaz.
    */
   const aoTeclar = React.useCallback(
-    (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => {
+    (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => {
       if (!interacao?.onArrastarPara) return;
       const atual = proposta?.id === a.id ? proposta : null;
       const comeca = new Date(a.comeca);
@@ -1055,5 +1055,5 @@ export function GradeDaAgenda({
   );
 }
 
-export const ALTURA_DA_HORA_PX = ALTURA_DA_HORA;
-export const JANELA_DA_GRADE = { primeira: PRIMEIRA_HORA, ultima: ULTIMA_HORA };
+export const HOUR_HEIGHT_PX = ALTURA_DA_HORA;
+export const GRID_WINDOW = { primeira: PRIMEIRA_HORA, ultima: ULTIMA_HORA };

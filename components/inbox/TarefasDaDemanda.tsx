@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
-import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
+import { TaskForm } from "@/app/app/tasks/_components/FormularioDeTarefa";
+import { TaskList } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { Separator } from "@/components/ui/separator";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
@@ -18,7 +18,7 @@ interface Props {
   podeEditar: boolean;
 }
 
-export function TarefasDaDemanda({ demandaId: requestId, contactId, leadId, podeEditar: canEdit }: Props) {
+export function RequestTasks({ demandaId: requestId, contactId, leadId, podeEditar: canEdit }: Props) {
   if (!requestId && !contactId) return null;
   return (
     <>
@@ -111,7 +111,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
             : t("No tasks for this contact. Note the agreed next step, with a due date and owner.")}
         </p>
       ) : (
-        <ListaDeTarefas
+        <TaskList
           tarefas={tasks}
           podeEditar={canEditLocal}
           aoAlternarConcluida={toggleCompleted}
@@ -121,7 +121,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
         />
       )}
 
-      <FormularioDeTarefa
+      <TaskForm
         key={openings}
         aberto={formOpen}
         aoMudarAbertura={setFormOpen}

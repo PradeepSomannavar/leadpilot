@@ -6,7 +6,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { ListaDeEspera } from "./_client";
+import { Waitlist } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export default async function Page() {
           {t("When a time slot opens, the spot is offered to one person at a time, in queue order.")}
         </p>
       </div>
-      <ListaDeEspera
+      <Waitlist
         podeConfigurar={ROLE_RANK[org.role] >= ROLE_RANK.manager}
         podeOperar={ROLE_RANK[org.role] >= ROLE_RANK.agent}
       />

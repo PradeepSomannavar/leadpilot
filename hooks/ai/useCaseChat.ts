@@ -25,7 +25,7 @@ export interface CaseChatPersona {
   motivo: string | null;
 }
 
-export interface CaseChatEstado {
+export interface CaseChatState {
   caso_obsoleto: boolean | null;
   contato_bloqueado: boolean | null;
   contato_anonimizado: boolean | null;
@@ -36,7 +36,7 @@ export interface CaseChatEstado {
 export interface CaseChatData {
   mensagens: CaseChatMessage[];
   persona: CaseChatPersona | null;
-  estado: CaseChatEstado;
+  estado: CaseChatState;
 }
 
 export function useCaseChat(caseId: string | null) {

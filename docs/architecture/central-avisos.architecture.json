@@ -97,7 +97,7 @@
       "lane": "humano",
       "col": 5,
       "type": "ui",
-      "label": "Campainha do topo: aviso NOVO que pede gente toca o som (useSonsDaCentral, leitura de 30 s)"
+      "label": "Campainha do topo: aviso NOVO que pede gente toca o som (useCentralSounds, leitura de 30 s)"
     },
     {
       "id": "sons",

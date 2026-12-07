@@ -63,7 +63,7 @@ function maskCnpj(value: string): string {
 // Form component
 
 /** An active plan from `cobranca_planos`, as offered by the form. */
-export interface PlanoParaEscolher {
+export interface SelectablePlan {
   id: string;
   nome: string;
   preco_cents: number;
@@ -86,7 +86,7 @@ export function NewTenantForm({
   agenciasLigado: agenciesEnabled = false,
 }: {
   /** Billing spec §9: when enabled, the billing plan replaces the legacy label (D-2). */
-  cobranca: { ligada: boolean; planos: readonly PlanoParaEscolher[] };
+  cobranca: { ligada: boolean; planos: readonly SelectablePlan[] };
   /**
    * The installation's AI template (migration 9096), if present: an organization
    * created from this form receives that AI configuration.

@@ -4,14 +4,14 @@ import { format } from "date-fns";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useUltimasCompras } from "@/hooks/contacts/useUltimasCompras";
+import { useRecentPurchases } from "@/hooks/contacts/useUltimasCompras";
 import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
 import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import { ArrowRight } from "@/lib/ui/icons";
 
-export function UltimasCompras({
+export function RecentPurchases({
   compras: purchases,
   erro: error = false,
   onTentarDeNovo: onRetryOfNew,
@@ -21,7 +21,7 @@ export function UltimasCompras({
   onTentarDeNovo?: () => void;
 }) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
 
   if (error) {
     return (
@@ -103,11 +103,11 @@ export function UltimasCompras({
   );
 }
 
-export function UltimasComprasDoContato({ contactId }: { contactId: string }) {
-  const q = useUltimasCompras(contactId);
+export function ContactRecentPurchases({ contactId }: { contactId: string }) {
+  const q = useRecentPurchases(contactId);
   if (q.isLoading) return null;
   return (
-    <UltimasCompras
+    <RecentPurchases
       compras={q.data ?? []}
       erro={q.isError}
       onTentarDeNovo={() => void q.refetch()}

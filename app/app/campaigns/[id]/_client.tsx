@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { EstadoDaCampanha } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,16 +14,16 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
-  useAcaoDeCampanha,
-  useCampanha,
-  useDestinatarios,
-  useEditarCampanha,
-  useMetricasDaCampanha,
-  useModelosDaCampanha,
-  type AcaoDeCampanha,
-  type CampanhaDetalhada,
+  useCampaignAction,
+  useCampaign,
+  useRecipients,
+  useEditCampaign,
+  useCampaignMetrics,
+  useCampaignTemplates,
+  type CampaignAction,
+  type CampaignDetails,
 } from "@/hooks/campanhas/useCampanhas";
-import { useAgentesPublicados, useFunis } from "@/hooks/campanhas/useDestinoDaCampanha";
+import { usePublishedAgents, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";
@@ -31,23 +31,23 @@ import { ArrowBendUpLeft } from "@/lib/ui/icons";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
 
-import { ModeloDaCampanhaNoDetalhe } from "../_components/ModeloDaCampanhaNoDetalhe";
+import { CampaignDetailTemplate } from "../_components/ModeloDaCampanhaNoDetalhe";
 import {
-  VelocidadeDaCampanha,
-  minutosParaEnviar,
-  variaveisParaOBroadcast,
-  variaveisQueImpedemOBroadcast,
-  type Velocidade,
+  CampaignSpeed,
+  minutesToSend,
+  broadcastVariables as buildBroadcastVariables,
+  variablesBlockingBroadcast,
+  type Speed,
 } from "../_components/VelocidadeDaCampanha";
 
-export function DetalheDaCampanha({ id }: { id: string }) {
+export function CampaignDetail({ id }: { id: string }) {
   const t = useT();
-  const campaign = useCampanha(id);
-  const metrics = useMetricasDaCampanha(id, campaign.data?.status);
+  const campaign = useCampaign(id);
+  const metrics = useCampaignMetrics(id, campaign.data?.status);
   const [statusFilter, setStatusFilter] = useState("");
-  const recipients = useDestinatarios(id, { status: statusFilter || undefined });
-  const action = useAcaoDeCampanha(id);
-  const [confirming, setConfirming] = useState<AcaoDeCampanha | null>(null);
+  const recipients = useRecipients(id, { status: statusFilter || undefined });
+  const action = useCampaignAction(id);
+  const [confirming, setConfirming] = useState<CampaignAction | null>(null);
   const [testing, setTesting] = useState(false);
 
   if (campaign.isLoading) {
@@ -77,7 +77,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
 
 // Actions allowed IN THIS STATE — the same table as the server's state machine,
 // which performs the actual rejection.
-  const available: AcaoDeCampanha[] = [];
+  const available: CampaignAction[] = [];
   // Also cancel from draft and prepared: stopping is a legitimate decision
   // before completion, and the earlier it happens, the safer it is.
   if (c.status === "draft") available.push("preparar", "cancelar");
@@ -108,7 +108,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
-            <EstadoDaCampanha status={c.status} />
+            <CampaignState status={c.status} />
           </div>
           {c.failure_code && (
             <p className="mt-1 text-sm text-warning-fg" data-testid="motivo-da-pausa">
@@ -156,7 +156,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
                     : c.velocidade === "rapida"
                       ? t("Fast sending: everything goes out in about {n} min.").replace(
                           "{n}",
-                          String(minutosParaEnviar(c.snapshot_eligible ?? 0, "rapida")),
+                          String(minutesToSend(c.snapshot_eligible ?? 0, "rapida")),
                         )
                       : t("Sending follows the number's pace and can take hours.")
                 }`
@@ -232,7 +232,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
       <Card className="space-y-2 p-4">
         <h2 className="font-medium">{t("Message")}</h2>
         {c.message_mode === "template" ? (
-          <ModeloDaCampanhaNoDetalhe campanha={c} />
+          <CampaignDetailTemplate campanha={c} />
         ) : (
           <>
             {c.email_subject && (
@@ -363,10 +363,10 @@ function CampaignTest({
 }
 
 /** What happens to respondents: which pipeline receives the card and who handles it. */
-function CampaignDestination({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
+function CampaignDestination({ campanha: campaign }: { campanha: CampaignDetails }) {
   const t = useT();
-  const pipelines = useFunis();
-  const agents = useAgentesPublicados();
+  const pipelines = usePipelines();
+  const agents = usePublishedAgents();
   if (!campaign.pipeline_id && !campaign.agent_id) return null;
 
   const pipeline = (pipelines.data ?? []).find((f) => f.id === campaign.pipeline_id);
@@ -390,7 +390,7 @@ function CampaignDestination({ campanha: campaign }: { campanha: CampanhaDetalha
 }
 
 /** Which numbers the campaign sends through. */
-function CampaignNumbers({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
+function CampaignNumbers({ campanha: campaign }: { campanha: CampaignDetails }) {
   const t = useT();
   const channels = useChannelSessions();
   const extras = campaign.channel_session_ids ?? [];
@@ -419,33 +419,33 @@ function CampaignNumbers({ campanha: campaign }: { campanha: CampanhaDetalhada }
 }
 
 /** The pace, editable while the campaign is RUNNING. */
-function CampaignPacing({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
+function CampaignPacing({ campanha: campaign }: { campanha: CampaignDetails }) {
   const t = useT();
-  const edit = useEditarCampanha(campaign.id);
+  const edit = useEditCampaign(campaign.id);
   const [interval, campaignSetInterval] = useState(text(campaign.intervalo_segundos));
   const [dailyCap, setDailyCap] = useState(text(campaign.teto_diario));
   const [hourlyCap, setHourlyCap] = useState(text(campaign.teto_horario));
   const [start, setStart] = useState(text(campaign.janela_inicio_hora));
   const [end, setEnd] = useState(text(campaign.janela_fim_hora));
-  const [speed, setSpeed] = useState<Velocidade>(campaign.velocidade ?? "gradual");
+  const [speed, setSpeed] = useState<Speed>(campaign.velocidade ?? "gradual");
   const [inBubbles, setInBubbles] = useState(campaign.split_messages === true);
   const isOfficial = campaign.message_mode === "template";
   // Broadcast exists only when the number's provider supports it (migration 0712), and
   // the variables deciding its suitability come from this campaign's template.
-  const channelData = useModelosDaCampanha(isOfficial ? campaign.channel_session_id : "");
+  const channelData = useCampaignTemplates(isOfficial ? campaign.channel_session_id : "");
   const numberBroadcast = isOfficial && channelData.data?.transmissao === true;
   const campaignTemplate =
     channelData.data?.modelos.find(
       (m) => m.name === campaign.provider_template_name && m.language === campaign.provider_template_language,
     ) ?? null;
-  const broadcastVariables = variaveisParaOBroadcast(campaignTemplate, campaign.provider_template_variables);
-  const effectiveSpeed: Velocidade = !isOfficial
+  const broadcastVariables = buildBroadcastVariables(campaignTemplate, campaign.provider_template_variables);
+  const effectiveSpeed: Speed = !isOfficial
     ? "gradual"
     : speed === "transmissao" && !numberBroadcast && !channelData.isLoading
       ? "rapida"
       : speed;
   const inBroadcastMode = effectiveSpeed === "transmissao";
-  const broadcastBlocked = inBroadcastMode && variaveisQueImpedemOBroadcast(broadcastVariables).length > 0;
+  const broadcastBlocked = inBroadcastMode && variablesBlockingBroadcast(broadcastVariables).length > 0;
   // The provider already has the list: speed can no longer change (the route rejects it).
   const listDelivered = !!campaign.provider_broadcast_id;
 
@@ -462,7 +462,7 @@ function CampaignPacing({ campanha: campaign }: { campanha: CampanhaDetalhada })
           )}
         </p>
       </div>
-      <VelocidadeDaCampanha
+      <CampaignSpeed
         valor={effectiveSpeed}
         onChange={setSpeed}
         ehOficial={isOfficial}
@@ -603,7 +603,7 @@ function MetricValue({ titulo: title, valor: value }: { titulo: string; valor: n
   );
 }
 
-const ACTION_LABEL: Record<AcaoDeCampanha, string> = {
+const ACTION_LABEL: Record<CampaignAction, string> = {
   preparar: "Prepare list",
   iniciar: "Start sending",
   agendar: "Schedule",

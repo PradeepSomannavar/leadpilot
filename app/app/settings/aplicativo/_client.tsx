@@ -43,7 +43,7 @@ function Caixa({ estado, children }: { estado: string; children: ReactNode }) {
   );
 }
 
-export function AplicativoNoCelular() {
+export function MobileApp() {
   const t = useT();
   const temPedido = useInstallationRequest();
   const [aparelho, setAparelho] = useState<Aparelho | null>(null);

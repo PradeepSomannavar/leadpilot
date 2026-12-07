@@ -58,9 +58,9 @@ describe("App Router server file does not import \"use client\" module value", (
 
   it("control: the form that broke /admin/cobranca is accused; component and type pass", () => {
     const origin = path.join(ROOT, "app/admin/(protected)/cobranca/page.tsx");
-    expect(valuesOfCustomer(origin, 'import { ABAS_DA_COBRANCA, AbasDaCobranca, type AbaDaCobranca } from "./_abas";')).toEqual([
-      "ABAS_DA_COBRANCA ← app/admin/(protected)/cobranca/_abas.tsx",
+    expect(valuesOfCustomer(origin, 'import { BILLING_TABS, BillingTabs, type BillingTab } from "./_abas";')).toEqual([
+      "BILLING_TABS ← app/admin/(protected)/cobranca/_abas.tsx",
     ]);
-    expect(valuesOfCustomer(origin, 'import { AbasDaCobranca } from "./_abas";')).toEqual([]);
+    expect(valuesOfCustomer(origin, 'import { BillingTabs } from "./_abas";')).toEqual([]);
   });
 });

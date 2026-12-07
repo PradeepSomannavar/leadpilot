@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { opcoesDeMencao, type MembroDeMencao } from "@/components/inbox/composer/MentionMenu";
+import { mentionOptions, type MentionMember } from "@/components/inbox/composer/MentionMenu";
 
 
 const t = (text: string) => text;
 
-const TEAM: MembroDeMencao[] = [
+const TEAM: MentionMember[] = [
   { user_id: "u-andreia", full_name: "Andréia Souza" },
   { user_id: "u-joao", full_name: "Joao Pereira" },
   { user_id: "u-leticia", full_name: "Letícia Lima" },
   { user_id: "u-sem-nome", full_name: null },
 ];
 
-const ids = (query: string) => opcoesDeMencao(TEAM, query, t).map((o) => o.membro.user_id);
+const ids = (query: string) => mentionOptions(TEAM, query, t).map((o) => o.membro.user_id);
 
 describe("#4071 — the mention house without an accent, on both sides", () => {
   it("⭐ 'andreia' thinks 'Andréia Souza' — and the label comes out WITH an accent", () => {
-    const achados = opcoesDeMencao(TEAM, "andreia", t);
+    const achados = mentionOptions(TEAM, "andreia", t);
 
     expect(achados.map((o) => o.membro.user_id)).toEqual(["u-andreia"]);
     expect(achados[0]!.rotulo).toBe("Andréia Souza");
   });
 
   it("⭐ 'Andréia' finds the registered member WITHOUT an accent ('Joao')", () => {
-    const achados = opcoesDeMencao(TEAM, "joão", t);
+    const achados = mentionOptions(TEAM, "joão", t);
 
     expect(achados.map((o) => o.membro.user_id)).toEqual(["u-joao"]);
     expect(achados[0]!.rotulo).toBe("Joao Pereira");

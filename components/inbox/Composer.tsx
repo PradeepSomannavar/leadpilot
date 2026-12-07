@@ -19,22 +19,22 @@ import { AudioRecorder } from "@/components/inbox/composer/AudioRecorder";
 import { ReplyReviewPanel } from "@/components/inbox/composer/ReplyReviewPanel";
 import { DraftReplyButton } from "@/components/inbox/composer/DraftReplyButton";
 import { EmojiButton } from "@/components/inbox/composer/EmojiButton";
-import { anexoLevaLegenda, indiceDaLegenda } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
 import {
   MentionMenu,
-  opcoesDeMencao,
-  resolverMencao,
-  type OpcaoDeMencao,
+  mentionOptions,
+  resolveMention,
+  type MentionOption,
 } from "@/components/inbox/composer/MentionMenu";
 import { resolveSlash, TemplateMenu } from "@/components/inbox/composer/TemplateMenu";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useCreateNote } from "@/hooks/inbox/useCreateNote";
-import { useGruposDeRespostas, useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
+import { useReplyGroups, useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { useUploadMedia, type DestinoDoUpload } from "@/hooks/inbox/useUploadMedia";
-import { useRascunhoAssistido } from "@/hooks/inbox/useRascunhoAssistido";
+import { useUploadMedia, type UploadDestination } from "@/hooks/inbox/useUploadMedia";
+import { useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
 import { clipboardImage } from "@/lib/inbox/clipboard-image";
 import {
   interpolateTemplate,
@@ -59,11 +59,11 @@ import {
 } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import { type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import type { Message } from "@/lib/types/messaging";
-import { MensagensAgendadasBotao } from "./MensagensAgendadas";
+import { ScheduledMessagesButton } from "./MensagensAgendadas";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -165,12 +165,12 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const upload = useUploadMedia();
   const createNote = useCreateNote();
   const templates = useMessageTemplates();
-  const groups = useGruposDeRespostas();
+  const groups = useReplyGroups();
   const slash = resolveSlash(text);
   if (menuDismissed && !slash.open) setMenuDismissed(false);
   const menuOpen = mode === "reply" && slash.open && !menuDismissed;
 
-  const { sugestao: suggestion, invalidar: invalidate } = useRascunhoAssistido(
+  const { sugestao: suggestion, invalidar: invalidate } = useAssistedDraft(
     conversationId,
     mode === "reply" && !blockedReason,
   );
@@ -180,9 +180,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     displayName: contactDisplayName ?? null,
   };
 
-  const trigger = mode === "note" && !mentionDismissed ? resolverMencao(text, caret) : null;
+  const trigger = mode === "note" && !mentionDismissed ? resolveMention(text, caret) : null;
   const members = useAssignableMembers(trigger !== null);
-  const options = trigger ? opcoesDeMencao(members.data ?? [], trigger.query, t) : [];
+  const options = trigger ? mentionOptions(members.data ?? [], trigger.query, t) : [];
   const mentionOpen = trigger !== null;
   const optionCurrent = options[mentionIndex] ?? options[0];
 
@@ -230,8 +230,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     });
   }
 
-  function chooseMention(option: OpcaoDeMencao): void {
-    const triggerHere = resolverMencao(text, caret);
+  function chooseMention(option: MentionOption): void {
+    const triggerHere = resolveMention(text, caret);
     if (!triggerHere) return;
     const inserted = `@${option.rotulo} `;
     const newLocal = text.slice(0, triggerHere.start) + inserted + text.slice(caret);
@@ -384,7 +384,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       );
       setPendingIn("reply");
       setPendingFiles(filesLocal);
-      if (filesLocal.some(anexoLevaLegenda)) {
+      if (filesLocal.some(attachmentSupportsCaption)) {
         setCaptionInitial(payload.texto);
         setText("");
       } else {
@@ -404,8 +404,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       setCaptionInitial(null);
       return;
     }
-    const destination: DestinoDoUpload = pendingIn === "note" ? "nota" : "mensagem";
-    const indexCaption = indiceDaLegenda(pendingFiles);
+    const destination: UploadDestination = pendingIn === "note" ? "nota" : "mensagem";
+    const indexCaption = captionIndex(pendingFiles);
     const captionLocal =
       destination === "nota" ? caption : indexLocal2 === indexCaption ? caption || undefined : undefined;
     void upload
@@ -683,7 +683,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           </div>
         )}
         {mode === "reply" && (
-          <BarraDeRecursos
+          <ToolsBar
             recursos={templates.data ?? []}
             grupos={groups.data ?? []}
             disabled={responseBlocked || draftInField}
@@ -743,7 +743,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               setCaret(pos);
               setMentionIndex(0);
               setMentions((currentLocal6) => pruneMentionsAfterEdit(text, e.target.value, currentLocal6));
-              if (!resolverMencao(e.target.value, pos)) setMentionDismissed(false);
+              if (!resolveMention(e.target.value, pos)) setMentionDismissed(false);
               autoresize();
             }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
@@ -768,7 +768,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             aria-label={t("Message")}
           />
           {appointmentEnabled && mode === "reply" ? (
-            <MensagensAgendadasBotao
+            <ScheduledMessagesButton
               conversationId={conversationId}
               textoInicial={text}
               aberto={calendarOpen}
@@ -804,7 +804,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         }}
         onRemove={(indexLocal3, caption) => {
           const rest = pendingFiles.filter((_, i) => i !== indexLocal3);
-          if (rest.length === 0 || (pendingIn !== "note" && indiceDaLegenda(rest) === -1)) {
+          if (rest.length === 0 || (pendingIn !== "note" && captionIndex(rest) === -1)) {
             setPendingFiles(rest);
             setCaptionInitial(null);
             if (caption) writeInField(caption, false);

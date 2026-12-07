@@ -13,7 +13,7 @@ interface ModeResponse {
   data: { ai_com_dono: boolean; dono_preservado: string | null };
 }
 
-export function useIaComDono() {
+export function useAiWithOwner() {
   const qc = useQueryClient();
 
   return useMutation({

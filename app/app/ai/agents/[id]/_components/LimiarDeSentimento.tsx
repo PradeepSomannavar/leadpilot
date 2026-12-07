@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** "Sentiment threshold" card on the AGENT screen (issue #2209). */
-export function LimiarDeSentimento({ agentId, inicial: initialValue, disabled }: Props) {
+export function SentimentThreshold({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
   const savedValue = typeof initialValue === "number" ? initialValue : DEFAULT_SENTIMENT_THRESHOLD;
   const [text, setText] = useState(String(savedValue));

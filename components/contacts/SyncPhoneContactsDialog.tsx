@@ -14,7 +14,7 @@ import {
   type ChannelProvider,
 } from "@/lib/channels/capabilities";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
-import { useSyncPhoneContacts, type ResumoDaAgenda } from "@/hooks/contacts/useSyncPhoneContacts";
+import { useSyncPhoneContacts, type AddressBookSummary } from "@/hooks/contacts/useSyncPhoneContacts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,7 +37,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
   const channels = useChannelSessions({ enabled: open });
   const sync = useSyncPhoneContacts();
   const [chosen, setChosen] = useState<string | null>(null);
-  const [summary, setSummary] = useState<ResumoDaAgenda | null>(null);
+  const [summary, setSummary] = useState<AddressBookSummary | null>(null);
   const [resumption, setResumption] = useState(0);
   const [failure, setFailure] = useState<{ mensagem: string; acervo: boolean } | null>(null);
 

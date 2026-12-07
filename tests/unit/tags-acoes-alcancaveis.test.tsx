@@ -7,7 +7,7 @@ import type { VocabularyRow } from "@/lib/schemas/tags";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { PainelDeTags } from "@/app/app/settings/tags/_painel";
+import { TagsPanel } from "@/app/app/settings/tags/_painel";
 
 const VIP: VocabularyRow = {
   tag: "vip",
@@ -24,7 +24,7 @@ function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP]} idioma="en" />
+      <TagsPanel tags={[VIP]} idioma="en" />
     </QueryClientProvider>,
   );
 }

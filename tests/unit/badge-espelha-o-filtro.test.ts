@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  contagemSoNaoLidas,
-  filtrosAuxiliaresDaContagem,
+  unreadOnlyCount,
+  auxiliaryCountFilters,
 } from "@/app/api/v1/conversations/counts/route";
 import { applyMarker, markerPredicate } from "@/lib/inbox/marcador-da-conversa";
 
@@ -37,30 +37,30 @@ function queryThatRecords(): { consulta: QueryFalse; ors: string[] } {
 
 describe("what filters does the count apply", () => {
   it("the channel becomes equality — it is a real column", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("channel_session_id=abc"))).toContainEqual([
+    expect(auxiliaryCountFilters(sp("channel_session_id=abc"))).toContainEqual([
       "channel_session_id",
       "abc",
     ]);
   });
 
   it("the marker does NOT become equality in a column that does not exist (#1223)", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("tag=urgente"))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("tag=urgente"))).toEqual([]);
   });
 
   it("unread is read separately, because it is not equality but `> 0`", () => {
-    expect(contagemSoNaoLidas(sp("unread=true"))).toBe(true);
-    expect(contagemSoNaoLidas(sp(""))).toBe(false);
+    expect(unreadOnlyCount(sp("unread=true"))).toBe(true);
+    expect(unreadOnlyCount(sp(""))).toBe(false);
   });
 
   it("CONTROL: no URL filter, no extra predicates", () => {
 
 
-    expect(filtrosAuxiliaresDaContagem(sp(""))).toEqual([]);
-    expect(filtrosAuxiliaresDaContagem(sp("tag="))).toEqual([]);
+    expect(auxiliaryCountFilters(sp(""))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("tag="))).toEqual([]);
   });
 
   it("the search does NOT enter, and this is a declared decision", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("search=paulo"))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("search=paulo"))).toEqual([]);
   });
 });
 

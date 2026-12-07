@@ -34,11 +34,11 @@ const entradaSchema = z.object({
   codeVerifier: z.string().min(43).max(128),
 });
 
-export type ConectarLoginCodexResult = { ok: true } | { ok: false; error: string };
+export type ConnectCodexLoginResult = { ok: true } | { ok: false; error: string };
 
-export async function conectarLoginCodex(
+export async function connectCodexLogin(
   input: z.infer<typeof entradaSchema>,
-): Promise<ConectarLoginCodexResult> {
+): Promise<ConnectCodexLoginResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
@@ -178,10 +178,10 @@ export async function conectarLoginCodex(
   return { ok: true };
 }
 
-export type DesconectarLoginCodexResult = { ok: true } | { ok: false; error: string };
+export type DisconnectCodexLoginResult = { ok: true } | { ok: false; error: string };
 
 /** DISCONNECT the company account by deleting its row. */
-export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCodexResult> {
+export async function disconnectCodexLoginNow(): Promise<DisconnectCodexLoginResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);

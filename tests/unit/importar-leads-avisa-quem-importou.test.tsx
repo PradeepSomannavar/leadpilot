@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ImportarLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
@@ -15,7 +15,7 @@ afterEach(() => {
 async function importWith(answer: { ok: boolean; corpo: unknown }, onImported?: () => void) {
   const fetchFalse = vi.fn(async () => ({ ok: answer.ok, json: async () => answer.corpo }));
   vi.stubGlobal("fetch", fetchFalse);
-  render(<ImportarLeads funis={[{ id: "funil", name: "Cold Call" } as never]} onImportado={onImported} />);
+  render(<ImportLeads funis={[{ id: "funil", name: "Cold Call" } as never]} onImportado={onImported} />);
   fireEvent.click(screen.getByTestId("abrir-importar-leads"));
   const entry = (await screen.findByTestId("arquivo-de-leads")) as HTMLInputElement;
   fireEvent.change(entry, { target: { files: [new File(["nome,telefone\nAna,11999999999"], "leads.csv", { type: "text/csv" })] } });

@@ -22,11 +22,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A malformed ID never reaches Postgres (which would respond with 500 for `22P02`). */
-export function ehUuid(value: string): boolean {
+export function isUuid(value: string): boolean {
   return UUID_RE.test(value);
 }
 
-export interface TelefoneCtx {
+export interface PhoneCtx {
   supabase: SupabaseClient;
   organizationId: string;
   contactId: string;
@@ -36,7 +36,7 @@ export interface TelefoneCtx {
 }
 
 /** The API response shape for an additional number (intentionally without `wa_lid`). */
-export interface TelefoneExtraApi {
+export interface ExtraPhoneApi {
   id: string;
   phone_number: string;
   type: string;
@@ -58,11 +58,11 @@ interface PhoneRow {
 
 const ADDITIONAL_PHONE_COLUMNS = "id, phone_number, tipo, whatsapp, rotulo, origem, created_at";
 
-function language(ctx: TelefoneCtx): Idioma {
+function language(ctx: PhoneCtx): Idioma {
   return ctx.idioma ?? "en";
 }
 
-function mapAdditionalPhone(row: PhoneRow): TelefoneExtraApi {
+function mapAdditionalPhone(row: PhoneRow): ExtraPhoneApi {
   return {
     id: row.id,
     phone_number: row.phone_number,
@@ -74,12 +74,12 @@ function mapAdditionalPhone(row: PhoneRow): TelefoneExtraApi {
   };
 }
 
-function databaseError(ctx: TelefoneCtx, message: string): ApiError {
+function databaseError(ctx: PhoneCtx, message: string): ApiError {
   return new ApiError(500, "internal_error", undefined, ctx.requestId, message);
 }
 
 /** 23505: the number (or `lid`) already belongs to another active record in the organization. */
-function phoneInUseError(ctx: TelefoneCtx, message?: string): ApiError {
+function phoneInUseError(ctx: PhoneCtx, message?: string): ApiError {
   return new ApiError(
     409,
     "phone_in_use",
@@ -93,7 +93,7 @@ function phoneInUseError(ctx: TelefoneCtx, message?: string): ApiError {
  * The active contact record in the organization, or 404. As with contact PATCH,
  * merged and anonymized records cannot receive new numbers.
  */
-async function loadActiveContact(ctx: TelefoneCtx): Promise<{ id: string; phone_number: string | null }> {
+async function loadActiveContact(ctx: PhoneCtx): Promise<{ id: string; phone_number: string | null }> {
   const { data, error } = await ctx.supabase
     .from("contacts")
     .select("id, phone_number")
@@ -119,7 +119,7 @@ async function loadActiveContact(ctx: TelefoneCtx): Promise<{ id: string; phone_
  * The E.164 number, using the SAME rules as `PATCH /contacts/{id}` (`telefoneDoPais`):
  * in Brazil, national numbers get +55; elsewhere, the input must already be E.164.
  */
-async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
+async function normalizePhone(ctx: PhoneCtx, raw: string): Promise<string> {
   const profile = await organizationProfile(ctx.supabase, ctx.organizationId);
   const isBrazilian = profile.codigo === DEFAULT_COUNTRY;
   const e164 = isBrazilian
@@ -142,7 +142,7 @@ async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
 }
 
 /** Records that the contact gained a primary number, as contact PATCH already does. */
-async function emitPhoneAdded(ctx: TelefoneCtx, phoneNumber: string): Promise<void> {
+async function emitPhoneAdded(ctx: PhoneCtx, phoneNumber: string): Promise<void> {
   await createAdminClient()
     .rpc("emit_event", {
       p_event_type: "contact.phone_added",
@@ -158,7 +158,7 @@ async function emitPhoneAdded(ctx: TelefoneCtx, phoneNumber: string): Promise<vo
 }
 
 async function auditPhoneChange(
-  ctx: TelefoneCtx,
+  ctx: PhoneCtx,
   action: AuditAction,
   contactId: string,
   metadata: Record<string, unknown>,
@@ -178,10 +178,10 @@ async function auditPhoneChange(
  * `POST /contacts/{id}/phones`. With NO primary number, the number becomes primary
  * (`became_primary`). Otherwise it becomes an additional number with origin `manual`.
  */
-export async function adicionarTelefone(
-  ctx: TelefoneCtx,
+export async function addPhone(
+  ctx: PhoneCtx,
   input: ExtraPhoneCreate,
-): Promise<{ became_primary: true } | TelefoneExtraApi> {
+): Promise<{ became_primary: true } | ExtraPhoneApi> {
   const contact = await loadActiveContact(ctx);
   const phoneNumber = await normalizePhone(ctx, input.phone_number);
 
@@ -235,10 +235,10 @@ export async function adicionarTelefone(
 
 /** A new number for a record that already has a primary number (or just gained one in a race). */
 async function insertAdditionalPhone(
-  ctx: TelefoneCtx,
+  ctx: PhoneCtx,
   phoneNumber: string,
   input: ExtraPhoneCreate,
-): Promise<TelefoneExtraApi> {
+): Promise<ExtraPhoneApi> {
   const row: Record<string, unknown> = {
     organization_id: ctx.organizationId,
     contact_id: ctx.contactId,
@@ -269,11 +269,11 @@ async function insertAdditionalPhone(
 }
 
 /** `PATCH /contacts/{id}/phones/{phoneId}`: type, WhatsApp, and label. */
-export async function editarTelefoneExtra(
-  ctx: TelefoneCtx,
+export async function editExtraPhone(
+  ctx: PhoneCtx,
   phoneId: string,
   input: ExtraPhonePatch,
-): Promise<TelefoneExtraApi> {
+): Promise<ExtraPhoneApi> {
   await loadActiveContact(ctx);
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.type !== undefined) patch.tipo = input.type;
@@ -300,7 +300,7 @@ export async function editarTelefoneExtra(
 }
 
 /** `DELETE /contacts/{id}/phones/{phoneId}`. */
-export async function removerTelefoneExtra(ctx: TelefoneCtx, phoneId: string): Promise<void> {
+export async function removeExtraPhone(ctx: PhoneCtx, phoneId: string): Promise<void> {
   await loadActiveContact(ctx);
   const { data, error } = await ctx.supabase
     .from("contact_phones")
@@ -319,7 +319,7 @@ export async function removerTelefoneExtra(ctx: TelefoneCtx, phoneId: string): P
  * `POST /contacts/{id}/phones/{phoneId}/primary`: switch numbers in one operation
  * using `fn_tornar_telefone_principal` (migration 9048).
  */
-export async function tornarTelefonePrincipal(ctx: TelefoneCtx, phoneId: string): Promise<void> {
+export async function makePhonePrimary(ctx: PhoneCtx, phoneId: string): Promise<void> {
   const { error } = await ctx.supabase.rpc("fn_tornar_telefone_principal", {
     p_org: ctx.organizationId,
     p_contato: ctx.contactId,
@@ -336,7 +336,7 @@ export async function tornarTelefonePrincipal(ctx: TelefoneCtx, phoneId: string)
   });
 }
 
-function phoneNotFoundError(ctx: TelefoneCtx): ApiError {
+function phoneNotFoundError(ctx: PhoneCtx): ApiError {
   return new ApiError(
     404,
     "not_found",

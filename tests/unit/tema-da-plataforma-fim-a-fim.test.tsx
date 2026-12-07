@@ -16,7 +16,7 @@ vi.mock("@/lib/instalacao/config", () => ({
   revertToEnvironment: vi.fn(),
 }));
 
-import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
+import { PlatformThemeStyle } from "@/app/tema-da-plataforma";
 import { invalidatePlatformTheme } from "@/lib/extensions/tema-da-plataforma";
 
 const INSTALLATION = {
@@ -67,7 +67,7 @@ async function documentLayout() {
     <html lang="pt-BR" data-theme="light">
       {/* eslint-disable-next-line @next/next/no-head-element -- the test document IS
           the root layout `<html>`; it is not a Next page, but the SSR it performs. */}
-      <head>{await EstiloDoTemaDaPlataforma()}</head>
+      <head>{await PlatformThemeStyle()}</head>
       <body />
     </html>,
   );

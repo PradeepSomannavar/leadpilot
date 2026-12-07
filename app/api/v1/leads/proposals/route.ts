@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 /** How many past decisions the tab shows. History is context, not an archive. */
 const HISTORY_LIMIT = 50;
 
-export interface PropostaPendente {
+export interface PendingProposal {
   lead_id: string;
   lead_title: string;
   stage_name: string | null;
@@ -28,7 +28,7 @@ export interface PropostaPendente {
   proposed_at: string;
 }
 
-export interface DecisaoPassada {
+export interface PastDecision {
   activity_id: string;
   lead_id: string;
   lead_title: string;
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Ambiguous proposals DON'T enter this list: they already appear in the alerts box,
   // and repeating them here would make the same case demand action in two places.
   const leadIds = [...byLead.keys()];
-  const pending: PropostaPendente[] = [];
+  const pending: PendingProposal[] = [];
 
   if (leadIds.length > 0) {
     const { data: leads, error: leadsErr } = await supabase
@@ -140,7 +140,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   ];
   const names = await agentNames(orgId, userIds);
 
-  const history: DecisaoPassada[] = rows.map((d) => ({
+  const history: PastDecision[] = rows.map((d) => ({
     activity_id: d.id,
     lead_id: d.lead_id ?? "",
     lead_title: d.crm_leads?.title ?? translate("(deal removed)", user.idioma),

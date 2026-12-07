@@ -1,14 +1,14 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 import { apiClient } from "@/lib/api/client";
 import { type ListFilters, listFilterParams } from "@/lib/kanban/filtros-da-lista";
 import type { Lead } from "@/lib/types/leads";
 
-export const LEADS_POR_PAGINA = 50;
+export const LEADS_PER_PAGE = 50;
 
-export interface PaginaDeLeads {
+export interface LeadsPage {
   leads: Lead[];
   page: number;
   perPage: number;
@@ -24,25 +24,25 @@ type RouteResponse = {
   };
 };
 
-export function chaveDosLeadsPaginados(
+export function paginatedLeadsKey(
   pipelineId: string | null,
   page: number,
   filters: ListFilters = {},
 ) {
-  return [...chaveDoQuadro(pipelineId), "lista", page, listFilterParams(filters)] as const;
+  return [...boardKey(pipelineId), "lista", page, listFilterParams(filters)] as const;
 }
 
-export function useLeadsPaginados(
+export function usePaginatedLeads(
   pipelineId: string | null,
   page: number,
   filters: ListFilters = {},
-  perPage: number = LEADS_POR_PAGINA,
+  perPage: number = LEADS_PER_PAGE,
 ) {
   const fromFilter = listFilterParams(filters);
   return useQuery({
-    queryKey: chaveDosLeadsPaginados(pipelineId, page, filters),
+    queryKey: paginatedLeadsKey(pipelineId, page, filters),
     enabled: !!pipelineId,
-    queryFn: async (): Promise<PaginaDeLeads> => {
+    queryFn: async (): Promise<LeadsPage> => {
       const res = await apiClient.get<RouteResponse>(
         `/api/v1/pipelines/${pipelineId}/leads?page=${page}&per_page=${perPage}` +
           (fromFilter ? `&${fromFilter}` : ""),

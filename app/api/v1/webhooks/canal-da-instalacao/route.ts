@@ -10,7 +10,7 @@ import { resolveInstallationInbound } from "@/lib/channels/entrada-da-instalacao
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { processarEntradaDoCanal } from "../_entrada-do-canal";
+import { processChannelInbound } from "../_entrada-do-canal";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({ status: "ignored", reason: entrada.motivo }, { requestId });
   }
 
-  return processarEntradaDoCanal(admin, {
+  return processChannelInbound(admin, {
     sessao: entrada.sessao,
     rawBody,
     headers: req.headers,

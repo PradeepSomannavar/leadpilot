@@ -22,9 +22,9 @@ const entradaSchema = z.object({
   posVendaDias: z.number().int().min(0).max(365),
 });
 
-export type EntradaClientePelaVenda = z.infer<typeof entradaSchema>;
+export type CustomerFromSaleInput = z.infer<typeof entradaSchema>;
 
-export type ResultadoClientePelaVenda =
+export type CustomerFromSaleResult =
   | { ok: true; ligado: boolean; posVendaDias: number }
   | {
       ok: false;
@@ -37,9 +37,9 @@ export type ResultadoClientePelaVenda =
         | "erro_ao_gravar";
     };
 
-export async function definirClientePelaVenda(
-  input: EntradaClientePelaVenda,
-): Promise<ResultadoClientePelaVenda> {
+export async function setCustomerFromSale(
+  input: CustomerFromSaleInput,
+): Promise<CustomerFromSaleResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

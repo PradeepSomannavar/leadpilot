@@ -16,11 +16,11 @@ export const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-export type StatusDeTenant = z.infer<typeof querySchema>["status"];
+export type TenantStatus = z.infer<typeof querySchema>["status"];
 
-export interface FiltrosDeTenants {
+export interface TenantFilters {
   q?: string;
-  status?: StatusDeTenant;
+  status?: TenantStatus;
   cursor?: string;
   limit: number;
 }
@@ -46,7 +46,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
 
 // The read
 
-export interface PaginaDeTenants {
+export interface TenantsPage {
   page: AdminTenantRow[];
   has_more: boolean;
   nextCursor: string | null;
@@ -54,10 +54,10 @@ export interface PaginaDeTenants {
   error: { message: string } | null;
 }
 
-export async function listarTenants(
+export async function listTenants(
   admin: ReturnType<typeof createAdminClient>,
-  filters: FiltrosDeTenants,
-): Promise<PaginaDeTenants> {
+  filters: TenantFilters,
+): Promise<TenantsPage> {
   const { q, status, cursor, limit } = filters;
   const cursorPayload = cursor ? decodeCursor(cursor) : null;
 

@@ -15,7 +15,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { validaIdDaRota } from "../_id";
+import { validateRouteId } from "../_id";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  const invalido = validaIdDaRota(id, requestId);
+  const invalido = validateRouteId(id, requestId);
   if (invalido) return invalido;
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });

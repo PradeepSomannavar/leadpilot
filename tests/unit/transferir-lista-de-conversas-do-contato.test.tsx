@@ -8,7 +8,7 @@ const members = [{ user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "eu-mesmo-0000" } }),
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: members, isLoading: false }),
@@ -17,13 +17,13 @@ vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
-  useContinuarPorOutroNumero: () => ({ mutate: vi.fn(), isPending: false }),
+  useContinueFromAnotherNumber: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
-  usePreviaDaTransferencia: () => ({ data: { numero: null, negocio: null }, isSuccess: true }),
+  useTransferPreview: () => ({ data: { numero: null, negocio: null }, isSuccess: true }),
 }));
 vi.mock("@/hooks/inbox/useConversasDoContato", () => ({
-  useConversasDoContato: () => ({ data: conversations.valor, isSuccess: true }),
+  useContactConversations: () => ({ data: conversations.valor, isSuccess: true }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),

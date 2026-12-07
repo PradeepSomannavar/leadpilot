@@ -13,7 +13,7 @@ import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { metaStageEvent, META_EVENT_VALUES } from "@/lib/conversoes/regras-meta";
 
-export type SalvarRegrasMetaResult =
+export type SaveMetaRulesResult =
   | { ok: true }
   | {
       ok: false;
@@ -41,11 +41,11 @@ const entradaSchema = z
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoMetaInput = z.input<typeof ruleSchema>;
+export type MetaConversionRuleInput = z.input<typeof ruleSchema>;
 
-export async function salvarRegrasDeConversaoMeta(
-  input: RegraDeConversaoMetaInput[],
-): Promise<SalvarRegrasMetaResult> {
+export async function saveMetaConversionRules(
+  input: MetaConversionRuleInput[],
+): Promise<SaveMetaRulesResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { ConexoesShell } from "@/components/connections/ConexoesShell";
+import { ConnectionsShell } from "@/components/connections/ConexoesShell";
 import { CHANNEL_LABEL as ROTULO_DO_ROBO } from "@/lib/channels/bot/connect";
 import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
@@ -41,7 +41,7 @@ export default async function ConnectionsPage() {
           )}
         </p>
       </header>
-      <ConexoesShell
+      <ConnectionsShell
         wahaConfigured={wahaConfigured}
         wacallsConfigured={wacallsConfigured}
         graphParceiro={graphPartnerChannelEnabled() ? { label: GRAPH_PARTNER_LABEL } : null}

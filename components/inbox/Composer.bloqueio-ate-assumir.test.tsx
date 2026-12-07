@@ -36,7 +36,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
-  useRascunhoAssistido: () => ({ sugestao: { id: "d1", status: "pending" }, invalidar: () => {} }),
+  useAssistedDraft: () => ({ sugestao: { id: "d1", status: "pending" }, invalidar: () => {} }),
 }));
 vi.mock("@/components/inbox/composer/DraftReplyButton", () => ({
   DraftReplyButton: () => null,
@@ -46,7 +46,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: vi.fn(() => null) }));
@@ -67,8 +67,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({ AttachMenu: () => null }));

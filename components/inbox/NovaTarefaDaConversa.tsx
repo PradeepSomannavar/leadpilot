@@ -1,9 +1,9 @@
 "use client";
 
-import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
+import { TaskForm } from "@/app/app/tasks/_components/FormularioDeTarefa";
 import { useTasks } from "@/hooks/tasks/useTasks";
 
-export function NovaTarefaDaConversa({
+export function NewConversationTask({
   contactId,
   leadId,
   demandaId: requestId,
@@ -18,7 +18,7 @@ export function NovaTarefaDaConversa({
 }) {
   const { criarTarefa: createTask } = useTasks({ contact_id: contactId, aberto: true });
   return (
-    <FormularioDeTarefa
+    <TaskForm
       aberto
       aoMudarAbertura={(open) => {
         if (!open) onClose();

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
 import { outputBranding } from "@/lib/branding/saida";
@@ -123,7 +123,7 @@ export default async function SignupPage({
         <p className="text-center text-xs text-muted-foreground">{t("To make sure the selected plan is the one you subscribe to, complete sign-up with email and password.")}</p>
       ) : (
         <>
-          <EntrarComGoogle convite={invitation?.token} />
+          <SignInWithGoogle convite={invitation?.token} />
           {plans.length > 0 && (
             <p className="text-center text-xs text-muted-foreground">{t("With Google, the company starts on the default plan. To choose another one, use email and password.")}</p>
           )}

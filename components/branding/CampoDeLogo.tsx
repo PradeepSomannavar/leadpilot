@@ -22,10 +22,10 @@ function surface(theme: "claro" | "escuro"): string {
 const SURFACE_LIGHT = surface("claro");
 const SURFACE_DARK = surface("escuro");
 
-export type EscopoDoLogo = "instalacao" | "organizacao";
+export type LogoScope = "instalacao" | "organizacao";
 
 interface Props {
-  readonly escopo: EscopoDoLogo;
+  readonly escopo: LogoScope;
   readonly logoDaCamada: { readonly url: string | null; readonly escuraUrl?: string | null };
   readonly logoHerdado: string | null;
   readonly logoEscuroHerdado?: string | null;
@@ -44,7 +44,7 @@ const ERROR_IN_PORTUGUESE: Record<string, string> = {
 const REASON_OF_LIMIT =
   "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.";
 
-export function CampoDeLogo({
+export function LogoField({
   escopo: scope,
   logoDaCamada: logoOfLayer,
   logoHerdado: logoInherited,

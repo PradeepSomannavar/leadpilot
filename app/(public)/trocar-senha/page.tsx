@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { TrocaSenhaProvisoriaForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
+import { ChangeTemporaryPasswordForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
 import { createClient } from "@/lib/supabase/server";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = () => publicPageTitle((t) => t("Change password"));
 
-export default async function TrocarSenhaPage() {
+export default async function ChangePasswordPage() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -36,7 +36,7 @@ export default async function TrocarSenhaPage() {
           )}
         </p>
       </div>
-      <TrocaSenhaProvisoriaForm />
+      <ChangeTemporaryPasswordForm />
     </div>
   );
 }

@@ -22,7 +22,7 @@ interface Intent {
   emVoo: boolean;
 }
 
-export function useEncaminharMensagem() {
+export function useForwardMessage() {
   const qc = useQueryClient();
   const t = useT();
 

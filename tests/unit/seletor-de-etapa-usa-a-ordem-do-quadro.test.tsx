@@ -17,7 +17,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  useMoedaDaOrgAtiva: () => null,
+  useActiveOrgCurrency: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () => ({ data: [] }) }));
 vi.mock("@/hooks/kanban/useAssignableAgents", () => ({ useAssignableAgents: () => ({ data: [] }) }));
@@ -34,9 +34,9 @@ vi.mock("@/lib/api/client", () => ({
 
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 import { KanbanCardActions } from "@/components/kanban/KanbanCardActions";
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
-import { chaveDoFunil } from "@/hooks/pipelines/useAgentMapping";
-import { useArquivarEtapa, useEditarEtapa } from "@/hooks/pipelines/useStages";
+import { boardKey } from "@/hooks/kanban/useBoard";
+import { pipelineKey } from "@/hooks/pipelines/useAgentMapping";
+import { useArchiveStage, useEditStage } from "@/hooks/pipelines/useStages";
 import { apiClient } from "@/lib/api/client";
 
 const PIPELINE = "p-1";
@@ -116,7 +116,7 @@ function buildBoard() {
     stages: DESORDENADAS,
     leads: [lead("l-1", "s-1", 1000), lead("l-2", "s-2", 1000)],
   };
-  qc.setQueryData<BoardData>(chaveDoQuadro(PIPELINE), pipeline);
+  qc.setQueryData<BoardData>(boardKey(PIPELINE), pipeline);
   render(
     withQuery(
       <KanbanBoard
@@ -208,10 +208,10 @@ describe("the order of the funnel is the same: board and card selector", () => {
 
 describe("write step in Settings comes to the board", () => {
   it("reordering and deactivating invalidate the QUADRO cache, not just that of the steps screen", async () => {
-    qc.setQueryData(chaveDoQuadro(PIPELINE), { pipeline: {}, stages: [], leads: [] });
-    qc.setQueryData(chaveDoFunil(PIPELINE), { etapas: [] });
+    qc.setQueryData(boardKey(PIPELINE), { pipeline: {}, stages: [], leads: [] });
+    qc.setQueryData(pipelineKey(PIPELINE), { etapas: [] });
 
-    const edit = renderHook(() => useEditarEtapa(PIPELINE), { wrapper: ({ children }) => withQuery(children) });
+    const edit = renderHook(() => useEditStage(PIPELINE), { wrapper: ({ children }) => withQuery(children) });
     await act(async () => {
       await edit.result.current.mutateAsync({ stageId: "s-3", patch: { depois_de: "s-1" } });
     });
@@ -220,13 +220,13 @@ describe("write step in Settings comes to the board", () => {
       `/api/v1/pipelines/${PIPELINE}/stages/s-3`,
       { depois_de: "s-1" },
     );
-    expect(qc.getQueryState(chaveDoQuadro(PIPELINE))?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(chaveDoFunil(PIPELINE))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(boardKey(PIPELINE))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(pipelineKey(PIPELINE))?.isInvalidated).toBe(true);
 
-    const archive = renderHook(() => useArquivarEtapa(PIPELINE), {
+    const archive = renderHook(() => useArchiveStage(PIPELINE), {
       wrapper: ({ children }) => withQuery(children),
     });
-    qc.setQueryData(chaveDoQuadro(PIPELINE), { pipeline: {}, stages: [], leads: [] });
+    qc.setQueryData(boardKey(PIPELINE), { pipeline: {}, stages: [], leads: [] });
     await act(async () => {
       await archive.result.current.mutateAsync({ stageId: "s-2", destinoId: "s-1" });
     });
@@ -234,6 +234,6 @@ describe("write step in Settings comes to the board", () => {
     expect(apiClient.delete).toHaveBeenCalledWith(
       `/api/v1/pipelines/${PIPELINE}/stages/s-2?destino=s-1`,
     );
-    expect(qc.getQueryState(chaveDoQuadro(PIPELINE))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(boardKey(PIPELINE))?.isInvalidated).toBe(true);
   });
 });

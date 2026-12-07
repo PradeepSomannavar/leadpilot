@@ -4,7 +4,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { internalDestinationsState } from "@/lib/automation/destinos-internos-autorizados";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDeDestinosInternos } from "./_form";
+import { InternalDestinationsForm } from "./_form";
 
 export const metadata = { title: "Internal destinations" };
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default async function Page() {
           )}
         </p>
       </div>
-      <FormularioDeDestinosInternos
+      <InternalDestinationsForm
         listaInicial={[...state.lista]}
         vemDoPiso={state.vemDoPiso}
       />

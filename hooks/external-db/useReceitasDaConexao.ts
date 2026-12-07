@@ -6,20 +6,20 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
 
-export interface ReceitasDaConexao {
+export interface ConnectionRecipes {
   receitas: InstanciaDeReceita[];
 }
 
 interface RecipesResponse {
-  data: ReceitasDaConexao;
+  data: ConnectionRecipes;
 }
 
-export const receitasQueryKey = (connectionId: string) =>
+export const recipesQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "receitas"] as const;
 
-export function useReceitasDaConexao(connectionId: string) {
+export function useConnectionRecipes(connectionId: string) {
   return useQuery({
-    queryKey: receitasQueryKey(connectionId),
+    queryKey: recipesQueryKey(connectionId),
     queryFn: async () => {
       try {
         const res = await apiClient.get<RecipesResponse>(
@@ -34,10 +34,10 @@ export function useReceitasDaConexao(connectionId: string) {
   });
 }
 
-export async function salvarReceitas(
+export async function saveRecipes(
   connectionId: string,
   recipes: InstanciaDeReceita[],
-): Promise<ReceitasDaConexao> {
+): Promise<ConnectionRecipes> {
   const res = await apiClient.put<RecipesResponse>(
     `/api/v1/external-db/connections/${connectionId}/recipes`,
     { receitas: recipes },
@@ -55,7 +55,7 @@ interface PreviewResponse {
   };
 }
 
-export async function previewReceita(
+export async function previewRecipe(
   connectionId: string,
   instance_id: string,
   search: unknown,

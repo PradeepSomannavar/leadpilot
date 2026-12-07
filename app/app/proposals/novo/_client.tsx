@@ -53,7 +53,7 @@ interface NewProposalClientProps {
  * A validade padrão de uma proposta: HOJE + 15 dias, contando no calendário de
  * quem usa a tela (#2935).
  */
-export function validadePadrao(agora: Date = new Date()): string {
+export function defaultValidity(agora: Date = new Date()): string {
   const d = new Date(agora);
   d.setDate(d.getDate() + 15);
   return localDateToday(d);
@@ -67,7 +67,7 @@ export function NewProposalClient({
   const router = useRouter();
 
   // Data default: 15 dias no futuro, no calendário de quem usa a tela (#2935).
-  const dataValidadePadrao = useMemo(() => validadePadrao(), []);
+  const dataValidadePadrao = useMemo(() => defaultValidity(), []);
 
   const [leadId, setLeadId] = useState<string>(() => {
     if (preselectedLeadId && initialLeads.some((l) => l.id === preselectedLeadId)) {

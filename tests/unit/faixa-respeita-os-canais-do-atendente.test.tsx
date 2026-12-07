@@ -110,7 +110,7 @@ type Caida = { id: string; apelido: string; status: string };
 
 
 async function payloadOfRange(orgId: string): Promise<Caida[] | null> {
-  const { ConexaoCaidaBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
+  const { ConnectionDownBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
   const { default: AppLayout } = await import("@/app/app/layout");
 
   const tree = (await AppLayout({ children: null })) as ReactElement;

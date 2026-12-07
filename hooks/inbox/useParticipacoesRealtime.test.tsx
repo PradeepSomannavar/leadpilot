@@ -10,7 +10,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
-import { useParticipacoesRealtime } from "./useParticipacoesRealtime";
+import { useConversationParticipantsRealtime } from "./useParticipacoesRealtime";
 
 afterEach(() => cleanup());
 
@@ -20,7 +20,7 @@ function build() {
   qc.setQueryData(["messages", "c1"], { pages: [{ data: [{ id: "m1" }] }] });
   qc.setQueryData(["conversation-counts", "org"], { mine: 1 });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  renderHook(() => useParticipacoesRealtime("pessoa", "org"), { wrapper });
+  renderHook(() => useConversationParticipantsRealtime("pessoa", "org"), { wrapper });
   return qc;
 }
 

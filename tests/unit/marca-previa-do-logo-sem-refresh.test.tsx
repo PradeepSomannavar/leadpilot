@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: refreshMock }) 
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/CampoDeLogo";
 
 const URL_SUBIDA =
   "http://127.0.0.1:54321/storage/v1/object/public/brand-logos/platform/4f9c10de.png";
@@ -22,9 +22,9 @@ function answerOk(body: unknown): Response {
   } as unknown as Response;
 }
 
-function pintar(props: Partial<Parameters<typeof CampoDeLogo>[0]> = {}) {
+function pintar(props: Partial<Parameters<typeof LogoField>[0]> = {}) {
   return render(
-    <CampoDeLogo
+    <LogoField
       escopo="instalacao"
       logoDaCamada={{ url: null }}
       logoHerdado={null}
@@ -102,7 +102,7 @@ describe("logo preview does not wait for router.refresh()", () => {
 
 
     rerender(
-      <CampoDeLogo
+      <LogoField
         escopo="instalacao"
         logoDaCamada={{ url: null }}
         logoHerdado={URL_HERDADA}

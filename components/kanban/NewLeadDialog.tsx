@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateLead } from "@/hooks/kanban/useCreateLead";
-import type { RespostaCriacaoDeLead } from "@/hooks/kanban/useCreateLead";
+import type { CreateLeadResponse } from "@/hooks/kanban/useCreateLead";
 import type { Stage } from "@/lib/kanban/types";
 import {
   EXISTING_OPEN_DEAL_NOTICE,
@@ -40,10 +40,10 @@ import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
-import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
-import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
-import { EcoDoValor } from "./EcoDoValor";
-import { SeletorDeContato } from "./SeletorDeContato";
+import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
+import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
+import { ValueEcho } from "./EcoDoValor";
+import { ContactPicker } from "./SeletorDeContato";
 
 interface FormShape {
   title: string;
@@ -86,7 +86,7 @@ export function NewLeadDialog({
   const org = useActiveOrg();
   const currencyOfValue = org?.currency ?? DEFAULT_CURRENCY;
   const create = useCreateLead(pipelineId);
-  const [conversationOnCreate, setConversationOnCreate] = useState<AlvoDeConversa | null>(null);
+  const [conversationOnCreate, setConversationOnCreate] = useState<ConversationTarget | null>(null);
   const initialStage = useMemo(() => defaultStageId(stages), [stages]);
   const [contact, setContact] = useState<Contact | null>(null);
   const [fieldsOfDeal, setFieldsOfDeal] = useState<Record<string, unknown>>({});
@@ -238,7 +238,7 @@ export function NewLeadDialog({
 
     try {
       const response = await create.mutateAsync(parsed.data as CreateLeadInput);
-      const meta = (response as RespostaCriacaoDeLead | null | undefined)?.meta;
+      const meta = (response as CreateLeadResponse | null | undefined)?.meta;
       const notices = meta?.avisos ?? [];
       if (!noticeAlreadyShown && notices.includes(EXISTING_OPEN_DEAL_NOTICE)) {
         const existingLocal = meta?.negocio_aberto_existente;
@@ -308,7 +308,7 @@ export function NewLeadDialog({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           {!contactId && (
             <>
-              <SeletorDeContato escolhido={contact} onEscolher={chooseContact} />
+              <ContactPicker escolhido={contact} onEscolher={chooseContact} />
               {missingContact && (
                 <p className="text-xs text-muted-foreground">
                   {t("Without a contact, this deal won't receive WhatsApp messages or enter automations.")}
@@ -366,7 +366,7 @@ export function NewLeadDialog({
                 placeholder="0,00"
                 {...form.register("valueReais")}
               />
-              <EcoDoValor control={form.control} moeda={currencyOfValue} />
+              <ValueEcho control={form.control} moeda={currencyOfValue} />
               {form.formState.errors.valueReais && (
                 <p className="text-xs text-error-fg">
                   {form.formState.errors.valueReais.message}
@@ -394,7 +394,7 @@ export function NewLeadDialog({
                 placeholder="0,00"
                 {...form.register("valorRecorrenteReais")}
               />
-              <EcoDoValor
+              <ValueEcho
                 control={form.control}
                 moeda={currencyOfValue}
                 campo="valorRecorrenteReais"
@@ -504,7 +504,7 @@ export function NewLeadDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-      {conversationOnCreate && <AbrirConversaAposSalvar alvo={conversationOnCreate} />}
+      {conversationOnCreate && <OpenConversationAfterSave alvo={conversationOnCreate} />}
     </Dialog>
   );
 }

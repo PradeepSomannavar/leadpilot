@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { bannerPhrase } from "@/lib/cobranca/faixa";
 
-export function FaixaDoTesteGratis({ dias: days }: { dias: number }) {
+export function FreeTrialBanner({ dias: days }: { dias: number }) {
   const t = useT();
   return (
     <div

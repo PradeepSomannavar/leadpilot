@@ -30,17 +30,17 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { support: null, is_platform_admin: false },
     activeOrg: { orgId: "org-1", name: "Org", role: "agent" },
   }),
 }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
 
 
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
+vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 

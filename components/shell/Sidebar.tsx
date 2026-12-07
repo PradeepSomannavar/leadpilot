@@ -8,16 +8,16 @@ import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
-import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
-import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
-import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
+import { CaseCounter } from "@/components/shell/ContadorDeCasos";
+import { QueueCounter } from "@/components/shell/ContadorDaFila";
+import { TaskCounter } from "@/components/shell/ContadorDeTarefas";
 import { VersionFooter } from "@/components/shell/VersionFooter";
-import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
+import { ProductLogo, ProductMark } from "@/components/branding/MarcaDoProduto";
 import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
-import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
 
 const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
 
@@ -36,7 +36,7 @@ export function SidebarContent({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const { user, activeOrg } = useAuth();
-  const intent = usePrefetchPorIntencao();
+  const intent = usePrefetchOnIntent();
   const all = sidebarGroups(
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,
@@ -129,9 +129,9 @@ export function SidebarContent({
           </div>
         ) : brandOfProduct ? (
           collapsed ? (
-            <SimboloDoProduto nome={nameLocal} className="h-8 w-8" />
+            <ProductMark nome={nameLocal} className="h-8 w-8" />
           ) : (
-            <LogotipoDoProduto nome={nameLocal} className="h-8 w-auto" />
+            <ProductLogo nome={nameLocal} className="h-8 w-auto" />
           )
         ) : (
           <span
@@ -234,10 +234,10 @@ export function SidebarContent({
                               className={cn(collapsed ? "absolute top-1.5 right-1.5" : "ml-auto")}
                             />
                           )}
-                          {item.contador === "casos" && <ContadorDeCasos compacto={collapsed} />}
-                          {item.contador === "fila" && <ContadorDaFila compacto={collapsed} />}
+                          {item.contador === "casos" && <CaseCounter compacto={collapsed} />}
+                          {item.contador === "fila" && <QueueCounter compacto={collapsed} />}
                           {item.contador === "tarefas" && (
-                            <ContadorDeTarefas compacto={collapsed} />
+                            <TaskCounter compacto={collapsed} />
                           )}
                         </Link>
                       </li>

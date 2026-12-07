@@ -21,7 +21,7 @@ interface EstadoDaMeta {
 }
 
 /** A porta dos formulários de anúncio da Meta, dentro da fonte (issue #3768, doc 300). */
-export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
+export function MetaLeadAds({ source }: { source: WebhookSourceRow }) {
   const t = useT();
   const update = useUpdateWebhookSource();
   const podeAdministrar = usePermission("settings.write");

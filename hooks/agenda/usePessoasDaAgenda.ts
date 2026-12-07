@@ -14,7 +14,7 @@ import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
 
-import type { Pessoa } from "@/components/agenda/tipos";
+import type { Person } from "@/components/agenda/tipos";
 
 interface MemberDto {
   user_id: string;
@@ -24,10 +24,10 @@ interface MemberDto {
   revoked_at?: string | null;
 }
 
-export function usePessoasDaAgenda() {
+export function useCalendarPeople() {
   return useQuery({
     queryKey: ["agenda", "pessoas"],
-    queryFn: async (): Promise<Pessoa[]> => {
+    queryFn: async (): Promise<Person[]> => {
       try {
         const r = await apiClient.get<{ data: MemberDto[] }>(ROTA_DA_LISTA_DE_PESSOAS);
         const list =

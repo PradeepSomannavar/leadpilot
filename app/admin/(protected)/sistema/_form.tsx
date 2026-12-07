@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { updateComportamento } from "@/app/actions/settings/updateComportamento";
-import { updateModuloDaInstalacao } from "@/app/actions/settings/updateModuloDaInstalacao";
+import { updateBehavior } from "@/app/actions/settings/updateComportamento";
+import { updateInstallationModule } from "@/app/actions/settings/updateModuloDaInstalacao";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,7 +36,7 @@ const MOMENTO = "{momento}";
  * What recent WhatsApp deliveries reported about the subscription (doc 99,
  * option A), with timestamps already formatted by the server.
  */
-export interface AssinaturaNaTela {
+export interface DisplaySubscription {
   readonly assinadas: boolean | null;
   readonly ultimaAssinada: string | null;
   readonly ultimaSemAssinatura: string | null;
@@ -46,12 +46,12 @@ export interface AssinaturaNaTela {
  * Each toggle saves immediately, without a confirmation button — the same design
  * as the sign-up policy form, for the same reason:
  */
-export function FormularioDeComportamento({
+export function BehaviorForm({
   inicial: initial,
   assinatura: subscription = null,
 }: {
   inicial: InstallationBehavior;
-  assinatura?: AssinaturaNaTela | null;
+  assinatura?: DisplaySubscription | null;
 }) {
   const t = useT();
   const [values, setValues] = useState<InstallationBehavior>(initial);
@@ -68,7 +68,7 @@ export function FormularioDeComportamento({
     // failure would leave the screen saying "off" while protection remained enabled — …
     setValues({ ...values, [fieldKey]: value });
     startTransition(async () => {
-      const r = await updateComportamento({ ...values, [fieldKey]: value });
+      const r = await updateBehavior({ ...values, [fieldKey]: value });
       if (!r.ok) {
         setValues(previous);
         setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
@@ -236,7 +236,7 @@ export function FormularioDeComportamento({
  * to enable them (doc 24):
  */
 /** Each module as displayed here. The text says what enabling it OPENS, not just its name. */
-export const MODULOS_NA_TELA: ReadonlyArray<{
+export const DISPLAY_MODULES: ReadonlyArray<{
   modulo: ModuleByFlag;
   id: string;
   rotulo: string;
@@ -477,7 +477,7 @@ function WhereItAppears({
   );
 }
 
-export function FormularioDeModulos({
+export function ModulesForm({
   ligados: enabled,
   escondidos: hidden,
   suspensasPorCobranca: suspendedForBilling,
@@ -504,7 +504,7 @@ export function FormularioDeModulos({
       });
     toggle(value);
     startTransition(async () => {
-      const r = await updateModuloDaInstalacao({ modulo: moduleKey, ligado: value });
+      const r = await updateInstallationModule({ modulo: moduleKey, ligado: value });
       if (!r.ok) {
         toggle(!value);
         setError(
@@ -531,7 +531,7 @@ export function FormularioDeModulos({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {MODULOS_NA_TELA.filter((m) => !hidden.includes(m.modulo)).map((m) => (
+        {DISPLAY_MODULES.filter((m) => !hidden.includes(m.modulo)).map((m) => (
           <div key={m.modulo} className="flex items-start justify-between gap-4 rounded-lg border p-4">
             {/* `min-w-0`: without it the text column does not shrink below the longest
                 word (an API path does not wrap) and pushes the switch

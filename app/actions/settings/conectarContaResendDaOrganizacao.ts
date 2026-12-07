@@ -17,7 +17,7 @@ import {
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ConectarContaResendResult =
+export type ConnectResendAccountResult =
   | { ok: true }
   | ResendAccountFailure;
 
@@ -74,9 +74,9 @@ async function authorize(): Promise<Authorized> {
 }
 
 /** Connects the organization's Resend ACCOUNT (#3287, bring-your-own-account slice). */
-export async function conectarContaResendDaOrganizacao(
+export async function connectOrganizationResendAccount(
   input: OrganizationResendAccountInput,
-): Promise<ConectarContaResendResult> {
+): Promise<ConnectResendAccountResult> {
   const parsed = organizationResendAccountSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -155,8 +155,8 @@ export async function conectarContaResendDaOrganizacao(
  * Disconnects the organization's Resend account by deleting the row. Sending
  * immediately falls back to the platform router (this is the invariant …
  */
-export async function desconectarContaResendDaOrganizacao(): Promise<
-  ConectarContaResendResult
+export async function disconnectOrganizationResendAccount(): Promise<
+  ConnectResendAccountResult
 > {
   const actor = await authorize();
   if (!actor.ok) return actor.falha;

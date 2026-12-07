@@ -8,7 +8,7 @@ vi.mock("@/hooks/reports/useCommercialReport", () => ({
 import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
 import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
 
-import { RankingsDeNegociosGanhos } from "./rankings-de-negocios-ganhos";
+import { WonDealRankings } from "./rankings-de-negocios-ganhos";
 
 const WINDOW = {
   de: "2026-09-01",
@@ -65,7 +65,7 @@ const PERIOD = { de: "2026-09-01", ate: "2026-09-30" };
 describe("Won-deal rankings", () => {
   it("Empty period reports no won deals without rendering zeros", () => {
     reply(report());
-    render(<RankingsDeNegociosGanhos {...PERIOD} />);
+    render(<WonDealRankings {...PERIOD} />);
 
     expect(screen.getByText("No deals won in the period.")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
@@ -75,7 +75,7 @@ describe("Won-deal rankings", () => {
 
   it("Reads the period provided by the screen and has no separate selector", () => {
     reply(report());
-    render(<RankingsDeNegociosGanhos de="2026-01-05" ate="2026-01-20" />);
+    render(<WonDealRankings de="2026-01-05" ate="2026-01-20" />);
 
     expect(vi.mocked(useCommercialReport)).toHaveBeenLastCalledWith({
       de: "2026-01-05",
@@ -101,7 +101,7 @@ describe("Won-deal rankings", () => {
       }),
     );
 
-    render(<RankingsDeNegociosGanhos {...PERIOD} />);
+    render(<WonDealRankings {...PERIOD} />);
 
     expect(screen.queryByText("Faturamento do período")).toBeNull();
     expect(screen.getByText("Top-selling tags")).toBeTruthy();
@@ -122,7 +122,7 @@ describe("Won-deal rankings", () => {
       }),
     );
 
-    render(<RankingsDeNegociosGanhos {...PERIOD} />);
+    render(<WonDealRankings {...PERIOD} />);
 
     const list = screen.getByRole("list");
     expect(list.textContent).toContain("deal(s) in another currency were left out:");

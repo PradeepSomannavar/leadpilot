@@ -50,22 +50,22 @@ vi.mock("@/lib/nuvemshop/oauth", () => ({ buildAuthorizeUrl: () => "https://exem
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
 import { disconnectNuvemshop } from "@/app/actions/integrations/disconnectNuvemshop";
 import {
-  atualizarBloqueioAteAssumir,
-  atualizarInterfaceDaEmpresa,
+  updateLockUntilTakeover,
+  updateCompanyInterface,
 } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
-import { atualizarLembreteDeCasoParado } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
-import { conectarLoginCodex, desconectarLoginCodexAgora } from "@/app/actions/settings/conectarLoginCodex";
+import { updateStalledCaseReminder } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
+import { connectCodexLogin, disconnectCodexLoginNow } from "@/app/actions/settings/conectarLoginCodex";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 
 const ACTIONS: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
   ["connectNuvemshop", () => connectNuvemshop()],
   ["disconnectNuvemshop", () => disconnectNuvemshop()],
-  ["atualizarInterfaceDaEmpresa", () => atualizarInterfaceDaEmpresa({ preset: "completa" })],
-  ["atualizarBloqueioAteAssumir", () => atualizarBloqueioAteAssumir(true)],
-  ["atualizarLembreteDeCasoParado", () => atualizarLembreteDeCasoParado({ ligado: true, intervaloHoras: 24, teto: 3 })],
-  ["conectarLoginCodex", () => conectarLoginCodex({ codigo: "x", codeVerifier: "v".repeat(43) })],
-  ["desconectarLoginCodexAgora", () => desconectarLoginCodexAgora()],
+  ["atualizarInterfaceDaEmpresa", () => updateCompanyInterface({ preset: "completa" })],
+  ["atualizarBloqueioAteAssumir", () => updateLockUntilTakeover(true)],
+  ["atualizarLembreteDeCasoParado", () => updateStalledCaseReminder({ ligado: true, intervaloHoras: 24, teto: 3 })],
+  ["conectarLoginCodex", () => connectCodexLogin({ codigo: "x", codeVerifier: "v".repeat(43) })],
+  ["desconectarLoginCodexAgora", () => disconnectCodexLoginNow()],
   ["updatePipelineConfig", () => updatePipelineConfig("ffffffff-0000-4000-8000-00000000000f", {})],
   [
     "updateTenant",

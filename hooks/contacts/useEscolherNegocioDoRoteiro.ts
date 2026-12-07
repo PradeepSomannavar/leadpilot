@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-export function useEscolherNegocioDoRoteiro(contactId: string) {
+export function useChooseScriptDeal(contactId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { enrollmentId: string; leadId: string }) => {

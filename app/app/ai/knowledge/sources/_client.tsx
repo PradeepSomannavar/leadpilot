@@ -8,22 +8,22 @@ import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import {
-  chaveQueryKey,
+  credentialQueryKey,
   sourcesQueryKey,
-  useArquivarSource,
-  useEstadoDaChave,
+  useArchiveSource,
+  useKeyState,
   useKnowledgeSources,
   useReindexAll,
   useReindexSource,
   type SourceRow,
 } from "@/hooks/ai/useKnowledgeSources";
 import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
-import { NovoMaterialDialog } from "@/components/ai/NovoMaterialDialog";
+import { NewMaterialDialog } from "@/components/ai/NovoMaterialDialog";
 import {
-  ChaveDeConhecimento,
+  KnowledgeKey,
   type KeyState,
 } from "@/components/ai/ChaveDeConhecimento";
-import { StatusDaBase } from "@/components/ai/StatusDaBase";
+import { KnowledgeBaseStatus } from "@/components/ai/StatusDaBase";
 import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
 
 export type { AgentUsingKnowledge };
@@ -34,20 +34,20 @@ interface Props {
   agentes: AgentUsingKnowledge[];
 }
 
-export function AcervoClient({ initialSources, initialChave: initialKey, agentes: agentList }: Props) {
+export function KnowledgeCollectionClient({ initialSources, initialChave: initialKey, agentes: agentList }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
 
   const { data: sources } = useKnowledgeSources({ initialData: initialSources });
-  const { data: sourceCacheKey } = useEstadoDaChave(initialKey);
+  const { data: sourceCacheKey } = useKeyState(initialKey);
   const reindex = useReindexSource();
   const reindexAll = useReindexAll();
-  const archive = useArquivarSource();
+  const archive = useArchiveSource();
 
   const reload = useCallback(() => {
     qc.invalidateQueries({ queryKey: sourcesQueryKey() });
-    qc.invalidateQueries({ queryKey: chaveQueryKey() });
+    qc.invalidateQueries({ queryKey: credentialQueryKey() });
   }, [qc]);
 
   // Use the shared hook: bare `.channel()` subscribes as ANONYMOUS (the session cookie
@@ -68,8 +68,8 @@ export function AcervoClient({ initialSources, initialChave: initialKey, agentes
 
   return (
     <div className="space-y-5">
-      <ChaveDeConhecimento estado={currentState} onChaveCadastrada={reload} />
-      <StatusDaBase materiais={list} podeIndexar={currentState.pode_indexar} />
+      <KnowledgeKey estado={currentState} onChaveCadastrada={reload} />
+      <KnowledgeBaseStatus materiais={list} podeIndexar={currentState.pode_indexar} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-muted">
@@ -99,7 +99,7 @@ export function AcervoClient({ initialSources, initialChave: initialKey, agentes
         </div>
       </div>
 
-      <NovoMaterialDialog
+      <NewMaterialDialog
         aberto={isNewDialogOpen}
         onFechar={() => setIsNewDialogOpen(false)}
         onCriado={reload}

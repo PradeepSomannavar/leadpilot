@@ -82,7 +82,7 @@ vi.mock("@/app/app/lgpd/requests/[id]/_client", () => ({
   ),
 }));
 vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({
-  OutrasOrganizacoes: ({ outras: otherOrganizations }: { outras: Array<{ id: string; nome: string }> }) => (
+  OtherOrganizations: ({ outras: otherOrganizations }: { outras: Array<{ id: string; nome: string }> }) => (
     <p data-testid="outras">{otherOrganizations.map((o) => o.nome).join(",")}</p>
   ),
 }));

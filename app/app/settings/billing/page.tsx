@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportEmail } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
-import { AcoesDaAssinatura } from "@/components/cobranca/AcoesDaAssinatura";
-import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
+import { SubscriptionActions } from "@/components/cobranca/AcoesDaAssinatura";
+import { SubscriptionPanel } from "@/components/cobranca/PainelDaAssinatura";
 import { readSubscriptionDashboard } from "@/lib/cobranca/painel";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
@@ -34,16 +34,16 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       {/* Mesmo nome do item de menu (catalogo.ts), ligada ou não. */}
-      <CabecalhoDaSubTela titulo={translate("Plan and billing", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Plan and billing", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate("Plans, invoices, and billing.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       {painel ? (
         <>
-          <PainelDaAssinatura dados={painel} idioma={idioma} />
+          <SubscriptionPanel dados={painel} idioma={idioma} />
           {painel.assinatura && (
-            <AcoesDaAssinatura
+            <SubscriptionActions
               estado={painel.assinatura.estado}
               temProvedor={painel.assinatura.provedor !== null}
               assinaturasVivas={painel.assinatura.assinaturas_vivas}

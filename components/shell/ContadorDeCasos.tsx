@@ -4,7 +4,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useCases } from "@/hooks/ai/useCases";
 import { cn } from "@/lib/utils";
 
-export function ContadorDeCasos({ compacto: compact }: { compacto: boolean }) {
+export function CaseCounter({ compacto: compact }: { compacto: boolean }) {
   const t = useT();
   const { data } = useCases("open");
   const pendingItems = (data?.cases ?? []).filter((c) => c.status === "awaiting_human").length;

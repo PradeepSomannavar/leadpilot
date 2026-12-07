@@ -1,7 +1,7 @@
 "use client";
 
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useCarteiraDoContato } from "@/hooks/contacts/useCarteiraDoContato";
+import { useContactPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
 import { useT } from "@/hooks/i18n/useT";
 import { portfolioState, isPortfolioBannerVisible } from "@/lib/carteira/tela";
 import { UsersThree } from "@/lib/ui/icons";
@@ -11,9 +11,9 @@ interface Props {
   quemAtendeId: string | null | undefined;
 }
 
-export function FaixaDaCarteira({ contactId, quemAtendeId: whoServesId }: Props) {
+export function PortfolioBanner({ contactId, quemAtendeId: whoServesId }: Props) {
   const t = useT();
-  const portfolio = useCarteiraDoContato(contactId, true);
+  const portfolio = useContactPortfolio(contactId, true);
   const members = useAssignableMembers(true);
 
   const ownerId = portfolio.data?.dono_user_id ?? null;

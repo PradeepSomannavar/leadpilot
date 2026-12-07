@@ -8,7 +8,7 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
   findContactByPhone: async () => null,
 }));
 
-import { nomeOriginalDoDocumento } from "@/components/inbox/media/media-utils";
+import { originalDocumentName } from "@/components/inbox/media/media-utils";
 import { ingestMetaEcho, ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import { parseMetaWebhook, type InboundMessageEvent, type OutboundEchoEvent } from "@/lib/channels/meta/webhook";
 import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
@@ -195,7 +195,7 @@ describe("WAHA: input passes name through schema and writes metadata.media_filen
 
     expect(row.metadata).toMatchObject({ media_filename: "Relatorio Mensal.xlsx" });
 
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(originalDocumentName(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
   it("document WITHOUT the field (NOWEB sends filename: null) → the key is not created", async () => {
@@ -225,7 +225,7 @@ describe("Meta: Media parser and ingestion write metadata.media_filename", () =>
       meta_media_id: "2135061100747403",
       media_filename: "Relatorio Mensal.xlsx",
     });
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(originalDocumentName(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
   it("image without `filename` in Cloud API → the key is not created", async () => {
@@ -257,7 +257,7 @@ describe("Meta: Media parser and ingestion write metadata.media_filename", () =>
 
     const row = await ingerirGoalEcho(echo);
     expect(row.metadata).toMatchObject({ from_business_app: true, media_filename: "Contrato assinado.pdf" });
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Contrato assinado.pdf");
+    expect(originalDocumentName(row.metadata)).toBe("Contrato assinado.pdf");
   });
 });
 
@@ -314,6 +314,6 @@ describe("the name is cleaned of invisible characters and limited in size, when 
   });
 
   it("reading the card also clears what was already recorded", () => {
-    expect(nomeOriginalDoDocumento({ media_filename: `Nota${DIRECTION}${CONTROL}.pdf` })).toBe("Nota.pdf");
+    expect(originalDocumentName({ media_filename: `Nota${DIRECTION}${CONTROL}.pdf` })).toBe("Nota.pdf");
   });
 });

@@ -19,7 +19,7 @@ const ERRORS: Record<string, string> = {
  * The queue for `com_aprovacao` mode (migration 0383). Approval creates the
  * company and makes the requester its administrator.
  */
-export function PedidosPendentes({ pedidos: requests }: { pedidos: PendingRequest[] }) {
+export function PendingRequests({ pedidos: requests }: { pedidos: PendingRequest[] }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [inProgress, startTransition] = useTransition();

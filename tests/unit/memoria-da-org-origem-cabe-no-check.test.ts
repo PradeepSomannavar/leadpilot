@@ -97,8 +97,8 @@ describe("org_memory_entries.source — what the code writes fits in CHECK", () 
 
   it("the screen type speaks the same vocabulary as CHECK", () => {
     const source = readFileSync(join(ROOT, "hooks", "ai", "useOrgMemory.ts"), "utf8");
-    const decl = /type\s+OrigemDaMemoria\s*=([^;]*);/.exec(source);
-    expect(decl, "não achei `type OrigemDaMemoria = ...;` em hooks/ai/useOrgMemory.ts").not.toBeNull();
+    const decl = /type\s+MemorySource\s*=([^;]*);/.exec(source);
+    expect(decl, "não achei `type MemorySource = ...;` em hooks/ai/useOrgMemory.ts").not.toBeNull();
     const doType = [...decl![1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!).sort();
     expect(doType).toEqual(valuesCheckInBaseline());
   });

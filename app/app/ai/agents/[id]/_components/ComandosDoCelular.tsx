@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** "Commands from mobile" card on the AGENT screen (C-076). */
-export function ComandosDoCelular({ agentId, inicial: initialValue, disabled, aoSalvar: onSave }: Props) {
+export function MobileCommands({ agentId, inicial: initialValue, disabled, aoSalvar: onSave }: Props) {
   const t = useT();
   const [enabled, setEnabled] = useState<boolean>(initialValue === true);
   const [saving, setSaving] = useState(false);

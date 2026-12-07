@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/server", async (importOriginal) => ({
   })),
 }));
 
-import { listarFerramentasMcpExternas } from "@/app/actions/settings/listarFerramentasMcpExternas";
+import { listExternalMcpTools } from "@/app/actions/settings/listarFerramentasMcpExternas";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import {
   EXTERNAL_MCP_TOOL_ID_PREFIX,
@@ -160,21 +160,21 @@ describe("the agent editor lists what the remote server offers", () => {
 
   it("no session: nothing to list", async () => {
     state.usuario = null;
-    expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "unauthenticated" });
+    expect(await listExternalMcpTools()).toEqual({ ok: false, error: "unauthenticated" });
   });
 
   it("Those who do not own the installation do not even receive the names of the tools", async () => {
     state.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
-    expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "forbidden_role" });
+    expect(await listExternalMcpTools()).toEqual({ ok: false, error: "forbidden_role" });
   });
 
   it("no record: `sem_servidor` — empty list is not a full list", async () => {
     state.montado = null;
-    expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "sem_servidor" });
+    expect(await listExternalMcpTools()).toEqual({ ok: false, error: "sem_servidor" });
   });
 
   it("returns the two ids of the DECLARED one and only the one written to the undeclared one", async () => {
-    const result = await listarFerramentasMcpExternas();
+    const result = await listExternalMcpTools();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
@@ -201,7 +201,7 @@ describe("the agent editor lists what the remote server offers", () => {
   });
 
   it("only the tool that the server DECLAROU offers the brand `leitura`", async () => {
-    const result = await listarFerramentasMcpExternas();
+    const result = await listExternalMcpTools();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const ids = result.ferramentas.flatMap((f) => f.ids);

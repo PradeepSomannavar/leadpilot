@@ -22,7 +22,7 @@ import {
 import { readChannelState, channelName, channelStateLabel } from "@/lib/channels/estado";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
-export interface AlvoDeConversa {
+export interface ConversationTarget {
   contact_id?: string;
   phone_number?: string;
   name?: string;
@@ -92,7 +92,7 @@ function OptionOfChannel({
   );
 }
 
-export function SeletorDeCanalParaConversa({
+export function ConversationChannelPicker({
   candidatos: candidates,
   abrindo: opening,
   aoEscolher: onChoose,
@@ -144,12 +144,12 @@ export function SeletorDeCanalParaConversa({
   );
 }
 
-export function useConversaNovaComEscolhaDeCanal(opts: {
+export function useNewConversationWithChannelChoice(opts: {
   aoAbrir: (conversationId: string) => Promise<void> | void;
 }) {
   const t = useT();
   const channels = useChannelSessions();
-  const [pending, setPending] = useState<AlvoDeConversa | null>(null);
+  const [pending, setPending] = useState<ConversationTarget | null>(null);
   const [openingLocal, setOpening] = useState(false);
 
   const candidatesLocal = candidatesForNewConversation(channels.data);
@@ -160,7 +160,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     return channels.refetch();
   }
 
-  async function execute(target: AlvoDeConversa, channelSessionId?: string) {
+  async function execute(target: ConversationTarget, channelSessionId?: string) {
     try {
       const res = await fetch("/api/v1/conversations/open-with-contact", {
         method: "POST",
@@ -183,7 +183,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     }
   }
 
-  async function startConversation(targetLocal: AlvoDeConversa) {
+  async function startConversation(targetLocal: ConversationTarget) {
     if (openingLocal) return;
     setOpening(true);
     try {
@@ -215,7 +215,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     iniciarConversa: startConversation,
     abrindo: openingLocal,
     seletor: pending ? (
-      <SeletorDeCanalParaConversa
+      <ConversationChannelPicker
         candidatos={candidatesLocal}
         abrindo={openingLocal}
         aoEscolher={choose}

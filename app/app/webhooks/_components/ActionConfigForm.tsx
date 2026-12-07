@@ -5,8 +5,8 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Input } from "@/components/ui/input";
-import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
-import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ import {
   readSendChoice,
   type SendChoice,
 } from "@/lib/agenda/escolha-no-envio";
-import { EscolhaQuandoHaCompromisso } from "@/components/agenda/EscolhaQuandoHaCompromisso";
+import { ExistingAppointmentChoice } from "@/components/agenda/EscolhaQuandoHaCompromisso";
 import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { lossReasonLabel } from "@/lib/schemas/leads";
@@ -54,7 +54,7 @@ import {
  * #2041 — uma pessoa fixa (a forma de sempre, sem `modo`) ou um rodízio, em que
  * a posição na `fila` é a ordem. Mesma forma do `configDoAtribuirSchema` da API.
  */
-export type ConfigDoAtribuir =
+export type AssignmentConfig =
   | {
       modo?: "fixo";
       user_id: string;
@@ -65,7 +65,7 @@ export type ConfigDoAtribuir =
       contato?: boolean;
       conversas?: boolean;
     }
-  | { modo: "rodizio"; fila: FilaDaAtribuicao }
+  | { modo: "rodizio"; fila: AssignmentQueue }
   /**
    * #3804 — o destino dinâmico: quem recebe é o que o NEGÓCIO já tem
    * (responsável e/ou dono da carteira do cliente), e o `fallback` decide quando
@@ -73,29 +73,29 @@ export type ConfigDoAtribuir =
    */
   | {
       modo: "destino";
-      destinos: DestinoDoAtribuir[];
+      destinos: AssignmentDestination[];
       fallback:
         | { modo: "fixo"; user_id: string }
-        | { modo: "rodizio"; fila: FilaDaAtribuicao };
+        | { modo: "rodizio"; fila: AssignmentQueue };
       contato?: boolean;
       conversas?: boolean;
     };
 
 /** Uma pessoa da fila do rodízio — a posição no array é a ordem da vez. */
-export type FilaDaAtribuicao = Array<{ user_id: string; pausado: boolean }>;
+export type AssignmentQueue = Array<{ user_id: string; pausado: boolean }>;
 
 /** O `config` quando o modo é o destino dinâmico (#3804). */
-export type ConfigDoDestino = Extract<ConfigDoAtribuir, { modo: "destino" }>;
+export type DestinationConfig = Extract<AssignmentConfig, { modo: "destino" }>;
 
 /** Os três jeitos de a ação escolher quem recebe. */
-export type ModoDaAtribuicao = "fixo" | "rodizio" | "destino";
+export type AssignmentMode = "fixo" | "rodizio" | "destino";
 
 /**
  * Os destinos do #3804, na ordem em que são tentados — o MESMO vocabulário de
  * `DESTINOS_DO_ATRIBUTO` no schema da API (`lib/schemas/webhooks`).
  */
-export const DESTINOS_DO_ATRIBUIR = ["responsavel_do_negocio", "dono_da_carteira"] as const;
-export type DestinoDoAtribuir = (typeof DESTINOS_DO_ATRIBUIR)[number];
+export const ASSIGNMENT_DESTINATIONS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
+export type AssignmentDestination = (typeof ASSIGNMENT_DESTINATIONS)[number];
 
 export type ActionItem =
   | {
@@ -153,7 +153,7 @@ export type ActionItem =
       type: "remove_tag";
       config: { tags: string[]; destino?: "card" | "contato" };
     }
-  | { type: "assign_owner"; config: ConfigDoAtribuir }
+  | { type: "assign_owner"; config: AssignmentConfig }
   | { type: "call_webhook"; config: { url: string; secret?: string; secret_enc?: string; include_owner?: boolean } }
   | {
       type: "start_message_flow";
@@ -358,7 +358,7 @@ function CreateOrMoveLeadForm({
  * O que a automação oferece além do catálogo (#3687): o título do card e os
  * campos que a organização criou no funil. Os campos NÃO entram no
  */
-function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): AtalhoDeVariavel[] {
+function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): VariableShortcut[] {
   return [
     { chave: "lead.title", rotulo: t("Lead title"), grupo: "campo-do-negocio" },
     ...pipelineFields(settings as Parameters<typeof pipelineFields>[0]).map((f) => ({
@@ -428,7 +428,7 @@ function SendWhatsappForm({
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <Label>{t("Message")}</Label>
-          <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
+          <VariablePicker fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
           ref={textareaRef}
@@ -437,7 +437,7 @@ function SendWhatsappForm({
           onChange={(e) => onChange({ ...config, template: e.target.value })}
           placeholder={t("Hi {{nome}}, how are you?")}
         />
-        <PreviaComValores texto={config.template} fonte="automacao" />
+        <PreviewWithValues texto={config.template} fonte="automacao" />
         <p className="text-xs text-muted-foreground">
           {/* NÃO cravar "7h e 22h": a janela passou a vir dos ajustes DO NÚMERO
               (Conexões), no fuso da sua organização, e quem a mudou lá veria a
@@ -459,7 +459,7 @@ function SendWhatsappForm({
         </p>
       </div>
       {/* #3813 — a escolha da agenda DESTE passo. */}
-      <EscolhaQuandoHaCompromisso
+      <ExistingAppointmentChoice
         escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
@@ -483,7 +483,7 @@ function SendEmailForm({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const { data: membros } = useAssignableMembers(true);
   const pipeline = useDefaultPipeline(true);
-  const atalhos: AtalhoDeVariavel[] = [
+  const atalhos: VariableShortcut[] = [
     ...atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t),
     // #2642 — a variável desta ação: o resumo do negócio montado no disparo
     // (só dado de forma fixa + atalho para a ficha; doc 176 A).
@@ -578,7 +578,7 @@ function SendEmailForm({
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <Label>{t("Email body")}</Label>
-          <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
+          <VariablePicker fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
           ref={textareaRef}
@@ -587,7 +587,7 @@ function SendEmailForm({
           onChange={(e) => onChange({ ...config, corpo: e.target.value })}
           placeholder={t("Hi {{nome}}, how are you?")}
         />
-        <PreviaComValores texto={config.corpo} fonte="automacao" />
+        <PreviewWithValues texto={config.corpo} fonte="automacao" />
       </div>
       <div className="space-y-1">
         <Label>{t("Body format")}</Label>
@@ -706,7 +706,7 @@ function SendAiMessageForm({
       </div>
 
       {/* #3813 — a mesma escolha da irmã de WhatsApp, no config DESTE passo. */}
-      <EscolhaQuandoHaCompromisso
+      <ExistingAppointmentChoice
         escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
@@ -817,10 +817,10 @@ function FilaDoRodizio({
   onChange,
   doFallback = false,
 }: {
-  fila: FilaDaAtribuicao;
+  fila: AssignmentQueue;
   members: AssignableMember[] | undefined;
   carregandoMembros: boolean;
-  onChange: (fila: FilaDaAtribuicao) => void;
+  onChange: (fila: AssignmentQueue) => void;
   /** No fallback do destino dinâmico (#3804) o título diz de qual fila se trata. */
   doFallback?: boolean;
 }) {
@@ -832,7 +832,7 @@ function FilaDoRodizio({
     const membro = members?.find((m) => m.user_id === userId);
     return membro ? memberLabel(membro, t) : memberLabel({ user_id: userId }, t);
   };
-  const aoMudarFila = (nova: FilaDaAtribuicao) => onChange(nova);
+  const aoMudarFila = (nova: AssignmentQueue) => onChange(nova);
   const trocar = (de: number, para: number) => {
     const nova = [...fila];
     const [pessoa] = nova.splice(de, 1);
@@ -996,7 +996,7 @@ function OpcoesDePassagem({
 }
 
 /** De qual pessoa a regra parte ao trocar de modo — a que já estava escolhida. */
-function pessoaDaConfig(config: ConfigDoAtribuir): string {
+function pessoaDaConfig(config: AssignmentConfig): string {
   if (config.modo === "rodizio") return config.fila[0]?.user_id ?? "";
   if (config.modo === "destino") {
     return config.fallback.modo === "fixo" ? config.fallback.user_id : (config.fallback.fila[0]?.user_id ?? "");
@@ -1008,7 +1008,7 @@ function pessoaDaConfig(config: ConfigDoAtribuir): string {
  * Troca o modo levando junto quem já estava escolhido: mudar de "pessoa fixa"
  * para "rodízio" (ou para o fallback do destino) não pode obrigar o operador a …
  */
-function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: (c: ConfigDoAtribuir) => void) {
+function trocarModo(modo: AssignmentMode, config: AssignmentConfig, onChange: (c: AssignmentConfig) => void) {
   const pessoa = pessoaDaConfig(config);
   // Nem toda forma do union tem as caixas da #3514 (o rodízio puro não tem).
   const caixas = config as { contato?: boolean; conversas?: boolean };
@@ -1025,7 +1025,7 @@ function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: 
       modo: "destino",
       // A ordem é a da tentativa, não a do clique: o responsável do negócio
       // primeiro, a carteira do contato depois.
-      destinos: [...DESTINOS_DO_ATRIBUIR],
+      destinos: [...ASSIGNMENT_DESTINATIONS],
       fallback: { modo: "fixo", user_id: pessoa },
       ...passagem,
     });
@@ -1038,7 +1038,7 @@ function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: 
  * O destino dinâmico (#3804): "responsável do negócio" e "dono da carteira do
  * contato", na ordem em que são tentados, e um fallback OBRIGATÓRIO.
  */
-function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: (c: ConfigDoAtribuir) => void }) {
+function DestinoForm({ config, onChange }: { config: DestinationConfig; onChange: (c: AssignmentConfig) => void }) {
   const t = useT();
   const { data: members, isLoading: carregandoMembros } = useAssignableMembers(true);
 
@@ -1046,20 +1046,20 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
   // com o literal solto alargava `modo` para `string` e o onChange recusava.
   const trocarFallback = (modoDoFallback: "fixo" | "rodizio") => {
     const pessoa = pessoaDaConfig(config);
-    const fallback: ConfigDoDestino["fallback"] =
+    const fallback: DestinationConfig["fallback"] =
       modoDoFallback === "rodizio"
         ? { modo: "rodizio", fila: pessoa ? [{ user_id: pessoa, pausado: false }] : [] }
         : { modo: "fixo", user_id: pessoa };
     onChange({ ...config, fallback });
   };
 
-  const alternar = (destino: (typeof DESTINOS_DO_ATRIBUIR)[number]) => {
+  const alternar = (destino: (typeof ASSIGNMENT_DESTINATIONS)[number]) => {
     const ligado = config.destinos.includes(destino);
     // Pelo menos um destino: desligar o último deixaria a regra sem o que tentar,
     // e o schema da API recusa `destinos` vazio.
     if (ligado && config.destinos.length === 1) return;
     const proximos = ligado ? config.destinos.filter((d) => d !== destino) : [...config.destinos, destino];
-    onChange({ ...config, destinos: DESTINOS_DO_ATRIBUIR.filter((d) => proximos.includes(d)) });
+    onChange({ ...config, destinos: ASSIGNMENT_DESTINATIONS.filter((d) => proximos.includes(d)) });
   };
 
   return (
@@ -1073,7 +1073,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
           )}
         </p>
         <ul className="space-y-1" data-testid="destinos-do-atribuir">
-          {DESTINOS_DO_ATRIBUIR.map((destino, i) => (
+          {ASSIGNMENT_DESTINATIONS.map((destino, i) => (
             <li
               key={destino}
               className="flex items-center justify-between gap-3 rounded-md border p-3"
@@ -1125,7 +1125,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
           <Select
             value={config.fallback.user_id}
             onValueChange={(v) => {
-              const fallback: ConfigDoDestino["fallback"] = { modo: "fixo", user_id: v };
+              const fallback: DestinationConfig["fallback"] = { modo: "fixo", user_id: v };
               onChange({ ...config, fallback });
             }}
           >
@@ -1147,7 +1147,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             carregandoMembros={carregandoMembros}
             doFallback
             onChange={(fila) => {
-              const fallback: ConfigDoDestino["fallback"] = { modo: "rodizio", fila };
+              const fallback: DestinationConfig["fallback"] = { modo: "rodizio", fila };
               onChange({ ...config, fallback });
             }}
           />
@@ -1161,7 +1161,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
   );
 }
 
-function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
+function AssignOwnerForm({ config, onChange }: FormProps<AssignmentConfig>) {
   const t = useT();
   const { data: members, isLoading: carregandoMembros } = useAssignableMembers(true);
 
@@ -1207,12 +1207,12 @@ function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
 }
 
 /** A escolha entre pessoa fixa, rodízio e destino dinâmico. Trocar leva junto quem já estava escolhido. */
-function ModoDoAtribuir({ modo, onChange }: { modo: ModoDaAtribuicao; onChange: (novo: ModoDaAtribuicao) => void }) {
+function ModoDoAtribuir({ modo, onChange }: { modo: AssignmentMode; onChange: (novo: AssignmentMode) => void }) {
   const t = useT();
   return (
     <div className="space-y-1">
       <Label>{t("How to assign")}</Label>
-      <Select value={modo} onValueChange={(v) => v !== modo && onChange(v as ModoDaAtribuicao)}>
+      <Select value={modo} onValueChange={(v) => v !== modo && onChange(v as AssignmentMode)}>
         <SelectTrigger>
           <SelectValue />
         </SelectTrigger>

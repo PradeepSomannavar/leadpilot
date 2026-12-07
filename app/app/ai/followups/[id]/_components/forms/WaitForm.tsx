@@ -17,7 +17,7 @@ import { WAIT_MODES, options } from "@/lib/followup/vocabulario";
 import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
 import { useT } from "@/hooks/i18n/useT";
 
-import { HorarioDaEsperaEditor } from "./HorarioDaEsperaEditor";
+import { WaitTimeEditor } from "./HorarioDaEsperaEditor";
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
 export function WaitForm({
@@ -114,7 +114,7 @@ export function WaitForm({
               commit({ mode, durationMin: v, minMin, maxMin, guidance, horario });
             }}
           />
-          <HorarioDaEsperaEditor
+          <WaitTimeEditor
             value={horario}
             onChange={(h) => {
               setHorario(h);

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
 import { roleLabel } from "@/lib/auth/types";
-import { descreverMotivoDaFalha } from "./motivo-da-falha";
+import { describeFailureReason } from "./motivo-da-falha";
 import { ApiError } from "@/lib/api/types";
 
 interface ResultState {
@@ -158,7 +158,7 @@ export function InviteForm() {
                   {result.failed.map((f) => (
                     <li key={f.email}>
                       <span className="font-medium">{f.email}</span>{" "}
-                      <span className="text-muted-foreground">— {t(descreverMotivoDaFalha(f.reason))}</span>
+                      <span className="text-muted-foreground">— {t(describeFailureReason(f.reason))}</span>
                     </li>
                   ))}
                 </ul>

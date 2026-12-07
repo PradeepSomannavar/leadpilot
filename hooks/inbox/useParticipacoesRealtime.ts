@@ -2,13 +2,13 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { agendarRecargaDasConversas } from "@/hooks/inbox/recargaDasConversas";
+import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 
-export function useParticipacoesRealtime(userId: string | null, orgId: string | null) {
+export function useConversationParticipantsRealtime(userId: string | null, orgId: string | null) {
   const qc = useQueryClient();
   const onChange = useCallback((payload: unknown) => {
-    agendarRecargaDasConversas(qc);
+    scheduleConversationReload(qc);
     void qc.invalidateQueries({ queryKey: ["conversation-counts"] });
     const row = (payload as { new?: { conversation_id?: string } } | null)?.new;
     if (row?.conversation_id) {

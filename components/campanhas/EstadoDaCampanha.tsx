@@ -21,7 +21,7 @@ const APPEARANCE: Record<
   failed: { rotulo: "Failed", variante: "error", Icone: Warning },
 };
 
-export function EstadoDaCampanha({ status }: { status: CampaignStatus }) {
+export function CampaignState({ status }: { status: CampaignStatus }) {
   const t = useT();
   const a = APPEARANCE[status];
   if (!a) return <Badge variant="neutral">{status}</Badge>;
@@ -34,6 +34,6 @@ export function EstadoDaCampanha({ status }: { status: CampaignStatus }) {
   );
 }
 
-export function rotuloDoEstado(status: CampaignStatus): string {
+export function stateLabel(status: CampaignStatus): string {
   return APPEARANCE[status]?.rotulo ?? status;
 }

@@ -2,7 +2,7 @@
  * The ORGANIZATION branding CSS block, and why it does NOT go in
  * `<head>`.
  */
-export function EstiloDaMarcaDaOrganizacao({ css }: { css: string | null }) {
+export function OrganizationBrandingStyle({ css }: { css: string | null }) {
   // `null` is normal, not a failure: an organization without custom branding has
   // nothing to inject, and the installation color (set at the root) still applies. …
   if (!css) return null;

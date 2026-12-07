@@ -36,7 +36,7 @@ const ASSIGNMENT_EVENT_LIMIT = SCAN_LIMIT * 4;
 /** The product acts, not a person. */
 const CRON_ACTOR = { type: "webhook_source", id: "cron:rodizio-devolucao" } as const;
 
-export interface DevolucaoAoRodizioResultado {
+export interface RoundRobinReturnResult {
   organizacoes: number;
   examinadas: number;
   devolvidas: number;
@@ -176,11 +176,11 @@ async function returnToRotation(
   return { ok: true, devolucoes: marker.devolucoes };
 }
 
-export async function devolverConversasAoRodizio(
+export async function returnConversationsToRoundRobin(
   admin: SupabaseClient,
   requestId: string,
   now: Date = new Date(),
-): Promise<DevolucaoAoRodizioResultado> {
+): Promise<RoundRobinReturnResult> {
   const deadlineByOrg = await deadlinesByOrganization(admin);
   if (deadlineByOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
   const orgIds = [...deadlineByOrg.keys()];
@@ -286,9 +286,9 @@ async function handle(req: NextRequest): Promise<Response> {
     // IDLE FLOOR (#3731): with no assigned conversation, there is no rotation assignment to undo.
   if (await idleResource("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let resultado: DevolucaoAoRodizioResultado;
+  let resultado: RoundRobinReturnResult;
   try {
-    resultado = await devolverConversasAoRodizio(createAdminClient(), requestId);
+    resultado = await returnConversationsToRoundRobin(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[rodizio-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),

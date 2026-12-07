@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { corpo } from "@/app/api/v1/pipelines/_funis";
+import { body as buildPipelineBody } from "@/app/api/v1/pipelines/_funis";
 import { DELETE, PATCH } from "@/app/api/v1/pipelines/[id]/route";
 import { ORG_ID, PIPE, authOk, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
 
@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe("archived funnel — the way back (#979)", () => {
   it("the answer separates the archived from the living, rather than hiding them", () => {
-    const body = corpo([
+    const body = buildPipelineBody([
       funilRow({ id: PIPE, name: "Sales" }),
       funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
     ]);

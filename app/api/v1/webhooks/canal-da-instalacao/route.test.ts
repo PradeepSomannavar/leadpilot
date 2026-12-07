@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ resolver: vi.fn(), processar: vi.fn(), warn: vi.fn
 vi.mock("@/lib/channels/entrada-da-instalacao", () => ({
   resolveInstallationInbound: h.resolver,
 }));
-vi.mock("../_entrada-do-canal", () => ({ processarEntradaDoCanal: h.processar }));
+vi.mock("../_entrada-do-canal", () => ({ processChannelInbound: h.processar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: h.error } }));
 

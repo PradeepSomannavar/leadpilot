@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { recuperarPropostasTravadas } from "./route";
+import { recoverStuckProposals } from "./route";
 
 interface FakeRow {
   id: string;
@@ -64,13 +64,13 @@ function fakeDb(rows: FakeRow[], afterSelect?: () => void, messagesById: Record<
 describe("recuperarPropostasTravadas", () => {
   it("a proposal stuck in sending for more than 5 minutes goes back to draft, without resending anything", async () => {
     const { admin } = fakeDb([{ id: "prop-1", organization_id: "org-1", status: "enviando" }]);
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 1, organizations: 1 });
   });
 
   it("touches nothing when there is no stuck proposal", async () => {
     const { admin } = fakeDb([]);
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 0, revertidas: 0, organizations: 0 });
   });
 
@@ -79,7 +79,7 @@ describe("recuperarPropostasTravadas", () => {
       { id: "prop-1", organization_id: "org-1", status: "enviando" },
       { id: "prop-2", organization_id: "org-1", status: "enviando" },
     ]);
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 2, revertidas: 2, organizations: 1 });
     expect(notices.length).toBe(1);
   });
@@ -90,7 +90,7 @@ describe("recuperarPropostasTravadas", () => {
       rows[0]!.status = "enviada"; // the ack arrives BETWEEN SELECT and UPDATE.
     });
 
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 0, organizations: 0 });
     expect(notices.length).toBe(0);
     expect(rows[0]!.status).toBe("enviada"); // still sent — not reverted.
@@ -100,7 +100,7 @@ describe("recuperarPropostasTravadas", () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: "msg-1" }];
     const { admin, avisos: notices } = fakeDb(rows, undefined, { "msg-1": "queued" });
 
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 0, organizations: 0 });
     expect(notices.length).toBe(0);
     expect(rows[0]!.status).toBe("enviando"); // still trying — not genuinely stuck.
@@ -110,7 +110,7 @@ describe("recuperarPropostasTravadas", () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: "msg-1" }];
     const { admin, avisos: notices } = fakeDb(rows, undefined, { "msg-1": "failed" });
 
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 1, organizations: 1 });
     expect(notices.length).toBe(1);
     expect(rows[0]!.status).toBe("rascunho");
@@ -120,7 +120,7 @@ describe("recuperarPropostasTravadas", () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: null }];
     const { admin } = fakeDb(rows);
 
-    const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
+    const result = await recoverStuckProposals(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 1, organizations: 1 });
   });
 });

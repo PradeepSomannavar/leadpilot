@@ -25,7 +25,7 @@ import {
   type PipelineBlueprintStage,
   type DestinationPipeline,
 } from "@/lib/templates/blueprint-de-funis";
-import { lerFunis } from "../_funis";
+import { readPipelines } from "../_funis";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return falhou("ler_funis", (err as Error).message);
   }

@@ -10,13 +10,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { etapasPorFunil, nomeDaEtapa } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName } from "@/hooks/followup/useEtapasDeGatilho";
 import { useT } from "@/hooks/i18n/useT";
 import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 
-import { useEtapasDoFluxo } from "../EtapasDoFluxo";
+import { useFlowStages } from "../EtapasDoFluxo";
 import type { ConfigOf } from "./shared";
 
 /** The `move_lead` node (#2065) — choose the stage the card moves to. */
@@ -28,8 +28,8 @@ export function MoveLeadForm({
   onChange: (c: ConfigOf<"move_lead">) => void;
 }) {
   const t = useT();
-  const { etapas: stages, carregando: loading, falhou } = useEtapasDoFluxo();
-  const pipelines = etapasPorFunil(stages);
+  const { etapas: stages, carregando: loading, falhou } = useFlowStages();
+  const pipelines = stagesByPipeline(stages);
   const value = config.stage_id;
   const known = pipelines.some((f) => f.etapas.some((e) => e.stageId === value));
   const selectedStage = stages.find((e) => e.stageId === value);
@@ -65,7 +65,7 @@ export function MoveLeadForm({
               <SelectLabel>{pipeline.nome}</SelectLabel>
               {pipeline.etapas.map((stage) => (
                 <SelectItem key={stage.stageId} value={stage.stageId}>
-                  {nomeDaEtapa(stage)}
+                  {stageName(stage)}
                 </SelectItem>
               ))}
             </SelectGroup>

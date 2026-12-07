@@ -8,7 +8,7 @@ import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { apiClient } from "@/lib/api/client";
 import type { ConversationHandoff } from "@/lib/escalacao/cartao-da-passagem";
 
-export function usePassagensDaConversa(conversationId: string | null): ConversationHandoff[] {
+export function useConversationHandoffs(conversationId: string | null): ConversationHandoff[] {
   const canQuery = usePermission("inbox.passagens.view");
   const qc = useQueryClient();
   const queryKey = ["passagens", conversationId] as const;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
@@ -12,7 +12,7 @@ interface AuditTrailProps {
 }
 
 export function AuditTrail({ entries }: AuditTrailProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (entries.length === 0) {
     return (

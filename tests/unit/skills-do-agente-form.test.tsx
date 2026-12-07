@@ -2,7 +2,7 @@ import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { SkillsDoAgente } from "@/app/app/ai/agents/[id]/_components/SkillsDoAgente";
+import { AgentSkills } from "@/app/app/ai/agents/[id]/_components/SkillsDoAgente";
 
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
@@ -15,7 +15,7 @@ const SKILLS = [
 
 function build(value: string[] | null) {
   const onChange = vi.fn();
-  render(<SkillsDoAgente skills={SKILLS} value={value} onChange={onChange} />);
+  render(<AgentSkills skills={SKILLS} value={value} onChange={onChange} />);
   return { onChange };
 }
 

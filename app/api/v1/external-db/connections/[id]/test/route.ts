@@ -13,7 +13,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { respostaDeAcesso, seModuloDesligado } from "../../../_falha";
+import { accessResponse, ifModuleDisabled } from "../../../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
@@ -40,10 +40,10 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const admin = createAdminClient();
   const leitura = await loadConnection(admin, activeOrg.orgId, id);
-  if (!leitura.ok) return respostaDeAcesso(leitura.motivo, { requestId, idioma: authUser.idioma });
+  if (!leitura.ok) return accessResponse(leitura.motivo, { requestId, idioma: authUser.idioma });
 
   const target = await validateDatabaseHost(leitura.conexao.host);
-  if (!target.ok) return respostaDeAcesso("host_bloqueado", { requestId, idioma: authUser.idioma });
+  if (!target.ok) return accessResponse("host_bloqueado", { requestId, idioma: authUser.idioma });
 
   const result = await testConnection(leitura.conexao);
   const now = new Date().toISOString();

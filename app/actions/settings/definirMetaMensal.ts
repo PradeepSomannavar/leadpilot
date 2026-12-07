@@ -13,7 +13,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 
-export type DefinirMetaMensalResult =
+export type SetMonthlyGoalResult =
   | { ok: true }
   | {
       ok: false;
@@ -38,11 +38,11 @@ const entradaSchema = z.object({
   alvo: z.number().int().min(1).max(1_000_000),
 });
 
-export type DefinirMetaMensalInput = z.input<typeof entradaSchema>;
+export type SetMonthlyGoalInput = z.input<typeof entradaSchema>;
 
-export async function definirMetaMensal(
-  input: DefinirMetaMensalInput,
-): Promise<DefinirMetaMensalResult> {
+export async function setMonthlyGoal(
+  input: SetMonthlyGoalInput,
+): Promise<SetMonthlyGoalResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };

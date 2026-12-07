@@ -1,6 +1,6 @@
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 
-export function telefoneOuEmail(
+export function phoneOrEmail(
   text: string,
 ): { phone_number: string } | { email: string } | null {
   const clean = text.trim();

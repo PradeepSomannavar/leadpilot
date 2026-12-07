@@ -1,4 +1,29 @@
-# W3-01 checkpoint — EXP-07 checked
+# W3-01 checkpoint — EXP-08 checked
+
+## Current map: EXP-08
+
+- EXP-07 committed/pushed as **`f38641421`**.
+- EXP-08 dry run passed: **1,313 symbols / 1,366 files / 0 failed**.
+  First apply was interrupted by server restart at 200/1313, before writing anything.
+  Clean tree verified; reran ONLY apply, not dry run. Resumed apply completed with
+  the same counts; initial typecheck then reported collisions/missed consumers.
+- Production repairs: four files (EmptyCalendar consumers and broadcastVariables
+  imported locally as buildBroadcastVariables). Script audit found no map08 imports.
+- Primary fixed **648 mock export keys across 247 files**.
+  Test partitions and architecture/dynamic audit work in parallel.
+- Per-map policy remains typecheck/reference/diff checks only; broad lint/full-unit
+  gate after EXP-09. EXP-08 not yet accepted/committed.
+- Final typecheck **exit 0**, reference/mock scan **exit 0 / 0 findings**,
+  diff whitespace clean. Runtime literal audit: **937 production files / 0 changes**.
+  Architecture labels synchronized in 25 JSON files; final mock module shape corrected.
+  Ready to commit/push; no broad lint/test run for this map.
+- EXP-09 preflight already complete: before its dry run, add all `scripts/**/*.{ts,tsx}`
+  to the ts-morph project in rename.mjs before acquiring the language service.
+  Its map has 797 symbols / 222 files (24 mapped script files excluded by tsconfig).
+  `curso/semear-demonstracao.ts` dynamic type/member lookups need semear→seed and
+  limpar→clear, preserving directory strings, filenames and CLI module IDs.
+
+The EXP-07 sections below are historical.
 
 ## Current map: EXP-07
 

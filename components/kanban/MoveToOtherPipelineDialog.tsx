@@ -19,8 +19,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMoveLeadToPipeline } from "@/hooks/kanban/useUpdateLead";
 import {
-  etapasAbertasDoDestino,
-  useDestinosDeFunil,
+  openDestinationStages,
+  usePipelineDestinations,
 } from "@/hooks/kanban/useDestinosDeFunil";
 
 interface MoveToOtherPipelineDialogProps {
@@ -40,10 +40,10 @@ export function MoveToOtherPipelineDialog({
   const [targetPipelineId, setTargetPipelineId] = useState("");
   const [targetStageId, setTargetStageId] = useState("");
   const mutation = useMoveLeadToPipeline(pipelineId);
-  const destinations = useDestinosDeFunil(leadId, open);
+  const destinations = usePipelineDestinations(leadId, open);
 
   const destination = (destinations.data ?? []).find((p) => p.id === targetPipelineId);
-  const stages = etapasAbertasDoDestino(destination);
+  const stages = openDestinationStages(destination);
   const pipelineWithoutStageOpen = !!destination && stages.length === 0;
 
   const disabled = !targetPipelineId || pipelineWithoutStageOpen || mutation.isPending;

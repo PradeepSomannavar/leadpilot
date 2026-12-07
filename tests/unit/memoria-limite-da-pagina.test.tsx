@@ -25,7 +25,7 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(), patch: vi.fn() },
 }));
 vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
-  definirLimiteDoPesoDaMemoria: setValue,
+  setMemoryWeightLimit: setValue,
 }));
 vi.mock("@/hooks/auth/AuthProvider", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
@@ -65,7 +65,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import OrgMemoryPage from "@/app/app/ai/memory/page";
-import { pesoDaMemoriaEmTokens } from "@/app/app/ai/memory/_client";
+import { memoryWeightInTokens } from "@/app/app/ai/memory/_client";
 
 
 const MEDIUM = "c".repeat(3_500);
@@ -89,7 +89,7 @@ afterEach(cleanup);
 
 describe("the page delivers the company's saved limit to the screen", () => {
   it("premise: the average text is between 800 and the recommended", () => {
-    const weight = pesoDaMemoriaEmTokens(MEDIUM, [], "2026-10-31");
+    const weight = memoryWeightInTokens(MEDIUM, [], "2026-10-31");
     expect(weight).toBeGreaterThan(800);
     expect(weight).toBeLessThan(1_500);
   });

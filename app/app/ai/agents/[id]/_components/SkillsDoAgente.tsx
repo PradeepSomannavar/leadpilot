@@ -17,7 +17,7 @@ interface Props {
   disabled?: boolean;
 }
 
-export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Props) {
+export function AgentSkills({ skills, value, onChange, disabled = false }: Props) {
   const t = useT();
   const allItems = value === null;
   const checkedItems = new Set(value ?? []);

@@ -20,7 +20,7 @@ import { useT } from "@/hooks/i18n/useT";
 /** Select value for "no theme" — never an ID, which is always a UUID. */
 const NONE_VALUE = "nenhum";
 
-export type TemaOferecido = {
+export type OfferedTheme = {
   readonly instalacaoId: string;
   readonly rotulo: string;
   readonly versao: string;
@@ -28,11 +28,11 @@ export type TemaOferecido = {
 };
 
 /** The `/admin/marca` "Platform theme" card (#3790). */
-export function TemaDaPlataforma({
+export function PlatformTheme({
   temas: themes,
   escolhido: chosen,
 }: {
-  temas: readonly TemaOferecido[];
+  temas: readonly OfferedTheme[];
   escolhido: string | null;
 }) {
   const t = useT();

@@ -79,7 +79,7 @@ interface NuvemshopClassification {
 }
 
 /** Classification for EVERY `tenant_integrations.status` value. */
-export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassification> = {
+export const NUVEMSHOP_CLASSIFICATION: Record<string, NuvemshopClassification> = {
   connecting: { vinculada: false, saude: "warning" },
   healthy: { vinculada: true, saude: null },
   token_expired: { vinculada: true, saude: "critical" },
@@ -97,7 +97,7 @@ const NUVEMSHOP_UNKNOWN: NuvemshopClassification = {
 
 function classifyNuvemshop(status: string | null): NuvemshopClassification {
   if (status === null) return NUVEMSHOP_UNKNOWN;
-  return NUVEMSHOP_CLASSIFICACAO[status] ?? NUVEMSHOP_UNKNOWN;
+  return NUVEMSHOP_CLASSIFICATION[status] ?? NUVEMSHOP_UNKNOWN;
 }
 
 function nuvemshopOverallStatus(

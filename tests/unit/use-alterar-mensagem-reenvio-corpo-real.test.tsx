@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a)
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { useAlterarMensagem } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
 
 function answerOfRoute(status: string, errorCode: string | null): Response {
   return new Response(JSON.stringify({ data: { id: "m1", status, error_code: errorCode } }), {
@@ -20,7 +20,7 @@ function answerOfRoute(status: string, errorCode: string | null): Response {
 async function resend(): Promise<void> {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  const { result } = renderHook(() => useAlterarMensagem("conv-1"), { wrapper });
+  const { result } = renderHook(() => useEditMessage("conv-1"), { wrapper });
   await act(async () => {
     await result.current.reenviar.mutateAsync({ id: "m1", confirmado: false }).catch(() => undefined);
   });

@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Atividade } from "./Atividade";
+import { Activity } from "./Atividade";
 const t = (s: string) => s;
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => t }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 const enrollmentRow = (id: string, unconfirmed = false) => ({ id, status: unconfirmed ? "parada" : "ativa", motivo_parada: unconfirmed ? "falha" : null, ultimo_erro: unconfirmed ? "cadencia_delivery_unconfirmed" : null, emails_enviados: 0, aberturas: 0, rastreio_consentido: false, created_at: "2026-10-26T12:00:00Z", proximo_em: "2026-10-27T12:00:00Z", crm_leads: { title: `Negócio ${id}` } });
 function pageResponse(data: unknown[], cursor: string | null) { return new Response(JSON.stringify({ data, meta: { cursor } })); }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -13,7 +13,7 @@ it("reaches older enrollments and events and explains an unconfirmed send", asyn
     .mockResolvedValueOnce(pageResponse([{ id: "evt-1", enrollment_id: "incerta", tipo: "email_falhou", passo_id: "email-1", created_at: "2026-10-26T12:00:00Z" }], "eventos-2"))
     .mockResolvedValueOnce(pageResponse([{ id: "evt-0", enrollment_id: "incerta", tipo: "inscrito", passo_id: null, created_at: "2026-10-25T12:00:00Z" }], null));
   vi.stubGlobal("fetch", http);
-  render(<Atividade id="cad-1" ativa />);
+  render(<Activity id="cad-1" ativa />);
   expect(await screen.findByText(/The provider may have accepted this email\./)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load more enrollments" }));
   expect(await screen.findByText("Negócio antiga")).toBeInTheDocument();
@@ -33,7 +33,7 @@ it("preserves rows and the cursor for retry when the next page fails", async () 
   const http = vi.fn<typeof fetch>().mockResolvedValueOnce(pageResponse([enrollmentRow("primeira")], "p2"))
     .mockResolvedValueOnce(new Response("falhou", { status: 500 }))
     .mockResolvedValueOnce(pageResponse([enrollmentRow("segunda")], null));
-  vi.stubGlobal("fetch", http); render(<Atividade id="cad-1" ativa />);
+  vi.stubGlobal("fetch", http); render(<Activity id="cad-1" ativa />);
   fireEvent.click(await screen.findByRole("button", { name: "Load more enrollments" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load more enrollments.");
   expect(screen.getByText("Negócio primeira")).toBeInTheDocument();

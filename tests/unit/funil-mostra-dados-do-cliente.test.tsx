@@ -16,16 +16,16 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useContatosRelacionados: useContactsRelacionados }));
+vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useRelatedContacts: useContactsRelacionados }));
 vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
-  useAdicionarParticipante: () => ({ mutateAsync: addParticipant, isPending: false }),
-  useRemoverParticipante: () => ({ mutate: removeParticipant, isPending: false }),
+  useAddParticipant: () => ({ mutateAsync: addParticipant, isPending: false }),
+  useRemoveParticipant: () => ({ mutate: removeParticipant, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync, isPending: false }),
 }));
 vi.mock("@/hooks/kanban/useBoard", () => ({
-  chaveDoQuadro: (pipelineId: string | null) => ["kanban-board", pipelineId],
+  boardKey: (pipelineId: string | null) => ["kanban-board", pipelineId],
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/link", () => ({
@@ -36,8 +36,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { ContatoDoNegocio } from "@/components/kanban/ContatoDoNegocio";
-import { ContatoNoCard } from "@/components/kanban/ContatoNoCard";
+import { DealContact } from "@/components/kanban/ContatoDoNegocio";
+import { ContactOnCard } from "@/components/kanban/ContatoNoCard";
 
 const ROOT = process.cwd();
 const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -82,13 +82,13 @@ afterEach(cleanup);
 
 describe("ContatoNoCard", () => {
   it("does not render anything when the business has no contact details", () => {
-    const { container } = render(<ContatoNoCard lead={{}} />);
+    const { container } = render(<ContactOnCard lead={{}} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("⭐ shows telephone, email and a link per network, opening in another tab", () => {
     render(
-      <ContatoNoCard
+      <ContactOnCard
         lead={{
           contact_phone: "+5511999998888",
           contact_email: "ana@exemplo.com",
@@ -115,7 +115,7 @@ describe("ContatoNoCard", () => {
 
   it("⭐ only renders link http(s) — javascript: if it reaches the outside it does not become clickable", () => {
     render(
-      <ContatoNoCard
+      <ContactOnCard
         lead={{
           contact_links: [
             { tipo: "site", href: "javascript:alert(1)" },
@@ -134,7 +134,7 @@ describe("ContatoNoCard", () => {
     const openDossier = vi.fn();
     render(
       <div onClick={openDossier}>
-        <ContatoNoCard
+        <ContactOnCard
           lead={{ contact_links: [{ tipo: "site", href: "https://exemplo.com.br/" }] }}
         />
       </div>,
@@ -148,14 +148,14 @@ describe("ContatoNoCard", () => {
 
 describe("ContatoDoNegocio — the dossier tabs", () => {
   it("business without linked contact notifies you, without consulting anything", () => {
-    withQuery(<ContatoDoNegocio contactId={null} pipelineId="p-1" />);
+    withQuery(<DealContact contactId={null} pipelineId="p-1" />);
 
     expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument();
     expect(useContact).not.toHaveBeenCalled();
   });
 
   it("Data tab: name, telephone number with WhatsApp shortcut, email and complete file", () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
     expect(screen.getByText("+5511999998888")).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
   }
 
   it("Links tab: is filled with what is recorded in the contact", () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
     const formLocal = openTabOfLinks();
 
     expect(within(formLocal).getByLabelText("Instagram")).toHaveValue("instagram.com/loja");
@@ -190,7 +190,7 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
   });
 
   it("⭐ save send the COMPLETE custom_fields and reread the funnel table", async () => {
-    const { cliente: customer } = withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    const { cliente: customer } = withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
     const invalidar = vi.spyOn(customer, "invalidateQueries");
     const formLocal = openTabOfLinks();
 
@@ -214,7 +214,7 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
   });
 
   it("Deleting text from a link removes the key, instead of writing empty string", async () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
     const formLocal = openTabOfLinks();
 
     fireEvent.change(within(formLocal).getByLabelText("Instagram"), { target: { value: "" } });
@@ -225,7 +225,7 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
   });
 
   it("⭐ invalid address blocks saving and marks the field", async () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
     const formLocal = openTabOfLinks();
 
     fireEvent.change(within(formLocal).getByLabelText("Website"), {
@@ -241,14 +241,14 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
 
   it("while the contact charges, it shows the charging status", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: true, isError: false });
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 
   it("failure to load contact is spoken, not silenced", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: false, isError: true });
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Couldn't load the contact.")).toBeInTheDocument();
   });
@@ -256,7 +256,7 @@ describe("ContatoDoNegocio — the dossier tabs", () => {
 
 describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () => {
   it("⭐ empty list DOES NOT disappear: it says it is empty and offers the control to add", () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
     expect(screen.getByTestId("pessoas-relacionadas")).toBeInTheDocument();
     expect(screen.getByText("No related people yet.")).toBeInTheDocument();
@@ -264,7 +264,7 @@ describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () =
   });
 
   it("without the business anchor, the entire block doesn't render — and no one queries anything", () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" />);
 
     expect(useContactsRelacionados).toHaveBeenCalledWith(null);
     expect(screen.queryByTestId("pessoas-relacionadas")).toBeNull();
@@ -274,7 +274,7 @@ describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () =
   });
 
   it("⭐ add sends the POST with the typed paper and rereads the list", async () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
 
 
@@ -295,7 +295,7 @@ describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () =
   });
 
   it("blank paper goes as null — the server cleans the paper without removing the person", async () => {
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" leadId="l-1" />);
     fireEvent.click(screen.getByTestId("adicionar-participante"));
     const form = screen.getByTestId("formulario-de-participante");
 
@@ -314,7 +314,7 @@ describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () =
       isLoading: false,
       isError: false,
     });
-    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+    withQuery(<DealContact contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
     expect(screen.getByText("João Souza")).toBeInTheDocument();
     expect(screen.getByText("(Pagante)")).toBeInTheDocument();
@@ -353,9 +353,9 @@ describe("the wiring — whoever uses the rule calls it", () => {
   });
 
   it("the card and dossier render the new components", () => {
-    expect(source("components/kanban/KanbanCard.tsx")).toMatch(/<ContatoNoCard\s+lead=\{lead\}/);
+    expect(source("components/kanban/KanbanCard.tsx")).toMatch(/<ContactOnCard\s+lead=\{lead\}/);
     expect(source("components/kanban/LeadDossier.tsx")).toMatch(
-      /<ContatoDoNegocio\s+contactId=\{lead\.contact_id\}\s+pipelineId=\{pipelineId\}/,
+      /<DealContact\s+contactId=\{lead\.contact_id\}\s+pipelineId=\{pipelineId\}/,
     );
   });
 });

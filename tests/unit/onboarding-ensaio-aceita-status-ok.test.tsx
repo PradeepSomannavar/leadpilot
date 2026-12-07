@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TestarClient } from "@/app/onboarding/testar/_client";
+import { TestClient } from "@/app/onboarding/testar/_client";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/actions/onboarding/marcarTeste", () => ({
-  marcarTesteFeito: vi.fn(),
-  pularTeste: vi.fn(),
+  markTestDone: vi.fn(),
+  skipTest: vi.fn(),
 }));
 
 const ANSWER = "Oi! Atendemos das 8h às 18h e o preço do plano é R$ 199.";
@@ -20,7 +20,7 @@ function rehearseWith(payload: unknown) {
       json: async () => payload,
     })),
   );
-  render(<TestarClient nome="Ana" agenteId="ag-1" versaoId="ver-1" />);
+  render(<TestClient nome="Ana" agenteId="ag-1" versaoId="ver-1" />);
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
 

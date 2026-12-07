@@ -21,13 +21,13 @@ import { formatCents } from "@/lib/money";
 import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingProvider } from "@/lib/cobranca/vocabulario";
-import { ContinuarPagamento } from "@/components/cobranca/ContinuarPagamento";
+import { ContinuePayment } from "@/components/cobranca/ContinuarPagamento";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Continue subscribing" };
 
 /** GET só lê. O POST nativo conserva os guards e a reserva de checkout. */
-export default async function ContratarPage({ searchParams }: {
+export default async function SubscribePage({ searchParams }: {
   searchParams: Promise<{ retomar?: string; voltou?: string }>;
 }) {
   const user = await requireAuth();
@@ -84,7 +84,7 @@ export default async function ContratarPage({ searchParams }: {
         <p>{preco} / {t(plano.intervalo === "ano" ? "year · annual payment upfront" : "mês")}</p>
       </section>
       <p className="text-sm text-muted-foreground">{t("Access will be granted once the payment is confirmed. After that, you can set up your workspace.")}</p>
-      <ContinuarPagamento
+      <ContinuePayment
         temIntencao={intencao !== null}
         automatico={intencao !== null && semCheckoutAnterior && params.retomar !== "1" && params.voltou !== "1"}
         provedor={provedor} clienteExiste={a.provedor_cliente_id !== null}

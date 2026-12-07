@@ -10,13 +10,13 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { respostaDeAcesso, seModuloDesligado } from "../../../_falha";
+import { accessResponse, ifModuleDisabled } from "../../../_falha";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   }
 
   const access = await openAccess(createAdminClient(), activeOrg.orgId, id);
-  if (!access.ok) return respostaDeAcesso(access.motivo, { requestId, idioma: authUser.idioma });
+  if (!access.ok) return accessResponse(access.motivo, { requestId, idioma: authUser.idioma });
 
   try {
     const tables = await access.dialeto.listarTabelas();

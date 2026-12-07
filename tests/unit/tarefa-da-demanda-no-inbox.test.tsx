@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TarefasDaDemanda } from "@/components/inbox/TarefasDaDemanda";
+import { RequestTasks } from "@/components/inbox/TarefasDaDemanda";
 import type { Task } from "@/lib/tarefas/tipos";
 
 const EU = "u-eu";
@@ -33,7 +33,7 @@ vi.mock("@/hooks/tasks/useTasks", () => ({
   },
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: EU }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({
@@ -82,7 +82,7 @@ beforeEach(() => {
 describe("TasksOfDemand — the inbox section", () => {
   it("⭐ 'New task' creates the task tied to the demand, the contact and the business, with whoever created it as responsible", async () => {
     render(
-      <TarefasDaDemanda demandaId={REQUEST} contactId="c-1" leadId="l-1" podeEditar />,
+      <RequestTasks demandaId={REQUEST} contactId="c-1" leadId="l-1" podeEditar />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: /New task/ }));
@@ -102,7 +102,7 @@ describe("TasksOfDemand — the inbox section", () => {
   });
 
   it("⭐ consult the OPEN tasks of the current DEMAND, not the contact", () => {
-    render(<TarefasDaDemanda demandaId={REQUEST} contactId="c-1" podeEditar />);
+    render(<RequestTasks demandaId={REQUEST} contactId="c-1" podeEditar />);
     expect(tasksHook.chamadas.at(-1)).toEqual([
       { demanda_id: REQUEST, aberto: true },
       { enabled: true },
@@ -110,7 +110,7 @@ describe("TasksOfDemand — the inbox section", () => {
   });
 
   it("without demand and without contact, the section does not design anything or set up the consultation", () => {
-    const { container } = render(<TarefasDaDemanda demandaId={null} contactId={null} podeEditar />);
+    const { container } = render(<RequestTasks demandaId={null} contactId={null} podeEditar />);
     expect(container.firstChild).toBeNull();
 
     expect(tasksHook.chamadas).toHaveLength(0);
@@ -120,7 +120,7 @@ describe("TasksOfDemand — the inbox section", () => {
 
 
     tasksHook.tarefas = [task({ demanda_id: null, title: "Mandar a proposta" })];
-    render(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />);
+    render(<RequestTasks demandaId={null} contactId="c-1" podeEditar />);
 
     expect(tasksHook.chamadas.at(-1)).toEqual([{ contact_id: "c-1", aberto: true }, { enabled: true }]);
     expect(screen.getByRole("heading", { name: /Contact tasks/ })).toBeTruthy();
@@ -128,21 +128,21 @@ describe("TasksOfDemand — the inbox section", () => {
   });
 
   it("⭐ the divider is from the section: it travels with it and there is no trace left when it does not exist", () => {
-    const withRequest = render(<TarefasDaDemanda demandaId={REQUEST} contactId="c-1" podeEditar />);
+    const withRequest = render(<RequestTasks demandaId={REQUEST} contactId="c-1" podeEditar />);
     expect(withRequest.container.firstElementChild?.getAttribute("data-orientation")).toBe("horizontal");
     withRequest.unmount();
 
-    const onlyContact = render(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />);
+    const onlyContact = render(<RequestTasks demandaId={null} contactId="c-1" podeEditar />);
     expect(onlyContact.container.firstElementChild?.getAttribute("data-orientation")).toBe("horizontal");
     onlyContact.unmount();
 
-    const withoutNothing = render(<TarefasDaDemanda demandaId={null} contactId={null} podeEditar />);
+    const withoutNothing = render(<RequestTasks demandaId={null} contactId={null} podeEditar />);
     expect(withoutNothing.container.querySelectorAll('[data-orientation="horizontal"]')).toHaveLength(0);
   });
 
   it("the demand task appears in the list, with the deadline that the screen ruler shows", () => {
     tasksHook.tarefas = [task({ due_date: "2000-01-01T12:00:00Z", title: "Call back" })];
-    render(<TarefasDaDemanda demandaId={REQUEST} contactId="c-1" podeEditar />);
+    render(<RequestTasks demandaId={REQUEST} contactId="c-1" podeEditar />);
 
     expect(screen.getByText("Call back")).toBeTruthy();
 
@@ -153,7 +153,7 @@ describe("TasksOfDemand — the inbox section", () => {
 
   it("Those who only read (viewer) see the tasks but not the create button", () => {
     tasksHook.tarefas = [task()];
-    render(<TarefasDaDemanda demandaId={REQUEST} contactId="c-1" podeEditar={false} />);
+    render(<RequestTasks demandaId={REQUEST} contactId="c-1" podeEditar={false} />);
 
     expect(screen.getByText("Confirmar o orçamento")).toBeTruthy();
     expect(screen.queryByTestId("inbox-nova-tarefa")).toBeNull();

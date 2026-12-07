@@ -12,12 +12,12 @@ import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { LegacyRecovery } from "./_components/LegacyRecovery";
 import { AgentOperation } from "./_components/AgentOperation";
-import type { MaterialDoAcervo } from "./_components/BasesDoAgente";
+import type { CollectionMaterial } from "./_components/BasesDoAgente";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
-import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
+import type { CoverageByPipeline } from "./_components/FunisDoAgente";
 import { readEnvironment } from "@/lib/instalacao/ambiente";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
@@ -119,8 +119,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     ]);
 
   const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
-  const pipelines = (pipelineResult.data ?? []) as unknown as FunilDaResposta[];
-  const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
+  const pipelines = (pipelineResult.data ?? []) as unknown as PipelineResponseItem[];
+  const materiaisVivos = (acervoRes.data ?? []) as unknown as CollectionMaterial[];
 
   // How much of each pipeline the assistant can navigate (spec 17 step 4).
   const { data: stageResult } = await supabase
@@ -132,7 +132,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   for (const e of (stageResult ?? []) as Array<MappingStage & { pipeline_id: string }>) {
     stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
-  const coverage: CoberturaPorFunil = {};
+  const coverage: CoverageByPipeline = {};
   for (const f of pipelines) {
     const c = pipelineCoverage(stagesByPipeline.get(f.id) ?? []);
     coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
@@ -178,7 +178,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .in("id", checkedIdsOutsideList)
     : null;
   const checkedArchivedMaterials = (checkedArchivedResult?.data ??
-    []) as unknown as MaterialDoAcervo[];
+    []) as unknown as CollectionMaterial[];
   const materiais = [...materiaisVivos, ...checkedArchivedMaterials];
 
   return (

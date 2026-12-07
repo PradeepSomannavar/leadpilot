@@ -26,7 +26,7 @@ import {
   type BoardAttachmentRow,
 } from "@/lib/kanban/anexos-no-card";
 import { dealFileFields } from "@/lib/leads/campos-do-funil";
-import { ArquivosNoCard } from "@/components/kanban/ArquivosNoCard";
+import { FilesOnCard } from "@/components/kanban/ArquivosNoCard";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import type { CardInput } from "@/lib/kanban/card-state";
 import type { Lead } from "@/lib/types/leads";
@@ -208,7 +208,7 @@ describe("ArquivosNoCard", () => {
       ),
     );
 
-    render(h("div", { onClick: openDossier }, h(ArquivosNoCard, { lead })));
+    render(h("div", { onClick: openDossier }, h(FilesOnCard, { lead })));
 
     expect(screen.getByTestId("arquivos-no-card")).toHaveTextContent("Documentos");
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("2");
@@ -229,7 +229,7 @@ describe("ArquivosNoCard", () => {
   it("⭐ empty field appears as such, with the funnel label, and does not break the card", () => {
     const lead = first(attachFilesToDeals(deals(DEAL), [], [FIELD_DOCUMENT]));
 
-    render(h(ArquivosNoCard, { lead }));
+    render(h(FilesOnCard, { lead }));
 
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("0");
     expect(screen.getByText("No files attached")).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe("ArquivosNoCard", () => {
   });
 
   it("CONTROL — lead without declared file field does not draw any blocks", () => {
-    const { container } = render(h(ArquivosNoCard, { lead: first(deals(DEAL)) }));
+    const { container } = render(h(FilesOnCard, { lead: first(deals(DEAL)) }));
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -252,7 +252,7 @@ describe("ArquivosNoCard", () => {
       ),
     );
 
-    render(h(ArquivosNoCard, { lead }));
+    render(h(FilesOnCard, { lead }));
 
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("1");
     expect(screen.queryByText("contrato.pdf")).toBeNull();
@@ -315,10 +315,10 @@ describe("wiring — the frame card reads the attachment that the route attached
     const card = source("components/kanban/KanbanCard.tsx");
 
     expect(card, "o card não importa o bloco de arquivos").toMatch(
-      /import\s*\{\s*ArquivosNoCard\s*\}\s*from\s*"\.\/ArquivosNoCard"/,
+      /import\s*\{\s*FilesOnCard\s*\}\s*from\s*"\.\/ArquivosNoCard"/,
     );
     expect(card, "o card não renderiza o bloco de arquivos").toMatch(
-      /<ArquivosNoCard\s+lead=\{lead\}/,
+      /<FilesOnCard\s+lead=\{lead\}/,
     );
   });
 

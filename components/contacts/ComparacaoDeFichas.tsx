@@ -1,14 +1,14 @@
 "use client";
 import { format, type Locale } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { normalizeLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
 import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { useCompararFichas, type FichaParaComparar } from "@/hooks/contacts/useCompararFichas";
+import { useCompareRecords, type RecordForComparison } from "@/hooks/contacts/useCompararFichas";
 
 interface Props {
   ids: [string, string];
@@ -76,11 +76,11 @@ function withLink(valuesLocal: string[]): Item[] {
 }
 
 function rowsOfComparison(
-  [a, b]: [FichaParaComparar, FichaParaComparar],
+  [a, b]: [RecordForComparison, RecordForComparison],
   t: (textLocal3: string) => string,
   localeOfData: Locale,
 ): Row[] {
-  const byRecord = (f: FichaParaComparar): Record<string, Item[]> => {
+  const byRecord = (f: RecordForComparison): Record<string, Item[]> => {
     const phone = uniqueItems([
       f.phone_number ? phoneForDisplay(f.phone_number) : null,
       ...f.prospeccao.telefones,
@@ -166,10 +166,10 @@ function Values({ itens: items }: { itens: Item[] }) {
   );
 }
 
-export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrincipal: onChoosePrimary }: Props) {
+export function RecordComparison({ ids, principalId: primaryId, onEscolherPrincipal: onChoosePrimary }: Props) {
   const t = useT();
-  const localeOfDataLocal = useLocaleDeData();
-  const q = useCompararFichas(ids);
+  const localeOfDataLocal = useDateLocale();
+  const q = useCompareRecords(ids);
 
   if (q.isLoading) {
     return (
@@ -193,7 +193,7 @@ export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrin
 
   const records = q.data.data.contatos;
   if (records.length !== 2) return null;
-  const [fa, fb] = records as [FichaParaComparar, FichaParaComparar];
+  const [fa, fb] = records as [RecordForComparison, RecordForComparison];
   const names: [string, string] = [contactLabel(fa, t), contactLabel(fb, t)];
   const rowsLocal = rowsOfComparison([fa, fb], t, localeOfDataLocal);
   const selectable = Boolean(onChoosePrimary);

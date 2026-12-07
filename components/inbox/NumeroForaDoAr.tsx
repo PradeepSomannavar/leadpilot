@@ -15,7 +15,7 @@ interface Props {
   onAbrirConversa: (id: string) => void;
 }
 
-export function NumeroForaDoAr({
+export function OfflineNumber({
   conversationId,
   channelSessionId,
   contactId,

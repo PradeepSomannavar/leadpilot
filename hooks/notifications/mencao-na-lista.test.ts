@@ -16,7 +16,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed" };
   },
 }));
-vi.mock("./eventos-do-negocio", () => ({ buscaEventosDoNegocio: vi.fn() }));
+vi.mock("./eventos-do-negocio", () => ({ fetchDealEvents: vi.fn() }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliver }));
 
 import {

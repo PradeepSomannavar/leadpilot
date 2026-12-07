@@ -105,7 +105,7 @@ export const ACTION_LABELS: Record<ActionType, string> = {
  */
 const MODULO_DA_ACAO: Partial<Record<ActionType, OptionalModule>> = { define_sector: "setores" };
 
-export function acaoOferecida(tipo: ActionType, modulosLigados: readonly string[] | undefined): boolean {
+export function offeredAction(tipo: ActionType, modulosLigados: readonly string[] | undefined): boolean {
   const modulo = MODULO_DA_ACAO[tipo];
   return !modulo || (modulosLigados ?? []).includes(modulo);
 }
@@ -115,7 +115,7 @@ const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, OrganizationCapability
   "voice_call.missed": "telefonia",
 };
 
-export function gatilhoOferecido(
+export function offeredTrigger(
   ev: TriggerEvent,
   capacidadesLigadas: readonly string[] | undefined,
   atual?: string,

@@ -18,7 +18,7 @@ import {
   type EditablePipeline,
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { conflitoDoBanco, corpo, lerFunis } from "./_funis";
+import { databaseConflict, body, readPipelines } from "./_funis";
 import { listPipelinesHandler } from "./_handler";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (error) {
-    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -165,8 +165,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Read back instead of echoing the request: the UI shows what is in the database.
   try {
-    const refreshedPipelines = await lerFunis(supabase, orgId);
-    return ok(corpo(refreshedPipelines), { status: 201, requestId });
+    const refreshedPipelines = await readPipelines(supabase, orgId);
+    return ok(body(refreshedPipelines), { status: 201, requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }

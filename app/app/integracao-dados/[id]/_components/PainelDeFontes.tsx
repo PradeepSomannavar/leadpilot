@@ -9,10 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useCatalogoCompleto } from "@/hooks/external-db/useCatalogoCompleto";
-import { catalogoExternoQueryKey } from "@/hooks/external-db/useCatalogoExterno";
-import { conexoesExternasQueryKey } from "@/hooks/external-db/useConexoesExternas";
-import { fontesQueryKey, salvarFontes, useFontesDaConexao } from "@/hooks/external-db/useFontesDaConexao";
+import { useFullCatalog } from "@/hooks/external-db/useCatalogoCompleto";
+import { externalCatalogQueryKey } from "@/hooks/external-db/useCatalogoExterno";
+import { externalConnectionsQueryKey } from "@/hooks/external-db/useConexoesExternas";
+import { sourcesQueryKey, saveSources, useConnectionSources } from "@/hooks/external-db/useFontesDaConexao";
 import { useT } from "@/hooks/i18n/useT";
 import { MAX_DESCRICAO, type Source } from "@/lib/external-db/fontes";
 import {
@@ -179,12 +179,12 @@ function DetalheDaFonte({
   );
 }
 
-export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, abertoInicial }: Props) {
+export function SourcesPanel({ connectionId, canWrite, colunaDoCliente, abertoInicial }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const salvas = useFontesDaConexao(connectionId);
+  const salvas = useConnectionSources(connectionId);
   const [aberto, setAberto] = useState(abertoInicial);
-  const catalogo = useCatalogoCompleto(connectionId, { enabled: canWrite && aberto });
+  const catalogo = useFullCatalog(connectionId, { enabled: canWrite && aberto });
   const [alteracoes, setAlteracoes] = useState<Rascunho | null>(null);
   const [busca, setBusca] = useState("");
   const [soViews, setSoViews] = useState(false);
@@ -224,13 +224,13 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
     if (!atual) return;
     setSalvando(true);
     try {
-      const resposta = await salvarFontes(connectionId, { source_mode: atual.modo, sources: atual.fontes });
-      qc.setQueryData(fontesQueryKey(connectionId), resposta);
+      const resposta = await saveSources(connectionId, { source_mode: atual.modo, sources: atual.fontes });
+      qc.setQueryData(sourcesQueryKey(connectionId), resposta);
       setAlteracoes(null);
       toast.success(t("List saved. The assistant is already using the new list."));
       await Promise.all([
-        qc.invalidateQueries({ queryKey: conexoesExternasQueryKey }),
-        qc.invalidateQueries({ queryKey: catalogoExternoQueryKey(connectionId) }),
+        qc.invalidateQueries({ queryKey: externalConnectionsQueryKey }),
+        qc.invalidateQueries({ queryKey: externalCatalogQueryKey(connectionId) }),
       ]);
     } catch (err) {
       showApiError(err);

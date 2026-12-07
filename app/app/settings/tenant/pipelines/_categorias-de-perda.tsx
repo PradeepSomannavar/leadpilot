@@ -15,7 +15,7 @@ import {
   MAX_LOSS_CATEGORIES,
 } from "@/lib/schemas/leads";
 
-export interface CategoriasDePerdaProps {
+export interface LossCategoriesProps {
   /** As categorias declaradas, na ordem da tela. */
   categorias: string[];
   /** Quantos motivos usam cada categoria — a consequência de esconder. */
@@ -25,12 +25,12 @@ export interface CategoriasDePerdaProps {
   aoRenomear: (de: string, para: string) => void;
 }
 
-export function CategoriasDePerda({
+export function LossCategories({
   categorias,
   emUso,
   aoMudar,
   aoRenomear,
-}: CategoriasDePerdaProps) {
+}: LossCategoriesProps) {
   const t = useT();
   const [nova, setNova] = useState("");
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});

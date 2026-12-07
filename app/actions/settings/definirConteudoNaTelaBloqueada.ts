@@ -17,7 +17,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Codes, not sentences: the screen translates them. */
-export type ErroTelaBloqueada =
+export type LockScreenError =
   | "invalido"
   | "sessao"
   | "somente_leitura"
@@ -26,11 +26,11 @@ export type ErroTelaBloqueada =
   | "mfa"
   | "falha";
 
-export type RespostaTelaBloqueada =
+export type LockScreenResponse =
   | { ok: true; valor: LockScreenContent; mudou: boolean }
-  | { ok: false; erro: ErroTelaBloqueada };
+  | { ok: false; erro: LockScreenError };
 
-export async function definirConteudoNaTelaBloqueada(value: LockScreenContent): Promise<RespostaTelaBloqueada> {
+export async function setLockScreenContent(value: LockScreenContent): Promise<LockScreenResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = lockScreenContentWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };

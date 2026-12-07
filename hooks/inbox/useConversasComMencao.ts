@@ -7,7 +7,7 @@ import {
   subscribeToMentionList,
 } from "@/lib/notifications/mencao-na-lista";
 
-export function useConversasComMencao(): ReadonlySet<string> {
+export function useConversationsWithMentions(): ReadonlySet<string> {
   return useSyncExternalStore(
     subscribeToMentionList,
     conversationsWithMentions,

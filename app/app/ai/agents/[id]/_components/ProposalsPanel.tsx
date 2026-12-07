@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 /**
  * Agent "Proposals" tab (Visible Operations F3): improvements distilled by the flywheel
  * from real conversations.
@@ -32,7 +32,7 @@ export function ProposalsPanel({
   active: boolean;
   readOnly?: boolean;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading } = useAgentProposals(agentId, active);
   const apply = useApplyProposal(agentId);

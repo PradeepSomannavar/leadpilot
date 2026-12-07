@@ -8,7 +8,7 @@ import { supportWriteError } from '@/lib/impersonate/support';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /** Uses the same admin guard as the contact rules. If absent, it stays off. */
-export async function definirNomeInformado(enable: boolean): Promise<{ ok: boolean; error?: string }> {
+export async function setProvidedName(enable: boolean): Promise<{ ok: boolean; error?: string }> {
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: 'Invalid input.' };
   const user = await loadAuthUser();

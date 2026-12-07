@@ -40,8 +40,8 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 }));
 
-import { InboxFilters, OpcaoDaFila, type InboxFiltersValue } from "@/components/inbox/InboxFilters";
-import { filtrosAuxiliaresDaContagem } from "@/app/api/v1/conversations/counts/route";
+import { InboxFilters, QueueOption, type InboxFiltersValue } from "@/components/inbox/InboxFilters";
+import { auxiliaryCountFilters } from "@/app/api/v1/conversations/counts/route";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 
 const root = process.cwd();
@@ -82,12 +82,12 @@ describe("#3876 — queue traverses schema, route and handler", () => {
 
 describe("#3876 — the count per queue", () => {
   it("tab count applies to chosen queue (badge doesn't count what the list hides)", () => {
-    const filters = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: QUEUE }));
+    const filters = auxiliaryCountFilters(new URLSearchParams({ sector_id: QUEUE }));
     expect(filters).toContainEqual(["sector_id", QUEUE]);
   });
 
   it("id that is not uuid does not enter: count ignores instead of diverging", () => {
-    const filters = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: "comercial" }));
+    const filters = auxiliaryCountFilters(new URLSearchParams({ sector_id: "comercial" }));
     expect(filters.some(([column]) => column === "sector_id")).toBe(false);
   });
 
@@ -104,7 +104,7 @@ describe("#3876 — the count per queue", () => {
 
 describe("#3876 — the selector shows the queue with its color", () => {
   it("the option draws color, name and how many wait", () => {
-    render(<OpcaoDaFila fila={h.filas[0]!} esperando={3} />);
+    render(<QueueOption fila={h.filas[0]!} esperando={3} />);
     const point = document.querySelector('[data-cor-da-fila="11111111-1111-4111-8111-111111111111"]') as HTMLElement;
     expect(point.style.backgroundColor).toBe("rgb(34, 119, 255)");
     expect(screen.getByText("Comercial")).toBeTruthy();
@@ -112,7 +112,7 @@ describe("#3876 — the selector shows the queue with its color", () => {
   });
 
   it("row without color does not draw a point, and empty row does not draw zero", () => {
-    render(<OpcaoDaFila fila={h.filas[1]!} esperando={0} />);
+    render(<QueueOption fila={h.filas[1]!} esperando={0} />);
     expect(document.querySelector("[data-cor-da-fila]")).toBeNull();
     expect(screen.queryByText("0")).toBeNull();
   });

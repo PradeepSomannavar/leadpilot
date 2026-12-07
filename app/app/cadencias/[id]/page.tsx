@@ -5,12 +5,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { Construtor } from "./_components/Construtor";
+import { Builder } from "./_components/Construtor";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Cadence" };
 
-export default async function CadenciaPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CadencePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -20,5 +20,5 @@ export default async function CadenciaPage({ params }: { params: Promise<{ id: s
 
   if (!(await cadencesOn(createAdminClient(), activeOrg.orgId))) notFound();
 
-  return <Construtor id={id} />;
+  return <Builder id={id} />;
 }

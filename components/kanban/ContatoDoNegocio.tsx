@@ -16,19 +16,19 @@ import { useContact } from "@/hooks/contacts/useContact";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useT } from "@/hooks/i18n/useT";
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import {
-  chaveDosContatosRelacionados,
-  useContatosRelacionados,
+  relatedContactsKey,
+  useRelatedContacts,
 } from "@/hooks/leads/useContatosRelacionados";
 import { ApiError } from "@/lib/api/types";
 import {
-  useAdicionarParticipante,
-  useAdicionarPeloTelefone,
-  useRemoverParticipante,
+  useAddParticipant,
+  useAddByPhone,
+  useRemoveParticipant,
 } from "@/hooks/leads/useParticipantesDoNegocio";
-import type { ContatoRelacionado } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 import {
   applyLinks,
   EXEMPLO_DE_LINK,
@@ -50,7 +50,7 @@ interface Props {
   podeCriarContato?: boolean;
 }
 
-export function ContatoDoNegocio({
+export function DealContact({
   contactId,
   pipelineId,
   leadId,
@@ -95,8 +95,8 @@ export function ContatoDoNegocio({
               permitirIniciarConversa={false}
               onCriado={(c) => {
                 setLink(c.id);
-                void qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
-                void qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(lead.id) });
+                void qc.invalidateQueries({ queryKey: boardKey(pipelineId) });
+                void qc.invalidateQueries({ queryKey: relatedContactsKey(lead.id) });
               }}
             />
           )}
@@ -168,7 +168,7 @@ function SelectorOfLink({
     setError(null);
     try {
       await edit.mutateAsync({ leadId, patch: { contact_id: contact.id } });
-      await qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
+      await qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
       toast.success(t("Contact linked to the deal."));
       onLinkedLocal(contact.id);
     } catch (err) {
@@ -314,7 +314,7 @@ function FooterOfLink({
 
 function PeopleRelated({ leadId }: { leadId: string | null }) {
   const t = useT();
-  const { data, isLoading, isError } = useContatosRelacionados(leadId);
+  const { data, isLoading, isError } = useRelatedContacts(leadId);
   if (!leadId) return null;
   if (isError) {
     return (
@@ -387,7 +387,7 @@ function FormOfPhone({ leadId, onFechar: onClose }: { leadId: string; onFechar: 
   const [phone, setPhone] = useState("");
   const [nameLocal, setName] = useState("");
   const [roleLocal, setRole] = useState("");
-  const enable = useAdicionarPeloTelefone(leadId);
+  const enable = useAddByPhone(leadId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -468,9 +468,9 @@ function FormOfPhone({ leadId, onFechar: onClose }: { leadId: string; onFechar: 
   );
 }
 
-function RemoveParticipant({ leadId, pessoa: personLocal }: { leadId: string; pessoa: ContatoRelacionado }) {
+function RemoveParticipant({ leadId, pessoa: personLocal }: { leadId: string; pessoa: RelatedContact }) {
   const t = useT();
-  const remove = useRemoverParticipante(leadId);
+  const remove = useRemoveParticipant(leadId);
   const targetLocal = personLocal.nome ?? "";
   return (
     <Button
@@ -515,7 +515,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
   const t = useT();
   const [searchLocal2, setSearchLocal] = useState("");
   const [roleLocal2, setRoleLocal] = useState("");
-  const add = useAdicionarParticipante(leadId);
+  const add = useAddParticipant(leadId);
   const termLocal = searchLocal2.trim();
   const { data, isLoading } = useContactList({ search: termLocal || undefined, limit: 5 });
   const contactsLocal = data?.pages[0]?.data ?? [];
@@ -668,7 +668,7 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
       await update.mutateAsync({
         custom_fields: applyLinks(contactLocal5.custom_fields, values),
       });
-      await qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
+      await qc.invalidateQueries({ queryKey: boardKey(pipelineId) });
       toast.success(t("Links saved."));
     } catch {
       // `useUpdateContact` já mostra o erro da API; aqui só não deixar a

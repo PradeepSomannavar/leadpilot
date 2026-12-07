@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { carregarTaskReminderPrefs, updateTaskReminderPrefs } from "@/app/actions/settings/updateTaskReminderPrefs";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { loadTaskReminderPrefs, updateTaskReminderPrefs } from "@/app/actions/settings/updateTaskReminderPrefs";
 import {
   isValidLeadTime,
   defaultReminderPreference,
@@ -25,14 +25,14 @@ const ANTCEDENCIAS: ReadonlyArray<{ min: 15 | 60 | 1440; rotulo: string }> = [
 
 export function TaskReminderPrefs() {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const telefoneExemplo = useExamplePhone();
   const [pref, setPref] = useState<ReminderPreference>(() => defaultReminderPreference());
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    void carregarTaskReminderPrefs().then((r) => {
+    void loadTaskReminderPrefs().then((r) => {
       if (vivo && r.ok) setPref(r.preferencia);
     });
     return () => {
@@ -49,7 +49,7 @@ export function TaskReminderPrefs() {
       setErro(r.erro);
       // A gravação recusada volta ao que o SERVIDOR tem, não ao que estava na
       // tela:
-      const atual = await carregarTaskReminderPrefs();
+      const atual = await loadTaskReminderPrefs();
       if (atual.ok) setPref(atual.preferencia);
     }
     setSalvando(false);

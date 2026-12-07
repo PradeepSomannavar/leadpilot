@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { usePreenchimentoPorCep } from "@/hooks/contacts/usePreenchimentoPorCep";
+import { useCepAutofill } from "@/hooks/contacts/usePreenchimentoPorCep";
 import {
   addressFromCep,
   type AddressField,
@@ -19,7 +19,7 @@ interface Props {
   disabled?: boolean;
 }
 
-export function CamposDeEndereco({
+export function AddressFields({
   idPrefix,
   valores: values,
   onCampo: onField,
@@ -27,7 +27,7 @@ export function CamposDeEndereco({
   disabled = false,
 }: Props) {
   const t = useT();
-  const { estado: stateLocal, buscar: search, cancelar: cancel } = usePreenchimentoPorCep();
+  const { estado: stateLocal, buscar: search, cancelar: cancel } = useCepAutofill();
   const cepOnEnter = useRef("");
 
   async function onExitOfCep(): Promise<void> {

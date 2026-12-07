@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
-import { etapasPorFunil, nomeDaEtapa, useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
 import {
   DEFAULT_THRESHOLD_MINUTES as DEFAULT_RETORNO_MINUTES,
   THRESHOLD_UNITS,
@@ -332,7 +332,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
     (await apiClient.get<{data:Array<{id:string;name:string}>}>("/api/v1/agenda/tipos")).data});
   // Stage data follows the button, not the popover: the closed label needs the
   // stage name instead of showing a generic "Pipeline stage" for a …
-  const { etapas: stages, carregando: stagesLoading } = useEtapasDeGatilho();
+  const { etapas: stages, carregando: stagesLoading } = useTriggerStages();
   const savedInWire = parseTriggerConfig(triggerConfig);
   const savedStage = stages.find((e) => e.stageId === savedInWire.stageId);
   // #4587 — the filter's pipeline name, so the closed button says WHICH pipeline.
@@ -403,7 +403,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
 
   // Two stages with the same name in different pipelines need the group header
   // to distinguish them.
-  const pipelines = etapasPorFunil(stages);
+  const pipelines = stagesByPipeline(stages);
 
   // The destination stage for "move on reply" (#3974) must be in the SAME
   // pipeline as the trigger stage:
@@ -475,7 +475,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                       {pipeline.etapas.map((stage) => (
                         // Include the pipeline in the item TEXT, not only in the group header:
                         <SelectItem key={stage.stageId} value={stage.stageId}>
-                          {nomeDaEtapa(stage)}
+                          {stageName(stage)}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -805,7 +805,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                     .filter((stage) => stage.stageId !== form.stageId)
                     .map((stage) => (
                       <SelectItem key={stage.stageId} value={stage.stageId}>
-                        {nomeDaEtapa(stage)}
+                        {stageName(stage)}
                       </SelectItem>
                     ))}
                 </SelectContent>

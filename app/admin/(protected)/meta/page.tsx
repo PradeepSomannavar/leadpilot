@@ -6,7 +6,7 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { FormularioDaMeta } from "./_form";
+import { MetaForm } from "./_form";
 
 export const metadata = { title: "Installation Meta Official API" };
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function Page() {
   const fromEnv = environmentMetaApp();
 
   return (
-    <FormularioDaMeta
+    <MetaForm
       temSegredoSalvo={Boolean(row?.app_secret_encrypted)}
       temTokenSalvo={Boolean(row?.verify_token_encrypted)}
       tokenGeradoEm={formatInstant(row?.verify_token_created_at ?? null, user.idioma)}

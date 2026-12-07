@@ -7,10 +7,10 @@
 import { useT } from "@/hooks/i18n/useT";
 import { BURST } from "@/lib/campanhas/rajada";
 
-export type Velocidade = "gradual" | "rapida" | "transmissao";
+export type Speed = "gradual" | "rapida" | "transmissao";
 
 /** A selected-template variable with the source assigned by the campaign. */
-export interface VariavelParaOBroadcast {
+export interface BroadcastVariable {
   rotulo: string;
   /** `fixed` = fixed text; the rest varies by person; `null` = no source yet. */
   kind: string | null;
@@ -18,10 +18,10 @@ export interface VariavelParaOBroadcast {
 }
 
 /** The selected template's variables, each with the source assigned by the campaign. */
-export function variaveisParaOBroadcast(
+export function broadcastVariables(
   template: { variaveis: Array<{ chave: string; rotulo: string }> } | null | undefined,
   sources: Record<string, unknown> | null | undefined,
-): VariavelParaOBroadcast[] {
+): BroadcastVariable[] {
   return (template?.variaveis ?? []).map((v) => {
     const source = (sources ?? {})[v.chave] as { kind?: unknown; value?: unknown } | undefined;
     return {
@@ -33,18 +33,18 @@ export function variaveisParaOBroadcast(
 }
 
 /** Variables preventing broadcast: those that vary from person to person. */
-export function variaveisQueImpedemOBroadcast(variables: VariavelParaOBroadcast[]): VariavelParaOBroadcast[] {
+export function variablesBlockingBroadcast(variables: BroadcastVariable[]): BroadcastVariable[] {
   return variables.filter((v) => v.kind !== null && v.kind !== "fixed");
 }
 
 /** Burst messages per second, for the screen's explanatory sentence. */
-export const POR_SEGUNDO_NA_RAPIDA = Math.round(1000 / BURST.intervaloEntreIniciosMs);
+export const FAST_MODE_PER_SECOND = Math.round(1000 / BURST.intervaloEntreIniciosMs);
 
 /**
  * How long the list takes, in whole minutes (at least 1): in fast mode, what
  * fits in each one-minute round; in gradual mode, one per minute.
  */
-export function minutosParaEnviar(people: number, speed: Velocidade): number {
+export function minutesToSend(people: number, speed: Speed): number {
   if (people <= 0) return 0;
   if (speed === "gradual") return people;
     // The provider receives the list in one call and sends in seconds (2 in 1 to 3 s,
@@ -54,7 +54,7 @@ export function minutosParaEnviar(people: number, speed: Velocidade): number {
   return Math.max(1, Math.ceil(people / perRound));
 }
 
-export function VelocidadeDaCampanha({
+export function CampaignSpeed({
   valor: value,
   onChange,
   ehOficial: isOfficial,
@@ -62,16 +62,16 @@ export function VelocidadeDaCampanha({
   desabilitado: disabled = false,
   transmissao: broadcast,
 }: {
-  valor: Velocidade;
-  onChange: (v: Velocidade) => void;
+  valor: Speed;
+  onChange: (v: Speed) => void;
   ehOficial: boolean;
   nome?: string;
   desabilitado?: boolean;
   /** Present when the number's provider supports broadcast, with the template variables. */
-  transmissao?: { variaveis: VariavelParaOBroadcast[] } | null;
+  transmissao?: { variaveis: BroadcastVariable[] } | null;
 }) {
   const t = useT();
-  const blockingVariables = broadcast ? variaveisQueImpedemOBroadcast(broadcast.variaveis) : [];
+  const blockingVariables = broadcast ? variablesBlockingBroadcast(broadcast.variaveis) : [];
   const fixedVariables = broadcast ? broadcast.variaveis.filter((v) => v.kind === "fixed") : [];
   if (!isOfficial) {
     return (
@@ -80,7 +80,7 @@ export function VelocidadeDaCampanha({
       </p>
     );
   }
-  const options: Array<{ v: Velocidade; titulo: string; texto: string; travada?: boolean }> = [
+  const options: Array<{ v: Speed; titulo: string; texto: string; travada?: boolean }> = [
     {
       v: "gradual",
       titulo: t("Gradual"),
@@ -93,7 +93,7 @@ export function VelocidadeDaCampanha({
       titulo: t("Fast"),
       texto: t(
         "All at once: about {n} per second (500 people in 2 to 3 minutes). Replies arrive together, and the agent handles a few at a time.",
-      ).replace("{n}", String(POR_SEGUNDO_NA_RAPIDA)),
+      ).replace("{n}", String(FAST_MODE_PER_SECOND)),
     },
     ...(broadcast
       ? [

@@ -14,7 +14,7 @@ interface RecoveryCodesPanelProps {
   onAcknowledge: () => void;
 }
 
-export function prefixoDoArquivo(nameLocal: string): string {
+export function filePrefix(nameLocal: string): string {
   const slug = nameLocal
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -44,7 +44,7 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${prefixoDoArquivo(brand.name)}-recovery-codes.txt`;
+    a.download = `${filePrefix(brand.name)}-recovery-codes.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

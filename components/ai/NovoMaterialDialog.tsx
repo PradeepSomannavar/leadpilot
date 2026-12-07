@@ -46,7 +46,7 @@ interface Props {
   podeIndexar: boolean;
 }
 
-export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCriado: onCreated, podeIndexar: canIndex }: Props) {
+export function NewMaterialDialog({ aberto: openLocal, onFechar: onClose, onCriado: onCreated, podeIndexar: canIndex }: Props) {
   const t = useT();
   const [typeLocal, setType] = useState<SourceTypeId>("faq");
   const [nameLocal, setName] = useState("");

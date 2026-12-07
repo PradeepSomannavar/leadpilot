@@ -5,14 +5,14 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { CampaignConfig } from "@/lib/campanhas/configuracao";
 
-export interface TextoSalvo {
+export interface SavedText {
   id: string;
   name: string;
   body: string;
   created_at: string;
 }
 
-export interface Exclusao {
+export interface Exclusion {
   id: string;
   contact_id: string | null;
   address_tail: string | null;
@@ -21,7 +21,7 @@ export interface Exclusao {
   created_at: string;
 }
 
-export function useConfiguracaoDeCampanhas() {
+export function useCampaignConfig() {
   return useQuery({
     queryKey: ["campanhas-configuracao"],
     queryFn: async () =>
@@ -33,7 +33,7 @@ export function useConfiguracaoDeCampanhas() {
   });
 }
 
-export function useSalvarConfiguracao() {
+export function useSaveConfiguration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: CampaignConfig) =>
@@ -43,14 +43,14 @@ export function useSalvarConfiguracao() {
   });
 }
 
-export function useTextosSalvos() {
+export function useSavedTexts() {
   return useQuery({
     queryKey: ["campanhas-textos"],
-    queryFn: async () => (await apiClient.get<{ data: TextoSalvo[] }>("/api/v1/campaign-templates")).data,
+    queryFn: async () => (await apiClient.get<{ data: SavedText[] }>("/api/v1/campaign-templates")).data,
   });
 }
 
-export function useSalvarTexto() {
+export function useSaveText() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: { name: string; body: string }) =>
@@ -60,7 +60,7 @@ export function useSalvarTexto() {
   });
 }
 
-export function useApagarTexto() {
+export function useDeleteText() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => await apiClient.delete(`/api/v1/campaign-templates/${id}`),
@@ -69,15 +69,15 @@ export function useApagarTexto() {
   });
 }
 
-export function useExclusoes() {
+export function useExclusions() {
   return useQuery({
     queryKey: ["campanhas-exclusoes"],
     queryFn: async () =>
-      (await apiClient.get<{ data: Exclusao[] }>("/api/v1/campaign-suppressions")).data,
+      (await apiClient.get<{ data: Exclusion[] }>("/api/v1/campaign-suppressions")).data,
   });
 }
 
-export function useExcluirNumero() {
+export function useExcludeNumber() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: { address: string; reason?: string | null }) =>
@@ -87,7 +87,7 @@ export function useExcluirNumero() {
   });
 }
 
-export function useTirarDaExclusao() {
+export function useRemoveFromExclusions() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => await apiClient.delete(`/api/v1/campaign-suppressions/${id}`),

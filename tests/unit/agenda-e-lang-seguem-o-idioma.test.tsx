@@ -2,14 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
-import { GradeDaAgenda } from "@/components/agenda/GradeDaAgenda";
+import { CalendarGrid } from "@/components/agenda/GradeDaAgenda";
 import { IdiomaProvider, useT } from "@/lib/i18n/IdiomaProvider";
 
 function gridWithFailureOfLoad(locale: "pt-BR" | "es") {
   return render(
     createElement(IdiomaProvider, {
       locale,
-      children: createElement(GradeDaAgenda, {
+      children: createElement(CalendarGrid, {
         visao: "dia",
         ancora: new Date(2026, 8, 14, 12),
         agora: new Date(2026, 8, 14, 8),

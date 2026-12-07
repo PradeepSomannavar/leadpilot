@@ -18,17 +18,17 @@ import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   useContactDuplicates,
-  type GrupoDuplicado,
+  type DuplicateGroup,
 } from "@/hooks/contacts/useContactDuplicates";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
-import { useDispensarParecido } from "@/hooks/contacts/useDispensarParecido";
+import { useDismissSimilarContact } from "@/hooks/contacts/useDispensarParecido";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { DuplicateReason } from "@/lib/contacts/duplicados";
-import { ComparacaoDeFichas } from "@/components/contacts/ComparacaoDeFichas";
+import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
 import {
-  ConfirmarJuncao,
-  avisarResultadoDaJuncao,
+  ConfirmMerge,
+  notifyMergeResult,
 } from "@/components/contacts/ConfirmarJuncao";
 
 interface Props {
@@ -49,7 +49,7 @@ function GroupOfDuplicates({
   grupo: group,
   onFundido: onMerged,
 }: {
-  grupo: GrupoDuplicado;
+  grupo: DuplicateGroup;
   onFundido: () => void;
 }) {
   const t = useT();
@@ -72,7 +72,7 @@ function GroupOfDuplicates({
         primary_contact_id: primary,
         secondary_contact_ids: secondaryItems,
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       onMerged();
     } catch {
       /* showApiError já falou no toast */
@@ -136,7 +136,7 @@ function GroupOfDuplicates({
         </Button>
       </div>
 
-      <ConfirmarJuncao
+      <ConfirmMerge
         aberto={confirming}
         onAbertoChange={setConfirming}
         nomeDeQuemFica={nameOfWhoStays}
@@ -153,13 +153,13 @@ function GroupSimilar({
   onFundido: onMergedLocal,
   podeJuntar: canMerge,
 }: {
-  grupo: GrupoDuplicado;
+  grupo: DuplicateGroup;
   onFundido: () => void;
   podeJuntar: boolean;
 }) {
   const t = useT();
   const merge = useMergeContacts();
-  const dismiss = useDispensarParecido();
+  const dismiss = useDismissSimilarContact();
   const [primaryLocal, setPrimaryLocal] = useState(groupLocal.principal_sugerido);
   const [confirmingLocal, setConfirmingLocal] = useState(false);
 
@@ -179,7 +179,7 @@ function GroupSimilar({
         primary_contact_id: primaryLocal,
         secondary_contact_ids: [secondary],
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       onMergedLocal();
     } catch {
       /* showApiError já falou no toast */
@@ -205,7 +205,7 @@ function GroupSimilar({
         {t("Grouped by")}: {t(LABEL_OF_REASON.nome_parecido)}
       </p>
 
-      <ComparacaoDeFichas
+      <RecordComparison
         ids={[idA, idB]}
         principalId={primaryLocal}
         onEscolherPrincipal={canMerge ? setPrimaryLocal : undefined}
@@ -228,7 +228,7 @@ function GroupSimilar({
           >
             {merge.isPending ? t("Merging…") : t("Merge")}
           </Button>
-          <ConfirmarJuncao
+          <ConfirmMerge
             aberto={confirmingLocal}
             onAbertoChange={setConfirmingLocal}
             nomeDeQuemFica={nameOfWhoStaysLocal}

@@ -25,9 +25,9 @@ import { UsersThree } from "@/lib/ui/icons";
 import { ApiError } from "@/lib/api/types";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import {
-  useConvidarParticipante,
-  useParticipantesDaConversa,
-  useRemoverParticipante,
+  useInviteParticipant,
+  useConversationParticipants,
+  useRemoveParticipant,
 } from "@/hooks/inbox/useParticipantesDaConversa";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
@@ -56,13 +56,13 @@ interface PropsOfDialog {
   onAbertoChange: (openLocal: boolean) => void;
 }
 
-export function DialogoDeConvite({ conversationId, aberto: openLocal2, onAbertoChange: onOpenChangeLocal }: PropsOfDialog) {
+export function InvitationDialog({ conversationId, aberto: openLocal2, onAbertoChange: onOpenChangeLocal }: PropsOfDialog) {
   const t = useT();
   const [target, setTarget] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const participants = useParticipantesDaConversa(conversationId, true);
-  const invite = useConvidarParticipante(conversationId);
+  const participants = useConversationParticipants(conversationId, true);
+  const invite = useInviteParticipant(conversationId);
   const members = useAssignableMembers(openLocal2);
   const idsThatParticipate = new Set((participants.data ?? []).map((p) => p.user_id));
 
@@ -151,13 +151,13 @@ export function DialogoDeConvite({ conversationId, aberto: openLocal2, onAbertoC
   );
 }
 
-export function ParticipantesDaConversa({ conversationId, podeConvidar: canInvite, atendenteId: attendantId, somenteLeitura: onlyRead = false, modo: mode = "completo" }: Props) {
+export function ConversationParticipants({ conversationId, podeConvidar: canInvite, atendenteId: attendantId, somenteLeitura: onlyRead = false, modo: mode = "completo" }: Props) {
   const t = useT();
   const [openLocal3, setOpen] = useState(false);
   const [errorRemoval, setErrorRemoval] = useState<string | null>(null);
 
-  const participantsLocal = useParticipantesDaConversa(conversationId, true);
-  const remove = useRemoverParticipante(conversationId);
+  const participantsLocal = useConversationParticipants(conversationId, true);
+  const remove = useRemoveParticipant(conversationId);
   const list = participantsLocal.data ?? [];
   const membersLocal = useAssignableMembers(canInvite || list.length > 0);
   const nameOf = (userId: string) => {
@@ -235,7 +235,7 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar: canInvit
       {errorRemoval && <p role="alert" className="text-xs text-destructive">{errorRemoval}</p>}
 
       {showsInvitation && (
-        <DialogoDeConvite
+        <InvitationDialog
           conversationId={conversationId}
           aberto={openLocal3}
           onAbertoChange={setOpen}

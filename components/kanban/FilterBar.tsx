@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
@@ -281,7 +281,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" disabled={tagOptions.length === 0}>
             {markersSelectedItems[0] ? (
-              <PontoDaEtiqueta tag={markersSelectedItems[0]} className="mr-2" />
+              <TagDot tag={markersSelectedItems[0]} className="mr-2" />
             ) : null}
             {tagLabel}
           </Button>
@@ -314,7 +314,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
               onCheckedChange={() => togglesTag(tag)}
               onSelect={(e) => e.preventDefault()}
             >
-              <PontoDaEtiqueta tag={tag} className="mr-2" />
+              <TagDot tag={tag} className="mr-2" />
               {tag}
             </DropdownMenuCheckboxItem>
           ))}

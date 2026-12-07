@@ -27,7 +27,7 @@ import { ApiError } from "@/lib/api/types";
 import { instantFor } from "@/lib/agenda/fuso";
 import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 type ChannelOfList = { id: string; display_name?: string | null; phone_number?: string | null };
 
@@ -41,7 +41,7 @@ type CalendarVisible = {
 
 const ALL = "todos";
 
-export function paredeParaInstante(valueLocal: string, timezone: string): string | null {
+export function wallTimeToInstant(valueLocal: string, timezone: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valueLocal);
   if (!m) return null;
   return instantFor(
@@ -50,9 +50,9 @@ export function paredeParaInstante(valueLocal: string, timezone: string): string
   ).toISOString();
 }
 
-export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] }) {
+export function PauseSchedule({ canais: channels }: { canais: ChannelOfList[] }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const qc = useQueryClient();
   const [openLocal, setOpen] = useState(false);
   const [start, setStart] = useState("");
@@ -87,8 +87,8 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
       );
       return;
     }
-    const starts_at = paredeParaInstante(start, timezoneLocal);
-    const ends_at = paredeParaInstante(end, timezoneLocal);
+    const starts_at = wallTimeToInstant(start, timezoneLocal);
+    const ends_at = wallTimeToInstant(end, timezoneLocal);
     if (!starts_at || !ends_at) {
       toast.error(t("Enter both times of the window."));
       return;

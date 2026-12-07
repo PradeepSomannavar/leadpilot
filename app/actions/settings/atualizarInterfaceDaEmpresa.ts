@@ -18,13 +18,13 @@ import {
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 
-export type InterfaceDaEmpresaResult = { ok: true } | { ok: false; error: string };
+export type CompanyInterfaceResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Saves the COMPANY's navigation settings (issue #1341) — the full set of sidebar
  * items for the entire installation.
  */
-export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Promise<InterfaceDaEmpresaResult> {
+export async function updateCompanyInterface(input: InterfaceSettings): Promise<CompanyInterfaceResult> {
   const parsed = interfaceSettingsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
 
@@ -56,7 +56,7 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
 }
 
 /** Toggles the message composer lock until the conversation is claimed (#3012), and ONLY that lock. */
-export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<InterfaceDaEmpresaResult> {
+export async function updateLockUntilTakeover(isEnabled: boolean): Promise<CompanyInterfaceResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -85,7 +85,7 @@ async function saveInterface(
   orgId: string,
   actorUserId: string,
   merge: (saved: unknown) => InterfaceSettings,
-): Promise<InterfaceDaEmpresaResult> {
+): Promise<CompanyInterfaceResult> {
   /**
    * WRITES TO `organizations` USE THE ADMIN CLIENT — for the same reason observed
    * in `updateTenant` (issue #144):

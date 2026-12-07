@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { channelName } from "@/lib/channels/estado";
 import { MAX_AI_WAIT_MINUTES, MIN_AI_WAIT_MINUTES, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import type { ChannelRoutingSettings } from "@/lib/routing/channel-policies";
-import { MODO_COPY } from "./_form";
+import { MODE_COPY } from "./_form";
 
 export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSettings }) {
   const t = useT(); const router = useRouter();
@@ -58,7 +58,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
           <select id={`modo-${channel.id}`} data-testid={`modo-do-numero-${channel.id}`} className="w-full rounded-md border bg-background p-2 text-sm"
             value={channel.distribution_mode ?? ""} onChange={(e) => trocarModo(channel.id, e.target.value)}>
             <option value="">{t("Use the organization default")}</option>
-            {ROUTING_MODES.map((m) => <option key={m} value={m}>{t(MODO_COPY[m].titulo)}</option>)}
+            {ROUTING_MODES.map((m) => <option key={m} value={m}>{t(MODE_COPY[m].titulo)}</option>)}
           </select>
           <p className="text-xs text-muted-foreground">{t("Applies only to this number. Numbers without their own rule keep what's set for the organization.")}</p>
         </div>

@@ -36,7 +36,7 @@ export const STATUS_LABEL: Record<ReturnType<typeof credentialStatus>, string> =
 };
 
 /** The value representing "the key provided with the installation". */
-export const CHAVE_DA_INSTALACAO = "__instalacao__";
+export const INSTALLATION_KEY = "__instalacao__";
 
 export function CredentialPicker({
   provider,
@@ -68,7 +68,7 @@ export function CredentialPicker({
             leaving the owner unable to save anything in the editor.
           */}
           {installationHasKey ? (
-            <SelectItem value={CHAVE_DA_INSTALACAO}>
+            <SelectItem value={INSTALLATION_KEY}>
               {t("This installation's key")} ({provider})
             </SelectItem>
           ) : null}

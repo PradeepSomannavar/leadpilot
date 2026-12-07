@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 
@@ -9,7 +9,7 @@ import { displayedAuthor, changedByAgent } from "@/lib/operacao/autoria";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-export function SeloDeAutoria({
+export function AuthorshipBadge({
   kind,
   em: inLocal,
   className,
@@ -18,7 +18,7 @@ export function SeloDeAutoria({
   em: string | null;
   className?: string;
 }) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const text = displayedAuthor(kind);
   if (!text) return null;

@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { AtendimentosSemComanda, type Pendente } from "@/app/app/comandas/_pendentes";
+import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "@/app/app/comandas/_pendentes";
 import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
 
 const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");
 
-function pending(over: Partial<Pendente>): Pendente {
+function pending(over: Partial<PendingOrder>): PendingOrder {
   return {
     appointment_id: "11111111-1111-4111-8111-111111111111",
     title: "Support",
@@ -23,9 +23,9 @@ function pending(over: Partial<Pendente>): Pendente {
   };
 }
 
-function build(pendingLocal: Pendente[], moeda = "BRL") {
+function build(pendingLocal: PendingOrder[], moeda = "BRL") {
   return render(
-    <AtendimentosSemComanda
+    <CustomerServiceWithoutOrderTickets
       pendentes={pendingLocal}
       formas={[{ id: "f1", name: "Pix", account_id: "acc1" }]}
       podeLancar

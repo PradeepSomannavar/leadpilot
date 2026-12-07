@@ -38,7 +38,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
-import { OndeOTextoEProcessado } from "../../_components/OndeOTextoEProcessado";
+import { WhereTextIsProcessed } from "../../_components/OndeOTextoEProcessado";
 import { RotateCredentialDialog } from "./RotateCredentialDialog";
 
 interface Props {
@@ -156,7 +156,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm: used
         key. Providers missing from the catalog fall back to `desconhecido`,
         so say the country is undeclared instead of hiding the row.
       */}
-      <OndeOTextoEProcessado
+      <WhereTextIsProcessed
         provedor={{ pais: providerInfo?.pais ?? "desconhecido", fonteDoPais: providerInfo?.fonteDoPais ?? null }}
       />
 

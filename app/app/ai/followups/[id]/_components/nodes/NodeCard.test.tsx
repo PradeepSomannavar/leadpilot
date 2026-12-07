@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { EtapasDoFluxo } from "../EtapasDoFluxo";
+import type { FlowStages } from "../EtapasDoFluxo";
 import { NodeCard } from "./NodeCard";
 import { NODE_VISUALS } from "./nodeVisuals";
 
-let flowStages: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
-vi.mock("../EtapasDoFluxo", () => ({ useEtapasDoFluxo: () => flowStages }));
+let flowStages: FlowStages = { etapas: [], carregando: false, falhou: false, nomes: {} };
+vi.mock("../EtapasDoFluxo", () => ({ useFlowStages: () => flowStages }));
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
@@ -9,25 +9,25 @@ import { useActiveOrg, usePermission, useUser } from "@/hooks/auth/AuthProvider"
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLeadTimeline } from "@/hooks/leads/useLeadTimeline";
-import { useContatosRelacionados } from "@/hooks/leads/useContatosRelacionados";
+import { useRelatedContacts } from "@/hooks/leads/useContatosRelacionados";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { ArrowLeft, ArrowsOutSimple } from "@/lib/ui/icons";
-import { ContatoDoNegocio } from "./ContatoDoNegocio";
-import { NiveisDaOrigem } from "@/components/contacts/NiveisDaOrigem";
+import { DealContact } from "./ContatoDoNegocio";
+import { SourceLevels } from "@/components/contacts/NiveisDaOrigem";
 import { contactSource } from "@/lib/leads/origem-do-contato";
-import { AtalhosDoNegocio } from "./AtalhosDoCard";
-import { ConversaNoDossie } from "./ConversaNoDossie";
-import { ConversasDosNumeros } from "./ConversasDosNumeros";
-import { LeadFieldsForm, type ControleDosCamposDoNegocio } from "./LeadFieldsForm";
-import { RevisaoDoDocumento } from "./RevisaoDoDocumento";
+import { DealShortcuts } from "./AtalhosDoCard";
+import { DossierConversation } from "./ConversaNoDossie";
+import { NumberConversations } from "./ConversasDosNumeros";
+import { LeadFieldsForm, type DealFieldsControl } from "./LeadFieldsForm";
+import { DocumentReview } from "./RevisaoDoDocumento";
 import { ScoreSlot } from "./ScoreSlot";
 import { LeadTimeline } from "./LeadTimeline";
-import { PropostasDoNegocio } from "./PropostasDoNegocio";
-import { TarefasDoNegocio } from "./TarefasDoNegocio";
+import { DealProposals } from "./PropostasDoNegocio";
+import { DealTasks } from "./TarefasDoNegocio";
 import { OwnerBadge } from "./OwnerBadge";
-import { EtapaNoDossie } from "./EtapaNoDossie";
-import { SecaoDoDossie, useSecoesRecolhidas } from "./SecaoDoDossie";
+import { DossierStage } from "./EtapaNoDossie";
+import { DossierSection, useCollapsedSections } from "./SecaoDoDossie";
 import { resolveLeadOwner } from "@/lib/kanban/owner";
 import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
 import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
@@ -72,18 +72,18 @@ export function LeadDossier({
   onMudarEtapa,
   atalhos: shortcuts,
 }: Props) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const sourceLocal = contactSource(lead.source_metadata, lead.source);
   const shortcutsOfCard = shortcuts ?? [];
   const fields = useRef<HTMLDivElement | null>(null);
-  const form = useRef<ControleDosCamposDoNegocio | null>(null);
+  const form = useRef<DealFieldsControl | null>(null);
   const inPage = variant === "pagina";
   const inFocus = inPage || open;
   const timeline = useLeadTimeline(inFocus ? lead.id : null, lead.contact_id);
-  const related = useContatosRelacionados(inFocus ? lead.id : null);
+  const related = useRelatedContacts(inFocus ? lead.id : null);
   const hasPersonRelated = (related.data?.data.length ?? 0) > 0;
-  const { fechadas: closed, alternar: toggle, abrir: openLocal } = useSecoesRecolhidas();
+  const { fechadas: closed, alternar: toggle, abrir: openLocal } = useCollapsedSections();
   const timelineCollapsed = closed.has("linha-do-tempo");
   const itemsOfTimeline = timelineCollapsed
     ? timeline.itens.slice(0, ENTRIES_WITH_A_ROW_COLLAPSED)
@@ -122,7 +122,7 @@ export function LeadDossier({
         {formatValue(lead.value_cents, lead.currency)}
       </span>
       {stages && onMudarEtapa ? (
-        <EtapaNoDossie
+        <DossierStage
           etapaAtual={lead.stage_id}
           etapas={stages}
           podeMover={canMoveCard}
@@ -167,11 +167,11 @@ export function LeadDossier({
   ) : null;
 
   const shortcutsOfDeal = (
-    <AtalhosDoNegocio atalhos={shortcutsOfCard} lead={lead} contactId={lead.contact_id} />
+    <DealShortcuts atalhos={shortcutsOfCard} lead={lead} contactId={lead.contact_id} />
   );
 
   const conversation = (
-    <ConversaNoDossie
+    <DossierConversation
       conversa={lead.conversa}
       contactId={lead.contact_id}
       phone={lead.contact_phone}
@@ -179,35 +179,35 @@ export function LeadDossier({
   );
 
   const contact = (
-    <SecaoDoDossie
+    <DossierSection
       id="contato"
       titulo={t("Contact")}
       recolhida={closed.has("contato")}
       aoAlternar={toggle}
     >
-      <ContatoDoNegocio
+      <DealContact
         contactId={lead.contact_id}
         pipelineId={pipelineId}
         leadId={lead.id}
         lead={lead}
         podeCriarContato={canCreateContact}
       />
-    </SecaoDoDossie>
+    </DossierSection>
   );
 
   const numbers = hasPersonRelated ? (
-    <SecaoDoDossie
+    <DossierSection
       id="numeros-do-negocio"
       titulo={t("Conversations and calls from the numbers")}
       recolhida={closed.has("numeros-do-negocio")}
       aoAlternar={toggle}
     >
-      <ConversasDosNumeros leadId={inFocus ? lead.id : null} />
-    </SecaoDoDossie>
+      <NumberConversations leadId={inFocus ? lead.id : null} />
+    </DossierSection>
   ) : null;
 
   const dataOfDeal = (
-    <SecaoDoDossie
+    <DossierSection
       id="dados-do-negocio"
       titulo={t("Deal details")}
       recolhida={closed.has("dados-do-negocio")}
@@ -219,11 +219,11 @@ export function LeadDossier({
             <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
             <dd className="mt-1">{t("Google Ads")}</dd>
           </div>
-          <NiveisDaOrigem origem={sourceLocal} />
+          <SourceLevels origem={sourceLocal} />
         </dl>
       )}
       <div ref={fields}>
-        <RevisaoDoDocumento
+        <DocumentReview
           leadId={lead.id}
           podeDecidir={canConfirmOfDocument}
           aoDecidir={(confirmed) => form.current?.confirmarCampo(confirmed)}
@@ -236,11 +236,11 @@ export function LeadDossier({
           descricaoAlta={inPage}
         />
       </div>
-    </SecaoDoDossie>
+    </DossierSection>
   );
 
   const tasks = (
-    <TarefasDoNegocio
+    <DealTasks
       leadId={lead.id}
       contactId={lead.contact_id}
       podeEditar={canEditTasks}
@@ -249,7 +249,7 @@ export function LeadDossier({
   );
 
   const rowOfTime = (
-    <SecaoDoDossie
+    <DossierSection
       id="linha-do-tempo"
       titulo={t("Timeline")}
       recolhida={timelineCollapsed}
@@ -271,11 +271,11 @@ export function LeadDossier({
       }
     >
       <LeadTimeline {...propsOfRowOfTime} />
-    </SecaoDoDossie>
+    </DossierSection>
   );
 
   const proposals = (
-    <PropostasDoNegocio
+    <DealProposals
       leadId={lead.id}
       pipelineId={pipelineId}
       podeCriar={canCreateProposal}

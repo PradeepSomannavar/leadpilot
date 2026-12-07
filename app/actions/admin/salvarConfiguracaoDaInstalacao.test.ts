@@ -19,7 +19,7 @@ vi.mock("@/lib/instalacao/config", () => ({
 
 import { INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
 
-import { salvarConfiguracaoDaInstalacao, voltarConfiguracaoAoPadrao } from "./salvarConfiguracaoDaInstalacao";
+import { saveInstallationSettings, resetSettingsToDefaults } from "./salvarConfiguracaoDaInstalacao";
 
 const BILLING_KEYS = INSTALLATION_CATALOG.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
 
@@ -35,21 +35,21 @@ describe("billing keys can only be written from the Billing screen", () => {
   });
 
   it.each(BILLING_KEYS)("saving %s through the generic action is rejected without writing or auditing", async (key) => {
-    const r = await salvarConfiguracaoDaInstalacao(key, "valor-qualquer-1234");
+    const r = await saveInstallationSettings(key, "valor-qualquer-1234");
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.gravar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it.each(BILLING_KEYS)("resetting %s through the generic action is rejected without deleting", async (key) => {
-    const r = await voltarConfiguracaoAoPadrao(key);
+    const r = await resetSettingsToDefaults(key);
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.voltar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it("control: a key from another screen can still be saved", async () => {
-    const r = await salvarConfiguracaoDaInstalacao("SUPPORT_EMAIL", "ajuda@exemplo.com");
+    const r = await saveInstallationSettings("SUPPORT_EMAIL", "ajuda@exemplo.com");
     expect(r.ok).toBe(true);
     expect(deps.gravar).toHaveBeenCalledWith("SUPPORT_EMAIL", "ajuda@exemplo.com", expect.objectContaining({ ehSegredo: false }));
   });

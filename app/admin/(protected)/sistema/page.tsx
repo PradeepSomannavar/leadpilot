@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 
-import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
 import { loadAuthUser } from "@/lib/auth/server";
 import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";
@@ -19,8 +19,8 @@ import {
 } from "@/lib/recursos-opcionais/catalogo";
 import { detectServer } from "@/lib/recursos-opcionais/estado";
 
-import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
-import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
+import { BehaviorForm, ModulesForm } from "./_form";
+import { AiTemplateForm } from "./_molde-de-ia";
 
 export const metadata = { title: "Optional features" };
 
@@ -107,13 +107,13 @@ export default async function Page() {
         <h2 id="bloco-modulos" className="text-lg font-semibold">
           {translate("Modules", idioma)}
         </h2>
-        <FormularioDeModulos ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
+        <ModulesForm ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
         {modulesOnOtherScreen.length > 0 && (
           <ul className="space-y-3">
             {modulesOnOtherScreen.map((r) => {
               const resourceState = featureState(r, sources);
               return (
-                <LinhaDoRecurso
+                <FeatureRow
                   key={r.id}
                   recurso={r}
                   estado={resourceState}
@@ -131,7 +131,7 @@ export default async function Page() {
         <h2 id="bloco-comportamento" className="text-lg font-semibold">
           {translate("Behavior", idioma)}
         </h2>
-        <FormularioDeComportamento
+        <BehaviorForm
           inicial={behavior}
           assinatura={
             subscription && {
@@ -141,10 +141,10 @@ export default async function Page() {
             }
           }
         />
-        <FormularioDoMoldeDeIa inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
+        <AiTemplateForm inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
         <ul className="space-y-3">
           {otherKeys.map((r) => (
-            <LinhaDoRecurso
+            <FeatureRow
               key={r.id}
               recurso={r}
               estado="nao_verificado"
@@ -172,7 +172,7 @@ export default async function Page() {
           {serverResources.map((r) => {
             const resourceState = featureState(r, sources);
             return (
-              <LinhaDoRecurso
+              <FeatureRow
                 key={r.id}
                 recurso={r}
                 estado={resourceState}

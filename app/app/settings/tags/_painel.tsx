@@ -13,8 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { invalidateTagColors } from "@/components/tags/CoresDasEtiquetas";
 import { cn } from "@/lib/utils";
 import { TAG_PALETTE, SHADE_NAME, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
 import { translate } from "@/lib/i18n/dicionario";
@@ -33,7 +33,7 @@ const TETO_DA_LISTA = 500;
  * ONDE O NOME DE UMA ETIQUETA ESTÁ EM CACHE no cliente — e por isso precisa ser
  * relido depois de renomear, juntar ou excluir. Prefixos:
  */
-export const CHAVES_COM_NOME_DE_ETIQUETA = [
+export const KEYS_WITH_TAG_NAMES = [
   ["conversations"],
   ["conversation"],
   ["conversation-tag-vocabulary"],
@@ -56,7 +56,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   destino_inexistente: DESTINO_INEXISTENTE,
 };
 
-export function PainelDeTags({ tags, idioma, paginado = false }: { tags: VocabularyRow[]; idioma: Idioma; paginado?: boolean }) {
+export function TagsPanel({ tags, idioma, paginado = false }: { tags: VocabularyRow[]; idioma: Idioma; paginado?: boolean }) {
   const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -135,14 +135,14 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: Vocabul
       const dados = corpo?.data ?? {};
       // TODA ação mexe no verbete de cor, não só `definir_cor`. `renomear` move
       // o nome na MESMA escrita em que o verbete de cor vai junto (a 0336 faz o …
-      invalidarCoresDasEtiquetas(queryClient);
+      invalidateTagColors(queryClient);
       if (acao === "definir_cor") {
         toast.success(t("Tag color updated."));
         setAlvo(null);
         router.refresh();
         return;
       }
-      for (const queryKey of CHAVES_COM_NOME_DE_ETIQUETA) {
+      for (const queryKey of KEYS_WITH_TAG_NAMES) {
         void queryClient.invalidateQueries({ queryKey: [...queryKey] });
       }
       const alterados =
@@ -215,7 +215,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: Vocabul
                         de ler o vocabulário, e mostrar o que a outra leitura
                         devolveu seria a tela discordando de si mesma por alguns
                         segundos. */}
-                    <ChipDeEtiqueta tag={linha.tag} cor={linha.cor} />
+                    <TagChip tag={linha.tag} cor={linha.cor} />
                     {!linha.no_vocabulario && (
                       // Em uso e fora do vocabulário curado: existe em algum
                       // registro sem passar por nenhuma tela de cadastro.
@@ -365,7 +365,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: Vocabul
                 <span>{t("Preview:")}</span>
                 {/* A prévia usa o TOM SELECIONADO antes de salvar: escolher cor
                     por paleta sem ver o resultado no próprio chip é adivinhação. */}
-                <ChipDeEtiqueta tag={alvo.tag} cor={cor} />
+                <TagChip tag={alvo.tag} cor={cor} />
               </div>
             </div>
           ) : (

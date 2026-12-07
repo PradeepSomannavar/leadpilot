@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
@@ -19,7 +19,7 @@ interface Props {
   rotulo?: string;
 }
 
-export function SeletorDeCorDaEtiqueta({ cor: colorLocal, onChange, tag, disabled, rotulo: label }: Props) {
+export function TagColorPicker({ cor: colorLocal, onChange, tag, disabled, rotulo: label }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
   const [openLocal, setOpen] = useState(false);
@@ -92,7 +92,7 @@ export function SeletorDeCorDaEtiqueta({ cor: colorLocal, onChange, tag, disable
         {tag ? (
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <span>{t("Preview:")}</span>
-            <ChipDeEtiqueta tag={tag} cor={colorLocal ?? undefined} />
+            <TagChip tag={tag} cor={colorLocal ?? undefined} />
           </div>
         ) : null}
       </PopoverContent>

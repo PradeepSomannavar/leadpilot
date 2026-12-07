@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ProdutosClient } from "@/app/app/products/_client";
+import { ProductsClient } from "@/app/app/products/_client";
 import { apiClient } from "@/lib/api/client";
 import {
   editBody,
@@ -47,7 +47,7 @@ function product(over: Partial<Product> = {}): Product {
 
 function screenLocal(products: Product[], canEdit = true, capacityEnabled = false) {
   return render(
-    <ProdutosClient
+    <ProductsClient
       inicial={products}
       total={products.length}
       pagina={1}
@@ -128,7 +128,7 @@ describe("AI presentation section follows company key", () => {
   const openEdit = () => fireEvent.click(screen.getByTestId("editar-IP15"));
   const screenWithKey = (presentationEnabled?: boolean) =>
     render(
-      <ProdutosClient
+      <ProductsClient
         inicial={[product()]}
         total={1}
         pagina={1}

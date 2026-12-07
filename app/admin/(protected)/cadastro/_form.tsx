@@ -14,7 +14,7 @@ import type { SignupMode } from "@/lib/auth/politica-de-cadastro";
  * The toggle saves immediately, without a confirmation button. It can be
  * reversed with one click, and the record of who changed it (and from what to what) stays …
  */
-export function FormularioDeCadastro({ modoInicial: initialMode }: { modoInicial: SignupMode }) {
+export function RegistrationForm({ modoInicial: initialMode }: { modoInicial: SignupMode }) {
   const t = useT();
   const [modo, setModo] = useState<SignupMode>(initialMode);
   const [error, setError] = useState<string | null>(null);

@@ -1,7 +1,7 @@
 "use client";
 
 import { MemberInterfaceDialog } from "@/components/team/MemberInterfaceDialog";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -52,7 +52,7 @@ interface Props {
 }
 
 export function TeamMembersClient({ currentUserId, canManage }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { data, isLoading, isError } = useTeamMembers();
   const changeRole = useChangeRole();

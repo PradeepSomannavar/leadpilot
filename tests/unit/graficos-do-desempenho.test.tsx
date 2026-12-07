@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { SerieTemporal } from "@/hooks/metrics/useSerieTemporal";
+import type { TimeSeries } from "@/hooks/metrics/useSerieTemporal";
 
 
 
@@ -16,18 +16,18 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 
-let series: SerieTemporal;
+let series: TimeSeries;
 vi.mock("@/hooks/metrics/useSerieTemporal", () => ({
-  useSerieTemporal: () => ({ data: { data: series }, isLoading: false, isError: false }),
+  useTimeSeries: () => ({ data: { data: series }, isLoading: false, isError: false }),
 }));
 
 import { MetricsClient } from "@/app/app/metrics/_components/MetricsClient";
-import { SeriePanel } from "@/app/app/metrics/_components/SeriePanel";
+import { TimeSeriesPanel } from "@/app/app/metrics/_components/SeriePanel";
 import { apiClient } from "@/lib/api/client";
 
-function seriesOfExemplo(): SerieTemporal {
+function seriesOfExemplo(): TimeSeries {
   return {
     window: { from: "2026-10-01T00:00:00.000Z", to: "2026-10-06T00:00:00.000Z" },
     granularidade: "dia",
@@ -44,7 +44,7 @@ function seriesOfExemplo(): SerieTemporal {
 describe("the evolution of performance gains", () => {
   it("⭐ graph and table on the SAME Card, and the stopped bucket appears with zero", () => {
     series = seriesOfExemplo();
-    render(<SeriePanel />);
+    render(<TimeSeriesPanel />);
 
 
     const grafico = screen.getByTestId("ganhos-no-tempo");
@@ -69,7 +69,7 @@ describe("the evolution of performance gains", () => {
 
   it("the table tells exactly what the series brings, without recalculating", () => {
     series = seriesOfExemplo();
-    render(<SeriePanel />);
+    render(<TimeSeriesPanel />);
 
     const rows = Array.from(document.querySelectorAll("tbody tr")).map((tr) =>
       Array.from(tr.querySelectorAll("td")).map((td) => td.textContent ?? ""),
@@ -83,12 +83,12 @@ describe("the evolution of performance gains", () => {
 
   it("series cut into the reading ceiling warns, and the entire one does not", () => {
     series = seriesOfExemplo();
-    const { unmount } = render(<SeriePanel />);
+    const { unmount } = render(<TimeSeriesPanel />);
     expect(screen.queryByText("Series cut off at the read cap.")).toBeNull();
     unmount();
 
     series = { ...seriesOfExemplo(), truncado: true };
-    render(<SeriePanel />);
+    render(<TimeSeriesPanel />);
     expect(screen.getByText("Series cut off at the read cap.")).toBeTruthy();
   });
 });

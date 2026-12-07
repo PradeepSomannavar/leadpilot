@@ -9,7 +9,7 @@ import { normalizeUtm } from "@/lib/leads/origem-do-site";
 import { linkSchema, type LinkInput } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function salvarLinkRastreavel(
+export async function saveTrackableLink(
   input: LinkInput,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const parsed = linkSchema.safeParse(input);

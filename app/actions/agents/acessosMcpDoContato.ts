@@ -33,14 +33,14 @@ async function requireAdmin(forWrite: boolean) {
   return { ok: true as const, user, orgId: org.orgId };
 }
 
-export async function listarAcessosMcpDoContato(contactId: string): Promise<Result<ContactAccess[]>> {
+export async function listContactMcpGrants(contactId: string): Promise<Result<ContactAccess[]>> {
   const g = await requireAdmin(false);
   if (!g.ok) return g;
   if (!UUID.test(contactId)) return { ok: false, error: "validation_failed" };
   return { ok: true, data: await listContactAccess(createAdminClient(), g.orgId, contactId) };
 }
 
-export async function revogarAcessoMcpDoContato(
+export async function revokeContactMcpAccess(
   contactId: string,
   credentialId: string,
 ): Promise<Result<{ revogadaNoTerceiro: boolean }>> {

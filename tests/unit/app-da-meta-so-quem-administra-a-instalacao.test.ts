@@ -119,7 +119,7 @@ describe("updateMetaApp — the installation gate", () => {
 
 describe("rotateVerifyTokenDaMeta — the installation gate", () => {
   it("⭐ session WITHOUT a line in platform_admins is sent to /admin/forbidden before touching the bank", async () => {
-    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
+    const { rotateMetaVerifyToken: rotacionarVerifyTokenOfGoal } = await actions();
 
     expect(await refusal(() => rotacionarVerifyTokenOfGoal())).toBe("/admin/forbidden");
     expect(tablesOfSession).toEqual(["platform_admins"]);
@@ -128,7 +128,7 @@ describe("rotateVerifyTokenDaMeta — the installation gate", () => {
 
   it("CONTROL: with the line in platform_admins, the rotation reaches the installation bank", async () => {
     rowOfAdmin = ADMIN_OF_INSTALLATION;
-    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
+    const { rotateMetaVerifyToken: rotacionarVerifyTokenOfGoal } = await actions();
 
     const r = await rotacionarVerifyTokenOfGoal();
     expect(r.ok).toBe(true);

@@ -113,11 +113,11 @@ export function useActiveOrg(): ActiveOrg | null {
   return useAuth().activeOrg;
 }
 
-export function useModulosLigados(): readonly string[] {
+export function useEnabledModules(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.modulos_ligados ?? [];
 }
 
-export function useCapacidadesLigadas(): readonly string[] {
+export function useEnabledCapabilities(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.capacidades_ligadas ?? [];
 }
 
@@ -173,16 +173,16 @@ export function usePermission(action: string): boolean {
   return ROLE_RANK[activeOrg.role] >= ROLE_RANK[required];
 }
 
-export function usePaisDaOrgAtiva(): string | null {
+export function useActiveOrgCountry(): string | null {
   return useContext(Ctx)?.activeOrg?.country ?? null;
 }
 
-export function useLocaleDaOrgAtiva(): string | null {
+export function useActiveOrgLocale(): string | null {
   const ctx = useContext(Ctx);
   const orgId = ctx?.activeOrg?.orgId;
   return ctx?.user.organizations?.find((m) => m.organization_id === orgId)?.locale ?? null;
 }
 
-export function useMoedaDaOrgAtiva(): string | null {
+export function useActiveOrgCurrency(): string | null {
   return useContext(Ctx)?.activeOrg?.currency ?? null;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  STATUS_DE_TOQUE,
+  RINGING_STATUSES,
   STUCK_CALL_AFTER_MS,
   recoverStuckCalls,
 } from "@/app/api/v1/cron/recover-stuck-calls/route";
@@ -71,8 +71,8 @@ describe("recover-stuck-calls", () => {
   });
 
   it("does not consider `connected` prey: long call has no deadline", () => {
-    expect(STATUS_DE_TOQUE).not.toContain("connected");
-    expect(STATUS_DE_TOQUE).not.toContain("ended");
+    expect(RINGING_STATUSES).not.toContain("connected");
+    expect(RINGING_STATUSES).not.toContain("ended");
   });
 
   it("ends as a timeout, per organization, repeating the status filter in the UPDATE", async () => {

@@ -1,7 +1,7 @@
 
 import { bestForegroundOver } from "@/lib/branding/contraste";
 
-export type ItemDaLegenda = {
+export type LegendItem = {
   readonly rotulo: string;
   readonly hex: string;
   readonly indice: number | null;
@@ -11,10 +11,10 @@ export type ItemDaLegenda = {
 
 interface Props {
   readonly tons: readonly string[];
-  readonly legenda: readonly ItemDaLegenda[];
+  readonly legenda: readonly LegendItem[];
 }
 
-export function TiraDeTons({ tons: tones, legenda: caption }: Props) {
+export function ShadeStrip({ tons: tones, legenda: caption }: Props) {
   const scales: (readonly string[])[] = [];
   for (const item of caption) {
     const scale = item.escala ?? tones;

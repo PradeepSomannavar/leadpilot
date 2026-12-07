@@ -16,7 +16,7 @@ import {
 } from "@/lib/messaging/texto-retido";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDosPerfisDoTextoRetido =
+export type RetainedTextProfilesResult =
   | { ok: true }
   | {
       ok: false;
@@ -29,9 +29,9 @@ export type ResultadoDosPerfisDoTextoRetido =
         | "erro_ao_gravar";
     };
 
-export async function definirPerfisDoTextoRetido(
+export async function setRetainedTextProfiles(
   roles: unknown,
-): Promise<ResultadoDosPerfisDoTextoRetido> {
+): Promise<RetainedTextProfilesResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.array(z.enum(["viewer", "agent", "manager", "admin"])).safeParse(roles);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

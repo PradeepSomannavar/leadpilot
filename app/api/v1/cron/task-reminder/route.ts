@@ -43,14 +43,14 @@ const SCAN_LIMIT = 200;
 const OVERDUE_MARGIN_MIN = 1440;
 
 /** The query's deadline window — pure, so the test can lock down its meaning. */
-export function janelaDaVarredura(now: Date): { piso: string; corte: string } {
+export function scanWindow(now: Date): { piso: string; corte: string } {
   return {
     piso: new Date(now.getTime() - OVERDUE_MARGIN_MIN * 60_000).toISOString(),
     corte: new Date(now.getTime() + MAXIMUM_WINDOW_MIN * 60_000).toISOString(),
   };
 }
 
-export interface TarefaLida {
+export interface TaskReminderRow {
   id: string;
   organization_id: string;
   assigned_to: string | null;
@@ -59,13 +59,13 @@ export interface TarefaLida {
   title: string;
 }
 
-export interface LembreteDecidido {
-  tarefa: TarefaLida;
+export interface SelectedReminder {
+  tarefa: TaskReminderRow;
   categoria: TaskNoticeType;
 }
 
 /** The NOTICE OCCASION (#3639) — the lock's identity. */
-export interface OcasiaoDoAviso {
+export interface NoticeTiming {
   categoria: TaskNoticeType;
   tarefaId: string;
     /** Recipient — the same `para_user_id` stored on the Central item. */
@@ -75,7 +75,7 @@ export interface OcasiaoDoAviso {
 }
 
 /** Existing item, in the slice read by the lock. */
-export interface AvisoGravado {
+export interface SavedNotice {
   kind: string;
   ref_id: string | null;
   para_user_id: string | null;
@@ -83,24 +83,24 @@ export interface AvisoGravado {
 }
 
 /** Deadline as the KEY: the timestamp, not the text received from the database. */
-export function prazoDaOcasiao(deadline: string | null | undefined): string | null {
+export function occasionDeadline(deadline: string | null | undefined): string | null {
   if (!deadline) return null;
   const ms = Date.parse(deadline);
   return Number.isNaN(ms) ? deadline : new Date(ms).toISOString();
 }
 
 /** Occasion the TASK requests NOW — the decision side. */
-export function ocasiaoDaTarefa(task: TarefaLida, category: TaskNoticeType): OcasiaoDoAviso {
+export function taskReminderTiming(task: TaskReminderRow, category: TaskNoticeType): NoticeTiming {
   return {
     categoria: category,
     tarefaId: task.id,
     responsavel: task.assigned_to,
-    prazo: prazoDaOcasiao(task.due_date),
+    prazo: occasionDeadline(task.due_date),
   };
 }
 
 /** Occasion recorded by an EXISTING notice — the read side. */
-export function ocasiaoDoAvisoSalvo(notice: AvisoGravado): OcasiaoDoAviso | null {
+export function savedNoticeTiming(notice: SavedNotice): NoticeTiming | null {
     // A null `ref_id` means the notice has no reference (the scan doesn't include these, but the
     // function is public): with no task, there's no occasion to compare.
   if (!notice.ref_id) return null;
@@ -108,30 +108,30 @@ export function ocasiaoDoAvisoSalvo(notice: AvisoGravado): OcasiaoDoAviso | null
     categoria: notice.kind as TaskNoticeType,
     tarefaId: notice.ref_id,
     responsavel: notice.para_user_id,
-    prazo: prazoDaOcasiao(notice.task_reminder_due_at),
+    prazo: occasionDeadline(notice.task_reminder_due_at),
   };
 }
 
 /** The "already notified" lock: the full occasion, as a string. */
-export function chaveDoAviso(occasion: OcasiaoDoAviso): string {
+export function noticeKey(occasion: NoticeTiming): string {
     // `|` doesn't occur in kind, UUID, or ISO-8601: the key can't be ambiguous.
   return [occasion.categoria, occasion.tarefaId, occasion.responsavel ?? "", occasion.prazo ?? ""].join("|");
 }
 
 /** Occasions already represented by a Central item — the lock read, kept pure. */
-export function chavesJaAvisadas(notices: readonly AvisoGravado[]): Set<string> {
+export function alreadyNotifiedKeys(notices: readonly SavedNotice[]): Set<string> {
   const keys = new Set<string>();
   for (const notice of notices) {
-    const occasion = ocasiaoDoAvisoSalvo(notice);
-    if (occasion) keys.add(chaveDoAviso(occasion));
+    const occasion = savedNoticeTiming(notice);
+    if (occasion) keys.add(noticeKey(occasion));
   }
   return keys;
 }
 
 /** Recipients for this run — pure, exported, no database. */
-export function lembretesDaRodada(
+export function roundReminders(
   input: {
-    tarefas: readonly TarefaLida[];
+    tarefas: readonly TaskReminderRow[];
         /** Prefer the ASSIGNEE (`assigned_to`), from each task's metadata. */
     preferencias: ReadonlyMap<string, ReminderPreference>;
         /** `${categoria}:${tarefaId}` pairs already represented by a Central item. */
@@ -140,8 +140,8 @@ export function lembretesDaRodada(
     membrosAtivos: ReadonlySet<string>;
   },
   now: Date,
-): LembreteDecidido[] {
-  const decided: LembreteDecidido[] = [];
+): SelectedReminder[] {
+  const decided: SelectedReminder[] = [];
   for (const task of input.tarefas) {
         // Without an assignee, there is nobody to notify — and the notice would land in Central with no
         // owner, creating noise that teaches people to ignore Central (same reason as …
@@ -154,14 +154,14 @@ export function lembretesDaRodada(
     if (!category) continue;
         // The lock is for the OCCASION (#3639): a new assignee or deadline is a new notice;
         // the same occasion isn't repeated — even after being resolved in Central (#2529).
-    if (input.jaAvisados.has(chaveDoAviso(ocasiaoDaTarefa(task, category)))) continue;
+    if (input.jaAvisados.has(noticeKey(taskReminderTiming(task, category)))) continue;
     decided.push({ tarefa: task, categoria: category });
   }
   return decided;
 }
 
 /** A reminder's Central item — pure, so the test can pin its OWNER. */
-export function avisoDaCentral({ tarefa: task, categoria: category }: LembreteDecidido) {
+export function centralNotice({ tarefa: task, categoria: category }: SelectedReminder) {
   return {
     organization_id: task.organization_id,
     para_user_id: task.assigned_to,
@@ -170,7 +170,7 @@ export function avisoDaCentral({ tarefa: task, categoria: category }: LembreteDe
     title: taskNoticeText(category, task).corpo,
     ref_kind: "task",
     ref_id: task.id,
-    task_reminder_due_at: prazoDaOcasiao(task.due_date),
+    task_reminder_due_at: occasionDeadline(task.due_date),
   };
 }
 
@@ -182,7 +182,7 @@ interface Round {
 
 async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<Round> {
   const now = new Date();
-  const { piso: floor, corte: cutoff } = janelaDaVarredura(now);
+  const { piso: floor, corte: cutoff } = scanWindow(now);
 
     // A SUSPENDED ORGANIZATION READS NOTHING. Suspension has no exception in
     // CLAUDE.md, and a task reminder isn't a loophole:
@@ -202,7 +202,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
     // Suspended orgs are filtered HERE, not in SQL: chaining `.not(...)` on the
     // PostgREST builder breaks type inference (TS2589) in this repo. …
-  const rows = ((tasks ?? []) as TarefaLida[]).filter(
+  const rows = ((tasks ?? []) as TaskReminderRow[]).filter(
     (task) => !suspended.has(task.organization_id),
   );
   const skipped: Record<string, number> = {};
@@ -250,9 +250,9 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     .in("ref_id", rows.map((t) => t.id))
     .in("kind", [...TASK_NOTICE_TYPES]);
   if (noticesError) throw new Error(`query_avisos_failed: ${noticesError.message}`);
-  const alreadyNotified = chavesJaAvisadas((notices ?? []) as AvisoGravado[]);
+  const alreadyNotified = alreadyNotifiedKeys((notices ?? []) as SavedNotice[]);
 
-  const decided = lembretesDaRodada({ tarefas: rows, preferencias: preferences, jaAvisados: alreadyNotified, membrosAtivos: activeMembers }, now);
+  const decided = roundReminders({ tarefas: rows, preferencias: preferences, jaAvisados: alreadyNotified, membrosAtivos: activeMembers }, now);
   let notified = 0;
 
   for (const { tarefa: task, categoria: category } of decided) {
@@ -262,7 +262,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         // IN-APP: the ASSIGNEE's Central item (`para_user_id`, 0689).
     const { error: inboxError } = await admin
       .from("agent_inbox_items")
-      .insert(avisoDaCentral({ tarefa: task, categoria: category }));
+      .insert(centralNotice({ tarefa: task, categoria: category }));
     if (inboxError) {
       if (inboxError.code === "23505") {
         skip("corrida_na_mesma_ocasiao");

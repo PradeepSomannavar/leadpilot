@@ -16,7 +16,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn(), info: vi.fn() } }));
 
-import { ConversaSlot } from "./ConversaSlot";
+import { ConversationSlot } from "./ConversaSlot";
 
 const fetchMock = vi.fn();
 
@@ -46,7 +46,7 @@ afterEach(() => {
 describe("Open conversation from a pipeline card (#1993)", () => {
   it("With an already linked conversation, clicking goes to THAT conversation without API calls", async () => {
     mount(
-      <ConversaSlot conversa={conversation} contactId="contato-1" phone="+5581999999999" />,
+      <ConversationSlot conversa={conversation} contactId="contato-1" phone="+5581999999999" />,
     );
 
     const link = screen.getByRole("link");
@@ -68,7 +68,7 @@ describe("Open conversation from a pipeline card (#1993)", () => {
     );
 
     mount(
-      <ConversaSlot conversa={null} contactId="contato-1" phone="+5581999999999" />,
+      <ConversationSlot conversa={null} contactId="contato-1" phone="+5581999999999" />,
     );
 
     await user.click(screen.getByRole("button", { name: /Open conversation/ }));
@@ -91,7 +91,7 @@ describe("Open conversation from a pipeline card (#1993)", () => {
   });
 
   it("Without a phone, makes no API call and explains the reason in the row", async () => {
-    mount(<ConversaSlot conversa={null} contactId="contato-1" phone={null} />);
+    mount(<ConversationSlot conversa={null} contactId="contato-1" phone={null} />);
 
     const button = screen.getByRole("button", { name: /Open conversation/ });
     expect(button).toBeDisabled();
@@ -104,14 +104,14 @@ describe("Open conversation from a pipeline card (#1993)", () => {
   });
 
   it("Without a conversation or contact, the row remains empty without growing the card", () => {
-    const { container } = render(<ConversaSlot conversa={null} />);
+    const { container } = render(<ConversationSlot conversa={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
 
 describe("Last-message time on the card (#3945)", () => {
   it("Shows the time beside the preview with the full date in title", () => {
-    const { container } = render(<ConversaSlot conversa={conversation} contactId="contato-1" />);
+    const { container } = render(<ConversationSlot conversa={conversation} contactId="contato-1" />);
 
     const time = container.querySelector("[data-hora-da-mensagem]");
     expect(time).toBeTruthy();
@@ -122,7 +122,7 @@ describe("Last-message time on the card (#3945)", () => {
 
   it("Without `last_message_at`, no time is invented", () => {
     const { container } = render(
-      <ConversaSlot conversa={{ ...conversation, last_message_at: null }} contactId="contato-1" />,
+      <ConversationSlot conversa={{ ...conversation, last_message_at: null }} contactId="contato-1" />,
     );
     expect(container.querySelector("[data-hora-da-mensagem]")).toBeNull();
     expect(screen.getByText("Quero saber o preço")).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("Last-message time on the card (#3945)", () => {
 
   it("Time and unread count coexist in the same row", () => {
     const { container } = render(
-      <ConversaSlot conversa={{ ...conversation, unread: 3 }} contactId="contato-1" />,
+      <ConversationSlot conversa={{ ...conversation, unread: 3 }} contactId="contato-1" />,
     );
     expect(container.querySelector("[data-hora-da-mensagem]")).toHaveTextContent("01/10");
     expect(screen.getByText("3")).toBeInTheDocument();

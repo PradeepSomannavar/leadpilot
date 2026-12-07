@@ -7,7 +7,7 @@ import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 
 const keys: (readonly unknown[])[] = [];
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+  useSafetyRefetch: ({ queryKey }: { queryKey: readonly unknown[] }) => {
     keys.push(queryKey);
     return { divergencias: 0, ultimaDivergencia: null, ultimaVerificacao: null };
   },

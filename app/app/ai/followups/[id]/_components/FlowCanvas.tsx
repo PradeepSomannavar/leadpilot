@@ -47,10 +47,10 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Plus, X } from "@/lib/ui/icons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { EdgeConfigPanel } from "./EdgeConfigPanel";
-import { EtapasDoFluxoProvider, useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./EtapasDoFluxo";
 import { NodePalette } from "./NodePalette";
 import { PublishBar } from "./PublishBar";
-import { NODE_VISUALS, configPadraoDaAcao } from "./nodes/nodeVisuals";
+import { NODE_VISUALS, defaultActionConfig } from "./nodes/nodeVisuals";
 import { TriggerNode } from "./nodes/TriggerNode";
 import { WaitNode } from "./nodes/WaitNode";
 import { ConditionNode } from "./nodes/ConditionNode";
@@ -97,7 +97,7 @@ interface Props {
 
 function FlowCanvasInner({ flowId, initialData }: Props) {
   const t = useT();
-  const { nomes: names } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const { data: flow } = useFollowupFlow(flowId, { initialData });
   // `initial` seeds React Flow state ONCE on mount — it must NOT react to
   // `flow` changing on every refetch (that would clobber in-progress edits).
@@ -236,7 +236,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
     (type: NodeType, position: { x: number; y: number }) => {
       const visual = NODE_VISUALS[type];
       const id = `${type}-${nextId.current++}`;
-      const config = type === "action" ? configPadraoDaAcao(triggerKind) : visual.defaultConfig();
+      const config = type === "action" ? defaultActionConfig(triggerKind) : visual.defaultConfig();
       const newNode: RFNode = {
         id,
         type,
@@ -462,9 +462,9 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 export function FlowCanvas(props: Props) {
   return (
     <ReactFlowProvider>
-      <EtapasDoFluxoProvider>
+      <FlowStagesProvider>
         <FlowCanvasInner {...props} />
-      </EtapasDoFluxoProvider>
+      </FlowStagesProvider>
     </ReactFlowProvider>
   );
 }

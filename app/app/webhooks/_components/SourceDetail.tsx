@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -49,7 +49,7 @@ import {
 } from "@/lib/webhooks/formulario";
 import { useT } from "@/hooks/i18n/useT";
 import { WebhookFormFieldsEditor } from "./WebhookFormFieldsEditor";
-import { LeadAdsDaMeta } from "./LeadAdsDaMeta";
+import { MetaLeadAds } from "./LeadAdsDaMeta";
 
 interface Props {
   source: WebhookSourceRow;
@@ -105,7 +105,7 @@ function gerarSecretHex(): string {
 }
 
 export function SourceDetail({ source, open, onOpenChange }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const update = useUpdateWebhookSource();
   const del = useDeleteWebhookSource();
@@ -424,7 +424,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
             </p>}
           </section>
 
-          <LeadAdsDaMeta source={source} />
+          <MetaLeadAds source={source} />
 
           <section className="space-y-2">
             <p className="text-sm font-medium text-text">{t("Customize form questions")}</p>

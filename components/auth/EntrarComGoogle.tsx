@@ -7,12 +7,12 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
 import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/actions/auth/signInWithGoogle";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 
-export function EntrarComGoogle({ next, convite: invitation }: { next?: string; convite?: string }) {
+export function SignInWithGoogle({ next, convite: invitation }: { next?: string; convite?: string }) {
   const t = useT();
   const language = useIdioma();
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [errorLocal, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
@@ -50,7 +50,7 @@ export function EntrarComGoogle({ next, convite: invitation }: { next?: string; 
           {errorLocal}
         </div>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button
         type="button"
         variant="outline"

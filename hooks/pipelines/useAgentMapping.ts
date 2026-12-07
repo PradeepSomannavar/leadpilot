@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api/client";
 import type { StageFlow } from "@/lib/followup/fluxos-da-etapa";
 
 
-export interface EtapaDoFunil {
+export interface PipelineStage {
   id: string;
   name: string;
   is_won: boolean;
@@ -19,15 +19,15 @@ export interface EtapaDoFunil {
   fluxos?: StageFlow[];
 }
 
-export type MapaDoAgente = Record<LeadStage, string | null>;
+export type AgentMap = Record<LeadStage, string | null>;
 
-export interface EstadoDoMapeamento {
-  etapas: EtapaDoFunil[];
-  mapeamento: MapaDoAgente;
+export interface MappingState {
+  etapas: PipelineStage[];
+  mapeamento: AgentMap;
 }
 
-export const chaveDoFunil = (pipelineId: string) => ["agent-mapping", pipelineId];
-const key = chaveDoFunil;
+export const pipelineKey = (pipelineId: string) => ["agent-mapping", pipelineId];
+const key = pipelineKey;
 const route = (pipelineId: string) =>
   `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/agent-mapping`;
 
@@ -35,16 +35,16 @@ export function useAgentMapping(pipelineId: string) {
   return useQuery({
     queryKey: key(pipelineId),
     queryFn: () =>
-      apiClient.get<{ data: EstadoDoMapeamento }>(route(pipelineId)).then((r) => r.data),
+      apiClient.get<{ data: MappingState }>(route(pipelineId)).then((r) => r.data),
   });
 }
 
 export function useSaveAgentMapping(pipelineId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (mapping: MapaDoAgente) =>
+    mutationFn: (mapping: AgentMap) =>
       apiClient
-        .put<{ data: EstadoDoMapeamento }>(route(pipelineId), { mapeamento: mapping })
+        .put<{ data: MappingState }>(route(pipelineId), { mapeamento: mapping })
         .then((r) => r.data),
     onSuccess: (state) => qc.setQueryData(key(pipelineId), state),
     onError: () => {

@@ -7,7 +7,7 @@ import { INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
 import { screenState } from "@/lib/instalacao/config";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 
-import { FormularioDeSmtp } from "./_form";
+import { SmtpForm } from "./_form";
 
 export const metadata = { title: "Installation email server" };
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default async function Page() {
   );
 
   return (
-    <FormularioDeSmtp
+    <SmtpForm
       host={config.host}
       porta={config.port}
       seguranca={config.security}

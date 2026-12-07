@@ -14,7 +14,7 @@ import {
   dealLabels,
   type PipelineFieldForLabel,
 } from "@/lib/propostas/documento/rotulos-das-variaveis";
-import { CHAVE_DO_MODELO_IMPORTADO } from "../_client";
+import { IMPORTED_TEMPLATE_KEY } from "../_client";
 
 interface Secao { id: string; title: string; body: string; required: boolean; conditional: boolean }
 interface Modelo { nome: string; descricao: string | null; sections: Secao[]; sectionOrder: string[]; origem?: string }
@@ -49,7 +49,7 @@ function idLivre(secoes: Secao[]): string {
   return `secao_${n}`;
 }
 
-export function EditorDeModelo({
+export function TemplateEditor({
   slug,
   camposDoFunil = [],
 }: {
@@ -69,7 +69,7 @@ export function EditorDeModelo({
   useEffect(() => {
     if (importado) {
       try {
-        const bruto = window.sessionStorage.getItem(CHAVE_DO_MODELO_IMPORTADO);
+        const bruto = window.sessionStorage.getItem(IMPORTED_TEMPLATE_KEY);
         if (bruto) {
           const m = JSON.parse(bruto) as Modelo;
           setModelo({ ...m, descricao: m.descricao ?? null, sections: m.sections.map((s) => ({ ...s })), sectionOrder: m.sectionOrder });
@@ -132,7 +132,7 @@ export function EditorDeModelo({
     try {
       if (importado) {
         await apiClient.post<ApiSuccess<{ slug: string }>>("/api/v1/settings/proposal-templates", { acao: "novo", ...corpo });
-        try { window.sessionStorage.removeItem(CHAVE_DO_MODELO_IMPORTADO); } catch { /* ignore */ }
+        try { window.sessionStorage.removeItem(IMPORTED_TEMPLATE_KEY); } catch { /* ignore */ }
         router.push(`/app/settings/tenant/proposals/modelos?salvo=${encodeURIComponent(modelo.nome)}`);
       } else {
         await apiClient.patch(`/api/v1/settings/proposal-templates/${slug}`, corpo);

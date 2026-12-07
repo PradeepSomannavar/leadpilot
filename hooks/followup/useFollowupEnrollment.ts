@@ -8,14 +8,14 @@ import { useT } from "@/hooks/i18n/useT";
 import type { EnrollmentEvent, DossierNode } from "@/lib/followup/eventos-legiveis";
 import type { TimingPlan } from "@/lib/followup/plano-de-tempo";
 
-export interface SaidaDoPasso {
+export interface StepOutput {
   edge_id: string;
   target_id: string;
   target_rotulo: string;
   quando: string;
 }
 
-export interface FollowupEnrollmentDossie {
+export interface FollowupEnrollmentDossier {
   id: string;
   status: string;
   current_node_id: string;
@@ -40,20 +40,20 @@ export interface FollowupEnrollmentDossie {
   agent_name: string | null;
   no_atual: DossierNode | null;
   nos: DossierNode[];
-  saidas: SaidaDoPasso[];
+  saidas: StepOutput[];
   eventos: EnrollmentEvent[];
   eventos_truncados: boolean;
   plano_de_tempo: TimingPlan | null;
   autores: Record<string, string>;
 }
 
-export const dossieQueryKey = (id: string) => ["followup", "enrollment", id] as const;
+export const dossierQueryKey = (id: string) => ["followup", "enrollment", id] as const;
 
 export function useFollowupEnrollment(id: string) {
   return useQuery({
-    queryKey: dossieQueryKey(id),
+    queryKey: dossierQueryKey(id),
     queryFn: async () => {
-      const res = await apiClient.get<{ data: FollowupEnrollmentDossie }>(
+      const res = await apiClient.get<{ data: FollowupEnrollmentDossier }>(
         `/api/v1/ai/followups/enrollments/${id}`,
       );
       return res.data;
@@ -77,7 +77,7 @@ const NOTICE: Record<Intervention, string> = {
   skip: "Step skipped.",
 };
 
-export function useIntervirNoFollowup() {
+export function useInterveneInFollowup() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
@@ -90,7 +90,7 @@ export function useIntervirNoFollowup() {
       return res.data;
     },
     onSuccess: (_data, variables) => {
-      void qc.invalidateQueries({ queryKey: dossieQueryKey(variables.id) });
+      void qc.invalidateQueries({ queryKey: dossierQueryKey(variables.id) });
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
       toast.success(t(NOTICE[variables.acao]));
     },

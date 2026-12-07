@@ -32,7 +32,7 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync: state.editarContato, isPending: false }),
 }));
 vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
-  useDefinirCorDaEtiqueta: () => ({ definirCor: vi.fn() }),
+  useSetTagColor: () => ({ definirCor: vi.fn() }),
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [], isError: false }),

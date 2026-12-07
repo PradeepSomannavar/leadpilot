@@ -24,7 +24,7 @@ export interface NodeVisual {
 type ConditionRule = Extract<FlowNode, { type: "condition" }>["config"]["checks"][number];
 
 /** The rule a condition node starts with and the one added by "+ Condition." */
-export function regraEmBranco(): ConditionRule {
+export function blankRule(): ConditionRule {
   return { field: "lead_stage", op: "eq", value: "" };
 }
 
@@ -32,7 +32,7 @@ export function regraEmBranco(): ConditionRule {
  * New message node: AI, except for the return trigger — its default is fixed
  * text because greeting a returning customer does not need an LLM (and two voices …
  */
-export function configPadraoDaAcao(triggerKind?: string): FlowNode["config"] {
+export function defaultActionConfig(triggerKind?: string): FlowNode["config"] {
   if (triggerKind === "inbound_after_silence") {
     return { mode: "text", body: "Set up this message." };
   }
@@ -65,7 +65,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     chipClassName: "bg-warning-bg text-warning-fg",
     borderClassName: "border-l-warning",
     defaultLabel: "Check condition",
-    defaultConfig: () => ({ combinator: "and", checks: [regraEmBranco()] }),
+    defaultConfig: () => ({ combinator: "and", checks: [blankRule()] }),
   },
   ai_classify: {
     type: "ai_classify",
@@ -128,7 +128,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     chipClassName: "bg-success-bg text-success-fg",
     borderClassName: "border-l-success",
     defaultLabel: "Send message",
-    defaultConfig: () => configPadraoDaAcao(),
+    defaultConfig: () => defaultActionConfig(),
   },
   internal_task: {
     type: "internal_task",

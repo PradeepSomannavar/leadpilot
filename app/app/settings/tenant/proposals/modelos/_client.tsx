@@ -26,9 +26,9 @@ const ROTULO_DA_ORIGEM: Record<ModeloListado["origem"], string> = {
   empresa: "Company's",
 };
 
-export const CHAVE_DO_MODELO_IMPORTADO = "modelo-importado";
+export const IMPORTED_TEMPLATE_KEY = "modelo-importado";
 
-export function ModelosDeProposta() {
+export function ProposalTemplates() {
   const t = useT();
   const router = useRouter();
   const salvo = useSearchParams().get("salvo");
@@ -107,7 +107,7 @@ export function ModelosDeProposta() {
         return;
       }
       try {
-        window.sessionStorage.setItem(CHAVE_DO_MODELO_IMPORTADO, JSON.stringify(corpo.data.modelo));
+        window.sessionStorage.setItem(IMPORTED_TEMPLATE_KEY, JSON.stringify(corpo.data.modelo));
       } catch {
         setMensagem(t("The browser blocked temporary storage; allow it and try again."));
         return;

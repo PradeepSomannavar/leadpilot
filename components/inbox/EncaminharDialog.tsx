@@ -25,7 +25,7 @@ interface Props {
   onEscolher: (conversationId: string) => void;
 }
 
-export function EncaminharDialog({
+export function ForwardDialog({
   open,
   onOpenChange,
   conversas: conversations,

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { BuscarEEscolher, mensagemDeErro, type Opcao } from "@/components/crm-b2b/BuscarEEscolher";
+import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/BuscarEEscolher";
 import { useT } from "@/hooks/i18n/useT";
 
 interface State {
@@ -18,7 +18,7 @@ interface State {
   }>;
 }
 
-function optionOfPerson(row: Record<string, unknown>): Opcao {
+function optionOfPerson(row: Record<string, unknown>): Option {
   return {
     id: row.id as string,
     titulo: row.full_name as string,
@@ -29,7 +29,7 @@ function optionOfPerson(row: Record<string, unknown>): Opcao {
   };
 }
 
-export function PessoaDoContato({
+export function ContactPerson({
   contactId,
   podeEditar: canEdit,
   podeCriarPessoa: canCreatePerson = false,
@@ -61,7 +61,7 @@ export function PessoaDoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: personId }),
     });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     if (!failure) void load();
     return failure;
   }
@@ -72,7 +72,7 @@ export function PessoaDoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ full_name: name }),
     });
-    const failureLocal = await mensagemDeErro(res, t("Couldn't save."));
+    const failureLocal = await errorMessage(res, t("Couldn't save."));
     if (failureLocal) return failureLocal;
     const json = await res.json().catch(() => null);
     const newId = json?.data?.id as string | undefined;
@@ -139,7 +139,7 @@ export function PessoaDoContato({
         </p>
       ) : null}
 
-      <BuscarEEscolher
+      <SearchAndSelect
         aberto={open}
         onAbertoChange={setOpen}
         titulo={t("Link to a person")}

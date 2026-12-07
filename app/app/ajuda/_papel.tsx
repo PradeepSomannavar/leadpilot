@@ -6,7 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { roleHelp } from "@/lib/ajuda/papel";
 
 /** "WHAT YOUR ROLE CAN DO" (issue #3567, slice F2). */
-export function BlocoDoPapel({
+export function RoleBlock({
   papel: role,
   destinos: destinations,
 }: {

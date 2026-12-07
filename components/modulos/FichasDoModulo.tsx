@@ -40,7 +40,7 @@ function labelOfField(slug: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function FichasDoModulo({
+export function ModuleRecords({
   modulo: module,
   objeto: object,
   contatoId: contactId,

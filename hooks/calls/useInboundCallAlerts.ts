@@ -19,7 +19,7 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
   return raw as Record<string, unknown>;
 }
 
-export function deveAvisarChamadaEntrante(row: Record<string, unknown>): boolean {
+export function shouldNotifyIncomingCall(row: Record<string, unknown>): boolean {
   if (row.provider !== "sip") return false;
   if (row.direction !== "inbound") return false;
   if (row.status === "ended" && row.end_reason === "contact_blocked") return false;
@@ -47,7 +47,7 @@ export function useInboundCallAlerts(): void {
   const onChange = useCallback((payload: unknown) => {
     const row = rowFromRealtime(payload);
     if (!row) return;
-    if (!deveAvisarChamadaEntrante(row)) return;
+    if (!shouldNotifyIncomingCall(row)) return;
     if (!isChannelEnabled("call_inbound", "in_app") && !isChannelEnabled("call_inbound", "push")) return;
 
     const fromNumber = typeof row.peer_phone === "string" ? row.peer_phone : "unknown number";

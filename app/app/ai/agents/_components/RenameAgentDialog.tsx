@@ -20,7 +20,7 @@ import {
   AGENT_NAME_IN_USE,
 } from "@/lib/ai/agents/nome-repetido";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { useRecarregarListaDeAgentes } from "@/hooks/ai/useAgents";
+import { useReloadAgentList } from "@/hooks/ai/useAgents";
 
 interface Props {
   agent: AgentRow;
@@ -30,7 +30,7 @@ interface Props {
 
 export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
   const t = useT();
-  const reloadList = useRecarregarListaDeAgentes();
+  const reloadList = useReloadAgentList();
   const [name, setName] = useState(agent.name);
   const [isPending, startTransition] = useTransition();
 // Name already used in the organization (#3952): the message stays in the field, and the dialog

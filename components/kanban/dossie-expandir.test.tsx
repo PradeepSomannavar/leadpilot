@@ -7,7 +7,7 @@ import { LeadDossier } from "./LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "agent" }),
@@ -25,15 +25,15 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
 }));
 
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
-  chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
-  useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
+  relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
+  useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));
-vi.mock("./ContatoDoNegocio", () => ({ ContatoDoNegocio: () => <div data-peca="contato" /> }));
+vi.mock("./ContatoDoNegocio", () => ({ DealContact: () => <div data-peca="contato" /> }));
 vi.mock("./LeadFieldsForm", () => ({ LeadFieldsForm: () => <div data-peca="campos" /> }));
-vi.mock("./RevisaoDoDocumento", () => ({ RevisaoDoDocumento: () => null }));
-vi.mock("./TarefasDoNegocio", () => ({ TarefasDoNegocio: () => <div data-peca="tarefas" /> }));
-vi.mock("./PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
-vi.mock("./ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("./RevisaoDoDocumento", () => ({ DocumentReview: () => null }));
+vi.mock("./TarefasDoNegocio", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
+vi.mock("./PropostasDoNegocio", () => ({ DealProposals: () => null }));
+vi.mock("./ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({

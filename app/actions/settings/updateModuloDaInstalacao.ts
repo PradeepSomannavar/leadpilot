@@ -16,7 +16,7 @@ import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type UpdateModuloResult = { ok: true } | { ok: false; error: string };
+export type UpdateModuleResult = { ok: true } | { ok: false; error: string };
 
 // Only FLAG-based modules go through here — a table-based module (ADR-0002, e.g. "honorarios")
 // is installed at `/admin/modulos` through `fn_modulo_instalar`, never through this action.
@@ -29,9 +29,9 @@ const entradaSchema = z.object({
  * Enables or disables an OPTIONAL installation module (doc 37 for the external
  * database; doc 24 for "every toggle has a screen").
  */
-export async function updateModuloDaInstalacao(
+export async function updateInstallationModule(
   input: z.infer<typeof entradaSchema>,
-): Promise<UpdateModuloResult> {
+): Promise<UpdateModuleResult> {
   const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;

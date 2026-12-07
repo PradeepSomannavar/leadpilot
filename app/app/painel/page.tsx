@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { PainelDeAtendimento } from "./_components/PainelDeAtendimento";
+import { CustomerServiceDashboard } from "./_components/PainelDeAtendimento";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Support dashboard" };
 
-export default async function PainelPage() {
+export default async function DashboardPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  return <PainelDeAtendimento />;
+  return <CustomerServiceDashboard />;
 }

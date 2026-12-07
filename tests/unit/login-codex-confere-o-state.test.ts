@@ -70,7 +70,7 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
   exchangeCodeForTokens: switchValue,
 }));
 
-import { conectarLoginCodex } from "@/app/actions/settings/conectarLoginCodex";
+import { connectCodexLogin } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
 import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
 import { issueState } from "@/lib/agenda/google/estado";
@@ -110,7 +110,7 @@ describe("lerRetornoColado", () => {
 
 describe("connectLoginCodex checks the state before changing the code", () => {
   it("returning the link FROM THIS person, FROM THIS company, only changes the code (not the address)", async () => {
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: true });
     expect(switchValue).toHaveBeenCalledTimes(1);
     expect(switchValue.mock.calls[0]![0]).toMatchObject({ code: "code-bom", codeVerifier: VERIFIER, clientId: "dynamic-client-test" });
@@ -118,26 +118,26 @@ describe("connectLoginCodex checks the state before changing the code", () => {
   });
 
   it("return from ANOTHER person from the same company is refused, without calling OpenAI", async () => {
-    const r = await conectarLoginCodex({ codigo: returnValue("code-alheio", stateTo(ORG, "outra-pessoa")), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-alheio", stateTo(ORG, "outra-pessoa")), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "estado_invalido" });
     expect(switchValue).not.toHaveBeenCalled();
   });
 
   it("return issued to ANOTHER company is refused", async () => {
-    const r = await conectarLoginCodex({ codigo: returnValue("code-alheio", stateTo("outra-org", PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-alheio", stateTo("outra-org", PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "estado_invalido" });
     expect(switchValue).not.toHaveBeenCalled();
   });
 
   it("return from ANOTHER installation (another secret) is refused", async () => {
     const alheio = stateTo(ORG, PERSON, "segredo-de-outra-instalacao-qualquer");
-    const r = await conectarLoginCodex({ codigo: returnValue("code-alheio", alheio), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-alheio", alheio), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "estado_invalido" });
     expect(switchValue).not.toHaveBeenCalled();
   });
 
   it("loose code, without the address, does not reach OpenAI", async () => {
-    const r = await conectarLoginCodex({ codigo: "ac_soltinho", codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: "ac_soltinho", codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "retorno_sem_estado" });
     expect(switchValue).not.toHaveBeenCalled();
   });
@@ -165,7 +165,7 @@ const tokensGood = {
 
 describe("connectLoginCodex checks the returned identity, plan and customer", () => {
   it("the signature of the id_token is checked against the OpenAI issuer and THIS client_id", async () => {
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: true });
     expect(jwtVerify).toHaveBeenCalledTimes(1);
     const [token, , optionsLocal] = jwtVerify.mock.calls[0]!;
@@ -175,7 +175,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
 
   it("id_token with invalid signature is rejected and nothing is written", async () => {
     jwtVerify.mockRejectedValueOnce(new Error("signature verification failed"));
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "identidade_invalida" });
     expect(store).not.toHaveBeenCalled();
   });
@@ -184,7 +184,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
     jwtVerify.mockResolvedValueOnce({
       payload: { nonce: "nonce-de-outra-tentativa", sub: "siwc-subject" },
     });
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "identidade_invalida" });
     expect(store).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
     jwtVerify.mockResolvedValueOnce({
       payload: { nonce: "nonce-test" },
     });
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "identidade_invalida" });
     expect(store).not.toHaveBeenCalled();
   });
@@ -204,13 +204,13 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
     ["sem id_token", { id_token: undefined }],
   ])("exchange %s is declined as unauthorized plan", async (name, switchValueLocal) => {
     switchValue.mockResolvedValueOnce({ ...tokensGood, ...switchValueLocal } as typeof tokensGood);
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "plano_nao_autorizado" });
     expect(store).not.toHaveBeenCalled();
   });
 
   it("client_id of the return different from that registered in the state is rejected, without calling OpenAI", async () => {
-    const r = await conectarLoginCodex({
+    const r = await connectCodexLogin({
       codigo: returnWithCustomer(stateWithCustomer("cliente-registrado"), "cliente-de-outra-conta"),
       codeVerifier: VERIFIER,
     });
@@ -219,7 +219,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
   });
 
   it("first registration without the client_id issued in the return is refused, without calling OpenAI", async () => {
-    const r = await conectarLoginCodex({
+    const r = await connectCodexLogin({
       codigo: returnWithCustomer(stateWithCustomer(SIWC_DYNAMIC_CLIENT)),
       codeVerifier: VERIFIER,
     });
@@ -228,7 +228,7 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
   });
 
   it("reauthorization uses the client_id registered in state, not what the return brings", async () => {
-    const r = await conectarLoginCodex({
+    const r = await connectCodexLogin({
       codigo: returnWithCustomer(stateWithCustomer("cliente-registrado")),
       codeVerifier: VERIFIER,
     });
@@ -243,13 +243,13 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
       client_id: "dynamic-client-test",
       subject: "conta-ja-ligada",
     });
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "conta_diferente" });
     expect(store).not.toHaveBeenCalled();
   });
 
   it("consent refused in OpenAI does not reach the exchange", async () => {
-    const r = await conectarLoginCodex({
+    const r = await connectCodexLogin({
       codigo: `http://127.0.0.1:1455/auth/callback?error=access_denied&state=${encodeURIComponent(stateTo(ORG, PERSON))}`,
       codeVerifier: VERIFIER,
     });
@@ -261,10 +261,10 @@ describe("connectLoginCodex checks the returned identity, plan and customer", ()
 describe("connectLoginCodex burns the state nonce before switching", () => {
   it("the SAME return pasted again is rejected, without calling OpenAI a second time", async () => {
     const pasted = returnValue("code-bom", stateTo(ORG, PERSON));
-    expect(await conectarLoginCodex({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: true });
+    expect(await connectCodexLogin({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: true });
     expect(switchValue).toHaveBeenCalledTimes(1);
 
-    const second = await conectarLoginCodex({ codigo: pasted, codeVerifier: VERIFIER });
+    const second = await connectCodexLogin({ codigo: pasted, codeVerifier: VERIFIER });
     expect(second).toEqual({ ok: false, error: "estado_invalido" });
     expect(switchValue).toHaveBeenCalledTimes(1);
     expect(store).toHaveBeenCalledTimes(1);
@@ -273,14 +273,14 @@ describe("connectLoginCodex burns the state nonce before switching", () => {
   it("the nonce is burned even when the switch fails: the second attempt with the same state refuses", async () => {
     switchValue.mockRejectedValueOnce(new Error("invalid_grant"));
     const pasted = returnValue("code-bom", stateTo(ORG, PERSON));
-    expect(await conectarLoginCodex({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: false, error: "troca_recusada" });
-    expect(await conectarLoginCodex({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: false, error: "estado_invalido" });
+    expect(await connectCodexLogin({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: false, error: "troca_recusada" });
+    expect(await connectCodexLogin({ codigo: pasted, codeVerifier: VERIFIER })).toEqual({ ok: false, error: "estado_invalido" });
     expect(switchValue).toHaveBeenCalledTimes(1);
   });
 
   it("unable to record the nonce, refuses (closed failure) and does not change", async () => {
     failureDatabase.codigo = "08006";
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "banco" });
     expect(switchValue).not.toHaveBeenCalled();
   });
@@ -289,7 +289,7 @@ describe("connectLoginCodex burns the state nonce before switching", () => {
 describe("tokens do not leave the action", () => {
   it("success does not return a token, and the audit does not return any token", async () => {
     switchValue.mockResolvedValueOnce(tokensGood);
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: true });
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
     const trace = JSON.stringify(vi.mocked(audit).mock.calls);
@@ -300,7 +300,7 @@ describe("tokens do not leave the action", () => {
 
   it("the failed exchange only returns the error code, never the message from the provider", async () => {
     switchValue.mockRejectedValueOnce(new Error("invalid_grant rt-segredo-de-renovacao"));
-    const r = await conectarLoginCodex({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
+    const r = await connectCodexLogin({ codigo: returnValue("code-bom", stateTo(ORG, PERSON)), codeVerifier: VERIFIER });
     expect(r).toEqual({ ok: false, error: "troca_recusada" });
     expect(JSON.stringify(r)).not.toContain("segredo");
   });

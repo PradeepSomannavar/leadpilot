@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { AtendimentoForm, type AtendimentoConfig } from "./_form";
+import { CustomerServiceForm, type CustomerServiceConfig } from "./_form";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -16,7 +16,7 @@ beforeEach(() => {
   fetcher.mockResolvedValue({ ok: true, json: async () => ({ data: {} }) });
 });
 
-const inicial: AtendimentoConfig = {
+const inicial: CustomerServiceConfig = {
   mode: "manual",
   max_retries: 5,
   backoff_seconds: 60,
@@ -30,7 +30,7 @@ function renderizar(locale: "pt-BR" | "es") {
   return render(
     createElement(IdiomaProvider, {
       locale,
-      children: createElement(AtendimentoForm, { initial: inicial }),
+      children: createElement(CustomerServiceForm, { initial: inicial }),
     }),
   );
 }

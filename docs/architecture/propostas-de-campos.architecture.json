@@ -12,7 +12,7 @@
     { "id": "leitura", "lane": "entrada", "col": 0, "type": "service", "label": "Assistente lê a mídia da conversa" },
     { "id": "ferramenta", "lane": "entrada", "col": 1, "type": "api", "label": "crm_propose_lead_fields_from_document" },
     { "id": "fila", "lane": "entrada", "col": 2, "type": "database", "label": "lead_field_proposals" },
-    { "id": "revisao", "lane": "humano", "col": 3, "type": "frontend", "label": "LeadDossier → RevisaoDoDocumento" },
+    { "id": "revisao", "lane": "humano", "col": 3, "type": "frontend", "label": "LeadDossier → DocumentReview" },
     { "id": "decisao", "lane": "humano", "col": 4, "type": "api", "label": "POST field-proposals/[pid]" },
     { "id": "card", "lane": "humano", "col": 5, "type": "service", "label": "updateLeadHandler → custom_fields" },
     { "id": "registro", "lane": "garantias", "col": 5, "type": "database", "label": "lead_edited e auditoria só com metadados" },

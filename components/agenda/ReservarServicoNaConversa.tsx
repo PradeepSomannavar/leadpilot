@@ -8,7 +8,7 @@ import { CalendarBlank } from "@/lib/ui/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { localDayISO } from "@/lib/agenda/fuso";
 import { SERVICE_REASONS } from "@/lib/agenda/servicos/motivos";
@@ -24,7 +24,7 @@ const field = "rounded-md border border-border bg-surface-elevated p-2 text-base
  * O item do menu ⋯ (#3003). Só levanta a bandeira de quem o monta: a folha NÃO
  * pode ser filha do menu.
  */
-export function ItemReservarServico({ onSelect }: { onSelect: () => void }) {
+export function BookServiceItem({ onSelect }: { onSelect: () => void }) {
   const t = useT();
   // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência.
   return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Books a time on the calendar for this contact, without sending them a message.")} onSelect={onSelect}>
@@ -36,8 +36,8 @@ export function ItemReservarServico({ onSelect }: { onSelect: () => void }) {
  * Reserva pelo escritor normal. Não manda mensagem nem publica um agente.
  * Controlada por quem a monta FORA do menu (ver `ItemReservarServico`).
  */
-export function ReservarServicoNaConversa({ contactId, conversationId, contactName, aberto, onAbertoChange }: { contactId: string; conversationId: string; contactName: string; aberto: boolean; onAbertoChange: (aberto: boolean) => void }) {
-  const t = useT(); const locale = useTagDeIdioma();
+export function BookServiceInConversation({ contactId, conversationId, contactName, aberto, onAbertoChange }: { contactId: string; conversationId: string; contactName: string; aberto: boolean; onAbertoChange: (aberto: boolean) => void }) {
+  const t = useT(); const locale = useLanguageTag();
   const qc = useQueryClient();
   const peopleHint = React.useId();
   const [services, setServices] = React.useState<Service[]>([]);

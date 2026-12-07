@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 
-import { previewReceita, salvarReceitas, useReceitasDaConexao } from "@/hooks/external-db/useReceitasDaConexao";
+import { previewRecipe, saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useReceitasDaConexao";
 import { randomId } from "@/lib/random-id";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
@@ -437,9 +437,9 @@ function rotuloDoCaminho(rotulos: Record<string, string>, caminho: string): stri
   );
 }
 
-export default function ReceitasProntas({ connectionId, motor, canWrite }: Props) {
+export default function ReadyMadeRecipes({ connectionId, motor, canWrite }: Props) {
   const t = useT();
-  const query = useReceitasDaConexao(connectionId);
+  const query = useConnectionRecipes(connectionId);
   const idInputRotulo = useId();
   const idInputDescricao = useId();
   const idInputPrefixo = useId();
@@ -503,7 +503,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
       }
     }
     try {
-      await salvarReceitas(connectionId, lista);
+      await saveRecipes(connectionId, lista);
       toast.success(t("Saved."));
       setRascunho(null);
       setEditor(null);
@@ -825,7 +825,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     const prox = lista.filter((i) => i.id !== confirmandoRemocao);
     setConfirmandoRemocao(null);
     try {
-      await salvarReceitas(connectionId, prox);
+      await saveRecipes(connectionId, prox);
       await query.refetch();
     } catch (err) {
       showApiError(err);
@@ -840,7 +840,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     if (!canWrite) return;
     setPreviewando(true);
     try {
-      const resultado = await previewReceita(connectionId, inst.id, BUSCA_PADRAO);
+      const resultado = await previewRecipe(connectionId, inst.id, BUSCA_PADRAO);
       setPreview(resultado);
     } catch (err) {
       showApiError(err);

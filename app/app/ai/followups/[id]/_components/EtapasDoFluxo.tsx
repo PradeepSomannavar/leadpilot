@@ -2,32 +2,32 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-import { nomeDaEtapa, useEtapasDeGatilho, type EtapaDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import { stageName, useTriggerStages, type TriggerStage } from "@/hooks/followup/useEtapasDeGatilho";
 import type { ValueNames } from "@/lib/followup/vocabulario";
 
 /**
  * The pipeline stages visible to the entire builder — ONE read for the rule
  * selector, card, edge label, and edge panel.
  */
-export interface EtapasDoFluxo {
+export interface FlowStages {
   /** ACTIVE stages in the organization, in pipeline order. */
-  etapas: EtapaDeGatilho[];
+  etapas: TriggerStage[];
   carregando: boolean;
   /** The read failed: the list is empty because it could not be determined, not because there are no stages. */
   falhou: boolean;
   nomes: ValueNames;
 }
 
-const NO_STAGES: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
+const NO_STAGES: FlowStages = { etapas: [], carregando: false, falhou: false, nomes: {} };
 
-const Context = createContext<EtapasDoFluxo>(NO_STAGES);
+const Context = createContext<FlowStages>(NO_STAGES);
 
-export function EtapasDoFluxoProvider({ children }: { children: ReactNode }) {
-  const { etapas: stages, carregando: loading, falhou } = useEtapasDeGatilho();
+export function FlowStagesProvider({ children }: { children: ReactNode }) {
+  const { etapas: stages, carregando: loading, falhou } = useTriggerStages();
 
   // The provider sits ABOVE the canvas: dragging a node re-renders the canvas,
   // not this component — the value changes only when stage queries change.
-  const value = useMemo<EtapasDoFluxo>(() => {
+  const value = useMemo<FlowStages>(() => {
     const byId = new Map(stages.map((stage) => [stage.stageId, stage]));
     return {
       etapas: stages,
@@ -38,7 +38,7 @@ export function EtapasDoFluxoProvider({ children }: { children: ReactNode }) {
         // Until the list arrives — or if the read FAILED — the honest answer is "not …
         etapa: (id) => {
           const stage = byId.get(id);
-          if (stage) return nomeDaEtapa(stage);
+          if (stage) return stageName(stage);
           return loading || falhou ? "…" : null;
         },
       },
@@ -48,6 +48,6 @@ export function EtapasDoFluxoProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export function useEtapasDoFluxo(): EtapasDoFluxo {
+export function useFlowStages(): FlowStages {
   return useContext(Context);
 }

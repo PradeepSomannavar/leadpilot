@@ -4,7 +4,7 @@ import { useWatch, type Control, type FieldValues, type Path } from "react-hook-
 
 import { formatDealValue, parseCurrencyToCents } from "@/lib/money";
 
-export function EcoDoValor<T extends FieldValues>({
+export function ValueEcho<T extends FieldValues>({
   control,
   moeda: currency,
   campo: field = "valueReais" as Path<T>,

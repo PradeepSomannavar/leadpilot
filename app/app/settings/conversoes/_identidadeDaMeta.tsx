@@ -8,7 +8,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirIdentidadeDaConversao } from "@/app/actions/settings/definirIdentidadeDaConversao";
+import { setConversionIdentity } from "@/app/actions/settings/definirIdentidadeDaConversao";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,7 +25,7 @@ const ERRO: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function IdentidadeDaConversao({
+export function ConversionIdentity({
   pageId,
   whatsappBusinessAccountId,
   idioma,
@@ -43,7 +43,7 @@ export function IdentidadeDaConversao({
   function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     startTransition(async () => {
-      const r = await definirIdentidadeDaConversao({
+      const r = await setConversionIdentity({
         page_id: pagina.trim(),
         whatsapp_business_account_id: waba.trim(),
       });

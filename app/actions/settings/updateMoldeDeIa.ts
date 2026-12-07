@@ -13,7 +13,7 @@ import { isOperating } from "@/lib/organizacao/operante";
 import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type UpdateMoldeDeIaResult =
+export type UpdateAiTemplateResult =
   | { ok: true; resumo: TemplateSummary | null }
   | { ok: false; error: "invalid_input" | "molde_invalido" | "write_failed" }
   | AdminWriteRejection;
@@ -26,7 +26,7 @@ const entradaSchema = z.object({
   molde_de_ia_org_id: z.string().uuid().nullable(),
 });
 
-export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Promise<UpdateMoldeDeIaResult> {
+export async function updateAiTemplate(input: z.infer<typeof entradaSchema>): Promise<UpdateAiTemplateResult> {
   const writeAccess = await requireAdminWriteOrReject();
   if (!writeAccess.ok) return writeAccess;
   const { user } = writeAccess.ctx;

@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { atualizarLembreteDeCasoParado } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
+import { updateStalledCaseReminder } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
 
 beforeEach(() => {
   h.papel = "admin";
@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe("atualizarLembreteDeCasoParado", () => {
   it("records the three columns in the session organization and leaves the track", async () => {
-    const r = await atualizarLembreteDeCasoParado({ ligado: false, intervaloHoras: 4, teto: 5 });
+    const r = await updateStalledCaseReminder({ ligado: false, intervaloHoras: 4, teto: 5 });
 
     expect(r).toEqual({ ok: true });
     expect(h.updates).toEqual([
@@ -71,7 +71,7 @@ describe("atualizarLembreteDeCasoParado", () => {
 
   it("whoever does not administer receives forbidden_role and nothing is recorded", async () => {
     h.papel = "agent";
-    expect(await atualizarLembreteDeCasoParado({ ligado: true, intervaloHoras: 24, teto: 3 })).toEqual({
+    expect(await updateStalledCaseReminder({ ligado: true, intervaloHoras: 24, teto: 3 })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
@@ -87,7 +87,7 @@ describe("atualizarLembreteDeCasoParado", () => {
     ["teto acima de dez", { ligado: true, intervaloHoras: 24, teto: 11 }],
     ["campo a mais", { ligado: true, intervaloHoras: 24, teto: 3, organization_id: "outra" }],
   ])("%s is validation_failed, without writing", async (name, entry) => {
-    expect(await atualizarLembreteDeCasoParado(entry as never)).toEqual({
+    expect(await updateStalledCaseReminder(entry as never)).toEqual({
       ok: false,
       error: "validation_failed",
     });

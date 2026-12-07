@@ -8,9 +8,9 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  listarFerramentasMcpExternas,
-  type OpcaoRemotaParaOEditor,
-  type ResultadoDaListagem,
+  listExternalMcpTools,
+  type RemoteEditorOption,
+  type ListResult,
 } from "@/app/actions/settings/listarFerramentasMcpExternas";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ interface Props {
 
 /** The message for each action rejection, in Portuguese (the key is the text). */
 const REJECTION_MESSAGE: Record<
-  Extract<ResultadoDaListagem, { ok: false }>["error"],
+  Extract<ListResult, { ok: false }>["error"],
   string
 > = {
   unauthenticated: "Your session expired. Sign in again to continue.",
@@ -53,7 +53,7 @@ const REJECTION_MESSAGE: Record<
     "No external server responded. Check the address and key in Settings › External MCP server.",
 };
 
-export function ServidorExternoNoAtendimento({
+export function ExternalServerInCustomerService({
   agentId,
   inicial: initialValue,
   toolIds,
@@ -65,7 +65,7 @@ export function ServidorExternoNoAtendimento({
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   /** What the server announced — `null` before the first successful listing. */
-  const [tools, setTools] = useState<readonly OpcaoRemotaParaOEditor[] | null>(null);
+  const [tools, setTools] = useState<readonly RemoteEditorOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Limit rejection — the entire `tool_ids` array counts toward the Zod limit. */
   const [recusa, setRecusa] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function ServidorExternoNoAtendimento({
     setLoading(true);
     setError(null);
     try {
-      const r = await listarFerramentasMcpExternas();
+      const r = await listExternalMcpTools();
       if (!r.ok) {
   // Neither `setFerramentas([])` nor `onChangeToolIds`: the list did not arrive, and
   // the saved choices remain in effect.
@@ -124,7 +124,7 @@ export function ServidorExternoNoAtendimento({
     }
   }
 
-  function toggleTool(option: OpcaoRemotaParaOEditor, checked: boolean) {
+  function toggleTool(option: RemoteEditorOption, checked: boolean) {
     setRecusa(null);
     if (!checked) {
       onChangeToolIds(deselectRemoteTool(toolIds, option.nome));
@@ -143,7 +143,7 @@ export function ServidorExternoNoAtendimento({
     onChangeToolIds(selectRemoteTool(toolIds, option.nome, "escrita"));
   }
 
-  function changeMarker(option: OpcaoRemotaParaOEditor, marker: RemoteMark) {
+  function changeMarker(option: RemoteEditorOption, marker: RemoteMark) {
     onChangeToolIds(selectRemoteTool(toolIds, option.nome, marker));
   }
 

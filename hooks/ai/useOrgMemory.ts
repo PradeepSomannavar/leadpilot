@@ -13,13 +13,13 @@ export interface OrgMemoryVersionMeta {
   version_number: number;
   created_at: string;
 }
-export type OrigemDaMemoria = "manual" | "flywheel" | "agent";
+export type MemorySource = "manual" | "flywheel" | "agent";
 
 export interface OrgMemoryEntryRow {
   id: string;
   title: string;
   body: string;
-  source: OrigemDaMemoria;
+  source: MemorySource;
   status: "active" | "archived";
   created_at: string;
   valid_until: string | null;

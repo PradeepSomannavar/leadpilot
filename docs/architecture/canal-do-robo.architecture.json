@@ -16,7 +16,7 @@
   "mainPath": ["modulo", "aba", "conectar", "setwebhook", "sessao", "entrada", "ingestao", "inbox", "resposta", "sendmessage"],
   "nodes": [
     { "id": "modulo", "lane": "operador", "col": 1, "type": "frontend", "label": "/admin/sistema — módulo canal_bot (platform_config MODULO_CANAL_BOT), desligado por padrão" },
-    { "id": "aba", "lane": "operador", "col": 1, "type": "frontend", "label": "Conexões › aba do robô (CanalBotClient) — só montada com o módulo ligado" },
+    { "id": "aba", "lane": "operador", "col": 1, "type": "frontend", "label": "Conexões › aba do robô (BotChannelClient) — só montada com o módulo ligado" },
     { "id": "conectar", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/channels/bot — admin, 404 com o módulo desligado; conectarRobo" },
     { "id": "unico", "lane": "servidor", "col": 2, "type": "service", "label": "roboLigadoEmOutraConexao — recusa 409 ANTES de mexer no webhook" },
     { "id": "getme", "lane": "fornecedor", "col": 4, "type": "external", "label": "getMe — o token presta? devolve o id do robô" },

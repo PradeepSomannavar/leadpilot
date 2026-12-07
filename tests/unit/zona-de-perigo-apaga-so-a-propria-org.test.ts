@@ -107,7 +107,7 @@ function customerFalse() {
   };
 }
 
-import { apagarDadosOperacionaisDaOrganizacao } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
+import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
 
 beforeEach(() => {
   deletions.length = 0;
@@ -126,7 +126,7 @@ beforeEach(() => {
 
 describe("danger zone: erasure does not leave the organization itself", () => {
   it("every DELETE issued carries organization_id = that of the SESSION", async () => {
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
 
@@ -138,7 +138,7 @@ describe("danger zone: erasure does not leave the organization itself", () => {
   });
 
   it("no DELETE uses another organization, not even due to variable error", async () => {
-    await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     for (const d of deletions) {
       expect(d.filtros.organization_id).not.toBe(OTHER_ORG);
       expect(d.filtros.organization_id).toBeTruthy();
@@ -146,7 +146,7 @@ describe("danger zone: erasure does not leave the organization itself", () => {
   });
 
   it("erases exactly the seven declared roots — no more table, no less", async () => {
-    await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     expect(deletions.map((d) => d.tabela)).toEqual([
       "messages",
       "conversations",
@@ -159,7 +159,7 @@ describe("danger zone: erasure does not leave the organization itself", () => {
   });
 
   it("contacts comes out last: the three RESTRICT FKs come before it", async () => {
-    await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     const order = deletions.map((d) => d.tabela);
     const postContacts = order.indexOf("contacts");
     expect(postContacts).toBeGreaterThan(-1);
@@ -170,7 +170,7 @@ describe("danger zone: erasure does not leave the organization itself", () => {
   });
 
   it("no table that the feature promises to PRESERVE appears on deletion", async () => {
-    await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     const deleted = new Set(deletions.map((d) => d.tabela));
     for (const preserved of [
       "organizations",
@@ -193,7 +193,7 @@ describe("danger zone: who can pull the trigger", () => {
   for (const roleWithoutPower of ["agent", "viewer", "manager"]) {
     it(`${roleWithoutPower} receives forbidden_role and issues no DELETE`, async () => {
       role = roleWithoutPower;
-      const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+      const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
       expect(r).toEqual({ ok: false, error: "forbidden_role" });
       expect(deletions).toEqual([]);
       expect(auditadas).toEqual([]);
@@ -202,7 +202,7 @@ describe("danger zone: who can pull the trigger", () => {
 
   it("session with pending MFA factor does not delete anything", async () => {
     mfaPending = true;
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     expect(r).toEqual({ ok: false, error: "mfa_required" });
     expect(deletions).toEqual([]);
   });
@@ -210,7 +210,7 @@ describe("danger zone: who can pull the trigger", () => {
   it("platform admin passes even without admin role in the tenant", async () => {
     role = "viewer";
     isPlatformAdmin = true;
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     expect(r.ok).toBe(true);
     expect(deletions.length).toBe(DELETION_ROOTS.length);
   });
@@ -219,7 +219,7 @@ describe("danger zone: who can pull the trigger", () => {
     role = "viewer";
     isPlatformAdmin = true;
     scope = "support_readonly";
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     expect(r).toEqual({ ok: false, error: "forbidden_role" });
     expect(deletions).toEqual([]);
     expect(auditadas).toEqual([]);
@@ -228,13 +228,13 @@ describe("danger zone: who can pull the trigger", () => {
 
 describe("danger zone: confirmation is checked on the SERVER", () => {
   it("Wrong name doesn't delete anything, even with admin role", async () => {
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: "Clinica Bem Viver" });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: "Clinica Bem Viver" });
     expect(r).toEqual({ ok: false, error: "confirmacao_nao_confere" });
     expect(deletions).toEqual([]);
   });
 
   it("empty string is rejected before touching the bank", async () => {
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: "   " });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: "   " });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("confirmacao_nao_confere");
     expect(deletions).toEqual([]);
@@ -242,11 +242,11 @@ describe("danger zone: confirmation is checked on the SERVER", () => {
 
   it("the name checked is that of the BANK — changing it there overturns the old confirmation", async () => {
     nameInDatabase = "Outro Nome Ltda";
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
     expect(r).toEqual({ ok: false, error: "confirmacao_nao_confere" });
     expect(deletions).toEqual([]);
 
-    const right = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: "Outro Nome Ltda" });
+    const right = await deleteOrganizationOperationalDataAction({ confirmNome: "Outro Nome Ltda" });
     expect(right.ok).toBe(true);
   });
 });
@@ -255,7 +255,7 @@ describe("danger zone: erasure leaves a trace", () => {
   it("audits org.dados_operacionais_erased with counts", async () => {
     rowsByTable.messages = 12;
     rowsByTable.contacts = 3;
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.counts).toMatchObject({ messages: 12, contacts: 3 });
@@ -274,7 +274,7 @@ describe("danger zone: erasure leaves a trace", () => {
     rowsByTable.conversations = 2;
     tableThatFailure = "crm_leads";
 
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("db_error");
@@ -291,7 +291,7 @@ describe("danger zone: erasure leaves a trace", () => {
 describe("danger zone: D10 — proposal PDFs disappear together (bucket `propostas`)", () => {
   it("cleans the organization folder in the bucket and audits the count", async () => {
     filesInBucket = [{ name: "p1.pdf" }, { name: "p2.pdf" }];
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
     expect(removedDoBucket).toEqual([[`${ORG}/p1.pdf`, `${ORG}/p2.pdf`]]);
@@ -301,7 +301,7 @@ describe("danger zone: D10 — proposal PDFs disappear together (bucket `propost
 
   it("more than 100 files: page the list and remove ALL (I7)", async () => {
     filesInBucket = Array.from({ length: 137 }, (_, i) => ({ name: `p${i}.pdf` }));
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
     const totalRemoved = removedDoBucket.flat().length;
@@ -312,7 +312,7 @@ describe("danger zone: D10 — proposal PDFs disappear together (bucket `propost
 
   it("empty folder: does not call remove, pdfs_removidos = 0", async () => {
     filesInBucket = [];
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
     expect(removedDoBucket).toEqual([]);
@@ -323,7 +323,7 @@ describe("danger zone: D10 — proposal PDFs disappear together (bucket `propost
   it("bucket listing fails: data reset does not fail because of this", async () => {
     filesInBucket = [{ name: "p1.pdf" }];
     listingBucketFailure = true;
-    const r = await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NAME_OF_ORG });
+    const r = await deleteOrganizationOperationalDataAction({ confirmNome: NAME_OF_ORG });
 
     expect(r.ok).toBe(true);
     expect(removedDoBucket).toEqual([]);

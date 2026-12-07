@@ -13,7 +13,7 @@ import { memoryWeightLimit, memoryWeightLimitWriteSchema } from "@/lib/schemas/s
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Codes, not sentences: the screen translates them. */
-export type ErroLimiteDoPeso =
+export type WeightLimitError =
   | "invalido"
   | "sessao"
   | "somente_leitura"
@@ -22,11 +22,11 @@ export type ErroLimiteDoPeso =
   | "mfa"
   | "falha";
 
-export type RespostaLimiteDoPeso =
+export type WeightLimitResponse =
   | { ok: true; valor: number; mudou: boolean }
-  | { ok: false; erro: ErroLimiteDoPeso };
+  | { ok: false; erro: WeightLimitError };
 
-export async function definirLimiteDoPesoDaMemoria(value: number): Promise<RespostaLimiteDoPeso> {
+export async function setMemoryWeightLimit(value: number): Promise<WeightLimitResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = memoryWeightLimitWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };

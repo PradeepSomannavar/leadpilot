@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { error: loggerError } }));
-import { conferirDominioDeEnvio } from "@/app/actions/settings/conferirDominioDeEnvio";
+import { checkSendingDomain } from "@/app/actions/settings/conferirDominioDeEnvio";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
@@ -63,7 +63,7 @@ describe("ports come before credential, provider and DNS", () => {
       papel: "forbidden_role",
       mfa: "mfa_required",
     }[port];
-    expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error });
+    expect(await checkSendingDomain()).toEqual({ ok: false, error });
     expect(admin).not.toHaveBeenCalled();
     expect(load).not.toHaveBeenCalled();
     expect(official).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe("ports come before credential, provider and DNS", () => {
 });
 describe("the tenant account determines the domain", () => {
   it("extra arguments do not choose domain or organization", async () => {
-    const r = await Reflect.apply(conferirDominioDeEnvio, undefined, [
+    const r = await Reflect.apply(checkSendingDomain, undefined, [
       "servidor.interno",
       "org-invasora",
     ]);
@@ -85,20 +85,20 @@ describe("the tenant account determines the domain", () => {
   });
   it("absence of account does not consult provider or DNS", async () => {
     load.mockResolvedValue(null);
-    expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "conta_nao_conectada" });
+    expect(await checkSendingDomain()).toEqual({ ok: false, error: "conta_nao_conectada" });
     expect(official).not.toHaveBeenCalled();
     expect(checkInDns).not.toHaveBeenCalled();
   });
   it("unreadable account is a failure, without consulting as if it was not configured", async () => {
     load.mockRejectedValue(new Error(ACCOUNT.apiKey));
-    const r = await conferirDominioDeEnvio();
+    const r = await checkSendingDomain();
     expect(r).toEqual({ ok: false, error: "conta_indisponivel" });
     expect(official).not.toHaveBeenCalled();
     expect(JSON.stringify(r)).not.toContain(ACCOUNT.apiKey);
   });
   it("official refusal remains named and does not do DNS", async () => {
     official.mockResolvedValue({ ok: false, motivo: "permissao_insuficiente" });
-    expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "permissao_insuficiente" });
+    expect(await checkSendingDomain()).toEqual({ ok: false, error: "permissao_insuficiente" });
     expect(checkInDns).not.toHaveBeenCalled();
   });
   it("invalid domain is refusal of the layer itself", async () => {
@@ -107,11 +107,11 @@ describe("the tenant account determines the domain", () => {
       motivo: "dominio_invalido",
       bloqueios: ["domínio inválido"],
     });
-    expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "dominio_invalido" });
+    expect(await checkSendingDomain()).toEqual({ ok: false, error: "dominio_invalido" });
   });
   it("unexpected exception becomes refusal without logging the transport message", async () => {
     checkInDns.mockRejectedValue(new Error(ACCOUNT.apiKey));
-    expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "consulta_indisponivel" });
+    expect(await checkSendingDomain()).toEqual({ ok: false, error: "consulta_indisponivel" });
     expect(loggerError).toHaveBeenCalled();
     expect(JSON.stringify(loggerError.mock.calls)).not.toContain(ACCOUNT.apiKey);
   });

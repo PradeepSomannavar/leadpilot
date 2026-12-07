@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format, formatDistanceToNowStrict } from "date-fns";
@@ -87,7 +87,7 @@ function QueueStatusBadge({ status }: { status: string }) {
 }
 
 function NextFireCell({ iso }: { iso: string | null }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   if (!iso) return <span className="text-text-muted">—</span>;
   const d = new Date(iso);
   const relative = formatDistanceToNowStrict(d, { addSuffix: true, locale: localeDaData });

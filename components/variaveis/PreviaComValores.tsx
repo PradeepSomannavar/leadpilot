@@ -6,7 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 import type { Resolver } from "@/lib/variaveis/catalogo";
 import { textPreview } from "@/lib/variaveis/previa";
 
-export function PreviaComValores({
+export function PreviewWithValues({
   texto: text,
   fonte: source,
   rotulo: label,

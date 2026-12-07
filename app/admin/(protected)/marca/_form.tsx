@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateBranding } from "@/app/actions/settings/updateBranding";
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
-import { CampoDoIconeDaAba } from "@/components/branding/CampoDoIconeDaAba";
+import { LogoField } from "@/components/branding/CampoDeLogo";
+import { FaviconField } from "@/components/branding/CampoDoIconeDaAba";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,13 +18,13 @@ import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { seedEnvelope } from "@/lib/branding/schema";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 
-import { EstadoDaMarca } from "./_estado";
+import { BrandingState } from "./_estado";
 import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
-import { TiraDeTons, type ItemDaLegenda } from "@/components/branding/TiraDeTons";
+import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
 import { useT } from "@/hooks/i18n/useT";
 import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
 
-export interface MarcaGravada {
+export interface SavedBranding {
   readonly app_name: string | null;
   readonly logo_url: string | null;
   /**
@@ -40,7 +40,7 @@ export interface MarcaGravada {
 
 interface Props {
   /** Row as stored in the database. Fields not edited here are returned unchanged on save. */
-  readonly gravada: MarcaGravada;
+  readonly gravada: SavedBranding;
   /** Name currently displayed by the installation — used as a placeholder, never fixed text. */
   readonly nomeEmVigor: string;
   /**
@@ -70,7 +70,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 /** Medium gray for the visual picker while the field has no valid color yet. */
 const NEUTRAL_PICKER_COLOR = "#808080";
 
-export function FormularioDaMarca({
+export function BrandingForm({
   gravada: saved,
   nomeEmVigor: effectiveName,
   logoEmVigor: effectiveLogo,
@@ -153,7 +153,7 @@ export function FormularioDaMarca({
     [resolvedBrand.motivos, serialization.motivos, distance],
   );
 
-  const legend = useMemo<ItemDaLegenda[]>(() => {
+  const legend = useMemo<LegendItem[]>(() => {
     if (!derived || !darkDerived || !scaleSteps) return [];
     return [
       {
@@ -364,7 +364,7 @@ export function FormularioDaMarca({
                 "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
-            <TiraDeTons tons={derived.rampa} legenda={legend} />
+            <ShadeStrip tons={derived.rampa} legenda={legend} />
             {/* Product design fact, not a diagnosis of this color: dark mode
                 starts from a lighter shade of the scale by construction. Without
                 this line, seeing two different shades marked on the strip looks like
@@ -388,7 +388,7 @@ export function FormularioDaMarca({
         after saving — and the person would leave the screen thinking they lost the upload.
       */}
       <Card className="space-y-4 p-6">
-        <CampoDeLogo
+        <LogoField
           escopo="instalacao"
           // Literal, never memoized: this object's identity is what tells the
           // field that there was a NEW render from the server. See CampoDeLogo's Props.
@@ -402,10 +402,10 @@ export function FormularioDaMarca({
         />
         {/* Same card as the logo: it also uploads immediately, without going through Save.
             Literal, never memoized — see the header of CampoDoIconeDaAba. */}
-        <CampoDoIconeDaAba iconeDaCamada={{ url: tabIcon ?? null }} />
+        <FaviconField iconeDaCamada={{ url: tabIcon ?? null }} />
       </Card>
 
-      <EstadoDaMarca
+      <BrandingState
         origens={origins}
         definidoNestaTela={definedOnThisScreen}
         fallbackEm={fallbackAt}

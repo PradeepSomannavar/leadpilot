@@ -61,8 +61,8 @@ vi.mock("@/components/kanban/KanbanBoard", () => ({ KanbanBoard: () => null }));
 // dossiê inteiro aqui mediria a ficha, não a aba.
 vi.mock("@/components/kanban/LeadDossier", () => ({ LeadDossier: () => null }));
 vi.mock("@/hooks/kanban/useLeadsPaginados", () => ({
-  LEADS_POR_PAGINA: 50,
-  useLeadsPaginados: (...args: unknown[]) => useLeadsPaginados(...args),
+  LEADS_PER_PAGE: 50,
+  usePaginatedLeads: (...args: unknown[]) => useLeadsPaginados(...args),
 }));
 vi.mock("@/components/kanban/BulkActionBar", () => ({ BulkActionBar: () => null }));
 

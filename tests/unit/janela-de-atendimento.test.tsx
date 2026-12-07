@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { JanelaSelo } from "@/components/inbox/JanelaSelo";
+import { WindowBadge as JanelaSelo } from "@/components/inbox/JanelaSelo";
 import { windowState, formatElapsed, formatRemaining } from "@/lib/channels/janela";
 
 const NOW = new Date("2026-08-10T18:00:00Z");
@@ -113,7 +113,7 @@ describe("the links that disappear without noise", () => {
 
   it("the header MOUNT the seal — the rule alone shows nothing", () => {
     const source = readFileSync("components/inbox/ConversationHeader.tsx", "utf8");
-    expect(source, "o selo não é montado, só mencionado").toMatch(/\n\s*<JanelaSelo\b/);
+    expect(source, "o selo não é montado, só mencionado").toMatch(/\n\s*<WindowBadge\b/);
     expect(source).toMatch(/lastInboundAt=\{conversation\.last_inbound_at\}/);
   });
 
@@ -156,7 +156,7 @@ describe("the links that disappear without noise", () => {
     const source = readFileSync("components/inbox/InboxLayout.tsx", "utf8");
 
 
-    expect(source).toMatch(/\{motivoDaJanela && \(\s*\n\s*<JanelaFechadaAviso/);
+    expect(source).toMatch(/\{motivoDaJanela && \(\s*\n\s*<ClosedWindowNotice/);
     const notice = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
     expect(notice).toMatch(/type: "template"/);
     expect(notice).toMatch(/template_name/);

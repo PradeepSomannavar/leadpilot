@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  MAX_LOTES,
-  TAMANHO_DO_LOTE,
-  houveEfeito,
-  podarHistorico,
-  type PodaDb,
+  MAX_BATCHES,
+  BATCH_SIZE,
+  hadEffect,
+  pruneHistory,
+  type PruneDb,
 } from "@/app/api/v1/cron/data-retention/route";
 import { MIN_MEDIA_RETENTION_DAYS } from "@/lib/retencao/politica";
 
@@ -135,10 +135,10 @@ describe("cron data-retention batch drain (#1534)", () => {
 
   function dbOfMedia(
     sequence: Array<{ vencidas: number; orfas?: number; expurgadas?: number }>,
-  ): { db: PodaDb; lotes: number[] } {
+  ): { db: PruneDb; lotes: number[] } {
     const batches: number[] = [];
     const remaining = [...sequence];
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc() {
         return { data: 0, error: null };
       },
@@ -154,14 +154,14 @@ describe("cron data-retention batch drain (#1534)", () => {
   }
 
   it("drains in batches of 1000 with a cap of 20 per run — never all in one shot", async () => {
-    const full = Array.from({ length: MAX_LOTES + 3 }, () => ({ vencidas: TAMANHO_DO_LOTE, orfas: 0 }));
+    const full = Array.from({ length: MAX_BATCHES + 3 }, () => ({ vencidas: BATCH_SIZE, orfas: 0 }));
     const { db, lotes: batches } = dbOfMedia(full);
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
-    expect(batches).toHaveLength(MAX_LOTES);
-    expect(batches.every((l) => l === TAMANHO_DO_LOTE)).toBe(true);
-    expect(r.lotes_midia).toBe(MAX_LOTES);
-    expect(r.midia_enfileirada).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
+    expect(batches).toHaveLength(MAX_BATCHES);
+    expect(batches.every((l) => l === BATCH_SIZE)).toBe(true);
+    expect(r.lotes_midia).toBe(MAX_BATCHES);
+    expect(r.midia_enfileirada).toBe(MAX_BATCHES * BATCH_SIZE);
 
     expect(r.midia_tem_resto).toBe(true);
     expect(r.retencao_midia_dias).toBe(MIN_MEDIA_RETENTION_DAYS);
@@ -169,24 +169,24 @@ describe("cron data-retention batch drain (#1534)", () => {
 
   it("for the first incomplete batch and sum overdue + orphaned", async () => {
     const { db, lotes: batches } = dbOfMedia([
-      { vencidas: TAMANHO_DO_LOTE, orfas: TAMANHO_DO_LOTE },
+      { vencidas: BATCH_SIZE, orfas: BATCH_SIZE },
       { vencidas: 321, orfas: 12 },
     ]);
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
 
     expect(batches).toHaveLength(2);
     expect(r.lotes_midia).toBe(2);
-    expect(r.midia_enfileirada).toBe(TAMANHO_DO_LOTE * 2 + 321 + 12);
+    expect(r.midia_enfileirada).toBe(BATCH_SIZE * 2 + 321 + 12);
     expect(r.midia_tem_resto).toBe(false);
     expect(r.midia_expurgada).toBe(0);
   });
 
   it("a round that only queued AUDITA media (retention.sweep_run)", async () => {
-    const base = await podarHistorico(dbOfMedia([{ vencidas: 0, orfas: 0 }]).db, {});
-    expect(houveEfeito(base)).toBe(false);
-    expect(houveEfeito({ ...base, midia_enfileirada: 1 })).toBe(true);
+    const base = await pruneHistory(dbOfMedia([{ vencidas: 0, orfas: 0 }]).db, {});
+    expect(hadEffect(base)).toBe(false);
+    expect(hadEffect({ ...base, midia_enfileirada: 1 })).toBe(true);
 
-    expect(houveEfeito({ ...base, midia_expurgada: 1 })).toBe(true);
+    expect(hadEffect({ ...base, midia_expurgada: 1 })).toBe(true);
   });
 });
 

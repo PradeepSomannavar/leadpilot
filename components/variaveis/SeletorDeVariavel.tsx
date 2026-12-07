@@ -18,13 +18,13 @@ import {
   type Resolver,
 } from "@/lib/variaveis/catalogo";
 
-export interface AtalhoDeVariavel {
+export interface VariableShortcut {
   chave: string;
   rotulo: string;
   grupo?: VariableGroup;
 }
 
-export function SeletorDeVariavel({
+export function VariablePicker({
   fonte,
   onInserir: onInsert,
   extras = [],
@@ -32,7 +32,7 @@ export function SeletorDeVariavel({
 }: {
   fonte: Resolver;
   onInserir: (token: string) => void;
-  extras?: readonly AtalhoDeVariavel[];
+  extras?: readonly VariableShortcut[];
   rotulo?: string;
 }) {
   const t = useT();

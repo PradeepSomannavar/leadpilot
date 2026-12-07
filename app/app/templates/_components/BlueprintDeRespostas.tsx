@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DownloadSimple, UploadSimple } from "@/lib/ui/icons";
 import { apiClient } from "@/lib/api/client";
-import { CHAVE_DOS_TEMPLATES } from "@/hooks/inbox/useMessageTemplates";
+import { MESSAGE_TEMPLATES_KEY } from "@/hooks/inbox/useMessageTemplates";
 
 /**
  * A PORTA DO BLUEPRINT DE RESPOSTAS RÁPIDAS (#1995) — exportar as
@@ -38,7 +38,7 @@ function nomeDoAnexo(disposicao: string | null): string {
  * Baixa o arquivo. `fetch` + Blob, e não `<a href>`: a rota devolve o arquivo
  * cru quando dá certo e o envelope de erro quando não dá — um link navegaria …
  */
-export function ExportarRespostasButton() {
+export function ExportRepliesButton() {
   const t = useT();
   const exportar = useMutation({
     mutationKey: ["message-templates", "exportar"],
@@ -104,7 +104,7 @@ interface ResultadoDoImport {
   sem_texto: number;
 }
 
-export function ImportarRespostasDialog() {
+export function ImportRepliesDialog() {
   const t = useT();
   const qc = useQueryClient();
   const arquivoRef = useRef<HTMLInputElement>(null);
@@ -124,7 +124,7 @@ export function ImportarRespostasDialog() {
     },
     onSuccess: (data) => {
       setResultado(data);
-      void qc.invalidateQueries({ queryKey: CHAVE_DOS_TEMPLATES });
+      void qc.invalidateQueries({ queryKey: MESSAGE_TEMPLATES_KEY });
     },
     // A frase do servidor diz o motivo (já existe, só áudio, versão…), já traduzida.
     onError: (err: unknown) =>

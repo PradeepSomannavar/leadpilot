@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,17 +26,17 @@ import {
 import { MagnifyingGlass, Tray } from "@/lib/ui/icons";
 import {
   useLeadCaptures,
-  type DesfechoDaCaptacao,
+  type LeadCaptureOutcome,
   type LeadCaptureFilters,
   type LeadCaptureRow,
 } from "@/hooks/webhooks/useLeadCaptures";
 import { useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { CapturaDetail } from "./CapturaDetail";
+import { LeadCaptureDetail } from "./CapturaDetail";
 import { useT } from "@/hooks/i18n/useT";
 
 const TODAS = "__todas__";
 
-export const DESFECHO_LABEL: Record<DesfechoDaCaptacao, string> = {
+export const OUTCOME_LABEL: Record<LeadCaptureOutcome, string> = {
   criado: "Became a lead",
   duplicado: "Resend",
   // `atualizado` (#2316) só aparece em fonte com a opção ligada, e é o único
@@ -45,7 +45,7 @@ export const DESFECHO_LABEL: Record<DesfechoDaCaptacao, string> = {
   recusado: "Didn't enter",
 };
 
-const DESFECHO_VARIANTE: Record<DesfechoDaCaptacao, "success" | "neutral" | "error"> = {
+const DESFECHO_VARIANTE: Record<LeadCaptureOutcome, "success" | "neutral" | "error"> = {
   criado: "success",
   duplicado: "neutral",
   // O card recebeu o dado novo: é o meio-termo — deu certo, mas não é lead novo.
@@ -73,8 +73,8 @@ function paraIso(valor: string): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
-export function CapturasTab() {
-  const tagDoIdioma = useTagDeIdioma();
+export function LeadCapturesTab() {
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const [busca, setBusca] = React.useState("");
   const [buscaAplicada, setBuscaAplicada] = React.useState("");
@@ -90,7 +90,7 @@ export function CapturasTab() {
   const filtros: LeadCaptureFilters = React.useMemo(
     () => ({
       ...(fonte !== TODAS ? { source_id: fonte } : {}),
-      ...(desfecho !== TODAS ? { outcome: desfecho as DesfechoDaCaptacao } : {}),
+      ...(desfecho !== TODAS ? { outcome: desfecho as LeadCaptureOutcome } : {}),
       ...(buscaAplicada ? { q: buscaAplicada } : {}),
       ...(paraIso(de) ? { from: paraIso(de) } : {}),
       ...(paraIso(ate) ? { to: paraIso(ate) } : {}),
@@ -156,10 +156,10 @@ export function CapturasTab() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={TODAS}>{t("All")}</SelectItem>
-                <SelectItem value="criado">{t(DESFECHO_LABEL.criado)}</SelectItem>
-                <SelectItem value="duplicado">{t(DESFECHO_LABEL.duplicado)}</SelectItem>
-                <SelectItem value="atualizado">{t(DESFECHO_LABEL.atualizado)}</SelectItem>
-                <SelectItem value="recusado">{t(DESFECHO_LABEL.recusado)}</SelectItem>
+                <SelectItem value="criado">{t(OUTCOME_LABEL.criado)}</SelectItem>
+                <SelectItem value="duplicado">{t(OUTCOME_LABEL.duplicado)}</SelectItem>
+                <SelectItem value="atualizado">{t(OUTCOME_LABEL.atualizado)}</SelectItem>
+                <SelectItem value="recusado">{t(OUTCOME_LABEL.recusado)}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -273,7 +273,7 @@ export function CapturasTab() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={DESFECHO_VARIANTE[row.outcome]}>
-                          {t(DESFECHO_LABEL[row.outcome])}
+                          {t(OUTCOME_LABEL[row.outcome])}
                         </Badge>
                       </TableCell>
                     </TableRow>
@@ -298,7 +298,7 @@ export function CapturasTab() {
         </>
       )}
 
-      <CapturaDetail captura={aberta} onOpenChange={(o) => !o && setAberta(null)} />
+      <LeadCaptureDetail captura={aberta} onOpenChange={(o) => !o && setAberta(null)} />
     </div>
   );
 }

@@ -6,14 +6,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 
-import { useBulkContacts, type RelatorioDoLote } from "./useBulkContacts";
+import { useBulkContacts, type BulkReport } from "./useBulkContacts";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn() } }));
 
-function report(completed: number, refused: number): { data: RelatorioDoLote } {
+function report(completed: number, refused: number): { data: BulkReport } {
   const results = [
     ...Array.from({ length: completed }, (_, i) => ({ id: `f-${i}`, feito: true })),
     ...Array.from({ length: refused }, (_, i) => ({ id: `r-${i}`, feito: false, motivo: "Fora." })),

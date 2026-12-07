@@ -9,7 +9,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export default async function PropostasLayout({ children }: { children: ReactNode }) {
+export default async function ProposalsLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");

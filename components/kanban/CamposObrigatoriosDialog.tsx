@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { currencyFieldExample, readCurrencyField } from "@/lib/leads/campo-de-moeda";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
@@ -24,12 +24,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
-import type { RecusaDeCampos } from "@/hooks/kanban/useMoveCard";
+import type { FieldRejection } from "@/hooks/kanban/useMoveCard";
 
 interface FieldsRequiredDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  recusa: RecusaDeCampos | null;
+  recusa: FieldRejection | null;
   onConfirmar: (values: { customFields: Record<string, unknown>; wonReason?: string }) => void;
   isPending?: boolean;
 }
@@ -55,7 +55,7 @@ function inputHtmlToType(typeLocal: string | undefined): string {
   }
 }
 
-export function CamposObrigatoriosDialog({
+export function RequiredFieldsDialog({
   open,
   onOpenChange,
   recusa: rejection,
@@ -63,7 +63,7 @@ export function CamposObrigatoriosDialog({
   isPending = false,
 }: FieldsRequiredDialogProps) {
   const t = useT();
-  const currency = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const currency = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [valuesLocal, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {

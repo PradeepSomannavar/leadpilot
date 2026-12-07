@@ -26,7 +26,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: () => ({ data: [] }),
 }));
 vi.mock("@/components/inbox/SeletorDeAtendente", () => ({
-  SeletorDeAtendente: () => null,
+  AttendantPicker: () => null,
 }));
 
 import { InboxFilters } from "@/components/inbox/InboxFilters";

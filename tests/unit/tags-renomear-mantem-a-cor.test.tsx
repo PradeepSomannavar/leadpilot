@@ -20,10 +20,10 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1", role: "manager" } }),
 }));
 
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
-import { CHAVES_COM_NOME_DE_ETIQUETA, PainelDeTags } from "@/app/app/settings/tags/_painel";
-import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { KEYS_WITH_TAG_NAMES, TagsPanel } from "@/app/app/settings/tags/_painel";
+import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
 
 const WORK: VocabularyRow = {
   tag: "obra",
@@ -80,11 +80,11 @@ function build(tags: VocabularyRow[] = [WORK]) {
   invalidadas = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
-      <ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>
         { }
-        <ChipDeEtiqueta tag="obra-nova" />
-        <PainelDeTags tags={tags} idioma="en" />
-      </ProvedorDeCoresDasEtiquetas>
+        <TagChip tag="obra-nova" />
+        <TagsPanel tags={tags} idioma="en" />
+      </TagColorsProvider>
     </QueryClientProvider>,
   );
 }
@@ -156,13 +156,13 @@ describe("rename/merge/delete relay all cache that stores the tag name", () => {
     ]) {
       expect(keysInvalidadas()).toContain(JSON.stringify(key));
     }
-    expect(CHAVES_COM_NOME_DE_ETIQUETA).toHaveLength(7);
+    expect(KEYS_WITH_TAG_NAMES).toHaveLength(7);
   });
 });
 
 describe("color trigger in the editor", () => {
   it("it's 28x28 on the desktop (size=sm's `lg:h-8` doesn't survive) and 44x44 below `lg`, as the touch asks", () => {
-    render(<SeletorDeCorDaEtiqueta cor={null} onChange={() => {}} />);
+    render(<TagColorPicker cor={null} onChange={() => {}} />);
     const classes = screen.getByRole("button", { name: "Tag color" }).className.split(/\s+/);
     expect(classes).toContain("lg:h-7");
     expect(classes).toContain("lg:w-7");

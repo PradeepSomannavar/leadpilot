@@ -18,7 +18,7 @@ vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () =
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
 vi.mock("@/lib/branding/saida", () => ({ supportEmail: async () => "suporte@revenda.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/components/cobranca/ContinuarPagamento", () => ({ ContinuarPagamento: (p: unknown) => { h.continuation(p); return <div data-testid="continuar" />; } }));
+vi.mock("@/components/cobranca/ContinuarPagamento", () => ({ ContinuePayment: (p: unknown) => { h.continuation(p); return <div data-testid="continuar" />; } }));
 import Page from "./page";
 beforeEach(() => {
   vi.clearAllMocks(); h.role = "admin"; h.support = null; h.status = "suspended"; h.kind = "cobranca"; h.first = true; h.paid = false; h.intent = true;

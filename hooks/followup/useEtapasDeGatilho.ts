@@ -2,11 +2,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import { chaveDoFunil, type EstadoDoMapeamento } from "@/hooks/pipelines/useAgentMapping";
+import { pipelineKey, type MappingState } from "@/hooks/pipelines/useAgentMapping";
 import type { Pipeline } from "@/lib/kanban/types";
 
 
-export interface EtapaDeGatilho {
+export interface TriggerStage {
   stageId: string;
   stageName: string;
   pipelineId: string;
@@ -15,20 +15,20 @@ export interface EtapaDeGatilho {
   settingsDoFunil: unknown;
 }
 
-export interface EtapasDeGatilho {
-  etapas: EtapaDeGatilho[];
+export interface TriggerStages {
+  etapas: TriggerStage[];
   carregando: boolean;
   falhou: boolean;
 }
 
-export function nomeDaEtapa(stage: EtapaDeGatilho): string {
+export function stageName(stage: TriggerStage): string {
   return `${stage.stageName} · ${stage.pipelineName}`;
 }
 
-export function etapasPorFunil(
-  stages: EtapaDeGatilho[],
-): Array<{ id: string; nome: string; etapas: EtapaDeGatilho[] }> {
-  const pipelines: Array<{ id: string; nome: string; etapas: EtapaDeGatilho[] }> = [];
+export function stagesByPipeline(
+  stages: TriggerStage[],
+): Array<{ id: string; nome: string; etapas: TriggerStage[] }> {
+  const pipelines: Array<{ id: string; nome: string; etapas: TriggerStage[] }> = [];
   for (const stage of stages) {
     let group = pipelines.find((f) => f.id === stage.pipelineId);
     if (!group) {
@@ -40,7 +40,7 @@ export function etapasPorFunil(
   return pipelines;
 }
 
-export function useEtapasDeGatilho(enabled = true): EtapasDeGatilho {
+export function useTriggerStages(enabled = true): TriggerStages {
   const pipelines = useQuery({
     queryKey: ["pipelines"],
     queryFn: async () => apiClient.get<{ data: Pipeline[] }>("/api/v1/pipelines"),
@@ -52,10 +52,10 @@ export function useEtapasDeGatilho(enabled = true): EtapasDeGatilho {
 
   const byPipeline = useQueries({
     queries: list.map((pipeline) => ({
-      queryKey: chaveDoFunil(pipeline.id),
+      queryKey: pipelineKey(pipeline.id),
       queryFn: () =>
         apiClient
-          .get<{ data: EstadoDoMapeamento }>(
+          .get<{ data: MappingState }>(
             `/api/v1/pipelines/${encodeURIComponent(pipeline.id)}/agent-mapping`,
           )
           .then((r) => r.data),
@@ -64,7 +64,7 @@ export function useEtapasDeGatilho(enabled = true): EtapasDeGatilho {
     })),
   });
 
-  const stages: EtapaDeGatilho[] = [];
+  const stages: TriggerStage[] = [];
   list.forEach((pipeline, i) => {
     for (const stage of byPipeline[i]?.data?.etapas ?? []) {
       stages.push({

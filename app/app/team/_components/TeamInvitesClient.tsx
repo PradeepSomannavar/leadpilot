@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useTeamInvites, type TeamInvite } from "@/hooks/team/useTeamInvites";
 import { useResendInvite } from "@/hooks/team/useResendInvite";
 import { useRevokeInvite } from "@/hooks/team/useRevokeInvite";
@@ -51,7 +51,7 @@ const BADGE_VARIANT: Record<InvitationStatus, "default" | "outline" | "secondary
 
 export function TeamInvitesClient({ canManage }: Props) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const { data, isLoading, isError } = useTeamInvites();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();

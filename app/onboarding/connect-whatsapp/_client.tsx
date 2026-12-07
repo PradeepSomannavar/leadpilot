@@ -8,8 +8,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { Button } from "@/components/ui/button";
 import { skipWhatsapp, markWhatsappConfigured } from "@/app/actions/onboarding/skipWhatsapp";
-import { CanalOficialClient } from "@/components/connections/CanalOficialClient";
-import { CanalParceiroClient } from "@/components/connections/CanalParceiroClient";
+import { OfficialChannelClient } from "@/components/connections/CanalOficialClient";
+import { PartnerChannelClient } from "@/components/connections/CanalParceiroClient";
 
 interface Props {
   wahaConfigured: boolean;
@@ -376,7 +376,7 @@ export function ConnectWhatsappClient({
         {/* Os mesmos componentes da tela de Conexões, inteiros. Reescrevê-los
             aqui criaria uma segunda cópia de um formulário que valida credencial
             contra o outro lado ANTES de gravar — e duas cópias divergem. */}
-        {forma === "oficial" ? <CanalOficialClient /> : <CanalParceiroClient />}
+        {forma === "oficial" ? <OfficialChannelClient /> : <PartnerChannelClient />}
 
         <Saidas status={status} sessionName={info.session ?? ""} />
       </div>

@@ -14,9 +14,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ ativa: z.boolean() });
 
-export type EntradaAutomaticaNoFunilInput = z.infer<typeof entradaSchema>;
+export type AutomaticPipelineEntryInput = z.infer<typeof entradaSchema>;
 
-export type ResultadoDaEntradaAutomatica =
+export type AutomaticEntryResult =
   | { ok: true }
   | {
       ok: false;
@@ -29,9 +29,9 @@ export type ResultadoDaEntradaAutomatica =
         | "erro_ao_gravar";
     };
 
-export async function definirEntradaAutomaticaNoFunil(
-  entrada: EntradaAutomaticaNoFunilInput,
-): Promise<ResultadoDaEntradaAutomatica> {
+export async function setAutomaticPipelineEntry(
+  entrada: AutomaticPipelineEntryInput,
+): Promise<AutomaticEntryResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = entradaSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, error: "validation_failed" };

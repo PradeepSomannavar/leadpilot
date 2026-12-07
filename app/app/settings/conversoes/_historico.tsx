@@ -14,8 +14,8 @@ import type { GoogleConversionRule } from "@/lib/conversoes/regras-google";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { ReprocessarConversao } from "./_reprocessar";
-import { LinkDoNegocio } from "./_linkDoNegocio";
+import { ReprocessConversion } from "./_reprocessar";
+import { DealLink } from "./_linkDoNegocio";
 
 const ROTULO_DO_PERIODO: Record<(typeof PERIODS)[number], string> = {
   hoje: "Today",
@@ -47,7 +47,7 @@ const ROTULO_CURTO: Record<Exclude<Status, "todas">, string> = {
   nao_enviado: "Not sent",
 };
 
-export function HistoricoDeEnvios({
+export function DeliveryHistory({
   linhas,
   total,
   filtros,
@@ -232,11 +232,11 @@ export function HistoricoDeEnvios({
                       )}
                     </dl>
                     <div className="flex flex-wrap gap-2">
-                      <LinkDoNegocio className="underline underline-offset-2" leadId={l.leadId}>
+                      <DealLink className="underline underline-offset-2" leadId={l.leadId}>
                         {t("Open deal")}
-                      </LinkDoNegocio>
+                      </DealLink>
                       {situacao !== "entregue" && (
-                        <ReprocessarConversao leadId={l.leadId} idioma={idioma} evento={l.evento} />
+                        <ReprocessConversion leadId={l.leadId} idioma={idioma} evento={l.evento} />
                       )}
                     </div>
                   </div>

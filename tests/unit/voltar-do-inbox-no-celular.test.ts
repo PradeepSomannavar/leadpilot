@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { navegarNoInbox, soltarFocoEscondido } from "@/components/inbox/InboxLayout";
+import { navigateInInbox, releaseHiddenFocus } from "@/components/inbox/InboxLayout";
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/app/inbox");
@@ -15,19 +15,19 @@ describe("navegarNoInbox", () => {
     const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
     const before = window.history.length;
 
-    expect(navegarNoInbox("/app/inbox?id=a", null, "a")).toBe("trocou");
+    expect(navigateInInbox("/app/inbox?id=a", null, "a")).toBe("trocou");
     expect(window.history.length).toBe(before + 1);
 
-    expect(navegarNoInbox("/app/inbox", "a", null)).toBe("pelo-historico");
+    expect(navigateInInbox("/app/inbox", "a", null)).toBe("pelo-historico");
     expect(go).toHaveBeenCalledWith(-1);
     expect(window.history.length, "voltar não pode empilhar").toBe(before + 1);
   });
 
   it("list → A → B → back falls into LIST, not A", () => {
     const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
-    navegarNoInbox("/app/inbox?id=a", null, "a");
-    navegarNoInbox("/app/inbox?id=b", "a", "b");
-    navegarNoInbox("/app/inbox", "b", null);
+    navigateInInbox("/app/inbox?id=a", null, "a");
+    navigateInInbox("/app/inbox?id=b", "a", "b");
+    navigateInInbox("/app/inbox", "b", null);
     expect(go).toHaveBeenCalledWith(-2);
   });
 
@@ -37,7 +37,7 @@ describe("navegarNoInbox", () => {
     const switchValue = vi.spyOn(window.history, "replaceState");
     const before = window.history.length;
 
-    expect(navegarNoInbox("/app/inbox", "x", null)).toBe("trocou");
+    expect(navigateInInbox("/app/inbox", "x", null)).toBe("trocou");
     expect(go).not.toHaveBeenCalled();
     expect(switchValue).toHaveBeenCalledWith(null, "", "/app/inbox");
     expect(window.location.search).toBe("");
@@ -47,7 +47,7 @@ describe("navegarNoInbox", () => {
   it("conversation → conversation without a brand changes entry into place, without inventing depth", () => {
     window.history.replaceState(null, "", "/app/inbox?id=x");
     const before = window.history.length;
-    expect(navegarNoInbox("/app/inbox?id=y", "x", "y")).toBe("trocou");
+    expect(navigateInInbox("/app/inbox?id=y", "x", "y")).toBe("trocou");
     expect(window.history.state).toBeNull();
     expect(window.location.search).toBe("?id=y");
     expect(window.history.length).toBe(before);
@@ -56,8 +56,8 @@ describe("navegarNoInbox", () => {
   it("direct link X → switch to Y → return: no entry of", () => {
     window.history.replaceState(null, "", "/app/inbox?id=x");
     const before = window.history.length;
-    navegarNoInbox("/app/inbox?id=y", "x", "y");
-    navegarNoInbox("/app/inbox", "y", null);
+    navigateInInbox("/app/inbox?id=y", "x", "y");
+    navigateInInbox("/app/inbox", "y", null);
     expect(window.history.length).toBe(before);
     expect(window.location.search).toBe("");
   });
@@ -81,13 +81,13 @@ describe("soltarFocoEscondido", () => {
   it("hidden list (cell phone): the field inside it loses focus", () => {
     const { lista: list, busca: search } = buildList("hidden");
     expect(document.activeElement).toBe(search);
-    soltarFocoEscondido(list);
+    releaseHiddenFocus(list);
     expect(document.activeElement).not.toBe(search);
   });
 
   it("visible list (computer): focus stays where it was", () => {
     const { lista: list, busca: search } = buildList("visible");
-    soltarFocoEscondido(list);
+    releaseHiddenFocus(list);
     expect(document.activeElement).toBe(search);
   });
 
@@ -96,7 +96,7 @@ describe("soltarFocoEscondido", () => {
     const out = document.createElement("textarea");
     document.body.appendChild(out);
     out.focus();
-    soltarFocoEscondido(list);
+    releaseHiddenFocus(list);
     expect(document.activeElement).toBe(out);
   });
 });

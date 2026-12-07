@@ -7,11 +7,11 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateBranding", () => ({ updateBranding: vi.fn() }));
-vi.mock("@/components/branding/CampoDeLogo", () => ({ CampoDeLogo: () => null }));
-vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ CampoDoIconeDaAba: () => null }));
+vi.mock("@/components/branding/CampoDeLogo", () => ({ LogoField: () => null }));
+vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ FaviconField: () => null }));
 
-import { FormularioDaMarca } from "@/app/admin/(protected)/marca/_form";
-import { EstadoDaMarca } from "@/app/admin/(protected)/marca/_estado";
+import { BrandingForm } from "@/app/admin/(protected)/marca/_form";
+import { BrandingState } from "@/app/admin/(protected)/marca/_estado";
 import { deriveBranding, type ThemeTokens } from "@/lib/branding/contraste";
 import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 
@@ -34,7 +34,7 @@ function row(label: string): string {
 
 function renderLocal(derivadaDark: typeof MAIN | null) {
   render(
-    <EstadoDaMarca
+    <BrandingState
       origens={{ nome: "padrao", logoUrl: "padrao", cor: "banco" }}
       definidoNestaTela
       fallbackEm={null}
@@ -75,7 +75,7 @@ const FORM_RECORDED = {
 
 function renderForm(colorMain: string, colorDark: string | null) {
   render(
-    <FormularioDaMarca
+    <BrandingForm
       gravada={{ ...FORM_RECORDED, accent_hex: colorMain, accent_dark_hex: colorDark }}
       nomeEmVigor="DeskcommCRM"
       logoEmVigor={null}

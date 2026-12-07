@@ -30,7 +30,7 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 };
 
-import { CapturaDetail } from "@/app/app/webhooks/_components/CapturaDetail";
+import { LeadCaptureDetail } from "@/app/app/webhooks/_components/CapturaDetail";
 
 
 const BREAKS_FORCADA = /(?:\bwrap-anywhere\b|\bbreak-words\b|\bbreak-all\b)/;
@@ -68,7 +68,7 @@ function capture(fields: Record<string, unknown>): LeadCaptureRow {
 function open(fields: Record<string, unknown>) {
   return render(
     <IdiomaProvider locale="pt-BR">
-      <CapturaDetail captura={capture(fields)} onOpenChange={() => {}} />
+      <LeadCaptureDetail captura={capture(fields)} onOpenChange={() => {}} />
     </IdiomaProvider>,
   );
 }

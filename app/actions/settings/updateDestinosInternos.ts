@@ -14,7 +14,7 @@ import {
 } from "@/lib/automation/destinos-internos-autorizados";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
-export type UpdateDestinosInternosResult =
+export type UpdateInternalDestinationsResult =
   | { ok: true }
   | { ok: false; error: "invalid_input" | "write_failed"; invalidas?: readonly string[] }
   | AdminWriteRejection;
@@ -28,9 +28,9 @@ const entradaSchema = z.object({
   destinos: z.string().max(10_000),
 });
 
-export async function updateDestinosInternos(
+export async function updateInternalDestinations(
   input: z.infer<typeof entradaSchema>,
-): Promise<UpdateDestinosInternosResult> {
+): Promise<UpdateInternalDestinationsResult> {
   const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;

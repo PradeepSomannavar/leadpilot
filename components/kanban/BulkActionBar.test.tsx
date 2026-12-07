@@ -25,7 +25,7 @@ vi.mock("@/hooks/kanban/useBulkAction", () => ({
   useBulkAction: () => ({ mutate: bulkMutate, mutateAsync: bulkMutateAsync, isPending: false }),
 }));
 vi.mock("@/hooks/kanban/useMotivosDePerdaDoFunil", () => ({
-  useMotivosDePerdaDoFunil: () => ["preço alto", "prazo curto"],
+  usePipelineLossReasons: () => ["preço alto", "prazo curto"],
 }));
 vi.mock("@/hooks/kanban/useUpdateLead", () => ({
   useLoseLead: () => ({ mutateAsync: vi.fn(), isPending: false }),

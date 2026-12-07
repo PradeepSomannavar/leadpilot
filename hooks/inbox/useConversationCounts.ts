@@ -17,7 +17,7 @@ export interface ConversationCounts {
   por_fila?: Record<string, number>;
 }
 
-export interface FiltrosDaContagem {
+export interface CountFilters {
   unread?: boolean;
   tag?: string | readonly string[];
   tagMode?: LabelMode;
@@ -28,7 +28,7 @@ export interface FiltrosDaContagem {
 
 export function useConversationCounts(
   orgId: string | null,
-  filters: FiltrosDaContagem = {},
+  filters: CountFilters = {},
 ) {
   const qs = new URLSearchParams();
   if (filters.unread) qs.set("unread", "true");

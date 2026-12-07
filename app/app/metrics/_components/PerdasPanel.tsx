@@ -7,7 +7,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/perdas";
-import { usePerdasMetrics } from "@/hooks/metrics/usePerdasMetrics";
+import { useLossMetrics } from "@/hooks/metrics/usePerdasMetrics";
 import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -69,9 +69,9 @@ function Bloco({
   );
 }
 
-export function PerdasPanel() {
+export function LossesPanel() {
   const t = useT();
-  const { data, isLoading, isError } = usePerdasMetrics();
+  const { data, isLoading, isError } = useLossMetrics();
   if (isLoading) return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   if (isError || !data)
     return <p className="text-sm text-destructive">{t("Error loading the loss report.")}</p>;

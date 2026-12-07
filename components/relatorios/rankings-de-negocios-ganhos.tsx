@@ -18,7 +18,7 @@ import { formatCents } from "@/lib/money";
 
 const CELL_OF_NUMBER = "text-right tabular-nums";
 
-export function RankingsDeNegociosGanhos({ de: of, ate: until }: { de: string; ate: string }) {
+export function WonDealRankings({ de: of, ate: until }: { de: string; ate: string }) {
   const t = useT();
   const { data, isLoading, isError } = useCommercialReport({ de: of, ate: until });
   const report = data?.data;

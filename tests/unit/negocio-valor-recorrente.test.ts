@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
@@ -36,16 +36,16 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/components/kanban/KanbanCardActions", () => ({ KanbanCardActions: () => null }));
 vi.mock("@/components/kanban/NextActionSlot", () => ({ NextActionSlot: () => null }));
 vi.mock("@/components/kanban/ReactivationSlot", () => ({ ReactivationSlot: () => null }));
-vi.mock("@/components/kanban/ConversaSlot", () => ({ ConversaSlot: () => null }));
+vi.mock("@/components/kanban/ConversaSlot", () => ({ ConversationSlot: () => null }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/components/kanban/ContatoNoCard", () => ({ ContatoNoCard: () => null }));
-vi.mock("@/components/kanban/TarefasNoCard", () => ({ TarefasNoCard: () => null }));
+vi.mock("@/components/kanban/ContatoNoCard", () => ({ ContactOnCard: () => null }));
+vi.mock("@/components/kanban/TarefasNoCard", () => ({ TasksOnCard: () => null }));
 
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { UltimasCompras } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/UltimasCompras";
 import { buildCardInput } from "@/lib/kanban/card-state";
 import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
 import {
@@ -486,14 +486,14 @@ describe("the service side panel", () => {
   }));
 
 
-  vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+  vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
   vi.mock("@/hooks/auth/AuthProvider", () => ({
     useAuth: () => ({
       user: { is_platform_admin: false, support: null },
       activeOrg: { orgId: "org-1", role: "agent", cliente_pela_agenda: false },
     }),
   }));
-  vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useHierarquiaDoAnuncio: () => ({ data: null }) }));
+  vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useAdHierarchy: () => ({ data: null }) }));
   vi.mock("@/hooks/contacts/useUnblockContact", () => ({ useUnblockContact: () => ({ mutate: vi.fn(), isPending: false }) }));
   vi.mock("@/hooks/contacts/usePersonalContact", () => ({
     useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -503,14 +503,14 @@ describe("the service side panel", () => {
     useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
     useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   }));
-  vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
-  vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-  vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-  vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+  vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+  vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+  vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+  vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
   vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
   vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
   vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-  vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
+  vi.mock("@/components/modulos/FichasDoModulo", () => ({ ModuleRecords: () => null }));
   vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
   const conversation = {
@@ -600,7 +600,7 @@ describe("the contact's last purchase", () => {
   it("shows the setup and the monthly fee on the same line", () => {
     expect(purchases[0]!.recurring_value_cents).toBe(MONTHLYFEE);
 
-    render(createElement(UltimasCompras, { compras: purchases }));
+    render(createElement(RecentPurchases, { compras: purchases }));
     const row = screen.getByTestId("compra-l-ganho");
     expect(row).toHaveTextContent(/3\.000/);
     expect(row).toHaveTextContent(/500,00\/month/);

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEtapas from "@/hooks/followup/useEtapasDeGatilho";
-import type { EtapaDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import type { TriggerStage } from "@/hooks/followup/useEtapasDeGatilho";
 
 const getMock = vi.fn();
 const patchMock = vi.fn();
@@ -18,10 +18,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 /** Stages come from the hook, not the network: this measures the UI, not the fetch. */
-let triggerStages: EtapaDeGatilho[] = [];
+let triggerStages: TriggerStage[] = [];
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEtapas>();
-  return { ...real, useEtapasDeGatilho: () => ({ etapas: triggerStages, carregando: false, falhou: false }) };
+  return { ...real, useTriggerStages: () => ({ etapas: triggerStages, carregando: false, falhou: false }) };
 });
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
@@ -41,7 +41,7 @@ const ORCAMENTO = "aaaaaaaa-1111-4111-8111-111111111111";
 const NEGOTIATION = "bbbbbbbb-2222-4222-8222-222222222222";
 const STAGE_IN_OTHER_PIPELINE = "cccccccc-3333-4333-8333-333333333333";
 
-const STAGES: EtapaDeGatilho[] = [
+const STAGES: TriggerStage[] = [
   { stageId: ORCAMENTO, stageName: "Orçamento enviado", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
   { stageId: NEGOTIATION, stageName: "Negociação", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
   { stageId: STAGE_IN_OTHER_PIPELINE, stageName: "Triagem", pipelineId: "funil-2", pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },

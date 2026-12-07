@@ -26,7 +26,7 @@ interface Props {
   owner: string | null;
 }
 
-export function CanaisPanel({ owner }: Props) {
+export function ChannelsPanel({ owner }: Props) {
   const t = useT();
   const { data, isLoading, isError } = useChannelMetrics(owner);
 

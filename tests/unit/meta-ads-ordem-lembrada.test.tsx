@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import { readRememberedSort } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
 import { DEFAULT_ORDER } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
@@ -55,17 +55,17 @@ afterEach(() => {
 
 describe("the chosen ordering is remembered", () => {
   it("choose `Ativas primeiro`, disassembling and reassembling keeps the choice", () => {
-    const first = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    const first = render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     fireEvent.change(selector(), { target: { value: "status" } });
     expect(selector().value).toBe("status");
     first.unmount();
 
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("status");
   });
 
   it("without anything saved, opens in the default order", () => {
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("mais_recentes");
 
     expect(window.localStorage.getItem(KEY)).toBeNull();
@@ -74,7 +74,7 @@ describe("the chosen ordering is remembered", () => {
   it("unknown or corrupt value in storage falls into default order", () => {
     for (const lixo of ["mais_urgentes", "", "{", "null"]) {
       window.localStorage.setItem(KEY, lixo);
-      const view = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+      const view = render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
       expect(selector().value, `valor salvo: ${JSON.stringify(lixo)}`).toBe("mais_recentes");
       view.unmount();
     }
@@ -88,7 +88,7 @@ describe("the chosen ordering is remembered", () => {
       throw new Error("QuotaExceededError");
     });
 
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("mais_recentes");
 
     fireEvent.change(selector(), { target: { value: "mais_antigas" } });
@@ -100,7 +100,7 @@ describe("the chosen ordering is remembered", () => {
     window.localStorage.setItem(KEY, "status");
     const getValue = vi.spyOn(Storage.prototype, "getItem");
 
-    const html = renderToStaticMarkup(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    const html = renderToStaticMarkup(<CampaignsTable linhas={ROWS} moeda="BRL" />);
 
     expect(html).toContain('<option value="mais_recentes" selected=""');
     expect(html).not.toContain('<option value="status" selected=""');

@@ -7,7 +7,7 @@ vi.mock("@/lib/ai/pontos/provedores-oferecidos", () => ({
 }));
 
 import { duplicateAgentWithVersion, modelForAgentCopy } from "@/lib/ai/agents/duplicate";
-import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";
+import { activeTemplate } from "@/app/app/ai/agents/_components/AgentCard";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
 const origin = { model: "anthropic/claude-sonnet-4-6" };
@@ -22,7 +22,7 @@ describe("duplicate agent — the copy record says the model of the copied versi
   it("the copy card (no published version) announces the version model", () => {
     const model = modelForAgentCopy(origin, { provider: "openai", model: "gpt-5.1" });
     const copy = { model, versao_publicada: null } as unknown as AgentRow;
-    expect(modeloEmVigor(copy)).toBe("openai · gpt-5.1");
+    expect(activeTemplate(copy)).toBe("openai · gpt-5.1");
   });
 
   it("without version (or version without provider/model) maintains the origin registration", () => {

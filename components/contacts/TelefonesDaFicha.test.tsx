@@ -14,19 +14,19 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/contacts/useAdicionarTelefone", () => ({
-  useAdicionarTelefone: () => deps.adicionar(),
+  useAddPhone: () => deps.adicionar(),
 }));
 vi.mock("@/hooks/contacts/useEditarTelefone", () => ({
-  useEditarTelefone: () => deps.editarExtra(),
+  useEditPhone: () => deps.editarExtra(),
 }));
 vi.mock("@/hooks/contacts/useEditarTelefonePrincipal", () => ({
-  useEditarTelefonePrincipal: () => deps.editarPrincipal(),
+  useEditPrimaryPhone: () => deps.editarPrincipal(),
 }));
 vi.mock("@/hooks/contacts/useRemoverTelefone", () => ({
-  useRemoverTelefone: () => deps.remover(),
+  useRemovePhone: () => deps.remover(),
 }));
 vi.mock("@/hooks/contacts/useTornarTelefonePrincipal", () => ({
-  useTornarTelefonePrincipal: () => deps.tornar(),
+  useMakePhonePrimary: () => deps.tornar(),
 }));
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -39,7 +39,7 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 };
 
-import { TelefonesDaFicha } from "./TelefonesDaFicha";
+import { RecordPhones } from "./TelefonesDaFicha";
 
 function record(withLabel = false): Contact {
   return {
@@ -104,7 +104,7 @@ describe("TelefonesDaFicha — server message reaches the screen (#4242)", () =>
       ),
     );
 
-    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    render(<RecordPhones contato={record()} podeEditar />);
     await addNumber("912345678");
 
     const alert = screen.getByRole("alert");
@@ -119,7 +119,7 @@ describe("TelefonesDaFicha — server message reaches the screen (#4242)", () =>
       ),
     );
 
-    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    render(<RecordPhones contato={record()} podeEditar />);
     await addNumber("912345678");
 
     const alertLocal = screen.getByRole("alert");
@@ -133,7 +133,7 @@ describe("TelefonesDaFicha — make-primary action with label (#4242)", () => {
     const make = vi.fn().mockResolvedValue({});
     deps.tornar.mockReturnValue(mutation(make));
 
-    render(<TelefonesDaFicha contato={record(true)} podeEditar />);
+    render(<RecordPhones contato={record(true)} podeEditar />);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Make primary" }));
@@ -149,7 +149,7 @@ describe("TelefonesDaFicha — happy path unchanged (#4242)", () => {
     const add = vi.fn().mockResolvedValue({ id: "p-novo" });
     deps.adicionar.mockReturnValue(mutation(add));
 
-    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    render(<RecordPhones contato={record()} podeEditar />);
     await addNumber("+5511999998888");
 
     expect(add).toHaveBeenCalledWith({

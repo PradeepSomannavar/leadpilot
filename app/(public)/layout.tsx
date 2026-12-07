@@ -1,4 +1,4 @@
-import { LogotipoDoProduto } from "@/components/branding/MarcaDoProduto";
+import { ProductLogo } from "@/components/branding/MarcaDoProduto";
 import { isProductBranding } from "@/lib/branding";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
@@ -73,7 +73,7 @@ export default async function PublicLayout({ children }: { children: React.React
             </div>
           ) : isProductBranding({ name: brand.nome, logoUrl: null }) ? (
             <div className="flex justify-center">
-              <LogotipoDoProduto nome={brand.nome} className="h-12 w-auto" />
+              <ProductLogo nome={brand.nome} className="h-12 w-auto" />
             </div>
           ) : null}
           {children}

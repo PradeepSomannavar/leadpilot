@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-import type { Agendamento } from "@/components/agenda/tipos";
+import type { Appointment } from "@/components/agenda/tipos";
 
 interface ListedAppointment {
   revision?:number;
@@ -22,17 +22,17 @@ interface ListedAppointment {
   tipo?: { id: string } | null;
 }
 
-export interface RecorteDaGrade {
+export interface GridSlice {
   de: string;
   ate: string;
   owner_user_id?: string;
 }
 
-export function useAgendamentos(slice: RecorteDaGrade | null) {
+export function useAppointments(slice: GridSlice | null) {
   return useQuery({
     queryKey: ["agenda", "agendamentos", slice],
     enabled: slice !== null,
-    queryFn: async (): Promise<Agendamento[]> => {
+    queryFn: async (): Promise<Appointment[]> => {
       const qs = new URLSearchParams({ de: slice!.de, ate: slice!.ate });
       if (slice!.owner_user_id) qs.set("owner_user_id", slice!.owner_user_id);
       try {
@@ -51,8 +51,8 @@ export function useAgendamentos(slice: RecorteDaGrade | null) {
           tipoId: a.tipo?.id ?? null,
           comeca: a.iniciaEm,
           termina: a.terminaEm,
-          origem: (a as { origem?: Agendamento["origem"] }).origem ?? "ui",
-          situacao: a.situacao as Agendamento["situacao"],
+          origem: (a as { origem?: Appointment["origem"] }).origem ?? "ui",
+          situacao: a.situacao as Appointment["situacao"],
           quemSeraAtendido: a.contatoNome ?? undefined,
         }));
       } catch (err) {

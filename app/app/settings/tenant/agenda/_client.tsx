@@ -1,14 +1,14 @@
 "use client";
-import { TituloDaAgenda } from "@/components/agenda/TituloDaAgenda";
-import { AgendasConectadas } from "@/components/agenda/AgendasConectadas";
-import { PrazosDePresenca } from "@/components/agenda/PrazosDePresenca";
-import { AgendaDosColegas } from "@/components/agenda/AgendaDosColegas";
-import { MeetComAcessoAberto } from "@/components/agenda/MeetComAcessoAberto";
-import { ClientePelaAgenda } from "@/components/agenda/ClientePelaAgenda";
-import { DiasBloqueados } from "@/components/agenda/DiasBloqueados";
-import { ConfiguracaoDoServico } from "@/components/agenda/ConfiguracaoDoServico";
+import { CalendarTitle } from "@/components/agenda/TituloDaAgenda";
+import { ConnectedCalendars } from "@/components/agenda/AgendasConectadas";
+import { AttendanceConfirmationTiming } from "@/components/agenda/PrazosDePresenca";
+import { TeammateCalendars } from "@/components/agenda/AgendaDosColegas";
+import { OpenAccessMeet } from "@/components/agenda/MeetComAcessoAberto";
+import { CustomerFromAppointment } from "@/components/agenda/ClientePelaAgenda";
+import { BlockedDays } from "@/components/agenda/DiasBloqueados";
+import { ServiceConfig } from "@/components/agenda/ConfiguracaoDoServico";
 
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { DEFAULT_CURRENCY, parseCurrencyToCents } from "@/lib/money";
 
@@ -31,7 +31,7 @@ import {
 } from "@/lib/agenda/lembretes";
 import { apiClient } from "@/lib/api/client";
 
-export interface TipoRow {
+export interface AppointmentTypeRow {
   service_enabled?: boolean;
   booking_mode?: string;
   service_capacity?: number | null;
@@ -104,7 +104,7 @@ type CartaoDeLembrete = {
   body: string;
 };
 
-export interface CanalParaLembrete {
+export interface ReminderChannel {
   id: string;
   nome: string;
 }
@@ -113,7 +113,7 @@ export interface CanalParaLembrete {
  * Um modelo aprovado que o lembrete consegue mandar — a página só passa os que
  * `modeloServeAoLembrete` aceita, com o número dono no rótulo:
  */
-export interface ModeloParaLembrete {
+export interface ReminderTemplate {
   id: string;
   nome: string;
 }
@@ -125,10 +125,10 @@ function LembreteDoCompromisso({
   modelos,
   erroModelos,
 }: {
-  tipo: TipoRow;
-  canais: CanalParaLembrete[];
+  tipo: AppointmentTypeRow;
+  canais: ReminderChannel[];
   erroCanais: string | null;
-  modelos: ModeloParaLembrete[];
+  modelos: ReminderTemplate[];
   erroModelos: string | null;
 }) {
   const t = useT();
@@ -400,7 +400,7 @@ function LembreteDoCompromisso({
   );
 }
 
-export function TiposDeAgendamentoClient({
+export function AppointmentTypesClient({
   tiposIniciais,
   canais = [],
   erroCanais = null,
@@ -419,11 +419,11 @@ export function TiposDeAgendamentoClient({
   meetAbertoLigado,
   podeMudarMeetAberto,
 }: {
-  tiposIniciais: TipoRow[];
-  canais?: CanalParaLembrete[];
+  tiposIniciais: AppointmentTypeRow[];
+  canais?: ReminderChannel[];
   erroCanais?: string | null;
   /** Modelos aprovados que o lembrete consegue mandar fora da janela de 24 h. */
-  modelos?: ModeloParaLembrete[];
+  modelos?: ReminderTemplate[];
   erroModelos?: string | null;
   tituloDaAgenda?: string | null;
   pessoas: Array<{ id: string; papel: string; nome: string }>;
@@ -445,7 +445,7 @@ export function TiposDeAgendamentoClient({
   const t = useT();
   const router = useRouter();
   // A moeda da organização é a régua do preço padrão digitado aqui (#3367).
-  const moeda = useMoedaDaOrgAtiva() ?? DEFAULT_CURRENCY;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [criando, setCriando] = React.useState(false);
   const [serviceDraft, setServiceDraft] = React.useState(false);
   /** O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO. */
@@ -475,7 +475,7 @@ export function TiposDeAgendamentoClient({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4" data-testid="tipos-de-agendamento-config">
-      {podeEditar && servicoId && <ConfiguracaoDoServico key={servicoId} typeId={servicoId} name={tiposIniciais.find((x) => x.id === servicoId)?.name ?? ""} pessoas={pessoas} onClose={() => setServicoId(null)} onEditType={() => { setEditandoId(servicoId); setServicoId(null); }}/>}
+      {podeEditar && servicoId && <ServiceConfig key={servicoId} typeId={servicoId} name={tiposIniciais.find((x) => x.id === servicoId)?.name ?? ""} pessoas={pessoas} onClose={() => setServicoId(null)} onEditType={() => { setEditandoId(servicoId); setServicoId(null); }}/>}
       {podeEditar ? (
         <div>
           {criando ? (
@@ -898,11 +898,11 @@ export function TiposDeAgendamentoClient({
           </li>
         ))}
       </ul>
-      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Google accounts and calendars")}</summary><div className="mt-4"><AgendasConectadas /></div></details>}
+      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Google accounts and calendars")}</summary><div className="mt-4"><ConnectedCalendars /></div></details>}
       <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("General calendar rules")}</summary><div className="mt-4 space-y-4">
-        <TituloDaAgenda tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
-      <PrazosDePresenca podeEditar={podeEditar}/>
-      <ClientePelaAgenda
+        <CalendarTitle tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
+      <AttendanceConfirmationTiming podeEditar={podeEditar}/>
+      <CustomerFromAppointment
         ligadoInicial={clientePelaAgendaLigado}
         podeLigar={podeLigarClientePelaAgenda}
       />
@@ -910,12 +910,12 @@ export function TiposDeAgendamentoClient({
           da agenda: é a mesma pergunta ("como a agenda se comporta nesta
           empresa?"), e separá-la noutra tela esconderia de quem configura que
           ela existe. */}
-      <AgendaDosColegas
+      <TeammateCalendars
         ligadoInicial={colegasPodemMexerNaAgendaLigado}
         podeMudar={podeMudarAgendaDosColegas}
       />
-      <MeetComAcessoAberto ligadoInicial={meetAbertoLigado} podeMudar={podeMudarMeetAberto}/>
-      <DiasBloqueados podeEditar={podeEditar}/>
+      <OpenAccessMeet ligadoInicial={meetAbertoLigado} podeMudar={podeMudarMeetAberto}/>
+      <BlockedDays podeEditar={podeEditar}/>
       </div></details>
     </div>
   );

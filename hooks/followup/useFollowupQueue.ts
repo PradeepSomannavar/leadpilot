@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { dossieQueryKey } from "./useFollowupEnrollment";
+import { dossierQueryKey } from "./useFollowupEnrollment";
 
 export type FollowupEnrollmentStatus =
   | "active"
@@ -81,7 +81,7 @@ export function useCancelFollowupEnrollment() {
       return res.data;
     },
     onSuccess: (_data, enrollmentId) => {
-      void qc.invalidateQueries({ queryKey: dossieQueryKey(enrollmentId) });
+      void qc.invalidateQueries({ queryKey: dossierQueryKey(enrollmentId) });
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
       toast.success(t("Follow-up canceled."));
     },

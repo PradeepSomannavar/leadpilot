@@ -6,12 +6,12 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { AvisoDeAgendamento } from "./_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "./_components/AvisoDeAgendamento";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Appointment alert" };
 
-export default async function AvisoDeAgendamentoPage() {
+export default async function AppointmentNoticePage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -31,7 +31,7 @@ export default async function AvisoDeAgendamentoPage() {
           )}
         </p>
       </header>
-      <AvisoDeAgendamento />
+      <AppointmentNotice />
     </div>
   );
 }

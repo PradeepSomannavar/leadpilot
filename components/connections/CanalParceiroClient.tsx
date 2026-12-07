@@ -12,9 +12,9 @@ import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
-import { DefeitoDoNumero } from "./DefeitoDoNumero";
-import { ParaIntegrar } from "./ParaIntegrar";
-import { RenomearConexao } from "./RenomearConexao";
+import { NumberDefect } from "./DefeitoDoNumero";
+import { IntegrationTarget } from "./ParaIntegrar";
+import { RenameConnection } from "./RenomearConexao";
 
 
 interface State {
@@ -75,7 +75,7 @@ function ToPaste({ rotulo: labelLocal, valor: valueLocal }: { rotulo: string; va
   );
 }
 
-export function CanalParceiroClient() {
+export function PartnerChannelClient() {
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
@@ -202,7 +202,7 @@ export function CanalParceiroClient() {
               {estado?.phone_number ?? t("no number provided")} · {estado?.status ?? "—"}
             </p>
             <div className="mt-2 empty:hidden">
-              <DefeitoDoNumero status={estado?.status} motivo={estado?.status_reason} />
+              <NumberDefect status={estado?.status} motivo={estado?.status_reason} />
             </div>
           </div>
         )}
@@ -210,7 +210,7 @@ export function CanalParceiroClient() {
         {estado?.channel_session_id && <ChannelAiAccess channelId={estado.channel_session_id} />}
         {estado?.channel_session_id && (
           <div>
-            <RenomearConexao
+            <RenameConnection
               channelId={estado.channel_session_id}
               currentName={estado.display_name}
               onSaved={load}
@@ -408,7 +408,7 @@ export function CanalParceiroClient() {
       )}
 
       {connectedLocal && !byInstallation ? (
-        <ParaIntegrar
+        <IntegrationTarget
           campos={[
             { rotulo: t("API endpoint"), valor: estado?.endpoint ?? null },
             { rotulo: t("Account"), valor: estado?.account_id ?? null },

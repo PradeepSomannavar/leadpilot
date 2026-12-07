@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { redirect } from "next/navigation";
-import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
 import { audit } from "@/lib/audit";
 import { createGoogleSignInClient } from "@/lib/supabase/server";
 
@@ -59,7 +59,7 @@ describe("Sign in with Google with the provider turned off", () => {
   it("⭐ the person stays on the screen and sees the issue message, without going to raw JSON", async () => {
     stubSettings(false);
 
-    render(<EntrarComGoogle />);
+    render(<SignInWithGoogle />);
 
     await click();
 
@@ -77,7 +77,7 @@ describe("Sign in with Google with the provider turned off", () => {
   it("⭐ provider ON: the screen goes to Google on full load, without redirect() from the router", async () => {
     stubSettings(true);
 
-    render(<EntrarComGoogle />);
+    render(<SignInWithGoogle />);
 
     await click();
 
@@ -98,7 +98,7 @@ describe("Sign in with Google with the provider turned off", () => {
       }) as unknown as typeof fetch,
     );
 
-    render(<EntrarComGoogle />);
+    render(<SignInWithGoogle />);
 
     await click();
 

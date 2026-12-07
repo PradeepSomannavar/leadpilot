@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { suggestionToShow } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 
-export interface RascunhoDeResposta {
+export interface ReplyDraft {
   id: string;
   revision: string;
   status: string;
@@ -14,17 +14,17 @@ export interface RascunhoDeResposta {
   proposals: Array<{ tool: string; arguments: unknown }>;
 }
 
-export function chaveDosRascunhos(conversationId: string) {
+export function draftsKey(conversationId: string) {
   return ["reply-drafts", conversationId] as const;
 }
 
-export function useRascunhoAssistido(conversationId: string, active = true) {
+export function useAssistedDraft(conversationId: string, active = true) {
   const qc = useQueryClient();
-  const key = chaveDosRascunhos(conversationId);
+  const key = draftsKey(conversationId);
   const query = useQuery({
     queryKey: key,
     queryFn: () =>
-      apiClient.get<{ data: { drafts: RascunhoDeResposta[] } }>(
+      apiClient.get<{ data: { drafts: ReplyDraft[] } }>(
         `/api/v1/conversations/${conversationId}/draft-reply`,
       ),
     enabled: active,

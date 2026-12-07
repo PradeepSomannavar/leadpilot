@@ -4,17 +4,17 @@ import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { memberLabel, type Translator } from "@/lib/users/rotulo-do-atendente";
 import { cn } from "@/lib/utils";
 
-export interface MembroDeMencao {
+export interface MentionMember {
   user_id: string;
   full_name: string | null;
 }
 
-export interface OpcaoDeMencao {
-  membro: MembroDeMencao;
+export interface MentionOption {
+  membro: MentionMember;
   rotulo: string;
 }
 
-export function resolverMencao(text: string, caret: number): { start: number; query: string } | null {
+export function resolveMention(text: string, caret: number): { start: number; query: string } | null {
   const pos = Math.max(0, Math.min(caret, text.length));
   const before = text.slice(0, pos);
   const trigger = /(?:^|[\s([{])@([\p{L}\p{N}._-]*)$/u.exec(before);
@@ -22,11 +22,11 @@ export function resolverMencao(text: string, caret: number): { start: number; qu
   return { start: before.length - (trigger[1] ?? "").length - 1, query: trigger[1] ?? "" };
 }
 
-export function opcoesDeMencao(
-  members: readonly MembroDeMencao[],
+export function mentionOptions(
+  members: readonly MentionMember[],
   query: string,
   t: Translator,
-): OpcaoDeMencao[] {
+): MentionOption[] {
   const q = termWithoutAccents(query.trim());
   return members
     .map((member) => ({
@@ -38,9 +38,9 @@ export function opcoesDeMencao(
 
 interface Props {
   open: boolean;
-  opcoes: OpcaoDeMencao[];
+  opcoes: MentionOption[];
   indice: number;
-  onPick: (optionLocal: OpcaoDeMencao) => void;
+  onPick: (optionLocal: MentionOption) => void;
 }
 
 export function MentionMenu({ open, opcoes: options, indice: index, onPick }: Props) {

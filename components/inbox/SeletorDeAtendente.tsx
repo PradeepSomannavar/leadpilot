@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
-export function SeletorDeAtendente(props: {
+export function AttendantPicker(props: {
   value: string | undefined;
   onChange: (attendant: string | undefined) => void;
 }) {

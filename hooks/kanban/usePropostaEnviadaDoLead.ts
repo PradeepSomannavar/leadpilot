@@ -8,7 +8,7 @@ interface ProposalSummary {
   ano: number | null;
 }
 
-export function usePropostaEnviadaDoLead(leadId: string, enabled: boolean) {
+export function useSentLeadProposal(leadId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["proposals", "por-lead", leadId],
     queryFn: async () => apiClient.get<{ data: ProposalSummary[] }>(`/api/v1/proposals?lead_id=${leadId}`),

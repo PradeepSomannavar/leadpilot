@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { ALVO_DE_CONTATO, VINCULO_DE_CONTATO } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
@@ -97,8 +97,8 @@ export async function GET(
     .from("crm_lead_links")
     .select("lead_id")
     .eq("organization_id", contactScope.organization_id)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
     .eq("target_id", contactId);
   const relatedIds = (relatedLinks ?? [])
     .map((v: { lead_id?: string }) => v.lead_id)

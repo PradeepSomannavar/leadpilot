@@ -126,7 +126,7 @@ export function useExportFollowupFlow() {
   });
 }
 
-export interface PendenciaDaImportacao {
+export interface PendingImportItem {
   codigo: string;
   bloqueia: boolean;
   no?: { id: string; label: string };
@@ -134,7 +134,7 @@ export interface PendenciaDaImportacao {
 }
 
 interface ImportResponse {
-  data: { flow: FollowupFlowPointerRow; pendencias: PendenciaDaImportacao[] };
+  data: { flow: FollowupFlowPointerRow; pendencias: PendingImportItem[] };
 }
 
 export function useImportFollowupFlow() {

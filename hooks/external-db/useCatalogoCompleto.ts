@@ -4,18 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-import type { TabelaExterna } from "./useCatalogoExterno";
+import type { ExternalTable } from "./useCatalogoExterno";
 
 interface CompleteCatalogResponse {
-  data: { tabelas: TabelaExterna[] };
+  data: { tabelas: ExternalTable[] };
 }
 
-export const catalogoCompletoQueryKey = (connectionId: string) =>
+export const fullCatalogQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "catalog"] as const;
 
-export function useCatalogoCompleto(connectionId: string, opts: { enabled: boolean }) {
+export function useFullCatalog(connectionId: string, opts: { enabled: boolean }) {
   return useQuery({
-    queryKey: catalogoCompletoQueryKey(connectionId),
+    queryKey: fullCatalogQueryKey(connectionId),
     enabled: opts.enabled,
     staleTime: 60_000,
     retry: false,

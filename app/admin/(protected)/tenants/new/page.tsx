@@ -2,7 +2,7 @@ import { readAiTemplate } from "@/lib/instalacao/molde-de-ia-servidor";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { NewTenantForm, type PlanoParaEscolher } from "./_form";
+import { NewTenantForm, type SelectablePlan } from "./_form";
 
 export const metadata = { title: "New Tenant — Platform Admin" };
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function NewTenantPage() {
   const admin = createAdminClient();
   const billingEnabled = await isModuleEnabled(admin, "cobranca");
-  let plans: PlanoParaEscolher[] = [];
+  let plans: SelectablePlan[] = [];
   if (billingEnabled) {
     const { data, error } = await admin
       .from("cobranca_planos")
@@ -22,7 +22,7 @@ export default async function NewTenantPage() {
       .is("arquivado_em", null)
       .order("nome");
     if (error) throw new Error(`billing plans: read failed (${error.code})`);
-    plans = (data ?? []) as PlanoParaEscolher[];
+    plans = (data ?? []) as SelectablePlan[];
   }
   return (
     <NewTenantForm

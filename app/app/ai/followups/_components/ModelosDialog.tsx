@@ -23,8 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
-import { useInstalarModelo } from "@/hooks/followup/useInstalarModelo";
+import { useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { useInstallTemplate } from "@/hooks/followup/useInstalarModelo";
 import {
   FOLLOWUP_TEMPLATES,
   templateHorizonMs,
@@ -54,16 +54,16 @@ function readableHorizon(ms: number, t: (text: string) => string): string {
   return months <= 1 ? `1 ${t("month")}` : `${months} ${t("months")}`;
 }
 
-export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNames }: Props) {
+export function TemplatesDialog({ open, onOpenChange, nomesExistentes: existingNames }: Props) {
   const t = useT();
   const router = useRouter();
-  const install = useInstalarModelo();
+  const install = useInstallTemplate();
   const [stageByTemplate, setStageByTemplate] = useState<Record<string, string>>({});
   const [error, setError] = useState<{ modelo: string; mensagem: string } | null>(null);
 
 // Fetch stages only when the dialog opens — the catalog is viewed far more
 // often than templates are installed, and two-thirds of templates need no stage.
-  const { etapas: stages, carregando: loading } = useEtapasDeGatilho(open);
+  const { etapas: stages, carregando: loading } = useTriggerStages(open);
 
   const byPipeline = stages.reduce<Array<{ id: string; nome: string; etapas: typeof stages }>>(
     (groups, stage) => {

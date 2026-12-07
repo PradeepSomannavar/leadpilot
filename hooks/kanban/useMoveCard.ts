@@ -18,19 +18,19 @@ export interface MoveArgs {
   lostReason?: string;
 }
 
-export interface RetomadaPendente {
+export interface PendingResume {
   leadId: string;
   stageId: string;
 }
 
-export interface RecusaDeCampos {
+export interface FieldRejection {
   args: MoveArgs;
   faltando: { chave: string; rotulo: string; tipo?: string; opcoes?: { value: string; label: string }[] }[];
 }
 
 interface MoveOptions {
-  onCamposFaltando?: (refusal: RecusaDeCampos) => void;
-  onRetomada?: (resumption: RetomadaPendente) => void;
+  onCamposFaltando?: (refusal: FieldRejection) => void;
+  onRetomada?: (resumption: PendingResume) => void;
 }
 
 export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
@@ -95,7 +95,7 @@ export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
         return;
       }
       const missing = (err instanceof ApiError ? err.details?.faltando : undefined) as
-        | RecusaDeCampos["faltando"]
+        | FieldRejection["faltando"]
         | undefined;
       if (err instanceof ApiError && err.status === 422 && Array.isArray(missing) && missing.length > 0) {
         if (options.onCamposFaltando) {

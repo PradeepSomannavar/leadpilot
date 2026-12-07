@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useLoseLead } from "@/hooks/kanban/useUpdateLead";
-import { useMotivosDePerdaDoFunil } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
+import { usePipelineLossReasons } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import {
   OTHER,
@@ -52,7 +52,7 @@ export function LoseLeadDialog({
   const mutation = useLoseLead(pipelineId);
   const inFlight = mutation.isPending || submitting;
 
-  const ofBoard = useMotivosDePerdaDoFunil(pipelineId);
+  const ofBoard = usePipelineLossReasons(pipelineId);
   const registered = reasons ?? ofBoard;
   const options = useMemo(() => lossReasonOptions(registered), [registered]);
   const pipelineConfigured = registered.length > 0;

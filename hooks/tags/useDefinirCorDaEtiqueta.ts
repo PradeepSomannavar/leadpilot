@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
-import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { invalidateTagColors } from "@/components/tags/CoresDasEtiquetas";
 import { useT } from "@/hooks/i18n/useT";
 
 const PORTUGUESE_ERROR: Record<string, string> = {
@@ -14,7 +14,7 @@ const PORTUGUESE_ERROR: Record<string, string> = {
   forbidden_tenant: "You're not in any active organization.",
 };
 
-export function useDefinirCorDaEtiqueta() {
+export function useSetTagColor() {
   const t = useT();
   const queryClient = useQueryClient();
 
@@ -26,7 +26,7 @@ export function useDefinirCorDaEtiqueta() {
         destino: null,
         cor: color,
       });
-      invalidarCoresDasEtiquetas(queryClient);
+      invalidateTagColors(queryClient);
       return true;
     } catch (error) {
       const code = (error as { code?: string } | null)?.code ?? "internal_error";

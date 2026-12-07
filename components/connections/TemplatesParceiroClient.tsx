@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/types";
 import { PencilSimple, Trash } from "@/lib/ui/icons";
-import { PreviaDaDefinicao } from "./PreviaDaDefinicao";
-import { DialogoDeApagarModelo, type AlvoDoApagamento } from "./DialogoDeApagarModelo";
-import { FormularioDaDefinicao, type CorpoDoModelo, type ModeloEmEdicao } from "./FormularioDaDefinicao";
+import { DefinitionPreview } from "./PreviaDaDefinicao";
+import { DeleteTemplateDialog, type DeletionTarget } from "./DialogoDeApagarModelo";
+import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./FormularioDaDefinicao";
 import { apiClient } from "@/lib/api/client";
 import { readContent, toForm } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
@@ -34,20 +34,20 @@ const COLOR_OF_STATE: Record<string, string> = {
   DISABLED: "text-muted-foreground",
 };
 
-export function TemplatesParceiroClient({
+export function PartnerTemplatesClient({
   rota: route = "/api/v1/channels/partner/templates",
   gerenciar: manage = true,
 }: {
   rota?: string;
   gerenciar?: boolean;
 } = {}) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [editing, setEditing] = useState<ModeloEmEdicao | null>(null);
-  const [deleting, setDeleting] = useState<AlvoDoApagamento | null>(null);
+  const [editing, setEditing] = useState<TemplateBeingEdited | null>(null);
+  const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const form = useRef<HTMLDivElement>(null);
 
   const clearForm = () => {
@@ -73,7 +73,7 @@ export function TemplatesParceiroClient({
   });
 
   const action = useMutation({
-    mutationFn: async (bodyReq: CorpoDoModelo | { acao: "sincronizar" }) =>
+    mutationFn: async (bodyReq: TemplateBody | { acao: "sincronizar" }) =>
       apiClient.post<{ data: { sincronizadas: number; total: number } }>(route, bodyReq),
     onSuccess: (r, bodyReqLocal) => {
       qc.invalidateQueries({ queryKey: ["partner-templates"] });
@@ -91,7 +91,7 @@ export function TemplatesParceiroClient({
   });
 
   const deleteLocal = useMutation({
-    mutationFn: async (v: { alvo: AlvoDoApagamento; confirmado: boolean }) =>
+    mutationFn: async (v: { alvo: DeletionTarget; confirmado: boolean }) =>
       apiClient.post<{ data: { sincronizadas: number; total: number } }>(route, {
         acao: "apagar",
         name: v.alvo.name,
@@ -169,7 +169,7 @@ export function TemplatesParceiroClient({
 
       {creating && (
         <div ref={form}>
-          <FormularioDaDefinicao
+          <DefinitionForm
             key={editing ? `${editing.name}:${editing.language}` : "novo"}
             editando={editing}
             salvando={action.isPending}
@@ -229,7 +229,7 @@ export function TemplatesParceiroClient({
                 {expanded && (
                   <div className="mt-2 flex flex-col gap-2" data-modelo-aberto={tpl.name}>
                     {c.body ? (
-                      <PreviaDaDefinicao
+                      <DefinitionPreview
                         cabecalho={f.cabecalho}
                         midiaUrl={f.midiaUrl}
                         corpo={f.corpo}
@@ -272,7 +272,7 @@ export function TemplatesParceiroClient({
         </ul>
       )}
 
-      <DialogoDeApagarModelo
+      <DeleteTemplateDialog
         alvo={deleting}
         apagando={deleteLocal.isPending}
         onCancelar={() => setDeleting(null)}

@@ -19,7 +19,7 @@ const entradaSchema = z.object({
   tags: z.array(z.string().max(MAX_TAG_SIZE)).max(MAX_TAGS),
 });
 
-export type ResultadoTagsInternas =
+export type InternalTagsResult =
   | { ok: true; tags: string[] }
   | {
       ok: false;
@@ -32,9 +32,9 @@ export type ResultadoTagsInternas =
         | "erro_ao_gravar";
     };
 
-export async function definirTagsDeContatoInterno(
+export async function setInternalContactTags(
   input: z.infer<typeof entradaSchema>,
-): Promise<ResultadoTagsInternas> {
+): Promise<InternalTagsResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };

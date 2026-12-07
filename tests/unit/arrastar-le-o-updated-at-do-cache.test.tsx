@@ -35,7 +35,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "SUBSCRIBED", ultimaEntrega: null }),
 }));
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: () => undefined,
+  useSafetyRefetch: () => undefined,
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { post, patch, get: vi.fn(() => new Promise<never>(() => {})) },

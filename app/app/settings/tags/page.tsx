@@ -3,7 +3,7 @@
  * os agentes, o Inbox e o funil já escrevem (issue #852, fatia S4).
  */
 import Link from "next/link";
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";
@@ -16,8 +16,8 @@ import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/se
 import type { VocabularyRow } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
 
-import { PainelDeTags } from "./_painel";
-import { TagsInternasForm } from "./_tags-internas-form";
+import { TagsPanel } from "./_painel";
+import { InternalTagsForm } from "./_tags-internas-form";
 
 export const metadata = { title: "Tags" };
 export const dynamic = "force-dynamic";
@@ -67,13 +67,13 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto md:p-6">
-      <CabecalhoDaSubTela titulo={t("Tags")} idioma={idioma}>
+      <SubpageHeader titulo={t("Tags")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
             "The tags that agents, the Inbox, and the pipeline use in this organization. Renaming or merging also fixes the agent rules that write the tag, in the same operation.",
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       <form method="get" className="flex max-w-xl items-center gap-2">
         <Input name="busca" aria-label={t("Search tags")} placeholder={t("Search tags")}
@@ -94,16 +94,16 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
             {pageNumber < pageCount && <Link className="underline" href={pageUrl(pageNumber+1)}>{t("Next")}</Link>}
           </div>
           {total === 0 ? <p>{t("No tags found.")}</p> :
-            <PainelDeTags key={pageNumber+":"+search} tags={result.data.items as VocabularyRow[]} idioma={idioma} paginado />}
+            <TagsPanel key={pageNumber+":"+search} tags={result.data.items as VocabularyRow[]} idioma={idioma} paginado />}
         </>
       )}
 
       {/* #2353: a lista de contato interno não depende do vocabulário (que pode
           ter falhado acima) — vive em `settings` e é independente dele. */}
-      <TagsInternasForm tags={tagsInternas} idioma={idioma} />
+      <InternalTagsForm tags={tagsInternas} idioma={idioma} />
       {/* #3534: a lista da EQUIPE, ao lado e não no lugar da interna. Contato
           aqui continua sendo atendido; o que ele não tem é repasse por clima. */}
-      <TagsInternasForm tags={tagsDaEquipe} idioma={idioma} variante="equipe" />
+      <InternalTagsForm tags={tagsDaEquipe} idioma={idioma} variante="equipe" />
     </div>
   );
 }

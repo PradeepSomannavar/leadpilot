@@ -23,7 +23,7 @@ import { withOwnerUserNames } from "@/lib/kanban/nome-do-dono";
 import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import { readPaginated, readPaginatedInBatches } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
@@ -521,7 +521,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Personal contacts disappear from the board, but their rows stay in the database
   // (spec 21, step 8, decision 2 — criterion 4):
-  const pessoais = await idsDeContatosPessoais(
+  const pessoais = await personalContactIds(
     supabase,
     (pipeline as Pipeline).organization_id,
   );

@@ -6,7 +6,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { formatCents } from "@/lib/money";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function PainelDaAssinatura({ dados: dataLocal, idioma: language }: { dados: DashboardData; idioma: Idioma }) {
+export function SubscriptionPanel({ dados: dataLocal, idioma: language }: { dados: DashboardData; idioma: Idioma }) {
   const t = (text: string) => translate(text, language);
   const data = dateFormatter(language, dataLocal.fuso, { dateStyle: "short" });
   const usd = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });

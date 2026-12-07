@@ -13,7 +13,7 @@ vi.mock("@/hooks/ai/useKnowledgeSources", () => ({
   useReindexSource: () => ({ mutate: mutateMock, isPending: pendingMock.value }),
 }));
 
-import { EstadoDoCatalogo } from "./EstadoDoCatalogo";
+import { CatalogState } from "./EstadoDoCatalogo";
 
 const SOURCE = {
   id: "33333333-3333-4333-8333-333333333333",
@@ -47,7 +47,7 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("with a prepared source, shows the chunks and when it was prepared", () => {
     sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<CatalogState podePreparar />);
 
     expect(screen.getByTestId("catalogo-nuvemshop")).toBeTruthy();
     expect(screen.getByText("42")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("catalog status on the Nuvemshop screen", () => {
       isLoading: false,
     });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<CatalogState podePreparar />);
 
     expect(screen.getByText("Limite de embeddings da organização atingido.")).toBeTruthy();
   });
@@ -77,7 +77,7 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("without a source, the empty state is honest and does not claim the integration broke", () => {
     sourcesMock.mockReturnValue({ data: [], isError: false, isLoading: false });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<CatalogState podePreparar />);
 
     const empty = screen.getByTestId("catalogo-vazio");
     expect(empty.textContent).toContain("The catalog hasn't been prepared yet.");
@@ -88,7 +88,7 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("if reading the status fails, says it could not read it, not that the integration is down", () => {
     sourcesMock.mockReturnValue({ data: undefined, isError: true, isLoading: false });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<CatalogState podePreparar />);
 
     const error = screen.getByTestId("catalogo-erro-leitura");
     expect(error.textContent).toContain("I couldn't read the catalog status right now.");
@@ -98,7 +98,7 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("'Preparar de novo' reindexes the source shown on screen", () => {
     sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<CatalogState podePreparar />);
 
     fireEvent.click(screen.getByTestId("catalogo-preparar-de-novo"));
     expect(mutateMock).toHaveBeenCalledWith(SOURCE.id);
@@ -107,7 +107,7 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("positive control: users who cannot prepare see the status without a button they cannot use", () => {
     sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    renderWithQuery(<EstadoDoCatalogo podePreparar={false} />);
+    renderWithQuery(<CatalogState podePreparar={false} />);
 
     expect(screen.getByText("42")).toBeTruthy();
     expect(screen.queryByTestId("catalogo-preparar-de-novo")).toBeNull();

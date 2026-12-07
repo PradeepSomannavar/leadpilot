@@ -80,7 +80,7 @@ vi.mock("@/lib/ai/pontos/padrao-da-organizacao", () => ({
 
 import { scopeCode, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { PATCH } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/route";
-import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
+import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
 
 function patchOfVersion(body: unknown) {
   return PATCH(
@@ -135,7 +135,7 @@ describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) =
   });
 
   it("onboarding key step refuses signature before recording", async () => {
-    const r = await salvarChaveDaIa(formOfKey(SIGNATURE));
+    const r = await saveAiKey(formOfKey(SIGNATURE));
     expect(r.ok).toBe(false);
     expect(onboarding.guardar).not.toHaveBeenCalled();
     expect(onboarding.padrao).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("login_codex module turned on — same as before", () => {
 
   it("the onboarding key step returns the core refusal and does not record the pattern", async () => {
     onboarding.guardar.mockResolvedValueOnce({ ok: false, motivo: "assinatura_so_pelo_login" });
-    const r = await salvarChaveDaIa(formOfKey(SIGNATURE));
+    const r = await saveAiKey(formOfKey(SIGNATURE));
     expect(r).toEqual({ ok: false, erro: expect.stringMatching(/login button in AI › Credentials/) });
     expect(onboarding.padrao).not.toHaveBeenCalled();
   });

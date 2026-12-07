@@ -4,38 +4,38 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export const CHAVE_DAS_SECOES_RECOLHIDAS = "dossie:secoes-recolhidas";
+export const COLLAPSED_SECTIONS_KEY = "dossie:secoes-recolhidas";
 
-export type IdDeSecao = "contato" | "numeros-do-negocio" | "dados-do-negocio" | "linha-do-tempo";
+export type SectionId = "contato" | "numeros-do-negocio" | "dados-do-negocio" | "linha-do-tempo";
 
 function save(closed: Set<string>): void {
   try {
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify([...closed]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify([...closed]));
   } catch {
     // Storage bloqueado (aba privada, política de cookies): o clique continua
     // valendo nesta sessão; só não sobrevive a um F5.
   }
 }
 
-export interface SecoesRecolhiveis {
+export interface CollapsibleSections {
   fechadas: Set<string>;
-  alternar: (id: IdDeSecao) => void;
-  abrir: (id: IdDeSecao) => void;
+  alternar: (id: SectionId) => void;
+  abrir: (id: SectionId) => void;
 }
 
-export function useSecoesRecolhidas(): SecoesRecolhiveis {
+export function useCollapsedSections(): CollapsibleSections {
   const [closedLocal, setClosed] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS);
+      const saved = window.localStorage.getItem(COLLAPSED_SECTIONS_KEY);
       if (saved) setClosed(new Set(JSON.parse(saved) as string[]));
     } catch {
       // Valor corrompido ou storage bloqueado — tudo aberto, que é o padrão.
     }
   }, []);
 
-  const toggle = useCallback((id: IdDeSecao) => {
+  const toggle = useCallback((id: SectionId) => {
     setClosed((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -45,7 +45,7 @@ export function useSecoesRecolhidas(): SecoesRecolhiveis {
     });
   }, []);
 
-  const open = useCallback((id: IdDeSecao) => {
+  const open = useCallback((id: SectionId) => {
     setClosed((prev) => {
       if (!prev.has(id)) return prev;
       const next = new Set(prev);
@@ -59,16 +59,16 @@ export function useSecoesRecolhidas(): SecoesRecolhiveis {
 }
 
 interface Props {
-  id: IdDeSecao;
+  id: SectionId;
   titulo: string;
   recolhida: boolean;
-  aoAlternar: (id: IdDeSecao) => void;
+  aoAlternar: (id: SectionId) => void;
   children: ReactNode;
   conteudoRecolhido?: ReactNode;
   className?: string;
 }
 
-export function SecaoDoDossie({
+export function DossierSection({
   id,
   titulo: title,
   recolhida: collapsed,

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { outputBranding } from "@/lib/branding/saida";
@@ -143,7 +143,7 @@ export default async function LoginPage({
         </div>
       )}
       <LoginForm next={next} email={invitation?.email} />
-      <EntrarComGoogle next={next} />
+      <SignInWithGoogle next={next} />
       <div className="space-y-2 text-center text-sm">
         <p>
           <Link

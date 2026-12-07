@@ -9,7 +9,7 @@ export interface DeleteTenantPayload {
   motivo: string;
 }
 
-export interface ResultadoDaExclusaoNaTela {
+export interface DisplayDeletionResult {
   slug: string;
   contagens: Record<string, number>;
   canais: Array<{ id: string; provedor: string; desfecho: "ok" | "falhou" | "nao_se_aplica" }>;
@@ -23,7 +23,7 @@ export function useDeleteTenant() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, confirmacao: confirmation, motivo: reason }: DeleteTenantPayload) =>
-      apiClient.post<{ data: ResultadoDaExclusaoNaTela }>(`/api/v1/admin/tenants/${id}/delete`, {
+      apiClient.post<{ data: DisplayDeletionResult }>(`/api/v1/admin/tenants/${id}/delete`, {
         confirmacao: confirmation,
         motivo: reason,
       }),

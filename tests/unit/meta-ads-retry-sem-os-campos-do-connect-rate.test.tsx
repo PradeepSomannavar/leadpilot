@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import { logger } from "@/lib/logger";
 import {
   MISSING_CONNECT_RATE_NOTICE,
@@ -162,7 +162,7 @@ describe("invalid field when reading insights: repetition without the two new na
     expect(rows[0]?.gasto).toBe(364.63);
 
     render(
-      <TabelaDeCampanhas
+      <CampaignsTable
         linhas={rows}
         moeda="BRL"
         avisos={[MISSING_CONNECT_RATE_NOTICE]}
@@ -231,7 +231,7 @@ describe("invalid field when reading insights: repetition without the two new na
 
     expect(rows[0]?.connectRate).toBe(48);
 
-    render(<TabelaDeCampanhas linhas={rows} moeda="BRL" />);
+    render(<CampaignsTable linhas={rows} moeda="BRL" />);
     const body = screen.getAllByRole("row")[1];
     if (!body) throw new Error("esperava a linha da campanha");
     const celulas = within(body).getAllByRole("cell");

@@ -12,7 +12,7 @@ interface DecideArgs {
   approvedSeq: number;
 }
 
-export function useDecidirProximaAcao(pipelineId: string) {
+export function useDecideNextAction(pipelineId: string) {
   const qc = useQueryClient();
   const queryKey = ["board", pipelineId] as const;
 

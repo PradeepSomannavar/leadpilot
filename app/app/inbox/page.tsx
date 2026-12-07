@@ -7,7 +7,7 @@ import { InboxLayout } from "@/components/inbox/InboxLayout";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { readDraft, type DraftNotice } from "@/lib/inbox/rascunho-sugerido";
-import { carregarModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
+import { loadSidebarModules } from "@/app/actions/inbox/modulosDaLateral";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox" };
@@ -43,7 +43,7 @@ export default async function InboxPage({
   // same reason as `sidebar_collapsed` (`app/app/layout.tsx`):
   const panelCollapsed = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
   // THIS PERSON'S SIDEBAR (#3008): which modules and in what order.
-  const { modulos: sidebarModules } = await carregarModulosDaLateral();
+  const { modulos: sidebarModules } = await loadSidebarModules();
   // ?rascunho= is the inbox endpoint of issue #1611: the text lives on the
   // server, and the URL carries only the ID.
   let draftNotice: DraftNotice | null = null;

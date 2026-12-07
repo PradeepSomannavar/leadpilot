@@ -11,7 +11,7 @@ import { createCallSchema, listCallsQuerySchema } from "@/lib/schemas/calls";
 import { validateRequest } from "@/lib/schemas/_validate";
 import { createClient } from "@/lib/supabase/server";
 import { originateCall } from "@/lib/voip/ariClient";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ const LIST_COLS =
  * Maps the shared vocabulary (status from the upstream WaCalls binary and
  * free-form end_reason) to the richer vocabulary the SIP calls screen always …
  */
-export function mapStatusParaApi(status: string, endReason: string | null): string {
+export function mapStatusForApi(status: string, endReason: string | null): string {
   if (status === "connected") return "in_progress";
   if (status !== "ended") return "ringing"; // starting|ringing
   switch (endReason) {
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // Calls with staff stay HIDDEN (spec 21, step 14): they disappear from history
   // and return only when unmarked.
-  const pessoais = await idsDeContatosPessoais(supabase, activeOrg.orgId);
+  const pessoais = await personalContactIds(supabase, activeOrg.orgId);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   const rows = (data ?? []).map((row) => {
-    const apiStatus = mapStatusParaApi(row.status, row.end_reason);
+    const apiStatus = mapStatusForApi(row.status, row.end_reason);
     return {
       id: row.id,
       direction: row.direction,

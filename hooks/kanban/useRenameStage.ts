@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { chaveDoQuadro } from "./useBoard";
+import { boardKey } from "./useBoard";
 import type { BoardData } from "@/lib/kanban/types";
 
 interface RenameArgs {
@@ -13,7 +13,7 @@ interface RenameArgs {
 
 export function useRenameStage(pipelineId: string) {
   const qc = useQueryClient();
-  const queryKey = chaveDoQuadro(pipelineId);
+  const queryKey = boardKey(pipelineId);
 
   return useMutation({
     mutationFn: ({ stageId, name }: RenameArgs) =>

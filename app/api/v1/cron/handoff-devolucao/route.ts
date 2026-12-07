@@ -27,7 +27,7 @@ const SCAN_LIMIT = 500;
 /** What acts is the product, not a person — `emitLeadActivity` writes as the system. */
 const CRON_ACTOR = { type: "webhook_source", id: "cron:handoff-devolucao" } as const;
 
-export interface DevolucaoResultado {
+export interface HandoffReturnResult {
   organizacoes: number;
   examinadas: number;
   devolvidas: number;
@@ -95,11 +95,11 @@ async function sessionsWithAgent(
   return out;
 }
 
-export async function devolverHandoffsVencidos(
+export async function returnExpiredHandoffs(
   admin: SupabaseClient,
   requestId: string,
   now: Date = new Date(),
-): Promise<DevolucaoResultado> {
+): Promise<HandoffReturnResult> {
   const deadlineByOrg = await deadlinesByOrganization(admin);
   if (deadlineByOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
   const orgIds = [...deadlineByOrg.keys()];
@@ -181,9 +181,9 @@ async function handle(req: NextRequest): Promise<Response> {
   // THE IDLE FLOOR (#3731): with no conversation in human service there is no handoff to return.
   if (await idleResource("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let resultado: DevolucaoResultado;
+  let resultado: HandoffReturnResult;
   try {
-    resultado = await devolverHandoffsVencidos(createAdminClient(), requestId);
+    resultado = await returnExpiredHandoffs(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[handoff-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),

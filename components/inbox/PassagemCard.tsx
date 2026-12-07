@@ -5,7 +5,7 @@ import { useId } from "react";
 import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type { HandoffCard } from "@/lib/escalacao/cartao-da-passagem";
 import { Robot, Warning } from "@/lib/ui/icons";
@@ -17,9 +17,9 @@ interface Props {
   assumindo: boolean;
 }
 
-export function PassagemCard({ cartao: card, contatoId: contactId, onAssumir: onClaim, assumindo: claiming }: Props) {
+export function ConversationHandoffCard({ cartao: card, contatoId: contactId, onAssumir: onClaim, assumindo: claiming }: Props) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const titleId = useId();
   const time = format(new Date(card.criadoEm), "dd/MM HH:mm", { locale: localeOfData });
 

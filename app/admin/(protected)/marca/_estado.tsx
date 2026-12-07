@@ -79,7 +79,7 @@ function OriginRow({ campo: fieldLabel, valor: value }: { campo: string; valor: 
   );
 }
 
-export function EstadoDaMarca({
+export function BrandingState({
   origens,
   definidoNestaTela: definedOnThisScreen,
   fallbackEm,

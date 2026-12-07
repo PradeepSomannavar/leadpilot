@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** The time chosen by the agent, and whether it reached its limit. */
-export function PlanoDeTempoBloco({ plano, nos: authors, decididoRelativo: decidedRelative }: Props) {
+export function TimePlanBlock({ plano, nos: authors, decididoRelativo: decidedRelative }: Props) {
   const t = useT();
   if (!plano) return null;
   const byId = Object.fromEntries(authors.map((n) => [n.id, n]));

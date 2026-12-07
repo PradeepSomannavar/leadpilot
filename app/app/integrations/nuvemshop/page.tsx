@@ -8,7 +8,7 @@ import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isConfigured } from "@/lib/nuvemshop/config";
 import { ConnectButton, DisconnectButton } from "./_components/ConnectButton";
-import { EstadoDoCatalogo } from "./_components/EstadoDoCatalogo";
+import { CatalogState } from "./_components/EstadoDoCatalogo";
 import { StatusToast } from "./_components/StatusToast";
 import { Suspense } from "react";
 import { tagDeIdioma } from "@/lib/i18n/datas";
@@ -168,7 +168,7 @@ export default async function NuvemshopIntegrationPage() {
               </div>
             </CardContent>
           </Card>
-          <EstadoDoCatalogo podePreparar={canPrepare} />
+          <CatalogState podePreparar={canPrepare} />
         </div>
       )}
     </div>

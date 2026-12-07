@@ -26,15 +26,15 @@ vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({ isLoading: false, isError: false, data: { data: contact }, refetch: vi.fn() }),
 }));
 vi.mock("@/hooks/contacts/useSemInteresse", () => ({
-  useMarcarSemInteresse: () => ({ mutate: markMutate, isPending: false }),
-  useDesfazerSemInteresse: () => ({ mutate: undoMutate, isPending: false }),
+  useMarkNotInterested: () => ({ mutate: markMutate, isPending: false }),
+  useUndoNotInterested: () => ({ mutate: undoMutate, isPending: false }),
 }));
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: () => ({ data: null }) }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
 const BASE = {

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ConexaoCaidaBanner } from "@/components/app/ConexaoCaidaBanner";
+import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { AuthUser, Role } from "@/lib/auth/types";
@@ -23,7 +23,7 @@ const support: NonNullable<AuthUser["support"]> = {
 };
 function view(role: Role, locale: "pt-BR" | "es", who = baseUser, falls: DisconnectedConnection[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
   return <AuthProvider user={who} activeOrg={{ orgId: "org", name: "Organization", role }}>
-    <IdiomaProvider locale={locale}><ConexaoCaidaBanner caidas={falls} /></IdiomaProvider>
+    <IdiomaProvider locale={locale}><ConnectionDownBanner caidas={falls} /></IdiomaProvider>
   </AuthProvider>;
 }
 const copy = {

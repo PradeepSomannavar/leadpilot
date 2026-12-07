@@ -13,18 +13,18 @@ import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
 import { queueControls, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
 import { applyMarkers, labelMode } from "@/lib/inbox/marcador-da-conversa";
 import { createClient } from "@/lib/supabase/server";
-import { idsDeContatosPessoais } from "../_handler";
+import { personalContactIds } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
 /** A pair ready to become a predicate: column and value. */
-export type FiltroDeContagem = readonly [column: string, value: string | boolean];
+export type CountFilter = readonly [column: string, value: string | boolean];
 
 /** The AUXILIARY filters the list applied and that the count must apply too. */
-export function filtrosAuxiliaresDaContagem(
+export function auxiliaryCountFilters(
   sp: URLSearchParams,
-): FiltroDeContagem[] {
-  const filters: FiltroDeContagem[] = [];
+): CountFilter[] {
+  const filters: CountFilter[] = [];
   const channel = sp.get("channel_session_id");
   if (channel) filters.push(["channel_session_id", channel]);
   // The assignee chosen by the manager. Only a user id (uuid) is accepted:
@@ -42,7 +42,7 @@ export function filtrosAuxiliaresDaContagem(
 }
 
 /** True when the count should request only unread conversations. */
-export function contagemSoNaoLidas(sp: URLSearchParams): boolean {
+export function unreadOnlyCount(sp: URLSearchParams): boolean {
   return sp.get("unread") === "true";
 }
 
@@ -73,8 +73,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const org = activeOrg.orgId;
   const sp = req.nextUrl.searchParams;
-  const auxiliares = filtrosAuxiliaresDaContagem(sp);
-  const soNaoLidas = contagemSoNaoLidas(sp);
+  const auxiliares = auxiliaryCountFilters(sp);
+  const soNaoLidas = unreadOnlyCount(sp);
   // ⚠️ The badge counts the SAME thing the list shows, so the marker is read
   // with `getAll` and `modo` travels along (#1274).
   const markers = sp.getAll("tag");
@@ -82,11 +82,11 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // ⚠️ EVERY count is born here, and leaves here already with `organization_id`
   // AND the auxiliary filters. Inheriting removes the option to forget:
-  const personalIds = await idsDeContatosPessoais(supabase, org);
+  const personalIds = await personalContactIds(supabase, org);
   // A disabled channel never enters the inbox: the same cut as the list, so badge
   // and tab never diverge.
   const disabledIds = await disabledChannelIds(supabase, org);
-  const countExact = (tabFilters: readonly FiltroDeContagem[] = auxiliares) => {
+  const countExact = (tabFilters: readonly CountFilter[] = auxiliares) => {
     let q = supabase
       .from("conversations")
       .select("id", { count: "exact", head: true })

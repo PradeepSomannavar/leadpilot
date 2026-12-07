@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { PainelDoOperador } from "@/app/app/ai/agents/[id]/_components/PainelDoOperador";
+import { OperatorPanel } from "@/app/app/ai/agents/[id]/_components/PainelDoOperador";
 import { apiClient } from "@/lib/api/client";
 
 const METRICS_EMPTY = {
@@ -25,8 +25,8 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-function renderPanel(overrides: Partial<React.ComponentProps<typeof PainelDoOperador>> = {}) {
-  const props: React.ComponentProps<typeof PainelDoOperador> = {
+function renderPanel(overrides: Partial<React.ComponentProps<typeof OperatorPanel>> = {}) {
+  const props: React.ComponentProps<typeof OperatorPanel> = {
     enabled: false,
     onEnabledChange: vi.fn(),
     model: "",
@@ -42,7 +42,7 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof PainelDoOper
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDoOperador {...props} />
+      <OperatorPanel {...props} />
     </QueryClientProvider>,
   );
   return props;

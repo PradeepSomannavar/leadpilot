@@ -7,7 +7,7 @@ import {
   createLeadHandler,
   updateLeadHandler,
   moveLeadHandler,
-  retomarLeadHandler,
+  resumeLeadHandler,
 } from "@/app/api/v1/leads/_handler";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
 import { checkCustomFields } from "../conferencia-de-campos";
@@ -435,7 +435,7 @@ export const crmResumeLead: McpToolDefinition<typeof resumeInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const lead = await retomarLeadHandler(
+    const lead = await resumeLeadHandler(
       ctx.supabase,
       {
         organization_id: ctx.organizationId,

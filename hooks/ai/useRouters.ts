@@ -106,20 +106,20 @@ export function useRouter(id: string, initial?: RouterDetailState) {
   });
 }
 
-export interface EstagioDoFunil {
+export interface PipelineStageSummary {
   id: string;
   name: string;
   is_won: boolean;
   is_lost: boolean;
 }
 
-export function useEstagiosDoFunil(pipelineId: string | null) {
+export function usePipelineStageSummaries(pipelineId: string | null) {
   return useQuery({
     queryKey: ["roteador-estagios-do-funil", pipelineId],
     enabled: !!pipelineId,
     staleTime: 60_000,
     queryFn: async () => {
-      const res = await apiClient.get<{ data: EstagioDoFunil[] }>(
+      const res = await apiClient.get<{ data: PipelineStageSummary[] }>(
         `/api/v1/pipelines/${encodeURIComponent(pipelineId as string)}/stages`,
       );
       return (res.data ?? []).filter((e) => !e.is_won && !e.is_lost);

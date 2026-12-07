@@ -11,7 +11,7 @@ import { float32ToInt16LE, int16LEToFloat32 } from "@/lib/wacalls/pcm";
 
 export type VoiceCallStatus = "starting" | "ringing" | "connected" | "ended";
 
-export type EstadoDaMidia = "ociosa" | "negociando" | "aberta" | "com_audio" | "sem_rota" | "caiu" | "falhou";
+export type MediaState = "ociosa" | "negociando" | "aberta" | "com_audio" | "sem_rota" | "caiu" | "falhou";
 
 const OPENING_DEADLINE_MS = 12_000;
 
@@ -28,7 +28,7 @@ export interface VoiceCallRow {
   created_by?: string | null;
 }
 
-export interface FimDaChamada {
+export interface CallEnd {
   id: string;
   contact_id: string | null;
   end_reason: string | null;
@@ -40,7 +40,7 @@ interface VoiceCallsListResponse {
   data: VoiceCallRow[];
 }
 
-export function mesclarRespostaDaChamada(
+export function mergeCallResponse(
   current: VoiceCallRow | null,
   response: VoiceCallRow,
 ): VoiceCallRow {
@@ -105,7 +105,7 @@ const STATUS_ORDER: Record<VoiceCallStatus, number> = {
   ended: 3,
 };
 
-export const RECONCILIAR_CHAMADA_MS = 10_000;
+export const RECONCILE_CALL_MS = 10_000;
 
 function isRelevant(row: VoiceCallRow): boolean {
   return row.status !== "ended";
@@ -119,7 +119,7 @@ export function useVoiceCallSession(remoteAudioRef: RefObject<HTMLAudioElement |
   const [call, setCall] = useState<VoiceCallRow | null>(null);
   const [muted, setMuted] = useState(false);
   const [connectingMedia, setConnectingMedia] = useState(false);
-  const [mediaState, setMediaState] = useState<EstadoDaMidia>("ociosa");
+  const [mediaState, setMediaState] = useState<MediaState>("ociosa");
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
@@ -131,7 +131,7 @@ export function useVoiceCallSession(remoteAudioRef: RefObject<HTMLAudioElement |
   const isAcceptingRef = useRef(false);
   const closingRef = useRef(false);
   const [closing, setClosing] = useState(false);
-  const [lastEnd, setLastEnd] = useState<FimDaChamada | null>(null);
+  const [lastEnd, setLastEnd] = useState<CallEnd | null>(null);
   const channelOpenedRef = useRef(false);
   const mediaAttemptedRef = useRef<string | null>(null);
   const mediaGenerationRef = useRef(0);
@@ -433,7 +433,7 @@ export function useVoiceCallSession(remoteAudioRef: RefObject<HTMLAudioElement |
   const liveCallId = call && isRelevant(call) ? call.id : null;
   useEffect(() => {
     if (!liveCallId) return;
-    const interval = setInterval(() => void reconcile(), RECONCILIAR_CHAMADA_MS);
+    const interval = setInterval(() => void reconcile(), RECONCILE_CALL_MS);
     const onReturn = () => {
       if (document.visibilityState === "visible") void reconcile();
     };
@@ -464,7 +464,7 @@ export function useVoiceCallSession(remoteAudioRef: RefObject<HTMLAudioElement |
     }
     storeMarkOfTab(created.id);
     lastCallRef.current = created.id;
-    setCall((current) => mesclarRespostaDaChamada(current, created));
+    setCall((current) => mergeCallResponse(current, created));
     void connectMedia(created.id);
   }, [canEnable, connectMedia]);
 

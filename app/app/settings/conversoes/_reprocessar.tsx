@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function ReprocessarConversao({
+export function ReprocessConversion({
   leadId,
   idioma,
   evento = "Purchase",

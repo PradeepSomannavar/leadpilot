@@ -5,9 +5,9 @@ import { useEffect } from "react";
 
 import { shouldEmitSignal, SIGNAL_INTERVAL_SECONDS } from "@/lib/atendimento/presenca";
 
-export const URL_DO_SINAL_DE_PRESENCA = "/api/v1/attendants/presence";
+export const PRESENCE_SIGNAL_URL = "/api/v1/attendants/presence";
 
-export function useSinalDePresenca(active: boolean): void {
+export function usePresenceSignal(active: boolean): void {
   useEffect(() => {
     if (!active) return;
 
@@ -18,7 +18,7 @@ export function useSinalDePresenca(active: boolean): void {
       const now = new Date();
       if (stopped || !shouldEmitSignal({ ultimoEnvioEm: lastSentAt, now: now })) return;
       lastSentAt = now;
-      void fetch(URL_DO_SINAL_DE_PRESENCA, {
+      void fetch(PRESENCE_SIGNAL_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

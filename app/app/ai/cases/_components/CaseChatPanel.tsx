@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { useCaseChat, useAskCase, type CaseChatMessage } from "@/hooks/ai/useCaseChat";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { failurePhrase } from "@/lib/ai/conversa-do-caso/frases";
 import { ApiError } from "@/lib/api/types";
@@ -41,7 +41,7 @@ function isKnownReason(reason: string | null): reason is KnownReason {
 
 export function CaseChatPanel({ caseId }: { caseId: string }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   const { data, isLoading, error: queryError } = useCaseChat(caseId);
   const ask = useAskCase();
   const [question, setQuestion] = useState("");

@@ -33,8 +33,8 @@ import {
 } from "@/lib/prospecting/schema";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { ProspectingAgentBuilder, type CreatedProspectingAgent } from "./_create-agent";
-import { AuditoriaDoCandidato, type PreviaDaAbordagem } from "./_auditoria-site";
-import { BaixarLista } from "./_baixar-lista";
+import { CandidateAudit, type OutreachPreview } from "./_auditoria-site";
+import { DownloadList } from "./_baixar-lista";
 import type { ProspectingAgentSetupInput } from "@/lib/prospecting/agent-setup-schema";
 import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
 import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
@@ -728,11 +728,11 @@ export function ProspectingClient() {
       t("Website reanalyzed."),
     );
   }
-  async function preverAbordagem(candidateId: string): Promise<PreviaDaAbordagem | null> {
+  async function preverAbordagem(candidateId: string): Promise<OutreachPreview | null> {
     if (!campaign) return null;
     setBusy(true);
     try {
-      const res = await apiClient.post<{ data: PreviaDaAbordagem }>("/api/v1/prospecting", {
+      const res = await apiClient.post<{ data: OutreachPreview }>("/api/v1/prospecting", {
         action: "prever_abordagem",
         id: campaign.id,
         candidate_id: candidateId,
@@ -1401,7 +1401,7 @@ export function ProspectingClient() {
                       lista só das não abordadas o botão sumia justamente nela.
                       A contagem é do servidor (`_baixar-lista.tsx`).
                     */}
-                    {candidates.length > 0 && <BaixarLista campaignId={campaign.id} />}
+                    {candidates.length > 0 && <DownloadList campaignId={campaign.id} />}
                     {/* #4359: o cartão aberto de uma campanha arquivada continua
                         acessível (a lista principal é que a esconde). */}
                     {archivedAt(campaign.config) !== null && (
@@ -2520,7 +2520,7 @@ export function ProspectingClient() {
                               )}
                             </td>
                             <td className="max-w-80 p-4 align-top">
-                              <AuditoriaDoCandidato
+                              <CandidateAudit
                                 candidateId={c.id}
                                 data={c.data}
                                 ofertas={ofertasDaCampanha}

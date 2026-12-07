@@ -10,9 +10,9 @@ import { McpAuthError } from "@/lib/mcp/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  alterarAgendamentoHandler,
-  cancelarAgendamentoHandler,
-  marcarAgendamentoHandler,
+  updateAppointmentHandler,
+  cancelAppointmentHandler,
+  bookAppointmentHandler,
 } from "./_handler";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -21,9 +21,9 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("./_handler", () => ({
-  marcarAgendamentoHandler: vi.fn(async () => ({ id: "ag-1", status: "pending" })),
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
+  bookAppointmentHandler: vi.fn(async () => ({ id: "ag-1", status: "pending" })),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
 }));
 
 vi.mock("@/lib/mcp/auth", async () => {
@@ -83,8 +83,8 @@ describe("POST /api/v1/agenda/agendamentos — browser session", () => {
     const res = await POST(postReq());
 
     expect(res.status).toBe(201);
-    expect(vi.mocked(marcarAgendamentoHandler).mock.calls[0]?.[0]).toBe(FAKE_SESSION_CLIENT);
-    expect(vi.mocked(marcarAgendamentoHandler).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(bookAppointmentHandler).mock.calls[0]?.[0]).toBe(FAKE_SESSION_CLIENT);
+    expect(vi.mocked(bookAppointmentHandler).mock.calls[0]?.[1]).toMatchObject({
       organization_id: ORG_ID,
       actor: { type: "user", id: USER_ID },
     });
@@ -99,7 +99,7 @@ describe("POST /api/v1/agenda/agendamentos — browser session", () => {
     const res = await POST(postReq());
 
     expect(res.status).toBe(401);
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
   });
 });
 
@@ -125,8 +125,8 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (process monitoring)", () 
 
     expect(res.status).toBe(201);
     expect(requireRole).not.toHaveBeenCalled();
-    expect(vi.mocked(marcarAgendamentoHandler).mock.calls[0]?.[0]).toBe(FAKE_ADMIN_CLIENT);
-    expect(vi.mocked(marcarAgendamentoHandler).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(bookAppointmentHandler).mock.calls[0]?.[0]).toBe(FAKE_ADMIN_CLIENT);
+    expect(vi.mocked(bookAppointmentHandler).mock.calls[0]?.[1]).toMatchObject({
       organization_id: ORG_ID,
       actor: { type: "api_token", id: "tok-1" },
     });
@@ -156,9 +156,9 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (process monitoring)", () 
     ];
 
     expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(cancelarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
+    expect(updateAppointmentHandler).not.toHaveBeenCalled();
+    expect(cancelAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("invalid/revoked Bearer → 401, no handler call", async () => {
@@ -169,7 +169,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (process monitoring)", () 
     const res = await POST(postReq(BODY, { authorization: "Bearer dsk_xxx_yyy" }));
 
     expect(res.status).toBe(401);
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("valid Bearer WITHOUT mcp:write scope → 403, no handler call", async () => {
@@ -178,7 +178,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (process monitoring)", () 
     const res = await POST(postReq(BODY, { authorization: "Bearer dsk_abc_def" }));
 
     expect(res.status).toBe(403);
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
   });
 });
 
@@ -207,7 +207,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer write limit", () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBeTruthy();
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("over the organization limit → 429; handler does not run", async () => {
@@ -219,7 +219,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer write limit", () => {
     const res = await mod.POST(postReq(BODY, { authorization: "Bearer dsk_abc_def" }));
 
     expect(res.status).toBe(429);
-    expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("organization_id in the body is ignored: the organization comes from the TOKEN ROW", async () => {
@@ -230,7 +230,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer write limit", () => {
     );
 
     expect(res.status).toBeLessThan(300);
-    expect(vi.mocked(marcarAgendamentoHandler).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(bookAppointmentHandler).mock.calls[0]?.[1]).toMatchObject({
       organization_id: ORG_ID,
     });
   });
@@ -258,13 +258,13 @@ describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
 
   it("only `title` → 200, and the handler receives the TRIMMED title", async () => {
     sessionIsValid();
-    vi.mocked(alterarAgendamentoHandler).mockResolvedValue({ id: ID, title: "Follow-up" });
+    vi.mocked(updateAppointmentHandler).mockResolvedValue({ id: ID, title: "Follow-up" });
     const { PATCH } = await import("./route");
 
     const res = await PATCH(patchReq({ id: ID, title: "  Retorno  " }));
 
     expect(res.status).toBe(200);
-    expect(vi.mocked(alterarAgendamentoHandler).mock.calls[0]?.[2]).toEqual({
+    expect(vi.mocked(updateAppointmentHandler).mock.calls[0]?.[2]).toEqual({
       id: ID,
       title: "Follow-up",
     });
@@ -280,7 +280,7 @@ describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
     };
 
     expect(res.status).toBe(422);
-    expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(updateAppointmentHandler).not.toHaveBeenCalled();
     expect(body.error?.details?.title).toEqual(["The appointment title can't be empty."]);
     expect(JSON.stringify(body)).not.toContain("Informe pelo menos um campo");
   });
@@ -292,7 +292,7 @@ describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
     const res = await PATCH(patchReq({ id: ID, title: "   " }));
 
     expect(res.status).toBe(422);
-    expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(updateAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("no fields is still rejected — and the handler does not run", async () => {
@@ -303,7 +303,7 @@ describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
     const body = (await res.json()) as { error?: { details?: Record<string, unknown> } };
 
     expect(res.status).toBe(422);
-    expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(updateAppointmentHandler).not.toHaveBeenCalled();
     expect(body.error?.details).toEqual({});
   });
 });

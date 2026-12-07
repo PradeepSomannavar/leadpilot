@@ -4,8 +4,8 @@ const deps = vi.hoisted(() => ({ audit: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 
 import {
-  alterarAgendamentoHandler,
-  cancelarAgendamentoHandler,
+  updateAppointmentHandler,
+  cancelAppointmentHandler,
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -84,7 +84,7 @@ it("attendant on a colleague's appointment with option disabled: rejects WITHOUT
   const callsLocal: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal);
 
-  await expect(cancelarAgendamentoHandler(sb, ctxOf("agent", OTHER), cancellation)).rejects.toMatchObject(
+  await expect(cancelAppointmentHandler(sb, ctxOf("agent", OTHER), cancellation)).rejects.toMatchObject(
     { status: 403, code: "appointment_do_colega" },
   );
 
@@ -97,7 +97,7 @@ it("attendant on OWN appointment with option disabled: cancels", async () => {
   const callsLocal2: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal2);
 
-  const saved = await cancelarAgendamentoHandler(sb, ctxOf("agent", OWNER), cancellation);
+  const saved = await cancelAppointmentHandler(sb, ctxOf("agent", OWNER), cancellation);
 
   expect(saved).toMatchObject({ id: APPOINTMENT, status: "cancelled" });
   expect(callsLocal2).toContain("rpc:fn_appointment_change");
@@ -110,7 +110,7 @@ it("manager on a colleague's appointment with option disabled: cancels", async (
   const callsLocal3: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal3);
 
-  const savedLocal = await cancelarAgendamentoHandler(sb, ctxOf("manager", OTHER), cancellation);
+  const savedLocal = await cancelAppointmentHandler(sb, ctxOf("manager", OTHER), cancellation);
 
   expect(savedLocal).toMatchObject({ status: "cancelled" });
   expect(callsLocal3).toContain("rpc:fn_appointment_change");
@@ -120,7 +120,7 @@ it("administrator on a colleague's appointment with option disabled: cancels", a
   const callsLocal4: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal4);
 
-  const savedLocal2 = await cancelarAgendamentoHandler(sb, ctxOf("admin", OTHER), cancellation);
+  const savedLocal2 = await cancelAppointmentHandler(sb, ctxOf("admin", OTHER), cancellation);
 
   expect(savedLocal2).toMatchObject({ status: "cancelled" });
   expect(callsLocal4).toContain("rpc:fn_appointment_change");
@@ -130,7 +130,7 @@ it("attendant on a colleague's appointment with option ENABLED: cancels as befor
   const callsLocal5: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), true, callsLocal5);
 
-  const savedLocal3 = await cancelarAgendamentoHandler(sb, ctxOf("agent", OTHER), cancellation);
+  const savedLocal3 = await cancelAppointmentHandler(sb, ctxOf("agent", OTHER), cancellation);
 
   expect(savedLocal3).toMatchObject({ status: "cancelled" });
   expect(callsLocal5).toContain("rpc:fn_appointment_change");
@@ -139,7 +139,7 @@ it("attendant on a colleague's appointment with option ENABLED: cancels as befor
 it("UNASSIGNED appointment with option disabled: attendant cannot change it, manager can", async () => {
   const callsOfAgent: string[] = [];
   await expect(
-    cancelarAgendamentoHandler(
+    cancelAppointmentHandler(
       sbOfTest(rowOfAppointment(null), false, callsOfAgent),
       ctxOf("agent", OTHER),
       cancellation,
@@ -149,7 +149,7 @@ it("UNASSIGNED appointment with option disabled: attendant cannot change it, man
 
   const callsOfManager: string[] = [];
   await expect(
-    cancelarAgendamentoHandler(
+    cancelAppointmentHandler(
       sbOfTest(rowOfAppointment(null), false, callsOfManager),
       ctxOf("manager", OTHER),
       cancellation,
@@ -161,7 +161,7 @@ it("AI on a colleague's appointment with option disabled: passes (not an attenda
   const callsLocal6: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal6);
 
-  const savedLocal4 = await cancelarAgendamentoHandler(sb, ctxFromAi(), cancellation);
+  const savedLocal4 = await cancelAppointmentHandler(sb, ctxFromAi(), cancellation);
 
   expect(savedLocal4).toMatchObject({ status: "cancelled" });
   expect(callsLocal6).toContain("rpc:fn_appointment_change");
@@ -174,7 +174,7 @@ it("attendant RESCHEDULING a colleague's appointment with option disabled: rejec
   const sb = sbOfTest(rowOfAppointment(OTHER), false, callsLocal7);
 
   await expect(
-    alterarAgendamentoHandler(sb, ctxOf("agent", OWNER), {
+    updateAppointmentHandler(sb, ctxOf("agent", OWNER), {
       id: APPOINTMENT,
       revision: 3,
       starts_at: NEW_START,
@@ -189,7 +189,7 @@ it("attendant on a colleague's appointment with option ENABLED: updates as befor
   const callsLocal8: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OTHER), true, callsLocal8);
 
-  const savedLocal5 = await alterarAgendamentoHandler(sb, ctxOf("agent", OWNER), {
+  const savedLocal5 = await updateAppointmentHandler(sb, ctxOf("agent", OWNER), {
     id: APPOINTMENT,
     revision: 3,
     notes: "anotar o portão de entrada",
@@ -203,7 +203,7 @@ it("manager updating a colleague's appointment with option disabled: passes", as
   const callsLocal9: string[] = [];
   const sb = sbOfTest(rowOfAppointment(OTHER), false, callsLocal9);
 
-  const savedLocal6 = await alterarAgendamentoHandler(sb, ctxOf("manager", OWNER), {
+  const savedLocal6 = await updateAppointmentHandler(sb, ctxOf("manager", OWNER), {
     id: APPOINTMENT,
     revision: 3,
     notes: "encaixe combinado por telefone",

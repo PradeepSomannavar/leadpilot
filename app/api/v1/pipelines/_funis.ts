@@ -15,7 +15,7 @@ const COLUMNS =
   "id, name, slug, description, position, is_default, is_client_pipeline, is_archived";
 
 /** The organization's pipelines, in list order, including archived ones. */
-export async function lerFunis(supabase: Supabase, orgId: string): Promise<EditablePipeline[]> {
+export async function readPipelines(supabase: Supabase, orgId: string): Promise<EditablePipeline[]> {
   const { data, error } = await supabase
     .from("crm_pipelines")
     .select(COLUMNS)
@@ -26,7 +26,7 @@ export async function lerFunis(supabase: Supabase, orgId: string): Promise<Edita
 }
 
 /** What links the pipeline to the rest of the system. */
-export async function lerDependencias(
+export async function readDependencies(
   supabase: Supabase,
   orgId: string,
   pipelineId: string,
@@ -59,7 +59,7 @@ export async function lerDependencias(
 }
 
 /** A pipeline as rendered by the UI — the SAME shape for active and archived. */
-export interface FunilDoCorpo {
+export interface PipelineBody {
   id: string;
   name: string;
   slug: string;
@@ -69,7 +69,7 @@ export interface FunilDoCorpo {
   is_client_pipeline: boolean;
 }
 
-function toUI(f: EditablePipeline): FunilDoCorpo {
+function toUI(f: EditablePipeline): PipelineBody {
   return {
     id: f.id,
     name: f.name,
@@ -87,9 +87,9 @@ function toUI(f: EditablePipeline): FunilDoCorpo {
  * What the UI receives: active pipelines in list order, with archived ones
  * SEPARATE.
  */
-export function corpo(pipelines: EditablePipeline[]): {
-  pipelines: FunilDoCorpo[];
-  arquivados: FunilDoCorpo[];
+export function body(pipelines: EditablePipeline[]): {
+  pipelines: PipelineBody[];
+  arquivados: PipelineBody[];
 } {
   return {
     pipelines: pipelines.filter((f) => !f.is_archived).map(toUI),
@@ -98,7 +98,7 @@ export function corpo(pipelines: EditablePipeline[]): {
 }
 
 /** Translated database rejection — or `null` if the error is not a conflict. */
-export function conflitoDoBanco(
+export function databaseConflict(
   error: { code?: string } | null | undefined,
   pipelineName: string,
   requestId: string,

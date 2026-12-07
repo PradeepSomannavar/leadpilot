@@ -9,15 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { mensagemDeErro } from "@/components/crm-b2b/BuscarEEscolher";
+import { errorMessage } from "@/components/crm-b2b/BuscarEEscolher";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface ContatoSemEmail {
+export interface ContactWithoutEmail {
   id: string;
   rotulo: string;
 }
 
-export function JuntarEmailAoContato({
+export function AddEmailToContact({
   email,
   candidatos: candidates,
   onFeito: onDone,
@@ -25,7 +25,7 @@ export function JuntarEmailAoContato({
   onErro: onError,
 }: {
   email: string;
-  candidatos: ContatoSemEmail[];
+  candidatos: ContactWithoutEmail[];
   onFeito: () => void;
   onCriarContato: () => void;
   onErro: (message: string | null) => void;
@@ -42,7 +42,7 @@ export function JuntarEmailAoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     setSaving(false);
     setChoosing(false);
     if (failure) {

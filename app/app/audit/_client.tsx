@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useMemo, useState } from "react";
@@ -35,7 +35,7 @@ function truncJson(v: unknown, max = 80): string {
 }
 
 export function AuditClient() {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const [actionInput, setActionInput] = useState("");
   const [resourceType, setResourceType] = useState("");

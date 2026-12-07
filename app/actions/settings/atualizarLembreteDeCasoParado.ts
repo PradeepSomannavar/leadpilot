@@ -23,16 +23,16 @@ const reminderSchema = z
   })
   .strict();
 
-export type LembreteDeCasoParado = z.infer<typeof reminderSchema>;
-export type LembreteDeCasoParadoResult = { ok: true } | { ok: false; error: string };
+export type StalledCaseReminder = z.infer<typeof reminderSchema>;
+export type StalledCaseReminderResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Saves the ORGANIZATION's stale case reminder cadence — `case-stale-watcher`
  * reads it to flag cases waiting on the team in the Central dashboard.
  */
-export async function atualizarLembreteDeCasoParado(
-  input: LembreteDeCasoParado,
-): Promise<LembreteDeCasoParadoResult> {
+export async function updateStalledCaseReminder(
+  input: StalledCaseReminder,
+): Promise<StalledCaseReminderResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = reminderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };

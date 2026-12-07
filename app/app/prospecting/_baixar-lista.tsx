@@ -34,7 +34,7 @@ function ehResumo(x: unknown): x is Resumo {
   );
 }
 
-export function BaixarLista({ campaignId }: { campaignId: string }) {
+export function DownloadList({ campaignId }: { campaignId: string }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
   const resumo = useQuery({

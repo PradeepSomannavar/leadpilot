@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { AgendasConectadas, type CalendarCatalog } from "@/components/agenda/AgendasConectadas";
+import { ConnectedCalendars, type CalendarCatalog } from "@/components/agenda/AgendasConectadas";
 import {
-  SincronizacaoDoCompromisso,
+  AppointmentSync,
   type SyncDetail,
 } from "@/components/agenda/SincronizacaoDoCompromisso";
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn() }));
@@ -87,7 +87,7 @@ function open(child: React.ReactNode) {
 }
 describe("seleção explícita de fontes e destino", () => {
   it("escolha atravessa contas, leitura não recebe destino e envia revisões originais", async () => {
-    open(<AgendasConectadas />);
+    open(<ConnectedCalendars />);
     await screen.findByText("Secundária");
     const secondary = screen.getByText("Secundária").parentElement!;
     const readonly = screen.getByText("Read").parentElement!;
@@ -122,7 +122,7 @@ describe("seleção explícita de fontes e destino", () => {
         calendars: [{ ...catalog.calendars[2], sync_error: "Acesso perdido", reading: true }],
       },
     });
-    open(<AgendasConectadas />);
+    open(<ConnectedCalendars />);
     await screen.findByText("Acesso perdido");
     expect(screen.getByText(/Reading allowed\./)).toBeVisible();
     expect(screen.getByText(/Reading in progress; coverage will be confirmed when it finishes\./)).toBeVisible();
@@ -131,7 +131,7 @@ describe("seleção explícita de fontes e destino", () => {
 describe("decisão de conflito e retry no detalhe", () => {
   it("mostra ambos horários e decide com os valores exatos, sem conversão bigint", async () => {
     const saved = vi.fn();
-    open(<SincronizacaoDoCompromisso id="appointment" sync={initial} onSaved={saved} />);
+    open(<AppointmentSync id="appointment" sync={initial} onSaved={saved} />);
     expect(screen.getByText(/Here/)).toBeVisible();
     expect(screen.getByText(/On Google/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Use Google's time" }));
@@ -150,7 +150,7 @@ describe("decisão de conflito e retry no detalhe", () => {
   });
   it("campos outbound oferecem preservar sem importar título e sem botão horárioGoogle", () => {
     open(
-      <SincronizacaoDoCompromisso
+      <AppointmentSync
         id="a"
         sync={{
           ...initial,
@@ -164,7 +164,7 @@ describe("decisão de conflito e retry no detalhe", () => {
   });
   it("presença histórica incompatível e outro dono não ganham autorização", () => {
     open(
-      <SincronizacaoDoCompromisso
+      <AppointmentSync
         id="a"
         sync={{
           ...initial,
@@ -179,7 +179,7 @@ describe("decisão de conflito e retry no detalhe", () => {
   });
   it("retry envia mesma revisão e aparece junto do erro", async () => {
     open(
-      <SincronizacaoDoCompromisso
+      <AppointmentSync
         id="a"
         sync={{ ...initial, conflict: null, error: "Connection unavailable" }}
         onSaved={() => {}}

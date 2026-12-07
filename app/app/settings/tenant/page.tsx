@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
@@ -9,12 +9,12 @@ import { visibleArt15Subparagraphs, controllerArt15 } from "@/lib/legal/art15";
 import { supportedCurrencyOr } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { Art15Form } from "./_art15";
-import { CatalogoDaEmpresaForm } from "./_catalogo";
-import { ZonaDePerigoDaOrganizacao } from "./_danger-zone";
-import { InboxDaEmpresaForm } from "./_inbox";
+import { CompanyCatalogForm } from "./_catalogo";
+import { OrganizationDangerZone } from "./_danger-zone";
+import { CompanyInboxForm } from "./_inbox";
 import { TenantForm } from "./_form";
-import { InterfaceDaEmpresaForm } from "./_interface";
-import { PerfisDoTextoRetidoForm } from "./_permissoes";
+import { CompanyInterfaceForm } from "./_interface";
+import { RetainedTextProfilesForm } from "./_permissoes";
 import { retainedTextRoles } from "@/lib/messaging/texto-retido";
 import { pipelineDealFields } from "@/lib/leads/compras-do-contato";
 import { enabledCapabilities } from "@/lib/organizacao/capacidades";
@@ -71,11 +71,11 @@ export default async function TenantSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={translate("Organization", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Organization", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {translate("Company data, media retention, DPO. Admin only.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       {row && (
         <TenantForm
           initial={{
@@ -108,25 +108,25 @@ export default async function TenantSettingsPage() {
         />
       )}
       {row && (
-        <InterfaceDaEmpresaForm
+        <CompanyInterfaceForm
           initial={row.interface_settings}
           role={activeOrg.role}
           camposDeCompra={camposDeCompra}
         />
       )}
-      {row && <InboxDaEmpresaForm initial={row.interface_settings} />}
+      {row && <CompanyInboxForm initial={row.interface_settings} />}
       {/* Permissões (#4500): quem pode revelar o texto de uma mensagem que o
           contato apagou. Abre VAZIA — o admin marca e salva. */}
-      {row && <PerfisDoTextoRetidoForm inicial={retainedTextRoles(row.settings)} />}
+      {row && <RetainedTextProfilesForm inicial={retainedTextRoles(row.settings)} />}
       {row && (
-        <CatalogoDaEmpresaForm
+        <CompanyCatalogForm
           inicial={{
             apresentacao: enabledCapabilities(row.settings, []).includes("apresentacao_do_catalogo"),
             capacidade: enabledCapabilities(row.settings, []).includes("capacidade_do_produto"),
           }}
         />
       )}
-      {row && <ZonaDePerigoDaOrganizacao displayName={row.display_name} />}
+      {row && <OrganizationDangerZone displayName={row.display_name} />}
     </div>
   );
 }

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import type { Pessoa } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import type { Person } from "@/components/agenda/tipos";
 import {
   PEOPLE_LIST_FIELDS,
   MIN_PEOPLE_LIST_ROLE,
@@ -20,7 +20,7 @@ afterEach(cleanup);
 
 
 const NOW = new Date("2026-09-15T12:00:00");
-const OWNER: Pessoa = { id: "dona", nome: "Ana", trilha: 1 };
+const OWNER: Person = { id: "dona", nome: "Ana", trilha: 1 };
 const ATTENDANT = "atendente";
 
 describe("(a) 'You' belongs to those who are logged in, not those who failed to list", () => {
@@ -69,7 +69,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
 
   it("the owner's panel doesn't write 'You' anywhere", () => {
     render(
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={NOW}
         agora={NOW}
         responsavel={resolveDashboardOwner({
@@ -87,11 +87,11 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
   });
 });
 
-type Props = Partial<ComponentProps<typeof PainelDeMarcacao>>;
+type Props = Partial<ComponentProps<typeof BookingPanel>>;
 
 function build(about: Props = {}) {
   render(
-    <PainelDeMarcacao
+    <BookingPanel
       ancora={NOW}
       agora={NOW}
       responsavel={OWNER}

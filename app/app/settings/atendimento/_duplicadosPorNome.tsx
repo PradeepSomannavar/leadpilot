@@ -9,7 +9,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirDuplicadosPorNome } from "@/app/actions/settings/definirDuplicadosPorNome";
+import { setDuplicatesByName } from "@/app/actions/settings/definirDuplicadosPorNome";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -23,7 +23,7 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function DuplicadosPorNome({
+export function DuplicatesByName({
   ligada,
   idioma,
   podeMudar,
@@ -41,7 +41,7 @@ export function DuplicadosPorNome({
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirDuplicadosPorNome(novo);
+      const r = await setDuplicatesByName(novo);
       if (r.ok) {
         setValor(r.ligado);
         toast.success(t("Option saved."));

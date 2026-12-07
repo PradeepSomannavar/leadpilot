@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { PreviaDoModelo } from "@/components/channels/PreviaDoModelo";
+import { TemplatePreview } from "@/components/channels/PreviaDoModelo";
 import { renderTemplatePreview } from "@/lib/channels/meta/render-template";
 import { templateSource, templateRoute } from "@/lib/channels/templates-fonte";
 import { readContent } from "@/lib/channels/template-conteudo";
@@ -56,7 +56,7 @@ function textOfTemplate(template: TemplateApproved): string {
   return readContent(template.components ?? []).body?.trim() || template.name;
 }
 
-export function JanelaFechadaAviso({
+export function ClosedWindowNotice({
   conversationId,
   provider,
   motivo: reason,
@@ -195,7 +195,7 @@ export function JanelaFechadaAviso({
         </div>
       )}
 
-      {preview && <PreviaDoModelo previa={preview} />}
+      {preview && <TemplatePreview previa={preview} />}
 
       {slots.length > 0 && (
         <div className="mt-2 flex flex-col gap-2">

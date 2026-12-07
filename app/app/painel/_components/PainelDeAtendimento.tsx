@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
 import { useT } from "@/hooks/i18n/useT";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -76,14 +76,14 @@ function Coluna<C extends Conversa>({
   );
 }
 
-export function PainelDeAtendimento() {
+export function CustomerServiceDashboard() {
   const t = useT();
   const { activeOrg } = useAuth();
   const orgId = activeOrg?.orgId ?? null;
   const { data: numeros } = useChannelSessions();
   const [numero, setNumero] = useState<string>("");
 
-  const { data: automaticoDaOrg } = useAutomaticoAtivo();
+  const { data: automaticoDaOrg } = useAutomationEnabled();
   const fuso = activeOrg?.timezone;
   const consultas = dashboardQueries({ numero, automaticoDaOrg, fuso });
 

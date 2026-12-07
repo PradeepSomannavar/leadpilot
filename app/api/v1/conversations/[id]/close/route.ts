@@ -29,7 +29,7 @@ interface RouteContext {
  * The return outcome, as the UI needs to read it. `null` = no return was
  * requested (conversation without a locked contact, or an older API client):
  */
-export type DesfechoDaDevolucao = { ok: true } | { ok: false; motivo: string };
+export type ReturnOutcome = { ok: true } | { ok: false; motivo: string };
 
 export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // (2) MAKE THE CHOICE BEFORE CLOSING — this order fixes the CR (#3323).
   const assignee = visible.assigned_to_user_id ?? null;
-  const returnOutcome: DesfechoDaDevolucao | null = parsed.data.devolver_ao_automatico !== true
+  const returnOutcome: ReturnOutcome | null = parsed.data.devolver_ao_automatico !== true
     ? null
     : assignee !== null && assignee !== user.id && !roleAtLeast(authz.org.role, "manager")
       ? { ok: false, motivo: "conversa_de_outro_atendente" }
@@ -151,7 +151,7 @@ async function returnBeforeClosing(deps: {
   actor: Actor;
   requestId: string;
   expectedAssignee: string | null;
-}): Promise<DesfechoDaDevolucao> {
+}): Promise<ReturnOutcome> {
   const result: ResumeResult = await returnCustomerServiceToAgent(
     {
       supabase: deps.supabase,

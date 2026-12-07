@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
-import { CssPersonalizado } from "./_css-personalizado";
-import { TemaDaPlataforma } from "./_tema-da-plataforma";
+import { CustomCss } from "./_css-personalizado";
+import { PlatformTheme } from "./_tema-da-plataforma";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   installationCustomCss,
@@ -21,7 +21,7 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDaMarca } from "./_form";
+import { BrandingForm } from "./_form";
 
 export const metadata = { title: "Installation branding" };
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export default async function Page() {
         </p>
       </div>
 
-      <FormularioDaMarca
+      <BrandingForm
         gravada={{
           app_name: row?.app_name ?? null,
           logo_url: row?.logo_url ?? null,
@@ -100,7 +100,7 @@ export default async function Page() {
         fallbackEm={readableTimestamp(row?.fallback_at ?? null, tagDeIdioma(language))}
         fallbackMotivo={row?.fallback_reason ?? null}
       />
-      <TemaDaPlataforma
+      <PlatformTheme
         // Only what the selector displays: the platform READ checks the ID in
         // the database on every render, so the screen need not pass the whole theme.
         temas={installedThemes.map((installedTheme) => ({
@@ -111,7 +111,7 @@ export default async function Page() {
         }))}
         escolhido={selectedTheme}
       />
-      <CssPersonalizado
+      <CustomCss
         gravado={customCss}
         gravadoEscuro={darkCustomCss}
         erroAtual={cssValidation.erro}

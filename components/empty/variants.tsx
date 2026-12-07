@@ -155,7 +155,7 @@ export function EmptyFilterResults({ primary, secondary }: VariantProps = {}) {
   );
 }
 
-export function EmptyAgenda({ primary, secondary }: VariantProps = {}) {
+export function EmptyCalendar({ primary, secondary }: VariantProps = {}) {
   const t = useT();
   return (
     <EmptyState

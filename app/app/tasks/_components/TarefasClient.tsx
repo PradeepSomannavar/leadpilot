@@ -21,22 +21,22 @@ import { useSectors, type Sector } from "@/hooks/team/useSectors";
 import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tarefas/filtro-de-responsavel";
 import type { NewTask, TaskStatus, Task } from "@/lib/tarefas/tipos";
 
-import { CalendarioDeTarefas } from "./CalendarioDeTarefas";
-import { FormularioDeTarefa } from "./FormularioDeTarefa";
-import { ListaDeTarefas } from "./ListaDeTarefas";
-import { QuadroDeTarefas } from "./QuadroDeTarefas";
+import { TaskCalendar } from "./CalendarioDeTarefas";
+import { TaskForm } from "./FormularioDeTarefa";
+import { TaskList } from "./ListaDeTarefas";
+import { TaskBoard } from "./QuadroDeTarefas";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /** "aberto" não é uma situação do banco: é o filtro que a tela abre por padrão. */
 type FiltroDeSituacao = "aberto" | TaskStatus;
 
 /** Um funil do seletor. A lista vem da página (servidor): `GET /api/v1/pipelines` exige manager. */
-export interface FunilDoFiltro {
+export interface FilterPipeline {
   id: string;
   name: string;
 }
 
-export function TarefasClient({
+export function TasksClient({
   podeEditar,
   minhasDeInicio = false,
   funis = [],
@@ -44,7 +44,7 @@ export function TarefasClient({
 }: {
   podeEditar: boolean;
   minhasDeInicio?: boolean;
-  funis?: FunilDoFiltro[];
+  funis?: FilterPipeline[];
   /** Módulo opcional de setores (doc 213), lido no servidor pela página. Ausente = desligado. */
   setoresLigados?: boolean;
 }) {
@@ -342,7 +342,7 @@ export function TarefasClient({
               régua é a mesma `md` do seletor. */}
           {modo === "quadro" && (
             <div data-testid="tarefas-quadro-wrap" className="hidden md:block">
-              <QuadroDeTarefas
+              <TaskBoard
                 podeEditar={podeEditar}
                 // A situação NÃO vai: no quadro as colunas são as situações.
                 filtros={{
@@ -357,7 +357,7 @@ export function TarefasClient({
           )}
           {modo === "calendario" && (
             <div data-testid="tarefas-calendario" className="hidden md:block">
-              <CalendarioDeTarefas
+              <TaskCalendar
                 tarefas={tarefas}
                 podeEditar={podeEditar}
                 aoAbrirTarefa={abrirEdicao}
@@ -366,7 +366,7 @@ export function TarefasClient({
             </div>
           )}
           <div data-testid="tarefas-lista" className={cn(modo !== "lista" && "md:hidden")}>
-            <ListaDeTarefas
+            <TaskList
               tarefas={tarefas}
               podeEditar={podeEditar}
               aoAlternarConcluida={alternarConcluida}
@@ -378,7 +378,7 @@ export function TarefasClient({
         </>
       )}
 
-      <FormularioDeTarefa
+      <TaskForm
         key={aberturas}
         aberto={formAberto}
         aoMudarAbertura={setFormAberto}

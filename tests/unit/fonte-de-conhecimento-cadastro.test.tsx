@@ -11,10 +11,10 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import { NovoMaterialDialog } from "@/components/ai/NovoMaterialDialog";
+import { NewMaterialDialog } from "@/components/ai/NovoMaterialDialog";
 import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
 import {
-  ChaveDeConhecimento,
+  KnowledgeKey,
   type KeyState,
 } from "@/components/ai/ChaveDeConhecimento";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
@@ -88,7 +88,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
   it('type "faq" arrives in the API as "faq"', async () => {
     const spy = dublarFetch();
     render(
-      <NovoMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
+      <NewMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
     );
 
     fireEvent.change(screen.getByTestId("material-nome"), { target: { value: "FAQ da loja" } });
@@ -103,7 +103,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
   it('type "document" arrives in the API as "document" — never rewritten for faq', async () => {
     const spy = dublarFetch();
     render(
-      <NovoMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
+      <NewMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
     );
 
     fireEvent.click(screen.getByTestId("material-tipo-documento"));
@@ -120,7 +120,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
   for (const type of ["conversas", "catalogo"] as const) {
     it(`"${type}" cannot be entered by hand — it is filled in routinely`, () => {
       render(
-        <NovoMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
+        <NewMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
       );
 
 
@@ -130,7 +130,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
 
   it("without a key, the dialog SAYS that the material will wait", () => {
     render(
-      <NovoMaterialDialog
+      <NewMaterialDialog
         aberto
         onFechar={() => {}}
         onCriado={() => {}}
@@ -142,7 +142,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
 
   it("WITH key, wait warning does not appear (control)", () => {
     render(
-      <NovoMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
+      <NewMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
     );
 
 
@@ -165,7 +165,7 @@ describe("NewMaterialDialog — the type chosen is the type sent", () => {
     vi.stubGlobal("fetch", spy);
 
     render(
-      <NovoMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
+      <NewMaterialDialog aberto onFechar={() => {}} onCriado={() => {}} podeIndexar />,
     );
     fireEvent.change(screen.getByTestId("material-nome"), { target: { value: "FAQ da loja" } });
     fireEvent.change(screen.getByTestId("material-conteudo"), { target: { value: CONTENT } });
@@ -274,7 +274,7 @@ describe("KnowledgeSourceCard — only provides control where there is action", 
 describe("ChaveDeconhecimento — the alley becomes an exit", () => {
   it("without a key, warns and offers to register right there", () => {
     render(
-      <ChaveDeConhecimento
+      <KnowledgeKey
         estado={{ ...KEY_OK, pode_indexar: false, chave_em_uso: null }}
         onChaveCadastrada={() => {}}
       />,
@@ -287,7 +287,7 @@ describe("ChaveDeconhecimento — the alley becomes an exit", () => {
   });
 
   it("with key, says WHICH is valid", () => {
-    render(<ChaveDeConhecimento estado={KEY_OK} onChaveCadastrada={() => {}} />);
+    render(<KnowledgeKey estado={KEY_OK} onChaveCadastrada={() => {}} />);
     expect(screen.getByTestId("conhecimento-chave-ok")).toBeInTheDocument();
     expect(screen.getByText(/Chave principal/)).toBeInTheDocument();
   });
@@ -295,7 +295,7 @@ describe("ChaveDeconhecimento — the alley becomes an exit", () => {
   it("register OpenRouter key through the screen sends the correct provider", async () => {
     const spy = dublarFetch();
     render(
-      <ChaveDeConhecimento
+      <KnowledgeKey
         estado={{ ...KEY_OK, pode_indexar: false, chave_em_uso: null }}
         onChaveCadastrada={() => {}}
       />,
@@ -324,7 +324,7 @@ describe("ChaveOfKnowledge — who prepares the base", () => {
   it("register Google key through the screen sends the google provider", async () => {
     const spy = dublarFetch();
     render(
-      <ChaveDeConhecimento
+      <KnowledgeKey
         estado={{ ...KEY_OK, pode_indexar: false, chave_em_uso: null, provedor: null }}
         onChaveCadastrada={() => {}}
       />,
@@ -353,7 +353,7 @@ describe("ChaveOfKnowledge — who prepares the base", () => {
     vi.stubGlobal("fetch", spy);
     const reload = vi.fn();
     render(
-      <ChaveDeConhecimento
+      <KnowledgeKey
         estado={{ ...KEY_OK, pode_trocar_para: "google" }}
         onChaveCadastrada={reload}
       />,
@@ -378,7 +378,7 @@ describe("ChaveOfKnowledge — who prepares the base", () => {
 
   it("the base family key is missing: the screen says which one, and the change is explicit", () => {
     render(
-      <ChaveDeConhecimento
+      <KnowledgeKey
         estado={{
           ...KEY_OK,
           pode_indexar: false,
@@ -401,7 +401,7 @@ describe("ChaveOfKnowledge — who prepares the base", () => {
   });
 
   it("without Google key, does not offer exchange - tells where to register", () => {
-    render(<ChaveDeConhecimento estado={KEY_OK} onChaveCadastrada={() => {}} />);
+    render(<KnowledgeKey estado={KEY_OK} onChaveCadastrada={() => {}} />);
     expect(screen.queryByTestId("conhecimento-trocar-provedor")).toBeNull();
     expect(screen.getByTestId("conhecimento-provedor")).toHaveTextContent(
       "To use Google, register its key in",

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
-import { AuditoriaDoSite } from "@/components/prospecting/AuditoriaDoSite";
+import { SiteAudit } from "@/components/prospecting/AuditoriaDoSite";
 import { describeProblem, type SiteClass } from "@/lib/prospecting/site-classify";
 import { effectiveSite } from "@/lib/prospecting/site-efetivo";
 import {
@@ -28,14 +28,14 @@ import type { Prospect } from "@/lib/prospecting/schema";
 /** Classes que `vereditoPuro` resolve sem rede: não há verificação a datar. */
 const SEM_REDE: ReadonlySet<SiteClass> = new Set(["sem-site", "agregador"]);
 
-export interface PreviaDaAbordagem {
+export interface OutreachPreview {
   mensagem: string;
   estrategia: LeadStrategy;
   score: Score;
 }
 
 /** Célula de auditoria da fila de prospecção: resumo de uma linha + modal. */
-export function AuditoriaDoCandidato({
+export function CandidateAudit({
   candidateId,
   data,
   ofertas,
@@ -57,11 +57,11 @@ export function AuditoriaDoCandidato({
   temAgente: boolean;
   sobrescritaVocabulario?: Record<string, string> | null;
   onReanalisar: (candidateId: string) => Promise<void>;
-  onPrevia: (candidateId: string) => Promise<PreviaDaAbordagem | null>;
+  onPrevia: (candidateId: string) => Promise<OutreachPreview | null>;
 }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
-  const [previa, setPrevia] = useState<PreviaDaAbordagem | null>(null);
+  const [previa, setPrevia] = useState<OutreachPreview | null>(null);
   const [gerando, setGerando] = useState(false);
   const [erroDaPrevia, setErroDaPrevia] = useState<string | null>(null);
   const previaRef = useRef<HTMLDivElement | null>(null);
@@ -89,7 +89,7 @@ export function AuditoriaDoCandidato({
   const veredito = [rotulo, ...site.problemas.slice(0, 2).map((p) => describeProblem(p, t))].join(" · ");
   const mostraMotivo = score.motivo !== rotulo && score.motivo.toLowerCase() !== rotulo.toLowerCase();
   const auditoria = (
-    <AuditoriaDoSite
+    <SiteAudit
       // Só tem data o veredito que veio da REDE. O derivado (sem site) leva o
       // instante da leitura, e o gravado de sem-site/agregador é `vereditoPuro` …
       site={data.site && !SEM_REDE.has(site.classe) ? site : { ...site, verificado_em: undefined }}

@@ -4,12 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { apiClient } from "@/lib/api/client";
 import { instantFor } from "@/lib/agenda/fuso";
 import type { ListedAppointment } from "@/lib/agenda/consulta";
-import { DetalheDoCompromisso } from "./DetalheDoCompromisso";
+import { AppointmentDetail } from "./DetalheDoCompromisso";
 
 const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };
 const field = "rounded-md border border-border bg-surface-elevated p-2 text-sm";
@@ -19,8 +19,8 @@ function instanteCivil(value: string, zone: string) {
 }
 
 /** Cada pessoa mantém sua reserva; a turma é agrupada pela ocorrência persistida. */
-export function ReservasColetivas({ today, zone, canWrite }: { today: string; zone: string; canWrite: boolean }) {
-  const t = useT(); const locale = useTagDeIdioma(); const qc = useQueryClient(); const { activeOrg } = useAuth();
+export function GroupBookings({ today, zone, canWrite }: { today: string; zone: string; canWrite: boolean }) {
+  const t = useT(); const locale = useLanguageTag(); const qc = useQueryClient(); const { activeOrg } = useAuth();
   const [day, setDay] = React.useState(today); const [opened, setOpened] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null); const [busy, setBusy] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
@@ -55,6 +55,6 @@ export function ReservasColetivas({ today, zone, canWrite }: { today: string; zo
         </li>)}</ul>
       </section>; })}
     </div>}
-    <DetalheDoCompromisso id={detailId} podeEditar={canWrite} onClose={() => { setDetailId(null); void query.refetch(); }}/>
+    <AppointmentDetail id={detailId} podeEditar={canWrite} onClose={() => { setDetailId(null); void query.refetch(); }}/>
   </details>;
 }

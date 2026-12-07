@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { cadencesEnabled } from "@/lib/cadencias/modulo";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Configuracao } from "./Configuracao";
+import { Configuration } from "./Configuracao";
 
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -21,9 +21,9 @@ export default async function Page() {
   return (
     <>
       <div className="mx-auto w-full max-w-3xl px-6 pt-6">
-        <CabecalhoDaSubTela idioma={user.idioma} />
+        <SubpageHeader idioma={user.idioma} />
       </div>
-      <Configuracao enabled={cadencesEnabled(data.settings)} />
+      <Configuration enabled={cadencesEnabled(data.settings)} />
     </>
   );
 }

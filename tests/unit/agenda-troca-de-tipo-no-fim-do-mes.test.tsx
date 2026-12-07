@@ -3,8 +3,8 @@ import { startOfMonth } from "date-fns";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import type { HorarioLivre } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import type { AvailableSlot } from "@/components/agenda/tipos";
 import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
 import { localDayAnchor } from "@/lib/agenda/semana-semente";
 
@@ -13,8 +13,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, HorarioLivre[]> {
-  const map: Record<string, HorarioLivre[]> = {};
+function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, AvailableSlot[]> {
+  const map: Record<string, AvailableSlot[]> = {};
   const notice = now.getTime() + 60 * 60_000;
   const firstDay = new Date(Date.UTC(ofValue.getUTCFullYear(), ofValue.getUTCMonth(), ofValue.getUTCDate() - 1));
   for (let t = firstDay.getTime(); t < until.getTime() + 86_400_000; t += 86_400_000) {
@@ -44,7 +44,7 @@ function Calendar({ hoje: today, publicou = true }: { hoje: string; publicou?: b
   const now = new Date();
   const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
   return (
-    <PainelDeMarcacao
+    <BookingPanel
       ancora={ancora}
       agora={now}
       responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
@@ -83,7 +83,7 @@ function Switch({ hoje: today, temJornada: hasJourney, nomes: names }: { hoje: s
   return (
     <>
       <button data-testid="trocar" onClick={() => setI(1)} />
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={ancora}
         agora={now}
         tipo={names[i]}

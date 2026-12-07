@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 
@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,12 +35,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useDeleteContact, mensagemDeBloqueioPorVinculo } from "@/hooks/contacts/useDeleteContact";
+import { useDeleteContact, relationshipBlockMessage } from "@/hooks/contacts/useDeleteContact";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { useConversaNovaComEscolhaDeCanal } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useNewConversationWithChannelChoice } from "@/components/channels/SeletorDeCanalParaConversa";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 
 interface Props {
@@ -119,7 +119,7 @@ export function ContactsTable({
   onAlternarSelecao: onToggleSelection,
   onSelecionarTodosVisiveis: onSelectAllVisibleItems,
 }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const orgActive = useActiveOrg();
   const customersEnabled = orgActive?.cliente_pela_agenda === true;
@@ -133,7 +133,7 @@ export function ContactsTable({
     iniciarConversa: openConversation,
     abrindo: opening,
     seletor: selectorOfChannel,
-  } = useConversaNovaComEscolhaDeCanal({
+  } = useNewConversationWithChannelChoice({
     aoAbrir: async (conversationId) => {
       await qc.invalidateQueries({ queryKey: ["contacts"] });
       router.push(`/app/inbox?id=${conversationId}`);
@@ -153,7 +153,7 @@ export function ContactsTable({
       return body.data ?? { vinculos: [], por_tabela: {} };
     },
   });
-  const noticeOfLink = target ? mensagemDeBloqueioPorVinculo(links.data, t) : null;
+  const noticeOfLink = target ? relationshipBlockMessage(links.data, t) : null;
 
   async function startConversation(c: Contact) {
     if (!c.phone_number || opening) return;
@@ -275,7 +275,7 @@ export function ContactsTable({
                 {c.tags.length === 0
                   ? <span className="text-muted-foreground text-xs">—</span>
                   : c.tags.map((tag) => (
-                      <ChipDeEtiqueta key={tag} tag={tag} />
+                      <TagChip key={tag} tag={tag} />
                     ))}
               </div>
             </TableCell>

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-export function Configuracao({ enabled: inicial }: { enabled: boolean }) {
+export function Configuration({ enabled: inicial }: { enabled: boolean }) {
   const t = useT();
   const router = useRouter();
   const [enabled, setEnabled] = useState(inicial);

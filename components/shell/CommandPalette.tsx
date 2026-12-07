@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { NAV_GROUPS, searchable } from "@/lib/navigation/registry";
-import { PaletaDeDestinos } from "@/components/shell/PaletaDeDestinos";
+import { DestinationPalette } from "@/components/shell/PaletaDeDestinos";
 
 export function CommandPalette({
   open,
@@ -36,7 +36,7 @@ export function CommandPalette({
   );
 
   return (
-    <PaletaDeDestinos
+    <DestinationPalette
       open={open}
       onOpenChange={onOpenChange}
       destinos={visibleItems}

@@ -11,10 +11,10 @@ import {
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
 import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 import { AppShell } from "./_components/AppShell";
-import { EstiloDaMarcaDaOrganizacao } from "./_components/EstiloDaMarcaDaOrganizacao";
-import { EstiloDoTemaDaExtensao } from "./_components/EstiloDoTemaDaExtensao";
+import { OrganizationBrandingStyle } from "./_components/EstiloDaMarcaDaOrganizacao";
+import { ExtensionThemeStyle } from "./_components/EstiloDoTemaDaExtensao";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
 import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
 import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";
@@ -30,9 +30,9 @@ import { isOperating } from "@/lib/organizacao/operante";
 import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";
-import { ConexaoCaidaBanner } from "@/components/app/ConexaoCaidaBanner";
-import { FaixaDaCobranca } from "@/components/cobranca/FaixaDaCobranca";
-import { FaixasDeCima } from "@/components/shell/FaixasDeCima";
+import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
+import { BillingBand } from "@/components/cobranca/FaixaDaCobranca";
+import { TopBanners } from "@/components/shell/FaixasDeCima";
 import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
@@ -232,7 +232,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         do `AppShell` porque o gate de MFA substitui a casca: o mapa precisa
         sobreviver ao portão, e não ser relido quando ele sai.
       */}
-      <ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>
       <InterfaceRefresh userId={user.id} org={activeOrg} support={!!user.support} />
       {/*
         O MARCADOR da marca da organização — o elemento cuja existência define o
@@ -250,14 +250,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         instalação, e depois o resto do produto com a dele.
       */}
       <div data-marca-org="" className="contents">
-        <EstiloDaMarcaDaOrganizacao css={cssDaOrganizacao} />
-        <EstiloDoTemaDaExtensao css={cssDoTemaDaExtensao} />
+        <OrganizationBrandingStyle css={cssDaOrganizacao} />
+        <ExtensionThemeStyle css={cssDoTemaDaExtensao} />
         {/* As faixas medidas: a casca e o Inbox descontam a altura delas. */}
-        <FaixasDeCima>
+        <TopBanners>
           <ImpersonateBanner impersonating={impersonating} />
-          <ConexaoCaidaBanner caidas={conexoesCaidas} />
-          {faixa !== null && <FaixaDaCobranca faixa={faixa} fuso={orgFuso} />}
-        </FaixasDeCima>
+          <ConnectionDownBanner caidas={conexoesCaidas} />
+          {faixa !== null && <BillingBand faixa={faixa} fuso={orgFuso} />}
+        </TopBanners>
         {needsMfaGate ? (
           // Gate always mounted for MFA-required roles; it latches the blocking
           // decision client-side so the enroll Server Action's revalidation …
@@ -266,7 +266,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           shell
         )}
       </div>
-      </ProvedorDeCoresDasEtiquetas>
+      </TagColorsProvider>
     </AuthProvider>
     </IdiomaProvider>
   );

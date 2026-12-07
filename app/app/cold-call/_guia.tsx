@@ -8,7 +8,7 @@ import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 const GUIDE_STORAGE_KEY = "cold-call-guia-visto";
 
 /** Viewer convenience: without storage, the guide simply opens automatically again. */
-export function guiaJaVisto(): boolean {
+export function hasSeenGuide(): boolean {
   try {
     return window.localStorage.getItem(GUIDE_STORAGE_KEY) === "1";
   } catch {
@@ -40,7 +40,7 @@ const STEPS: readonly { titulo: string; texto: string; link?: { href: string; ro
   },
 ];
 
-export function GuiaDoColdCall({ aoFechar: onClose }: { aoFechar: () => void }) {
+export function ColdCallGuide({ aoFechar: onClose }: { aoFechar: () => void }) {
   const t = useT();
   const { data: voice } = useVoiceSessionStatus();
   const connected = !!voice?.configured && !!voice.paired;

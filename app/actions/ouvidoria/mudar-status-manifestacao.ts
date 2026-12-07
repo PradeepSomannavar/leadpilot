@@ -24,9 +24,9 @@ const requestSchema = z.strictObject({
   motivo: z.string().optional(),
 });
 
-export type PedidoDeMudancaDeStatus = z.infer<typeof requestSchema>;
+export type StatusChangeRequest = z.infer<typeof requestSchema>;
 
-export type ResultadoDaMudancaDeStatus =
+export type ChangeStatusResult =
   | { ok: true; de: OmbudsmanStatus; para: OmbudsmanStatus }
   | {
       ok: false;
@@ -42,9 +42,9 @@ export type ResultadoDaMudancaDeStatus =
         | TransitionRejection;
     };
 
-export async function mudarStatusDaManifestacao(
-  input: PedidoDeMudancaDeStatus,
-): Promise<ResultadoDaMudancaDeStatus> {
+export async function changeReportStatus(
+  input: StatusChangeRequest,
+): Promise<ChangeStatusResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };

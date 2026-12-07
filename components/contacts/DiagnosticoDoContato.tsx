@@ -10,9 +10,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
+import { LinksList } from "@/components/contacts/ListaDeLinks";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
@@ -46,9 +46,9 @@ interface Props {
   usuarioId: string;
 }
 
-export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, usuarioId: userId }: Props) {
+export function ContactDiagnostics({ contato: contact, podeEditar: canEdit, usuarioId: userId }: Props) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const diagnosis = readDiagnostic(contact.custom_fields);
   const links = linksToDisplay(contact.custom_fields);
   const ofAi = writtenByAI(diagnosis);
@@ -84,7 +84,7 @@ export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, us
               <div className="md:col-span-2">
                 <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
                 <dd className="mt-1">
-                  <ListaDeLinks links={links} />
+                  <LinksList links={links} />
                 </dd>
               </div>
             )}

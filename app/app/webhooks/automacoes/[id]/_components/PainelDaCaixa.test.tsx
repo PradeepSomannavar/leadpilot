@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { ConditionRow } from "@/lib/automation/desenho-da-regra";
-import type { DadosNaTela } from "./CaixaDaAutomacao";
+import type { DisplayData } from "./CaixaDaAutomacao";
 
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
@@ -22,8 +22,8 @@ window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-import { CaixaDaAutomacao } from "./CaixaDaAutomacao";
-import { PainelDasCondicoes } from "./PainelDaCaixa";
+import { AutomationBox } from "./CaixaDaAutomacao";
+import { ConditionsPanel } from "./PainelDaCaixa";
 
 const EVENTO = "lead.created";
 /** Campo curado do gatilho (`CURATED_FIELDS["lead.created"]`): rótulo conhecido. */
@@ -32,7 +32,7 @@ const CAMPO = { field: "lead.title", rotulo: "Lead name" };
 function painel(linhas: ConditionRow[]) {
   return render(
     <IdiomaProvider locale="pt-BR">
-      <PainelDasCondicoes
+      <ConditionsPanel
         dados={{ kind: "condicoes", linhas }}
         evento={EVENTO}
         onLinhas={() => {}}
@@ -42,7 +42,7 @@ function painel(linhas: ConditionRow[]) {
 }
 
 /** As props completas que o React Flow entrega a um nó (o cartão as ignora). */
-function cartao(dados: DadosNaTela) {
+function cartao(dados: DisplayData) {
   const props = {
     id: "c1",
     data: dados,
@@ -59,7 +59,7 @@ function cartao(dados: DadosNaTela) {
   };
   return render(
     <IdiomaProvider locale="pt-BR">
-      <CaixaDaAutomacao {...props} />
+      <AutomationBox {...props} />
     </IdiomaProvider>,
   );
 }
@@ -116,7 +116,7 @@ describe("preserved group panel — the field appears by label, not key", () => 
     ];
     render(
       <IdiomaProvider locale="pt-BR">
-        <PainelDasCondicoes
+        <ConditionsPanel
           dados={{
             kind: "condicoes",
             linhas,

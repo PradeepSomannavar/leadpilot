@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { Faturamento } from "@/app/app/faturamento/_client";
+import { Invoicing } from "@/app/app/faturamento/_client";
 import { apiClient } from "@/lib/api/client";
 import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
 
@@ -78,7 +78,7 @@ describe("revenue — won business rankings follow the screen period", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <Faturamento podeLancar={false} moedaDaOrg="BRL" />
+        <Invoicing podeLancar={false} moedaDaOrg="BRL" />
       </QueryClientProvider>,
     );
 

@@ -8,9 +8,9 @@ import type { MotivoDoTeste } from "@/lib/escalacao/aviso-de-teste";
 import type { ScreenDelivery } from "@/lib/escalacao/tela-do-aviso";
 import type { NoticeLoop } from "@/lib/escalacao/laco-do-aviso";
 
-export const CHAVE_DO_AVISO = ["ai-aviso-de-caso"] as const;
+export const NOTICE_KEY = ["ai-aviso-de-caso"] as const;
 
-export interface ConfigDoAvisoNaTela {
+export interface DisplayNoticeConfig {
   channel_session_id: string | null;
   telefone: string;
   rotulo: string | null;
@@ -21,8 +21,8 @@ export interface ConfigDoAvisoNaTela {
   destino_modo: "fixo" | "responsavel";
 }
 
-export interface EstadoDoAviso {
-  config: ConfigDoAvisoNaTela | null;
+export interface NoticeState {
+  config: DisplayNoticeConfig | null;
   equipe: ScreenNoticeMember[];
   equipe_indisponivel?: boolean;
   conexoes: NoticeConnection[];
@@ -32,7 +32,7 @@ export interface EstadoDoAviso {
   laco: NoticeLoop;
 }
 
-export interface ResultadoDoTeste {
+export interface TestResult {
   enviado: boolean;
   destinoMascarado?: string;
   codigo?: MotivoDoTeste;
@@ -40,9 +40,9 @@ export interface ResultadoDoTeste {
   detalhe?: string;
 }
 
-export function useAvisoDeCaso() {
+export function useCaseNotice() {
   return useQuery({
-    queryKey: CHAVE_DO_AVISO,
+    queryKey: NOTICE_KEY,
     retry: (attempts, error) => {
       const status = error instanceof ApiError ? error.status : null;
       if (status !== null && status >= 400 && status < 500) return false;
@@ -50,11 +50,11 @@ export function useAvisoDeCaso() {
     },
     retryDelay: (attempt) => 800 * (attempt + 1),
     queryFn: () =>
-      apiClient.get<{ data: EstadoDoAviso }>("/api/v1/ai/cases/alerta").then((r) => r.data),
+      apiClient.get<{ data: NoticeState }>("/api/v1/ai/cases/alerta").then((r) => r.data),
   });
 }
 
-export interface EntradaDoSalvar {
+export interface SaveInput {
   channel_session_id: string;
   telefone: string;
   rotulo: string | null;
@@ -66,36 +66,36 @@ export interface EntradaDoSalvar {
   modelo_id?: string | null;
 }
 
-export function useSalvarAvisoDeCaso() {
+export function useSaveCaseNotice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (entry: EntradaDoSalvar) =>
+    mutationFn: (entry: SaveInput) =>
       apiClient
-        .put<{ data: EstadoDoAviso }>("/api/v1/ai/cases/alerta", entry)
+        .put<{ data: NoticeState }>("/api/v1/ai/cases/alerta", entry)
         .then((r) => r.data),
     onSuccess: (state) => {
-      qc.setQueryData(CHAVE_DO_AVISO, state);
+      qc.setQueryData(NOTICE_KEY, state);
     },
   });
 }
 
-export function useRemoverAvisoDeCaso() {
+export function useRemoveCaseNotice() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiClient.delete<{ data: EstadoDoAviso }>("/api/v1/ai/cases/alerta").then((r) => r.data),
+      apiClient.delete<{ data: NoticeState }>("/api/v1/ai/cases/alerta").then((r) => r.data),
     onSuccess: (state) => {
-      qc.setQueryData(CHAVE_DO_AVISO, state);
+      qc.setQueryData(NOTICE_KEY, state);
     },
   });
 }
 
-export function useTestarAvisoDeCaso() {
+export function useTestCaseNotice() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
       apiClient
-        .post<{ data: ResultadoDoTeste }>(
+        .post<{ data: TestResult }>(
           "/api/v1/ai/cases/alerta/teste",
           {},
           {
@@ -104,7 +104,7 @@ export function useTestarAvisoDeCaso() {
         )
         .then((r) => r.data),
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: CHAVE_DO_AVISO });
+      qc.invalidateQueries({ queryKey: NOTICE_KEY });
     },
   });
 }

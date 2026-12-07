@@ -18,13 +18,13 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDaPolitica =
+export type PolicyResult =
   | { ok: true }
   /** `provarCodigo`: the session needs the code NOW (e.g., after login on a trusted device). */
   | { ok: false; erro: string; provarCodigo?: true };
 
 /** What Security sends: the minimum role and grace period together. */
-export interface AlvoDaPoliticaDeMfa {
+export interface MfaPolicyTarget {
   minRole: MinimumMfaRole;
   /** 0..30 days. `0` means immediate blocking, the current behavior. */
   graceDays: number;
@@ -34,9 +34,9 @@ export interface AlvoDaPoliticaDeMfa {
  * The company starts (or stops) requiring verification — for WHOM, and with
  * HOW MANY DAYS of grace (#1533).
  */
-export async function definirExigenciaDeMfa(
-  target: AlvoDaPoliticaDeMfa | boolean,
-): Promise<ResultadoDaPolitica> {
+export async function setMfaRequirement(
+  target: MfaPolicyTarget | boolean,
+): Promise<PolicyResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
   if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };
@@ -122,7 +122,7 @@ export async function definirExigenciaDeMfa(
 }
 
 /** Turns off verification for the user's OWN account by removing the factors. */
-export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
+export async function disableAccountMfa(): Promise<PolicyResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
   if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };

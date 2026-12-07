@@ -21,24 +21,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
-  conexoesExternasQueryKey,
-  removerConexao,
-  testarConexao,
-  useConexoesExternas,
-  type ConexaoExternaRow,
+  externalConnectionsQueryKey,
+  removeConnection,
+  testConnection,
+  useExternalConnections,
+  type ExternalConnectionRow,
 } from "@/hooks/external-db/useConexoesExternas";
 import { useT } from "@/hooks/i18n/useT";
 import { PencilSimple, Plus, PlugsConnected, Trash } from "@/lib/ui/icons";
 
-import { FormularioDeConexao } from "./FormularioDeConexao";
-import { AvisoDoTeste } from "./AvisoDoTeste";
+import { ConnectionForm } from "./FormularioDeConexao";
+import { TestNotice } from "./AvisoDoTeste";
 
 interface Props {
-  initialData: ConexaoExternaRow[];
+  initialData: ExternalConnectionRow[];
   canWrite: boolean;
 }
 
-function EstadoDaConexao({ conexao }: { conexao: ConexaoExternaRow }) {
+function EstadoDaConexao({ conexao }: { conexao: ExternalConnectionRow }) {
   const t = useT();
   if (!conexao.enabled) {
     return <Badge variant="secondary">{t("Disabled")}</Badge>;
@@ -52,7 +52,7 @@ function EstadoDaConexao({ conexao }: { conexao: ConexaoExternaRow }) {
   return <Badge variant="outline">{t("Not tested")}</Badge>;
 }
 
-function ResumoDasFontes({ conexao, canWrite }: { conexao: ConexaoExternaRow; canWrite: boolean }) {
+function ResumoDasFontes({ conexao, canWrite }: { conexao: ExternalConnectionRow; canWrite: boolean }) {
   const t = useT();
   if (conexao.source_mode === "all") {
     return <p className="text-xs text-muted-foreground">{t("Everything allowed")}</p>;
@@ -76,22 +76,22 @@ function ResumoDasFontes({ conexao, canWrite }: { conexao: ConexaoExternaRow; ca
   );
 }
 
-export function ListaDeConexoes({ initialData, canWrite }: Props) {
+export function ConnectionsList({ initialData, canWrite }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const router = useRouter();
-  const { data } = useConexoesExternas({ initialData });
+  const { data } = useExternalConnections({ initialData });
   const [formAberto, setFormAberto] = useState(false);
-  const [emEdicao, setEmEdicao] = useState<ConexaoExternaRow | null>(null);
-  const [paraRemover, setParaRemover] = useState<ConexaoExternaRow | null>(null);
+  const [emEdicao, setEmEdicao] = useState<ExternalConnectionRow | null>(null);
+  const [paraRemover, setParaRemover] = useState<ExternalConnectionRow | null>(null);
   const [testando, setTestando] = useState<string | null>(null);
 
   const conexoes = data ?? [];
 
-  async function testar(conexao: ConexaoExternaRow) {
+  async function testar(conexao: ExternalConnectionRow) {
     setTestando(conexao.id);
     try {
-      const resultado = await testarConexao(conexao.id);
+      const resultado = await testConnection(conexao.id);
       if (resultado.ok) {
         toast.success(t("Connection successful."));
         if (resultado.aviso) {
@@ -104,7 +104,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
       } else {
         toast.error(resultado.erro ? t(resultado.erro) : t("Couldn't connect."));
       }
-      await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
+      await qc.invalidateQueries({ queryKey: externalConnectionsQueryKey });
     } catch (err) {
       showApiError(err);
     } finally {
@@ -115,9 +115,9 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
   async function remover() {
     if (!paraRemover) return;
     try {
-      await removerConexao(paraRemover.id);
+      await removeConnection(paraRemover.id);
       toast.success(t("Connection removed."));
-      await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
+      await qc.invalidateQueries({ queryKey: externalConnectionsQueryKey });
     } catch (err) {
       showApiError(err);
     } finally {
@@ -130,7 +130,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
     setFormAberto(true);
   }
 
-  function abrirEdicao(conexao: ConexaoExternaRow) {
+  function abrirEdicao(conexao: ExternalConnectionRow) {
     setEmEdicao(conexao);
     setFormAberto(true);
   }
@@ -154,7 +154,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
         </Card>
 
         {formAberto && (
-          <FormularioDeConexao open onOpenChange={setFormAberto} conexao={emEdicao} />
+          <ConnectionForm open onOpenChange={setFormAberto} conexao={emEdicao} />
         )}
       </>
     );
@@ -193,7 +193,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
               {conexao.last_test_ok === false && conexao.last_test_error && (
                 <p className="truncate text-xs text-destructive">{conexao.last_test_error}</p>
               )}
-              <AvisoDoTeste aviso={conexao.last_test_aviso} />
+              <TestNotice aviso={conexao.last_test_aviso} />
               <ResumoDasFontes conexao={conexao} canWrite={canWrite} />
               {!conexao.customer_key_column && (
                 <p className="text-xs text-amber-700 dark:text-amber-400">
@@ -236,7 +236,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
         ))}
       </div>
 
-      {formAberto && <FormularioDeConexao open onOpenChange={setFormAberto} conexao={emEdicao} />}
+      {formAberto && <ConnectionForm open onOpenChange={setFormAberto} conexao={emEdicao} />}
 
       <AlertDialog open={paraRemover !== null} onOpenChange={(aberto) => !aberto && setParaRemover(null)}>
         <AlertDialogContent>

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useRef } from "react";
 
-export function usePrefetchPorIntencao() {
+export function usePrefetchOnIntent() {
   const router = useRouter();
   const alreadyRequested = useRef(new Set<string>());
 

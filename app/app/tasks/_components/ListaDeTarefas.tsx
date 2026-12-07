@@ -5,11 +5,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/hooks/auth/AuthProvider";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import type { Sector } from "@/hooks/team/useSectors";
-import { COR_DA_PRIORIDADE, ESTILO_DA_URGENCIA } from "./estilo-da-prioridade";
+import { PRIORITY_COLOR, URGENCY_STYLE } from "./estilo-da-prioridade";
 import {
   groupByDueDate,
   calculateDueDateUrgency,
@@ -62,13 +62,13 @@ function Linha({
   setor?: Sector | null;
 }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const [ocupada, setOcupada] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
 
   const encerrada = isClosed(tarefa);
   const urgencia = calculateDueDateUrgency(tarefa);
-  const estiloUrgencia = ESTILO_DA_URGENCIA[urgencia];
+  const estiloUrgencia = URGENCY_STYLE[urgencia];
 
   const rotuloDaPrioridade: Record<TaskPriority, string> = {
     low: t("Low"),
@@ -128,7 +128,7 @@ function Linha({
           <span
             className={cn(
               "rounded-full px-2 py-0.5 font-medium",
-              COR_DA_PRIORIDADE[tarefa.priority],
+              PRIORITY_COLOR[tarefa.priority],
             )}
           >
             {rotuloDaPrioridade[tarefa.priority]}
@@ -229,7 +229,7 @@ function Linha({
   );
 }
 
-export function ListaDeTarefas({
+export function TaskList({
   tarefas,
   podeEditar,
   aoAlternarConcluida,

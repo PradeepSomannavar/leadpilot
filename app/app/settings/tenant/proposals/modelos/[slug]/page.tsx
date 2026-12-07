@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import type { PipelineFieldForLabel } from "@/lib/propostas/documento/rotulos-das-variaveis";
 import { createClient } from "@/lib/supabase/server";
-import { EditorDeModelo } from "./_client";
+import { TemplateEditor } from "./_client";
 
 export const metadata = { title: "Proposal template" };
 
@@ -38,7 +38,7 @@ async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<Pip
   }
 }
 
-export default async function EditorDeModeloPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function TemplateEditorPage({ params }: { params: Promise<{ slug: string }> }) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -47,9 +47,9 @@ export default async function EditorDeModeloPage({ params }: { params: Promise<{
   return (
     <>
       <div className="mx-auto w-full max-w-5xl px-6 pt-6">
-        <CabecalhoDaSubTela idioma={user.idioma} />
+        <SubpageHeader idioma={user.idioma} />
       </div>
-      <EditorDeModelo slug={slug} camposDoFunil={camposDoFunilDaOrg} />
+      <TemplateEditor slug={slug} camposDoFunil={camposDoFunilDaOrg} />
     </>
   );
 }

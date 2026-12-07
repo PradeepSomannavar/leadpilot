@@ -7,12 +7,12 @@ const spy = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: spy.get, post: spy.post } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 
 
-vi.mock("@/hooks/auth/AuthProvider", () => ({ useMoedaDaOrgAtiva: () => "USD" }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrgCurrency: () => "USD" }));
 
-import { Parcelas } from "@/app/app/honorarios/_parcelas";
+import { Installments } from "@/app/app/honorarios/_parcelas";
 
 const CONTRACT = "55555555-5555-4555-8555-555555555555";
 
@@ -30,7 +30,7 @@ function build(parcelas: unknown[]) {
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
 
-  return render(<Parcelas contratoId={CONTRACT} podeGerenciar={false} />, {
+  return render(<Installments contratoId={CONTRACT} podeGerenciar={false} />, {
     wrapper: involve,
   });
 }

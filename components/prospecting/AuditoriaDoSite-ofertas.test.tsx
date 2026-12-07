@@ -1,14 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AuditoriaDoSite } from "./AuditoriaDoSite";
+import { SiteAudit } from "./AuditoriaDoSite";
 import type { CampaignOffer } from "@/lib/prospecting/schema";
 import { COMPLEMENTO_SEM_SITE, COMPLEMENTO_TRES } from "../../tests/support/prospeccao-ofertas-fixture";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 function show(offers: CampaignOffer[]) {
-  return render(<AuditoriaDoSite
+  return render(<SiteAudit
     site={{ classe: "agregador", problemas: [], checklist: { tem: [], falta: [] } }}
     nota={null} numAvaliacoes={null} temInstagram={false} ofertas={offers}
     nicho="Clínicas" status="sent"

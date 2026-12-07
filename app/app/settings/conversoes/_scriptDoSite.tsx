@@ -14,7 +14,7 @@ const serverOrigin = () => "";
 const escapeAttribute = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function ScriptDoSite({
+export function SiteScript({
   slug,
   google,
   meta,

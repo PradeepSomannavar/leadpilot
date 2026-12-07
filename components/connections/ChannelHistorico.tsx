@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
@@ -74,9 +74,9 @@ function isConflict(err: unknown): boolean {
   return err instanceof ApiError && err.status === 409;
 }
 
-export function ChannelHistorico({ channelId }: { channelId: string }) {
+export function ChannelHistory({ channelId }: { channelId: string }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const qc = useQueryClient();
   const idOfSwitch = useId();
   const [days, setDays] = useState<number>(30);

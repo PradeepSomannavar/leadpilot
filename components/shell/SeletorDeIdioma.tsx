@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { trocarIdioma } from "@/app/actions/settings/trocarIdioma";
+import { changeLanguage } from "@/app/actions/settings/trocarIdioma";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import { VISIBLE_LANGUAGES, visibleLanguageByCode } from "@/lib/i18n/registro";
 import { Check } from "@/lib/ui/icons";
 
 
-export function SeletorDeIdioma() {
+export function LanguagePicker() {
   const t = useT();
   const language = useIdioma();
   const inEffect = visibleLanguageByCode(language);
@@ -29,7 +29,7 @@ export function SeletorDeIdioma() {
     const previous = language;
     apply(newLocal);
     startTransition(async () => {
-      const r = await trocarIdioma(newLocal);
+      const r = await changeLanguage(newLocal);
       if (!r.ok) {
         apply(previous);
         toast.error(t("Couldn't change the language. Try again."));

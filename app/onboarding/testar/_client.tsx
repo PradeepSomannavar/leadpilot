@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { marcarTesteFeito, pularTeste } from "@/app/actions/onboarding/marcarTeste";
+import { markTestDone, skipTest } from "@/app/actions/onboarding/marcarTeste";
 
 interface Props {
   nome: string | null;
@@ -22,7 +22,7 @@ type Desfecho =
 
 const EXEMPLO = "Hi! Are you open today? I'd like to know the price.";
 
-export function TestarClient({ nome, agenteId, versaoId }: Props) {
+export function TestClient({ nome, agenteId, versaoId }: Props) {
   const t = useT();
   const [mensagem, setMensagem] = useState(EXEMPLO);
   const [desfecho, setDesfecho] = useState<Desfecho | null>(null);
@@ -172,7 +172,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
           type="button"
           variant="ghost"
           disabled={pending}
-          onClick={() => startTransition(() => void pularTeste())}
+          onClick={() => startTransition(() => void skipTest())}
         >
           {t("Skip")}
         </Button>
@@ -184,7 +184,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
               // `respondeu` guarda a diferença entre "vi funcionando" e "passei
               // por aqui" — é o que o resumo final usa para não dizer que está …
               try {
-                await marcarTesteFeito(desfecho?.tipo === "resposta");
+                await markTestDone(desfecho?.tipo === "resposta");
               } catch (err) {
                 if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
                 toast.error(t("Couldn't save this step."));

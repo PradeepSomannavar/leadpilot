@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { serviceConfigSchema, type ServiceConfig as Config, type ServiceHours } from "@/lib/agenda/servicos/regras";
 import type { ServiceData, ServiceAvailability } from "@/lib/agenda/servicos/consulta";
@@ -22,10 +22,10 @@ const minute = (s: string) => { const [h = Number.NaN, m = Number.NaN] = s.split
 const NEW_ROW: ServiceHours = { weekday: 1, on_date: null, timing_kind: "fixed", start_minute: 840, end_minute: null, duration_minutes: null, capacity_rule: "inherit", capacity_limit: null };
 
 /** Formulário real: salva no mesmo núcleo que serve ao operador e à IA. */
-export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditType }: {
+export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
   typeId: string; name: string; pessoas: Array<{ id: string; nome: string }>; onClose: () => void; onEditType?: () => void;
 }) {
-  const t = useT(); const locale = useTagDeIdioma();
+  const t = useT(); const locale = useLanguageTag();
   const days = [t("Sunday"), t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday")];
   const router = useRouter();
   const [data, setData] = React.useState<Data | null>(null);

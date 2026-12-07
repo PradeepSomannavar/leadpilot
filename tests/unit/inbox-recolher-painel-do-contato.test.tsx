@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const get = vi.hoisted(() => vi.fn());
 const togglePanelContact = vi.hoisted(() => vi.fn(async () => undefined));
 
-vi.mock("@/app/actions/inbox/togglePainelDoContato", () => ({ togglePainelDoContato: togglePanelContact }));
+vi.mock("@/app/actions/inbox/togglePainelDoContato", () => ({ toggleContactPanel: togglePanelContact }));
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
@@ -99,7 +99,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-1", role: "admin", support: null, is_platform_admin: false },
@@ -123,9 +123,9 @@ vi.mock("@/components/inbox/ConversationHeader", () => ({ ConversationHeader: ()
 vi.mock("@/components/inbox/RetentionNotice", () => ({ RetentionNotice: () => null }));
 vi.mock("@/components/inbox/InboxKeyboardShortcuts", () => ({ InboxKeyboardShortcuts: () => null }));
 vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: () => null }));
-vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: () => null }));
-vi.mock("@/components/inbox/NumeroForaDoAr", () => ({ NumeroForaDoAr: () => null }));
-vi.mock("@/components/inbox/PainelIniciarConversa", () => ({ BotaoIniciarConversa: () => null }));
+vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ ClosedWindowNotice: () => null }));
+vi.mock("@/components/inbox/NumeroForaDoAr", () => ({ OfflineNumber: () => null }));
+vi.mock("@/components/inbox/PainelIniciarConversa", () => ({ StartConversationButton: () => null }));
 
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false, isLoading: false }),
@@ -141,7 +141,7 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 

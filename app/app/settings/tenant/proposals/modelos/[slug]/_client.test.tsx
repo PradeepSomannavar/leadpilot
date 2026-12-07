@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CHAVE_DO_MODELO_IMPORTADO } from "../_client";
-import { EditorDeModelo } from "./_client";
+import { IMPORTED_TEMPLATE_KEY } from "../_client";
+import { TemplateEditor } from "./_client";
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -43,13 +43,13 @@ describe("EditorDeModelo", () => {
     get.mockResolvedValue({
       data: { ...MODELO_EMPRESA, origem: "plataforma", nome: "E-commerce" },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     await waitFor(() => expect(screen.getByDisplayValue("E-commerce")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Save template" })).not.toBeInTheDocument();
   });
 
   it("editing the title and saving calls PATCH with section_order in screen order", async () => {
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     const titulo = await screen.findByDisplayValue("Summary");
     fireEvent.change(titulo, { target: { value: "Resumo novo" } });
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -64,7 +64,7 @@ describe("EditorDeModelo", () => {
   });
 
   it("↓ changes the submitted order", async () => {
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     await screen.findByDisplayValue("Summary");
     fireEvent.click(screen.getAllByRole("button", { name: "Move section down" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -78,10 +78,10 @@ describe("EditorDeModelo", () => {
 
   it("with a new slug and populated sessionStorage, saving calls POST acao novo", async () => {
     window.sessionStorage.setItem(
-      CHAVE_DO_MODELO_IMPORTADO,
+      IMPORTED_TEMPLATE_KEY,
       JSON.stringify({ nome: "Portal", sections: MODELO_EMPRESA.sections, sectionOrder: ["summary", "terms"] }),
     );
-    render(<EditorDeModelo slug="novo" />);
+    render(<TemplateEditor slug="novo" />);
     await screen.findByDisplayValue("Portal");
     expect(get).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -94,7 +94,7 @@ describe("EditorDeModelo", () => {
   });
 
   it("successful saving returns to the list with ?salvo=", async () => {
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     await screen.findByDisplayValue("Summary");
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
@@ -114,7 +114,7 @@ describe("EditorDeModelo", () => {
         sectionOrder: ["investimento"],
       },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     const aviso = await screen.findByText(/This template barely asks the client anything:/);
     expect(aviso).toHaveTextContent(
       "This template barely asks the client anything: the AI won't know what to ask. Replace with {{campo}} whatever changes from one project to another.",
@@ -133,7 +133,7 @@ describe("EditorDeModelo", () => {
         sectionOrder: ["escopo", "entrega"],
       },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     const quadro = (await screen.findByText("This template will ask the client for:")).parentElement as HTMLElement;
     expect(quadro).toHaveTextContent("{{scope.pages_list}}");
     expect(quadro).toHaveTextContent("Page list");

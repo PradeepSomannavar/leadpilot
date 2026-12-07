@@ -3,8 +3,8 @@ import { startOfMonth } from "date-fns";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import type { HorarioLivre } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import type { AvailableSlot } from "@/components/agenda/tipos";
 import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
 import { localDayAnchor } from "@/lib/agenda/semana-semente";
 
@@ -13,8 +13,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, HorarioLivre[]> {
-  const map: Record<string, HorarioLivre[]> = {};
+function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, AvailableSlot[]> {
+  const map: Record<string, AvailableSlot[]> = {};
   const notice = now.getTime() + 60 * 60_000;
   const firstDay = new Date(Date.UTC(ofValue.getUTCFullYear(), ofValue.getUTCMonth(), ofValue.getUTCDate() - 1));
   for (let t = firstDay.getTime(); t < until.getTime() + 86_400_000; t += 86_400_000) {
@@ -44,7 +44,7 @@ function Calendar({ hoje: today, publicou = true, erro: error = false }: { hoje:
   const now = new Date();
   const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
   return (
-    <PainelDeMarcacao
+    <BookingPanel
       ancora={ancora}
       agora={now}
       responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
@@ -127,7 +127,7 @@ describe("changing type redoes the opening decision", () => {
     return (
       <>
         <button data-testid="escolher-tipo-do-seed" onClick={() => setType("Consulta E2E")} />
-        <PainelDeMarcacao
+        <BookingPanel
           ancora={ancora}
           agora={now}
           tipo={type}
@@ -187,7 +187,7 @@ describe("what does NOT change", () => {
   it("without knowing which month the data is from (the query did not arrive), the panel does not decide anything", () => {
     freeze("2026-09-30T20:00:00Z");
     render(
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={localDayAnchor("2026-09-30")}
         agora={new Date()}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
@@ -212,7 +212,7 @@ describe("the days light up only with the times of the month on screen", () => {
     expect(setembro["2026-10-01"]?.length).toBeGreaterThan(0);
 
     render(
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={localDayAnchor("2026-09-29")}
         agora={now}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
@@ -252,7 +252,7 @@ function CalendarWithQueryFrozen({ hoje: today }: { hoje: string }) {
       <button data-testid="o-cliente-redesenha" onClick={redesenhar}>
         {redesenhou}
       </button>
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={ancora}
         agora={new Date()}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}

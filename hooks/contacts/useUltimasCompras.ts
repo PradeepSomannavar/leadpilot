@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
 
-export function useUltimasCompras(contactId: string | null) {
+export function useRecentPurchases(contactId: string | null) {
   return useQuery({
     queryKey: ["ultimas-compras", contactId],
     enabled: Boolean(contactId),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { degrausPendentes } from "@/app/api/v1/cron/agenda-reminder/route";
+import { pendingReminderOffsets } from "@/app/api/v1/cron/agenda-reminder/route";
 
 const d = (iso: string) => new Date(iso);
 
@@ -17,7 +17,7 @@ function scan(
   row: TestRow,
   now: string,
 ): number[] {
-  const pending = degrausPendentes({
+  const pending = pendingReminderOffsets({
     agora: d(now),
     comeca: d(row.comeca),
     principal: row.principal,

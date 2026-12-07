@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 
-export function useSelecaoEmLote() {
+export function useBulkSelection() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
   const toggle = useCallback((id: string) => {

@@ -5,9 +5,9 @@ import { apiClient } from "@/lib/api/client";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import type { LoadedForecast } from "@/lib/leads/previsao";
 
-export type PrevisaoDoFunil = LoadedForecast;
+export type PipelineForecast = LoadedForecast;
 
-export function usePrevisaoFunil() {
+export function usePipelineForecast() {
   const pipeline = useDefaultPipeline(true);
   const pipelineId = pipeline.data?.pipeline.id;
 
@@ -15,8 +15,8 @@ export function usePrevisaoFunil() {
     queryKey: ["previsao", "funil-padrao", pipelineId],
     enabled: !!pipelineId,
     staleTime: 60_000,
-    queryFn: async (): Promise<PrevisaoDoFunil> => {
-      const res = await apiClient.get<{ data: PrevisaoDoFunil }>(
+    queryFn: async (): Promise<PipelineForecast> => {
+      const res = await apiClient.get<{ data: PipelineForecast }>(
         `/api/v1/pipelines/${encodeURIComponent(pipelineId as string)}/forecast`,
       );
       return res.data;

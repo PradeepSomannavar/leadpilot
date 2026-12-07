@@ -8,7 +8,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { PainelDeTags } from "@/app/app/settings/tags/_painel";
+import { TagsPanel } from "@/app/app/settings/tags/_painel";
 
 const VIP: VocabularyRow = {
   tag: "vip",
@@ -26,7 +26,7 @@ function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP, WORK]} idioma="en" />
+      <TagsPanel tags={[VIP, WORK]} idioma="en" />
     </QueryClientProvider>,
   );
 }

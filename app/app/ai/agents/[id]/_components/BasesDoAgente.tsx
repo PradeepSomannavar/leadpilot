@@ -15,7 +15,7 @@ import {
   type KnowledgeMode,
 } from "@/lib/agent-engine/agent/modo-de-conhecimento";
 
-export interface MaterialDoAcervo {
+export interface CollectionMaterial {
   id: string;
   name: string;
   source_type: string;
@@ -26,7 +26,7 @@ export interface MaterialDoAcervo {
 }
 
 interface Props {
-  materiais: MaterialDoAcervo[];
+  materiais: CollectionMaterial[];
   value: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
@@ -42,7 +42,7 @@ interface Props {
   agentId?: string;
 }
 
-export function BasesDoAgente({
+export function AgentKnowledgeBases({
   materiais,
   value,
   onChange,

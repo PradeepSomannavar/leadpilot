@@ -31,7 +31,7 @@ import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/use
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
 import { channelStateLabel } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumeroSemRoteador } from "./estado-dos-numeros";
+import type { NumberWithoutRouter } from "./estado-dos-numeros";
 
 interface Props {
   initialState: { routers: RouterListItem[] };
@@ -40,7 +40,7 @@ interface Props {
    * #4340 — numbers that receive conversations and have NO router. The server
    * calculates these (`estado-dos-numeros.ts`).
    */
-  numerosSemRoteador?: NumeroSemRoteador[];
+  numerosSemRoteador?: NumberWithoutRouter[];
 }
 
 function channelLabel(

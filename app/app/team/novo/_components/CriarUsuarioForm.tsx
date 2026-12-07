@@ -26,7 +26,7 @@ import { roleLabel } from "@/lib/auth/types";
 import { copyToClipboard } from "@/lib/clipboard";
 
 /** Criar a pessoa sem convite (#3876). */
-export function CriarUsuarioForm() {
+export function CreateUserForm() {
   const t = useT();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");

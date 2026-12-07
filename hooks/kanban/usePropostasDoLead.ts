@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-export interface PropostaDoLead {
+export interface LeadProposal {
   id: string;
   titulo: string;
   status: string;
@@ -16,10 +16,10 @@ export interface PropostaDoLead {
   created_at: string;
 }
 
-export function usePropostasDoLead(leadId: string, enabled = true) {
+export function useLeadProposals(leadId: string, enabled = true) {
   return useQuery({
     queryKey: ["proposals", "por-lead", leadId],
-    queryFn: async () => apiClient.get<{ data: PropostaDoLead[] }>(`/api/v1/proposals?lead_id=${leadId}`),
+    queryFn: async () => apiClient.get<{ data: LeadProposal[] }>(`/api/v1/proposals?lead_id=${leadId}`),
     enabled,
     select: (res) => res.data,
   });

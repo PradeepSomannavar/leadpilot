@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
-  type AlvoDeConversa,
-  useConversaNovaComEscolhaDeCanal,
+  type ConversationTarget,
+  useNewConversationWithChannelChoice,
 } from "@/components/channels/SeletorDeCanalParaConversa";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,7 +45,7 @@ function BodyOfPanel({
   aoCancelar: onCancel,
 }: {
   abrindo: boolean;
-  aoConfirmar: (dataLocal: { alvo: AlvoDeConversa; mensagem: string }) => void;
+  aoConfirmar: (dataLocal: { alvo: ConversationTarget; mensagem: string }) => void;
   aoCancelar: () => void;
 }) {
   const t = useT();
@@ -83,7 +83,7 @@ function BodyOfPanel({
   const templates = useMessageTemplates();
   const listOfTemplates = templates.data ?? [];
 
-  const targetLocal: AlvoDeConversa | null = targetContact
+  const targetLocal: ConversationTarget | null = targetContact
     ? { contact_id: targetContact.id }
     : phone
       ? { phone_number: phone, ...(nameLocal.trim() ? { name: nameLocal.trim() } : {}) }
@@ -228,7 +228,7 @@ function BodyOfPanel({
   );
 }
 
-export function IniciarConversaDialog({
+export function StartConversationDialog({
   open,
   onOpenChange,
 }: {
@@ -241,7 +241,7 @@ export function IniciarConversaDialog({
   const { user } = useAuth();
   const firstMessage = useRef("");
 
-  const { iniciarConversa: startConversation, abrindo: openingLocal, seletor: selector } = useConversaNovaComEscolhaDeCanal({
+  const { iniciarConversa: startConversation, abrindo: openingLocal, seletor: selector } = useNewConversationWithChannelChoice({
     aoAbrir: async (conversationId) => {
       const claimed = await takeOverConversationOnOpen(conversationId, { userId: user.id, t });
 
@@ -288,7 +288,7 @@ export function IniciarConversaDialog({
   );
 }
 
-export function BotaoIniciarConversa() {
+export function StartConversationButton() {
   const t = useT();
   const canStart = usePermission("inbox.claim");
   const [openLocal, setOpen] = useState(false);
@@ -308,7 +308,7 @@ export function BotaoIniciarConversa() {
           {t("Start conversation")}
         </Button>
       </div>
-      <IniciarConversaDialog open={openLocal} onOpenChange={setOpen} />
+      <StartConversationDialog open={openLocal} onOpenChange={setOpen} />
     </>
   );
 }

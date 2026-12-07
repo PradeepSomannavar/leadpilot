@@ -4,14 +4,14 @@
  */
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { hasReadConnection } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { FormularioDeMetaAds } from "./_form";
+import { MetaAdsForm } from "./_form";
 
 export const metadata = { title: "Meta Ads" };
 export const dynamic = "force-dynamic";
@@ -34,13 +34,13 @@ export default async function MetaAdsSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={t("Meta Ads")} idioma={idioma}>
+      <SubpageHeader titulo={t("Meta Ads")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
             "Connect an access token so the system can read your campaign performance and show it in Analytics › Meta Ads. This is a read-only connection: nothing is created, paused, or changed in your ad account.",
           )}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
       <div className="rounded-md border border-sky-500/40 bg-sky-500/10 p-4 text-sm">
         {/*
@@ -54,7 +54,7 @@ export default async function MetaAdsSettingsPage() {
         )}
       </div>
 
-      <FormularioDeMetaAds
+      <MetaAdsForm
         conectada={conexao.conectada}
         contaPadrao={conexao.contaPadrao}
         idioma={idioma}

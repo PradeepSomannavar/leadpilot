@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
-import { useConversaNovaComEscolhaDeCanal } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useNewConversationWithChannelChoice } from "@/components/channels/SeletorDeCanalParaConversa";
 
 const fetchMock = vi.fn();
 
@@ -47,7 +47,7 @@ function channel(overrides: Partial<ChannelSession> & { id: string }): ChannelSe
 
 
 function Panel() {
-  const { iniciarConversa: startConversation, seletor: selector } = useConversaNovaComEscolhaDeCanal({
+  const { iniciarConversa: startConversation, seletor: selector } = useNewConversationWithChannelChoice({
     aoAbrir: toOpenMock,
   });
   return (

@@ -7,7 +7,7 @@ import { REDACTED_NOTE, alreadyRedacted } from "@/lib/lgpd/cascata";
  * The 11 `AdminTenantRow` columns (`hooks/useAdminTenants.ts`), in the SAME
  * ORDER returned by the read route. No invented fields:
  */
-export const COLUNAS_DO_CSV = [
+export const CSV_COLUMNS = [
   "id",
   "slug",
   "display_name",
@@ -52,7 +52,7 @@ function redactedText(value: string | null): string | null {
 }
 
 /** One data row, in the exact order of `COLUNAS_DO_CSV`. */
-export function linhaDoCsv(row: AdminTenantRow): string {
+export function csvRow(row: AdminTenantRow): string {
   const redacted = row.status === "redacted";
   return [
     row.id,
@@ -72,8 +72,8 @@ export function linhaDoCsv(row: AdminTenantRow): string {
 }
 
 /** BOM + header + rows. */
-export function csvDosTenants(rows: readonly AdminTenantRow[]): string {
-  const fileRows = [COLUNAS_DO_CSV.join(","), ...rows.map(linhaDoCsv)];
+export function tenantsCsv(rows: readonly AdminTenantRow[]): string {
+  const fileRows = [CSV_COLUMNS.join(","), ...rows.map(csvRow)];
   return `\uFEFF${fileRows.join("\n")}\n`;
 }
 
@@ -81,6 +81,6 @@ export function csvDosTenants(rows: readonly AdminTenantRow[]): string {
  * `tenants-YYYY-MM-DD.csv` — the SAME format as the audit export
  * (`audit-YYYY-MM-DD.csv`), with only the prefix changed:
  */
-export function nomeDoArquivo(today: Date = new Date()): string {
+export function fileName(today: Date = new Date()): string {
   return `tenants-${today.toISOString().slice(0, 10)}.csv`;
 }

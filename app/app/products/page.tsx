@@ -24,14 +24,14 @@ import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { ProdutosClient } from "./_client";
-import { FonteDoFeed } from "./_fonte-do-feed";
+import { ProductsClient } from "./_client";
+import { FeedSource } from "./_fonte-do-feed";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Products" };
 
 /** O CATÁLOGO DA LOJA — onde o preço que a IA responde é cadastrado. */
-export default async function ProdutosPage({
+export default async function ProductsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -119,11 +119,11 @@ export default async function ProdutosPage({
           formatarData: (iso) => new Date(iso).toLocaleString(tagDeIdioma(user.idioma)),
         })
       : null;
-    fonteDoFeed = <FonteDoFeed fonte={fonte} podeEditar={podeEditar} />;
+    fonteDoFeed = <FeedSource fonte={fonte} podeEditar={podeEditar} />;
   }
 
   return (
-    <ProdutosClient
+    <ProductsClient
       inicial={produtos}
       total={total}
       pagina={pagina}

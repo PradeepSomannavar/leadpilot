@@ -39,7 +39,7 @@ function toMarkdown(itemsLocal: ItemOfFaq[]): string {
 ## Answer: ${i.answer}`).join("\n\n");
 }
 
-export function EditarFaqDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose, onSalvo: onSaved }: Props) {
+export function EditFaqDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose, onSalvo: onSaved }: Props) {
   const t = useT();
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);

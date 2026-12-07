@@ -52,7 +52,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "ModelosDialog",
+      "label": "TemplatesDialog",
       "sublabel": "4 jornadas · toques e horizonte CALCULADOS do grafo"
     },
     {
@@ -60,7 +60,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "useEtapasDeGatilho",
+      "label": "useTriggerStages",
       "sublabel": "etapa por NOME + funil — nunca uuid na tela"
     },
     {

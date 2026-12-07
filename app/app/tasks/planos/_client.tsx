@@ -53,7 +53,7 @@ function novoPasso(): PlanStep {
   };
 }
 
-export function PlanosDeTarefa() {
+export function TaskPlans() {
   const t = useT();
   const qc = useQueryClient();
   const [rascunho, setRascunho] = useState<TaskPlan | null>(null);

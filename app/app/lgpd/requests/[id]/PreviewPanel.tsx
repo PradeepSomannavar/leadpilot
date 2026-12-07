@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
@@ -32,7 +32,7 @@ const COUNT_LABELS: Record<keyof LgpdPreviewCounts, string> = {
 };
 
 export function PreviewPanel({ requestId }: PreviewPanelProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [showSample, setShowSample] = useState(false);

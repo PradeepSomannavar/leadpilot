@@ -1,9 +1,9 @@
 import type { ClickRow } from "@/lib/conversoes/historico-de-cliques";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { ReprocessarClique } from "./_reprocessarClique";
+import { ReprocessClick } from "./_reprocessarClique";
 
-export function HistoricoDeCliques({
+export function ClickHistory({
   linhas,
   idioma,
 }: {
@@ -55,7 +55,7 @@ export function HistoricoDeCliques({
                     </p>
                   )}
                   {linha.status !== "sent" && linha.reason !== "lead_submitted_desativado" && (
-                    <ReprocessarClique clickId={linha.id} idioma={idioma} />
+                    <ReprocessClick clickId={linha.id} idioma={idioma} />
                   )}
                 </div>
               </details>

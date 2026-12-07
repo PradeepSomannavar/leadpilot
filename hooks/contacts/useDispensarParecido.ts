@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-export function useDispensarParecido() {
+export function useDismissSimilarContact() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (contactIds: [string, string]) =>

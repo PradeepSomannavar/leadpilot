@@ -3,11 +3,11 @@
 import { numberDefect } from "@/lib/channels/defeito-do-numero";
 import { useT } from "@/hooks/i18n/useT";
 
-export function numeroComDefeito(status: string | null | undefined, reason: string | null | undefined): boolean {
+export function defectiveNumber(status: string | null | undefined, reason: string | null | undefined): boolean {
   return status === "WORKING" && numberDefect(reason) !== null;
 }
 
-export function DefeitoDoNumero({
+export function NumberDefect({
   status,
   motivo: reasonLocal,
 }: {

@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { definirPerfisDoTextoRetido } from "./definirPerfisDoTextoRetido";
+import { setRetainedTextProfiles } from "./definirPerfisDoTextoRetido";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const SESSION_ORG = "11111111-1111-4111-8111-111111111111";
@@ -71,14 +71,14 @@ describe("definirPerfisDoTextoRetido", () => {
   it.each(["viewer", "agent", "manager"])("%s is rejected and nothing is written", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role });
 
-    const r = await definirPerfisDoTextoRetido(["admin"]);
+    const r = await setRetainedTextProfiles(["admin"]);
 
     expect(r).toEqual({ ok: false, error: "forbidden_role" });
     expect(fake.gravado.updates).toHaveLength(0);
   });
 
   it("admin saves to the SESSION organization, preserving the other keys", async () => {
-    const r = await definirPerfisDoTextoRetido(["manager", "admin"]);
+    const r = await setRetainedTextProfiles(["manager", "admin"]);
 
     expect(r).toEqual({ ok: true });
     expect(fake.gravado.leituras).toEqual([SESSION_ORG]);
@@ -94,18 +94,18 @@ describe("definirPerfisDoTextoRetido", () => {
   });
 
   it("an empty list is a valid value — it is the factory default", async () => {
-    const r = await definirPerfisDoTextoRetido([]);
+    const r = await setRetainedTextProfiles([]);
 
     expect(r).toEqual({ ok: true });
     expect(fake.gravado.updates[0]!.payload).toMatchObject({ settings: { texto_retido: { perfis: [] } } });
   });
 
   it("%s and values outside the list are rejected by validation", async () => {
-    await expect(definirPerfisDoTextoRetido(["super_admin"])).resolves.toEqual({
+    await expect(setRetainedTextProfiles(["super_admin"])).resolves.toEqual({
       ok: false,
       error: "validation_failed",
     });
-    await expect(definirPerfisDoTextoRetido("admin" as unknown as string[])).resolves.toEqual({
+    await expect(setRetainedTextProfiles("admin" as unknown as string[])).resolves.toEqual({
       ok: false,
       error: "validation_failed",
     });
@@ -113,7 +113,7 @@ describe("definirPerfisDoTextoRetido", () => {
   });
 
   it("audits the change with before/after values, roles only", async () => {
-    await definirPerfisDoTextoRetido(["manager"]);
+    await setRetainedTextProfiles(["manager"]);
 
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -128,7 +128,7 @@ describe("definirPerfisDoTextoRetido", () => {
   it("does not write without current MFA", async () => {
     mocks.isMfaOutstanding.mockResolvedValue(true);
 
-    const r = await definirPerfisDoTextoRetido(["manager"]);
+    const r = await setRetainedTextProfiles(["manager"]);
 
     expect(r).toEqual({ ok: false, error: "mfa_required" });
     expect(fake.gravado.updates).toHaveLength(0);

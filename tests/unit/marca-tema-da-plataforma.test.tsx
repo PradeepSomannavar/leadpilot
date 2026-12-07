@@ -34,10 +34,10 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
   platformThemeId: mocks.idDoTemaDaPlataforma,
 }));
 vi.mock("@/app/admin/(protected)/marca/_form", () => ({
-  FormularioDaMarca: () => <form data-testid="formulario-da-marca" />,
+  BrandingForm: () => <form data-testid="formulario-da-marca" />,
 }));
 vi.mock("@/app/admin/(protected)/marca/_css-personalizado", () => ({
-  CssPersonalizado: () => <form data-testid="css-personalizado" />,
+  CustomCss: () => <form data-testid="css-personalizado" />,
 }));
 
 import Page from "@/app/admin/(protected)/marca/page";

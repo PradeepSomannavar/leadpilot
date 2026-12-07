@@ -2,7 +2,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PropostasDoNegocio } from "./PropostasDoNegocio";
+import { DealProposals } from "./PropostasDoNegocio";
 import { apiClient } from "@/lib/api/client";
 
 vi.mock("@/lib/api/client");
@@ -20,19 +20,19 @@ describe("Deal proposals", () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: [{ id: "p1", titulo: "Website", status: "enviada", total_cents: 500000, moeda: "BRL", numero: 42, ano: 2026, versao: 1, valid_until: "2026-10-01", created_at: "2026-09-01" }],
     } as never);
-    renderWithQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" />);
+    renderWithQuery(<DealProposals leadId="lead-1" pipelineId="pipe-1" />);
     expect(await screen.findByText(/0042\/2026/)).toBeInTheDocument();
   });
 
   it("Without proposals, shows the new-proposal shortcut, never a silent empty list (manager+)", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: [] } as never);
-    renderWithQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" podeCriar />);
+    renderWithQuery(<DealProposals leadId="lead-1" pipelineId="pipe-1" podeCriar />);
     expect(await screen.findByRole("link", { name: /New proposal/i })).toBeInTheDocument();
   });
 
   it("A role without creation permission does not see the shortcut", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: [] } as never);
-    renderWithQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" podeCriar={false} />);
+    renderWithQuery(<DealProposals leadId="lead-1" pipelineId="pipe-1" podeCriar={false} />);
     await waitFor(() => expect(apiClient.get).toHaveBeenCalled());
     expect(screen.queryByRole("link", { name: /New proposal/i })).not.toBeInTheDocument();
   });
