@@ -1,4 +1,27 @@
-# W3-01 checkpoint — EXP-09 application
+# W3-01 checkpoint — regression reconciliation complete
+
+## Current handoff
+
+- All nine export maps applied; final failure triage complete with no identified
+  rename regressions outstanding. Do not repeat the full suite.
+- Commit `5c6a755642` contains the first 19 guard repairs and measurement-script
+  alias fix. Final additional repair imports `Request as Pedido` in the synthetic
+  organizations-write fixture test: **6/6 passed**, scoped lint **exit 0**.
+- Consolidated affected verification totals **241/242 passed** across 21 test
+  files. The one remaining assertion is the documented baseline agency-session
+  local-name mismatch; it was not weakened or hidden.
+- Baseline subsets: 60 app files / 153 failures matched, then 3 final unit files /
+  8 failures matched; both runs used four workers and terminated normally.
+- Remaining 35 uncertain unit files were resolved against exact W1 PREEXISTING
+  diagnostics plus source snapshots, not falsely described as fresh ac601 runtime.
+- Final EXP-09 reference scan: **0 findings**. Whitespace check clean.
+- Tracked sanitized evidence: `verification/w3-01.json`. Raw test JSON/logs, triage
+  reports and exit ledgers remain under ignored `test-results/english-migration/w3-01/`.
+- Next: PR review into `PradeepSomannavar/leadpilot:feat/english-code`; merge only
+  after review. W3-02 starts from the updated target branch after that merge.
+- W3-01 review readiness is not product shipping readiness. W3-02 onward remains.
+
+The detailed sections below are historical checkpoints, not current instructions.
 
 ## Current map: EXP-09 (last exported-identifier map)
 

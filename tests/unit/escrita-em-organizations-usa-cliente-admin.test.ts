@@ -165,7 +165,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
       {
         forma: "`interface` IMPORTADA que herda o cliente por `extends` (dois saltos)",
         codigo:
-          `import type { Pedido } from "${FIXTURE_GREEN}";\n` +
+          `import type { Request as Pedido } from "${FIXTURE_GREEN}";\n` +
           `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
