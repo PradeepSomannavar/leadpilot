@@ -79,7 +79,7 @@ const QUARENTENA = new Set([
   "tests/unit/evidencia-no-caminho-versionado.test.ts",
   "docs/testing/user-journey-map.md",
   "docs/interface-por-vinculo.md",
-  "triagem/TRIAGEM.md",
+  "triage/TRIAGEM.md",
 ]);
 
 

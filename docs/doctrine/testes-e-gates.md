@@ -188,7 +188,7 @@ Watched by `tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts`. Emergenc
 delete the variable `EXECUTOR_PROPRIO` — new jobs are immediately returned to GitHub. **The merge queue
 (merge queue) from GitHub is not available** in this repository (personal account; measured on 09/18/2026:
 the rule is rejected with 422 and a common rule in the same format is accepted) — batch integration of the
-screening (`triagem/TRIAGEM.md` §3-quinquies) is what fulfills this role.
+screening (`triage/TRIAGEM.md` §3-quinquies) is what fulfills this role.
 
 When working with schema, RLS, RBAC, assignment, scope, routing, follow-up, webhooks or automations: run `pnpm test:db` **locally** before opening PR. It's the only way that exercises the `baseline.sql` that the self-hoster actually applies.
 

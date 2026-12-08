@@ -1,6 +1,6 @@
 -- 0511 — A conferência do pacote compara os campos que o catálogo ANUNCIA, não "todo o resto".
 --
--- O defeito: a entrada do catálogo oficial (extensoes/catalogo.json) traz os cinco campos de
+-- O defeito: a entrada do catálogo oficial (extensions/catalogo.json) traz os cinco campos de
 -- vitrine que a 0282 passou a admitir — publisher_label, homepage, repository, tags e
 -- published_at. O pacote, do outro lado, recusa qualquer chave fora das treze dele. A
 -- conferência de `fn_extensions_finish_install` comparava os dois COMPLEMENTOS:

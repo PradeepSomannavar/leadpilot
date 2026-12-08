@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { ShieldCheck, PencilSimple, LockOpen } from "@/lib/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { ModuleRecords } from "@/components/modulos/FichasDoModulo";
+import { ModuleRecords } from "@/components/modules/FichasDoModulo";
 import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

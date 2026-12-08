@@ -510,7 +510,7 @@ describe("the service side panel", () => {
   vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
   vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
   vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-  vi.mock("@/components/modulos/FichasDoModulo", () => ({ ModuleRecords: () => null }));
+  vi.mock("@/components/modules/FichasDoModulo", () => ({ ModuleRecords: () => null }));
   vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
   const conversation = {

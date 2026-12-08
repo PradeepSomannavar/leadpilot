@@ -378,7 +378,7 @@ gh() {
   esac
 }
 export -f gh
-saida="$(cd "$clone" && bash triagem/scripts/complemento.sh 1780 2>&1)"; code=$?
+saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1780 2>&1)"; code=$?
 unset -f gh
 assert_exit "$code" 0 "o complemento roda"
 cabeca="$(git -C "$clone" rev-parse HEAD)"
@@ -428,8 +428,8 @@ gh() {
   esac
 }
 export -f gh
-saida="$(cd "$clone" && bash triagem/scripts/complemento.sh 1781 2>&1)"; code=$?
-controle="$(cd "$clone" && bash triagem/scripts/complemento.sh 1782 2>&1)"
+saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1781 2>&1)"; code=$?
+controle="$(cd "$clone" && bash triage/scripts/complemento.sh 1782 2>&1)"
 unset -f gh
 cabeca="$(git -C "$clone" rev-parse refs/remotes/pr/1781)"
 assert_exit "$code" 0 "o complemento roda com o HEAD na main"
@@ -487,7 +487,7 @@ definer() { # $1 = label; $2 = revoke statements, one per line (empty = none); $
   # CODE and the script's `revoke … from …(public|anon)` proved itself.
   git -C "$clone" add "db/definer_$NDEF.sql" >/dev/null; git -C "$clone" commit -q --no-verify -m "caso: $rot"
   cab="$(git -C "$clone" rev-parse HEAD)"
-  saida="$(cd "$clone" && bash triagem/scripts/complemento.sh 1790 2>&1)"; code=$?
+  saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1790 2>&1)"; code=$?
   git -C "$clone" switch -q main
   git -C "$clone" branch -q -D "tmp/definer-$NDEF" >/dev/null
   assert_exit "$code" 0 "($rot) o complemento roda"

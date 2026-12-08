@@ -59,7 +59,7 @@ vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
 vi.mock("@/components/inbox/SnoozeButton", () => ({
   SnoozeButton: () => <button type="button">Lembrar</button>,
 }));
-vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({
+vi.mock("@/components/calendar/ReservarServicoNaConversa", () => ({
   BookServiceItem: () => null,
   BookServiceInConversation: () => null,
 }));

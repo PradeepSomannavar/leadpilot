@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CalendarGrid, type GridInteraction } from "@/components/agenda/GradeDaAgenda";
-import type { Appointment, Person } from "@/components/agenda/tipos";
+import { CalendarGrid, type GridInteraction } from "@/components/calendar/GradeDaAgenda";
+import type { Appointment, Person } from "@/components/calendar/tipos";
 
 afterEach(cleanup);
 

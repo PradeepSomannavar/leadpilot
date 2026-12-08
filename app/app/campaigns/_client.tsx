@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campaigns/EstadoDaCampanha";
 import { EmptyState } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

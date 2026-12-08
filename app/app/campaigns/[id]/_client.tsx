@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campaigns/EstadoDaCampanha";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

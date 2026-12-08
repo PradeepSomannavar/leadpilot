@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 import { checkCompatibility, parseCatalog, parseManifest } from "@/lib/extensions/manifest";
 
 const ROOT = join(__dirname, "..", "..");
-const DIR = join(ROOT, "extensoes", "pacotes");
-const CATALOG = join(ROOT, "extensoes", "catalogo.json");
+const DIR = join(ROOT, "extensions", "pacotes");
+const CATALOG = join(ROOT, "extensions", "catalogo.json");
 
 function packages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 
 
-const AREAS = ["components/agenda", "app/app/agenda", "app/app/settings/tenant/agenda"];
+const AREAS = ["components/calendar", "app/app/agenda", "app/app/settings/tenant/agenda"];
 
 const USES_TYPE = /\bAppointment\b/;
 

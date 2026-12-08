@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CalendarHistory, type HistoryTab } from "@/components/agenda/HistoricoDaAgenda";
-import { PEOPLE } from "@/components/agenda/dados-de-mentira";
+import { CalendarHistory, type HistoryTab } from "@/components/calendar/HistoricoDaAgenda";
+import { PEOPLE } from "@/components/calendar/dados-de-mentira";
 
-import type { Appointment, AppointmentState } from "@/components/agenda/tipos";
+import type { Appointment, AppointmentState } from "@/components/calendar/tipos";
 
 afterEach(cleanup);
 
@@ -113,7 +113,7 @@ describe("the page links the button to the right PATCH", () => {
   });
 
   it("the detail panel also confirms, and only when the order is pending", () => {
-    const detalhe = readFileSync("components/agenda/DetalheDoCompromisso.tsx", "utf8");
+    const detalhe = readFileSync("components/calendar/DetalheDoCompromisso.tsx", "utf8");
     expect(detalhe).toContain('decide({ status: "confirmed" })');
     expect(
       detalhe,

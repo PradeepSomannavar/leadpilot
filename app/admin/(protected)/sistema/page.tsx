@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 
-import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/optional-features/LinhaDoRecurso";
 import { loadAuthUser } from "@/lib/auth/server";
 import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";

@@ -1,8 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InteractiveCalendar } from "@/components/agenda/AgendaInterativa";
-import type { Appointment, Person } from "@/components/agenda/tipos";
+import { InteractiveCalendar } from "@/components/calendar/AgendaInterativa";
+import type { Appointment, Person } from "@/components/calendar/tipos";
 import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { ptBR } from "date-fns/locale";
 

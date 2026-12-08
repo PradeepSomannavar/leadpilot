@@ -17,8 +17,10 @@
  *      (`@/…` stays an alias, relative stays relative and is recomputed from the importer's NEW place).
  *      Relative specifiers inside moved files that point outside are recomputed too.
  *   2. `git mv` each entry.
- *   3. Replaces remaining path strings (`lib/cobranca/…`) in text files: configs, globs, tests that
- *      read files, docs, compose, workflows.
+ *   3. Replaces qualified physical path references (`lib/cobranca/…`) in text files
+ *      only when the full path/stem/directory or glob prefix matches tracked inventory.
+ *      Bare words/components, dictionary keys and URLs are left for manual review.
+ *      Each invocation must contain only independent moves; apply dependent chunks sequentially.
  *   Skips: node_modules, .git, tools/english-migration, docs/english-migration (the maps keep old names).
  *
  * symbols: TypeScript language service over tsconfig.typecheck.json (includes tests).
@@ -29,8 +31,9 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertIndependentMoves, createPathInventory, mapMovedPath, rewriteModuleSpecifiers, rewritePathReferences } from "./move-paths.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -56,15 +59,16 @@ const write = (rel, s) => {
   mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
   writeFileSync(join(ROOT, rel), s);
 };
-const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // ───────────────────────────────────────────────────────────── moves
 function runMoves() {
   let moves = map.moves ?? [];
   if (only) moves = moves.filter((m) => m.from.includes(only));
   if (!moves.length) return console.log("no moves selected");
+  assertIndependentMoves(moves);
 
   const files = gitFiles();
+  const pathInventory = createPathInventory(files);
   const fileSet = new Set(files);
   for (const m of moves) {
     const isFile = fileSet.has(m.from);
@@ -76,65 +80,30 @@ function runMoves() {
     m.toNoExt = isFile ? m.to.replace(/\.(tsx?|mjs|cjs|js|jsx)$/, "") : m.to;
   }
   // old path (no ext or with) -> new path, for any path string
-  const mapBase = (base) => {
-    for (const m of moves) {
-      if (m.isFile) {
-        if (base === m.from) return m.to;
-        if (base === m.fromNoExt) return m.toNoExt;
-      } else if (base === m.from || base.startsWith(m.from + "/")) {
-        return m.to + base.slice(m.from.length);
-      }
-    }
-    return null;
-  };
+  const mapBase = (base) => mapMovedPath(base, moves);
   const newPathOf = (rel) => mapBase(rel) ?? rel;
 
   // 1. module specifiers
-  const SPEC =
-    /(\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g;
   const code = files.filter((f) => /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(f));
   const pending = new Map(); // old rel -> new content
   let specChanges = 0;
   for (const rel of code) {
     const src = read(rel);
-    const relNew = newPathOf(rel);
-    const out = src.replace(SPEC, (all, pre, q, spec) => {
-      let base;
-      if (spec.startsWith("@/")) base = spec.slice(2);
-      else if (spec.startsWith(".")) base = posix.normalize(posix.join(posix.dirname(rel), spec));
-      else return all;
-      const mapped = mapBase(base);
-      if (spec.startsWith("@/")) {
-        if (!mapped) return all;
-        specChanges++;
-        return `${pre}${q}@/${mapped}${q}`;
-      }
-      const target = mapped ?? base;
-      if (!mapped && relNew === rel) return all;
-      let r = posix.relative(posix.dirname(relNew), target);
-      if (!r.startsWith(".")) r = "./" + r;
-      if (r === spec) return all;
-      specChanges++;
-      return `${pre}${q}${r}${q}`;
-    });
+    const { text: out, changes } = rewriteModuleSpecifiers(src, rel, moves);
+    specChanges += changes;
     if (out !== src) pending.set(rel, out);
   }
 
   // 3 (prepared). path strings in text files
   const TEXT = /\.(ts|tsx|js|jsx|mjs|cjs|json|md|mdx|yml|yaml|sh|bash|sql|toml|css|txt|env|example|html|ps1)$|(^|\/)(Dockerfile[^/]*|Caddyfile|\.gitignore|\.dockerignore|\.env\.example)$/;
-  const PRE = String.raw`(?<=^|[\s"'\x60(\[{=:,|>*]|@/|\./)`;
-  const pats = [];
-  for (const m of moves) {
-    pats.push([new RegExp(PRE + escRe(m.from) + String.raw`(?=$|[/\s"'\x60)\]},:;#.?*])`, "gm"), m.to]);
-    if (m.isFile && m.fromNoExt !== m.from)
-      pats.push([new RegExp(PRE + escRe(m.fromNoExt) + String.raw`(?=$|[\s"'\x60)\]},:;#?*])`, "gm"), m.toNoExt]);
-  }
   let textChanges = 0;
   const textOut = new Map(); // NEW rel -> content
   for (const rel of files.filter((f) => TEXT.test(f))) {
     let src = pending.get(rel) ?? read(rel);
     const before = src;
-    for (const [re, to] of pats) src = src.replace(re, () => (textChanges++, to));
+    const rewritten = rewritePathReferences(src, moves, pathInventory, rel);
+    src = rewritten.text;
+    textChanges += rewritten.changes;
     if (src !== before || pending.has(rel)) textOut.set(newPathOf(rel), src);
   }
   for (const [rel, s] of pending) if (!textOut.has(newPathOf(rel))) textOut.set(newPathOf(rel), s);

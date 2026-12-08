@@ -3,8 +3,8 @@ import { startOfMonth } from "date-fns";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
-import type { AvailableSlot } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
+import type { AvailableSlot } from "@/components/calendar/tipos";
 import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
 import { localDayAnchor } from "@/lib/agenda/semana-semente";
 

@@ -281,7 +281,7 @@ section with the right header? → did the format change without the LP player c
 same commit, where the tag already exists: the idempotency guard from step `pendente` writes
 `cortar=nao`, and this step — like the one in the images — appears as skipped. The job turns green without having
 looked at LP. The check after repair is by hand, with the `curl … | grep -c` loop of
-`triagem/TRIAGEM.md` (section "After the merge, the version exits"), in the three paths: `/changelog`,
+`triage/TRIAGEM.md` (section "After the merge, the version exits"), in the three paths: `/changelog`,
 `/en/changelog` e `/es/changelog`.
 
 Three things make this conference at hand lie, and all three lie in the sense of fright:

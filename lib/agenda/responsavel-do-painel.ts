@@ -1,4 +1,4 @@
-import type { Person } from "@/components/agenda/tipos";
+import type { Person } from "@/components/calendar/tipos";
 
 export function resolveDashboardOwner(entry: {
   pessoas: Person[];

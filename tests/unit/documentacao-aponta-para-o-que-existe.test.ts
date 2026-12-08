@@ -25,7 +25,7 @@ const AUTHORITY = [
   "docs/runbooks",
   "docs/adr",
   "docs/saas",
-  "triagem",
+  "triage",
 
 
   ".agents/skills",
@@ -40,7 +40,7 @@ const IS_PLACEHOLDER =
 
 const LINK_RELATIVO = /\[[^\]]*\]\((?!https?:|#|mailto:)([^)#\s]+)/g;
 const PATH_IN_CRASE =
-  /`((?:app|lib|components|workers|scripts|tests|supabase|hooks|docs|hostgator-setup-kit|triagem|\.github|\.agents|\.claude|\.codex|\.cursor|\.opencode)\/[A-Za-z0-9_./[\]-]+\.(?:ts|tsx|sql|sh|yml|yaml|json|md|mdc|toml|mjs))`/g;
+  /`((?:app|lib|components|workers|scripts|tests|supabase|hooks|docs|hostgator-setup-kit|triage|\.github|\.agents|\.claude|\.codex|\.cursor|\.opencode)\/[A-Za-z0-9_./[\]-]+\.(?:ts|tsx|sql|sh|yml|yaml|json|md|mdc|toml|mjs))`/g;
 
 function decodificar(target: string): string {
   try {

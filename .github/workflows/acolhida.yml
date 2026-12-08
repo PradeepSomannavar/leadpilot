@@ -31,7 +31,7 @@
 #   gh pr list --state all --limit 60 --json number,createdAt,author,headRepositoryOwner
 #   (filtre headRepositoryOwner != melgarafael, pegue o 1º comentário não-bot)
 #
-# veredito. O molde é `triagem/references/resposta-ao-contribuidor.md`, seção
+# veredito. O molde é `triage/references/resposta-ao-contribuidor.md`, seção
 # "Acolhida" — mudar o texto lá sem mudar aqui faz a versão humana e a
 # automática divergirem, e `tests/unit/acolhida-nao-toca-no-fork.test.ts`
 # reprova quando o essencial some daqui.

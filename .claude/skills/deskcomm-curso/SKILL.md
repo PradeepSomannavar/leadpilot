@@ -2,7 +2,7 @@
 name: deskcomm-curso
 description: 'Update the visual course.'
 metadata:
-  fonte-de-verdade: curso/publicacao.json
+  fonte-de-verdade: course/publicacao.json
   procedimento: docs/runbooks/atualizar-curso.md
 ---
 
@@ -22,7 +22,7 @@ the clone; the global skill directory does not contain the course.
 
 ## Essential decisions
 
-- The baseline is `commit_fonte` from `curso/publicacao.json`, checked against the course that
+- The baseline is `commit_fonte` from `course/publicacao.json`, checked against the course that
   was actually published. Do not substitute the "latest tag," image date, or `package.json`.
   The receipt also requires `site_commit` with a full SHA. If that link or proof of a previous
   publication is missing, do a full run and explain why.
@@ -42,7 +42,7 @@ the clone; the global skill directory does not contain the course.
 1. Check the published source and the commit to teach. Run:
 
    ```bash
-   pnpm exec tsx curso/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
+   pnpm exec tsx course/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
    ```
 
    `--idioma pt-BR` and `--idioma es` restrict the languages; without them the plan includes both.
@@ -72,7 +72,7 @@ the clone; the global skill directory does not contain the course.
    metadata to get the build to pass.
 
 5. Sync the canonical content and translations to `deskcomm-site`. Export the complete
-   set with `pnpm exec tsx curso/exportar-capturas.ts --idioma es --saida curso/saida/es --site <clone-do-site>`.
+   set with `pnpm exec tsx course/exportar-capturas.ts --idioma es --saida curso/saida/es --site <clone-do-site>`.
    The command validates IDs, provenance, dimensions, and JPEGs before swapping files, preserves
    geometry, and does not modify the Portuguese HTML. Unrelated files, an incomplete set, or failures
    block the export. Review the asset and manifest diffs in the site and run its available checks.

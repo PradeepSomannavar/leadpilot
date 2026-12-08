@@ -63,7 +63,7 @@ vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   InvitationDialog: () => null,
 }));
 
-vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({ BookServiceItem: () => null, BookServiceInConversation: () => null }));
+vi.mock("@/components/calendar/ReservarServicoNaConversa", () => ({ BookServiceItem: () => null, BookServiceInConversation: () => null }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ConversationParticipants: () => null,
   InvitationDialog: () => null,

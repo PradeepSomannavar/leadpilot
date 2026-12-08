@@ -219,7 +219,7 @@ rather than inventing another one.
 ### D7 — UI: one route, one group, and one generic entry per closed registry
 
 *Status on 14/10:* only the panel on the contact detail page exists
-(`components/modulos/FichasDoModulo.tsx`). It shows module records **only when the company has
+(`components/modules/FichasDoModulo.tsx`). It shows module records **only when the company has
 its own data**. There is no `/app/m/[modulo]`, "Módulos" group, `module_tool`, or `module_action`.
 
 The core's internal registries stay **closed and covered by completeness tests**. Each gets
@@ -306,7 +306,7 @@ Measured at `ccbae41fd` (14/10). The 0611 header is **not** the full list of ope
 | Fixed compiler `fn_modulo_dados_compilar(uuid)`, called by `fn_extensions_finish_install` | migration 0611 + appendix in `baseline.sql` |
 | Unique index `(organization_id, id)` on `contacts` for the composite foreign key | migration 0611 |
 | Read: `GET /api/v1/modulos/{modulo}/{objeto}` | `app/api/v1/modulos/[modulo]/[objeto]/route.ts` |
-| Module records panel on the contact detail page | `components/modulos/FichasDoModulo.tsx` |
+| Module records panel on the contact detail page | `components/modules/FichasDoModulo.tsx` |
 | Logical removal that preserves tables (the panel disappears) | extension lifecycle, `fn_extensions_remove_installation` |
 | Verification | `tests/invariants/modulo-de-dados-compilador.test.ts`; `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` |
 

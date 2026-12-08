@@ -169,7 +169,7 @@ describe("ratchet: no one repeats the namespace anymore", () => {
     "hostgator-setup-kit/_common.sh",
     "docker-compose.prod.yml",
     ".env.hostgator.example",
-    "triagem/instrumentos/tests/fixtures/promessas-reais.json",
+    "triage/instrumentos/tests/fixtures/promessas-reais.json",
     "tests/unit/_identidade-deste-repo.ts",
     "tests/unit/namespace-das-imagens.test.ts",
     ".env",

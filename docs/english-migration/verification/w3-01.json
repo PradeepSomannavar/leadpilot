@@ -1,6 +1,9 @@
 {
   "ticket": "W3-01",
-  "status": "ready-for-review",
+  "status": "merged",
+  "pullRequest": "https://github.com/PradeepSomannavar/leadpilot/pull/57",
+  "mergeCommit": "cb207580735c481bc522f29a549f524424799e65",
+  "review": "Independent bounded static review found no blockers; local verification limitations and inherited failures disclosed. GitHub Sourcery check skipped, not a CI pass.",
   "baseline": "ac6011341b0cc5849d4b56b8079e8d98544b21dc",
   "exportMaps": "EXP-01 through EXP-09 applied",
   "fullUnit": {
@@ -50,7 +53,7 @@
     "targetedRunsCombined": "241/242 passed; one source-proven pre-existing agency-session assertion retained.",
     "newRegressionsOutstanding": 0
   },
-  "outstanding": ["PR review and acceptance into PradeepSomannavar/leadpilot:feat/english-code."],
+  "outstanding": [],
   "evidence": "Ignored test-results/english-migration/w3-01/final-gate retains raw reports, comparisons and per-stage exits. Historical-source attribution is not presented as a fresh baseline execution.",
   "readiness": "W3-01 ready for review on the no-new-regressions criterion. Full suite still has inherited failures; this is not a full-suite pass or product shipping-readiness claim."
 }

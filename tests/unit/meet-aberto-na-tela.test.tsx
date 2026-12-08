@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { OPEN_MEET_NOTICE, OpenAccessMeet } from "@/components/agenda/MeetComAcessoAberto";
+import { OPEN_MEET_NOTICE, OpenAccessMeet } from "@/components/calendar/MeetComAcessoAberto";
 
 
 const setValue = vi.hoisted(() => vi.fn());

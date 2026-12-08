@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
-import type { Person } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
+import type { Person } from "@/components/calendar/tipos";
 import {
   PEOPLE_LIST_FIELDS,
   MIN_PEOPLE_LIST_ROLE,
@@ -150,7 +150,7 @@ describe("(b) time off and non-existent work require different things", () => {
   });
 
   it("the phrase about the day off appears LITERALLY on the screen — `t(variável)` escaped the guard", () => {
-    const screenLocal = source("components/agenda/PainelDeMarcacao.tsx");
+    const screenLocal = source("components/calendar/PainelDeMarcacao.tsx");
 
     expect(screenLocal).toContain(`t(${JSON.stringify(dayWithoutWindowMessage(true))})`);
   });

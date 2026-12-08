@@ -51,7 +51,7 @@ import { InvitationDialog, ConversationParticipants } from "@/components/inbox/P
 import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoverParaFila";
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
-import { BookServiceItem, BookServiceInConversation } from "@/components/agenda/ReservarServicoNaConversa";
+import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/ReservarServicoNaConversa";
 import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";

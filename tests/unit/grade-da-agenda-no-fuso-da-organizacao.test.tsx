@@ -5,8 +5,8 @@ import {
   HOUR_HEIGHT_PX,
   CalendarGrid,
   GRID_WINDOW,
-} from "@/components/agenda/GradeDaAgenda";
-import type { Appointment, Person } from "@/components/agenda/tipos";
+} from "@/components/calendar/GradeDaAgenda";
+import type { Appointment, Person } from "@/components/calendar/tipos";
 import { partsInTimeZone } from "@/lib/agenda/fuso";
 
 afterEach(cleanup);

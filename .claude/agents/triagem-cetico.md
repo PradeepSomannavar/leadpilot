@@ -43,7 +43,7 @@ the text intended for the PR.
 4. **Calibrate in both directions.** Do not be paranoid: *does this contradict what the PR set out
    to do, or IS it what the PR set out to do?* And do not be optimistic: *the existence of a check
    does not prove the property holds.*
-5. **Check the self-host axis** (`triagem/references/eixo-selfhost.md`). A technically flawless PR
+5. **Check the self-host axis** (`triage/references/eixo-selfhost.md`). A technically flawless PR
    can fail there, and triage most often forgets this veto precisely because it is not technical.
 
 ## Return format

@@ -3,7 +3,7 @@ name: deskcomm-contribuir
 description: 'Contribution guide for developers preparing code and pull requests, especially from forks. ALWAYS use when someone wants to contribute, fix a bug, implement a feature, open or update a PR, create a migration, resolve a conflict with main, or asks how to test, whether their branch is behind, or why CI failed — and before any commit in a clone that does not belong to the maintainer. Mirrors triage by measuring before the PR what maintainers measure afterward (branch staleness, migration triple, fork branding in the diff, release fragment, missing tests, visual proof), installing git hooks, and preventing rework and rejected PRs.'
 metadata:
   publico: external contributor, agency developer, fork
-  espelho-de: triagem/TRIAGEM.md
+  espelho-de: triage/TRIAGEM.md
 ---
 
 # Contribute without rework

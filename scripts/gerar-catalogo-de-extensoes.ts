@@ -6,8 +6,8 @@ import { join, relative } from "node:path";
 import { checkCompatibility, parseManifest, type CatalogEntry } from "../lib/extensions/manifest";
 
 const ROOT = join(__dirname, "..");
-const PACKAGES = join(ROOT, "extensoes", "pacotes");
-const DESTINATION = join(ROOT, "extensoes", "catalogo.json");
+const PACKAGES = join(ROOT, "extensions", "pacotes");
+const DESTINATION = join(ROOT, "extensions", "catalogo.json");
 
 
 const ORIGIN = process.env.EXTENSOES_ORIGEM ?? "https://extensoes.deskcomm.com.br";
@@ -30,7 +30,7 @@ interface Extra {
 
 
 const STORE: Record<string, Extra> = JSON.parse(
-  readFileSync(join(ROOT, "extensoes", "loja.json"), "utf8"),
+  readFileSync(join(ROOT, "extensions", "loja.json"), "utf8"),
 ) as Record<string, Extra>;
 
 async function main() {
@@ -49,7 +49,7 @@ async function main() {
     }
     const key = `${manifest.publisher}/${manifest.name}`;
     const extra = STORE[key];
-    if (!extra) throw new Error(`${key}: sem metadado de loja em extensoes/loja.json`);
+    if (!extra) throw new Error(`${key}: sem metadado de loja em extensions/loja.json`);
 
     entries.push({
       publisher: manifest.publisher,
@@ -65,7 +65,7 @@ async function main() {
     });
   }
 
-  if (entries.length === 0) throw new Error("nenhum pacote em extensoes/pacotes/");
+  if (entries.length === 0) throw new Error("nenhum pacote em extensions/pacotes/");
 
 
 
@@ -87,7 +87,7 @@ async function main() {
     const current = readFileSync(DESTINATION, "utf8");
     if (current !== catalog) {
       throw new Error(
-        "extensoes/catalogo.json está fora de dia com os pacotes. " +
+        "extensions/catalogo.json está fora de dia com os pacotes. " +
           "Rode: pnpm tsx scripts/gerar-catalogo-de-extensoes.ts",
       );
     }

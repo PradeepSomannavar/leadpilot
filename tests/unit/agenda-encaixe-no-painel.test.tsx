@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
-import type { AvailableSlot, Person } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
+import type { AvailableSlot, Person } from "@/components/calendar/tipos";
 import { ApiError } from "@/lib/api/types";
 import { dayWithoutWindowMessage } from "@/lib/agenda/o-que-falta-no-dia";
 

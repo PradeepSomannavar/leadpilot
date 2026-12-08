@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
-import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/optional-features/LinhaDoRecurso";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";

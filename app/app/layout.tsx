@@ -31,7 +31,7 @@ import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";
 import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
-import { BillingBand } from "@/components/cobranca/FaixaDaCobranca";
+import { BillingBand } from "@/components/billing/FaixaDaCobranca";
 import { TopBanners } from "@/components/shell/FaixasDeCima";
 import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
 import { logger } from "@/lib/logger";

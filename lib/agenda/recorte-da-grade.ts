@@ -1,6 +1,6 @@
 import { addDays, format, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
 
-import type { CalendarView } from "@/components/agenda/tipos";
+import type { CalendarView } from "@/components/calendar/tipos";
 
 
 export const WEEKS_IN_MONTH_VIEW = 6;

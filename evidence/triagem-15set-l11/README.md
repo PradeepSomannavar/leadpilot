@@ -304,7 +304,7 @@ What is measured is the **displayed state**, not a wrong outcome — but the
 combination "no charging state" + "reservation option is a choice
 legitimate business" is the decorative control family, and with #867 on the
 the price of making mistakes has gone up: contactless hours don't make anyone become a customer, in
-silence. `components/agenda/VinculoDaMarcacao.tsx`, **not touched by lot**
+silence. `components/calendar/VinculoDaMarcacao.tsx`, **not touched by lot**
 (`git log` from range `merge-base..HEAD` in this file: empty).
 2. **Every schedule generates a `crm.activity_write_failed` in `event_log`.** Payload:
 `{"erro":null,"origem":"agenda (sem negócio aberto para ancorar)","activity_type":"appointment_scheduled"}`.

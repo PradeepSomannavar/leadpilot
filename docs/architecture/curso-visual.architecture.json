@@ -35,7 +35,7 @@
     {
       "id": "fonte",
       "lane": "fontes",
-      "label": "Git + curso/publicacao.json",
+      "label": "Git + course/publicacao.json",
       "sublabel": "Commits exatos e recibo da publicação comprovada",
       "type": "lib",
       "dot": "blue"
@@ -43,7 +43,7 @@
     {
       "id": "plano",
       "lane": "manutencao",
-      "label": "curso/planejar-atualizacao.ts",
+      "label": "course/planejar-atualizacao.ts",
       "sublabel": "Candidatos, razões e pendências; não decide cobertura exata",
       "type": "lib",
       "dot": "violet"
@@ -75,7 +75,7 @@
     {
       "id": "manifesto",
       "lane": "captura",
-      "label": "curso/manifesto.ts",
+      "label": "course/manifesto.ts",
       "sublabel": "Invalidação antes da rodada, progresso atômico e falhas persistidas",
       "type": "lib",
       "dot": "violet"
@@ -83,7 +83,7 @@
     {
       "id": "exportar",
       "lane": "saida",
-      "label": "curso/exportar-capturas.ts",
+      "label": "course/exportar-capturas.ts",
       "sublabel": "Conjunto completo validado e preparado no repositório do site",
       "type": "lib",
       "dot": "blue"

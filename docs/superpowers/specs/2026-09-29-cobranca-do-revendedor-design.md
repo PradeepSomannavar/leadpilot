@@ -658,7 +658,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 
 ### End client
 
-**`/app/settings/billing`** — chave desligada: placeholder atual (`app/app/settings/billing/page.tsx:17-52`) intocado. Ligada: `components/cobranca/PainelDaAssinatura.tsx`:
+**`/app/settings/billing`** — chave desligada: placeholder atual (`app/app/settings/billing/page.tsx:17-52`) intocado. Ligada: `components/billing/PainelDaAssinatura.tsx`:
 - status in plain language ("Free trial until…", "Up to date", "Overdue since…", "Cancelled, access until…", "New plan from…");
 - use against limits (x/y people, x/y numbers, IA US$ spent/ceiling);
 - actions: Subscribe / Pay now, Already paid, Manage payment, Switch plan, Cancel, Subscribe again;

@@ -4685,8 +4685,8 @@ QUEBRADOS: []
 
 - ARCHITECTURE.md — 1-page architectural view, linked by README/CLAUDE; dense in counts and gate assertions. No sweeper read it. It's the doc that a dev opens BEFORE coding.
 - docs/threat-model.md — attack surface inventory; cited as authority by CLAUDE.md and ARCHITECTURE.md. The front-matter declares `audited_against: origin/main @ 789dfa6 (2026-07-27)`, but the body says present and 4 items have already been closed in the code.
-- triagem/TRIAGEM.md — the PR screening procedure (the very workflow that ran this scan). Lists mandatory branch protection checks. CLAUDE.md warns that measuring against the wrong ruler is 'screening procedure failure mode #1'.
-- triagem/references/complemento-do-ci.md — TRIAGEM.md attachment with 'what the gates don't prove'.
+- triage/TRIAGEM.md — the PR screening procedure (the very workflow that ran this scan). Lists mandatory branch protection checks. CLAUDE.md warns that measuring against the wrong ruler is 'screening procedure failure mode #1'.
+- triage/references/complemento-do-ci.md — TRIAGEM.md attachment with 'what the gates don't prove'.
 - docs/deploy-hostgator/README.md — purchasing + installation guide for the layman (P0 first impression). Name a VPS plan and teach an MFA step that no longer exists.
 - docs/testing/user-journey-map.md — the journey map that DoD 12 orders to update; product QA source of truth.
 - tests/invariants/README.md — invariant harness contract that every contributor reads before adding one.
@@ -4705,7 +4705,7 @@ QUEBRADOS: []
 # Findings in these documents (19)
 
 
-## `triagem/TRIAGEM.md`:101 · FALSA · gravidade alta
+## `triage/TRIAGEM.md`:101 · FALSA · gravidade alta
 
 > Required in merge: `verify`, `build-and-size`, `invariants`.
 
@@ -4922,7 +4922,7 @@ ls: .superpowers/evidence/vps-qa: No such file or directory
 **Suggestion:** The doc points the evidence of ALL journeys to a directory that .gitignore excludes twice, which has zero files tracked and which does not even exist on the disk of this tree. Dead pointer is read as evidence: whoever audits concludes 'the evidence exists, I just didn't open it'. Same problem on lines 198 and 214. The project's versioned evidence lives at `evidence/` (239 PNGs tracked) — that's where the three lines should point.
 
 
-## `triagem/references/complemento-do-ci.md`:178 · FALSA · gravidade alta
+## `triage/references/complemento-do-ci.md`:178 · FALSA · gravidade alta
 
 > **One step left for the maintainer:** include `build-and-push` in the protection branch. While it is not there, the check informs but does not stop it.
 

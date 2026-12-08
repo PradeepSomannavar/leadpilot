@@ -45,10 +45,10 @@
     "local:logs": "bash scripts/local-stack.sh logs",
     "dev:crons": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dev-crons.ts",
     "flywheel:judge": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/flywheel-judge-live.ts",
-    "curso:planejar": "tsx curso/planejar-atualizacao.ts",
-    "curso:capturar": "tsx curso/capturar.ts",
-    "curso:jornadas": "tsx curso/capturar-jornadas.ts",
-    "curso:montar": "tsx curso/montar.ts",
+    "curso:planejar": "tsx course/planejar-atualizacao.ts",
+    "curso:capturar": "tsx course/capturar.ts",
+    "curso:jornadas": "tsx course/capturar-jornadas.ts",
+    "curso:montar": "tsx course/montar.ts",
     "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts"
   },
   "dependencies": {

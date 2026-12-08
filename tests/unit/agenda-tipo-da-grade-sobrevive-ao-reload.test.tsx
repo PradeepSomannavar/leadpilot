@@ -88,7 +88,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-vi.mock("@/components/agenda/DetalheDoCompromisso", () => ({
+vi.mock("@/components/calendar/DetalheDoCompromisso", () => ({
   AppointmentDetail: ({ id, onClose }: { id: string | null; onClose: () => void }) =>
     id ? (
       <button data-testid="fechar-detalhe" onClick={onClose}>

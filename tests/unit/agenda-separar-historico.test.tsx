@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CalendarHistory, type HistoryTab } from "@/components/agenda/HistoricoDaAgenda";
-import { APPOINTMENTS, ANCHOR, PEOPLE } from "@/components/agenda/dados-de-mentira";
+import { CalendarHistory, type HistoryTab } from "@/components/calendar/HistoricoDaAgenda";
+import { APPOINTMENTS, ANCHOR, PEOPLE } from "@/components/calendar/dados-de-mentira";
 
-import type { Appointment, AppointmentState } from "@/components/agenda/tipos";
+import type { Appointment, AppointmentState } from "@/components/calendar/tipos";
 
 afterEach(cleanup);
 

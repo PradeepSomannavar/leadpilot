@@ -1,29 +1,29 @@
 # Course journeys — local playback
 
-The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `curso/receitas-jornadas.json` declares the surfaces and lines of each scene; `curso/demonstracoes/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
+The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `course/receitas-jornadas.json` declares the surfaces and lines of each scene; `course/demonstracoes/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
 
 ## What the screenshot demonstrates
 
-**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local database. The position of the highlight is measured by the same lesson helper (`curso/capturar.ts` / `curso/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
+**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local database. The position of the highlight is measured by the same lesson helper (`course/capturar.ts` / `course/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
 
 **Limit:** seeding a query, task, deal, or case does not prove that the engine created it. All stories remain identified as demonstrative scripts. Public notes distinguish between reconstruction and separate evidence. Staged responses are human; only excerpts copied from the observed pilots receive AI authorship in the reconstruction. No capture calls a model or carries a message off the workbench.
 
 ## Preparation and capture
 
-Use local test installation with baseline applied, owner created and `curso/semear-demonstracao.ts` base prepared. Stop workers before seeding: inserted messages emit real events. Keep credentials in the private workbench environment and `curso/saida/contas.json` outside of Git. Do not copy secrets to published commands, recipes, or assets.
+Use local test installation with baseline applied, owner created and `course/semear-demonstracao.ts` base prepared. Stop workers before seeding: inserted messages emit real events. Keep credentials in the private workbench environment and `curso/saida/contas.json` outside of Git. Do not copy secrets to published commands, recipes, or assets.
 
 The photographed app may use a different published version of the course checkout. You must inform the version actually executed. Catch refuses execution before seeding if `CURSO_VERSAO_FOTOS` is missing, instead assuming a release:
 
 ```bash
 CURSO_URL=http://127.0.0.1:3460 CURSO_VERSAO_FOTOS=1.89.0 \
-  pnpm exec tsx curso/capturar-jornadas.ts clinicas-remarcar-sessao
+  pnpm exec tsx course/capturar-jornadas.ts clinicas-remarcar-sessao
 ```
 
 The order source has its own helper, without fixed credentials or changing the application schema:
 
 ```bash
 CURSO_FONTE_HOST=10.0.2.2 CURSO_FONTE_PORT=5432 \
-  pnpm exec tsx curso/preparar-fonte-loja.ts
+  pnpm exec tsx course/preparar-fonte-loja.ts
 ```
 
 The address above is an example of the measured workbench: enter the IPv4 LAN through which the app container reaches the local Postgres. The helper manages **only** the Postgres of the localhost URL; the LAN host goes to the read register and passes the actual product policy. Creates `curso_loja_demo` and a read-only role with an encrypted random password. In repetition, it requires owner and marker `curso-jornadas:loja:v1` on existing objects; does not adopt unknown databases or roles. Upserts only CT-4729 and CT-4730, without deleting the table. The workbench previously prepared by another script needs explicit verification from the person responsible before receiving this marker.
@@ -31,7 +31,7 @@ The address above is an example of the measured workbench: enter the IPv4 LAN th
 The argument accepts an exact journey or a niche; no argument captures all. `CURSO_BROWSER_CHANNEL=chrome` selects the installed Chrome if Playwright's Chromium is not available. To inspect just one condition without taking photos:
 
 ```bash
-pnpm exec tsx curso/semear-jornadas.ts clinicas-remarcar-sessao acao
+pnpm exec tsx course/semear-jornadas.ts clinicas-remarcar-sessao acao
 ```
 
 `NEXT_PUBLIC_SUPABASE_URL` and `CURSO_URL` must be localhost HTTP sources. The guard refuses remote hosts, user/password in URL, query, fragment and paths. The seed does not use SSH or direct access to Postgres. The old helper maintains his own custody of `SUPABASE_DB_URL` when restoring the base.
@@ -44,7 +44,7 @@ The schedule uses the `starts_at`, effective time zone and status of the appoint
 
 Before opening the workbench context, authenticating or starting the browser, the capturer saves in `falhas[]` the canonical keys of **all** selected scenes. Each key only leaves this list after measurement, JPEG, and metadata registration are complete. Context, login, selector or measurement failure stops execution and keeps scenes that have not yet been completed pending, even with input and JPEG from a previous round. Previous photos remain on disk; do not prove recapture. Lesson capture/revocation failures and pending issues outside the clipping are preserved. The account, authenticated session and raw error text are not included in the journey log or in the CLI output. Importing helpers does not read accounts, require credentials or open a connection.
 
-When saving a later round of lessons, `curso/capturar.ts` retains the outstanding canonical keys of the journeys. Photographing a lesson does not liberate a journey: only recapturing the scene itself does that. The failure count and lesson capturer exit code remain for your round; the assembler also checks inherited issues before publishing.
+When saving a later round of lessons, `course/capturar.ts` retains the outstanding canonical keys of the journeys. Photographing a lesson does not liberate a journey: only recapturing the scene itself does that. The failure count and lesson capturer exit code remain for your round; the assembler also checks inherited issues before publishing.
 
 ## Pilots and scope of evidence
 
@@ -64,13 +64,13 @@ In the insurance, accounting, and technical support examples, the External Data 
 ## Checking and assembly
 
 ```bash
-pnpm exec vitest run curso/manifesto-jornadas.test.ts curso/receitas-jornadas.test.ts curso/navegar-agenda.test.ts curso/jornada.test.ts curso/licoes.test.ts
-CURSO_BASE=/curso/ pnpm exec tsx curso/montar.ts
+pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/jornada.test.ts course/licoes.test.ts
+CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
 ```
 
 The unit test derives the expected photos from the versioned catalog: runs on fresh clone without `curso/saida`. The editor requires the manifest and physical existence of each referenced photo. Files in `curso/saida/` are ignored private output and should not be committed. The final visual test needs to go through the catalogue, scenes and montage on desktop/cell phone, check decoded images and browser errors; Unity success does not replace this proof.
 
-The assembler rejects, before overwriting the HTML, any pending key from a journey that would be published. A section of modules that omits this journey remains usable, even when it does not yet have a capture input; putting it all together requires recapturing it. Complete assembly validates the entire catalogue; In the cut, only the published journeys require photos. Legacy manifests without `falhas` are still accepted. `curso/manifesto-jornadas.test.ts` reproduces the real CLI in a temporary tree, without accounts and in an isolated environment without secrets: starts from previous entries/files, causes failure before the first photo and checks for persisted pending, refusal of the next mount and preservation of the previous index. It also exercises individual recording with controlled photography operation, failure after a completed scene, recovery and preservation of lesson failures. The inert files of this fixture check the manifest and existence contract; they are not visual proof of the application, they do not use HTML that imitates it, and they do not change the actual output.
+The assembler rejects, before overwriting the HTML, any pending key from a journey that would be published. A section of modules that omits this journey remains usable, even when it does not yet have a capture input; putting it all together requires recapturing it. Complete assembly validates the entire catalogue; In the cut, only the published journeys require photos. Legacy manifests without `falhas` are still accepted. `course/manifesto-jornadas.test.ts` reproduces the real CLI in a temporary tree, without accounts and in an isolated environment without secrets: starts from previous entries/files, causes failure before the first photo and checks for persisted pending, refusal of the next mount and preservation of the previous index. It also exercises individual recording with controlled photography operation, failure after a completed scene, recovery and preservation of lesson failures. The inert files of this fixture check the manifest and existence contract; they are not visual proof of the application, they do not use HTML that imitates it, and they do not change the actual output.
 
 The 10/26/2026 round produced 120 dedicated photos with 120 distinct hashes and highlights measured within the frame. The complete assembly preserved the 1097 photos from the lessons and included new ones: 61 modules, 1217 photos. After integration, the four focused test files passed (98 cases); physical file checking and assembly were repeated after final synchronization.
 
@@ -85,7 +85,7 @@ Work was stacked onto the infrastructure branch of PR #3481, first
 to `366b9ef88` and then to `0d33c2a4a`, which already contains the previous course and protection
 capture/revocation. The parent update only added documentation and
 an adjustment of a test fixture, without changing the runtime.
-The only conflict was at `curso/montar.ts`. The resolution preserves the refusal when
+The only conflict was at `course/montar.ts`. The resolution preserves the refusal when
 `falhas` points to a selected module, even if the manifest still has
 old photos, along with the validation of the journeys, physical existence of the photos and
 filtering public captures. Old manifests without `falhas` are still accepted.

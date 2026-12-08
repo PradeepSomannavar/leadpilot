@@ -1444,7 +1444,7 @@
    O primitivo era `animate-pulse bg-primary/10`, e `bg-primary/10` dá **1,146:1
    sobre branco**: o esqueleto era invisível — a tela parecia vazia, não
    carregando. A medição não é minha; está na tabela de
-   `components/agenda/estados.tsx:34-44`, que contornou o problema localmente e
+   `components/calendar/estados.tsx:34-44`, que contornou o problema localmente e
    registrou, com razão, que consertar o primitivo era item de produto e não
    conserto de passagem (113 usos em 51 arquivos). Aqui ele sobe para o
    primitivo. A tabela, sobre superfície branca:

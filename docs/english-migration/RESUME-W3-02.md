@@ -1,0 +1,55 @@
+# W3-02 checkpoint — chunk 001 verified
+
+- Prerequisite PR #57 reviewed and merged only into the private fork's
+  `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
+- Active branch: `en/W3-02-paths`, started from that exact merged target.
+  Worktree: `C:/Users/Asus/lp-wt/W1-INTEGRATION`. Root checkout remains untouched.
+- Current map has **7,183 sequential moves**, not the stale 7,223 in the ticket.
+  Replay found no missing sources or tracked target collisions.
+- Chunk manifest: ignored `test-results/english-migration/w3-02/plan.json`.
+  Approved-temp generator `w3-02-plan.cjs` preserves map order, isolates overlapping
+  endpoint dependencies, caps folder chunks at ten moves and independent file
+  chunks at 250. This produces **51 chunks**, not 719 ten-file micro-batches.
+- First chunk: entries 1–10, ten folder moves / 287 tracked files.
+  Map file: `test-results/english-migration/w3-02/chunks/001.json`.
+  All first-chunk physical destinations were checked absent before application.
+- Driver hardened with tracked-path proof and dependency rejection. Bare words,
+  persona values, dictionary keys, URLs/routes and Git branch refs stay intact.
+  Bounded Node regression suite: **9 tests passed**.
+  Repository ESLint ignores the tool files (reported warnings, not a lint pass).
+- Fragmented filesystem components and escaped source-reader regexes repaired
+  in nine scoped files; external-site course URLs and runtime data preserved.
+- **Chunk 001 runner is active**: final dry-run → apply → root typecheck →
+  AST/URL preservation audit, with independent exits saved to
+  `test-results/english-migration/w3-02/chunk001-exits.json`.
+  Approved-temp runner: `w3-02-chunk001.cjs`.
+  Do not rerun a completed application after a restart. Inspect ledger first.
+- Chunk 001 **dry/apply completed exit 0**: ten moves / 287 files,
+  107 module-specifier edits / 204 physical-path edits / 128 rewritten text files.
+  Initial typecheck found one accidental generic rewrite of a LOCAL
+  `./extensoes` import in `course/semear/admin-extensoes.ts`; restored it.
+  Driver agent is adding source-relative path proof and a regression test before
+  any next move. Do not reapply chunk 001.
+- Additional course fixture roots repaired explicitly (`course/licoes/${mod}.json`
+  and copied course output directory). Arbitrary CLI output overrides unchanged.
+- AST preservation audit completed: **81 changed code files, zero non-literal
+  syntax changes, zero changed external URLs/absolute route literals**.
+- Four focused path/fixture guards completed with four workers:
+  **40/40 passed**. No full suite rerun.
+- Final driver regression suite **10/10 passed**, including local relative-import
+  disambiguation. Repaired only physical help-command paths in five triage Python
+  files and one Git pathspec exclusion; Git branch/ref strings remain unchanged.
+- Root typecheck post-repair rerun **exit 0**:
+  `test-results/english-migration/w3-02/chunk001-typecheck-final.log`.
+  Chunk 001 accepted: entries **1–10**; next chunk is **002 / entries 11–20**.
+  Do not reapply the first chunk or rerun its completed checks.
+- Chunk 002 manual-reference audit is complete (approved-temp agent report):
+  course `licoes`/`demonstracoes` filesystem segments and escaped regexes become
+  `lessons`/`demos`; dynamic-import directory `semear` becomes `seed`.
+  Component variables regex and docs integration split path need explicit updates.
+  Preserve serialized `licoes`, CLI IDs and external-site course URLs.
+- Verification policy: one typecheck + reference/diff review per accepted chunk,
+  commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
+  reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.
+- URL route segments belong to W3-06, not this ticket. Runtime strings/serialized
+  keys and product behavior stay unchanged. No schema changes or release fragment.

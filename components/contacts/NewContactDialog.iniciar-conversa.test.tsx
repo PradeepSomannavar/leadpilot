@@ -9,7 +9,7 @@ import type { ApiSuccess } from "@/lib/api/wrappers";
 import type { Contact } from "@/lib/types/contacts";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
-import { BookingLink } from "@/components/agenda/VinculoDaMarcacao";
+import { BookingLink } from "@/components/calendar/VinculoDaMarcacao";
 import { ContactsListClient } from "@/app/app/contacts/_client";
 
 const pushMock = vi.hoisted(() => vi.fn());

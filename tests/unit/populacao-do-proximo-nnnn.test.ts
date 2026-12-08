@@ -16,7 +16,7 @@ const CONSUMIDORES = [
   ".agents/skills/deskcomm-contribuir/scripts/pre-voo.sh",
   ".agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh",
   "loop/hooks/check-migration-triple.sh",
-  "triagem/scripts/complemento.sh",
+  "triage/scripts/complemento.sh",
 ] as const;
 
 let TMP: string;

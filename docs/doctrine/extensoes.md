@@ -13,7 +13,7 @@ This is the **law**. The decisions and what was refused live in the decision doc
 | the approved core × extension criteria and the design of the entire program | `Decisão Implementações/PROG-017 — Extensões — arquitetura e contratos.md` (internal decision document, outside this repository; what applies to PR is in this doctrine) |
 | publication policies, incidents and metrics (Rafael approved A in all three) | `Decisão Implementações/DEC-004 — Extensões — publicação, incidentes e métricas.md` (internal document; the three policies are in non-negotiable 13) |
 | the contract that exists today (package, catalog, RPCs, HTTP ports, versions) | [`../specs/extensoes-declarativas-v1.md`](../specs/extensoes-declarativas-v1.md) |
-| determine the destination of a contributor PR | [`../../triagem/TRIAGEM.md`](../../triagem/TRIAGEM.md), section 2-bis |
+| determine the destination of a contributor PR | [`../../triage/TRIAGEM.md`](../../triage/TRIAGEM.md), section 2-bis |
 | the map of parts and edges | [`../architecture/extensoes-declarativas.architecture.json`](../architecture/extensoes-declarativas.architecture.json) |
 
 ---

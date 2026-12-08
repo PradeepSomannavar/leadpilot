@@ -14,7 +14,7 @@ import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
 
-import type { Person } from "@/components/agenda/tipos";
+import type { Person } from "@/components/calendar/tipos";
 
 interface MemberDto {
   user_id: string;

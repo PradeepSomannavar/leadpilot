@@ -135,7 +135,7 @@ below exist so that this does not repeat.
    `git grep -nF '<route or action name>' -- app components hooks lib workers docker/scheduler`:
    for a route, search the path (`/api/v1/...`); for a server action, which has no path, search
    the exported name. Discard the hits in the file itself — the caller is what remains.
-   (Rule written in item 65 of [`triagem/TRIAGEM.md`](triagem/TRIAGEM.md).)
+   (Rule written in item 65 of [`triage/TRIAGEM.md`](triage/TRIAGEM.md).)
 
 ### If you are contributing from outside (fork) — read this
 

@@ -4,7 +4,7 @@
 -- A 0177 criou duas colunas de cor guardando hex, com CHECK de formato:
 -- `user_organizations.calendar_color` e `calendar_event_types.color`. As duas
 -- estavam erradas, e o argumento que as derruba não é meu — é o do @VPS, escrito
--- no cabeçalho de `components/agenda/paleta.ts`: hex guardado é "um segundo
+-- no cabeçalho de `components/calendar/paleta.ts`: hex guardado é "um segundo
 -- lugar para a mesma verdade, e o tema escuro fica de fora".
 --
 -- Medido: as cores vivem em `app/globals.css` como `--agenda-pessoa-1..8`, em
