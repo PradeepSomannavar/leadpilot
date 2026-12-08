@@ -5,8 +5,8 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Input } from "@/components/ui/input";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
-import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviaComValores";
+import { VariablePicker, type VariableShortcut } from "@/components/variables/SeletorDeVariavel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1341,7 +1341,7 @@ function CallWebhookForm({
             origem apareceria para o cliente do revendedor — mesmo precedente
             do UpdatePanel, que aponta o CHANGELOG pelo nome do arquivo. */}
         <p className="text-xs text-muted-foreground">
-          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integracao/webhooks-de-saida.md, in the project's documentation.")}
+          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integration/webhooks-de-saida.md, in the project's documentation.")}
         </p>
       </div>
       {/* Opt-in do responsável (#1612) — DESLIGADO é o padrão, e a frase diz o

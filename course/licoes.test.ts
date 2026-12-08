@@ -11,7 +11,7 @@ import { boxInScreenshot } from "./geometria";
 import { adminMenu } from "./menu-do-admin";
 import { requireLocalDatabase, validateExtraOrganizations } from "./seguranca";
 
-const DIRECTORY = path.join(__dirname, "licoes");
+const DIRECTORY = path.join(__dirname, "lessons");
 const files = readdirSync(DIRECTORY).filter((f) => f.endsWith(".json"));
 
 describe("illustrated course lessons", () => {

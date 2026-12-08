@@ -17,9 +17,9 @@ function screenOrder(href: string): number {
   const i = NAV_CATALOG.findIndex((d) => d.href === href);
   return i >= 0 ? i : NAV_CATALOG.length + adminMenu().findIndex((d) => d.href === href);
 }
-const allModules = readdirSync(path.join(ROOT, "licoes"))
+const allModules = readdirSync(path.join(ROOT, "lessons"))
   .filter((f) => f.endsWith(".json"))
-  .map((f) => Module.parse(JSON.parse(read(path.join("licoes", f)))))
+  .map((f) => Module.parse(JSON.parse(read(path.join("lessons", f)))))
   .sort((a, b) => screenOrder(a.tela) - screenOrder(b.tela));
 
 const modules = allModules.filter((m) => onlyThese.length === 0 || onlyThese.includes(m.id));
@@ -54,7 +54,7 @@ if (failedModules.length) {
   );
 }
 
-const journeysDirectory = path.join(ROOT, "demonstracoes");
+const journeysDirectory = path.join(ROOT, "demos");
 const allNiches = existsSync(journeysDirectory)
   ? readdirSync(journeysDirectory)
       .filter((f) => f.endsWith(".json"))

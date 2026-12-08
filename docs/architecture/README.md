@@ -121,4 +121,4 @@ implementation, with the piece already half ready.
 - `carteiras-transferencia.architecture.json`: assignment respects the scope of the portfolio under lock.
 - `atendimento-comercial.architecture.json`: input, veto, briefing and configuration of exclusively human commercial service.
 
-`cadencias.architecture.json`: optional official module of PR#1738; showcase, company decision, queue, transport, consent, unsubscribe and LGPD. Contract at `docs/modulos/cadencias.md`.
+`cadencias.architecture.json`: optional official module of PR#1738; showcase, company decision, queue, transport, consent, unsubscribe and LGPD. Contract at `docs/modules/cadencias.md`.

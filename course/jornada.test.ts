@@ -42,9 +42,9 @@ import { recipes, sceneKey } from "./receitas-jornadas";
 
 describe("public journey catalog", () => {
   const directory = path.join(process.cwd(), "course");
-  const files = readdirSync(path.join(directory, "demonstracoes")).filter((f) => f.endsWith(".json")).sort();
-  const niches = files.map((f) => Niche.parse(JSON.parse(readFileSync(path.join(directory, "demonstracoes", f), "utf8"))));
-  const lessons = readdirSync(path.join(directory, "licoes")).filter((f) => f.endsWith(".json")).map((f) => Module.parse(JSON.parse(readFileSync(path.join(directory, "licoes", f), "utf8"))));
+  const files = readdirSync(path.join(directory, "demos")).filter((f) => f.endsWith(".json")).sort();
+  const niches = files.map((f) => Niche.parse(JSON.parse(readFileSync(path.join(directory, "demos", f), "utf8"))));
+  const lessons = readdirSync(path.join(directory, "lessons")).filter((f) => f.endsWith(".json")).map((f) => Module.parse(JSON.parse(readFileSync(path.join(directory, "lessons", f), "utf8"))));
   const photos = Object.fromEntries(lessons.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => {
     const key = stepKey(m.id, l.id, p.id);
     return [key, { foto: `capturas/${key}.jpg` }];

@@ -5,7 +5,7 @@ material, fix selectors, capture the real app and prepare for publication. The p
 `course/planejar-atualizacao.ts` does deterministic screening; it doesn't call models, it doesn't open the
 app and does not publish. There is no daemon or additional AI charge implied.
 
-**CONFIRMED:** lessons in `course/licoes/*.json`, itineraries in `course/demonstracoes/*.json`,
+**CONFIRMED:** lessons in `course/lessons/*.json`, itineraries in `course/demos/*.json`,
 capturers at `course/capturar.ts` and `course/capturar-jornadas.ts`, assembly at `course/montar.ts`.
 The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
 skill lives in `.agents/skills/deskcomm-curso/`; `pnpm skills:sync` generates the Claude mirror.

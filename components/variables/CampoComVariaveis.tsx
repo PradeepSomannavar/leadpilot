@@ -4,8 +4,8 @@ import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker, type VariableShortcut } from "@/components/variables/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviaComValores";
 import type { Resolver } from "@/lib/variaveis/catalogo";
 
 export function FieldWithVariables({

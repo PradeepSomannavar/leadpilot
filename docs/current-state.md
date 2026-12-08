@@ -102,7 +102,7 @@ matches located in the repo):
   agent sends; RFC 9728/8414/7591/7636/8707/7009), optional delegate writing, revocation in
   closing and by LGPD. **Incomplete:** the callback does not reopen the turn (the next message of the
   customer already finds access); the organization's server is next door, as shared.
-  Guia: `docs/integracao/mcp-oauth-por-contato.md`.
+  Guia: `docs/integration/mcp-oauth-por-contato.md`.
 - **Status of WhatsApp by integration** — optional module `status_whatsapp`, switched off at the factory
   (call `/admin/sistema`). The MCP `crm_publish_whatsapp_status` tool publishes image by
   `publishStatus` of the channel. Measured on 10/11/2026 on a real test number (WAHA NOWEB): the list of

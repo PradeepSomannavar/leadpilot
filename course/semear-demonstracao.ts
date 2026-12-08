@@ -996,7 +996,7 @@ export async function seedBase(): Promise<Context> {
 }
 
 async function clearSeedsOfModule(ctx: Context) {
-  const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "semear");
+  const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "seed");
   for (const file of readdirSync(directory).filter((f) => f.endsWith(".ts")).sort()) {
     const seed = (await import(path.join(directory, file))) as { clear?: (c: Context) => Promise<void> };
     if (typeof seed.clear === "function") await seed.clear(ctx);
@@ -1011,7 +1011,7 @@ async function run() {
   if (!/^[a-z0-9-]+$/.test(mod)) throw new Error(`módulo inválido: ${mod}`);
   const file = path.join(
     path.dirname(new URL(import.meta.url).pathname),
-    "semear",
+    "seed",
     `${mod}.ts`,
   );
   if (!existsSync(file)) return;

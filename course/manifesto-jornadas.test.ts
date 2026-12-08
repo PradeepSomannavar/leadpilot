@@ -35,12 +35,12 @@ function fixture() {
     manifest.capturas[key] = { foto: photo, clicar: null, destaques: [], versao: "1.0.0", capturado_em: "2026-01-01T00:00:00.000Z" };
     writeFileSync(path.join(output, photo), "arquivo anterior da fixture local");
   };
-  for (const name of readdirSync(path.join(directory, "course/licoes"))) {
-    const m = JSON.parse(readFileSync(path.join(directory, "course/licoes", name), "utf8"));
+  for (const name of readdirSync(path.join(directory, "course/lessons"))) {
+    const m = JSON.parse(readFileSync(path.join(directory, "course/lessons", name), "utf8"));
     for (const l of m.licoes) for (const p of l.passos) insert(`${m.id}--${l.id}--${p.id}`);
   }
-  for (const name of readdirSync(path.join(directory, "course/demonstracoes"))) {
-    const n = JSON.parse(readFileSync(path.join(directory, "course/demonstracoes", name), "utf8"));
+  for (const name of readdirSync(path.join(directory, "course/demos"))) {
+    const n = JSON.parse(readFileSync(path.join(directory, "course/demos", name), "utf8"));
     for (const j of n.jornadas) for (const c of j.cenas) insert(c.captura);
   }
   const file = path.join(output, "capturas.json");
@@ -156,7 +156,7 @@ describe("journey recapture with a previous manifest", () => {
     expect(readFileSync(path.join(f.saida, "index.html"), "utf8")).toBe("índice anterior à falha da segunda cena");
     for (const key of selected.slice(1)) await register(key, async () => ({ ...f.manifesto.capturas[key]!, versao: "2.0.0" }));
     expect(readManifest(f.arquivo).falhas).toEqual([outsideOfSlice]);
-    const clinics = JSON.parse(readFileSync(path.join(f.pasta, "course/demonstracoes/clinicas.json"), "utf8"));
+    const clinics = JSON.parse(readFileSync(path.join(f.pasta, "course/demos/clinicas.json"), "utf8"));
     const story = clinics.jornadas.find((j: { id: string }) => j.id === "clinicas-primeira-consulta");
     const assembly = f.cli("montar.ts", ...story.montagem.map((r: { modulo: string }) => r.modulo));
     expect(assembly.status).toBe(0);

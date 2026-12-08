@@ -287,7 +287,7 @@ describe("every variable that a source knows is in the catalog", () => {
     for (const { arquivo: file, fonte: sourceOfScreen } of SCREENS_WITH_SELECTOR) {
       const text = source(file);
       expect(text, `${file} não importa o seletor único`).toMatch(
-        /from "@\/components\/variaveis\/(SeletorDeVariavel|CampoComVariaveis)"/,
+        /from "@\/components\/variables\/(SeletorDeVariavel|CampoComVariaveis)"/,
       );
       if (!text.includes("FieldWithVariables")) {
         expect(text, `${file} usa o seletor sem dizer a fonte`).toContain(

@@ -26,10 +26,10 @@ function fixture() {
     return git("rev-parse", "HEAD");
   };
   git("init", "-q");
-  for (const mod of ["agenda", "inbox"]) write(`course/licoes/${mod}.json`, JSON.stringify({
+  for (const mod of ["agenda", "inbox"]) write(`course/lessons/${mod}.json`, JSON.stringify({
     id: mod, tela: `/app/${mod}`, licoes: ["conhecendo", "operando"].map((id) => ({ id, passos: [{ rota: `/app/${mod}` }] })),
   }));
-  write("course/demonstracoes/clinicas.json", JSON.stringify({
+  write("course/demos/clinicas.json", JSON.stringify({
     id: "clinicas", jornadas: [
       { id: "consulta", montagem: [{ modulo: "agenda", licao: "operando" }] },
       { id: "duvida", montagem: [{ modulo: "inbox", licao: "conhecendo" }] },

@@ -16,8 +16,8 @@ import {
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
 import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
-import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker } from "@/components/variables/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviaComValores";
 
 import {
   CampaignTemplate,

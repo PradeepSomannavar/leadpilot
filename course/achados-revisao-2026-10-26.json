@@ -806,7 +806,7 @@
         {
           "origem": "cetico--admin-google.json",
           "indice": 2,
-          "texto": "Botão que não existe: o aviso data-testid=google-tem-no-ambiente diz 'apagar o que está aqui faz o sistema voltar a usar as do arquivo' (app/admin/(protected)/google/_form.tsx:129), e o comentário da action diz que 'apagar é outro botão' (app/actions/settings/updateGoogleOAuth.ts:61). Não há botão nem action de apagar. A chave em branco significa 'manter' (_form.tsx:159), e a semente de curso precisa esvaziar a linha por fora (course/semear/admin-google.ts)."
+          "texto": "Botão que não existe: o aviso data-testid=google-tem-no-ambiente diz 'apagar o que está aqui faz o sistema voltar a usar as do arquivo' (app/admin/(protected)/google/_form.tsx:129), e o comentário da action diz que 'apagar é outro botão' (app/actions/settings/updateGoogleOAuth.ts:61). Não há botão nem action de apagar. A chave em branco significa 'manter' (_form.tsx:159), e a semente de curso precisa esvaziar a linha por fora (course/seed/admin-google.ts)."
         }
       ],
       "anterior": null,
@@ -816,7 +816,7 @@
         "(_form.tsx:159",
         "(app/actions/settings/updateGoogleOAuth.ts:61",
         "(app/admin/(protected)/google/_form.tsx:129",
-        "(course/semear/admin-google.ts"
+        "(course/seed/admin-google.ts"
       ]
     },
     {

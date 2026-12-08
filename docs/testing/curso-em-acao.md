@@ -1,6 +1,6 @@
 # Course journeys — local playback
 
-The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `course/receitas-jornadas.json` declares the surfaces and lines of each scene; `course/demonstracoes/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
+The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `course/receitas-jornadas.json` declares the surfaces and lines of each scene; `course/demos/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
 
 ## What the screenshot demonstrates
 
@@ -64,7 +64,7 @@ In the insurance, accounting, and technical support examples, the External Data 
 ## Checking and assembly
 
 ```bash
-pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/jornada.test.ts course/licoes.test.ts
+pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/jornada.test.ts course/lessons.test.ts
 CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
 ```
 

@@ -92,8 +92,8 @@ export function readExpectedIds(courseDirectory: string): string[] {
       return result.data;
     });
   };
-  const modules = load("licoes", Module);
-  const niches = load("demonstracoes", Niche);
+  const modules = load("lessons", Module);
+  const niches = load("demos", Niche);
   if (!modules.length || !niches.length) throw new Error("catálogo local incompleto: módulos e jornadas são obrigatórios");
   return dataIds({ modulos: modules, nichos: niches });
 }

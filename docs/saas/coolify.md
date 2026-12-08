@@ -13,8 +13,8 @@ Without Coolify, use the guide [Deploy at HostGator](../deploy-hostgator/README.
 Everything this guide states was measured on a test VPS from HostGator on 06 and 07/10/2026,
 with Coolify 4.3.23. On 10/14/2026, Steps 2 to 5, entering the CRM (Step 6) and updating via the
 screen were measured again, with Coolify 4.4.6 and CRM 1.79.0 → 1.80.0; where 4.4.6 changed something, the
-text says. The proofs are in [`evidence/2026-10-07-coolify-consumo/`](../../evidence/2026-10-07-coolify-consumo/README.md)
-and [`evidence/2026-10-14-coolify-446-e-botao/`](../../evidence/2026-10-14-coolify-446-e-botao/README.md).
+text says. The proofs are in [`evidence/2026-10-07-coolify-usage/`](../../evidence/2026-10-07-coolify-usage/README.md)
+and [`evidence/2026-10-14-coolify-446-and-button/`](../../evidence/2026-10-14-coolify-446-and-button/README.md).
 What was not measured is written as "not measured in this version".
 
 ## When to use Coolify
@@ -523,7 +523,7 @@ In `free -m`, look at the `available` column (true free memory). At `docker ps`,
 service at `Restarting` is a sign of a lack of memory.
 
 All the numbers, the rulers and what was left out are in
-[`evidence/2026-10-07-coolify-consumo/README.md`](../../evidence/2026-10-07-coolify-consumo/README.md).
+[`evidence/2026-10-07-coolify-usage/README.md`](../../evidence/2026-10-07-coolify-usage/README.md).
 
 ## Atualizar
 

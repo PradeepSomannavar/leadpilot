@@ -75,16 +75,16 @@ function readCommitJson(repository: string, head: string, file: string): unknown
 }
 
 function catalog(repository: string, head: string): { modulos: MapModule[]; nichos: MapNiche[] } {
-  const files = git(repository, ["ls-tree", "-rz", "--name-only", head, "--", "course/licoes/", "course/demonstracoes/"])
+  const files = git(repository, ["ls-tree", "-rz", "--name-only", head, "--", "course/lessons/", "course/demos/"])
     .split("\0").filter(Boolean).sort();
   const load = <T>(defaultValue: RegExp, schema: z.ZodType<T>): T[] => files.filter((a) => defaultValue.test(a)).map((a) => {
     const value = schema.safeParse(readCommitJson(repository, head, a));
     if (!value.success) throw new Error(`catálogo do curso inválido: ${a}`);
     return value.data;
   });
-  const modules = load(/^course\/licoes\/[^/]+\.json$/, MapModule);
-  const niches = load(/^course\/demonstracoes\/[^/]+\.json$/, MapNiche);
-  if (!modules.length) throw new Error("head sem módulos versionados em course/licoes; planejamento recusado");
+  const modules = load(/^course\/lessons\/[^/]+\.json$/, MapModule);
+  const niches = load(/^course\/demos\/[^/]+\.json$/, MapNiche);
+  if (!modules.length) throw new Error("head sem módulos versionados em course/lessons; planejamento recusado");
   if (new Set(modules.map((m) => m.id)).size !== modules.length || new Set(niches.map((n) => n.id)).size !== niches.length) {
     throw new Error("catálogo do curso com identificadores repetidos");
   }
@@ -175,13 +175,13 @@ export function planUpdate(options: {
 
   for (const file of changed) {
     if (withoutDirectVisualImpact(file)) { withoutImpact.push(file); continue; }
-    const courseModule = /^course\/(?:licoes\/([^/]+)\.json|semear\/([^/]+)\.ts)$/.exec(file);
+    const courseModule = /^course\/(?:lessons\/([^/]+)\.json|seed\/([^/]+)\.ts)$/.exec(file);
     const mod = courseModule && modules.find((m) => m.id === (courseModule[1] ?? courseModule[2]));
     if (mod) {
       select(mod, { arquivo: file, motivo: "Lição ou semente do próprio módulo mudou; revisar todas as suas aulas." });
       continue;
     }
-    const demo = /^course\/demonstracoes\/([^/]+)\.json$/.exec(file);
+    const demo = /^course\/demos\/([^/]+)\.json$/.exec(file);
     const niche = demo && niches.find((n) => n.id === demo[1]);
     if (niche) {
       for (const j of niche.jornadas) selectJourney(niche.id, j.id, { arquivo: file, motivo: "O roteiro do nicho mudou; revisar as cenas." });

@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunk 001 verified
+# W3-02 checkpoint — chunks 001–002 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -48,6 +48,18 @@
   `lessons`/`demos`; dynamic-import directory `semear` becomes `seed`.
   Component variables regex and docs integration split path need explicit updates.
   Preserve serialized `licoes`, CLI IDs and external-site course URLs.
+- Chunk 001 committed/pushed as **`749767e786`**.
+- Chunk 002 manual repairs are complete in eleven scoped files. Its
+  dry/apply/typecheck/preservation runner is active with `MIGRATION_CHUNK=002`.
+  Inspect `test-results/english-migration/w3-02/chunk002-exits.json` before
+  resuming; never rerun a completed application. No chunk 002 verdict yet.
+- A parallel read-only agent audits fragmented/dynamic references for upcoming
+  evidence-only chunks 003–009; do not apply later chunks ahead of the map order.
+- Chunk 002 **accepted**: entries 11–20, ten moves / 311 tracked files,
+  12 module-specifier edits / 37 physical-path edits. Root typecheck exit 0,
+  preservation audit: 21 changed code files / zero non-literal syntax changes /
+  zero URL or route changes. Reference scan of course sources found no old
+  moved-directory prefixes. Next: chunk 003, entries 21–30.
 - Verification policy: one typecheck + reference/diff review per accepted chunk,
   commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.

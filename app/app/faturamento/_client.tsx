@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { WonDealRankings } from "@/components/relatorios/rankings-de-negocios-ganhos";
+import { WonDealRankings } from "@/components/reports/rankings-de-negocios-ganhos";
 import { useT } from "@/hooks/i18n/useT";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";

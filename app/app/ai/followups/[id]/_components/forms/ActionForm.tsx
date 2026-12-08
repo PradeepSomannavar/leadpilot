@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variables/CampoComVariaveis";
 import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
 import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";

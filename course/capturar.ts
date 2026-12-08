@@ -163,11 +163,11 @@ async function main() {
   const { chromium } = await import("@playwright/test");
   const filter = process.argv[2];
   const onlyLesson = process.argv[3];
-  const files = readdirSync(path.join(ROOT, "licoes")).filter(
+  const files = readdirSync(path.join(ROOT, "lessons")).filter(
     (f) => f.endsWith(".json") && (!filter || f === `${filter}.json`),
   );
   const modules = files.map((f) =>
-    Module.parse(JSON.parse(readFileSync(path.join(ROOT, "licoes", f), "utf8"))),
+    Module.parse(JSON.parse(readFileSync(path.join(ROOT, "lessons", f), "utf8"))),
   );
   mkdirSync(PHOTOS, { recursive: true });
 

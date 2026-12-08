@@ -13,8 +13,8 @@ const source = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 const RESOLVE = "lib/variaveis/resolvedor.ts";
 const CATALOG = "lib/variaveis/catalogo.ts";
-const SELECTOR = "components/variaveis/SeletorDeVariavel.tsx";
-const FIELD = "components/variaveis/CampoComVariaveis.tsx";
+const SELECTOR = "components/variables/SeletorDeVariavel.tsx";
+const FIELD = "components/variables/CampoComVariaveis.tsx";
 
 
 const SCREENS: {

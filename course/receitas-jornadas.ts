@@ -17,7 +17,7 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 export type Story = Niche["jornadas"][number];
 export const sceneKey = (journey: string, scene: string) => `demo-${journey}--historia--${scene}`;
 export function readStories() {
-  const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "demonstracoes");
+  const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "demos");
   return readdirSync(directory).filter((f) => f.endsWith(".json")).sort()
     .flatMap((f) => Niche.parse(JSON.parse(readFileSync(path.join(directory, f), "utf8"))).jornadas);
 }

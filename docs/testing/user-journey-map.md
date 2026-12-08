@@ -314,9 +314,9 @@ to replay the local test.
 
 The Outlook/Hotmail link checker opens the email link before the person does and uses up the single-use token: anyone who clicks later receives an "expired link". The link now leads to the **Confirm access** (`/login/continuar`) screen, and only the **Continue** (POST) button spends the token. Prove it on screen, in a production build with `baseline.sql` (contributed by @fabianmartinelli-fm):
 
-- `evidence/2026-10-03-link-resiste-a-verificador/01-confirmar-acesso.png` — the screen that the link opens, after the verifier has already followed the link;
-- `evidence/2026-10-03-link-resiste-a-verificador/02-definir-nova-senha.png` — Continue leads to password definition with the token still valid;
-- `evidence/2026-10-03-link-resiste-a-verificador/03-confirmar-acesso-celular.png` — the same screen on the cell phone.
+- `evidence/2026-10-03-link-survives-verification-bot/01-confirmar-acesso.png` — the screen that the link opens, after the verifier has already followed the link;
+- `evidence/2026-10-03-link-survives-verification-bot/02-definir-nova-senha.png` — Continue leads to password definition with the token still valid;
+- `evidence/2026-10-03-link-survives-verification-bot/03-confirmar-acesso-celular.png` — the same screen on the cell phone.
 
 ## J6 — Webhooks: receive, automate, prove `[P0]`
 

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { timestampedSignature } from "@/lib/automation/actions/call-webhook";
 
 const GUIDE = readFileSync(
-  join(process.cwd(), "docs", "integracao", "webhooks-de-saida.md"),
+  join(process.cwd(), "docs", "integration", "webhooks-de-saida.md"),
   "utf8",
 );
 
