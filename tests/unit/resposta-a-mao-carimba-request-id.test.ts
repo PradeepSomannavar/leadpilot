@@ -151,7 +151,7 @@ function montagensHand(source: string): Assembly[] {
     if (/^\s*(\/\/|\*|\/\*)/.test(row)) continue;
 
     const before = source.slice(0, index).replace(/\s+$/, "");
-    const embrulhada = before.endsWith("comIdDaRequisicao(");
+    const embrulhada = before.endsWith("withRequestId(");
 
     const opens = index + find[0].length - 1;
     const closes = endOfCall(source, opens);

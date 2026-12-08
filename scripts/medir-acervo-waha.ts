@@ -18,10 +18,12 @@ export interface Options {
 }
 
 
-export interface Record {
+interface MeasurementRecord {
   falhas: string[];
   avisos: string[];
 }
+
+export type { MeasurementRecord as Record };
 
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): Options {
   const opts: Options = {
@@ -55,7 +57,7 @@ function messageOf(error: unknown): string {
   return causeLocal ? `${error.message} (${causeLocal})` : error.message;
 }
 
-export function measureDirectory(dir: string, reg: Record): { diretorio: string; arquivos: number; bytes: number } | null {
+export function measureDirectory(dir: string, reg: MeasurementRecord): { diretorio: string; arquivos: number; bytes: number } | null {
   const target = path.resolve(dir);
   if (!fs.existsSync(target)) {
     reg.falhas.push(`a pasta do store não existe: ${target} — o disco não foi medido`);
@@ -111,7 +113,7 @@ function docker(args: string[]): string {
 
 type Memory = { origem: string; bytes: number; limiteBytes: number | null };
 
-function measureMemory(opts: Options, reg: Record): Memory | null {
+function measureMemory(opts: Options, reg: MeasurementRecord): Memory | null {
   if (opts.pid) {
     try {
       const statm = fs.readFileSync(`/proc/${Number(opts.pid)}/statm`, "utf8").trim().split(/\s+/);
@@ -212,7 +214,7 @@ export interface WahaMeasurement {
   porSessao: Array<{ nome: string; status: string; chats: number; mensagens: number }>;
 }
 
-export async function measureWaha(opts: Options, reg: Record): Promise<WahaMeasurement | null> {
+export async function measureWaha(opts: Options, reg: MeasurementRecord): Promise<WahaMeasurement | null> {
   const base = opts.wahaUrl;
   if (!base) {
     reg.avisos.push("sem WAHA_API_BASE_URL: medindo só o disco");
@@ -278,7 +280,7 @@ export async function measureWaha(opts: Options, reg: Record): Promise<WahaMeasu
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const opts = parseArgs(argv);
-  const reg: Record = { falhas: [], avisos: [] };
+  const reg: MeasurementRecord = { falhas: [], avisos: [] };
   const store = measureDirectory(opts.storeDir, reg);
   const memory = measureMemory(opts, reg);
   const waha = await measureWaha(opts, reg);

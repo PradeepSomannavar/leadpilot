@@ -28,7 +28,7 @@ describe("the anchor of the agenda", () => {
     ).toBe(false);
 
     expect(
-      /ancoraLocalDoDia\((?:hojeNaOrganizacao|todayInOrganization)\)/.test(source),
+      /localDayAnchor\((?:hojeNaOrganizacao|todayInOrganization)\)/.test(source),
       "o cliente não ancora mais na data que o servidor resolveu",
     ).toBe(true);
   });
@@ -37,12 +37,12 @@ describe("the anchor of the agenda", () => {
     const source = withoutProse(SERVER);
 
     expect(
-      /fusoUtilizavel\(\s*activeOrg\.timezone\s*\)/.test(source),
+      /isUsableTimeZone\(\s*activeOrg\.timezone\s*\)/.test(source),
       "a semente da semana deixou de sair de `organizations.timezone`",
     ).toBe(true);
 
     expect(
-      /fusoUtilizavel\([^)]*(?:fusoDeApresentacao|displayTimeZone)/.test(source),
+      /isUsableTimeZone\([^)]*(?:fusoDeApresentacao|displayTimeZone)/.test(source),
       "o fuso da PESSOA voltou a decidir a semana — a decisão do dono é que o " +
         "relógio é da organização (#1350)",
     ).toBe(false);
@@ -55,6 +55,6 @@ describe("the anchor of the agenda", () => {
 
   it("the scan FINDS both files — broken regex would pass for emptiness", () => {
     expect(withoutProse(CUSTOMER)).toMatch(/setAncora|setAnchorDate/);
-    expect(withoutProse(SERVER)).toMatch(/semanaSemente\(/);
+    expect(withoutProse(SERVER)).toMatch(/seedWeek\(/);
   });
 });

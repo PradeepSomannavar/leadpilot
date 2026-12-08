@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const METODOS_OF_WRITE = new Set(["POST", "PATCH", "PUT", "DELETE"]);
-const SHORTCUTS_WITH_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministrarEmpresa"]);
+const SHORTCUTS_WITH_SCOPE = new Set(["canWriteAsPlatformAdmin", "canManageCompany"]);
 
 
 const EXCEPTIONS: Record<string, string> = {
@@ -72,7 +72,7 @@ function thatReaches(inValue: ts.Node, functions: ReturnType<typeof functionsOfT
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
       const name = n.expression.text;
       if (name === "requirePlatformAdmin") r.chamaLeitura = true;
-      if (name === "requirePlatformAdminEscrita" || name === "escritaDeAdminOuRecusa") r.chamaEscrita = true;
+      if (name === "requirePlatformAdminWrite" || name === "requireAdminWriteOrReject") r.chamaEscrita = true;
       if (SHORTCUTS_WITH_SCOPE.has(name)) r.chamaAtalhoComScope = true;
       follow(name);
     }
@@ -118,7 +118,7 @@ export function writeViolations(source: string, file: string): Violation[] {
       output.push({ chave: `${file}#B:flag`, linha: 1 });
     }
     const visitarD = (n: ts.Node): void => {
-      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "requirePlatformAdminEscrita") {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "requirePlatformAdminWrite") {
         output.push({ chave: `${file}#D:throw`, linha: row(n) });
       }
       ts.forEachChild(n, visitarD);
@@ -156,10 +156,10 @@ describe("platform admin writing requires scope full (the CLASS)", () => {
   it("the imported shortcut is writtenComoPlatformAdmin (otherwise the name would be saved-conduct)", () => {
     const file = "lib/auth/pode-administrar-empresa.ts";
     const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
-    const shortcut = functionsOfTop(sf).get("podeAdministrarEmpresa");
-    expect(shortcut, `${file} não exporta mais podeAdministrarEmpresa`).toBeDefined();
-    const r = thatReaches(shortcut!.no, functionsOfTop(sf), new Set(["podeAdministrarEmpresa"]));
-    expect(r.chamaAtalhoComScope && !r.leFlag, "podeAdministrarEmpresa tem de decidir por escreveComoPlatformAdmin, nunca pela flag crua").toBe(true);
+    const shortcut = functionsOfTop(sf).get("canManageCompany");
+    expect(shortcut, `${file} não exporta mais canManageCompany`).toBeDefined();
+    const r = thatReaches(shortcut!.no, functionsOfTop(sf), new Set(["canManageCompany"]));
+    expect(r.chamaAtalhoComScope && !r.leFlag, "canManageCompany tem de decidir por canWriteAsPlatformAdmin, nunca pela flag crua").toBe(true);
   });
 
   it("the allowlist only shrinks: every exception still violates and there's a reason", () => {
@@ -183,52 +183,52 @@ describe("controles do instrumento", () => {
     expect(writeViolations(source, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:PATCH"]);
   });
   it("A: POST that calls requirePlatformAdminWrite passes", () => {
-    expect(writeViolations(`export async function POST() { await requirePlatformAdminEscrita(); }`, "r.ts")).toEqual([]);
+    expect(writeViolations(`export async function POST() { await requirePlatformAdminWrite(); }`, "r.ts")).toEqual([]);
   });
   it("A: alias `export const POST = handle` and call `= comAlgo(async () => …)` are seen", () => {
     const alias = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = handle;`;
     const call = (f: string) => `export const POST = comAlgo(async () => { await ${f}(); });`;
     expect(writeViolations(alias("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
     expect(writeViolations(call("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(writeViolations(alias("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
-    expect(writeViolations(call("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(alias("requirePlatformAdminWrite"), "r.ts")).toEqual([]);
+    expect(writeViolations(call("requirePlatformAdminWrite"), "r.ts")).toEqual([]);
   });
   it("A: `= comX(handle)` follows the handle passed as an argument", () => {
     const embrulho = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = comX(handle);`;
     expect(writeViolations(embrulho("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(writeViolations(embrulho("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(embrulho("requirePlatformAdminWrite"), "r.ts")).toEqual([]);
   });
   it("A: `export { h as POST }` and `export { DELETE }` are exported handlers", () => {
     const renamed = (f: string) => `export { h as POST };\nasync function h() { await ${f}(); }`;
     expect(writeViolations(renamed("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(writeViolations(renamed("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(writeViolations(renamed("requirePlatformAdminWrite"), "r.ts")).toEqual([]);
     const tardio = `async function DELETE() { await requirePlatformAdmin(); }\nexport { DELETE };`;
     expect(writeViolations(tardio, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:DELETE"]);
   });
   it("B: 'use server' which matters requirePlatformAdmin is accused; the writing pass", () => {
     expect(writeViolations(`"use server";\n${imp}`, "a.ts")).toHaveLength(1);
-    expect(writeViolations(`"use server";\nimport { requirePlatformAdminEscrita } from "@/lib/auth/requirePlatformAdmin";`, "a.ts")).toEqual([]);
+    expect(writeViolations(`"use server";\nimport { requirePlatformAdminWrite } from "@/lib/auth/requirePlatformAdmin";`, "a.ts")).toEqual([]);
   });
   it("B: 'use server' which skips the role by .is_platform_admin is accused; with writesComoPlatformAdmin passes", () => {
     const shortcut = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!u.is_platform_admin && papel < 4) return; }`;
     expect(writeViolations(shortcut, "a.ts").map((v) => v.chave)).toEqual(["a.ts#B:flag"]);
-    const withScope = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!escreveComoPlatformAdmin(u) && papel < 4) return; void u.is_platform_admin; }`;
+    const withScope = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!canWriteAsPlatformAdmin(u) && papel < 4) return; void u.is_platform_admin; }`;
     expect(writeViolations(withScope, "a.ts")).toEqual([]);
-    const withShortcutUnique = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, o: unknown) { if (!podeAdministrarEmpresa(u, o)) return; void u.is_platform_admin; }`;
+    const withShortcutUnique = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, o: unknown) { if (!canManageCompany(u, o)) return; void u.is_platform_admin; }`;
     expect(writeViolations(withShortcutUnique, "a.ts")).toEqual([]);
 
     expect(writeViolations(shortcut.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
   it("D: 'use server' that calls requirePlatformAdminDirect Writing is accused; through the wrapper passes", () => {
-    const direct = `"use server";\nexport async function salvar() { const { user } = await requirePlatformAdminEscrita(); return user; }`;
+    const direct = `"use server";\nexport async function salvar() { const { user } = await requirePlatformAdminWrite(); return user; }`;
     expect(writeViolations(direct, "a.ts").map((v) => v.chave)).toEqual(["a.ts#D:throw"]);
-    const byRefusal = `"use server";\nexport async function salvar() { const g = await escritaDeAdminOuRecusa(); if (!g.ok) return g; }`;
+    const byRefusal = `"use server";\nexport async function salvar() { const g = await requireAdminWriteOrReject(); if (!g.ok) return g; }`;
     expect(writeViolations(byRefusal, "a.ts")).toEqual([]);
 
     expect(writeViolations(direct.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
   it("B: The wrapper counts as writing to the .is_platform_admin shortcut", () => {
-    const source = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }) { await escritaDeAdminOuRecusa(); return u.is_platform_admin; }`;
+    const source = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }) { await requireAdminWriteOrReject(); return u.is_platform_admin; }`;
     expect(writeViolations(source, "a.ts")).toEqual([]);
   });
   it("C: 'reading' in POST or in helper is accused; in GET passes", () => {

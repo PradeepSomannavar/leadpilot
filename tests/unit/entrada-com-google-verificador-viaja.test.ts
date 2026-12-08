@@ -64,7 +64,7 @@ describe("input PKCE checker with Google travel back", () => {
     }
 
     expect(SOURCE_CALLBACK).toMatch(/paraTelaAutenticada\(safeNext\(next, "\/app"\)\)/);
-    expect(SOURCE_CALLBACK).toMatch(/respostaDePonte\(/);
+    expect(SOURCE_CALLBACK).toMatch(/bridgeResponse\(/);
     expect(
       SOURCE_CALLBACK,
       "a volta autenticada não afrouxa cookie nenhum: quem precisa viajar é o initiator, não o cookie",

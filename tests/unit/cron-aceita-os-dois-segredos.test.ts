@@ -31,7 +31,7 @@ describe("cron route authentication", () => {
   it("every route checks the Bearer against the TWO secrets", () => {
     const TWO_IN_CODE = /env\.INTERNAL_CRON_SECRET[\s\S]{0,300}env\.INTERNAL_SECRET/;
     const withoutTwo = routesOfCron()
-      .filter((r) => !r.fonte.includes("autorizaCron(") && !TWO_IN_CODE.test(r.fonte))
+      .filter((r) => !r.fonte.includes("authorizeCron(") && !TWO_IN_CODE.test(r.fonte))
       .map((r) => r.nome);
 
     expect(
@@ -42,7 +42,7 @@ describe("cron route authentication", () => {
 
   it("every route authorizes through the shared gate — authorizeCron(), in constant time", () => {
     const withoutHelper = routesOfCron()
-      .filter((r) => !r.fonte.includes("autorizaCron("))
+      .filter((r) => !r.fonte.includes("authorizeCron("))
       .map((r) => r.nome);
 
     expect(

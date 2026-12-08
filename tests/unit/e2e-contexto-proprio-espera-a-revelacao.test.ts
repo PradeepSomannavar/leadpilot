@@ -100,7 +100,7 @@ describe("context of the e2e specs awaits revelation (issue #4137)", () => {
       { linha: 1, nome: "page", registrado: false, dispensado: false },
     ]);
     expect(
-      ownContexts("const page = await browser.newPage();\nesperarARevelacaoNasCargas(page);\n")[0],
+      ownContexts("const page = await browser.newPage();\nwaitForRevealOnLoads(page);\n")[0],
     ).toMatchObject({ nome: "page", registrado: true });
 
     expect(ownContexts("const p = await contexto.newPage();\n")).toEqual([]);

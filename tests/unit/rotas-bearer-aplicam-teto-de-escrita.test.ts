@@ -13,7 +13,7 @@ const CEILING_BY_OTHER_PATH: Record<string, string> = {
 };
 
 const CALL_WITH_RETURN =
-  /const (\w+) = await tetoDeEscritaDoToken\(\w+, "[^"]+", [^;]+\);\s*if \(\1\) return \1;/;
+  /const (\w+) = await tokenWriteLimit\(\w+, "[^"]+", [^;]+\);\s*if \(\1\) return \1;/;
 
 const routesBearer = (readdirSync(BASE, { recursive: true }) as string[])
   .filter((rel) => path.basename(rel) === "route.ts")
@@ -32,7 +32,7 @@ describe("routes with resolveAuthDual apply write ceiling", () => {
     "%s calls ceilingDeWritingDoToken and returns its response",
     (rel) => {
       const source = readFileSync(path.join(ROOT, rel), "utf8");
-      expect(source, `${rel}: falta \`const x = await tetoDeEscritaDoToken(...); if (x) return x;\``).toMatch(
+      expect(source, `${rel}: falta \`const x = await tokenWriteLimit(...); if (x) return x;\``).toMatch(
         CALL_WITH_RETURN,
       );
     },

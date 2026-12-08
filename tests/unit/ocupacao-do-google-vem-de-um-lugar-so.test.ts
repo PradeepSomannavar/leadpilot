@@ -49,7 +49,7 @@ describe("Google occupation has ONE reading, and it is lib/agenda/ocupacao-exter
 
   it("the screen and route continue ASKING for a single reading", () => {
     for (const file of CONSUMIDORES) {
-      expect(readFileSync(join(root, file), "utf8"), file).toContain("lerOcupacaoExterna(");
+      expect(readFileSync(join(root, file), "utf8"), file).toContain("readExternalBusyTimes(");
     }
   });
 });

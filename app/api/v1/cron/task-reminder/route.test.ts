@@ -193,7 +193,7 @@ describe("the route writes into the TASK'S ORGANIZATION, and with the pair the l
 
   it("the lock reads the SAME occasion the write stores (category + task + assignee + deadline)", () => {
     expect(source).toContain("noticeKey(");
-    expect(source.match(/chaveDoAviso\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(source.match(/noticeKey\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(source).toContain("para_user_id, task_reminder_due_at");
     expect(source).toContain("task_reminder_due_at: occasionDeadline(task.due_date)");
   });
@@ -216,7 +216,7 @@ describe("the WhatsApp door is decided BEFORE any query", () => {
 
   it("without opt-in the run does not even look up the organization's channel", () => {
     const optIn = source.indexOf("if (pref.whatsapp)");
-    const channel = source.indexOf("sessaoProntaParaEnvio(");
+    const channel = source.indexOf("isSessionReadyToSend(");
     expect(optIn).toBeGreaterThan(-1);
     expect(channel).toBeGreaterThan(-1);
     expect(optIn).toBeLessThan(channel);
@@ -326,7 +326,7 @@ describe("the phone reminder asks for the channel that reaches the device (#3358
 
   it("the door that chooses the session receives the phone preference", () => {
     expect(source).toContain(
-      "sessaoProntaParaEnvio(admin, task.organization_id, { preferirTelefone: true })",
+      "isSessionReadyToSend(admin, task.organization_id, { preferirTelefone: true })",
     );
   });
 

@@ -39,7 +39,7 @@ const flag = (name: string, skip: (file: string) => boolean = () => false) =>
 describe("API route does not redirect suspended org (the CLASS)", () => {
   it("the instrument sees the terrain (positive control)", () => {
     expect(API.length).toBeGreaterThan(100);
-    expect(API.filter((f) => identifierUses(f.fonte, f.arquivo, "orgAtivaDaApi").length > 0).length)
+    expect(API.filter((f) => identifierUses(f.fonte, f.arquivo, "apiActiveOrganization").length > 0).length)
       .toBeGreaterThan(0);
   });
 
@@ -48,14 +48,14 @@ describe("API route does not redirect suspended org (the CLASS)", () => {
   });
 
   it("orgAtivaSemPortao only where seeing the org at a standstill is the objective", () => {
-    expect(flag("orgAtivaSemPortao", (a) => WITHOUT_PORTAO_ALLOWED.has(a)),
+    expect(flag("activeOrganizationWithoutGate", (a) => WITHOUT_PORTAO_ALLOWED.has(a)),
       "a variante sem portão abre a rota para a empresa suspensa").toEqual([]);
   });
 
   it("the allowlist does not save files that no longer need it (it just shrinks)", () => {
     const mortas = [...WITHOUT_PORTAO_ALLOWED.keys()].filter((a) => {
       const f = API.find((x) => x.arquivo === a);
-      return !f || identifierUses(f.fonte, a, "orgAtivaSemPortao").length === 0;
+      return !f || identifierUses(f.fonte, a, "activeOrganizationWithoutGate").length === 0;
     });
     expect(mortas).toEqual([]);
   });

@@ -109,7 +109,7 @@ describe("both send actions use the SAME translator", () => {
     const culpadas: string[] = [];
     for (const file of actions) {
       const src = readFileSync(join(dir, file), "utf8");
-      if (/\bsendMessageHandler\s*\(/.test(src) && !/\breportarEnvio\s*\(/.test(src)) {
+      if (/\bsendMessageHandler\s*\(/.test(src) && !/\breportSend\s*\(/.test(src)) {
         culpadas.push(file);
       }
     }

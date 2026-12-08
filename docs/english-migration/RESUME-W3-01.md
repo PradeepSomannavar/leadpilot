@@ -13,12 +13,72 @@
   Repair streams are complete. Local `StageRecord` is exported as mapped `Record`,
   avoiding shadowing of the built-in generic; fakeDb uses local alias createFakeDb.
   Cleanup detector now recognizes testActivity; fixture keys/paths remain unchanged.
-- **Full final gate is running**, with independent captured stages in
-  `test-results/english-migration/w3-01/final-gate/exits.json`:
-  root typecheck, dedicated script typecheck, lint, full `pnpm test:unit`.
-  Runner: approved temp `w3-final-gate.cjs`, two unit workers (RAM constrained).
-  Do not repeat stages with captured completed exits after a restart.
-  This checkpoint claims no gate passed; inspect the ledger and reports before acceptance.
+- **Final gate status** (`final-gate/exits.json`): root typecheck **exit 0**,
+  lint **exit 0**. Dedicated script typecheck initially exit 2, but the same config on
+  baseline `ac6011341` produces the identical error set (scripts are excluded from the
+  normal typecheck): pre-existing script typing debt, no map regression. One genuine
+  map regression found and fixed: `scripts/medir-acervo-waha.ts` exported `Registro`
+  as mapped `Record`, shadowing the built-in generic; local interface is now
+  `MeasurementRecord`, exported as `Record`. Head/base script errors re-compared:
+  identical after the fix. Temp config also includes `types/**/*.d.ts`; without it
+  `__PUBLIC_ENV__` globals are missing and produce config artifacts.
+- The full unit suite completed: **40,294 tests, 39,418 passed, 850 failed
+  across 268 failing files** (3,705 test files). Exit 1, as expected with
+  pre-existing failures.
+- Baseline-index comparison: 241 failures covered by prior baseline observations,
+  163 failing files have no baseline observation, 1 load error, 11 title-only
+  “regressions” that still say `valorDaInstalacao()` in baseline titles (renamed
+  export, same test, same failure). The attempted 163-file baseline run never
+  started (Shell.NotFoundError); no result exists. Do not describe it as running.
+  User requested parallel triage instead of repeating tests: three agents own
+  app/components/hooks/lib, tests, and curso/scripts/workers respectively.
+  Consolidate their confirmed fixes into one affected-test run with four workers;
+  use baseline execution only for genuinely unresolved attribution.
+- Course/scripts/workers triage: six failing files / 104 failed assertions match
+  saved historical W1 results and unchanged baseline failure-producing source
+  (Windows path/symlink/signal issues). This is source-backed historical evidence,
+  not a fresh run on ac6011341. Report: approved temp `w3-triage-course.json`.
+  No repository edits from this agent.
+- Application triage complete (`w3-triage-app.json`): 131 failing files, classified
+  as 2 confirmed rename regressions (4 assertions), 69 pre-existing, 60 unresolved.
+  Fixed only AST/source identifier checks in
+  `app/admin/(protected)/sistema/_form.defaults.test.ts` and
+  `app/api/v1/cron/task-reminder/route.test.ts`; verification pending.
+- A bounded baseline run of **only those 60 unresolved application files** has
+  now started with **4 workers**, default + JSON reporters. Selection is approved
+  temp `w3-baseline-app-selection.json`; runner `w3-run-baseline-failing.cjs`.
+  Output: `final-gate/baseline-failing.json`, `.log`, `-exit.json`.
+  Do not repeat this run if its completed report/exit already exists.
+  No full-unit rerun planned.
+- Unit-guard triage complete (`w3-triage-tests.json`): 132 failing files,
+  17 confirmed rename-regression files repaired, 76 pre-existing, 39 unresolved.
+  Primary reviewed all 19 repaired tests; assertions/thresholds stay strict,
+  only mapped symbol references and synthetic scanner controls changed.
+  Known pre-existing `sessaoAtual`/`currentSession` mismatch deliberately retained.
+- Consolidated verification prepared in approved temp `w3-verify-triage.cjs`:
+  19 repaired tests + the measurement-script test, four workers; scoped ESLint;
+  then root typecheck, all sequential to avoid competing with the four-worker
+  application baseline run. Execute once that run completes; do not repeat
+  completed stages. Outputs `final-gate/triage-*` with independent exit ledger.
+- Application baseline run **complete**: 60 files, four workers, 3m12s,
+  exit 1 (expected inherited failures), normal termination. All **153 head
+  failures match baseline**, zero unmatched assertions. Evidence:
+  `final-gate/baseline-app-comparison.json` plus raw baseline report and exit.
+- Consolidated verification is **now running**, not merely prepared.
+  The unit-guard agent is checking historical evidence for its remaining 39
+  unresolved files read-only; no additional test batch has started.
+- Consolidated verification **complete**: 20 files / 236 assertions,
+  **235 passed / 1 pre-existing failure** (agency-session stale local-name
+  assertion described above). Scoped ESLint **exit 0**, root typecheck **exit 0**.
+  The baseline route declares `currentSession` and calls
+  `invalidarSessao(currentSession.chave)` while its test expects
+  `invalidarSessao(sessaoAtual.chave)`; no product fix or weakened assertion.
+  Sanitized tracked summary: `verification/w3-01.json`.
+- `tests/unit/agenda-reativar-tipo.test.ts` load error is **pre-existing**: baseline
+  route already declares `updateSchema` while baseline test still asks the AST reader
+  for `alterarSchema`; same throw on both sides. No map regression.
+- Do not accept W3-01 until the baseline rerun is compared and any true regression
+  is fixed and rerun on head.
 - Final plan: root typecheck + dedicated script typecheck, reference/diff checks,
   save map, then **one full lint/unit gate** for W3-01. Reuse cached baseline observations
   (`test-results/english-migration/w3-01/baseline-index.json`: 43 reports / 1,313 unique files)

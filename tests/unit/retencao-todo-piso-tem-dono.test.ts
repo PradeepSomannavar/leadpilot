@@ -9,42 +9,42 @@ const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
 
 const OWNER_IN_SQL: Record<string, string> = {
-  FILA: "fn_podar_fila_de_jobs",
-  AUDITORIA: "fn_expurgar_auditoria_vencida",
-  ESPELHO_AGENDA: "fn_expurgar_espelho_da_agenda",
-  CONVERSA_DO_CASO: "fn_expurgar_conversa_do_caso_vencida",
-  PASSAGEM: "fn_expurgar_passagens_vencidas",
-  AVISO_DE_CASO: "fn_expurgar_avisos_de_caso_vencidos",
-  PROSPECCAO: "fn_expurgar_prospeccao_vencida",
+  QUEUE: "fn_podar_fila_de_jobs",
+  AUDIT: "fn_expurgar_auditoria_vencida",
+  CALENDAR_MIRROR: "fn_expurgar_espelho_da_agenda",
+  CASE_CONVERSATION: "fn_expurgar_conversa_do_caso_vencida",
+  HANDOFF: "fn_expurgar_passagens_vencidas",
+  CASE_NOTICE: "fn_expurgar_avisos_de_caso_vencidos",
+  PROSPECTING: "fn_expurgar_prospeccao_vencida",
 
-  OBSERVACOES_DO_JEV: "fn_expurgar_observacoes_do_jev",
+  JEV_OBSERVATION: "fn_expurgar_observacoes_do_jev",
 
-  CANDIDATOS_GOLDEN: "fn_expurgar_candidatos_do_golden",
+  GOLDEN_CANDIDATE: "fn_expurgar_candidatos_do_golden",
 
-  TELEMETRIA_DE_IA: "fn_expurgar_telemetria_de_ia_vencida",
-  RITMO_DE_ENVIO: "fn_expurgar_ritmo_de_envio_vencido",
-  COPIAS_ENVIADAS: "fn_expurgar_copias_enviadas_vencidas",
-  CHECKPOINTS: "fn_expurgar_checkpoints_superados",
+  AI_TELEMETRY: "fn_expurgar_telemetria_de_ia_vencida",
+  SEND_PACE: "fn_expurgar_ritmo_de_envio_vencido",
+  SENT_COPY: "fn_expurgar_copias_enviadas_vencidas",
+  CHECKPOINT: "fn_expurgar_checkpoints_superados",
 };
 
 const OWNER_BY_COLUMN: Record<string, readonly [string, string]> = {
-  MIDIA: ["fn_enfileirar_midia_vencida", "o.media_retention_days"],
+  MEDIA: ["fn_enfileirar_midia_vencida", "o.media_retention_days"],
 };
 
 const WITHOUT_FUNCTION_IN_SQL: Record<string, string> = {
-  CAPTACAO: "admin client",
-  RASCUNHO: "admin client",
+  LEAD_CAPTURE: "admin client",
+  DRAFT: "admin client",
 };
 
 function pairsDeclared(): string[] {
-  const names = [...POLICY.matchAll(/export const RETENCAO_([A-Z_]+)_DIAS_PADRAO\b/g)]
+  const names = [...POLICY.matchAll(/export const DEFAULT_([A-Z_]+)_RETENTION_DAYS\b/g)]
     .map((m) => m[1] as string);
   return [...new Set(names)].sort();
 }
 
-function value(prefix: string, which: "PADRAO" | "PISO"): number {
-  const m = new RegExp(`export const RETENCAO_${prefix}_DIAS_${which}\\s*=\\s*(\\d+)`).exec(POLICY);
-  if (!m) throw new Error(`INSTRUMENTO: não achei RETENCAO_${prefix}_DIAS_${which} em politica.ts`);
+function value(prefix: string, which: "DEFAULT" | "MIN"): number {
+  const m = new RegExp(`export const ${which}_${prefix}_RETENTION_DAYS\\s*=\\s*(\\d+)`).exec(POLICY);
+  if (!m) throw new Error(`INSTRUMENTO: não achei ${which}_${prefix}_RETENTION_DAYS em politica.ts`);
   return Number(m[1]);
 }
 
@@ -78,7 +78,7 @@ describe("every retention floor has an owner in the SQL, or written exemption", 
 
   it.each(Object.keys(OWNER_IN_SQL))("the floor of %s is in the body of its function", (prefix) => {
     const fn = OWNER_IN_SQL[prefix] as string;
-    const expected = `greatest(coalesce(p_retencao_dias, ${value(prefix, "PADRAO")}), ${value(prefix, "PISO")})`;
+    const expected = `greatest(coalesce(p_retencao_dias, ${value(prefix, "DEFAULT")}), ${value(prefix, "MIN")})`;
 
 
     expect(bodyOfFunction(fn)).toContain(expected);
@@ -86,14 +86,14 @@ describe("every retention floor has an owner in the SQL, or written exemption", 
 
   it.each(Object.keys(OWNER_BY_COLUMN))("the floor of %s is in the body of its function", (prefix) => {
     const [fn, column] = OWNER_BY_COLUMN[prefix] as readonly [string, string];
-    const expected = `greatest(coalesce(${column}, ${value(prefix, "PADRAO")}), ${value(prefix, "PISO")})`;
+    const expected = `greatest(coalesce(${column}, ${value(prefix, "DEFAULT")}), ${value(prefix, "MIN")})`;
     expect(bodyOfFunction(fn)).toContain(expected);
   });
 
   it.each(Object.entries(WITHOUT_FUNCTION_IN_SQL))(
     "%s's exemption has the reason written in politica.ts",
     (prefix, excerpt) => {
-      const i = POLICY.indexOf(`RETENCAO_${prefix}_DIAS_PADRAO`);
+      const i = POLICY.indexOf(`DEFAULT_${prefix}_RETENTION_DAYS`);
       expect(i).toBeGreaterThan(-1);
 
 

@@ -120,7 +120,7 @@ describe("scanning: every action authorized by PodeAdministrarEmpresa charges mf
   const actions = sourceFiles(["app/actions"]);
 
   it("the scan sees the actions (positive control)", () => {
-    const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("podeAdministrarEmpresa("));
+    const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("canManageCompany("));
     expect(withShortcut.length).toBeGreaterThanOrEqual(15);
   });
 
@@ -128,7 +128,7 @@ describe("scanning: every action authorized by PodeAdministrarEmpresa charges mf
     const withoutRule = actions
       .filter((f) => {
         const code = readFileSync(f, "utf8");
-        return code.includes("podeAdministrarEmpresa(") && !code.includes("isMfaOutstanding(");
+        return code.includes("canManageCompany(") && !code.includes("isMfaOutstanding(");
       })
       .map(relativePath);
     expect(withoutRule).toEqual([]);

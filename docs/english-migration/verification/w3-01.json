@@ -1,0 +1,44 @@
+{
+  "ticket": "W3-01",
+  "status": "in-progress",
+  "baseline": "ac6011341b0cc5849d4b56b8079e8d98544b21dc",
+  "exportMaps": "EXP-01 through EXP-09 applied",
+  "fullUnit": {
+    "exit": 1,
+    "files": 3705,
+    "tests": 40294,
+    "passed": 39418,
+    "failed": 850,
+    "note": "Completed before final guard repairs. Do not repeat; reconcile failures and use affected-file verification."
+  },
+  "applicationBaselineSubset": {
+    "files": 60,
+    "workers": 4,
+    "exit": 1,
+    "headFailuresMatched": 153,
+    "headFailuresUnmatched": 0,
+    "durationSeconds": 192
+  },
+  "repairedTestFiles": 19,
+  "targetedVerification": {
+    "files": 20,
+    "tests": 236,
+    "passed": 235,
+    "failed": 1,
+    "workers": 4,
+    "unitExit": 1,
+    "lintExit": 0,
+    "typecheckExit": 0,
+    "remainingFailure": "agencia-sessao-invalida-cache: baseline test expects sessaoAtual, while baseline route already uses currentSession. Strict assertion retained."
+  },
+  "scriptTypecheck": {
+    "exit": 2,
+    "comparison": "Identical pre-existing diagnostics on head and baseline after fixing local Record shadowing; normal root typecheck passes."
+  },
+  "outstanding": [
+    "Resolve attribution for 39 unit-guard files using saved historical evidence or a bounded baseline run.",
+    "Finalize W3-01 acceptance and PR into PradeepSomannavar/leadpilot:feat/english-code."
+  ],
+  "evidence": "Ignored test-results/english-migration/w3-01/final-gate retains raw reports, comparisons and per-stage exits. Historical-source attribution is not presented as a fresh baseline execution.",
+  "readiness": "Not yet accepted; no full-suite pass or shipping-readiness claim."
+}
