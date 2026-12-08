@@ -12,7 +12,7 @@ import { assertServerOwner } from "./utils/precondicao";
 const { url, serviceRole } = testSupabaseCredentials();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "admin-gestao-de-tenants");
+const EVIDENCE = path.join(process.cwd(), "evidence", "admin-tenant-management");
 const SUFFIX = Date.now().toString(36);
 const SLUG = `e2e-gestao-${SUFFIX}`;
 const NAME = `Empresa Gestão ${SUFFIX}`;

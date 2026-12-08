@@ -70,7 +70,7 @@ test.describe("dragging the same card twice in a row (#916)", () => {
   });
   const SUFFIX = `${Date.now()}`.slice(-7);
   const TITULO = `Arrasto ${SUFFIX} duas vezes`;
-  const EVIDENCE = path.join(process.cwd(), "evidence", "arrastar-duas-vezes");
+  const EVIDENCE = path.join(process.cwd(), "evidence", "drag-two-times");
   let pipelineId = "";
   let leadId = "";
   const stages: string[] = [];

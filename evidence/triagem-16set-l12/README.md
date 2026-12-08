@@ -166,7 +166,7 @@ times in a row (#916)"*), run in this environment. It is the honest measurement 
 `/api/v1/pipelines/<id>/board`) before the first haul: in a fast net the
 refetch closes the defect window and the test remains green even with the repair
 reversed. Evidence versioned by the spec itself in
-`evidence/arrastar-duas-vezes/`.
+`evidence/drag-two-times/`.
 
 ---
 
@@ -470,7 +470,7 @@ sown consumes `0 de 25` from the ceiling — therefore it is not the ceiling tha
 | **#935** | drag to loss step refuses 422 and doesn't move anything | **PROVEN** | `935-05-arrasto-recusado-com-aviso.png` |
 | **#935** | lot for loss stage refuses 422 naming the cards | **PROVEN** | `935-06-lote-dois-selecionados.png`, `935-07-lote-recusado.png` |
 | **#935** | refusal tells you **what to do** | **FAILED** (note, not fix) | the screen just says "Enter the reason for the loss."; see caveat above |
-| **#919** | drag the same card twice in a row | **PROVEN** | `evidence/arrastar-duas-vezes/` (spec of the batch itself, with the refetch insured) |
+| **#919** | drag the same card twice in a row | **PROVEN** | `evidence/drag-two-times/` (spec of the batch itself, with the refetch insured) |
 | **#911** | delete via card menu, with destructive warning | **PROVEN** | `911-11-excluir-aviso-destrutivo.png`, `911-12-card-excluido.png` |
 | **#911** | the card menu accessible on TOUCH | **PROVEN** | `911-13-toque-botao-visivel.png`, `911-14-toque-menu-com-excluir.png` |
 | **#948** | batch tag offers existing tags (13 in frame, 10 in menu) and typeahead doesn't steal focus | **PROVEN** | `948-08-tags-existentes-no-menu.png`, `948-09-typeahead-nao-rouba-o-foco.png`, `948-10-tag-aplicada.png` |

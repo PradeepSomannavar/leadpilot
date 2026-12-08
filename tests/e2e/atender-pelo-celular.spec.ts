@@ -20,7 +20,7 @@ interface E2Ecredentials {
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
 const credentials = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as E2Ecredentials;
-const EVIDENCE = path.join(process.cwd(), "evidence", "atender-pelo-celular-20261021");
+const EVIDENCE = path.join(process.cwd(), "evidence", "serve-through-mobile-20261021");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 const HEIGHT = 844;

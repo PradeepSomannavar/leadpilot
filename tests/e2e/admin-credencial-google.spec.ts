@@ -14,7 +14,7 @@ const CLIENT_SECRET_OF_TESTE = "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ade";
 const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "admin-credencial-google");
+const EVIDENCE = path.join(process.cwd(), "evidence", "admin-google-credential");
 function evidence(name: string): string {
   fs.mkdirSync(EVIDENCE, { recursive: true });
   return path.join(EVIDENCE, name);

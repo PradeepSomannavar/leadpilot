@@ -15,7 +15,7 @@ const db = createClient(credentials.url, credentials.serviceRole, {
 
 const KEY_MODULE = "MODULO_CRM_B2B";
 const WAIT = 30_000;
-const EVIDENCE = "evidence/2026-11-09-b2b-vinculos-pela-tela";
+const EVIDENCE = "evidence/2026-11-09-b2b-links-through-screen";
 const suffix = Date.now().toString(36).slice(-5);
 const COMPANY = `Família E2E ${suffix}`;
 const PERSON = `Ana Diretora ${suffix}`;

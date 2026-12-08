@@ -34,11 +34,26 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       }
+    },
+    {
+      "id": "003",
+      "entries": [21, 30],
+      "moves": 10,
+      "movedTrackedFiles": 43,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 20,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      }
     }
   ],
   "driverRegressionTests": { "passed": 10, "failed": 0 },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": "003",
+  "nextChunk": "004",
   "finalGates": "Lint, full unit and build deferred until the ordered move application finishes; no completed broad test suite repeated.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
   "readiness": "Partial migration checkpoint, not a W3-02 acceptance or shipping-readiness claim."

@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–002 verified
+# W3-02 checkpoint — chunks 001–003 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -60,6 +60,26 @@
   preservation audit: 21 changed code files / zero non-literal syntax changes /
   zero URL or route changes. Reference scan of course sources found no old
   moved-directory prefixes. Next: chunk 003, entries 21–30.
+- Chunk 002 committed/pushed as **`fa79d82c2e`**.
+- Chunk 003 runner is active (`MIGRATION_CHUNK=003`); inspect
+  `chunk003-exits.json` before resuming. It moves evidence directories only.
+- Chunk 003 dry/apply/typecheck/preservation all completed exit 0:
+  43 moved files, 20 physical-path edits, one changed-code file with no syntax
+  or URL/route changes. **Acceptance waits on five split-path repairs** in
+  evidence-writing e2e specs (admin Google/tenants, mobile serving, source
+  signature, owner-filter screenshots). An agent owns these repairs now.
+- Evidence-only chunks 004–008 have confirmed fragmented-reference repairs.
+  The agent is preparing per-chunk patch text in approved temp, not applying
+  future-chunk edits early. Chunk 009 has no confirmed extra manual repair.
+  All 70 physical destinations in chunks 003–009 were absent during audit.
+- Chunk 003 **accepted** after its five split-path repairs. Final preservation
+  audit: six changed code files / zero non-literal syntax or URL/route changes.
+  Root typecheck passed; subsequent repairs changed only evidence-directory
+  string segments in five e2e specs, and were reviewed without repeating typecheck.
+- Prepared patches `w3-02-manual-004.patch` through `008.patch` live in approved
+  temp; apply each **before its chunk**, in original order. 006/007 use pre-move
+  evidence filenames. Chunk 010 patch is also prepared and unapplied.
+  Next: chunk 004 / entries 31–40.
 - Verification policy: one typecheck + reference/diff review per accepted chunk,
   commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.
